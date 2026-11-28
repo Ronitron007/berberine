@@ -1,4 +1,7 @@
-/** The failed loads of a widget window (agent_library.serving.failures), with fakes of Electron and of the Host stream. */
+/**
+ * The rejected loads of a widget window (agent_library.serving.failures), with fakes of Electron and of the Host
+ * stream. The fake window emits the document events in the order of a standalone test of Electron 44.7.0.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WidgetPages } from '../src/deepwidgets-origin.ts'
 
@@ -15,13 +18,21 @@ const fake = await vi.hoisted(async () => {
     visible = false
     destroyed = false
     readonly loads: Load[] = []
-    readonly webContents = Object.assign(new EventEmitter(), { setWindowOpenHandler: () => {} })
+    readonly webContents = Object.assign(new EventEmitter(), {
+      loading: true,
+      crashed: false,
+      setWindowOpenHandler: () => {},
+      isLoading() { return this.loading },
+      isCrashed() { return this.crashed },
+    })
+
     constructor(readonly options: Record<string, unknown>) {
       super()
       windows.push(this)
     }
 
     loadURL(url: string): Promise<void> {
+      this.webContents.loading = true
       return new Promise((resolve, reject) => { this.loads.push({ url, resolve, reject }) })
     }
 
@@ -68,9 +79,14 @@ const PAGE = widgetUrl(SLUG, 'page')
 const FAILED = widgetUrl(SLUG, 'failed')
 const ROOT = '/profile/deepwidgets-widgets'
 const WITH_PAGE: WidgetPages = { root: ROOT, pages: new Map([[SLUG, 'stamp-1']]) }
+const NEW_PAGE: WidgetPages = { root: ROOT, pages: new Map([[SLUG, 'stamp-2']]) }
 const NO_PAGE: WidgetPages = { root: ROOT, pages: new Map() }
-/** Longer than the wait before a failed load counts (`LOAD_FAILURE_SETTLE_MS`). */
+/** Longer than the waits of a rejected load (`LOAD_FAILURE_SETTLE_MS`, two times). */
 const SETTLE_MS = 1000
+/** The render process of the fake documents. Each new document gets its own render frame, as in Electron 44. */
+const PROCESS = 4
+const FIRST_FRAME = 1
+const SECOND_FRAME = 8
 
 let open: InstanceType<typeof DesktopWidgetWindows> | undefined
 
@@ -80,17 +96,17 @@ function loadError(errno: number, code: string, url: string): Error {
 }
 
 /**
- * The abort of the document that a load replaced, as Electron 44 gives it to the newer load: its `did-fail-load` has
- * an empty description, so `code` is empty, and `url` is the URL of the replaced document.
+ * The abort of a document that a load replaced, as Electron 44 gives it to the newer load: its `did-fail-load` has an
+ * empty description, so `code` is empty, and `url` is the URL of the replaced document.
  */
 function replacedAbort(url: string): Error {
   return loadError(-3, '', url)
 }
 
-/** The Host stream: one `hello` frame that lists the slug as shown. The stream stays open until its abort. */
-function serveHello(): void {
+/** The Host stream: one `hello` frame that lists the slug. The stream stays open until its abort. */
+function serveHello(shown: boolean): void {
   vi.stubGlobal('fetch', async (_url: URL, init: { signal: AbortSignal }) => {
-    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], shown: { [SLUG]: true } })
+    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], shown: { [SLUG]: shown } })
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(new TextEncoder().encode(`data: ${frame}\n\n`))
@@ -101,31 +117,71 @@ function serveHello(): void {
   })
 }
 
-/**
- * Open the window of the slug with the page state `before`, then give it the page state `after` while the first load
- * runs. The window loads again, and Electron rejects the first load with the abort that the second load causes.
- */
-async function switchWindow(before: WidgetPages, after: WidgetPages): Promise<FakeWindow> {
-  serveHello()
-  const windows = new DesktopWidgetWindows()
-  open = windows
-  windows.setPages(before)
-  windows.hostReady('http://127.0.0.1:1', 'cookie')
-  await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
-  const window = fake.windows[0]!
-  windows.setPages(after)
-  expect(window.loads).toHaveLength(2)
-  window.loads[0]!.reject(loadError(-3, 'ERR_ABORTED', window.loads[1]!.url))
-  return window
+/** A main-frame document commits in its render frame. */
+function commit(window: FakeWindow, url: string, frame: number): void {
+  window.webContents.emit('did-frame-navigate', {}, url, 200, 'OK', true, PROCESS, frame)
+}
+
+/** The main-frame document of a render frame ends its load. */
+function finish(window: FakeWindow, frame: number): void {
+  window.webContents.emit('did-frame-finish-load', {}, true, PROCESS, frame)
+}
+
+/** The late abort of the replaced document of a render frame: its `did-fail-load` with errno -3. */
+function lateAbort(window: FakeWindow, url: string, frame: number): void {
+  window.webContents.emit('did-fail-load', {}, -3, '', url, true, PROCESS, frame)
+}
+
+/** An error page replaces the document, in another render process. */
+function errorPage(window: FakeWindow, url: string): void {
+  window.webContents.emit('did-fail-provisional-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
+  window.webContents.emit('did-fail-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
+}
+
+/** The window stops loading. */
+function stop(window: FakeWindow): void {
+  window.webContents.loading = false
+  window.webContents.emit('did-stop-loading', {})
+}
+
+/** The renderer of the window ends: one failure of the page. */
+function crash(window: FakeWindow): void {
+  window.webContents.crashed = true
+  window.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
 }
 
 function urls(window: FakeWindow): string[] {
   return window.loads.map(load => load.url)
 }
 
-/** The renderer of the window ends: one failure of the page. */
-function crash(window: FakeWindow): void {
-  window.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+/**
+ * Open the window of the slug with the page state `before`. Its first document commits and still loads. Then the page
+ * state `after` makes the window load again, and Electron rejects the first load with the abort of the second.
+ */
+async function switchWindow(before: WidgetPages, after: WidgetPages, shown = true): Promise<FakeWindow> {
+  serveHello(shown)
+  const windows = new DesktopWidgetWindows()
+  open = windows
+  windows.setPages(before)
+  windows.hostReady('http://127.0.0.1:1', 'cookie')
+  await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
+  const window = fake.windows[0]!
+  commit(window, window.loads[0]!.url, FIRST_FRAME)
+  windows.setPages(after)
+  expect(window.loads).toHaveLength(2)
+  window.loads[0]!.reject(loadError(-3, 'ERR_ABORTED', window.loads[1]!.url))
+  return window
+}
+
+/** The second load commits and ends its load, the replaced document sends its abort, and the load rejects with it. */
+async function abortedButLoaded(window: FakeWindow, error: Error): Promise<void> {
+  commit(window, window.loads[1]!.url, SECOND_FRAME)
+  lateAbort(window, window.loads[0]!.url, FIRST_FRAME)
+  finish(window, SECOND_FRAME)
+  window.loads[1]!.reject(error)
+  await vi.advanceTimersByTimeAsync(0)
+  stop(window)
+  await vi.advanceTimersByTimeAsync(SETTLE_MS)
 }
 
 beforeEach(() => {
@@ -143,14 +199,13 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-describe('a rejected load of the page of a slug', () => {
+describe('a load of the page of a slug that rejects with errno -3', () => {
   it.each([
-    ['ERR_ABORTED', loadError(-3, 'ERR_ABORTED', SHELL)],
     ['an empty code', replacedAbort(SHELL)],
-  ])('is no failure when its error is errno -3 with %s and the URL of the shell: nothing loads again, and the window shows', async (_code, error) => {
+    ['the code ERR_ABORTED', loadError(-3, 'ERR_ABORTED', SHELL)],
+  ])('with %s and the URL of the shell, when the page loads: no failure, and the window shows', async (_code, error) => {
     const window = await switchWindow(NO_PAGE, WITH_PAGE)
-    window.loads[1]!.reject(error)
-    await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    await abortedButLoaded(window, error)
     expect(urls(window)).toEqual([SHELL, PAGE])
     expect(window.visible).toBe(true)
     // No failure counted: the first crash loads the page one more time, not the shell with the notice.
@@ -158,19 +213,59 @@ describe('a rejected load of the page of a slug', () => {
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
   })
 
-  it('counts one failure when its error is not an abort', async () => {
+  it('with the URL of the shell, when the page loads in a window that the operator hid: no failure, and the window stays hidden', async () => {
+    const window = await switchWindow(NO_PAGE, WITH_PAGE, false)
+    await abortedButLoaded(window, replacedAbort(SHELL))
+    expect(urls(window)).toEqual([SHELL, PAGE])
+    expect(window.visible).toBe(false)
+    crash(window)
+    expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
+  })
+
+  it('with the URL of the page itself, when a load of the same page replaced the first one and the page loads: no failure', async () => {
+    const window = await switchWindow(WITH_PAGE, NEW_PAGE)
+    expect(urls(window)).toEqual([PAGE, PAGE])
+    await abortedButLoaded(window, replacedAbort(PAGE))
+    expect(urls(window)).toEqual([PAGE, PAGE])
+    expect(window.visible).toBe(true)
+    crash(window)
+    expect(urls(window)).toEqual([PAGE, PAGE, PAGE])
+  })
+
+  it('when the page does not load: one failure', async () => {
     const window = await switchWindow(NO_PAGE, WITH_PAGE)
-    window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', PAGE))
+    lateAbort(window, SHELL, FIRST_FRAME)
+    errorPage(window, PAGE)
+    window.loads[1]!.reject(replacedAbort(SHELL))
+    await vi.advanceTimersByTimeAsync(0)
+    stop(window)
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
+    expect(window.visible).toBe(false)
     // The second failure in 60 s loads the shared shell with the notice.
     crash(window)
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE, FAILED])
   })
 
-  it('counts one failure when its error is an abort with the URL of the page', async () => {
+  it('when the renderer ends during the wait: one failure, and the window does not show', async () => {
     const window = await switchWindow(NO_PAGE, WITH_PAGE)
-    window.loads[1]!.reject(loadError(-3, 'ERR_ABORTED', PAGE))
+    commit(window, PAGE, SECOND_FRAME)
+    lateAbort(window, SHELL, FIRST_FRAME)
+    finish(window, SECOND_FRAME)
+    window.loads[1]!.reject(replacedAbort(SHELL))
+    await vi.advanceTimersByTimeAsync(0)
+    crash(window)
+    stop(window)
+    await vi.advanceTimersByTimeAsync(SETTLE_MS)
+    expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
+    expect(window.visible).toBe(false)
+    crash(window)
+    expect(urls(window)).toEqual([SHELL, PAGE, PAGE, FAILED])
+  })
+
+  it('counts one failure for another error', async () => {
+    const window = await switchWindow(NO_PAGE, WITH_PAGE)
+    window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', PAGE))
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
     crash(window)
@@ -178,17 +273,16 @@ describe('a rejected load of the page of a slug', () => {
   })
 })
 
-describe('a rejected load of the shared shell', () => {
-  it('keeps the window when its error is the abort of the page load that it replaced', async () => {
+describe('a load of the shared shell', () => {
+  it('that rejects with errno -3 and loads keeps the window, and the window shows', async () => {
     const window = await switchWindow(WITH_PAGE, NO_PAGE)
-    window.loads[1]!.reject(replacedAbort(PAGE))
-    await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(urls(window)).toEqual([PAGE, SHELL])
+    await abortedButLoaded(window, replacedAbort(PAGE))
     expect(window.destroyed).toBe(false)
     expect(window.visible).toBe(true)
   })
 
-  it('destroys the window when its error is not an abort, as before', async () => {
+  it('that rejects with another error destroys the window, as before', async () => {
     const window = await switchWindow(WITH_PAGE, NO_PAGE)
     window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', SHELL))
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
