@@ -9,9 +9,9 @@
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* DSH token sheets, read-only (ui-theme exports ./src/*). */
-@import "@deepseek-ai/dsh-client-ui-theme/src/styles/base.css" layer(theme);
-@import "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css" layer(theme);
+/* DSH token sheets copied into dist/tokens/ during @deepwidgets/shell build so packaged page builds resolve them locally. */
+@import "./dist/tokens/base.css" layer(theme);
+@import "./dist/tokens/design-platform.css" layer(theme);
 
 /* The classes of the shadcn pieces and of the library that a page may import, and of the core state views. */
 @source "./src/ui";

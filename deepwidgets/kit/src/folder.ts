@@ -36,18 +36,31 @@ export const isCore = (name: string): boolean => CORE_NAMES.has(name)
 export const coreSpec = (name: CoreName): string => `link:./core/${name}`
 
 /**
+ * Map an `app.asar` virtual path to its physical `app.asar.unpacked` folder on disk (`packaged_app.paths`).
+ * External tools (`pnpm`, `tsgolint`, `vite`) cannot follow symlinks into an ASAR archive, so every core package
+ * in `CORE` is unpacked by `electron-builder` and resolved to its physical path here.
+ */
+function physicalFolder(path: string): string {
+  const unpacked = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
+  if (unpacked !== path && !existsSync(unpacked)) {
+    throw new Error(`the core package folder ${path} is missing from app.asar.unpacked at ${unpacked}`)
+  }
+  return realpathSync(unpacked)
+}
+
+/**
  * The real folder of each core package in the app. `@deepwidgets/widget-kit` resolves React, its types, and OpenUI,
  * and OpenUI resolves zod, so the page and the core share one copy of each.
  * @throws {Error} when a core package does not resolve from the app.
  */
 export function appCoreFolders(): Record<CoreName, string> {
-  const kit = realpathSync(dirname(require.resolve('@deepwidgets/widget-kit/package.json')))
+  const kit = physicalFolder(dirname(require.resolve('@deepwidgets/widget-kit/package.json')))
   const kitRequire = createRequire(join(kit, 'package.json'))
   // A package can leave `package.json` out of its exports, so the folder comes from the node_modules lookup paths.
   const folder = (from: NodeJS.Require, name: string): string => {
     const found = (from.resolve.paths(name) ?? []).map((base) => join(base, name)).find((path) => existsSync(join(path, 'package.json')))
     if (found === undefined) throw new Error(`the core package ${name} does not resolve from the app`)
-    return realpathSync(found)
+    return physicalFolder(found)
   }
   const lang = folder(kitRequire, '@openuidev/react-lang')
   return {
@@ -58,7 +71,7 @@ export function appCoreFolders(): Record<CoreName, string> {
     '@openuidev/react-lang': lang,
     'zod': folder(createRequire(join(lang, 'package.json')), 'zod'),
     '@deepwidgets/widget-kit': kit,
-    '@deepwidgets/shell': realpathSync(dirname(require.resolve('@deepwidgets/shell/package.json'))),
+    '@deepwidgets/shell': physicalFolder(dirname(require.resolve('@deepwidgets/shell/package.json'))),
   }
 }
 

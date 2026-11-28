@@ -10,20 +10,27 @@
  * @returns Omission reason, or undefined when the entry must be copied.
  */
 export function desktopRuntimeFileExclusion(
-  path: string, target: { platform: NodeJS.Platform; arch: string }, officeEngine: string,
+  path: string,
+  target: { platform: NodeJS.Platform; arch: string },
+  officeEngine: string,
+  retainedDeclarationPackages?: ReadonlySet<string>,
 ): string | undefined {
   const parts = path.split(/[\\/]/u)
   if (parts.some(part => ['.bin', '.pnpm', '.modules.yaml', '.pnpm-workspace-state-v1.json'].includes(part))) {
     return 'package-manager metadata'
   }
   const file = parts.at(-1)!
+  // deepwidgets-trim: packaged_app.runtime. builder-util walk() unconditionally skips .DS_Store and .gitkeep (such as pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep), which would otherwise break verifyRuntimeArchive.
+  if (file === '.DS_Store' || file === '.gitkeep') return 'electron-builder ignored file'
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
-  if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'
   if (/\.tsbuildinfo$/u.test(file)) return 'TypeScript build cache'
   const packageParts = parts.slice(parts.lastIndexOf('node_modules') + 1)
   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
   const name = packageParts.slice(0, nameParts).join('/')
   const entry = packageParts.slice(nameParts).join('/')
+  // deepwidgets-trim: packaged_app.types. Retain .d.ts files only for the widget gate and widget-kit closure.
+  // if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'
+  if (/\.d\.[cm]?ts$/u.test(file) && !retainedDeclarationPackages?.has(name)) return 'TypeScript declaration'
   if (name.startsWith('@deepseek-ai/libreoffice-kit-')) {
     if (name !== `@deepseek-ai/libreoffice-kit-${officeEngine}`) return 'LibreOffice other platform'
   }

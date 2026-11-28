@@ -38,11 +38,15 @@ export function prepareDevelopmentApp(options: DevelopmentAppOptions): string {
   //   const plist = join(bundle, 'Contents', 'Info.plist')
   //   const values = {
   const values = {
-    CFBundleIdentifier: `com.deepseek.harness.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
+    // deepwidgets-trim: packaged_app.rebrand. Dev app bundle ID and URL scheme match deepWidgets.
+    // CFBundleIdentifier: `com.deepseek.harness.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
+    CFBundleIdentifier: `com.rohanmalik.deepwidgets.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
     CFBundleName: 'Harness Dev',
     CFBundleDisplayName: 'Harness Dev',
     CFBundleExecutable: 'HarnessDev',
-    CFBundleURLTypes: [{ CFBundleURLName: 'DeepSeek Harness', CFBundleURLSchemes: ['dsh'], CFBundleTypeRole: 'Viewer' }],
+    // deepwidgets-trim: packaged_app.rebrand.
+    // CFBundleURLTypes: [{ CFBundleURLName: 'DeepSeek Harness', CFBundleURLSchemes: ['dsh'], CFBundleTypeRole: 'Viewer' }],
+    CFBundleURLTypes: [{ CFBundleURLName: 'deepWidgets', CFBundleURLSchemes: ['deepwidgets'], CFBundleTypeRole: 'Viewer' }],
     // deepwidgets-trim: main_widget.menu_bar. The dev app is an accessory app with no Dock icon, as the packaged app.
     LSUIElement: true,
   }

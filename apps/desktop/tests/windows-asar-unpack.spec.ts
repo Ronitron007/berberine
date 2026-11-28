@@ -78,6 +78,16 @@ async function fixture(external: boolean) {
     ['@deepseek-ai/libreoffice-kit', { name: '@deepseek-ai/libreoffice-kit', optionalDependencies: { '@deepseek-ai/libreoffice-kit-win32-x64': '0.0.4' }, dependencies: { 'office-codec': '1' } }],
     ['@deepseek-ai/libreoffice-kit-win32-x64', { name: '@deepseek-ai/libreoffice-kit-win32-x64' }],
     ['office-codec', { name: 'office-codec' }],
+    ['@deepwidgets/mcp', { name: '@deepwidgets/mcp', dependencies: { '@deepwidgets/shell': '0.0.0', '@deepwidgets/widget-kit': '0.0.0', zod: '4.4.3', typescript: '6.0.3' } }],
+    ['@deepwidgets/widget-kit', { name: '@deepwidgets/widget-kit', dependencies: { react: '18.3.1', 'react-dom': '18.3.1', '@types/react': '18.3.31', '@types/react-dom': '18.3.7', '@openuidev/react-lang': '1.0.1' } }],
+    ['@deepwidgets/shell', { name: '@deepwidgets/shell' }],
+    ['react', { name: 'react' }],
+    ['react-dom', { name: 'react-dom' }],
+    ['@types/react', { name: '@types/react' }],
+    ['@types/react-dom', { name: '@types/react-dom' }],
+    ['@openuidev/react-lang', { name: '@openuidev/react-lang', dependencies: { zod: '4.4.3' } }],
+    ['zod', { name: 'zod' }],
+    ['typescript', { name: 'typescript' }],
   ] as const) {
     const directory = join(source, 'node_modules', name)
     await mkdir(directory, { recursive: true })
@@ -280,10 +290,11 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   await config.beforePack(input.context)
   await packageFixture(input)
   const archive = await readAsar(join(input.resources, 'app.asar'))
-  expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
-  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec']) {
-    expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
-  }
+    expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
+    expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
+    for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod']) {
+      expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
+    }
   for (const file of files) {
     expect(archive.getFile(join('dsh', engine, file), false).unpacked).toBe(true)
     expect(await readFile(join(input.resources, 'app.asar.unpacked', 'dsh', engine, file), 'utf8')).toBe('{}')

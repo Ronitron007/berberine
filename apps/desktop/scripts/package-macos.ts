@@ -77,19 +77,29 @@ export async function packageMacOSArtifacts(
   const secrets = Object.entries(environment).filter(([name]) => /KEY|SECRET|TOKEN|PASSWORD|APPLE_ID/iu.test(name)).map(([, value]) => value ?? '')
   const expected = resolveMacOSSigningEnvironment(environment)
   const credentials = resolveMacOSNotarizationEnvironment(environment)
-  const update = resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
-  const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
+  // deepwidgets-trim: packaged_app.rebrand. Support standalone signed builds (DSH_DESKTOP_AUTO_UPDATE_ENV=none) and deepWidgets.app naming.
+  // const update = resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
+  // const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
+  const update = environment.DSH_DESKTOP_AUTO_UPDATE_ENV?.trim() === 'none' ? undefined : resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
+  const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'deepWidgets.app')
   const root = await mkdtemp(join(dirname(artifactsRoot), 'notarization-'))
   const zipApp = join(root, 'zip', basename(appPath))
   const dmgApp = join(root, 'dmg', basename(appPath))
   const zipOutput = join(root, 'zip-artifacts')
   const dmgOutput = join(root, 'dmg-artifacts')
   try {
-    await verifyMacOSAppUpdateConfig(appPath, update)
+    // deepwidgets-trim: packaged_app.rebrand.
+    // await verifyMacOSAppUpdateConfig(appPath, update)
+    if (update !== undefined) await verifyMacOSAppUpdateConfig(appPath, update)
     await apple.copyApp(appPath, zipApp)
     await apple.copyApp(appPath, dmgApp)
-    await verifyMacOSAppUpdateConfig(zipApp, update)
-    await verifyMacOSAppUpdateConfig(dmgApp, update)
+    // deepwidgets-trim: packaged_app.rebrand.
+    // await verifyMacOSAppUpdateConfig(zipApp, update)
+    // await verifyMacOSAppUpdateConfig(dmgApp, update)
+    if (update !== undefined) {
+      await verifyMacOSAppUpdateConfig(zipApp, update)
+      await verifyMacOSAppUpdateConfig(dmgApp, update)
+    }
     apple.verifySignature(zipApp, expected)
     apple.verifySignature(dmgApp, expected)
     const results = await Promise.allSettled([
@@ -106,16 +116,25 @@ export async function packageMacOSArtifacts(
     if (failures.length > 0) {
       throw new AggregateError(failures.map(result => result.reason), 'desktop macOS packaging: artifact lanes failed')
     }
-    await verifyMacOSAppUpdateConfig(zipApp, update)
-    await verifyMacOSAppUpdateConfig(dmgApp, update)
+    // deepwidgets-trim: packaged_app.rebrand.
+    // await verifyMacOSAppUpdateConfig(zipApp, update)
+    // await verifyMacOSAppUpdateConfig(dmgApp, update)
+    if (update !== undefined) {
+      await verifyMacOSAppUpdateConfig(zipApp, update)
+      await verifyMacOSAppUpdateConfig(dmgApp, update)
+    }
     apple.verifySignature(zipApp, expected)
     apple.verifySignature(dmgApp, expected)
-    const base = `deepseek-harness-${version}-mac-${arch}`
+    // deepwidgets-trim: packaged_app.rebrand.
+    // const base = `deepseek-harness-${version}-mac-${arch}`
+    const base = `deepwidgets-${version}-mac-${arch}`
     const artifacts = [
       [dmgOutput, `${base}.dmg`],
       [zipOutput, `${base}.zip`],
       [zipOutput, `${base}.zip.blockmap`],
-      [zipOutput, desktopUpdateMetadataFilename(version, 'darwin', update.channel)],
+      // deepwidgets-trim: packaged_app.rebrand.
+      // [zipOutput, desktopUpdateMetadataFilename(version, 'darwin', update.channel)],
+      ...(update === undefined ? [] : [[zipOutput, desktopUpdateMetadataFilename(version, 'darwin', update.channel)] as const]),
     ] as const
     for (const [output, filename] of artifacts) {
       const file = join(output, filename)

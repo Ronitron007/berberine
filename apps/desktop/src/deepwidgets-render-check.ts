@@ -11,7 +11,7 @@
  * @module deepwidgets-render-check
  */
 import { isAbsolute } from 'node:path'
-import { BrowserWindow } from 'electron'
+import type { BrowserWindow } from 'electron'
 import { isCheckBuild, servePageFile } from './deepwidgets-page-path.ts'
 
 /** The host name of the check route. A live widget page has the widget origin of its slug (`deepwidgets-origin.ts`). */
@@ -213,6 +213,8 @@ export class DesktopRenderCheck {
   private async check(job: RenderCheckJob): Promise<RenderCheckResult> {
     if (this.stopped) return { ok: false, diagnostics: ['load-failed: the app is quitting'], warnings: [] }
     this.job = job
+    // Lazy-import `electron` so plain-Node packaging scripts (`smoke-runtime.ts`) can import `host-process.ts` (`parseRenderCheckJob`).
+    const { BrowserWindow } = await import('electron')
     const window = new BrowserWindow({
       width: WIDTH,
       height: HEIGHT,

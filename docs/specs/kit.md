@@ -228,7 +228,7 @@ The service `kit` keeps two values in memory for the section:
 
 ## Open points `kit.open`
 
-- `kit.packaged`: the packaged app keeps the core in `app.asar`, and its file rules remove the type files (`apps/desktop/packaging/README.md`). Thus the links of `kit.folder` work only in the dev app and in a CLI host. The packaged app can not be built today (`build.packaged_deepwidgets`). When it can, a unit must unpack the core next to `app.asar` and keep its type files.
+None. `kit.packaged` is solved by `docs/specs/packaged-app.md` (`packaged_app.unpack`, `packaged_app.paths`): `scripts/deepwidgets-packages.mjs` unpacks the 8 `CORE` packages and the gate toolchain into `app.asar.unpacked` while retaining their `.d.ts` files, `appCoreFolders()` resolves `app.asar.unpacked` paths, and `KitService` refreshes `<kit>/versions/<current>/core/<name>` symlinks on each Host start.
 
 ## Later `kit.later`
 
