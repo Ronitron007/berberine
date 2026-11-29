@@ -12,8 +12,9 @@
  * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
  * window_set of the layer changes the window frame, and the agent value is not in chosen. After the route sets the lock,
  * window_set of the lock gives operator-choice with its next step, and a call with the lock and the layer changes
- * neither one. A size for sample gives not-resizable. Both tools treat main as a slug that does not exist. With
- * "window": false in the settings file, window_get and window_set give mode-off.
+ * neither one. x and y of the locked window give window-locked, and after the route unlocks it, they move it. A
+ * resizable test widget changes its size while it is locked. A size for sample gives not-resizable. Both tools treat
+ * main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -25,7 +26,7 @@ import { createRequire } from 'node:module'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 
@@ -510,6 +511,21 @@ async function windowPart(client, base, settingsFile) {
       both.isError && refusals[1]?.code === 'operator-choice' && afterBoth?.locked === true && afterBoth.layer === 'normal' && JSON.stringify(afterBoth.chosen) === '["locked"]',
       JSON.stringify({ both: both.body, afterBoth }))
 
+    // locked_window_moves_by_agent: a lock stops each move, also a move of an agent.
+    const move = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
+    const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
+    const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
+      [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /unlock/.test(answer.body.error.nextStep ?? ''))
+        && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
+      JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
+    const routeUnlock = await windowRoute(base, 'sample', { locked: false })
+    const free = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
+    check('after the route unlocks the window, window_set of x and y moves it, and chosen keeps only the operator lock',
+      routeUnlock.status === 200 && !free.isError && free.body?.window?.x === 400 && free.body.window.y === 300 && JSON.stringify(free.body.window.chosen) === '["locked"]',
+      JSON.stringify({ routeUnlock, free: free.body }))
+    await resizablePart(tool, base)
+
     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250 })
     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
     check('a size for sample gives not-resizable and changes nothing',
@@ -547,6 +563,37 @@ async function windowPart(client, base, settingsFile) {
   } finally {
     await events.close()
   }
+}
+
+/** The slug of the resizable test widget of {@link resizablePart}. */
+const RESIZABLE_SLUG = 'mcp-window'
+
+/**
+ * window_manager.tools on a resizable test widget, which widget_install installs from widget_template with
+ * window { resizable: true }. A lock of the route does not stop a size of an agent (window_manager.provisional).
+ */
+async function resizablePart(tool, base) {
+  const template = await tool('widget_template', { slug: RESIZABLE_SLUG, title: 'MCP window' })
+  const dir = join(work, RESIZABLE_SLUG)
+  for (const file of template.body?.files ?? []) {
+    let text = file.text
+    if (file.path === 'src/index.ts') {
+      text = text.replace('    program: PROGRAM,\n', '    program: PROGRAM,\n    window: { resizable: true },\n')
+      if (text === file.text) throw new Error('the template has no line "program: PROGRAM,"')
+    }
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
+    writeFileSync(join(dir, file.path), text)
+  }
+  const installed = await tool('widget_install', { dir })
+  const fresh = (await tool('window_get', { slug: RESIZABLE_SLUG })).body?.window
+  check('the test widget with window { resizable: true } installs, and window_get gives resizable true',
+    !installed.isError && installed.body?.application === 'applied' && fresh?.resizable === true && JSON.stringify(fresh.chosen) === '[]',
+    JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, fresh }))
+  const lock = await windowRoute(base, RESIZABLE_SLUG, { locked: true })
+  const sized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 400, height: 250 })
+  check('a lock of the route does not stop a size of an agent, and the size is not in chosen',
+    lock.status === 200 && !sized.isError && sized.body?.window?.width === 400 && sized.body.window.height === 250 && sized.body.window.locked === true && JSON.stringify(sized.body.window.chosen) === '["locked"]',
+    JSON.stringify({ lock, sized: sized.body }))
 }
 
 let exitCode = 1

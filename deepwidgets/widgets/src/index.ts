@@ -275,14 +275,15 @@ export interface WindowData {
 
 /**
  * The error codes of a change of the window data (`window_manager.errors`), each with its HTTP status. The route
- * `POST /api/widget-windows/<slug>` (`window_manager.route`) gives each code except `operator-choice`: only an agent
- * change gives that code (`window_manager.tools`).
+ * `POST /api/widget-windows/<slug>` (`window_manager.route`) gives each code except `operator-choice` and
+ * `window-locked`: only an agent change gives these codes (`window_manager.tools`).
  */
 export const WINDOW_ERROR_STATUS = {
   'unknown-widget': 404,
   'no-window': 404,
   'not-resizable': 409,
   'operator-choice': 409,
+  'window-locked': 409,
   'bad-request': 400,
 } as const
 
@@ -319,7 +320,7 @@ export interface WindowChange {
 /**
  * Who makes a change of the window data. A value of the `operator`, on the bar or in the panel, is an operator choice.
  * A value of an `agent`, through `window_set` (`window_manager.tools`), is not one. An agent can not change a field with
- * an operator choice, and it can not reset the position.
+ * an operator choice, it can not move a locked window, and it can not reset the position.
  */
 export type WindowCaller = 'operator' | 'agent'
 
@@ -871,12 +872,12 @@ export class WidgetRecordsService extends Service {
    * position and its choice. The controls of the main widget call it.
    *
    * window_manager.tools: with `by: 'agent'`, the change is one of `window_set`, on the same parse and write. Its values
-   * are not operator choices, so `chosen` stays. A field with an operator choice refuses the whole change, and an agent
-   * change can not hold `reset`.
+   * are not operator choices, so `chosen` stays. A field with an operator choice refuses the whole change, a position
+   * for a locked window refuses it too, and an agent change can not hold `reset`.
    * @returns the whole window data after the write.
    * @throws {WindowError} the refusals of the route: `unknown-widget` for the main widget, `no-window` for a slug with no
-   *   live or failed entry, `not-resizable`, and `bad-request`. An agent change also gives `operator-choice`. A refused
-   *   change writes nothing.
+   *   live or failed entry, `not-resizable`, and `bad-request`. An agent change also gives `operator-choice` and
+   *   `window-locked`. A refused change writes nothing.
    */
   setWindow(slug: string, change: WindowChange, options: { by?: WindowCaller } = {}): Promise<WindowData> {
     return guard(() => runtimeOf(this).setWindow(slug, change, options.by ?? 'operator'))
@@ -2004,12 +2005,14 @@ export function apply(ctx: Context, config: Config): void {
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
    * `chosen`. `reset` deletes the position and its choice.
    *
-   * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` at its turn on the
-   * write chain, so an operator choice that lands just before it refuses it.
+   * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` and the lock at its
+   * turn on the write chain, so an operator choice or a lock that lands just before it refuses it. A lock stops each
+   * move, also a move of an agent, and not a resize (`window_manager.provisional`).
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
    *   `not-resizable` for a size of a slug whose window does not resize, `operator-choice` for an agent change of a field
-   *   with an operator choice, and `bad-request` for an agent change with `reset`. A refused change writes nothing.
+   *   with an operator choice, `window-locked` for an agent position of a locked window, and `bad-request` for an agent
+   *   change with `reset`. A refused change writes nothing.
    */
   async function setWindow(slug: string, change: WindowChange, by: WindowCaller): Promise<WindowData> {
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
@@ -2022,6 +2025,7 @@ export function apply(ctx: Context, config: Config): void {
       if (by === 'agent') {
         const taken = named.filter((field) => chosen.has(field))
         if (taken.length > 0) throw new WindowError('operator-choice', `the operator chose ${taken.join(' and ')} of the window of ${slug}, so an agent can not change ${taken.length === 1 ? 'it' : 'them'}; nothing changed`)
+        if (change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
       }
       const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
       if (change.layer !== undefined) next.layer = change.layer

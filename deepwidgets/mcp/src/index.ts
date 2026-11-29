@@ -130,6 +130,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'no-window': 'The widget has no window now: it is not live, it is turned off, or safe mode keeps it off. Call widget_list, and tell the user. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. Do not send width and height for it. The other fields still change.',
   'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
+  'window-locked': 'The window is locked, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
 }
 
 interface ToolError {
@@ -285,7 +286,7 @@ Each widget has one floating window. The user controls it on the window and in t
 3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
 4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it. It still takes clicks.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. Ask the user to unlock it. A lock does not stop a change of the size. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. Only the user shows or hides a window. You can read shown, but you can not set it.
@@ -1052,7 +1053,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'window' }))
 
     mcp.registerTool('window_set', {
-      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, and the call changes no field. A value that you set is not a choice of the user.',
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user.',
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)

@@ -129,7 +129,7 @@ When a mode is off, its tools stay in the tool list. A call of `widget_install`,
 
 When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
 
-`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` refuses a call that names such a field with the error `operator-choice`, and it then changes no field. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
+`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` refuses a call that names such a field with the error `operator-choice`, and it then changes no field. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. A lock does not stop a change of the size. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
 
 When the mode `library` is off, `library_template` gives `mode-off` (spec `agent_library.guide.mode`). `widget_install` and `widget_reload` also give `mode-off`, with the mode `library`, for a widget folder that has `page/`. A widget folder with no `page/` installs as before. A page that is installed keeps its window.
 
