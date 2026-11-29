@@ -18,7 +18,9 @@ The work has three stages, in this order:
 
 - **Lock:** a locked window can not move. It still takes clicks.
 
-- **Bar:** the strip that shows at the top of a widget window when the mouse is over the window.
+- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu.
+
+- **Chip:** the small form of a minimised widget window. It shows the title and one live value.
 
 - **Operator choice:** a value of the window data that the operator set, on the bar or in the panel.
 
@@ -81,17 +83,9 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 - Electron main adds the bar to each widget window. The bar is a separate view over the page, not a part of the page. Thus the page of an agent can not hide, change, or click the bar.
 
-- The bar is 24 points high, at the top of the window, over the page. It shows only while the mouse is over the window.
+- The unit `wm.bar` built a strip, 24 points high, at the top of the window, with a drag handle, a layer button, and a lock button. The unit `wm.pill` replaces it with the pill of `window_manager.pill`.
 
-- The bar has three controls:
-
-  - **Drag handle:** a drag moves the window. A locked window shows the handle as off, and the handle does not move the window.
-
-  - **Layer button:** it changes the layer from `top` to `normal`, and back.
-
-  - **Lock button:** it locks or unlocks the window.
-
-- The bar has no Hide button.
+- The bar shows only while the mouse is over the window.
 
 - A first click on a widget window takes effect at once, also when another app is in front (`acceptFirstMouse: true`). The click also reaches the page. The operator decided this on 2026-11-29.
 
@@ -100,6 +94,32 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 - Electron main writes each operator choice to the host route `window_manager.route`.
 
 - Electron main finds the mouse with `screen.getCursorScreenPoint()`. It does not use the page for this, because the page is agent code.
+
+## The pill and the chip `window_manager.pill`
+
+The operator chose this design on 2026-11-29, after the research of `wm_design.chrome`. A widget shows its content, and its window controls stay out of the way.
+
+- **At rest:** the window shows only the page. It has no chrome.
+
+- **On hover:** a small pill shows at the top-right corner, over the page. It has two parts: a grip and a more button.
+
+- **Grip:** a drag on it moves the window. A locked window does not move.
+
+- **More menu:** a click on the more button opens a menu with four items:
+
+  - **Keep on top:** a check mark. It changes the layer from `top` to `normal`, and back.
+
+  - **Lock position:** it locks or unlocks the window.
+
+  - **Minimise:** the window becomes a chip.
+
+  - **Close:** it hides the window. This is the Hide of `main_widget.window_state`. Show in the panel brings the window back.
+
+- **Chip:** a minimised window shows a small pill with the title and one live value. A click opens the window again at its last size and place. A drag moves the chip.
+
+- The minimised state is window data, and an operator choice. It stays through a restart, as the other fields do (`wm_design.persistence`).
+
+- Each control of the pill and of the menu is an operator choice, as the controls of the strip were.
 
 ## Move and resize `window_manager.move`
 
@@ -195,6 +215,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
+| The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |
 
 ## Checked facts `window_manager.checked`
