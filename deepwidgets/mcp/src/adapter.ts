@@ -3,43 +3,38 @@
  * newline-delimited JSON-RPC messages from stdin, sends each one as one POST to `/mcp` of the deepWidgets MCP server,
  * and writes each JSON-RPC message of the answer to stdout, one line each. Logs go only to stderr.
  *
- * Before it sends any MCP message, it gets a token with the handshake of `mcp_readme.handshake` and checks the proof
- * with the nonce of the port file. After a restart of the host it does the handshake again (`connect.adapter`).
- * See README.md `mcp_readme.adapter` and `docs/explore/connect-adapter/task/connect-adapter.md`.
- *
- * It imports only Node built-ins, so `lib/adapter.js` runs on the app binary with `ELECTRON_RUN_AS_NODE=1`.
+ * The HTTP side is the Streamable HTTP transport of `@modelcontextprotocol/client` 2.2.0: it sends the version headers
+ * (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`) and parses JSON and SSE answers. The adapter gives it one `fetch`
+ * that does the deepWidgets part: the token handshake with the proof check before any `/mcp` POST
+ * (`mcp_readme.handshake`), the current port of the port file, and the replay rule after a host restart.
  * @module @deepwidgets/mcp/adapter
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { realpathSync } from 'node:fs'
-import { request, type ClientRequest, type IncomingHttpHeaders, type IncomingMessage } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http'
 import { homedir as osHomedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { StringDecoder } from 'node:string_decoder'
 import type { Readable, Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
+import { StreamableHTTPClientTransport, type JSONRPCMessage } from '@modelcontextprotocol/client'
 
-/** The largest stdin line and the largest SSE frame: 16 MiB. */
+/** The largest stdin line: 16 MiB. */
 export const LINE_LIMIT = 16 * 1024 * 1024
-/** The largest full (non-SSE) answer body the adapter reads. */
-const BODY_LIMIT = 64 * 1024 * 1024
-/** The largest token answer body. */
 const TOKEN_BODY_LIMIT = 4096
-/** The time limit of one token POST. */
 const TOKEN_TIMEOUT_MS = 5_000
-/** The hard time budget of one message while deepWidgets does not run or starts (`did not run` outcomes). */
+/** The hard time budget of one message while deepWidgets does not run or still starts. */
 export const SEND_BUDGET_MS = 10_000
 /** The pause between two tries when the server gave no `Retry-After`, so a refused port is not a hot loop. */
 const RETRY_FLOOR_MS = 100
-/** How long the adapter waits to flush stdout after stdin ends. */
 const FLUSH_MS = 2_000
-/** The first protocol revision that is routed by the body claim and needs the standard headers. */
+/** The first revision that is routed by the body claim; an older `initialize` result sets the connection header. */
 const MODERN_REVISION = '2026-07-28'
-const PROTOCOL_VERSION_META = 'io.modelcontextprotocol/protocolVersion'
 /** Electron main marks its own answers with this header (`apps/desktop/src/deepwidgets-mcp-port.ts`). */
 const ANSWER_HEADER = 'x-deepwidgets-answer'
+/** Names the exchange of one send for the adapter `fetch`; it is removed before the request leaves. */
+const EXCHANGE_HEADER = 'x-deepwidgets-adapter-exchange'
 const APP_ID = /^[\x20-\x7e]{1,64}$/
 const PROOF = /^[0-9a-f]{64}$/
 const USAGE = 'usage: deepwidgets-mcp --app <id>\n  <id>: the chat app, 1 to 64 printable ASCII characters (for example claude-desktop)\n'
@@ -67,17 +62,14 @@ export function errorText(reason: ErrorReason, port?: number): string {
   }
 }
 
-/** One JSON-RPC error line object of the adapter for request `id`. */
+/** One JSON-RPC error of the adapter for request `id`. */
 export function adapterError(id: JsonRpcId, reason: ErrorReason, options: { port?: number; detail?: string } = {}): Json {
   const data: Json = { reason }
   if (options.detail !== undefined) data.detail = options.detail
   return { jsonrpc: '2.0', id, error: { code: ERROR_CODES[reason], message: errorText(reason, options.port), data } }
 }
 
-/**
- * The value of `--app <id>` or `--app=<id>`, or undefined when it is missing, repeated with no value, or not 1 to 64
- * printable ASCII characters.
- */
+/** The value of `--app <id>` or `--app=<id>`, or undefined when it is missing or not 1 to 64 printable ASCII characters. */
 export function parseApp(argv: readonly string[]): string | undefined {
   let app: string | undefined
   for (let i = 0; i < argv.length; i += 1) {
@@ -110,148 +102,6 @@ export function portFilePath(home: string): string {
   return join(home, 'deepwidgets', 'mcp.json')
 }
 
-const BASE64_PREFIX = '=?base64?'
-const BASE64_SUFFIX = '?='
-
-/** The header value encoding of the SDK client (`encodeMcpParamValue` of `@modelcontextprotocol/client` 2.2.0). */
-export function encodeMcpParamValue(value: string): string {
-  let plain = value.length > 0 && !(value.startsWith(BASE64_PREFIX) && value.endsWith(BASE64_SUFFIX)) && value === value.trim()
-  for (let i = 0; plain && i < value.length; i += 1) {
-    const c = value.charCodeAt(i)
-    if (!(c === 9 || (c >= 0x20 && c <= 0x7e))) plain = false
-  }
-  return plain ? value : `${BASE64_PREFIX}${Buffer.from(value, 'utf8').toString('base64')}${BASE64_SUFFIX}`
-}
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
-const isId = (value: unknown): value is JsonRpcId => typeof value === 'string' || typeof value === 'number'
-
-/** The body field that `Mcp-Name` mirrors for `method`, or undefined when the method has none. */
-function nameSource(method: string): string | undefined {
-  switch (method) {
-    case 'tools/call':
-    case 'prompts/get': return 'name'
-    case 'resources/read': return 'uri'
-    case 'tasks/get':
-    case 'tasks/update':
-    case 'tasks/cancel': return 'taskId'
-    default: return undefined
-  }
-}
-
-/**
- * The version headers of one POST, a copy of what the SDK client sends. For ONE request with a body claim
- * `params._meta["io.modelcontextprotocol/protocolVersion"]`: `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` when
- * its source field is a string. Otherwise `MCP-Protocol-Version` = `legacyVersion` only when it is older than the
- * modern revision. Notifications, client responses, and batches get no `Mcp-Method` or `Mcp-Name`.
- * @param legacyVersion - the `protocolVersion` of the last relayed `initialize` result.
- */
-export function versionHeaders(message: unknown, legacyVersion: string | undefined): Record<string, string> {
-  if (isObject(message) && typeof message.method === 'string' && isId(message.id)) {
-    const params = isObject(message.params) ? message.params : undefined
-    const meta = params !== undefined && isObject(params._meta) ? params._meta : undefined
-    const claim = meta?.[PROTOCOL_VERSION_META]
-    if (typeof claim === 'string') {
-      const headers: Record<string, string> = { 'MCP-Protocol-Version': claim, 'Mcp-Method': message.method }
-      const field = nameSource(message.method)
-      const value = field === undefined ? undefined : params?.[field]
-      if (typeof value === 'string') headers['Mcp-Name'] = encodeMcpParamValue(value)
-      return headers
-    }
-  }
-  return legacyVersion !== undefined && legacyVersion < MODERN_REVISION ? { 'MCP-Protocol-Version': legacyVersion } : {}
-}
-
-/** The requests (messages with `method` and `id`) of one stdin message or batch, with their ids and methods. */
-export function requestsOf(message: unknown): { id: JsonRpcId; method: string }[] {
-  const items = Array.isArray(message) ? message : [message]
-  const out: { id: JsonRpcId; method: string }[] = []
-  for (const item of items) if (isObject(item) && typeof item.method === 'string' && isId(item.id)) out.push({ id: item.id, method: item.method })
-  return out
-}
-
-/** A map key that keeps the string id "1" and the number id 1 apart. */
-const idKey = (id: JsonRpcId): string => JSON.stringify(id)
-
-/** The media type of a `content-type` value with no parameters, lower case. */
-export function mediaType(value: string | undefined): string {
-  return (value ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
-}
-
-export class SseFrameTooLarge extends Error {}
-
-/**
- * An incremental parser of a `text/event-stream` body. It is safe for UTF-8 split across chunks and for LF, CRLF, and CR
- * line ends. It strips ONE space after `data:`, joins `data:` lines with `\n`, ignores comments, `id:`, and `retry:`,
- * and gives the data of each event with no `event:` field or `event: message`. Empty data is ignored.
- */
-export class SseParser {
-  private readonly decoder = new StringDecoder('utf8')
-  private buffer = ''
-  private data: string[] = []
-  private dataSize = 0
-  private event = ''
-
-  /**
-   * Parse one chunk.
-   * @returns the data of each event that the chunk completes.
-   * @throws SseFrameTooLarge when one frame grows over 16 MiB.
-   */
-  push(chunk: Buffer | string): string[] {
-    this.buffer += typeof chunk === 'string' ? chunk : this.decoder.write(chunk)
-    return this.drain(false)
-  }
-
-  /** The end of the body: an event with no blank line after it is discarded, as the SSE rules say. */
-  end(): string[] {
-    this.buffer += this.decoder.end()
-    return this.drain(true)
-  }
-
-  private drain(final: boolean): string[] {
-    const out: string[] = []
-    let start = 0
-    for (;;) {
-      let i = start
-      while (i < this.buffer.length && this.buffer[i] !== '\n' && this.buffer[i] !== '\r') i += 1
-      if (i >= this.buffer.length) break
-      // A CR at the very end may be the first half of a CRLF; wait for the next chunk unless this is the end.
-      if (this.buffer[i] === '\r' && i === this.buffer.length - 1 && !final) break
-      const line = this.buffer.slice(start, i)
-      start = this.buffer[i] === '\r' && this.buffer[i + 1] === '\n' ? i + 2 : i + 1
-      const data = this.line(line)
-      if (data !== undefined) out.push(data)
-    }
-    this.buffer = this.buffer.slice(start)
-    if (this.dataSize + this.buffer.length > LINE_LIMIT) throw new SseFrameTooLarge('an SSE frame is larger than 16 MiB')
-    return out
-  }
-
-  private line(line: string): string | undefined {
-    if (line === '') {
-      const data = this.data.join('\n')
-      const event = this.event
-      this.data = []
-      this.dataSize = 0
-      this.event = ''
-      return data !== '' && (event === '' || event === 'message') ? data : undefined
-    }
-    if (line.startsWith(':')) return undefined
-    const colon = line.indexOf(':')
-    const field = colon === -1 ? line : line.slice(0, colon)
-    let value = colon === -1 ? '' : line.slice(colon + 1)
-    if (value.startsWith(' ')) value = value.slice(1)
-    if (field === 'data') {
-      this.data.push(value)
-      this.dataSize += value.length + 1
-      if (this.dataSize > LINE_LIMIT) throw new SseFrameTooLarge('an SSE frame is larger than 16 MiB')
-    } else if (field === 'event') {
-      this.event = value
-    }
-    return undefined
-  }
-}
-
 /** The proof check: `timingSafeEqual` of the lower case hex proof and HMAC-SHA256(key = nonce, challenge) in hex. */
 export function proofMatches(nonce: string, challenge: string, proof: string): boolean {
   if (!PROOF.test(proof)) return false
@@ -260,7 +110,28 @@ export function proofMatches(nonce: string, challenge: string, proof: string): b
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
-/** The parsed port file, or undefined when it is missing or not valid. `text` tells a changed file apart. */
+const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isId = (value: unknown): value is JsonRpcId => typeof value === 'string' || typeof value === 'number'
+/** A map key that keeps the string id "1" and the number id 1 apart. */
+const idKey = (id: JsonRpcId): string => JSON.stringify(id)
+
+/** The requests (messages with `method` and `id`) of one stdin message or batch. */
+export function requestsOf(message: unknown): { id: JsonRpcId; method: string }[] {
+  const out: { id: JsonRpcId; method: string }[] = []
+  for (const item of Array.isArray(message) ? message : [message]) if (isObject(item) && typeof item.method === 'string' && isId(item.id)) out.push({ id: item.id, method: item.method })
+  return out
+}
+
+const isAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true
+const mediaType = (value: string | null | undefined): string => (value ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
+
+/** A failure of the adapter `fetch` that decides the error line of each pending id. */
+export class AdapterFailure extends Error {
+  constructor(readonly reason: ErrorReason, message: string, readonly port?: number) {
+    super(message)
+  }
+}
+
 interface PortInfo { port: number; nonce: string; text: string }
 
 async function readPortFile(file: string): Promise<PortInfo | undefined> {
@@ -286,11 +157,7 @@ async function readPortFile(file: string): Promise<PortInfo | undefined> {
 /** The binding of all lines: one token on one port, with a generation so a stale failure does not drop a new one. */
 interface Binding { port: number; token: string; generation: number }
 
-/** The outcome of a handshake that did not give a binding. `retry` = the server did not answer yet (did not run). */
-type HandshakeFailure =
-  | { kind: 'retry'; waitMs: number; detail: string }
-  | { kind: 'proof-failed'; port: number }
-  | { kind: 'bad-answer'; detail: string }
+type HandshakeResult = Binding | { kind: 'retry'; waitMs: number; detail: string } | AdapterFailure
 
 /** The arguments of {@link runAdapter}. `budgetMs` and `homedir` are for tests. */
 export interface AdapterIo {
@@ -303,27 +170,19 @@ export interface AdapterIo {
   homedir?: string
 }
 
-/** One raw HTTP answer as far as the adapter reads it before it decides. */
-type SendOutcome =
-  | { kind: 'not-connected'; detail: string }
-  | { kind: 'after-connect'; detail: string }
-  | { kind: 'aborted' }
-  | { kind: 'response'; res: IncomingMessage; req: ClientRequest }
-
 /** Seconds of `Retry-After` as ms; a missing or invalid value is 0. */
 function retryAfterMs(headers: IncomingHttpHeaders): number {
   const value = headers['retry-after']
   return typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) * 1000 : 0
 }
 
-const sleep = (ms: number, signal: AbortSignal): Promise<void> => new Promise((done) => {
-  if (signal.aborted) { done(); return }
-  const timer = setTimeout(() => { signal.removeEventListener('abort', stop); done() }, ms)
+const sleep = (ms: number, signal: AbortSignal | undefined): Promise<void> => new Promise((done) => {
+  if (signal?.aborted === true) { done(); return }
   const stop = (): void => { clearTimeout(timer); done() }
-  signal.addEventListener('abort', stop, { once: true })
+  const timer = setTimeout(() => { signal?.removeEventListener('abort', stop); done() }, ms)
+  signal?.addEventListener('abort', stop, { once: true })
 })
 
-/** Read a full body up to `limit` bytes. Rejects on a cut body or a body over the limit. */
 function readBody(res: IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((done, fail) => {
     const chunks: Buffer[] = []
@@ -340,8 +199,27 @@ function readBody(res: IncomingMessage, limit: number): Promise<Buffer> {
   })
 }
 
-/** Flatten one level: a batch answer gives each of its messages. */
-const messagesOf = (value: unknown): unknown[] => Array.isArray(value) ? value : [value]
+/** One raw HTTP exchange on a new connection (`agent: false`); `connected` tells whether the socket emitted `connect`. */
+function rawRequest(port: number, path: string, method: string, headers: Record<string, string>, body: string | undefined, signal: AbortSignal | undefined):
+Promise<{ res: IncomingMessage } | { error: Error; connected: boolean }> {
+  return new Promise((done) => {
+    let connected = false
+    let settled = false
+    const settle = (value: { res: IncomingMessage } | { error: Error; connected: boolean }): void => { if (!settled) { settled = true; done(value) } }
+    let req
+    try {
+      req = request({ host: '127.0.0.1', port, path, method, agent: false, headers, ...(signal === undefined ? {} : { signal }) })
+    } catch (error) {
+      // Node refused a header value: this message fails, the others go on.
+      settle({ error: error instanceof Error ? error : new Error(String(error)), connected: true })
+      return
+    }
+    req.on('socket', (socket) => { socket.once('connect', () => { connected = true }) })
+    req.on('error', (error) => { settle({ error, connected }) })
+    req.on('response', (res) => { settle({ res }) })
+    req.end(body)
+  })
+}
 
 /**
  * Run the adapter until stdin ends.
@@ -358,26 +236,24 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   const portFile = portFilePath(adapterHome(io.env, io.homedir ?? osHomedir()))
   const log = (text: string): void => { stderr.write(`deepwidgets-mcp[${app}]: ${text}\n`) }
 
-  const stop = new AbortController()
   let stopped = false
   let finish!: (code: number) => void
   const finished = new Promise<number>((done) => { finish = done })
 
   // ---- stdout: one line writer with back pressure ----
   let paused = false
-  const streams = new Set<IncomingMessage>()
+  const bodies = new Set<IncomingMessage>()
   let reader: ReturnType<typeof createInterface> | undefined
   function write(message: unknown): void {
     if (stdout.writableEnded || stdout.destroyed) return
-    const ok = stdout.write(`${JSON.stringify(message)}\n`)
-    if (!ok && !paused) {
+    if (!stdout.write(`${JSON.stringify(message)}\n`) && !paused) {
       paused = true
       reader?.pause()
-      for (const res of streams) res.pause()
+      for (const res of bodies) res.pause()
       stdout.once('drain', () => {
         paused = false
         if (!stopped) reader?.resume()
-        for (const res of streams) res.resume()
+        for (const res of bodies) res.resume()
       })
     }
   }
@@ -389,117 +265,81 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   // ---- the binding and the handshake ----
   let binding: Binding | undefined
   let generation = 0
-  let recovery: Promise<Binding | HandshakeFailure> | undefined
-  /** The `protocolVersion` of the last relayed `initialize` result. */
-  let legacyVersion: string | undefined
+  let recovery: Promise<HandshakeResult> | undefined
+  const dropBinding = (failed: Binding): void => { if (binding?.generation === failed.generation) binding = undefined }
 
-  function dropBinding(failed: Binding): void {
-    if (binding !== undefined && binding.generation === failed.generation) binding = undefined
-  }
-
-  function postToken(port: number, challenge: string, timeoutMs: number): Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer } | { error: string; connected: boolean }> {
-    return new Promise((done) => {
-      let connected = false
-      let settled = false
-      const settle = (value: { status: number; headers: IncomingHttpHeaders; body: Buffer } | { error: string; connected: boolean }): void => {
-        if (settled) return
-        settled = true
-        clearTimeout(timer)
-        done(value)
-      }
-      const req = request({ host: '127.0.0.1', port, path: '/mcp/token', method: 'POST', agent: false, signal: stop.signal, headers: { 'content-type': 'application/json' } })
-      const timer = setTimeout(() => { req.destroy(new Error('the token request took longer than 5 s')) }, Math.max(1, timeoutMs))
-      req.on('socket', (socket) => { socket.once('connect', () => { connected = true }) })
-      req.on('error', (error) => { settle({ error: error.message, connected }) })
-      req.on('response', (res) => {
-        readBody(res, TOKEN_BODY_LIMIT).then(
-          (body) => { settle({ status: res.statusCode ?? 0, headers: res.headers, body }) },
-          (error: unknown) => { settle({ error: error instanceof Error ? error.message : String(error), connected: true }) },
-        )
-      })
-      req.end(JSON.stringify({ agent: app, challenge }))
-    })
-  }
-
-  /** One handshake; when the port file changed during a failed proof, read it again and try once more. */
-  async function handshake(deadline: number): Promise<Binding | HandshakeFailure> {
+  async function handshake(deadline: number): Promise<HandshakeResult> {
     for (let attempt = 0; ; attempt += 1) {
       const info = await readPortFile(portFile)
       if (info === undefined) return { kind: 'retry', waitMs: 0, detail: `no valid port file at ${portFile}` }
       const challenge = randomBytes(16).toString('base64url')
-      const answer = await postToken(info.port, challenge, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now()))
-      if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error}` }
-      if (answer.status === 503 && answer.headers[ANSWER_HEADER] === 'electron-main') return { kind: 'retry', waitMs: retryAfterMs(answer.headers), detail: 'deepWidgets is starting (503)' }
-      if (answer.status !== 200 || mediaType(answer.headers['content-type']) !== 'application/json') return { kind: 'bad-answer', detail: `the token step answered ${String(answer.status)}` }
+      const timeout = AbortSignal.timeout(Math.max(1, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now())))
+      const answer = await rawRequest(info.port, '/mcp/token', 'POST', { 'content-type': 'application/json' }, JSON.stringify({ agent: app, challenge }), AbortSignal.any([timeout, stopAll.signal]))
+      if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error.message}` }
+      const { res } = answer
+      if (res.statusCode === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
+        res.resume()
+        return { kind: 'retry', waitMs: retryAfterMs(res.headers), detail: 'deepWidgets is starting (503)' }
+      }
+      let body: Buffer
+      try {
+        body = await readBody(res, TOKEN_BODY_LIMIT)
+      } catch (error) {
+        return new AdapterFailure('bad-answer', `the token answer was cut or too large: ${error instanceof Error ? error.message : String(error)}`)
+      }
+      if (res.statusCode !== 200) return new AdapterFailure('bad-answer', `the token step answered ${String(res.statusCode)}`)
       let parsed: unknown
       try {
-        parsed = JSON.parse(answer.body.toString('utf8'))
+        parsed = JSON.parse(body.toString('utf8'))
       } catch {
-        return { kind: 'bad-answer', detail: 'the token step answered a body that is not JSON' }
+        return new AdapterFailure('bad-answer', 'the token step answered a body that is not JSON')
       }
       const token = isObject(parsed) ? parsed.token : undefined
       const proof = isObject(parsed) ? parsed.proof : undefined
-      if (typeof token !== 'string' || token === '' || /\s/.test(token)) return { kind: 'bad-answer', detail: 'the token step answered no usable token' }
+      if (typeof token !== 'string' || token === '' || /\s/.test(token)) return new AdapterFailure('bad-answer', 'the token step answered no usable token')
       if (typeof proof === 'string' && proofMatches(info.nonce, challenge, proof)) {
         generation += 1
         return { port: info.port, token, generation }
       }
-      // The host may have restarted between the read of the file and the token POST.
+      // The host may have restarted between the read of the file and the token POST: one more try on the new file.
       const again = await readPortFile(portFile)
       if (attempt === 0 && again !== undefined && again.text !== info.text && Date.now() < deadline) continue
       log(`the server on port ${String(info.port)} failed the proof check; no MCP message was sent to it`)
-      return { kind: 'proof-failed', port: info.port }
+      return new AdapterFailure('proof-failed', `proof check failed on port ${String(info.port)}`, info.port)
     }
   }
 
   /** The current binding, or the result of the one recovery that runs; every waiter uses that result. */
-  function bind(deadline: number): Promise<Binding | HandshakeFailure> {
+  function bind(deadline: number): Promise<HandshakeResult> {
     if (binding !== undefined) return Promise.resolve(binding)
-    if (recovery === undefined) {
-      recovery = handshake(deadline).then((result) => {
-        if ('token' in result) binding = result
-        return result
-      }).finally(() => { recovery = undefined })
-    }
+    recovery ??= handshake(deadline).then((result) => {
+      if ('token' in result) binding = result
+      return result
+    }).finally(() => { recovery = undefined })
     return recovery
   }
 
-  // ---- one POST on /mcp ----
-  function post(b: Binding, text: string, headers: Record<string, string>, signal: AbortSignal): Promise<SendOutcome> {
-    return new Promise((done) => {
-      let connected = false
-      let settled = false
-      const settle = (value: SendOutcome): void => { if (!settled) { settled = true; done(value) } }
-      // A header value that Node refuses throws here, which rejects this promise for this message only.
-      const req = request({
-        host: '127.0.0.1', port: b.port, path: '/mcp', method: 'POST', agent: false, signal,
-        headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${b.token}`, ...headers },
-      })
-      req.on('socket', (socket) => { socket.once('connect', () => { connected = true }) })
-      req.on('error', (error: NodeJS.ErrnoException) => {
-        if (signal.aborted) settle({ kind: 'aborted' })
-        else settle(connected ? { kind: 'after-connect', detail: error.message } : { kind: 'not-connected', detail: error.message })
-      })
-      req.on('response', (res) => { settle({ kind: 'response', res, req }) })
-      req.end(text)
-    })
-  }
-
-  /** The pending requests of one exchange (one stdin line). */
+  // ---- exchanges: one stdin line each ----
   interface Exchange {
     pending: Map<string, { id: JsonRpcId; method: string }>
     cancelled: Set<string>
     abort: AbortController
+    /** The body of the answer was cut (a socket error after the status line). */
+    cut: boolean
+    sse: boolean
+    streamEnd: Promise<void>
+    endStream: () => void
   }
-  const exchanges = new Set<Exchange>()
-  /** Each pending request id and its exchange, for cancellation. */
+  const exchanges = new Map<string, Exchange>()
+  /** Each pending request id and its exchange, for replies and cancellation. */
   const pendingIds = new Map<string, Exchange>()
+  let nextExchange = 0
+  const stopAll = new AbortController()
 
   function settle(exchange: Exchange, key: string): void {
     exchange.pending.delete(key)
     if (pendingIds.get(key) === exchange) pendingIds.delete(key)
   }
-
   function failAll(exchange: Exchange, make: (id: JsonRpcId) => Json): void {
     for (const [key, item] of [...exchange.pending]) {
       settle(exchange, key)
@@ -507,202 +347,187 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /** Relay one answer message: a reply for a pending id settles it once; other messages are relayed as they are. */
-  function relay(exchange: Exchange, message: unknown): void {
-    if (isObject(message) && isId(message.id) && message.method === undefined && ('result' in message || 'error' in message)) {
-      const key = idKey(message.id)
-      if (exchange.cancelled.has(key)) return
-      const item = exchange.pending.get(key)
-      if (item !== undefined) {
-        settle(exchange, key)
-        if (item.method === 'initialize' && isObject(message.result) && typeof message.result.protocolVersion === 'string') legacyVersion = message.result.protocolVersion
-      }
-    }
-    write(message)
-  }
-
-  function relayText(exchange: Exchange, text: string): void {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch {
-      log('an answer message was not JSON; it was dropped')
-      return
-    }
-    for (const message of messagesOf(parsed)) relay(exchange, message)
-  }
-
-  /** Read an SSE answer and write each message as it arrives. Resolves true for a full body, false for a cut one. */
-  function streamSse(exchange: Exchange, res: IncomingMessage): Promise<boolean> {
-    return new Promise((done) => {
-      const parser = new SseParser()
-      let ended = false
-      streams.add(res)
-      if (paused) res.pause()
-      const close = (full: boolean): void => {
-        streams.delete(res)
-        done(full)
-      }
-      res.on('data', (chunk: Buffer) => {
-        try {
-          for (const data of parser.push(chunk)) relayText(exchange, data)
-        } catch (error) {
-          log(error instanceof Error ? error.message : String(error))
-          res.destroy()
-        }
-      })
-      res.on('end', () => {
-        ended = true
-        try {
-          for (const data of parser.end()) relayText(exchange, data)
-        } catch {
-          // An unfinished frame at the end is discarded.
-        }
-        close(true)
-      })
-      res.on('error', () => { /* 'close' decides */ })
-      res.on('close', () => { if (!ended) close(false) })
-    })
-  }
-
-  /** Handle one full answer body (any status but 202 and SSE). */
-  async function fullBody(exchange: Exchange, res: IncomingMessage, status: number): Promise<boolean> {
-    let body: Buffer
-    try {
-      body = await readBody(res, BODY_LIMIT)
-    } catch {
-      return false
-    }
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(body.toString('utf8'))
-    } catch {
-      parsed = undefined
-    }
-    const isJson = mediaType(res.headers['content-type']) === 'application/json'
-    for (const message of messagesOf(parsed)) {
-      if (!isObject(message) || message.jsonrpc !== '2.0') continue
-      if (status !== 200 && message.id === null && isObject(message.error) && exchange.pending.size > 0) {
-        // An error with id null on a POST that carried request ids is the answer of each pending id.
-        for (const [key, item] of [...exchange.pending]) {
-          settle(exchange, key)
-          write({ ...message, id: item.id })
-        }
-        continue
-      }
-      if (status === 200 && !isJson) continue
-      relay(exchange, message)
-    }
-    if (exchange.pending.size > 0) {
-      const detail = status === 200 ? 'the answer had no reply for this id' : `deepWidgets answered ${String(status)}`
-      failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail }))
-    }
-    return true
-  }
-
-  /** Send one stdin line and relay its answer, with the replay rule of `connect.adapter` (task §3). */
-  async function exchangeLine(text: string, message: unknown): Promise<void> {
-    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController() }
-    for (const item of requestsOf(message)) {
-      const key = idKey(item.id)
-      exchange.pending.set(key, item)
-      pendingIds.set(key, exchange)
-    }
-    exchanges.add(exchange)
-    const onStop = (): void => { exchange.abort.abort() }
-    stop.signal.addEventListener('abort', onStop, { once: true })
-    try {
-      await sendWithReplay(exchange, text, message)
-    } finally {
-      stop.signal.removeEventListener('abort', onStop)
-      for (const key of exchange.pending.keys()) if (pendingIds.get(key) === exchange) pendingIds.delete(key)
-      exchanges.delete(exchange)
-    }
-  }
-
-  async function sendWithReplay(exchange: Exchange, text: string, message: unknown): Promise<void> {
+  /**
+   * The `fetch` of the transport. It sends on the port of the binding with its token, and applies the replay rule:
+   * a send that did not run (no `connect`, or Electron main's 503) is sent again until the budget ends; a 401 gets one
+   * new handshake and one resend; a send that may have run (error after `connect`, 502) is never sent again.
+   */
+  async function adapterFetch(_url: string | URL, init?: RequestInit): Promise<Response> {
+    const headers = new Headers(init?.headers)
+    const exchange = exchanges.get(headers.get(EXCHANGE_HEADER) ?? '')
+    headers.delete(EXCHANGE_HEADER)
+    const method = init?.method ?? 'GET'
+    const body = typeof init?.body === 'string' ? init.body : undefined
+    const signal = init?.signal ?? undefined
     const deadline = Date.now() + budgetMs
     let unauthorized = 0
-    const notRunning = (detail: string): void => {
-      log(`not sent: ${detail}`)
-      failAll(exchange, (id) => adapterError(id, 'not-running'))
-    }
     for (;;) {
-      if (exchange.abort.signal.aborted || stopped) return
-      if (Date.now() >= deadline) { notRunning('deepWidgets did not answer within 10 s'); return }
+      if (signal?.aborted === true) throw new DOMException('aborted', 'AbortError')
+      if (Date.now() >= deadline) throw new AdapterFailure('not-running', 'deepWidgets did not answer within the budget')
       const bound = await bind(deadline)
-      if (exchange.abort.signal.aborted || stopped) return
+      if (bound instanceof AdapterFailure) throw bound
       if (!('token' in bound)) {
-        if (bound.kind === 'proof-failed') { failAll(exchange, (id) => adapterError(id, 'proof-failed', { port: bound.port })); return }
-        if (bound.kind === 'bad-answer') { log(bound.detail); failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail: bound.detail })); return }
         const left = deadline - Date.now()
-        if (left <= 0) { notRunning(bound.detail); return }
-        await sleep(Math.min(Math.max(bound.waitMs, RETRY_FLOOR_MS), left), exchange.abort.signal)
+        if (left <= 0) throw new AdapterFailure('not-running', bound.detail)
+        await sleep(Math.min(Math.max(bound.waitMs, RETRY_FLOOR_MS), left), signal)
         continue
       }
-      let headers: Record<string, string>
-      let outcome: SendOutcome
-      try {
-        headers = versionHeaders(message, legacyVersion)
-        outcome = await post(bound, text, headers, exchange.abort.signal)
-      } catch (error) {
-        // Node refused a header value: this message fails, the others go on.
-        const detail = `the message can not be sent: ${error instanceof Error ? error.message : String(error)}`
-        log(detail)
-        failAll(exchange, (id) => ({ jsonrpc: '2.0', id, error: { code: -32600, message: 'Invalid Request', data: { detail } } }))
-        return
-      }
-      if (outcome.kind === 'aborted') return
-      if (outcome.kind === 'not-connected') {
-        // The socket never connected, so the message did not run: hand shake again and resend.
+      const plain: Record<string, string> = {}
+      headers.forEach((value, name) => { plain[name] = value })
+      plain.authorization = `Bearer ${bound.token}`
+      const answer = await rawRequest(bound.port, '/mcp', method, plain, body, signal)
+      if ('error' in answer) {
+        if (isAborted(signal)) throw new DOMException('aborted', 'AbortError')
+        if (answer.connected) {
+          dropBinding(bound)
+          throw new AdapterFailure('outcome-unknown', `the connection dropped after the request was sent: ${answer.error.message}`)
+        }
         dropBinding(bound)
         const left = deadline - Date.now()
-        if (left <= 0) { notRunning(outcome.detail); return }
-        await sleep(Math.min(RETRY_FLOOR_MS, left), exchange.abort.signal)
+        if (left <= 0) throw new AdapterFailure('not-running', answer.error.message)
+        await sleep(Math.min(RETRY_FLOOR_MS, left), signal)
         continue
       }
-      if (outcome.kind === 'after-connect') {
-        dropBinding(bound)
-        log(`the connection dropped after the request was sent: ${outcome.detail}`)
-        failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
-        return
-      }
-      const { res } = outcome
+      const { res } = answer
       const status = res.statusCode ?? 0
       if (status === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
         res.resume()
         const left = deadline - Date.now()
-        if (left <= 0) { notRunning('deepWidgets is starting (503)'); return }
-        await sleep(Math.min(Math.max(retryAfterMs(res.headers), RETRY_FLOOR_MS), left), exchange.abort.signal)
+        if (left <= 0) throw new AdapterFailure('not-running', 'deepWidgets is starting (503)')
+        await sleep(Math.min(Math.max(retryAfterMs(res.headers), RETRY_FLOOR_MS), left), signal)
         continue
       }
       if (status === 401) {
         res.resume()
         dropBinding(bound)
         unauthorized += 1
-        if (unauthorized >= 2) { notRunning('deepWidgets refused the token twice (401)'); return }
+        if (unauthorized >= 2) throw new AdapterFailure('not-running', 'deepWidgets refused the token twice (401)')
         continue
       }
       if (status === 502) {
         res.resume()
         dropBinding(bound)
-        log('deepWidgets answered 502; the request may have run')
-        failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
-        return
+        throw new AdapterFailure('outcome-unknown', 'deepWidgets answered 502; the request may have run')
       }
-      if (status === 202) { res.resume(); return }
-      const full = status === 200 && mediaType(res.headers['content-type']) === 'text/event-stream'
-        ? await streamSse(exchange, res)
-        : await fullBody(exchange, res, status)
-      if (exchange.abort.signal.aborted || stopped) return
-      if (!full) {
-        dropBinding(bound)
-        log('the answer was cut; the request may have run')
-        failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
-        return
+      if (exchange !== undefined) exchange.sse = mediaType(res.headers['content-type']) === 'text/event-stream'
+      return toResponse(res, exchange, bound)
+    }
+  }
+
+  /** A web `Response` over the Node answer that pauses with stdout and marks a cut body on its exchange. */
+  function toResponse(res: IncomingMessage, exchange: Exchange | undefined, bound: Binding): Response {
+    const responseHeaders = new Headers()
+    for (const [name, value] of Object.entries(res.headers)) {
+      if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item)
+      else if (value !== undefined) responseHeaders.set(name, value)
+    }
+    const status = res.statusCode ?? 500
+    if (status === 202 || status === 204) {
+      res.resume()
+      return new Response(null, { status, headers: responseHeaders })
+    }
+    let ended = false
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        bodies.add(res)
+        if (paused) res.pause()
+        res.on('data', (chunk: Buffer) => { controller.enqueue(new Uint8Array(chunk)) })
+        res.on('end', () => { ended = true; bodies.delete(res); controller.close() })
+        res.on('error', () => { /* 'close' decides */ })
+        res.on('close', () => {
+          bodies.delete(res)
+          if (ended) return
+          if (exchange !== undefined) exchange.cut = true
+          dropBinding(bound)
+          controller.error(new Error('the answer was cut'))
+        })
+      },
+      cancel() { res.destroy() },
+    })
+    return new Response(stream, { status, statusText: res.statusMessage ?? '', headers: responseHeaders })
+  }
+
+  const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
+    fetch: adapterFetch,
+    // A cut answer may have run; the adapter never sends it again, also not as an SSE resumption.
+    reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 },
+  })
+
+  /** Each answer message: a reply for a pending id settles it once; other messages are relayed as they are. */
+  transport.onmessage = (message: JSONRPCMessage): void => {
+    const raw = message as unknown as Json
+    if (isId(raw.id) && raw.method === undefined && ('result' in raw || 'error' in raw)) {
+      const key = idKey(raw.id)
+      const exchange = pendingIds.get(key)
+      if (exchange === undefined && [...exchanges.values()].some((item) => item.cancelled.has(key))) return
+      if (exchange !== undefined) {
+        const item = exchange.pending.get(key)
+        settle(exchange, key)
+        const version = isObject(raw.result) ? raw.result.protocolVersion : undefined
+        if (item?.method === 'initialize' && typeof version === 'string' && version < MODERN_REVISION) transport.setProtocolVersion(version)
       }
-      if (exchange.pending.size > 0) failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail: 'the answer had no reply for this id' }))
+    }
+    write(message)
+  }
+  transport.onerror = (error: Error): void => { if (!stopped && !(error instanceof AdapterFailure)) log(error.message) }
+  await transport.start()
+
+  /** Map a failed send to the error line of each pending id. */
+  function sendFailed(exchange: Exchange, error: unknown): void {
+    if (exchange.abort.signal.aborted || stopped) return
+    if (error instanceof AdapterFailure) {
+      log(error.message)
+      failAll(exchange, (id) => adapterError(id, error.reason, error.port === undefined ? {} : { port: error.port }))
       return
+    }
+    const data = isObject(error) && isObject((error as { data?: unknown }).data) ? (error as { data: Json }).data : undefined
+    const status = typeof data?.status === 'number' ? data.status : undefined
+    // A full body of another status: relay its JSON-RPC messages; an error with id null answers each pending id.
+    if (typeof data?.text === 'string') {
+      let parsed: unknown
+      try { parsed = JSON.parse(data.text) } catch { parsed = undefined }
+      for (const message of Array.isArray(parsed) ? parsed : [parsed]) {
+        if (!isObject(message) || message.jsonrpc !== '2.0') continue
+        if (message.id === null && isObject(message.error)) {
+          for (const [key, item] of [...exchange.pending]) { settle(exchange, key); write({ ...message, id: item.id }) }
+        } else {
+          transport.onmessage?.(message as unknown as JSONRPCMessage)
+        }
+      }
+    }
+    if (exchange.cut) { failAll(exchange, (id) => adapterError(id, 'outcome-unknown')); return }
+    const detail = status === undefined ? (error instanceof Error ? error.message : String(error)) : `deepWidgets answered ${String(status)}`
+    log(`no usable answer: ${detail}`)
+    failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail }))
+  }
+
+  async function exchangeLine(message: JSONRPCMessage | JSONRPCMessage[]): Promise<void> {
+    nextExchange += 1
+    const name = String(nextExchange)
+    let endStream!: () => void
+    const streamEnd = new Promise<void>((done) => { endStream = done })
+    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController(), cut: false, sse: false, streamEnd, endStream }
+    for (const item of requestsOf(message)) {
+      const key = idKey(item.id)
+      exchange.pending.set(key, item)
+      pendingIds.set(key, exchange)
+    }
+    exchanges.set(name, exchange)
+    try {
+      await transport.send(message, {
+        requestSignal: AbortSignal.any([exchange.abort.signal, stopAll.signal]),
+        onRequestStreamEnd: () => { exchange.endStream() },
+        headers: { [EXCHANGE_HEADER]: name },
+      })
+      if (exchange.sse) await exchange.streamEnd
+      if (exchange.abort.signal.aborted || stopped) return
+      if (exchange.cut) failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
+      else failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail: 'the answer had no reply for this id' }))
+    } catch (error) {
+      sendFailed(exchange, error)
+    } finally {
+      for (const key of exchange.pending.keys()) if (pendingIds.get(key) === exchange) pendingIds.delete(key)
+      exchanges.delete(name)
     }
   }
 
@@ -739,13 +564,14 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       return
     }
     cancel(message)
-    void exchangeLine(line, message).catch((error: unknown) => { log(`a message failed: ${error instanceof Error ? error.message : String(error)}`) })
+    void exchangeLine(message as JSONRPCMessage | JSONRPCMessage[]).catch((error: unknown) => { log(`a message failed: ${error instanceof Error ? error.message : String(error)}`) })
   }
 
   function shutdown(): void {
     if (stopped) return
     stopped = true
-    stop.abort()
+    stopAll.abort()
+    void transport.close().catch(() => undefined)
     reader?.close()
     const flushed = stdout.writableNeedDrain && !stdout.destroyed
       ? new Promise<void>((done) => {
