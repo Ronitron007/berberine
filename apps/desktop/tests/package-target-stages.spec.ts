@@ -265,8 +265,9 @@ it.each(['mac-arm64', 'win-x64'] as const)('records no release for a standalone 
   const { run } = supervisor()
   const standalone = { DSH_DESKTOP_APP_ID: 'com.example.test', DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
     DSH_DESKTOP_WINDOWS_TOKEN_PIN: 'fixture-pin', DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY: '2' }
-  const host = target === 'win-x64' ? ['win32', 'x64'] as const : ['darwin', 'arm64'] as const
-  await packageTarget(parseDesktopPackageInvocation([target], ...host), standalone, run)
+  const invocation = parseDesktopPackageInvocation([target],
+    target === 'win-x64' ? 'win32' : 'darwin', target === 'win-x64' ? 'x64' : 'arm64')
+  await packageTarget(invocation, standalone, run)
   if (target === 'mac-arm64') expect(packageMacOSArtifacts).toHaveBeenCalledOnce()
   expect(writeFileSync).not.toHaveBeenCalled()
 })
