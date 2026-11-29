@@ -1,0 +1,78 @@
+/**
+ * deepWidgets widget screenshot (`window_manager.tools` in `docs/specs/window-manager.md`). The MCP tool
+ * `widget_screenshot` runs in the Host, and the Host asks Electron main over its IPC channel with the message
+ * `deepwidgets-screenshot`, as it asks for the render check. Electron main captures the page of the widget window with
+ * `webContents.capturePage()` of the page webContents only. The bar is a separate view over the page
+ * (`deepwidgets-window-bar.ts`), so the image holds the page only: not the bar, and not the screen around the window.
+ * The image has the device pixels of the display: a page of 320 by 300 points is 640 by 600 pixels on a display of
+ * scale 2.
+ * @module deepwidgets-screenshot
+ */
+import type { NativeImage } from 'electron'
+import { isWidgetSlug } from './deepwidgets-origin.ts'
+
+/** The IPC message of the screenshot, from the Host and back, with the same `callId`. Same name as `@deepwidgets/mcp`. */
+export const SCREENSHOT_MESSAGE = 'deepwidgets-screenshot'
+
+/** The capture must end in this time. The Host waits 10 s for the answer. */
+const CAPTURE_LIMIT_MS = 5_000
+
+/** The request of the Host. */
+export interface ScreenshotRequest {
+  readonly callId: number
+  readonly slug: string
+}
+
+/**
+ * The request of the Host, parsed at the IPC boundary, or undefined for another message.
+ * @param message - one IPC message of the Host.
+ */
+export function parseScreenshotRequest(message: unknown): ScreenshotRequest | undefined {
+  if (typeof message !== 'object' || message === null) return undefined
+  const { type, callId, slug } = message as Record<string, unknown>
+  if (type !== SCREENSHOT_MESSAGE || typeof callId !== 'number' || !Number.isSafeInteger(callId) || !isWidgetSlug(slug)) return undefined
+  return { callId, slug }
+}
+
+/** The widget window of a slug, as `DesktopWidgetWindows.captureTarget` gives it. */
+export interface CaptureTarget {
+  /** The page webContents of the window. A test passes a stub. */
+  readonly page: { capturePage(): Promise<NativeImage>; isDestroyed(): boolean }
+  /** The shown state that the Host gave (`main_widget.window_state`). */
+  readonly shown: boolean
+  /** True after a load of the page ended. */
+  readonly loaded: boolean
+}
+
+/** Why Electron main gives no image. */
+export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'not-loaded' | 'capture-failed'
+
+/** The answer to the Host: the PNG in base64 with its size in pixels, or a refusal. */
+export type ScreenshotAnswer =
+  | { readonly ok: true; readonly png: string; readonly width: number; readonly height: number }
+  | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
+
+/**
+ * Capture the page of the widget window of `slug`. It never rejects.
+ * @param slug - the slug of the request.
+ * @param target - the window of the slug, or undefined when Electron main has no window for it.
+ */
+export async function captureWidget(slug: string, target: CaptureTarget | undefined): Promise<ScreenshotAnswer> {
+  if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
+  if (!target.shown) return { ok: false, code: 'window-hidden', message: `the user hid the window of ${slug}` }
+  if (!target.loaded) return { ok: false, code: 'not-loaded', message: `the window of ${slug} did not load its page yet` }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
+  try {
+    // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
+    const image = await Promise.race([target.page.capturePage(), late])
+    if (image === 'late') return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms` }
+    if (image.isEmpty()) return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} is empty` }
+    const { width, height } = image.getSize()
+    return { ok: true, png: image.toPNG().toString('base64'), width, height }
+  } catch (error) {
+    return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}` }
+  } finally {
+    clearTimeout(timer)
+  }
+}

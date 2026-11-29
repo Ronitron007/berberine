@@ -9,6 +9,8 @@
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
  * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide in
  * at most 8,000 characters, and library_template returns mode-off when modes.library is false.
+ * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
+ * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -237,9 +239,9 @@ async function main() {
     const tools = listed.map((tool) => tool.name).sort()
     const callSchema = listed.find((tool) => tool.name === 'widget_call')?.inputSchema
     check('tools/list advertises the input schema of widget_call', callSchema?.properties?.slug?.type === 'string' && callSchema?.properties?.args?.type === 'object' && callSchema?.required?.includes('action'), JSON.stringify(callSchema))
-    const interact = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list']
+    const interact = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
-    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, the create tools of widget.creation, and library_template', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template'].sort()), JSON.stringify(tools))
+    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, and library_template', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template'].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions are exactly "Call deepwidgets_modes first."', client.getInstructions() === 'Call deepwidgets_modes first.', JSON.stringify(client.getInstructions()))
@@ -255,7 +257,7 @@ async function main() {
     const createMode = byName.get('create')
     const libraryMode = byName.get('library')
     check('each mode gives its goal, setting, tools, and guide',
-      typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
+      typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
         && typeof libraryMode?.goal === 'string' && libraryMode?.setting === 'modes.library' && JSON.stringify(libraryMode?.tools) === JSON.stringify(['library_template']) && libraryMode?.guide?.args?.mode === 'library',
       JSON.stringify(modes?.modes))
@@ -355,6 +357,18 @@ async function main() {
     const unknown = await client.callTool({ name: 'widget_call', arguments: { slug: 'ghost', action: 'get' } })
     const error = body(unknown)?.error
     check('a tool error gives code, message, and nextStep', unknown.isError === true && error?.code === 'unknown-widget' && typeof error.message === 'string' && typeof error.nextStep === 'string', JSON.stringify(error))
+
+    // window_manager.tools: widget_screenshot on a CLI host. main is a slug that does not exist. A CLI host has no
+    // Electron main, so sample has no window to capture.
+    const screenshotTool = listed.find((tool) => tool.name === 'widget_screenshot')
+    check('widget_screenshot has readOnlyHint and takes a slug', screenshotTool?.annotations?.readOnlyHint === true && screenshotTool?.inputSchema?.properties?.slug?.type === 'string', JSON.stringify(screenshotTool))
+    const mainShot = await client.callTool({ name: 'widget_screenshot', arguments: { slug: 'main' } })
+    check('widget_screenshot of main gives unknown-widget', mainShot.isError === true && body(mainShot)?.error?.code === 'unknown-widget', JSON.stringify(body(mainShot)))
+    const sampleShot = await client.callTool({ name: 'widget_screenshot', arguments: { slug: 'sample' } })
+    const sampleShotError = body(sampleShot)?.error
+    check('widget_screenshot of sample on a CLI host gives screenshot-unavailable or no-window with a nextStep, and no image',
+      sampleShot.isError === true && ['screenshot-unavailable', 'no-window'].includes(sampleShotError?.code) && typeof sampleShotError?.nextStep === 'string' && !sampleShot.content?.some((item) => item.type === 'image'),
+      JSON.stringify(sampleShotError ?? sampleShot.content))
   } finally {
     await client.close()
   }
