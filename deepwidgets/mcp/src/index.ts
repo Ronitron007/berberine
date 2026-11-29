@@ -37,7 +37,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepwidgets/kit'
-import type { WidgetErrorCode } from '@deepwidgets/widgets'
+import type { WidgetErrorCode, WindowErrorCode } from '@deepwidgets/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -92,8 +92,15 @@ function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   return error
 }
 
+/** The `no-window` error of the window data in the runtime (`window_manager.errors`), with the same code and text. */
+function noWindow(slug: string): Error & { code: 'no-window' } {
+  const error = Object.assign(new Error(`${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`), { code: 'no-window' as const })
+  error.name = 'WindowError'
+  return error
+}
+
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | CreationErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -120,6 +127,9 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
+  'no-window': 'The widget has no window now: it is not live, it is turned off, or safe mode keeps it off. Call widget_list, and tell the user. Do not retry in a loop.',
+  'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. Do not send width and height for it. The other fields still change.',
+  'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
 }
 
 interface ToolError {
@@ -148,12 +158,14 @@ interface ModeSpec {
 /**
  * The modes, in the order of `modes.list`. `kit` and `plugin` join this list when their stage ships.
  * `widget_list` and `widget_guide` are shared and belong to no mode. The mode `library` also gates `widget_install`
- * and `widget_reload` of a bundle with `page/` (`agent_library.guide.mode`).
+ * and `widget_reload` of a bundle with `page/` (`agent_library.guide.mode`). The mode `window` holds the tools of the
+ * window data (`window_manager.tools`).
  */
 const MODES = [
   { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, and size', setting: 'modes.window', tools: ['window_get', 'window_set'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
 type ModeName = Mode['name']
@@ -165,7 +177,7 @@ const MODE_NAMES = MODES.map((mode) => mode.name) as [ModeName, ...ModeName[]]
 const SETTING_OF = Object.fromEntries(MODES.filter((mode): mode is GatedSpec => mode.setting !== null).map((mode) => [mode.name, mode.setting])) as Record<GatedMode, string>
 
 /** The settings file (`modes.settings`). Other keys are for later stages; this stage ignores them. */
-const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional() }).optional() })
+const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional(), window: z.boolean().optional() }).optional() })
 
 /** The settings at one tool call. `error` is set when the file exists and does not parse; then each mode is on. */
 interface Settings {
@@ -198,7 +210,7 @@ async function loadSettingsFile(file: string): Promise<SettingsFile> {
     return { error: `the settings file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
   }
   const checked = settingsSchema.safeParse(parsed)
-  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true } }: ${z.prettifyError(checked.error)}` }
+  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true, "window": true } }: ${z.prettifyError(checked.error)}` }
   return { raw: parsed as Record<string, unknown>, settings: checked.data }
 }
 
@@ -236,10 +248,11 @@ async function loadRefuseBuilds(file: string): Promise<{ raw: Record<string, unk
  * also turns no mode off, so a broken file never locks the agent out; `deepwidgets_modes` reports its error.
  */
 async function readSettings(file: string): Promise<Settings> {
-  const allOn: Settings['on'] = { create: true, library: true }
+  const allOn: Settings['on'] = { create: true, library: true, window: true }
   const loaded = await loadSettingsFile(file)
   if ('error' in loaded) return { on: allOn, error: loaded.error }
-  return { on: { create: loaded.settings.modes?.create ?? true, library: loaded.settings.modes?.library ?? true } }
+  const modes = loaded.settings.modes
+  return { on: { create: modes?.create ?? true, library: modes?.library ?? true, window: modes?.window ?? true } }
 }
 
 /** A call that a mode that is off refuses after it started, such as an install that found `page/` (`agent_library.guide.mode`). */
@@ -259,6 +272,23 @@ const INTERACT_GUIDE = `# Using widgets
 4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`.
 5. A tool error gives code, message, and nextStep. Do what nextStep says.
 6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
+7. To read or change the window of a widget, use the mode window.
+`
+
+/** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
+const WINDOW_GUIDE = `# Changing widget windows
+
+Each widget has one floating window. The user controls it on the window and in the deepWidgets panel.
+
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, and chosen.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, or width and height together.
+3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
+4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
+5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
+6. A locked window does not move when the user drags it. It still takes clicks.
+7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
+8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
+9. Only the user shows or hides a window. You can read shown, but you can not set it.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -313,6 +343,13 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
 /** True for an error of the widget runtime. The check is structural: the runtime class is not imported as a value. */
 function isWidgetError(error: unknown): error is Error & { code: WidgetErrorCode, rev?: number | undefined } {
   if (!(error instanceof Error) || error.name !== 'WidgetError') return false
+  const code = (error as { code?: unknown }).code
+  return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
+}
+
+/** True for an error of a change of the window data in the runtime (`window_manager.errors`), with the check of {@link isWidgetError}. */
+function isWindowError(error: unknown): error is Error & { code: WindowErrorCode } {
+  if (!(error instanceof Error) || error.name !== 'WindowError') return false
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
 }
@@ -828,6 +865,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   function failure(error: unknown): CallToolResult {
     if (error instanceof ModeOffError) return modeOff(error.mode)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
+    if (isWindowError(error)) return toolError(error.code, error.message)
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -878,6 +916,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   function buildServer(agentId: string): McpServer {
     const widgets = ctx.widgets
+    const records = ctx.widgetRecords
     const listInput = z.object({})
     const guideInput = z.object({ mode: z.enum(MODE_NAMES) })
     const describeInput = z.object({ slug: z.string() })
@@ -892,6 +931,18 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const libraryTemplateInput = z.object({ slug: z.string().regex(SLUG).optional() })
     const installInput = z.object({ dir: z.string().min(1) })
     const slugInput = z.object({ slug: z.string().regex(SLUG) })
+    const windowGetInput = z.object({ slug: z.string() })
+    // window_manager.tools: the runtime parses the change again (pairs and size limits), on the path of the route. A
+    // field that the agent does not send has no key, as the runtime takes it.
+    const windowSetInput = z.object({
+      slug: z.string(),
+      layer: z.enum(['top', 'normal']).exactOptional(),
+      locked: z.boolean().exactOptional(),
+      x: z.number().int().exactOptional(),
+      y: z.number().int().exactOptional(),
+      width: z.number().int().exactOptional(),
+      height: z.number().int().exactOptional(),
+    }).strict()
     const mcp = new McpServer(
       { name: 'deepwidgets', version: '0.0.0' },
       // modes.instructions: Claude Code reads this text once, at connect, so it holds no fact that can go stale.
@@ -957,11 +1008,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates.',
+      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, and the fields that only the user can change.',
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
-    }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : await guideText() }), {
-      invalidNextStep: 'Pass mode: interact, create, or library. deepwidgets_modes lists the modes.',
+    }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }), {
+      invalidNextStep: 'Pass mode: interact, create, library, or window. deepwidgets_modes lists the modes.',
     }))
 
     mcp.registerTool('widget_install', {
@@ -990,7 +1041,38 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         nextStep: `Write each file under the folder of the widget, next to src/. In src/index.ts, set catalog: '${name}@1' in the widget definition: it is the CATALOG_ID of page/child.tsx. Do not change page/index.html, page/main.tsx, or the dw-core block of page/styles.css. Then call widget_install with the absolute folder path. Call widget_guide with mode "library" for the page rules.`,
       }
     }, { mode: 'library' }))
+
+    mcp.registerTool('window_get', {
+      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, and chosen. chosen names the fields that the user set; window_set can not change them.',
+      inputSchema: lenient(windowGetInput),
+      annotations: { readOnlyHint: true },
+    }, tool(windowGetInput, ({ slug }) => {
+      windowSlug(slug)
+      return { slug, window: records.windowData(slug) }
+    }, { mode: 'window' }))
+
+    mcp.registerTool('window_set', {
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, and the call changes no field. A value that you set is not a choice of the user.',
+      inputSchema: lenient(windowSetInput),
+    }, tool(windowSetInput, async ({ slug, ...change }) => {
+      windowSlug(slug)
+      return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
+    }, {
+      mode: 'window',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, or width and height together, each as a whole number. Call widget_guide with mode "window" for the rules.',
+    }))
     return mcp
+  }
+
+  /**
+   * window_manager.tools: refuse a slug with no widget window before a window tool reads or writes it. `main` and a slug
+   * that `widget_list` does not give are unknown, as in widget_describe (`main_widget.widget`). A widget that safe mode
+   * keeps off has no window. A live or a failed widget has one.
+   */
+  function windowSlug(slug: string): void {
+    const listed = slug === MAIN_SLUG ? undefined : ctx.widgets.list().find((widget) => widget.slug === slug)
+    if (listed === undefined) throw unknownWidget(slug)
+    if (listed.off !== undefined) throw noWindow(slug)
   }
 
   /**
