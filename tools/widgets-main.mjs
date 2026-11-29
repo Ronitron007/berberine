@@ -837,7 +837,7 @@ async function settingsPart(call, dir) {
   const names = settings?.modes?.modes?.map((mode) => `${mode.name}:${String(mode.setting)}:${String(mode.on)}`)
   check('the query settings gives each mode from the settings file, with interact always on',
     read.body?.ok === true && settings?.modes?.ok === true && settings.modes.file === settingsFile && settings.modes.error === undefined
-      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true"]',
+      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true","window:modes.window:true"]',
     JSON.stringify(settings?.modes))
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
