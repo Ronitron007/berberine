@@ -112,6 +112,12 @@ interface WidgetWindow {
    * move of macOS (`window_manager.move`).
    */
   nativeMove: boolean
+  /**
+   * True after a `moved` of the move that `nativeMove` marks. Only then does a frame wait for the drop of the operator.
+   * Thus a frame waits at most {@link NATIVE_MOVE_SETTLE_MS} after the last `moved`, when `nativeMoved` ends the mark. A
+   * `will-move` with no `moved` never stops a frame (stale_move_mark_blocks_frames).
+   */
+  nativeMoving: boolean
   /** The timer that sends the end position of a move with a drag area of the page. */
   nativeMoveTimer?: ReturnType<typeof setTimeout>
 }
@@ -337,16 +343,20 @@ export class DesktopWidgetWindows {
     })
     const stamp = this.pages?.pages.get(slug)
     const bar = this.bars.attach(slug, window, { layer: data.layer, locked: data.locked })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, bar, nativeMove: false }
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
     window.once('closed', () => {
       clearTimeout(entry.nativeMoveTimer)
       if (this.windows.get(slug) === entry) this.windows.delete(slug)
     })
     this.setLayer(window, data.layer)
-    window.on('will-move', () => { entry.nativeMove = true })
+    window.on('will-move', () => {
+      entry.nativeMove = true
+      entry.nativeMoving = false
+    })
     window.on('moved', () => {
       if (!entry.nativeMove || window.isDestroyed()) return
+      entry.nativeMoving = true
       // A move with a drag area of the page gives a `moved` for each step. The end position goes to the Host one time.
       clearTimeout(entry.nativeMoveTimer)
       entry.nativeMoveTimer = setTimeout(() => { this.nativeMoved(slug, entry) }, NATIVE_MOVE_SETTLE_MS)
@@ -439,8 +449,8 @@ export class DesktopWidgetWindows {
   /**
    * Make an open window match its window data. Only a field that changed acts, so a frame that repeats the data does not
    * move the window. A drag in progress keeps its place: a drag on the bar, and a move of the operator with a drag area
-   * of the page. Thus a position of an agent during the drag does not end the mark of the move, and the drop of the
-   * operator wins (agent_write_drops_operator_drag).
+   * of the page that `moved` events show. Thus a position of an agent during the drag does not end the mark of the move,
+   * and the drop of the operator wins (agent_write_drops_operator_drag). A mark with no `moved` does not hold a frame.
    */
   private apply(slug: string, entry: WidgetWindow, next: WidgetWindowData): void {
     const prev = this.data.get(slug) ?? next
@@ -454,7 +464,7 @@ export class DesktopWidgetWindows {
     const sized = prev.width !== next.width || prev.height !== next.height
     if (sized) window.setSize(next.width, next.height)
     const moved = prev.position?.x !== next.position?.x || prev.position?.y !== next.position?.y
-    if ((moved || sized) && !this.bars.dragging(slug) && !entry.nativeMove) {
+    if ((moved || sized) && !this.bars.dragging(slug) && !(entry.nativeMove && entry.nativeMoving)) {
       const place = this.placeOf(next, entry.row)
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)

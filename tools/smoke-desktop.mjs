@@ -1205,6 +1205,8 @@ async function checkWmSteps(deadline) {
  *   an operator choice.
  * - A drag on the handle of the bar: a `window_set` of the lock over MCP comes during the drag. The window still follows
  *   the drag, and the drop is stored.
+ * - stale_move_mark_blocks_frames: a `will-move` with no `moved` does not hold a frame. An agent position moves the
+ *   window, and after a second such `will-move`, a reset of the route puts the window home.
  * At the end, the agent unlocks the window and a reset of the route puts it home, so chosen is empty again.
  */
 async function checkWmAgentRaces(deadline) {
@@ -1215,7 +1217,9 @@ async function checkWmAgentRaces(deadline) {
   }
   const begun = await wmMain(deadline, `
     const home = read().bounds
+    // A move with a drag area of the page that a moved event already showed.
     entry.nativeMove = true
+    entry.nativeMoving = true
     return { home, host: read().host }`)
   if (begun?.home === undefined || begun.host?.position !== null) return `wm agent race: sample has a stored position before the race: ${JSON.stringify(begun)}`
   const agentAt = { x: begun.home.x + 120, y: begun.home.y + 90 }
@@ -1286,6 +1290,24 @@ async function checkWmAgentRaces(deadline) {
     return until((wm) => wm.movable && wm.host?.locked === false && wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)`)
   const clean = (await tool('window_get', { slug: 'sample' })).body?.window
   if (unlocked.isError || home?.ok !== true || JSON.stringify(clean?.chosen) !== '[]') return `wm agent race: the check could not unlock sample and put it home with no choice: ${JSON.stringify({ unlocked: unlocked.body, home, clean })}`
+
+  // stale_move_mark_blocks_frames: the real will-move listener sets the mark, and no moved comes.
+  const stale = await wmMain(deadline, `
+    window.emit('will-move', { preventDefault() {} }, window.getBounds())
+    return { mark: entry.nativeMove, moving: entry.nativeMoving, home: read().bounds }`)
+  const staleAt = { x: (stale?.home?.x ?? 0) + 60, y: (stale?.home?.y ?? 0) + 40 }
+  const staleMove = await tool('window_set', { slug: 'sample', ...staleAt })
+  const staleEnd = await wmMain(deadline, `
+    const moved = await until((wm) => wm.bounds.x === ${String(staleAt.x)} && wm.bounds.y === ${String(staleAt.y)}, 5000)
+    const markAfterMove = entry.nativeMove
+    window.emit('will-move', { preventDefault() {} }, window.getBounds())
+    const reset = await post({ reset: true })
+    const back = await until((wm) => wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)
+    return { moved: moved.ok, markAfterMove, reset: reset.status, back: back.ok, bounds: read().bounds, mark: entry.nativeMove }`)
+  note(`wm stale move mark: ${JSON.stringify({ stale, staleMove: staleMove.body?.error ?? staleMove.body?.window, staleEnd })}`)
+  if (stale?.mark !== true || stale.moving !== false) return `wm stale move mark: the will-move listener did not set the mark alone: ${JSON.stringify(stale)}`
+  if (staleMove.isError || staleEnd?.moved !== true || staleEnd.markAfterMove !== false) return `wm stale move mark: a mark with no moved held the agent position: ${JSON.stringify({ staleMove: staleMove.body, staleEnd })}`
+  if (staleEnd.reset !== 200 || staleEnd.back !== true) return `wm stale move mark: a mark with no moved held the reset of the route: ${JSON.stringify(staleEnd)}`
   return undefined
 }
 
