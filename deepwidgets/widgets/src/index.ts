@@ -544,6 +544,7 @@ interface Runtime {
   windowShown(slug: string): boolean
   setWindowShown(slug: string, shown: boolean): Promise<void>
   windowData(slug: string): WindowData
+  windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
@@ -864,6 +865,15 @@ export class WidgetRecordsService extends Service {
    */
   windowData(slug: string): WindowData {
     return guard(() => runtimeOf(this).windowData(slug))
+  }
+
+  /**
+   * window_manager.tools: true when `slug` has the window route in this Host start: it has a window record, or it had an
+   * entry or a refusal of safe mode. Such a slug with no live or failed entry gives `no-window`, as the route gives it,
+   * for example when it is turned off or removed. Another slug is a slug that this Host start never knew.
+   */
+  windowKnown(slug: string): boolean {
+    return guard(() => runtimeOf(this).windowKnown(slug))
   }
 
   /**
@@ -2109,6 +2119,7 @@ export function apply(ctx: Context, config: Config): void {
     windowShown: shownOf,
     setWindowShown: (slug, shown) => admit(() => setWindowShown(slug, shown)),
     windowData: windowOf,
+    windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     changes,

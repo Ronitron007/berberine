@@ -127,7 +127,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
-  'no-window': 'The widget has no window now: it is not live, it is turned off, or safe mode keeps it off. Call widget_list, and tell the user. Do not retry in a loop.',
+  'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
   'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
   'window-locked': 'The window is locked, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
@@ -1066,14 +1066,17 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   }
 
   /**
-   * window_manager.tools: refuse a slug with no widget window before a window tool reads or writes it. `main` and a slug
-   * that `widget_list` does not give are unknown, as in widget_describe (`main_widget.widget`). A widget that safe mode
-   * keeps off has no window. A live or a failed widget has one.
+   * window_manager.tools: refuse a slug with no widget window before a window tool reads or writes it. `main` is unknown,
+   * as in widget_describe (`main_widget.widget`). A live or a failed widget has a window. A widget that safe mode keeps
+   * off, or a slug that is turned off or removed, has no window (`no-window`, as the route gives it). Another slug is
+   * unknown.
    */
   function windowSlug(slug: string): void {
-    const listed = slug === MAIN_SLUG ? undefined : ctx.widgets.list().find((widget) => widget.slug === slug)
-    if (listed === undefined) throw unknownWidget(slug)
-    if (listed.off !== undefined) throw noWindow(slug)
+    if (slug === MAIN_SLUG) throw unknownWidget(slug)
+    const listed = ctx.widgets.list().find((widget) => widget.slug === slug)
+    if (listed !== undefined && listed.off === undefined) return
+    if (listed !== undefined || ctx.widgetRecords.windowKnown(slug)) throw noWindow(slug)
+    throw unknownWidget(slug)
   }
 
   /**

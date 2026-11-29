@@ -13,8 +13,8 @@
  * window_set of the layer changes the window frame, and the agent value is not in chosen. After the route sets the lock,
  * window_set of the lock gives operator-choice with its next step, and a call with the lock and the layer changes
  * neither one. x and y of the locked window give window-locked, and after the route unlocks it, they move it. A
- * resizable test widget changes its size while it is locked. A size for sample gives not-resizable. Both tools treat
- * main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
+ * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
+ * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -214,6 +214,12 @@ async function predicateChecks() {
 /** One change of the window data through POST /api/widget-windows/<slug>, as Electron main sends it for the operator. */
 async function windowRoute(base, slug, change) {
   const answer = await fetch(`${base}/api/widget-windows/${slug}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(change) })
+  return { status: answer.status, body: await answer.json().catch(() => null) }
+}
+
+/** One action of the main widget through its call route, as the panel calls it, with the host cookie. */
+async function mainRoute(base, action, args) {
+  const answer = await fetch(`${base}/api/widgets/main/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action, args }) })
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
@@ -618,6 +624,29 @@ async function resizablePart(tool, base) {
   check('after the route sets a size, window_set of the size gives operator-choice and changes nothing',
     routeSize.status === 200 && resized.isError && resized.body?.error?.code === 'operator-choice' && afterResize?.width === 500 && afterResize.height === 300,
     JSON.stringify({ routeSize, resized: resized.body, afterResize }))
+
+  // turned_off_gives_unknown_widget: a slug that is turned off or removed gives no-window, as the route gives it.
+  const listed = async (want) => {
+    for (let i = 0; i < 100; i += 1) {
+      const slugs = (await tool('widget_list', {})).body?.widgets?.map((widget) => widget.slug) ?? []
+      if (slugs.includes(RESIZABLE_SLUG) === want) return true
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    return false
+  }
+  const off = await mainRoute(base, 'turnOff', { slug: RESIZABLE_SLUG })
+  const gone = await listed(false)
+  const offAnswers = [await tool('window_get', { slug: RESIZABLE_SLUG }), await tool('window_set', { slug: RESIZABLE_SLUG, layer: 'normal' })]
+  const on = await mainRoute(base, 'turnOn', { slug: RESIZABLE_SLUG })
+  const back = await listed(true)
+  const onAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
+  const removed = await tool('widget_remove', { slug: RESIZABLE_SLUG })
+  const removedAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
+  check('window_get and window_set give no-window for a turned-off slug and for a removed slug, with a next step to tell the user',
+    off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'no-window' && /Tell the user/.test(answer.body.error.nextStep ?? ''))
+      && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 500
+      && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
+    JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
 }
 
 let exitCode = 1
