@@ -311,4 +311,16 @@ describe('connect.adapter', () => {
     run.stdin.end()
     await run.exit
   })
+  it('refuses a second request with an id that is still pending, with no POST', async () => {
+    const server = await fake((_req, _body, res) => { res.writeHead(200, { 'content-type': 'text/event-stream' }); res.write(': held\n\n') })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 5, method: 'subscriptions/listen' })
+    await until(() => server.posts.length === 1)
+    run.send({ jsonrpc: '2.0', id: 5, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 5, error: { code: -32600 } })
+    expect(server.posts).toHaveLength(1)
+    run.stdin.end()
+    await run.exit
+  })
 })

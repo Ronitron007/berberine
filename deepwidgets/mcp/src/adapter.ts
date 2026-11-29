@@ -583,6 +583,12 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       return
     }
     cancel(message)
+    // Replies come back on one shared stream of messages, so an id may be pending on one POST only (JSON-RPC: unique ids).
+    const duplicate = requestsOf(message).find(item => pendingIds.has(idKey(item.id)))
+    if (duplicate !== undefined) {
+      write({ jsonrpc: '2.0', id: duplicate.id, error: { code: -32600, message: 'Invalid Request', data: { detail: 'a request with this id is still pending' } } })
+      return
+    }
     void exchangeLine(line, message as JSONRPCMessage | JSONRPCMessage[]).catch((error: unknown) => { log(`a message failed (${error instanceof Error ? error.name : 'error'})`) })
   }
 
