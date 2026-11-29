@@ -1110,9 +1110,19 @@ function wmMain(deadline, body) {
       hover({ x: bounds.x + Math.round(bounds.width / 2), y: bounds.y + Math.round(bounds.height / 2) })
       return until((wm) => wm.barShown, 5000)
     }
+    // A control inside the view. After a change of the view bounds, the page of the bar takes the new size a little
+    // later, and until then a control can sit outside the view.
+    const inView = async (name) => {
+      for (const end = Date.now() + 3000; ; await sleep(50)) {
+        const box = await rect(name)
+        const view = read().barBounds
+        if (box !== null && box.width > 0 && box.height > 0 && box.x >= 0 && box.y >= 0 && box.x + box.width <= view.width && box.y + box.height <= view.height) return box
+        if (Date.now() > end) return null
+      }
+    }
     const press = async (name) => {
-      const box = await rect(name)
-      if (box === null || box.width === 0 || box.height === 0) return 'the bar has no visible control ' + name
+      const box = await inView(name)
+      if (box === null) return 'the bar has no visible control ' + name + ' inside its view'
       const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
       input([{ type: 'mouseMove', ...point }, { type: 'mouseDown', ...point, button: 'left', clickCount: 1 }, { type: 'mouseUp', ...point, button: 'left', clickCount: 1 }])
       return undefined
@@ -1123,23 +1133,33 @@ function wmMain(deadline, body) {
       const failed = await press('more')
       if (failed !== undefined) return failed
       if (!(await until((wm) => wm.menu, 3000)).ok) return 'a click of the more button did not open the menu'
-      // The menu shows when the bar page gets the state of Electron main: wait for its item.
-      for (const end = Date.now() + 3000; Date.now() < end; await sleep(50)) {
-        const item = await rect('close')
-        if (item !== null && item.width > 0) return undefined
-      }
-      return 'the menu of the pill does not show its items'
+      // The menu shows when the bar page gets the state of Electron main, and the view of the page has its new size.
+      // Before the resize, the menu sits left of the small view. Wait for its last item inside the view.
+      return (await inView('close')) === null ? 'the menu of the pill does not show its items inside the view' : undefined
     }
     const click = async (name) => {
-      if (['layer', 'lock', 'close'].includes(name)) {
-        const failed = await openMenu()
-        if (failed !== undefined) return failed
-      } else if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
-      return press(name)
+      if (!['layer', 'lock', 'close'].includes(name)) {
+        if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+        return press(name)
+      }
+      const failed = await openMenu() ?? await press(name)
+      if (failed !== undefined) return failed
+      // The item reaches Electron main over IPC after the click. Wait for the menu to close, so the next click does not
+      // find the menu of this one still open.
+      return (await until((wm) => !wm.menu, 3000)).ok ? undefined : 'the menu did not close after a click of ' + name
     }
     const capture = async () => {
       const raw = async (source) => {
-        const image = await source.capturePage()
+        // A view that just showed can give UnknownVizError before its first frame: try again a few times.
+        let image
+        for (let attempt = 1; image === undefined; attempt += 1) {
+          try {
+            image = await source.capturePage()
+          } catch (error) {
+            if (attempt >= 10) throw error
+            await sleep(200)
+          }
+        }
         const scale = image.getScaleFactors()[0] ?? 1
         return { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }
       }
@@ -1148,8 +1168,8 @@ function wmMain(deadline, body) {
     const drag = async (delta) => {
       const hovered = await hoverWindow()
       if (!hovered.ok) return 'the bar does not show with the hook point in the window'
-      const box = await rect('grip')
-      if (box === null) return 'the pill has no grip'
+      const box = await inView('grip')
+      if (box === null) return 'the pill has no grip inside its view'
       const local = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
       const before = hovered.value.bounds
       // The control rectangle is in the bar view. The view sits at its bounds in the content of the window.
