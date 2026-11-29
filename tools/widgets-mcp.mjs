@@ -524,6 +524,21 @@ async function windowPart(client, base, settingsFile) {
     check('after the route unlocks the window, window_set of x and y moves it, and chosen keeps only the operator lock',
       routeUnlock.status === 200 && !free.isError && free.body?.window?.x === 400 && free.body.window.y === 300 && JSON.stringify(free.body.window.chosen) === '["locked"]',
       JSON.stringify({ routeUnlock, free: free.body }))
+
+    // check_misses_agent_write_after_choice: a write of an agent keeps each operator choice, and an operator position
+    // refuses an agent position too.
+    const agentLayer = await tool('window_set', { slug: 'sample', layer: 'normal' })
+    const stillLocked = await tool('window_set', { slug: 'sample', locked: true })
+    check('after a write of an agent, chosen keeps the operator lock, and the lock still refuses the agent',
+      !agentLayer.isError && JSON.stringify(agentLayer.body?.window?.chosen) === '["locked"]' && stillLocked.isError && stillLocked.body?.error?.code === 'operator-choice',
+      JSON.stringify({ agentLayer: agentLayer.body, stillLocked: stillLocked.body }))
+    const routePlace = await windowRoute(base, 'sample', { x: 200, y: 150 })
+    const place = await tool('window_set', { slug: 'sample', x: 500, y: 350 })
+    const afterPlace = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('after the route sets a position, window_set of x and y gives operator-choice and changes nothing',
+      routePlace.status === 200 && place.isError && place.body?.error?.code === 'operator-choice' && afterPlace?.x === 200 && afterPlace.y === 150
+        && JSON.stringify(afterPlace.chosen) === '["locked","x","y"]',
+      JSON.stringify({ routePlace, place: place.body, afterPlace }))
     await resizablePart(tool, base)
 
     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250 })
@@ -594,6 +609,13 @@ async function resizablePart(tool, base) {
   check('a lock of the route does not stop a size of an agent, and the size is not in chosen',
     lock.status === 200 && !sized.isError && sized.body?.window?.width === 400 && sized.body.window.height === 250 && sized.body.window.locked === true && JSON.stringify(sized.body.window.chosen) === '["locked"]',
     JSON.stringify({ lock, sized: sized.body }))
+  // check_misses_agent_write_after_choice: an operator size refuses an agent size.
+  const routeSize = await windowRoute(base, RESIZABLE_SLUG, { width: 500, height: 300 })
+  const resized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 600, height: 400 })
+  const afterResize = (await tool('window_get', { slug: RESIZABLE_SLUG })).body?.window
+  check('after the route sets a size, window_set of the size gives operator-choice and changes nothing',
+    routeSize.status === 200 && resized.isError && resized.body?.error?.code === 'operator-choice' && afterResize?.width === 500 && afterResize.height === 300,
+    JSON.stringify({ routeSize, resized: resized.body, afterResize }))
 }
 
 let exitCode = 1
