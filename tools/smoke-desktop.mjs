@@ -1165,7 +1165,8 @@ async function checkWmSteps(deadline) {
   const hovered = await wmMain(deadline, 'return hoverWindow()')
   note(`wm hover: ${JSON.stringify({ ok: hovered?.ok, barShown: hovered?.value?.barShown })}`)
   if (hovered?.ok !== true) return `wm: the bar does not show with the hook point in the window: ${JSON.stringify(hovered)}`
-  const failed = await checkWmButtons(deadline)
+  const failed = await checkWmAgentRaces(deadline)
+    ?? await checkWmButtons(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
     ?? await checkWmPageMove(deadline)
@@ -1196,6 +1197,98 @@ async function checkWmSteps(deadline) {
  * isVisibleOnAllWorkspaces(): the layer normal stays on its one Space. A layer click does not move the window, also when
  * it is locked, and the Host gets the layer.
  */
+/**
+ * agent_write_drops_operator_drag: an agent write during a drag of the operator does not lose the drop. It runs first, so
+ * no field of sample has an operator choice yet.
+ * - A move with a drag area of the page: the check sets the mark of a `will-move`. A `window_set` of x and y over MCP
+ *   then must not move the window. The drop of the operator (setPosition, which macOS reports with `moved`) is stored as
+ *   an operator choice.
+ * - A drag on the handle of the bar: a `window_set` of the lock over MCP comes during the drag. The window still follows
+ *   the drag, and the drop is stored.
+ * At the end, the agent unlocks the window and a reset of the route puts it home, so chosen is empty again.
+ */
+async function checkWmAgentRaces(deadline) {
+  const call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const begun = await wmMain(deadline, `
+    const home = read().bounds
+    entry.nativeMove = true
+    return { home, host: read().host }`)
+  if (begun?.home === undefined || begun.host?.position !== null) return `wm agent race: sample has a stored position before the race: ${JSON.stringify(begun)}`
+  const agentAt = { x: begun.home.x + 120, y: begun.home.y + 90 }
+  const drop = { x: begun.home.x + 40, y: begun.home.y + 30 }
+  const agentMove = await tool('window_set', { slug: 'sample', ...agentAt })
+  const page = await wmMain(deadline, `
+    const framed = await until((wm) => wm.host?.position?.x === ${String(agentAt.x)} && wm.host?.position?.y === ${String(agentAt.y)}, 5000)
+    await sleep(200)
+    const during = read().bounds
+    window.setPosition(${String(drop.x)}, ${String(drop.y)})
+    const stored = await until((wm) => wm.pending === null && wm.host?.position?.x === ${String(drop.x)} && wm.host?.position?.y === ${String(drop.y)}, 5000)
+    return { framed: framed.ok, during, bounds: read().bounds, stored: stored.ok, host: stored.value.host?.position ?? null, mark: entry.nativeMove }`)
+  const afterPage = await tool('window_get', { slug: 'sample' })
+  note(`wm agent race page drag: ${JSON.stringify({ agentMove: agentMove.body?.error ?? agentMove.body?.window, page, record: afterPage.body?.window })}`)
+  if (agentMove.isError) return `wm agent race: window_set of x and y failed: ${JSON.stringify(agentMove.body)}`
+  if (page?.framed !== true) return `wm agent race: the frame of the agent position did not reach Electron main: ${JSON.stringify(page)}`
+  if (page.during.x !== begun.home.x || page.during.y !== begun.home.y) return `wm agent race: an agent position moved the window during a move of the operator with a drag area: ${JSON.stringify({ begun, page })}`
+  const record = afterPage.body?.window
+  if (page.stored !== true || record?.x !== drop.x || record.y !== drop.y || record.chosen?.includes('x') !== true) {
+    return `wm agent race: the drop of the operator after an agent position was not stored as an operator choice: ${JSON.stringify({ page, record })}`
+  }
+  const reset = await wmMain(deadline, `
+    const reset = await post({ reset: true })
+    return until((wm) => wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)`)
+  if (reset?.ok !== true) return `wm agent race: the reset after the page race did not put the window home: ${JSON.stringify(reset)}`
+
+  const started = await wmMain(deadline, `
+    const hovered = await hoverWindow()
+    if (!hovered.ok) return { failed: 'the bar does not show with the hook point in the window' }
+    const box = await rect('handle')
+    if (box === null) return { failed: 'the bar has no handle' }
+    const local = { x: Math.round(box.x + 20), y: Math.round(box.y + box.height / 2) }
+    const before = hovered.value.bounds
+    const start = { x: before.x + local.x, y: before.y + local.y }
+    hover(start)
+    input([{ type: 'mouseMove', ...local }, { type: 'mouseDown', ...local, button: 'left', clickCount: 1 }])
+    const began = await until((wm) => wm.dragging, 1000)
+    hover({ x: start.x + 50, y: start.y + 35 })
+    input([{ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] }])
+    await sleep(300)
+    this.__smokeDragLocal = local
+    return { before, began: began.ok, start }`)
+  if (started?.failed !== undefined) return `wm agent race: ${String(started.failed)}`
+  const agentLock = await tool('window_set', { slug: 'sample', locked: true })
+  const bar = await wmMain(deadline, `
+    const framed = await until((wm) => wm.host?.locked === true && !wm.movable, 5000)
+    hover({ x: ${String(started.start.x + 70)}, y: ${String(started.start.y + 55)} })
+    await sleep(300)
+    const local = this.__smokeDragLocal
+    delete this.__smokeDragLocal
+    input([{ type: 'mouseUp', ...local, button: 'left', clickCount: 1 }])
+    const ended = await until((wm) => !wm.dragging, 3000)
+    const stored = await until((wm) => wm.pending === null && wm.host?.position?.x === wm.bounds.x && wm.host?.position?.y === wm.bounds.y, 5000)
+    return { framed: framed.ok, ended: ended.ok, bounds: read().bounds, stored: stored.ok, host: stored.value.host?.position ?? null }`)
+  const afterBar = await tool('window_get', { slug: 'sample' })
+  note(`wm agent race bar drag: ${JSON.stringify({ started, agentLock: agentLock.body?.error ?? agentLock.body?.window, bar, record: afterBar.body?.window })}`)
+  if (started?.began !== true) return `wm agent race: the drag on the handle did not start: ${JSON.stringify(started)}`
+  if (agentLock.isError) return `wm agent race: window_set of the lock failed: ${JSON.stringify(agentLock.body)}`
+  if (bar?.framed !== true || bar.ended !== true) return `wm agent race: the agent lock did not reach Electron main during the drag, or the drag did not end: ${JSON.stringify(bar)}`
+  const want = { x: started.before.x + 70, y: started.before.y + 55 }
+  const barRecord = afterBar.body?.window
+  if (bar.bounds.x !== want.x || bar.bounds.y !== want.y || bar.stored !== true || barRecord?.x !== want.x || barRecord.y !== want.y || barRecord.chosen?.includes('x') !== true) {
+    return `wm agent race: an agent lock during a drag on the handle lost the drop of the operator: ${JSON.stringify({ want, bar, record: barRecord })}`
+  }
+  const unlocked = await tool('window_set', { slug: 'sample', locked: false })
+  const home = await wmMain(deadline, `
+    const reset = await post({ reset: true })
+    return until((wm) => wm.movable && wm.host?.locked === false && wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)`)
+  const clean = (await tool('window_get', { slug: 'sample' })).body?.window
+  if (unlocked.isError || home?.ok !== true || JSON.stringify(clean?.chosen) !== '[]') return `wm agent race: the check could not unlock sample and put it home with no choice: ${JSON.stringify({ unlocked: unlocked.body, home, clean })}`
+  return undefined
+}
+
 async function checkWmButtons(deadline) {
   const buttons = await wmMain(deadline, `
     const steps = []
