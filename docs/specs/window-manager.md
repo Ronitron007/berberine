@@ -181,6 +181,8 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 - `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. A field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. A value that an agent sets is not an operator choice.
 
+- A lock stops each move, also a move by an agent. `window_set` of `x` and `y` on a locked window gives the error `window-locked`, and its next step tells the agent to ask the operator to unlock the window. The operator decided this on 2026-11-29.
+
 - `window_set` does nothing for a field that it refuses. A call with one refused field changes no field.
 
 - Both tools treat `main` as a slug that does not exist (`main_widget.widget`).
@@ -201,6 +203,7 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 |---|---|
 | `not-resizable` | A size for a slug with `resizable` false |
 | `operator-choice` | `window_set` names a field with an operator choice |
+| `window-locked` | `window_set` moves a locked window |
 | `window-hidden` | `widget_screenshot` names a hidden window |
 | `no-window` | The slug has no live or failed entry |
 | `mode-off` | The mode `window` is off (`modes.refusal`) |
