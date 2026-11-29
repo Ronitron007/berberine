@@ -86,6 +86,7 @@ import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
 import { DesktopLoginItem } from './deepwidgets-login-item.ts'
 // deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
 import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
+// deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
 /** deepWidgets trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
@@ -415,7 +416,8 @@ async function main(): Promise<void> {
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   const paths = resolveDesktopPaths()
-  // connect.path: once per primary start, after app ready, with the home of the MCP port owner. Never fatal.
+  // deepwidgets-trim: connect.path; added lines. Once per primary start, after app ready, with the home of the MCP
+  // port owner. Never fatal.
   if (process.platform !== 'win32') {
     void (async () => {
       try {

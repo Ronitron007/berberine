@@ -276,12 +276,17 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const challenge = randomBytes(16).toString('base64url')
       const timeout = AbortSignal.timeout(Math.max(1, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now())))
       const answer = await rawRequest(info.port, '/mcp/token', 'POST', { 'content-type': 'application/json' }, JSON.stringify({ agent: app, challenge }), AbortSignal.any([timeout, stopAll.signal]))
-      if ('error' in answer && answer.connected) return new AdapterFailure('bad-answer', `the token request to port ${String(info.port)} dropped after the send`)
+      // The token step sends no MCP message, so a drop after connect is safe to try again within the budget.
+      if ('error' in answer && answer.connected) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} dropped after the send` }
       if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error.message}` }
       const { res } = answer
       if (res.statusCode === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
         res.resume()
         return { kind: 'retry', waitMs: retryAfterMs(res.headers), detail: 'deepWidgets is starting (503)' }
+      }
+      if (res.statusCode === 502) {
+        res.resume()
+        return { kind: 'retry', waitMs: 0, detail: 'the token step answered 502' }
       }
       let body: Buffer
       try {
@@ -311,14 +316,22 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /** The current binding, or the result of the one recovery that runs; every waiter uses that result. */
+  /**
+   * The current binding, or the result of the one recovery that runs; every waiter uses that result. The handshake
+   * has its own time limit, so a caller with little time left does not cut it short for the other waiters. A caller
+   * whose own budget ends first gets a retry result and stops in its own loop.
+   */
   function bind(deadline: number): Promise<HandshakeResult> {
     if (binding !== undefined) return Promise.resolve(binding)
-    recovery ??= handshake(deadline).then((result) => {
+    recovery ??= handshake(Date.now() + TOKEN_TIMEOUT_MS).then((result) => {
       if ('token' in result) binding = result
       return result
     }).finally(() => { recovery = undefined })
-    return recovery
+    let timer: NodeJS.Timeout | undefined
+    const ownBudget = new Promise<HandshakeResult>((done) => {
+      timer = setTimeout(() => { done({ kind: 'retry', waitMs: 0, detail: 'the handshake did not end within the budget of this message' }) }, Math.max(0, deadline - Date.now()))
+    })
+    return Promise.race([recovery, ownBudget]).finally(() => { clearTimeout(timer) })
   }
 
   // ---- exchanges: one stdin line each ----
@@ -451,9 +464,14 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         res.on('close', () => {
           bodies.delete(res)
           if (ended) return
-          if (exchange !== undefined) exchange.cut = true
-          dropBinding(bound)
-          controller.error(new Error('the answer was cut'))
+          // A cancel or the stop at stdin end aborts the request on purpose. That is not a cut answer, and the
+          // token stays good: a new handshake would mint one more token in the host's table of 64 (MAX_AGENTS).
+          const ownAbort = exchange?.abort.signal.aborted === true || stopAll.signal.aborted
+          if (!ownAbort) {
+            if (exchange !== undefined) exchange.cut = true
+            dropBinding(bound)
+          }
+          controller.error(new Error(ownAbort ? 'the request was cancelled' : 'the answer was cut'))
           exchange?.endBody()
         })
       },
@@ -584,9 +602,16 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
     cancel(message)
     // Replies come back on one shared stream of messages, so an id may be pending on one POST only (JSON-RPC: unique ids).
-    const duplicate = requestsOf(message).find(item => pendingIds.has(idKey(item.id)))
-    if (duplicate !== undefined) {
-      write({ jsonrpc: '2.0', id: duplicate.id, error: { code: -32600, message: 'Invalid Request', data: { detail: 'a request with this id is still pending' } } })
+    // The error for a duplicate has id null: with its own id, the client would settle its first request with it. In a
+    // batch, nothing is sent, and each other request of the batch gets its own error, so no id waits forever.
+    const requests = requestsOf(message)
+    const duplicates = requests.filter(item => pendingIds.has(idKey(item.id)))
+    if (duplicates.length > 0) {
+      const detail = 'a request with this id is still pending; nothing of this line was sent'
+      write({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request', data: { detail, ids: duplicates.map(item => item.id) } } })
+      for (const item of requests) {
+        if (!pendingIds.has(idKey(item.id))) write({ jsonrpc: '2.0', id: item.id, error: { code: -32600, message: 'Invalid Request', data: { detail } } })
+      }
       return
     }
     void exchangeLine(line, message as JSONRPCMessage | JSONRPCMessage[]).catch((error: unknown) => { log(`a message failed (${error instanceof Error ? error.name : 'error'})`) })
@@ -598,13 +623,14 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     stopAll.abort()
     void transport.close().catch(() => undefined)
     lines.reader?.close()
-    const flushed = stdout.writableNeedDrain && !stdout.destroyed
-      ? new Promise<void>((done) => {
+    // An empty write calls back after each earlier write went to the OS; a pipe on macOS writes later, not at once.
+    const flushed = stdout.destroyed || stdout.writableEnded
+      ? Promise.resolve()
+      : new Promise<void>((done) => {
         const timer = setTimeout(done, FLUSH_MS)
-        stdout.once('drain', () => { clearTimeout(timer); done() })
         stdout.once('close', () => { clearTimeout(timer); done() })
+        stdout.write('', () => { clearTimeout(timer); done() })
       })
-      : Promise.resolve()
     void flushed.then(() => { finish(0) })
   }
 

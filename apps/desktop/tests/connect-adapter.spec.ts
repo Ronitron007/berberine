@@ -21,6 +21,8 @@ interface Fake {
   nonce: string
   posts: { headers: IncomingMessage['headers']; body: string }[]
   tokens: number
+  /** The next token requests that get Electron main's 503 before a good answer. */
+  tokenBusy: number
   wrongProof: boolean
   handler: Handler
 }
@@ -29,12 +31,18 @@ const cleanup: (() => Promise<void>)[] = []
 afterEach(async () => { for (const step of cleanup.splice(0)) await step() })
 
 async function fake(handler: Handler): Promise<Fake> {
-  const state: Fake = { server: undefined as unknown as Server, port: 0, nonce: 'test-nonce', posts: [], tokens: 0, wrongProof: false, handler }
+  const state: Fake = { server: undefined as unknown as Server, port: 0, nonce: 'test-nonce', posts: [], tokens: 0, tokenBusy: 0, wrongProof: false, handler }
   state.server = createServer((req, res) => {
     let body = ''
     req.on('data', (chunk: Buffer) => { body += chunk.toString() })
     req.on('end', () => {
       if (req.url === '/mcp/token') {
+        if (state.tokenBusy > 0) {
+          state.tokenBusy -= 1
+          res.writeHead(503, { 'content-type': 'application/json', 'x-deepwidgets-answer': 'electron-main', 'retry-after': '0' })
+          res.end('{}')
+          return
+        }
         state.tokens += 1
         const { challenge } = JSON.parse(body) as { challenge: string }
         const proof = state.wrongProof ? '0'.repeat(64) : createHmac('sha256', state.nonce).update(challenge).digest('hex')
@@ -198,12 +206,14 @@ describe('connect.adapter', () => {
     expect(await run.exit).toBe(0)
   })
 
-  it('does not let a held SSE answer block the next request, and cancellation settles with no line', async () => {
+  it('does not let a held SSE answer block the next request; a cancel aborts the POST and keeps the token', async () => {
+    const closed: unknown[] = []
     const server = await fake((_req, body, res) => {
       const message = JSON.parse(body) as { id?: unknown; method: string }
       if (message.method === 'subscriptions/listen') {
         res.writeHead(200, { 'content-type': 'text/event-stream' })
         res.write(': held\n\n')
+        res.on('close', () => { closed.push(message.id) })
         return
       }
       if (message.id === undefined) { res.writeHead(202); res.end(); return }
@@ -216,9 +226,85 @@ describe('connect.adapter', () => {
     await until(() => run.lines.length === 1)
     expect(run.lines[0]).toMatchObject({ id: 2 })
     run.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'held' } })
-    await until(() => server.posts.length === 3)
+    // The adapter aborted the held POST: the server sees its answer close.
+    await until(() => closed.includes('held'))
+    run.send({ jsonrpc: '2.0', id: 3, method: 'ping' })
+    await until(() => run.lines.length === 2)
+    expect(run.lines[1]).toMatchObject({ id: 3 })
+    // No line for the cancelled id, and no new handshake: one token for the whole run.
+    expect(run.lines.some(line => (line as { id?: unknown }).id === 'held')).toBe(false)
+    expect(server.tokens).toBe(1)
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives -32002 for an SSE answer that is cut, sends it once, and handshakes again for the next message', async () => {
+    const server = await fake((_req, body, res) => {
+      const message = JSON.parse(body) as { id?: unknown; method: string }
+      if (message.method === 'tools/call') {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write(': working\n\n')
+        setTimeout(() => { res.socket?.destroy() }, 20)
+        return
+      }
+      json(res, reply(body))
+    })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'widget_call', arguments: {} } })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, error: { code: -32002, data: { reason: 'outcome-unknown' } } })
+    expect(server.posts).toHaveLength(1)
+    run.send({ jsonrpc: '2.0', id: 2, method: 'ping' })
+    await until(() => run.lines.length === 2)
+    expect(run.lines[1]).toMatchObject({ id: 2 })
+    expect(server.tokens).toBe(2)
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives -32002 for a 502 and never sends the request again', async () => {
+    const server = await fake((_req, _body, res) => { json(res, { error: 'the request may have run' }, 502) })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'widget_call', arguments: {} } })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, error: { code: -32002, data: { reason: 'outcome-unknown' } } })
     await new Promise(done => setTimeout(done, 100))
-    expect(run.lines).toHaveLength(1)
+    expect(server.posts).toHaveLength(1)
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('retries the token step after a 503 of Electron main, then sends the message', async () => {
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    server.tokenBusy = 2
+    const run = start(await home(server.port), ['--app', 'test-app'], 2000)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, result: { ok: true } })
+    expect(server.tokens).toBe(1)
+    expect(server.posts).toHaveLength(1)
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('answers a duplicate pending id with id null, and answers each other id of that batch', async () => {
+    const server = await fake((_req, body, res) => {
+      const message = JSON.parse(body) as { method?: string }
+      if (message.method === 'subscriptions/listen') {
+        res.writeHead(200, { 'content-type': 'text/event-stream' })
+        res.write(': held\n\n')
+        return
+      }
+      json(res, reply(body))
+    })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 5, method: 'subscriptions/listen' })
+    await until(() => server.posts.length === 1)
+    run.send([{ jsonrpc: '2.0', id: 5, method: 'ping' }, { jsonrpc: '2.0', id: 6, method: 'ping' }])
+    await until(() => run.lines.length === 2)
+    expect(run.lines[0]).toMatchObject({ id: null, error: { code: -32600, data: { ids: [5] } } })
+    expect(run.lines[1]).toMatchObject({ id: 6, error: { code: -32600 } })
+    expect(server.posts).toHaveLength(1)
     run.stdin.end()
     expect(await run.exit).toBe(0)
   })
@@ -318,7 +404,8 @@ describe('connect.adapter', () => {
     await until(() => server.posts.length === 1)
     run.send({ jsonrpc: '2.0', id: 5, method: 'ping' })
     await until(() => run.lines.length === 1)
-    expect(run.lines[0]).toMatchObject({ id: 5, error: { code: -32600 } })
+    // id null: with id 5, the client would settle its first request 5 with this error.
+    expect(run.lines[0]).toMatchObject({ id: null, error: { code: -32600, data: { ids: [5] } } })
     expect(server.posts).toHaveLength(1)
     run.stdin.end()
     await run.exit

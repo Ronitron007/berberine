@@ -1,5 +1,6 @@
 /** The fixed path `$DSH_HOME/bin/deepwidgets-mcp` (`connect.path`): script text, quoting through `sh`, mode, replace, asar, failure. */
 import { execFileSync } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -63,6 +64,7 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     const unpacked = join(dir, 'app.asar.unpacked', 'dsh', 'node_modules', '@deepwidgets', 'mcp', 'lib')
     await mkdir(unpacked, { recursive: true })
     await writeFile(join(unpacked, 'adapter.js'), '')
-    expect(mcpAdapterPath(dsh)).toBe(join(unpacked, 'adapter.js'))
+    // The resolver gives the real path; on macOS the temporary folder is a link from /var to /private/var.
+    expect(mcpAdapterPath(dsh)).toBe(realpathSync(join(unpacked, 'adapter.js')))
   })
 })
