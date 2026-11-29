@@ -50,13 +50,13 @@ const CHECK = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d
  * preload acts on it. The preload sets `data-layer`, `data-locked`, and `data-menu` on the bar, and the sheet shows the
  * check marks and the menu. The pill and the menu sit at the top-right corner of the view, and the view keeps its
  * top-right corner when it grows for the menu, so the pill does not move. The colors are the popover surface and the
- * hairline border of the widget page (`--popover` and `--border` of `deepwidgets/shell/page.css`).
+ * hairline border of the widget page (`--popover` and `--border` of `deepwidgets/shell/page.css`). The widget page sets
+ * no dark theme (`data-ds-dark-theme`), so the pill uses the light values also when macOS is dark, as the page does.
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
 :root{--pop:rgb(255,255,255);--fg:rgb(15,17,21);--muted:rgb(129,133,140);--line:rgba(0,0,0,.1);--hover:rgba(38,49,72,.06)}
-@media (prefers-color-scheme:dark){:root{--pop:rgb(44,44,46);--fg:rgb(249,250,251);--muted:rgb(173,178,184);--line:rgba(255,255,255,.12);--hover:rgba(255,255,255,.08)}}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 [data-bar=pill]{position:fixed;top:0;right:0;box-sizing:border-box;width:${String(WIDGET_PILL_WIDTH)}px;height:${String(WIDGET_BAR_HEIGHT)}px;display:flex;align-items:center;justify-content:space-between;padding:0 2px;background:var(--pop);border:1px solid var(--line);border-radius:999px;fill:currentColor}
 [data-bar=grip],[data-bar=more]{all:unset;width:22px;height:20px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
