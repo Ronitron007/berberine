@@ -23,6 +23,8 @@ import {
   scrubWindowsSigningEnvironment,
 } from './windows-sign.mjs'
 import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+// deepwidgets-trim: packaged_app.rebrand. Added import.
+import { desktopAutoUpdateDisabled } from './desktop-auto-update-environment.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -70,7 +72,7 @@ export function createElectronBuilderConfig(
   const packagesWindows = resolvedPlatform === 'win32'
   // deepwidgets-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed app without DSH policy/update servers.
   // const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
-  const standaloneSigned = env.DSH_DESKTOP_AUTO_UPDATE_ENV?.trim() === 'none'
+  const standaloneSigned = desktopAutoUpdateDisabled(env)
   const policy = (packagesMacOS && unsigned) || standaloneSigned ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined

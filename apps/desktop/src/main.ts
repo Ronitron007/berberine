@@ -1520,7 +1520,8 @@ async function main(): Promise<void> {
     if (process.platform !== 'darwin') app.quit()
   })
   if (process.platform !== 'win32') powerMonitor.on('shutdown', () => { sessionEnding = true })
-  // deepwidgets-trim: packaged_app. Graceful SIGTERM shutdown for launchd, CLI callers, and packaged smoke runs where `--inspect` is disabled by @electron/fuses.
+  // deepwidgets-trim: packaged_app. Added lines. Graceful SIGTERM shutdown for launchd, CLI callers, and packaged smoke
+  // runs, where @electron/fuses turns `--inspect` off.
   const onSigterm = (): void => { quitWithoutConfirmation() }
   if (process.platform !== 'win32') nodeProcess.once('SIGTERM', onSigterm)
   const finishQuit = (): void => {

@@ -445,6 +445,8 @@ async function callMainAction(mainPageWs, action, args = {}) {
 const work = await mkdtemp(join(tmpdir(), 'smoke-packaged-app-'))
 const releaseLock = await acquireLock()
 let activeApp = null
+/** The relocated bundle while it is away from APP_PATH; the finally block moves it back. */
+let movedApp = null
 
 try {
   // 1. Static bundle & signature checks
@@ -640,12 +642,15 @@ try {
   activeApp = null
   check('first packaged app exited cleanly with 0 survivor processes', firstShutdown.survivors.length === 0, JSON.stringify(firstShutdown))
 
-  // 6. Relocation check: copy deepWidgets.app to a new location and boot against the same DSH_HOME
+  // 6. Relocation check: move deepWidgets.app to a new location and boot against the same DSH_HOME. A move, not a
+  // copy, so a link or a path that still names the old bundle fails the check. The finally block moves it back.
   const movedParent = join(work, 'Moved Location')
   mkdirSync(movedParent, { recursive: true })
   const movedAppPath = join(movedParent, 'deepWidgets.app')
-  const copyRes = await capture('/bin/cp', ['-R', APP_PATH, movedAppPath])
-  check('copied deepWidgets.app to relocated directory', copyRes.status === 0, copyRes.stderr)
+  const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
+  check('moved deepWidgets.app to relocated directory', moveRes.status === 0, moveRes.stderr)
+  movedApp = movedAppPath
+  check('original deepWidgets.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
 
   rmSync(portFile, { force: true })
   activeApp = await launchPackagedApp(movedAppPath, { home, userData, logsDir, logPath })
@@ -687,6 +692,10 @@ try {
 } finally {
   if (activeApp !== null) {
     await quitPackagedApp(activeApp.child, activeApp.mainInspectPort).catch(() => undefined)
+  }
+  if (movedApp !== null) {
+    const back = await capture('/bin/mv', [movedApp, APP_PATH])
+    if (back.status !== 0) console.error(`smoke-packaged-app: could not move ${movedApp} back to ${APP_PATH}: ${back.stderr}`)
   }
   releaseLock()
   rmSync(work, { recursive: true, force: true })

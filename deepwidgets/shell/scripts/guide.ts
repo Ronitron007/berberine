@@ -8,7 +8,8 @@
  * when lang-core changes the text that the edits find.
  */
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { CATALOG_ID, widgetLibrary } from '../src/library.tsx'
 
 const PREAMBLE = 'This guide describes OpenUI Lang, the language of the `program` text of a widget. The shell renders the program in the widget window. Write the program as one string in the widget code.'
@@ -46,7 +47,8 @@ console.log(`guide: wrote ${out} (${String(text.length)} characters)`)
 
 // Copy the DSH CSS token sheets into dist/tokens/ so packaged page builds resolve them from @deepwidgets/shell
 // without requiring @deepseek-ai/dsh-client-ui-theme/src in the production runtime or page staging node_modules.
-const themeStyles = join(import.meta.dirname, '..', '..', '..', 'packages', 'client', 'ui-theme', 'src', 'styles')
+// The sheets come from the devDependency `@deepseek-ai/dsh-client-ui-theme`, which exports `./src/*`.
+const themeStyles = dirname(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-client-ui-theme/src/styles/base.css'))
 const tokensOut = join(import.meta.dirname, '..', 'dist', 'tokens')
 mkdirSync(tokensOut, { recursive: true })
 for (const file of ['base.css', 'design-platform.css']) {

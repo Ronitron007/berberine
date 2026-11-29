@@ -154,7 +154,8 @@ async function main(): Promise<void> {
         recursive: true, dereference: true,
         // deepwidgets-trim: packaged_app.types.
         // filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
-        filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine, deepwidgetsDeclarations) === undefined,
+        filter: source => desktopRuntimeFileExclusion(
+          relative(modules, source), target, officeEngine, deepwidgetsDeclarations) === undefined,
       })
     })
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({

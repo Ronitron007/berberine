@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path'
 import {
   desktopBuildRecordFilename,
   resolveDesktopAutoUpdateConfig,
+  // deepwidgets-trim: packaged_app.rebrand. Added name.
+  desktopAutoUpdateDisabled,
 } from './desktop-auto-update-environment.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packageMacOSArtifacts, type DesktopPrepackagedArtifact } from './package-macos.ts'
@@ -146,6 +148,9 @@ function writeReleaseRecord(
   }
   const buildVersion = resolveDesktopBuildVersion(environment, dshVersion)
   const packaged = resolveDesktopBuildCommit(environment)
+  // deepwidgets-trim: packaged_app.rebrand. Added line. A standalone build (DSH_DESKTOP_AUTO_UPDATE_ENV=none) has no update
+  // deployment, so the upload tools get no release record.
+  if (desktopAutoUpdateDisabled(environment)) return
   const update = resolveDesktopAutoUpdateConfig(environment, target.platform, target.arch)
   const recordPath = join(artifactsRoot, desktopBuildRecordFilename(target.name))
   const temporaryPath = `${recordPath}.tmp`

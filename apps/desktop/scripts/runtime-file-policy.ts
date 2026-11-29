@@ -20,7 +20,8 @@ export function desktopRuntimeFileExclusion(
     return 'package-manager metadata'
   }
   const file = parts.at(-1)!
-  // deepwidgets-trim: packaged_app.runtime. builder-util walk() unconditionally skips .DS_Store and .gitkeep (such as pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep), which would otherwise break verifyRuntimeArchive.
+  // deepwidgets-trim: packaged_app.runtime. Added line. builder-util walk() always skips .DS_Store and .gitkeep (such as
+  // pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep), so a copied one would break verifyRuntimeArchive.
   if (file === '.DS_Store' || file === '.gitkeep') return 'electron-builder ignored file'
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
   if (/\.tsbuildinfo$/u.test(file)) return 'TypeScript build cache'

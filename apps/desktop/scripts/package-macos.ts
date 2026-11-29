@@ -13,6 +13,8 @@ import {
 import {
   desktopUpdateMetadataFilename,
   resolveDesktopAutoUpdateConfig,
+  // deepwidgets-trim: packaged_app.rebrand. Added name.
+  desktopAutoUpdateDisabled,
 } from './desktop-auto-update-environment.mjs'
 import { verifyMacOSAppUpdateConfig } from './macos-app-update-config.mjs'
 import { verifyMacOSNotarizedApplication, verifyMacOSSignature } from './verify-macos-signature.mjs'
@@ -80,7 +82,7 @@ export async function packageMacOSArtifacts(
   // deepwidgets-trim: packaged_app.rebrand. Support standalone signed builds (DSH_DESKTOP_AUTO_UPDATE_ENV=none) and deepWidgets.app naming.
   // const update = resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
   // const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
-  const update = environment.DSH_DESKTOP_AUTO_UPDATE_ENV?.trim() === 'none' ? undefined : resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
+  const update = desktopAutoUpdateDisabled(environment) ? undefined : resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
   const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'deepWidgets.app')
   const root = await mkdtemp(join(dirname(artifactsRoot), 'notarization-'))
   const zipApp = join(root, 'zip', basename(appPath))

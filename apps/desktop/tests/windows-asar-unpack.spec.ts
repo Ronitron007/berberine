@@ -290,11 +290,16 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   await config.beforePack(input.context)
   await packageFixture(input)
   const archive = await readAsar(join(input.resources, 'app.asar'))
-    expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
-    expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
-    for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod']) {
-      expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
-    }
+  // deepwidgets-trim: packaged_app.unpack. The deepWidgets gate closure is unpacked too, and typescript stays packed.
+  // expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
+  // for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec']) {
+  //   expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
+  // }
+  expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
+  expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
+  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod']) {
+    expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
+  }
   for (const file of files) {
     expect(archive.getFile(join('dsh', engine, file), false).unpacked).toBe(true)
     expect(await readFile(join(input.resources, 'app.asar.unpacked', 'dsh', engine, file), 'utf8')).toBe('{}')

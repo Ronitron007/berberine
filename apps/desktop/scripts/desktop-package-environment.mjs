@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { resolveDesktopAppId, resolveMacOSNotarizationEnvironment, resolveMacOSSigningEnvironment, resolveNpmRegistry } from './desktop-release-environment.mjs'
 import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+// deepwidgets-trim: packaged_app.rebrand. Added import.
+import { desktopAutoUpdateDisabled } from './desktop-auto-update-environment.mjs'
 import { createWindowsTokenSigner } from './windows-sign.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
 import { validateMacOSSignatureCacheDirectory } from './macos-signature-cache-directory.mjs'
@@ -160,7 +162,7 @@ export function validateDesktopPackageEnvironment(environment, target, options =
   resolveNpmRegistry(environment)
   // deepwidgets-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed release without DSH policy/update servers.
   // if (target.platform !== 'darwin' || !options.unsigned) resolveDesktopPolicyEnvironment(environment)
-  const standaloneSigned = environment.DSH_DESKTOP_AUTO_UPDATE_ENV?.trim() === 'none'
+  const standaloneSigned = desktopAutoUpdateDisabled(environment)
   if (!standaloneSigned && (target.platform !== 'darwin' || !options.unsigned)) resolveDesktopPolicyEnvironment(environment)
   if (target.platform === 'darwin') resolveMacOSPackageSettings(environment)
   else resolveWindowsPackageSettings(environment)
