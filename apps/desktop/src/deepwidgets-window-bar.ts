@@ -1,19 +1,36 @@
 /**
- * deepWidgets window bar: the bar at the top of each widget window (`window_manager.bar` and `window_manager.move` in
- * `docs/specs/window-manager.md`). The bar is a WebContentsView over the page, with its own renderer, its own preload,
- * and its own IPC channel to Electron main. The page of an agent can not hide, change, or click it.
- * Electron main shows the bar while the mouse is over the window. It reads the mouse with
- * `screen.getCursorScreenPoint()`, never from a page. A drag on the handle moves the window from Electron main: the bar
- * sends only the start and the end of the drag, and Electron main follows the mouse while the drag lasts.
+ * deepWidgets window bar: the pill at the top-right corner of each widget window (`window_manager.bar`,
+ * `window_manager.pill`, and `window_manager.move` in `docs/specs/window-manager.md`). The pill is a WebContentsView over
+ * the page, with its own renderer, its own preload, and its own IPC channel to Electron main. The page of an agent can
+ * not hide, change, or click it. At rest the window shows only its page. Electron main shows the pill while the mouse is
+ * over the window. It reads the mouse with `screen.getCursorScreenPoint()`, never from a page. The pill has a grip and a
+ * more button. A drag on the grip moves the window from Electron main: the pill sends only the start and the end of the
+ * drag, and Electron main follows the mouse while the drag lasts. The more button opens a menu under the pill, inside
+ * the window: Keep on top, Lock position, and Close. The view grows to hold the menu, and shrinks to the pill when the
+ * menu closes.
  * @module deepwidgets-window-bar
  */
 import { fileURLToPath } from 'node:url'
 import { ipcMain, screen, WebContentsView, type BrowserWindow, type IpcMainEvent } from 'electron'
-import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarState } from './deepwidgets-window-bar-protocol.ts'
+import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './deepwidgets-window-bar-protocol.ts'
 import type { ScreenPoint, ScreenRect } from './deepwidgets-window-place.ts'
 
-/** The height of the bar in points (`window_manager.provisional`). */
+/** The height of the pill in points (`window_manager.provisional`). */
 export const WIDGET_BAR_HEIGHT = 24
+/** The width of the pill in points: the grip and the more button. */
+export const WIDGET_PILL_WIDTH = 52
+/** The space between the pill and the top edge and the right edge of the window, in points. */
+export const WIDGET_PILL_INSET = 6
+/** The space between the pill and the menu under it, in points. */
+export const WIDGET_MENU_GAP = 4
+/** The width of the more menu in points. A window that is narrower than the menu clips it at its left edge. */
+export const WIDGET_MENU_WIDTH = 168
+const MENU_PADDING = 4
+const MENU_ITEM_HEIGHT = 26
+/** A separator line of 1 point with 4 points above and below it. */
+const MENU_SEPARATOR_HEIGHT = 9
+/** The height of the more menu in points: three items, one separator, the padding, and the border. */
+export const WIDGET_MENU_HEIGHT = 2 * MENU_PADDING + 3 * MENU_ITEM_HEIGHT + MENU_SEPARATOR_HEIGHT + 2
 /** The hover check reads the mouse 10 times each second while a widget window shows (`window_manager.provisional`). */
 export const HOVER_POLL_MS = 100
 /** A drag follows the mouse about 60 times each second. */
@@ -23,40 +40,72 @@ export const DRAG_POLL_MS = 16
 const BAR_PRELOAD = fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
 
 const GRIP = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
-  + [3, 8, 13].flatMap(x => [6, 10].map(y => `<circle cx="${String(x)}" cy="${String(y)}" r="1.3"/>`)).join('') + '</svg>'
-const LAYER_TOP = '<svg class="top" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="1.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="5.5" y="1.5" width="9" height="9" rx="1.5"/></svg>'
-const LAYER_NORMAL = '<svg class="normal" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5.5" y="1.5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><rect x="1.5" y="5.5" width="8" height="8" rx="1.5"/></svg>'
-const LOCK_CLOSED = '<svg class="closed" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="7" width="10" height="7.5" rx="1.5"/></svg>'
-const LOCK_OPEN = '<svg class="open" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 5.9-.8" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="7" width="10" height="7.5" rx="1.5"/></svg>'
+  + [6, 10].flatMap(x => [4, 8, 12].map(y => `<circle cx="${String(x)}" cy="${String(y)}" r="1.25"/>`)).join('') + '</svg>'
+const MORE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
+  + [3, 8, 13].map(x => `<circle cx="${String(x)}" cy="8" r="1.4"/>`).join('') + '</svg>'
+const CHECK = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 /**
  * The page of the bar: static markup with no script. Its CSP allows no script, so only the isolated world of the bar
- * preload acts on it. The preload sets `data-layer` and `data-locked` on the bar, and the sheet shows the icons.
+ * preload acts on it. The preload sets `data-layer`, `data-locked`, and `data-menu` on the bar, and the sheet shows the
+ * check marks and the menu. The pill and the menu sit at the top-right corner of the view, and the view keeps its
+ * top-right corner when it grows for the menu, so the pill does not move. The colors are the popover surface and the
+ * hairline border of the widget page (`--popover` and `--border` of `deepwidgets/shell/page.css`).
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
-html,body{margin:0;height:${String(WIDGET_BAR_HEIGHT)}px;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none}
-[data-deepwidgets-bar]{display:flex;height:100%;background:rgba(24,24,27,.88);color:#e4e4e7;fill:currentColor}
-[data-bar=handle]{flex:1;display:flex;align-items:center;justify-content:center;cursor:grab}
-[data-bar=handle]:active{cursor:grabbing}
-[data-locked=true] [data-bar=handle]{cursor:default;opacity:.3}
-button{all:unset;width:28px;display:flex;align-items:center;justify-content:center}
-button:hover{background:rgba(255,255,255,.14)}
-[data-layer=top] .normal,[data-layer=normal] .top,[data-locked=true] .open,[data-locked=false] .closed{display:none}
-</style></head><body><div data-deepwidgets-bar data-layer="top" data-locked="false">
-<div data-bar="handle" title="Drag to move">${GRIP}</div>
-<button type="button" data-bar="layer" title="Layer">${LAYER_TOP}${LAYER_NORMAL}</button>
-<button type="button" data-bar="lock" title="Lock">${LOCK_CLOSED}${LOCK_OPEN}</button>
-</div></body></html>`
+:root{--pop:rgb(255,255,255);--fg:rgb(15,17,21);--muted:rgb(129,133,140);--line:rgba(0,0,0,.1);--hover:rgba(38,49,72,.06)}
+@media (prefers-color-scheme:dark){:root{--pop:rgb(44,44,46);--fg:rgb(249,250,251);--muted:rgb(173,178,184);--line:rgba(255,255,255,.12);--hover:rgba(255,255,255,.08)}}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+[data-bar=pill]{position:fixed;top:0;right:0;box-sizing:border-box;width:${String(WIDGET_PILL_WIDTH)}px;height:${String(WIDGET_BAR_HEIGHT)}px;display:flex;align-items:center;justify-content:space-between;padding:0 2px;background:var(--pop);border:1px solid var(--line);border-radius:999px;fill:currentColor}
+[data-bar=grip],[data-bar=more]{all:unset;width:22px;height:20px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+[data-bar=grip]{cursor:grab}
+[data-bar=grip]:active{cursor:grabbing}
+[data-locked=true] [data-bar=grip]{cursor:default;opacity:.35}
+[data-bar=grip]:hover,[data-bar=more]:hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP)}px;right:0;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
+[data-menu=true] [data-bar=menu]{display:block}
+[role^=menuitem]{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:${String(MENU_ITEM_HEIGHT)}px;padding:0 8px 0 6px;border-radius:5px;cursor:default;white-space:nowrap}
+[role^=menuitem]:hover{background:var(--hover)}
+.check{flex:none;width:14px;height:14px;visibility:hidden}
+[aria-checked=true] .check{visibility:visible}
+hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
+</style></head><body><div data-deepwidgets-bar data-layer="top" data-locked="false" data-menu="false">
+<div data-bar="pill">
+<div data-bar="grip" title="Drag to move">${GRIP}</div>
+<button type="button" data-bar="more" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false">${MORE}</button>
+</div>
+<div data-bar="menu" role="menu">
+<button type="button" role="menuitemcheckbox" data-bar="layer" aria-checked="true">${CHECK}<span>Keep on top</span></button>
+<button type="button" role="menuitemcheckbox" data-bar="lock" aria-checked="false">${CHECK}<span>Lock position</span></button>
+<hr>
+<button type="button" role="menuitem" data-bar="close">${CHECK}<span>Close</span></button>
+</div></div></body></html>`
 /** The URL of the bar page. */
 export const WIDGET_BAR_URL = `data:text/html;charset=utf-8,${encodeURIComponent(BAR_PAGE)}`
 
+/**
+ * The bounds of the bar view in the content of its window. At rest the view is the pill at the top-right corner. With
+ * the menu open, the view grows to the left and down to hold the menu, and keeps its top-right corner.
+ * @param content - the size of the content of the window.
+ * @param menu - true while the more menu is open.
+ */
+export function barBounds(content: { readonly width: number; readonly height: number }, menu: boolean): ScreenRect {
+  const right = content.width - WIDGET_PILL_INSET
+  const x = Math.max(0, right - (menu ? WIDGET_MENU_WIDTH : WIDGET_PILL_WIDTH))
+  const height = menu ? WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT : WIDGET_BAR_HEIGHT
+  const room = content.height - WIDGET_PILL_INSET
+  return { x, y: WIDGET_PILL_INSET, width: right - x, height: Math.max(WIDGET_BAR_HEIGHT, Math.min(height, room)) }
+}
+
 /** What the bar asks of the owner of the window data. */
 export interface WidgetBarOwner {
-  /** The operator clicked the layer button or the lock button on the bar of `slug`. */
+  /** The operator chose Keep on top or Lock position in the more menu of `slug`. */
   toggle(slug: string, control: 'layer' | 'lock'): void
-  /** False while the window of `slug` is locked: a drag on its handle does not move it. */
+  /** The operator chose Close in the more menu of `slug`: the window hides, as with the Hide of the panel. */
+  close(slug: string): void
+  /** False while the window of `slug` is locked: a drag on its grip does not move it. */
   movable(slug: string): boolean
   /**
    * A drag of the operator puts the window of `slug` at `point`. `done` is true at the end of the drag. `start` is the
@@ -69,11 +118,11 @@ export interface WidgetBarOwner {
 export interface WidgetBar {
   /** The view over the page. */
   readonly view: WebContentsView
-  /** Show the layer and the lock of the window. */
+  /** Show the layer and the lock of the window in the menu. */
   setState(state: WidgetBarState): void
 }
 
-/** One drag on a handle. */
+/** One drag on a grip. */
 interface BarDrag {
   /** The mouse point minus the window position at the start. */
   readonly grab: ScreenPoint
@@ -88,6 +137,8 @@ interface BarEntry {
   readonly window: BrowserWindow
   readonly view: WebContentsView
   state: WidgetBarState
+  /** True while the more menu is open. */
+  menu: boolean
   drag: BarDrag | undefined
 }
 
@@ -100,7 +151,7 @@ function contains(rect: ScreenRect, point: ScreenPoint): boolean {
   return point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
 }
 
-/** The bars of all widget windows, the hover check, and the drags. */
+/** The bars of all widget windows, the hover check, the menus, and the drags. */
 export class WidgetWindowBars {
   /**
    * Where the mouse is, in screen points. The smoke check `DSH_SMOKE_WM` replaces this function (the hover hook) to put
@@ -130,27 +181,28 @@ export class WidgetWindowBars {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
     } })
     const contents = view.webContents
-    const entry: BarEntry = { slug, window, view, state, drag: undefined }
+    const entry: BarEntry = { slug, window, view, state, menu: false, drag: undefined }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
     view.setVisible(false)
     window.contentView.addChildView(view)
-    const fit = (): void => {
-      if (window.isDestroyed()) return
-      view.setBounds({ x: 0, y: 0, width: window.getContentBounds().width, height: WIDGET_BAR_HEIGHT })
-    }
-    fit()
-    window.on('resize', fit)
+    this.fit(entry)
+    window.on('resize', () => { this.fit(entry) })
     window.once('closed', () => {
       this.endDrag(entry, false)
       this.bars.delete(contents.id)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
+    })
+    // A press on the page is a press outside the menu: the menu closes, and the press still reaches the page.
+    window.webContents.on('input-event', (_event, input) => {
+      if (input.type === 'mouseDown') this.setMenu(entry, false)
     })
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', (event) => { event.preventDefault() })
     contents.on('did-finish-load', () => { this.send(entry) })
     contents.on('render-process-gone', (_event, details) => {
       this.endDrag(entry, true)
+      this.setMenu(entry, false)
       console.warn(`deepwidgets-window-bar: the renderer of the bar of ${slug} ended (${details.reason}); the bar loads again`)
       if (!window.isDestroyed()) void contents.loadURL(WIDGET_BAR_URL).catch(() => undefined)
     })
@@ -172,7 +224,7 @@ export class WidgetWindowBars {
   }
 
   /**
-   * True while a drag on the handle of the window of `slug` lasts.
+   * True while a drag on the grip of the window of `slug` lasts.
    * @param slug - the slug of the window.
    */
   dragging(slug: string): boolean {
@@ -205,17 +257,45 @@ export class WidgetWindowBars {
       console.warn(`deepwidgets-window-bar: dropped an unknown bar message of ${entry.slug}`)
       return
     }
+    if (command === 'more') {
+      this.setMenu(entry, !entry.menu)
+      return
+    }
+    if (command === 'drag-end') {
+      this.endDrag(entry, true)
+      return
+    }
+    // Each other command closes the menu: a choice, a dismiss, or a drag on the grip.
+    this.setMenu(entry, false)
     if (command === 'layer' || command === 'lock') this.owner.toggle(entry.slug, command)
+    else if (command === 'close') this.owner.close(entry.slug)
     else if (command === 'drag-start') this.startDrag(entry)
-    else this.endDrag(entry, true)
+  }
+
+  /** Put the view at the pill, or at the pill and the menu, in the content of its window. */
+  private fit(entry: BarEntry): void {
+    if (entry.window.isDestroyed()) return
+    entry.view.setBounds(barBounds(entry.window.getContentBounds(), entry.menu))
+  }
+
+  /** Open or close the more menu of one bar. The view grows before the menu shows, and shrinks when it closes. */
+  private setMenu(entry: BarEntry, open: boolean): void {
+    if (entry.menu === open) return
+    entry.menu = open
+    this.fit(entry)
+    this.send(entry)
   }
 
   private send(entry: BarEntry): void {
     const contents = entry.view.webContents
-    if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, entry.state)
+    const message: WidgetBarMessage = { ...entry.state, menu: entry.menu }
+    if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, message)
   }
 
-  /** Show the bar of each shown window that has the mouse over it, and of each window in a drag. */
+  /**
+   * Show the bar of each shown window that has the mouse over it, and of each window in a drag. The menu of a window
+   * closes when the mouse leaves the window.
+   */
   private tick(): void {
     const point = this.cursorPoint()
     let shown = false
@@ -225,6 +305,7 @@ export class WidgetWindowBars {
       const visible = window.isVisible()
       shown ||= visible
       const over = entry.drag !== undefined || (visible && contains(window.getBounds(), point))
+      if (!over) this.setMenu(entry, false)
       if (view.getVisible() !== over) view.setVisible(over)
     }
     if (!shown) {
@@ -233,7 +314,7 @@ export class WidgetWindowBars {
     }
   }
 
-  /** Start a drag on the handle, unless the window is locked. */
+  /** Start a drag on the grip, unless the window is locked. */
   private startDrag(entry: BarEntry): void {
     if (entry.drag !== undefined || entry.window.isDestroyed() || !this.owner.movable(entry.slug)) return
     const cursor = this.cursorPoint()

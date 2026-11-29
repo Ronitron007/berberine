@@ -34,6 +34,8 @@
  * change the rev in that row: the stream of main carries each change of another widget (main_widget.widgets). The row
  * of sample opens with its state viewer, Turn off, and no Remove. Turn off and Turn on in the page change its status.
  * Hide in the row hides the window of sample, and the row shows Hidden. Show shows the window again (main_widget.window_state).
+ * Close in the more menu of the pill of sample hides the window, and the row shows Hidden. Show in the row shows it again
+ * (window_manager.pill).
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
  * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
  * makes them true. The lock switch makes isMovable() false, then true. After a drag on the handle of the bar, the row
@@ -73,23 +75,30 @@
  * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
  * new window, and it stays hidden. The action show shows it again.
  * It turns the sample row off through the host plugin manager and finds that window closed.
- * With DSH_SMOKE_WM=1, the check reads the bar of the window of sample (window_manager.bar, window_manager.move). The
- * window has a bar view over its page, in another renderer, and does not resize. The hover hook of the check replaces
- * the mouse reader of the bars in Electron main. With the hook point outside each window, the bar is hidden. With the
- * hook point in the window, the bar shows. Clicks in the bar view (mouse events of webContents.sendInputEvent) work
- * the buttons: the lock button makes isMovable() false, then true again. The layer button makes isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. The Host
- * gets each choice: the next frame has it (wm.store). A drag on the handle (mouse down and up in the bar view, with the
- * hook point moved between them) moves the window by the move of the hook point, and the Host stores the position.
- * With the lock on, the same drag does not move it. A drag to the top edge of the display stores the position that
+ * With DSH_SMOKE_WM=1, the check reads the pill of the window of sample (window_manager.bar, window_manager.pill,
+ * window_manager.move). The window has a bar view over its page, in another renderer, and does not resize. The hover
+ * hook of the check replaces the mouse reader of the bars in Electron main. With the hook point outside each window,
+ * the pill is hidden. With the hook point in the window, the pill shows: the bounds of the bar view are the pill, 52 by
+ * 24 points at the top-right corner, 6 points from the edges, and no strip over the width of the window. A click of
+ * the more button opens the menu under the pill: the view grows to the left and down, and keeps its top-right corner.
+ * The menu has Keep on top, Lock position, and Close, and no Minimise. The hook point outside the window closes the
+ * menu. The check saves rest.png, hover.png, and menu.png of the window in $TMPDIR/deepwidgets-wm-pill/: the page
+ * with the bar view over it. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
+ * and the items: Lock position makes isMovable() false, then true again. Keep on top makes isAlwaysOnTop() and
+ * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
+ * closes the menu. The Host gets each choice: the next frame has it (wm.store). A drag on the grip (mouse down and up in
+ * the bar view, with the hook point moved between them) moves the window by the move of the hook point, and the Host
+ * stores the position. With the lock on, the same drag does not move it. A drag to the top edge of the display stores the position that
  * getPosition() gives, not the asked point. After a reset of the position through the route, a press and a release on
  * the handle with no move store no position. With the mark of a `will-move` set, a move of the window is stored once:
  * a later window.moveTo of the page stores nothing. A window.moveTo of the page 50 ms after a drag step, inside the
  * settle time of the move, moves the window and stores nothing. A move after a change of the displays (the check of
  * Electron main that the screen events call) stores nothing. A position, the layer normal, and the lock from the bar stay through Turn
- * off and Turn on: the new window of sample has them. The check kills the host and clicks the layer button in the gap:
- * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. A script in
- * the page of sample finds no bar element, and its call of /api/widget-windows/sample gets 404.
+ * off and Turn on: the new window of sample has them. The check kills the host and clicks Keep on top in the gap:
+ * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. Close in the
+ * menu hides the window: the window is not visible, and the record of the host has shown false. After Turn off and
+ * Turn on, the new window stays hidden. The action show of main shows it again. A script in the page of sample finds no
+ * bar element, and its call of /api/widget-windows/sample gets 404.
  * With DSH_SMOKE_HOST_RESTART=1, the check kills the host once. The sample widget page must be live again
  * (count readable, an add shows, its stream did not close), and the main window must load again for the new host.
  * Then it kills the host again and quits the app while the restart waits; the app must exit with no kill.
@@ -128,6 +137,7 @@ import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, r
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
+import { crc32, deflateSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -254,6 +264,8 @@ const PANEL_SHOTS = join(tmpdir(), 'deepwidgets-app-menu-bar')
 const SETTINGS_SHOTS = join(tmpdir(), 'deepwidgets-main-settings')
 /** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
 const WM_PANEL_SHOTS = join(tmpdir(), 'deepwidgets-wm-panel')
+/** The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, and with the menu (window_manager.pill). */
+const WM_PILL_SHOTS = join(tmpdir(), 'deepwidgets-wm-pill')
 await mkdir(home)
 await mkdir(userData)
 openSync(logPath, 'a')
@@ -1038,9 +1050,11 @@ async function checkWindows(deadline) {
  * `until(test, ms)` polls `read()` every 50 ms. `hover(point)` is the hover hook: the mouse reader of the bars gives
  * `point`. `input(events)` sends mouse events to the bar view with webContents.sendInputEvent. `rect(name)` gives the
  * client rectangle of one control of the bar, from a script in the bar view. `click(name)` puts the hook point in the
- * window, waits for the bar, and sends a mouse down and up at the center of the control. `drag(delta)` puts the hook
- * point on the handle, sends a mouse down, moves the hook point by `delta`, and sends a mouse up. `post(change)` sends
- * one change to POST /api/widget-windows/sample with the Host cookie of Electron main, as the bar does.
+ * window, waits for the pill, and sends a mouse down and up at the center of the control. For an item of the more menu
+ * (`layer`, `lock`, `close`), it clicks the more button first and waits for the menu. `drag(delta)` puts the hook point
+ * on the grip, sends a mouse down, moves the hook point by `delta`, and sends a mouse up. `post(change)` sends one change
+ * to POST /api/widget-windows/sample with the Host cookie of Electron main, as the bar does. `capture()` gives the raw
+ * bitmaps of the page and, while it shows, of the bar view with its bounds, for {@link saveWmShot}.
  */
 function wmMain(deadline, body) {
   return withWidgetWindows(deadline, `async function () {
@@ -1059,6 +1073,7 @@ function wmMain(deadline, body) {
         barLoaded: !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
         ownRenderer: contents.getOSProcessId() !== window.webContents.getOSProcessId(),
         bounds: window.getBounds(), barBounds: bar.view.getBounds(),
+        menu: [...this.bars.bars.values()].find((item) => item.view === bar.view)?.menu === true,
         movable: window.isMovable(), top: window.isAlwaysOnTop(), resizable: window.isResizable(),
         allSpaces: window.isVisibleOnAllWorkspaces(),
         home: this.placeOf({ ...data, position: undefined }, entry.row),
@@ -1095,22 +1110,51 @@ function wmMain(deadline, body) {
       hover({ x: bounds.x + Math.round(bounds.width / 2), y: bounds.y + Math.round(bounds.height / 2) })
       return until((wm) => wm.barShown, 5000)
     }
-    const click = async (name) => {
-      if (!(await hoverWindow()).ok) return 'the bar does not show with the hook point in the window'
+    const press = async (name) => {
       const box = await rect(name)
-      if (box === null) return 'the bar has no control ' + name
+      if (box === null || box.width === 0 || box.height === 0) return 'the bar has no visible control ' + name
       const point = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
       input([{ type: 'mouseMove', ...point }, { type: 'mouseDown', ...point, button: 'left', clickCount: 1 }, { type: 'mouseUp', ...point, button: 'left', clickCount: 1 }])
       return undefined
     }
+    const openMenu = async () => {
+      if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+      if (read().menu) return undefined
+      const failed = await press('more')
+      if (failed !== undefined) return failed
+      if (!(await until((wm) => wm.menu, 3000)).ok) return 'a click of the more button did not open the menu'
+      // The menu shows when the bar page gets the state of Electron main: wait for its item.
+      for (const end = Date.now() + 3000; Date.now() < end; await sleep(50)) {
+        const item = await rect('close')
+        if (item !== null && item.width > 0) return undefined
+      }
+      return 'the menu of the pill does not show its items'
+    }
+    const click = async (name) => {
+      if (['layer', 'lock', 'close'].includes(name)) {
+        const failed = await openMenu()
+        if (failed !== undefined) return failed
+      } else if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+      return press(name)
+    }
+    const capture = async () => {
+      const raw = async (source) => {
+        const image = await source.capturePage()
+        const scale = image.getScaleFactors()[0] ?? 1
+        return { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }
+      }
+      return { page: await raw(window.webContents), bar: bar.view.getVisible() ? { ...(await raw(contents)), bounds: bar.view.getBounds() } : null }
+    }
     const drag = async (delta) => {
       const hovered = await hoverWindow()
       if (!hovered.ok) return 'the bar does not show with the hook point in the window'
-      const box = await rect('handle')
-      if (box === null) return 'the bar has no handle'
-      const local = { x: Math.round(box.x + 20), y: Math.round(box.y + box.height / 2) }
+      const box = await rect('grip')
+      if (box === null) return 'the pill has no grip'
+      const local = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
       const before = hovered.value.bounds
-      const start = { x: before.x + local.x, y: before.y + local.y }
+      // The control rectangle is in the bar view. The view sits at its bounds in the content of the window.
+      const view = hovered.value.barBounds
+      const start = { x: before.x + view.x + local.x, y: before.y + view.y + local.y }
       hover(start)
       input([{ type: 'mouseMove', ...local }, { type: 'mouseDown', ...local, button: 'left', clickCount: 1 }])
       // Electron main reads the hook point when the drag starts. Move the point only after that, or after 1 s.
@@ -1155,17 +1199,13 @@ async function checkWmSteps(deadline) {
   if (start?.barView !== true) return `wm: the window of sample has no bar view over its page: ${JSON.stringify(start)}`
   if (!start.ownRenderer) return 'wm: the bar view shares the renderer of the page'
   if (start.barShown) return 'wm: the bar shows with the mouse outside the window'
-  if (start.barBounds.height !== 24 || start.barBounds.width !== start.bounds.width || start.barBounds.x !== 0 || start.barBounds.y !== 0) {
-    return `wm: the bar is not 24 points high at the top of the window: ${JSON.stringify(start.barBounds)}`
-  }
+  if (start.menu) return 'wm: the menu of the pill is open at the start'
   if (start.resizable) return 'wm: the window of sample resizes, and its window data says resizable false'
   if (!start.movable || !start.top) return `wm: a new window must be movable and on top: ${JSON.stringify(start)}`
   if (start.bounds.x !== start.home.x || start.bounds.y !== start.home.y) return `wm: the window of sample is not at the default position: ${JSON.stringify(start)}`
   if (!start.allSpaces) return `wm: a new window of the layer top is not on all Spaces: ${JSON.stringify(start)}`
-  const hovered = await wmMain(deadline, 'return hoverWindow()')
-  note(`wm hover: ${JSON.stringify({ ok: hovered?.ok, barShown: hovered?.value?.barShown })}`)
-  if (hovered?.ok !== true) return `wm: the bar does not show with the hook point in the window: ${JSON.stringify(hovered)}`
-  const failed = await checkWmButtons(deadline)
+  const failed = await checkWmPill(deadline)
+    ?? await checkWmButtons(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
     ?? await checkWmPageMove(deadline)
@@ -1173,6 +1213,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmDisplayMove(deadline)
     ?? await checkWmTurnOn(deadline)
     ?? await checkWmHostDown(deadline)
+    ?? await checkWmClose(deadline)
   if (failed !== undefined) return failed
   // The page of sample is agent code. It must not reach the bar: the bar is in another view. It must not reach the
   // window route of the operator either (window_manager.route): its widget origin gives 404.
@@ -1191,10 +1232,161 @@ async function checkWmSteps(deadline) {
 }
 
 /**
- * The buttons of the bar (window_manager.bar, window_manager.move). Each click goes to the bar view as mouse events. The
- * lock button sets isMovable(), and the Host gets the lock. The layer button sets isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces(): the layer normal stays on its one Space. A layer click does not move the window, also when
- * it is locked, and the Host gets the layer.
+ * window_manager.pill: at rest the window shows only its page. On hover the pill shows at the top-right corner: the
+ * bounds of the bar view are the pill, 52 by 24 points, 6 points from the top edge and the right edge, not a strip over
+ * the width of the window. A click of the more button opens the menu under the pill: the view grows to the left and
+ * down, and keeps its top-right corner. The menu has Keep on top with a check mark, Lock position with no check mark,
+ * and Close, and no Minimise. The hook point outside the window closes the menu and hides the pill. The check saves
+ * rest.png, hover.png, and menu.png of the window of sample.
+ */
+async function checkWmPill(deadline) {
+  const rest = await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); const hidden = await until((wm) => !wm.barShown, 3000); return { value: hidden.value, shot: await capture() }')
+  if (rest?.value?.barShown !== false) return `wm: the pill shows with the hook point outside the window: ${JSON.stringify(rest?.value ?? rest)}`
+  await saveWmShot('rest.png', rest.shot)
+  const hovered = await wmMain(deadline, 'const shown = await hoverWindow(); await sleep(300); return { ok: shown.ok, value: read(), shot: await capture() }')
+  note(`wm hover: ${JSON.stringify({ ok: hovered?.ok, barShown: hovered?.value?.barShown, bounds: hovered?.value?.bounds, barBounds: hovered?.value?.barBounds })}`)
+  if (hovered?.ok !== true) return `wm: the pill does not show with the hook point in the window: ${JSON.stringify(hovered?.value ?? hovered)}`
+  const { bounds, barBounds } = hovered.value
+  const pill = { x: bounds.width - 6 - 52, y: 6, width: 52, height: 24 }
+  if (JSON.stringify(barBounds) !== JSON.stringify(pill)) {
+    return `wm: on hover, the bar view is not the pill of 52 by 24 points at the top-right corner: ${JSON.stringify({ barBounds, pill, window: bounds })}`
+  }
+  await saveWmShot('hover.png', hovered.shot)
+  const menu = await wmMain(deadline, `
+    const failed = await openMenu()
+    if (failed !== undefined) return { failed }
+    await sleep(200)
+    const items = JSON.parse(await contents.executeJavaScript('JSON.stringify([...document.querySelectorAll("[data-bar=menu] [role^=menuitem]")].map((item) => ({ name: item.dataset.bar, text: item.textContent.trim(), checked: item.getAttribute("aria-checked"), shown: item.getBoundingClientRect().width > 0 })))'))
+    const value = read()
+    const shot = await capture()
+    hover({ x: -100000, y: -100000 })
+    const closed = await until((wm) => !wm.menu && !wm.barShown, 3000)
+    return { value, items, shot, closed: closed.ok, after: closed.value.barBounds }`)
+  if (menu?.failed !== undefined) return `wm: ${String(menu.failed)}`
+  note(`wm menu: ${JSON.stringify({ menu: menu?.value?.menu, barBounds: menu?.value?.barBounds, items: menu?.items, closed: menu?.closed, after: menu?.after })}`)
+  const open = menu?.value?.barBounds
+  if (menu?.value?.menu !== true || open?.y !== 6 || open.x + open.width !== bounds.width - 6 || open.width <= 52 || open.height <= 24 || open.y + open.height > bounds.height) {
+    return `wm: the open menu does not grow the view under the pill inside the window: ${JSON.stringify({ open, window: bounds })}`
+  }
+  const items = JSON.stringify(menu.items.map((item) => [item.name, item.text, item.checked, item.shown]))
+  const want = JSON.stringify([['layer', 'Keep on top', 'true', true], ['lock', 'Lock position', 'false', true], ['close', 'Close', null, true]])
+  if (items !== want) return `wm: the menu of the pill does not show Keep on top, Lock position, and Close: ${items}`
+  if (menu.closed !== true || JSON.stringify(menu.after) !== JSON.stringify(pill)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
+  await saveWmShot('menu.png', menu.shot)
+  return undefined
+}
+
+/**
+ * window_manager.pill: Close in the menu hides the window. It is the Hide of the panel (main_widget.window_state): the
+ * record of the host has shown false, and after Turn off and Turn on the new window of sample stays hidden. Then the
+ * action show of main shows the window again. The check gathers each finding, so a failed run names each one.
+ */
+async function checkWmClose(deadline) {
+  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  const closed = await wmMain(deadline, `
+    const failed = await click('close')
+    if (failed !== undefined) return { failed }
+    const hidden = await until((wm) => !wm.visible && !wm.menu && wm.pending === null, 5000)
+    return { ok: hidden.ok, visible: hidden.value.visible, menu: hidden.value.menu, pending: hidden.value.pending }`)
+  note(`wm close: ${JSON.stringify(closed)}`)
+  if (closed?.failed !== undefined) return `wm: ${String(closed.failed)}`
+  const problems = []
+  if (closed?.visible !== false) problems.push(`Close did not hide the window: ${JSON.stringify(closed)}`)
+  const record = await hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
+  note(`wm record after Close: ${JSON.stringify(record)}`)
+  if (record?.shown !== false) problems.push(`the record of the host does not have shown false: ${JSON.stringify(record)}`)
+  for (const enabled of [false, true]) {
+    const turned = await setSample(enabled, deadline)
+    if (turned !== undefined) return `wm: ${turned}`
+  }
+  let fresh = null
+  for (const until = soon(); Date.now() < until && fresh === null; await delay(200)) fresh = await windowShown('sample', deadline)
+  await delay(3000)
+  const later = await windowShown('sample', deadline)
+  note(`wm after Close, Turn off, and Turn on: sample shown=${String(fresh)} 3 s later=${String(later)}`)
+  if (fresh !== false || later !== false) problems.push(`after Turn off and Turn on, the new window of sample is not hidden (${String(fresh)}, then ${String(later)})`)
+  const back = await mainWindowAction('show', 'sample', deadline)
+  const shown = await waitWindowShown('sample', true, soon())
+  if (back?.ok !== true || shown !== true) problems.push(`the action show of main did not show the window again: ${JSON.stringify({ back, shown })}`)
+  return problems.length === 0 ? undefined : `wm: Close in the menu of the pill: ${problems.join('; ')}`
+}
+
+/**
+ * Save one PNG of the window of sample for the operator (window_manager.pill): the page, with the bar view over it at
+ * its bounds while it shows. capturePage gives each view apart, so the check puts them together here. The bitmaps are
+ * BGRA with premultiplied alpha, at the scale of the display.
+ * @param name - the file name in {@link WM_PILL_SHOTS}.
+ * @param shot - the result of `capture()` of {@link wmMain}.
+ */
+async function saveWmShot(name, shot) {
+  const decode = (raw) => {
+    const data = Buffer.from(raw.data, 'base64')
+    const ratio = raw.dip.height / raw.dip.width
+    for (const width of new Set([raw.size.width, Math.round(raw.dip.width * raw.scale), raw.dip.width])) {
+      const height = data.length / 4 / width
+      if (Number.isInteger(height) && Math.abs(height / width - ratio) < 0.05) return { data, width, height }
+    }
+    throw new Error(`wm: the capture of ${name} has no size that matches its bitmap: ${JSON.stringify({ bytes: data.length, dip: raw.dip, size: raw.size, scale: raw.scale })}`)
+  }
+  const page = decode(shot.page)
+  const out = Buffer.from(page.data)
+  if (shot.bar !== null) {
+    const bar = decode(shot.bar)
+    const left = Math.round(shot.bar.bounds.x * shot.page.scale)
+    const top = Math.round(shot.bar.bounds.y * shot.page.scale)
+    for (let y = 0; y < bar.height; y += 1) {
+      for (let x = 0; x < bar.width; x += 1) {
+        const tx = left + x
+        const ty = top + y
+        if (tx < 0 || ty < 0 || tx >= page.width || ty >= page.height) continue
+        const from = (y * bar.width + x) * 4
+        const to = (ty * page.width + tx) * 4
+        const rest = 1 - bar.data[from + 3] / 255
+        for (let channel = 0; channel < 4; channel += 1) out[to + channel] = Math.min(255, Math.round(bar.data[from + channel] + out[to + channel] * rest))
+      }
+    }
+  }
+  // The PNG rows: RGBA with straight alpha, each row after one filter byte 0 (none).
+  const stride = page.width * 4 + 1
+  const rows = Buffer.alloc(stride * page.height)
+  for (let y = 0; y < page.height; y += 1) {
+    for (let x = 0; x < page.width; x += 1) {
+      const from = (y * page.width + x) * 4
+      const to = y * stride + 1 + x * 4
+      const alpha = out[from + 3]
+      const straight = (value) => (alpha === 0 ? 0 : Math.min(255, Math.round(value * 255 / alpha)))
+      rows[to] = straight(out[from + 2])
+      rows[to + 1] = straight(out[from + 1])
+      rows[to + 2] = straight(out[from])
+      rows[to + 3] = alpha
+    }
+  }
+  const chunk = (type, body) => {
+    const head = Buffer.alloc(8)
+    head.writeUInt32BE(body.length, 0)
+    head.write(type, 4, 'ascii')
+    const sum = Buffer.alloc(4)
+    sum.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])), 0)
+    return Buffer.concat([head, body, sum])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(page.width, 0)
+  header.writeUInt32BE(page.height, 4)
+  header[8] = 8
+  header[9] = 6
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+  await mkdir(WM_PILL_SHOTS, { recursive: true })
+  const path = join(WM_PILL_SHOTS, name)
+  writeFileSync(path, png)
+  note(`wm screenshot=${path} ${String(page.width)}x${String(page.height)} bar=${String(shot.bar !== null)}`)
+  return path
+}
+
+/**
+ * The items of the more menu (window_manager.pill, window_manager.move). Each click goes to the bar view as mouse
+ * events: first the more button, then the item. Lock position sets isMovable(), and the Host gets the lock. Keep on top
+ * sets isAlwaysOnTop() and isVisibleOnAllWorkspaces(): the layer normal stays on its one Space. A layer click does not
+ * move the window, also when it is locked, and the Host gets the layer. Each item closes the menu.
  */
 async function checkWmButtons(deadline) {
   const buttons = await wmMain(deadline, `
@@ -1202,7 +1394,7 @@ async function checkWmButtons(deadline) {
     for (const want of [false, true]) {
       const failed = await click('lock')
       if (failed !== undefined) return { failed }
-      const polled = await until((wm) => wm.movable === want && wm.host?.locked === !want && wm.pending === null, 5000)
+      const polled = await until((wm) => wm.movable === want && wm.host?.locked === !want && wm.pending === null && !wm.menu, 5000)
       steps.push({ control: 'lock', want, movable: polled.value.movable, host: polled.value.host?.locked, ok: polled.ok })
     }
     for (const locked of [false, true]) {
@@ -1215,7 +1407,7 @@ async function checkWmButtons(deadline) {
         const before = read().bounds
         const failed = await click('layer')
         if (failed !== undefined) return { failed }
-        const polled = await until((wm) => wm.top === want && wm.allSpaces === want && wm.host?.layer === (want ? 'top' : 'normal') && wm.pending === null, 5000)
+        const polled = await until((wm) => wm.top === want && wm.allSpaces === want && wm.host?.layer === (want ? 'top' : 'normal') && wm.pending === null && !wm.menu, 5000)
         await sleep(300)
         const after = read().bounds
         const kept = after.x === before.x && after.y === before.y
@@ -1232,9 +1424,9 @@ async function checkWmButtons(deadline) {
   if (buttons?.failed !== undefined) return `wm: ${String(buttons.failed)}`
   const wrong = buttons?.steps?.find((step) => !step.ok)
   if (buttons?.steps?.length !== 6 || wrong !== undefined) {
-    if (wrong?.control === 'lock') return `wm: after a click of the lock button, isMovable() is not ${String(wrong.want)}, or the Host does not have the lock: ${JSON.stringify(wrong)}`
-    if (wrong?.kept === false) return `wm: a click of the layer button moved the ${wrong.locked ? 'locked' : 'unlocked'} window: ${JSON.stringify(wrong)}`
-    return `wm: after a click of the layer button, isAlwaysOnTop() or isVisibleOnAllWorkspaces() is not ${String(wrong?.want)}, or the Host does not have the layer: ${JSON.stringify(buttons)}`
+    if (wrong?.control === 'lock') return `wm: after a click of Lock position, isMovable() is not ${String(wrong.want)}, the Host does not have the lock, or the menu stays open: ${JSON.stringify(wrong)}`
+    if (wrong?.kept === false) return `wm: a click of Keep on top moved the ${wrong.locked ? 'locked' : 'unlocked'} window: ${JSON.stringify(wrong)}`
+    return `wm: after a click of Keep on top, isAlwaysOnTop() or isVisibleOnAllWorkspaces() is not ${String(wrong?.want)}, the Host does not have the layer, or the menu stays open: ${JSON.stringify(buttons)}`
   }
   return undefined
 }
@@ -3363,6 +3555,21 @@ async function checkMainPage(target, closed, deadline) {
     if (!changed.ok) return `main: after ${button}, the row of sample does not show ${text} with ${other}: ${JSON.stringify(sampleRow(changed.value) ?? changed.value)}`
     if (shown !== visible) return `main: after ${button}, the window of sample ${visible ? 'does not show' : 'still shows'} (${String(shown)})`
   }
+  // window_manager.pill: Close in the more menu of the pill of sample hides the window, and the row shows Hidden with
+  // Show. Show in the row shows the window again.
+  const pillClosed = await wmMain(deadline, `
+    const failed = await click('close')
+    if (failed !== undefined) return { failed }
+    return until((wm) => !wm.visible && wm.pending === null, 5000)`)
+  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
+  if (pillClosed?.failed !== undefined) return `main: ${String(pillClosed.failed)}`
+  const closedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'hidden' && sampleRow(value)?.windowText === 'Hidden' && sampleRow(value)?.show === true)
+  note(`main pill close=${JSON.stringify({ window: pillClosed?.ok, row: sampleRow(closedRow.value) })}`)
+  if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}`
+  if (!closedRow.ok) return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}`
+  if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
+  const reshown = await waitWindowShown('sample', true, soon())
+  if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 
