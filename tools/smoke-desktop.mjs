@@ -37,7 +37,8 @@
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
  * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
  * makes them true. The lock switch makes isMovable() false, then true. After a drag on the handle of the bar, the row
- * shows the position, and Reset position moves the window to the default position: the Host frame and the query
+ * shows the position, and two clicks of the layer switch keep the window there and keep the position and its choice in
+ * the record. Then Reset position moves the window to the default position: the Host frame and the query
  * widgets have no position. Each click of the lock button on the bar shows in the row. The check saves
  * $TMPDIR/deepwidgets-wm-panel/row.png.
  * Then a second click closes the panel, another app comes in front (lsappinfo front), and the window of sample still
@@ -3378,7 +3379,8 @@ async function checkMainWindowControls(target, deadline) {
  * window_manager.panel: the open row of sample shows the layer top, no lock, and the default position. The layer switch
  * in the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, and does not move it. A second
  * click makes them true. The lock switch makes isMovable() false, then true. After a drag on the handle of the bar, the
- * row shows the position, and Reset position in the row moves the window to the default position: the frame of the Host
+ * row shows the position. Two clicks of the layer switch then keep the window at that position, and the record keeps the
+ * position and its choice. Reset position in the row moves the window to the default position: the frame of the Host
  * and the query `widgets` of main have no position. A click of the lock button on the bar shows in the row, and a
  * second click too. The check saves $TMPDIR/deepwidgets-wm-panel/row.png while the row shows a stored position.
  */
@@ -3432,13 +3434,33 @@ async function checkMainWindowSteps(target, deadline) {
   const placed = await pollMain(target, soon(), (value) => sampleRow(value)?.position === position && sampleRow(value).resetDisabled === false)
   note(`main position=${JSON.stringify(sampleRow(placed.value))}`)
   if (!placed.ok) return `main: after a drag, the row of sample does not show the position ${position}: ${JSON.stringify(sampleRow(placed.value) ?? placed.value)}`
+
+  // layer_no_move_check_vacuous: with a stored position, the layer switch keeps the window in place, and the record
+  // keeps the position and its choice.
+  const sampleWindowData = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-main' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
+  for (const [layer, top] of [['normal', false], ['top', true]]) {
+    if (await clickMain(target, inRow('layer-switch'), deadline) !== true) return 'main: no layer switch in the row of sample'
+    const row = await pollMain(target, soon(), (value) => sampleRow(value)?.layer === layer && sampleRow(value).busy === false)
+    const window = await wmMain(deadline, `return until((wm) => wm.top === ${String(top)} && wm.allSpaces === ${String(top)} && wm.host?.layer === ${JSON.stringify(layer)}, 5000)`)
+    const record = await sampleWindowData()
+    note(`main layer ${layer} at ${position}=${JSON.stringify({ row: sampleRow(row.value), window: window?.value === undefined ? window : { top: window.value.top, bounds: window.value.bounds, host: window.value.host?.position }, record })}`)
+    if (!row.ok) return `main: with a stored position, the layer switch did not change the row of sample to ${layer}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
+    if (window?.ok !== true) return `main: with a stored position, after a click of the layer switch, isAlwaysOnTop() of the window of sample is not ${String(top)}: ${JSON.stringify(window)}`
+    const { bounds, host } = window.value
+    if (bounds.x !== dragged.host.x || bounds.y !== dragged.host.y || host?.position?.x !== dragged.host.x || host.position.y !== dragged.host.y) {
+      return `main: a click of the layer switch moved the window of sample from its stored position ${position}: ${JSON.stringify({ bounds, host: host?.position ?? null })}`
+    }
+    if (sampleRow(row.value).position !== position || record?.x !== dragged.host.x || record.y !== dragged.host.y || record.chosen?.includes('x') !== true || !record.chosen.includes('y')) {
+      return `main: a click of the layer switch deleted the stored position ${position} of sample or its choice: ${JSON.stringify({ row: sampleRow(row.value)?.position, record })}`
+    }
+  }
   await evaluate(target.webSocketDebuggerUrl, `(() => { document.querySelector(${JSON.stringify(inRow('window-layer'))})?.scrollIntoView({ block: 'center' }); return true })()`, deadline)
   await delay(200)
   await shootMain('row.png', deadline, WM_PANEL_SHOTS)
   if (await clickMain(target, inRow('reset-position'), deadline) !== true) return 'main: no Reset position in the row of sample'
   const reset = await wmMain(deadline, 'return until((wm) => wm.host?.position === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)')
   const resetRow = await pollMain(target, soon(), (value) => sampleRow(value)?.position === 'default' && sampleRow(value).resetDisabled === true)
-  const record = await hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-main' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
+  const record = await sampleWindowData()
   note(`main reset=${JSON.stringify({ window: reset?.value === undefined ? reset : { bounds: reset.value.bounds, home: reset.value.home, host: reset.value.host?.position }, row: sampleRow(resetRow.value), record })}`)
   if (reset?.ok !== true) return `main: Reset position did not move the window of sample to the default position: ${JSON.stringify({ bounds: reset?.value?.bounds, home: reset?.value?.home, host: reset?.value?.host?.position })}`
   if (record === null || record.x !== undefined || record.y !== undefined || record.chosen?.includes('x') !== false) return `main: after Reset position, the record of sample still has a position: ${JSON.stringify(record)}`

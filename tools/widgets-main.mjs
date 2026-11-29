@@ -30,7 +30,8 @@
  * - window_manager.panel: widget_call of setLayer, setLock, and resetPosition of main gives unknown-widget. Each one
  *   refuses main with unknown-widget and a slug with no window with no-window. setLayer and setLock of sample write the
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
- *   resetPosition deletes a position of POST /api/widget-windows/sample and its choice, and keeps the other choices.
+ *   With a position of POST /api/widget-windows/sample, setLayer and setLock keep it and its choice. resetPosition
+ *   deletes it and its choice, and keeps the other choices.
  * - main_widget.widgets in safe mode: a second host start with DEEPWIDGETS_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
@@ -488,8 +489,9 @@ async function windowRoute(slug, change) {
  * window_manager.panel: the actions setLayer, setLock, and resetPosition of main. The MCP tools do not show them. Each
  * one refuses main with unknown-widget and a slug with no window with no-window. Each one writes its value and its
  * `chosen` entry, as the window route does: the answer, the row of the query `widgets`, the `window` frame of the
- * events route, and the window data of the records service give it. resetPosition deletes a position of the route and
- * its choice, and keeps the other choices. Sample has no operator choice when this part starts, and it is hidden. At
+ * events route, and the window data of the records service give it. With a position of the route, setLayer and setLock
+ * keep the position and its choice. resetPosition deletes that position and its choice, and keeps the other choices.
+ * Sample has no operator choice when this part starts, and it is hidden. At
  * the end, it is back on the layer top and not locked, and still hidden, for the check of the next host start.
  */
 async function windowDataPart(call) {
@@ -534,26 +536,41 @@ async function windowDataPart(call) {
   const placed = await windowRoute('sample', { x: 240, y: 160 })
   await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240)
   const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240)).get('sample')
-  // Only a frame after the frame of the position can be the frame of the reset.
+  check('the route stores the position 240, 160 of sample with its choice',
+    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y"]' && placedRow?.windowData?.y === 160,
+    JSON.stringify({ placed: placed.body, row: placedRow?.windowData }))
+
+  // layer_no_move_check_vacuous: with a stored position, a change of the layer or of the lock keeps the position and
+  // its choice. setLayer top and setLock false also put sample back on the layer top and not locked.
+  const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y"]'
+  for (const [action, args, test] of [
+    ['setLayer', { layer: 'top' }, (data) => data?.layer === 'top'],
+    ['setLock', { locked: false }, (data) => data?.locked === false],
+  ]) {
+    // Only a frame after this change can be its frame: an older frame can have the same layer or lock.
+    const before = stream.frames.length
+    const changed = await route('main', action, { slug: 'sample', ...args })
+    const frame = await stream.next((item, index) => index >= before && item.type === 'window' && item.slug === 'sample' && test(item.window))
+    const row = (await waitRows((rows) => test(rows.get('sample')?.windowData))).get('sample')
+    const data = await records()
+    check(`with a stored position, ${action} of main keeps the position 240, 160 and its choice: the answer, the window frame, the row, and the records give it`,
+      changed.body?.result?.ok === true && test(changed.body.result.windowData) && kept(changed.body.result.windowData)
+        && kept(frame?.window) && test(row?.windowData) && kept(row?.windowData) && test(data) && kept(data),
+      JSON.stringify({ answer: changed.body, frame, row: row?.windowData, records: data }))
+  }
+
+  // Only a frame after the frames of the layer and the lock can be the frame of the reset.
   const seen = stream.frames.length
   const reset = await route('main', 'resetPosition', { slug: 'sample' })
   const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined)
   const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined)).get('sample')
   const resetData = await records()
   await stream.close()
-  check('resetPosition of main deletes the position of the route and its choice, and keeps the layer and the lock with their choices',
-    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y"]' && placedRow?.windowData?.y === 160
-      && reset.body?.result?.ok === true && reset.body.result.windowData?.x === undefined && reset.body.result.windowData?.y === undefined
-      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined
-      && resetData?.x === undefined && resetData?.y === undefined && resetData?.layer === 'normal' && resetData.locked === true && JSON.stringify(resetData.chosen) === '["layer","locked"]',
-    JSON.stringify({ placed: placed.body, placedRow: placedRow?.windowData, reset: reset.body, frame: resetFrame, row: resetRow?.windowData, records: resetData }))
-
-  const top = await route('main', 'setLayer', { slug: 'sample', layer: 'top' })
-  const unlocked = await route('main', 'setLock', { slug: 'sample', locked: false })
-  const back = (await waitRows((rows) => rows.get('sample')?.windowData?.layer === 'top' && rows.get('sample')?.windowData?.locked === false)).get('sample')
-  check('setLayer top and setLock false put sample back on the layer top and not locked, and it stays hidden',
-    top.body?.result?.ok === true && unlocked.body?.result?.ok === true && back?.windowData?.layer === 'top' && back.windowData.locked === false && back.window === 'hidden',
-    JSON.stringify({ top: top.body?.result, unlocked: unlocked.body?.result, row: back?.windowData, window: back?.window }))
+  check('resetPosition of main deletes the position of the route and its choice, and keeps the layer and the lock with their choices; sample stays hidden',
+    reset.body?.result?.ok === true && reset.body.result.windowData?.x === undefined && reset.body.result.windowData?.y === undefined
+      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined && resetRow.window === 'hidden'
+      && resetData?.x === undefined && resetData?.y === undefined && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked"]',
+    JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, window: resetRow?.window, records: resetData }))
 }
 
 /** The core of the kit (kit.terms), in the order of read(). */
