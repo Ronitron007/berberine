@@ -143,7 +143,7 @@ export class DesktopMenuBar {
   }
 
   /**
-   * Show the panel under the icon with key focus. A second launch, a `dsh://open` link, and the menu item call this.
+   * Show the panel under the icon with key focus. A second launch, a `deepwidgets://open` link, and the menu item call this.
    * `show()` of menubar activates the app, so the panel takes keyboard focus.
    * @param options - `firstTab`: the page shows its first tab, the Widgets tab, as a second launch asks
    *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again.

@@ -259,6 +259,18 @@ it('checks the assembled macOS runtime before notarizing and recording the relea
   expect(writeFileSync).toHaveBeenCalledOnce()
 })
 
+// deepwidgets-trim: packaged_app.rebrand. Added test: a standalone signed build has no update deployment, so it
+// writes no release record for the upload tools, and it does not fail after notarization.
+it.each(['mac-arm64', 'win-x64'] as const)('records no release for a standalone signed %s build (DSH_DESKTOP_AUTO_UPDATE_ENV=none)', async (target) => {
+  const { run } = supervisor()
+  const standalone = { DSH_DESKTOP_APP_ID: 'com.example.test', DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
+    DSH_DESKTOP_WINDOWS_TOKEN_PIN: 'fixture-pin', DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY: '2' }
+  const host = target === 'win-x64' ? ['win32', 'x64'] as const : ['darwin', 'arm64'] as const
+  await packageTarget(parseDesktopPackageInvocation([target], ...host), standalone, run)
+  if (target === 'mac-arm64') expect(packageMacOSArtifacts).toHaveBeenCalledOnce()
+  expect(writeFileSync).not.toHaveBeenCalled()
+})
+
 it.each([
   ['mac-arm64', false], ['mac-arm64', true], ['mac-x64', false], ['mac-x64', true],
 ] as const)('builds unsigned %s with directory=%s without Apple credentials, notarization, or a release record', async (target, directory) => {

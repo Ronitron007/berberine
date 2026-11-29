@@ -159,3 +159,16 @@ it.each([
     expect(omitted === undefined).toBe(candidate === engine)
   }
 })
+
+it('retains TypeScript declarations only for packages in the deepWidgets gate and kit closure', () => {
+  const mac = { platform: 'darwin' as const, arch: 'arm64' }
+  const retained = new Set(['zod', '@types/react', '@openuidev/react-lang'])
+  expect(desktopRuntimeFileExclusion('zod/index.d.ts', mac, 'darwin-arm64', retained)).toBeUndefined()
+  expect(desktopRuntimeFileExclusion('@types/react/index.d.ts', mac, 'darwin-arm64', retained)).toBeUndefined()
+  expect(desktopRuntimeFileExclusion('outer/node_modules/@openuidev/react-lang/dist/index.d.mts', mac, 'darwin-arm64', retained)).toBeUndefined()
+  expect(desktopRuntimeFileExclusion('zod/index.d.ts.map', mac, 'darwin-arm64', retained)).toBe('source map')
+  expect(desktopRuntimeFileExclusion('typescript/lib/lib.dom.d.ts', mac, 'darwin-arm64', retained)).toBe('TypeScript declaration')
+  expect(desktopRuntimeFileExclusion('@deepseek-ai/cordis/lib/index.d.ts', mac, 'darwin-arm64', retained)).toBe('TypeScript declaration')
+  expect(desktopRuntimeFileExclusion('pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep', mac, 'darwin-arm64', retained)).toBe('electron-builder ignored file')
+  expect(desktopRuntimeFileExclusion('zod/.DS_Store', mac, 'darwin-arm64', retained)).toBe('electron-builder ignored file')
+})

@@ -114,11 +114,32 @@ describe('Desktop local packaging configuration', () => {
     const local = localMacOSPackageEnvironment(parent)
     expect(local).toEqual({
       PATH: parent.PATH, HTTPS_PROXY: parent.HTTPS_PROXY, DSH_DESKTOP_NPM_REGISTRY: parent.DSH_DESKTOP_NPM_REGISTRY,
-      DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1',
+      // deepwidgets-trim: packaged_app.rebrand.
+      // DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1',
+      DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets', DSH_DESKTOP_UNSIGNED: '1',
     })
     expect(() => { validateDesktopPackageEnvironment(local, MACOS, { unsigned: true }) }).not.toThrow()
     expect(parent.DSH_DESKTOP_UNSIGNED).toBe('0')
     expect(parent.DSH_DESKTOP_APP_ID).toBe('com.example.release')
+  })
+
+  it('validates standalone signed macOS releases without policy or update servers when DSH_DESKTOP_AUTO_UPDATE_ENV=none', async () => {
+    await withDirectory(async (directory) => {
+      const certificate = join(directory, 'cert.p12')
+      await writeFile(certificate, 'fixture-p12')
+      const standalone = {
+        DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+        DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
+        ...MAC_IDENTITY,
+        CSC_LINK: certificate,
+        CSC_KEY_PASSWORD: 'secret',
+        APPLE_KEYCHAIN_PROFILE: 'standalone-profile',
+      }
+      expect(() => { validateDesktopPackageEnvironment(standalone, MACOS) }).not.toThrow()
+      expect(() => {
+        validateDesktopPackageEnvironment({ ...standalone, DSH_DESKTOP_MACOS_SIGNING_IDENTITY: '' }, MACOS)
+      }).toThrow('DSH_DESKTOP_MACOS_SIGNING_IDENTITY')
+    })
   })
 
   it('takes cache concurrency from the Windows file and defaults to four without ambient overrides', async () => {
