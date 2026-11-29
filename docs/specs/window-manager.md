@@ -165,7 +165,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 - Both tools treat `main` as a slug that does not exist (`main_widget.widget`).
 
-- **Paused:** the operator paused the tool `widget_screenshot` on 2026-11-29, because another line of work may cover it. The text below stays as the design.
+- The operator paused the tool `widget_screenshot` on 2026-11-29, and started it again on the same day.
 
 - The tool `widget_screenshot` belongs to the mode `interact`. It gives a PNG of the page of one widget window, as an MCP image.
 
