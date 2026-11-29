@@ -330,6 +330,9 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     sse: boolean
     streamEnd: Promise<void>
     endStream: () => void
+    /** The SSE body ended or was cut; a backstop when the SDK does not call `onRequestStreamEnd` (a resumable stream). */
+    bodyDone: Promise<void>
+    endBody: () => void
   }
   const exchanges = new Map<string, Exchange>()
   /** Each pending request id and its exchange, for replies and cancellation. */
@@ -433,7 +436,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         bodies.add(res)
         if (paused) res.pause()
         res.on('data', (chunk: Buffer) => { controller.enqueue(new Uint8Array(chunk)) })
-        res.on('end', () => { ended = true; bodies.delete(res); controller.close() })
+        res.on('end', () => { ended = true; bodies.delete(res); controller.close(); exchange?.endBody() })
         res.on('error', () => { /* 'close' decides */ })
         res.on('close', () => {
           bodies.delete(res)
@@ -441,6 +444,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
           if (exchange !== undefined) exchange.cut = true
           dropBinding(bound)
           controller.error(new Error('the answer was cut'))
+          exchange?.endBody()
         })
       },
       cancel() { res.destroy() },
@@ -507,7 +511,9 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     const name = String(nextExchange)
     let endStream!: () => void
     const streamEnd = new Promise<void>((done) => { endStream = done })
-    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController(), cut: false, sse: false, streamEnd, endStream }
+    let endBody!: () => void
+    const bodyDone = new Promise<void>((done) => { endBody = done })
+    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController(), cut: false, sse: false, streamEnd, endStream, bodyDone, endBody }
     for (const item of requestsOf(message)) {
       const key = idKey(item.id)
       exchange.pending.set(key, item)
@@ -520,7 +526,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         onRequestStreamEnd: () => { exchange.endStream() },
         headers: { [EXCHANGE_HEADER]: name },
       })
-      if (exchange.sse) await exchange.streamEnd
+      // The SDK may schedule a resumption instead of ending the stream; the adapter never resumes, so give it 1 s.
+      if (exchange.sse) await Promise.race([exchange.streamEnd, exchange.bodyDone.then(() => sleep(1000, undefined))])
       if (exchange.abort.signal.aborted || stopped) return
       if (exchange.cut) failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
       else failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail: 'the answer had no reply for this id' }))
