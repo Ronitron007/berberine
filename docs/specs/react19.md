@@ -9,7 +9,7 @@ The branch `rohan/ui-sdk-react19` (`ffce964b26`) holds the first part of the cha
 | Part | Change |
 |---|---|
 | `@deepwidgets/shell` and `@deepwidgets/widget-kit` | `react` and `react-dom` 19.3.1, `@types/react` 19.3.3, and `@types/react-dom` 19.3.0 |
-| The kit core (`kit.core`) | The 8 links of the kit point at the React 19 copies of the app. In the packaged app, these copies are in `app.asar.unpacked` (`packaged_app`). The rule of `kit.core` does not change: the core changes only with the app. |
+| The kit core (`kit.core`) | The 8 links of the kit point at the React 19 copies of the app. In the packaged app, these copies are in `app.asar.unpacked` (`packaged_app`). The kit also links `react-is` to the copy of the app (`kit.folder`). The name of a page build hashes the core versions (`kit.gates`). The rule of `kit.core` does not change: the core changes only with the app. |
 | The DSH packages that deepWidgets does not run | They stay on React 18.3.1 through overrides, for example their tests and docs. |
 | The page gates | The tsconfig of the type gate pins the React types with `paths`. Without the pins, the type gate fails (verified by a run). |
 | The shell | The `forwardRef` patch of the Button goes, because React 19 passes `ref` as a prop. |
