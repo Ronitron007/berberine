@@ -1165,7 +1165,8 @@ async function checkWmSteps(deadline) {
   const hovered = await wmMain(deadline, 'return hoverWindow()')
   note(`wm hover: ${JSON.stringify({ ok: hovered?.ok, barShown: hovered?.value?.barShown })}`)
   if (hovered?.ok !== true) return `wm: the bar does not show with the hook point in the window: ${JSON.stringify(hovered)}`
-  const failed = await checkWmButtons(deadline)
+  const failed = await checkWmAgentRaces(deadline)
+    ?? await checkWmButtons(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
     ?? await checkWmPageMove(deadline)
@@ -1196,6 +1197,120 @@ async function checkWmSteps(deadline) {
  * isVisibleOnAllWorkspaces(): the layer normal stays on its one Space. A layer click does not move the window, also when
  * it is locked, and the Host gets the layer.
  */
+/**
+ * agent_write_drops_operator_drag: an agent write during a drag of the operator does not lose the drop. It runs first, so
+ * no field of sample has an operator choice yet.
+ * - A move with a drag area of the page: the check sets the mark of a `will-move`. A `window_set` of x and y over MCP
+ *   then must not move the window. The drop of the operator (setPosition, which macOS reports with `moved`) is stored as
+ *   an operator choice.
+ * - A drag on the handle of the bar: a `window_set` of the lock over MCP comes during the drag. The window still follows
+ *   the drag, and the drop is stored.
+ * - stale_move_mark_blocks_frames: a `will-move` with no `moved` does not hold a frame. An agent position moves the
+ *   window, and after a second such `will-move`, a reset of the route puts the window home.
+ * At the end, the agent unlocks the window and a reset of the route puts it home, so chosen is empty again.
+ */
+async function checkWmAgentRaces(deadline) {
+  const call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const begun = await wmMain(deadline, `
+    const home = read().bounds
+    // A move with a drag area of the page that a moved event already showed.
+    entry.nativeMove = true
+    entry.nativeMoving = true
+    return { home, host: read().host }`)
+  if (begun?.home === undefined || begun.host?.position !== null) return `wm agent race: sample has a stored position before the race: ${JSON.stringify(begun)}`
+  const agentAt = { x: begun.home.x + 120, y: begun.home.y + 90 }
+  const drop = { x: begun.home.x + 40, y: begun.home.y + 30 }
+  const agentMove = await tool('window_set', { slug: 'sample', ...agentAt })
+  const page = await wmMain(deadline, `
+    const framed = await until((wm) => wm.host?.position?.x === ${String(agentAt.x)} && wm.host?.position?.y === ${String(agentAt.y)}, 5000)
+    await sleep(200)
+    const during = read().bounds
+    window.setPosition(${String(drop.x)}, ${String(drop.y)})
+    const stored = await until((wm) => wm.pending === null && wm.host?.position?.x === ${String(drop.x)} && wm.host?.position?.y === ${String(drop.y)}, 5000)
+    return { framed: framed.ok, during, bounds: read().bounds, stored: stored.ok, host: stored.value.host?.position ?? null, mark: entry.nativeMove }`)
+  const afterPage = await tool('window_get', { slug: 'sample' })
+  note(`wm agent race page drag: ${JSON.stringify({ agentMove: agentMove.body?.error ?? agentMove.body?.window, page, record: afterPage.body?.window })}`)
+  if (agentMove.isError) return `wm agent race: window_set of x and y failed: ${JSON.stringify(agentMove.body)}`
+  if (page?.framed !== true) return `wm agent race: the frame of the agent position did not reach Electron main: ${JSON.stringify(page)}`
+  if (page.during.x !== begun.home.x || page.during.y !== begun.home.y) return `wm agent race: an agent position moved the window during a move of the operator with a drag area: ${JSON.stringify({ begun, page })}`
+  const record = afterPage.body?.window
+  if (page.stored !== true || record?.x !== drop.x || record.y !== drop.y || record.chosen?.includes('x') !== true) {
+    return `wm agent race: the drop of the operator after an agent position was not stored as an operator choice: ${JSON.stringify({ page, record })}`
+  }
+  const reset = await wmMain(deadline, `
+    const reset = await post({ reset: true })
+    return until((wm) => wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)`)
+  if (reset?.ok !== true) return `wm agent race: the reset after the page race did not put the window home: ${JSON.stringify(reset)}`
+
+  const started = await wmMain(deadline, `
+    const hovered = await hoverWindow()
+    if (!hovered.ok) return { failed: 'the bar does not show with the hook point in the window' }
+    const box = await rect('handle')
+    if (box === null) return { failed: 'the bar has no handle' }
+    const local = { x: Math.round(box.x + 20), y: Math.round(box.y + box.height / 2) }
+    const before = hovered.value.bounds
+    const start = { x: before.x + local.x, y: before.y + local.y }
+    hover(start)
+    input([{ type: 'mouseMove', ...local }, { type: 'mouseDown', ...local, button: 'left', clickCount: 1 }])
+    const began = await until((wm) => wm.dragging, 1000)
+    hover({ x: start.x + 50, y: start.y + 35 })
+    input([{ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] }])
+    await sleep(300)
+    this.__smokeDragLocal = local
+    return { before, began: began.ok, start }`)
+  if (started?.failed !== undefined) return `wm agent race: ${String(started.failed)}`
+  const agentLock = await tool('window_set', { slug: 'sample', locked: true })
+  const bar = await wmMain(deadline, `
+    const framed = await until((wm) => wm.host?.locked === true && !wm.movable, 5000)
+    hover({ x: ${String(started.start.x + 70)}, y: ${String(started.start.y + 55)} })
+    await sleep(300)
+    const local = this.__smokeDragLocal
+    delete this.__smokeDragLocal
+    input([{ type: 'mouseUp', ...local, button: 'left', clickCount: 1 }])
+    const ended = await until((wm) => !wm.dragging, 3000)
+    const stored = await until((wm) => wm.pending === null && wm.host?.position?.x === wm.bounds.x && wm.host?.position?.y === wm.bounds.y, 5000)
+    return { framed: framed.ok, ended: ended.ok, bounds: read().bounds, stored: stored.ok, host: stored.value.host?.position ?? null }`)
+  const afterBar = await tool('window_get', { slug: 'sample' })
+  note(`wm agent race bar drag: ${JSON.stringify({ started, agentLock: agentLock.body?.error ?? agentLock.body?.window, bar, record: afterBar.body?.window })}`)
+  if (started?.began !== true) return `wm agent race: the drag on the handle did not start: ${JSON.stringify(started)}`
+  if (agentLock.isError) return `wm agent race: window_set of the lock failed: ${JSON.stringify(agentLock.body)}`
+  if (bar?.framed !== true || bar.ended !== true) return `wm agent race: the agent lock did not reach Electron main during the drag, or the drag did not end: ${JSON.stringify(bar)}`
+  const want = { x: started.before.x + 70, y: started.before.y + 55 }
+  const barRecord = afterBar.body?.window
+  if (bar.bounds.x !== want.x || bar.bounds.y !== want.y || bar.stored !== true || barRecord?.x !== want.x || barRecord.y !== want.y || barRecord.chosen?.includes('x') !== true) {
+    return `wm agent race: an agent lock during a drag on the handle lost the drop of the operator: ${JSON.stringify({ want, bar, record: barRecord })}`
+  }
+  const unlocked = await tool('window_set', { slug: 'sample', locked: false })
+  const home = await wmMain(deadline, `
+    const reset = await post({ reset: true })
+    return until((wm) => wm.movable && wm.host?.locked === false && wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)`)
+  const clean = (await tool('window_get', { slug: 'sample' })).body?.window
+  if (unlocked.isError || home?.ok !== true || JSON.stringify(clean?.chosen) !== '[]') return `wm agent race: the check could not unlock sample and put it home with no choice: ${JSON.stringify({ unlocked: unlocked.body, home, clean })}`
+
+  // stale_move_mark_blocks_frames: the real will-move listener sets the mark, and no moved comes.
+  const stale = await wmMain(deadline, `
+    window.emit('will-move', { preventDefault() {} }, window.getBounds())
+    return { mark: entry.nativeMove, moving: entry.nativeMoving, home: read().bounds }`)
+  const staleAt = { x: (stale?.home?.x ?? 0) + 60, y: (stale?.home?.y ?? 0) + 40 }
+  const staleMove = await tool('window_set', { slug: 'sample', ...staleAt })
+  const staleEnd = await wmMain(deadline, `
+    const moved = await until((wm) => wm.bounds.x === ${String(staleAt.x)} && wm.bounds.y === ${String(staleAt.y)}, 5000)
+    const markAfterMove = entry.nativeMove
+    window.emit('will-move', { preventDefault() {} }, window.getBounds())
+    const reset = await post({ reset: true })
+    const back = await until((wm) => wm.host?.position === null && wm.pending === null && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 5000)
+    return { moved: moved.ok, markAfterMove, reset: reset.status, back: back.ok, bounds: read().bounds, mark: entry.nativeMove }`)
+  note(`wm stale move mark: ${JSON.stringify({ stale, staleMove: staleMove.body?.error ?? staleMove.body?.window, staleEnd })}`)
+  if (stale?.mark !== true || stale.moving !== false) return `wm stale move mark: the will-move listener did not set the mark alone: ${JSON.stringify(stale)}`
+  if (staleMove.isError || staleEnd?.moved !== true || staleEnd.markAfterMove !== false) return `wm stale move mark: a mark with no moved held the agent position: ${JSON.stringify({ staleMove: staleMove.body, staleEnd })}`
+  if (staleEnd.reset !== 200 || staleEnd.back !== true) return `wm stale move mark: a mark with no moved held the reset of the route: ${JSON.stringify(staleEnd)}`
+  return undefined
+}
+
 async function checkWmButtons(deadline) {
   const buttons = await wmMain(deadline, `
     const steps = []
@@ -2994,13 +3109,17 @@ function settingsFileValue() {
  * launch-at-login switch off and disabled with its note. A set of the login item through main refuses with dev-run,
  * Electron main calls no setLoginItemSettings (a recorder stands in for it during the check), and macOS has no login
  * item for the dev app. The switch of create turns create off: widget_install gives mode-off, and the settings file has
- * "create": false. The switch turns create on again, and the install works.
+ * "create": false. The switch turns create on again, and the install works. The switch of window turns window off
+ * (window_manager.tools): window_set gives mode-off, and the settings file has "window": false. The switch turns window
+ * on again, and window_set changes the layer of the installed widget.
  */
 async function checkMainSettings(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const settingsFile = join(home, 'deepwidgets', 'settings.json')
   const portFile = join(home, 'deepwidgets', 'mcp.json')
-  const create = (value) => value.modes?.find((mode) => mode.mode === 'create')
+  const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
+  const create = modeRow('create')
+  const windowMode = modeRow('window')
   await pressMainTab(target, 1, deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
@@ -3009,7 +3128,7 @@ async function checkMainSettings(target, deadline) {
   const mcpFile = JSON.parse(readFileSync(portFile, 'utf8'))
   if (read.problems.length > 0) return `main settings: the tab shows a problem: ${JSON.stringify(read.problems)}`
   const modes = read.modes.map((mode) => `${mode.mode}:${mode.always ? 'always' : String(mode.checked)}`)
-  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
+  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true","window:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
   if (read.settingsFile !== settingsFile) return `main settings: the settings file is ${String(read.settingsFile)}, not ${settingsFile}`
   if (read.agents === null || !read.agents.includes('not built yet')) return `main settings: no note of the approved agents: ${String(read.agents)}`
   if (read.port !== String(mcpFile.port) || read.portFile !== portFile) return `main settings: the tab shows the port ${String(read.port)} at ${String(read.portFile)}, mcp.json has ${String(mcpFile.port)} at ${portFile}`
@@ -3066,9 +3185,9 @@ async function checkMainSettings(target, deadline) {
     writeFileSync(join(dir, file.path), file.text)
   }
   if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
-  const turn = async () => {
+  const turn = async (mode = 'create') => {
     const before = (await pollSettings(target, soon(), () => true)).value?.modesDone
-    if (await clickMain(target, '[data-dw=mode-switch][data-mode=create]', deadline) !== true) return 'no switch of create'
+    if (await clickMain(target, `[data-dw=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
     const ended = await pollSettings(target, soon(), (value) => value.modesDone === before + 1 && value.modesBusy === 'false')
     return ended.ok ? undefined : `the call of the switch did not end: ${JSON.stringify(ended.value)}`
   }
@@ -3091,6 +3210,27 @@ async function checkMainSettings(target, deadline) {
   note(`main settings create on install=${JSON.stringify(installed.body?.error ?? installed.body?.application)} file=${JSON.stringify(fileOn)}`)
   if (fileOn?.modes?.create !== true) return `main settings: with create on, the settings file is ${JSON.stringify(fileOn)}`
   if (installed.isError || installed.body?.application !== 'applied') return `main settings: with create on again, widget_install failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+
+  // window_manager.tools: the switch of window writes the settings file, and the next window_set reads it.
+  const windowOff = await turn('window')
+  if (windowOff !== undefined) return `main settings: window off: ${windowOff}`
+  const refusedSet = await tool('window_set', { slug: 'smoke-settings', layer: 'normal' })
+  const windowFileOff = settingsFileValue()
+  note(`main settings window off set=${JSON.stringify(refusedSet.body?.error ?? refusedSet.body)} file=${JSON.stringify(windowFileOff)}`)
+  if (!refusedSet.isError || refusedSet.body?.error?.code !== 'mode-off' || refusedSet.body.error.mode !== 'window') return `main settings: with window off in the Settings tab, window_set still works: ${JSON.stringify(refusedSet.body)}`
+  if (windowFileOff?.modes?.window !== false || windowFileOff.modes.create !== true) return `main settings: with window off, the settings file is ${JSON.stringify(windowFileOff)}`
+  const windowOffShown = await pollSettings(target, soon(), (value) => windowMode(value)?.checked === 'false')
+  if (!windowOffShown.ok) return `main settings: the switch of window does not show off: ${JSON.stringify(windowOffShown.value)}`
+  const windowOn = await turn('window')
+  if (windowOn !== undefined) return `main settings: window on: ${windowOn}`
+  const windowFileOn = settingsFileValue()
+  const changed = await tool('window_set', { slug: 'smoke-settings', layer: 'normal' })
+  note(`main settings window on set=${JSON.stringify(changed.body?.error ?? changed.body?.window)} file=${JSON.stringify(windowFileOn)}`)
+  if (windowFileOn?.modes?.window !== true) return `main settings: with window on, the settings file is ${JSON.stringify(windowFileOn)}`
+  if (changed.isError || changed.body?.window?.layer !== 'normal' || changed.body.window.chosen?.includes('layer') !== false) return `main settings: with window on again, window_set did not change the layer: ${JSON.stringify(changed.body)}`
+  const windowOnShown = await pollSettings(target, soon(), (value) => windowMode(value)?.checked === 'true')
+  if (!windowOnShown.ok) return `main settings: the switch of window does not show on: ${JSON.stringify(windowOnShown.value)}`
+
   const removed = await tool('widget_remove', { slug: 'smoke-settings' })
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
