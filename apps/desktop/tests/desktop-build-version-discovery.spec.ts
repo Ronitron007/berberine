@@ -35,6 +35,13 @@ describe('desktop build version discovery', () => {
       .resolves.toBe(`${PRERELEASE}.${DATE}.1`)
   })
 
+  // deepwidgets-trim: packaged_app.rebrand. Added test: a standalone build has no update bucket to list.
+  it('numbers from local artifacts only for a standalone build (DSH_DESKTOP_AUTO_UPDATE_ENV=none)', async () => {
+    const artifactsRoot = await artifactsWith([`deepwidgets-${PRERELEASE}.${DATE}.2-mac-arm64-unsigned.dmg`])
+    await expect(suggestDesktopBuildVersion({ productVersion: PRERELEASE, target: 'mac-arm64',
+      environment: { DSH_DESKTOP_AUTO_UPDATE_ENV: 'none' }, date: DATE, artifactsRoot })).resolves.toBe(`${PRERELEASE}.${DATE}.3`)
+  })
+
   it('numbers a stable product version under the documented test prerelease', async () => {
     // deepwidgets-trim: packaged_app.rebrand. Artifact names start with deepwidgets-.
     // const artifactsRoot = await artifactsWith([`deepseek-harness-${STABLE}-test.${DATE}.4-win-x64.exe`])

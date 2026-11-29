@@ -78,6 +78,7 @@ async function fixture(external: boolean) {
     ['@deepseek-ai/libreoffice-kit', { name: '@deepseek-ai/libreoffice-kit', optionalDependencies: { '@deepseek-ai/libreoffice-kit-win32-x64': '0.0.4' }, dependencies: { 'office-codec': '1' } }],
     ['@deepseek-ai/libreoffice-kit-win32-x64', { name: '@deepseek-ai/libreoffice-kit-win32-x64' }],
     ['office-codec', { name: 'office-codec' }],
+    // deepwidgets-trim: packaged_app.unpack. Added rows: the deepWidgets gate closure, and typescript, which stays packed.
     ['@deepwidgets/mcp', { name: '@deepwidgets/mcp', dependencies: { '@deepwidgets/shell': '0.0.0', '@deepwidgets/widget-kit': '0.0.0', zod: '4.4.3', typescript: '6.0.3' } }],
     ['@deepwidgets/widget-kit', { name: '@deepwidgets/widget-kit', dependencies: { react: '18.3.1', 'react-dom': '18.3.1', '@types/react': '18.3.31', '@types/react-dom': '18.3.7', '@openuidev/react-lang': '1.0.1' } }],
     ['@deepwidgets/shell', { name: '@deepwidgets/shell' }],

@@ -1724,7 +1724,9 @@ describe('workspace context rendering', () => {
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: '😀'.repeat(300) },
     ]
 
-    const rendered = renderAgentInstructions(files, { maxBytes: 700 })
+    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // const rendered = renderAgentInstructions(files, { maxBytes: 700 })
+    const rendered = renderAgentInstructions(files, { maxBytes: 701 })
 
     expect(rendered.truncated).toEqual([
       // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.

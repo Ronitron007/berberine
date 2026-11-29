@@ -7,9 +7,12 @@
  * @param path - Path relative to the production node_modules directory.
  * @param target - Platform and architecture of the Electron Node runtime.
  * @param officeEngine - Engine selected from the installed kit manifest.
+ * @param retainedDeclarationPackages - Packages whose `.d.ts` files stay (deepwidgets-trim: packaged_app.types, added line).
  * @returns Omission reason, or undefined when the entry must be copied.
  */
 export function desktopRuntimeFileExclusion(
+  // deepwidgets-trim: packaged_app.types. One parameter added, one per line.
+  // path: string, target: { platform: NodeJS.Platform; arch: string }, officeEngine: string,
   path: string,
   target: { platform: NodeJS.Platform; arch: string },
   officeEngine: string,

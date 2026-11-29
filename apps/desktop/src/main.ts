@@ -5,6 +5,7 @@ import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+// deepwidgets-trim: packaged_app. Added import for the SIGTERM quit.
 import nodeProcess from 'node:process'
 import { fileURLToPath } from 'node:url'
 import {
@@ -1525,6 +1526,7 @@ async function main(): Promise<void> {
   const onSigterm = (): void => { quitWithoutConfirmation() }
   if (process.platform !== 'win32') nodeProcess.once('SIGTERM', onSigterm)
   const finishQuit = (): void => {
+    // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
     nodeProcess.off('SIGTERM', onSigterm)
     quitting = true
     // deepwidgets-trim: widget_mvp.windows stops its stream at once. It awaits nothing, so it cannot hold the quit.
@@ -1564,6 +1566,7 @@ async function main(): Promise<void> {
   }
   app.on('before-quit', (event) => {
     if (shellInstallerOwnsQuit) {
+      // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
       nodeProcess.off('SIGTERM', onSigterm)
       shuttingDown = true
       // deepwidgets-trim: widget_mvp.windows stops its stream at once.

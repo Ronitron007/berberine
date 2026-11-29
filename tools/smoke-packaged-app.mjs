@@ -23,7 +23,7 @@
  * Uses `/tmp/deepwidgets-smoke.lock` unless `DEEPWIDGETS_SMOKE_LOCK_HELD=1`.
  */
 
-import { execFile, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import {
   existsSync,
@@ -448,6 +448,22 @@ let activeApp = null
 /** The relocated bundle while it is away from APP_PATH; the finally block moves it back. */
 let movedApp = null
 
+/**
+ * Move the relocated bundle back to APP_PATH. Synchronous, so a signal handler can use it.
+ * @returns {boolean} True when the bundle is at APP_PATH again, or never moved.
+ */
+function moveBack() {
+  if (movedApp === null) return true
+  try {
+    execFileSync('/bin/mv', [movedApp, APP_PATH])
+    movedApp = null
+    return true
+  } catch (error) {
+    console.error(`smoke-packaged-app: could not move ${movedApp} back to ${APP_PATH}: ${String(error)}`)
+    return false
+  }
+}
+
 try {
   // 1. Static bundle & signature checks
   check('deepWidgets.app exists', existsSync(APP_PATH), APP_PATH)
@@ -650,6 +666,14 @@ try {
   const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
   check('moved deepWidgets.app to relocated directory', moveRes.status === 0, moveRes.stderr)
   movedApp = movedAppPath
+  // An interrupt skips the finally block, so each signal moves the bundle back first.
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      if (!moveBack()) console.error(`smoke-packaged-app: the bundle stays at ${movedAppPath}`)
+      releaseLock()
+      process.exit(130)
+    })
+  }
   check('original deepWidgets.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
 
   rmSync(portFile, { force: true })
@@ -693,10 +717,9 @@ try {
   if (activeApp !== null) {
     await quitPackagedApp(activeApp.child, activeApp.mainInspectPort).catch(() => undefined)
   }
-  if (movedApp !== null) {
-    const back = await capture('/bin/mv', [movedApp, APP_PATH])
-    if (back.status !== 0) console.error(`smoke-packaged-app: could not move ${movedApp} back to ${APP_PATH}: ${back.stderr}`)
-  }
+  const back = moveBack()
   releaseLock()
-  rmSync(work, { recursive: true, force: true })
+  // A bundle that could not move back is the only copy, so its work folder stays.
+  if (back) rmSync(work, { recursive: true, force: true })
+  else console.error(`smoke-packaged-app: kept ${work}, which holds the bundle`)
 }
