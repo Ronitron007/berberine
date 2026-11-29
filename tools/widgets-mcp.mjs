@@ -541,10 +541,12 @@ async function windowPart(client, base, settingsFile) {
       JSON.stringify({ routePlace, place: place.body, afterPlace }))
     await resizablePart(tool, base)
 
-    const size = await tool('window_set', { slug: 'sample', width: 400, height: 250 })
+    // not_resizable_next_step_misleads: a size with the layer changes no field, and the next step says so.
+    const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
-    check('a size for sample gives not-resizable and changes nothing',
-      size.isError && size.body?.error?.code === 'not-resizable' && typeof size.body.error.nextStep === 'string' && afterSize?.width === 320 && afterSize.height === 300,
+    check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
+      size.isError && size.body?.error?.code === 'not-resizable' && /changed no field/.test(size.body.error.nextStep ?? '') && !/still change/.test(size.body.error.nextStep)
+        && afterSize?.width === 320 && afterSize.height === 300 && afterSize.layer === 'normal',
       JSON.stringify({ size: size.body, afterSize }))
     const reset = await tool('window_set', { slug: 'sample', reset: true })
     const lone = await tool('window_set', { slug: 'sample', x: 5 })
