@@ -1,0 +1,161 @@
+ {
+  "nodes": [
+    {
+      "id": "intro",
+      "type": "text",
+      "x": 0,
+      "y": -380,
+      "width": 1440,
+      "height": 240,
+      "text": "# Control-plane plugins and worker-isolated widgets `control_plane_worker_bus`\n\nThis board shows the execution and trust boundary between Electron main, the Master Cordis Control Plane, operator-managed Control-Plane plugins, and per-widget `node:worker_threads` isolates.\n\nDetailed design, capability matrix, dormant DSH package audit, and 8-unit build plan: `docs/explore/reviews/control-plane-plugins-and-worker-widgets.md`."
+    },
+    {
+      "id": "electron_main",
+      "type": "text",
+      "x": 0,
+      "y": -60,
+      "width": 680,
+      "height": 280,
+      "color": "4",
+      "text": "## Electron main\n\nRuns no Cordis Context.\n\n- Owns menu-bar panel (`w-main.widget`) and floating widget windows (`dsh-app://w-<slug>.widget`).\n- Enforces per-slug origin isolation (`/api/widgets/<slug>/` only; `403` cross-slug) and trusted window bar `WebContentsView`.\n- Binds fixed MCP port (`47615`) and forwards to the live host port."
+    },
+    {
+      "id": "widget_windows",
+      "type": "text",
+      "x": 760,
+      "y": -60,
+      "width": 680,
+      "height": 280,
+      "color": "3",
+      "text": "## Widget renderer windows (`.tsx`)\n\nReact 19 + Vercel UI SDK (`@deepwidgets/shell/ui/*` + `@deepwidgets/widget-kit`).\n\n- `useWidget<State, Actions>()` reads snapshot and calls `POST /api/widgets/<slug>/call` with idempotent `requestId`.\n- `createAgent()` powers two-way `interact` (`snapshot`, `query`, `act`) with `[data-agent-secret]` redaction.\n- Reads committed state from Control Plane even while a Worker restarts."
+    },
+    {
+      "id": "group_control_plane",
+      "type": "group",
+      "x": 0,
+      "y": 320,
+      "width": 1440,
+      "height": 470,
+      "label": "Host process — Master Cordis Control Plane (main Node thread)"
+    },
+    {
+      "id": "master_cordis",
+      "type": "text",
+      "x": 40,
+      "y": 370,
+      "width": 430,
+      "height": 380,
+      "color": "5",
+      "text": "## Core Control-Plane services\n\n- `loader`, `hmr`, `pluginManager` (guarded `5 s` disposer cap + rollback).\n- `storageDomain` SQLite (`state`, `programs`, `requests`, `windows`).\n- `WidgetsService`: owns HTTP/SSE routes, per-slug FIFO `Entry.tail`, `requestId` atomic commits, and `callId` timeout fencing.\n- Built-in `main` widget + `@deepwidgets/mcp` server."
+    },
+    {
+      "id": "control_plugins",
+      "type": "text",
+      "x": 505,
+      "y": 370,
+      "width": 430,
+      "height": 380,
+      "color": "6",
+      "text": "## Control-Plane Plugins (Path 1 -> Path 2)\n\nPath 1: curated repo-shipped rows.\nPath 2: operator-managed in `main` (`install` / `toggle` / `remove`). Zero MCP `plugin_install`.\n\n- Own multiplexed OS handles (FSEvents, SQLite, sockets, subprocesses) & `credentials`.\n- `<= 15 ms` sync turn rule; guarded `Context` blocks shared-provider `.dispose()`.\n- Register `BridgedPluginDescriptor` + `.d.ts` on `PluginBridgeService`."
+    },
+    {
+      "id": "proxy_fibers",
+      "type": "text",
+      "x": 970,
+      "y": 370,
+      "width": 430,
+      "height": 380,
+      "color": "5",
+      "text": "## Widget Proxy Fibers + `PluginBridge`\n\nEach widget mounts a lightweight proxy fiber on Master Cordis:\n`inject: ['widgets', ...requiredPlugins]`\n\n- Runs **zero** untrusted widget code on the Control Plane.\n- Spawns/supervises the slug's `Worker` and wires its `MessagePort`.\n- If operator turns a plugin off, Cordis unloads dependent proxy fibers -> clean `waiting-plugin` state."
+    },
+    {
+      "id": "group_workers",
+      "type": "group",
+      "x": 0,
+      "y": 900,
+      "width": 1440,
+      "height": 360,
+      "label": "Satellite `node:worker_threads` Isolates (1 per active agent widget)"
+    },
+    {
+      "id": "worker_a",
+      "type": "text",
+      "x": 40,
+      "y": 950,
+      "width": 660,
+      "height": 270,
+      "color": "2",
+      "text": "## Worker Isolate: `widget-a`\n\nSeparate V8 heap (`128 MB` old-gen cap) + separate event loop + ESM import allowlist.\n\n- Mini-Cordis (`Context` + `cordis-plugin-timer` + `PluginBridge` `Proxy` services).\n- Runs `action.handler(args, w)` and background widget timers/subscriptions.\n- Sync or post-`await` loop / OOM affects **only** `widget-a`; reclaimed via `worker.terminate()` with 100% deterministic slug blame."
+    },
+    {
+      "id": "worker_b",
+      "type": "text",
+      "x": 740,
+      "y": 950,
+      "width": 660,
+      "height": 270,
+      "color": "2",
+      "text": "## Worker Isolate: `widget-b` (or blue-green standby)\n\n- Independent thread scheduling: `< 1 ms` Control-Plane reads and `< 15 ms` sibling action latency even while `widget-a` spins at 100% CPU.\n- On `widget_reload`, standby Worker boots and emits `registered` before `Entry` swaps ports and terminates the old Worker."
+    }
+  ],
+  "edges": [
+    {
+      "id": "e_win_electron",
+      "fromNode": "widget_windows",
+      "fromSide": "left",
+      "toNode": "electron_main",
+      "toSide": "right",
+      "fromEnd": "arrow",
+      "toEnd": "arrow",
+      "label": "dsh-app://w-<slug>.widget: GET snapshot/stream, POST call (requestId)"
+    },
+    {
+      "id": "e_electron_host",
+      "fromNode": "electron_main",
+      "fromSide": "bottom",
+      "toNode": "master_cordis",
+      "toSide": "top",
+      "fromEnd": "arrow",
+      "toEnd": "arrow",
+      "label": "Cookie-checked /api/widgets/<slug>/* + Node IPC window state + MCP port forward"
+    },
+    {
+      "id": "e_plugins_bridge",
+      "fromNode": "control_plugins",
+      "fromSide": "right",
+      "toNode": "proxy_fibers",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "pluginBridge.register(descriptor): methods, streams, topics, mirrors, .d.ts"
+    },
+    {
+      "id": "e_master_proxy",
+      "fromNode": "master_cordis",
+      "fromSide": "right",
+      "toNode": "control_plugins",
+      "toSide": "left",
+      "toEnd": "arrow",
+      "label": "Operator actions in main (asHost) + guarded Context"
+    },
+    {
+      "id": "e_proxy_worker_a",
+      "fromNode": "proxy_fibers",
+      "fromSide": "bottom",
+      "toNode": "worker_a",
+      "toSide": "top",
+      "fromEnd": "arrow",
+      "toEnd": "arrow",
+      "label": "Dedicated MessagePort: action.invoke / state.write + plugin.call / chunk / topic / mirror"
+    },
+    {
+      "id": "e_proxy_worker_b",
+      "fromNode": "proxy_fibers",
+      "fromSide": "bottom",
+      "toNode": "worker_b",
+      "toSide": "top",
+      "fromEnd": "arrow",
+      "toEnd": "arrow",
+      "label": "Dedicated MessagePort + 2 s / 6 s ping/pong heartbeat"
+    }
+  ]
+}
