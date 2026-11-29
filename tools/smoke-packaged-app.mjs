@@ -666,12 +666,13 @@ try {
   const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
   check('moved deepWidgets.app to relocated directory', moveRes.status === 0, moveRes.stderr)
   movedApp = movedAppPath
-  // An interrupt skips the finally block, so each signal moves the bundle back first.
-  for (const signal of ['SIGINT', 'SIGTERM']) {
+  // An interrupt skips the finally block, so each signal stops the app, moves the bundle back, and frees the lock.
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
     process.once(signal, () => {
+      if (activeApp !== null && activeApp.child.exitCode === null) activeApp.child.kill('SIGKILL')
       if (!moveBack()) console.error(`smoke-packaged-app: the bundle stays at ${movedAppPath}`)
       releaseLock()
-      process.exit(130)
+      process.exit(code)
     })
   }
   check('original deepWidgets.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
@@ -721,5 +722,8 @@ try {
   releaseLock()
   // A bundle that could not move back is the only copy, so its work folder stays.
   if (back) rmSync(work, { recursive: true, force: true })
-  else console.error(`smoke-packaged-app: kept ${work}, which holds the bundle`)
+  else {
+    console.error(`smoke-packaged-app: kept ${work}, which holds the bundle`)
+    process.exitCode = 1
+  }
 }
