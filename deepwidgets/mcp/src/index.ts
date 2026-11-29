@@ -72,6 +72,8 @@ const FORWARD_HEADER = 'x-deepwidgets-forward'
 const execFileAsync = promisify(execFile)
 /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
 const MAX_AGENTS = 64
+/** The most agent names whose last request time the server keeps (`connect.host`); the least recent name goes first. */
+const MAX_LAST_REQUEST_NAMES = 256
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
 const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
 const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
@@ -688,10 +690,23 @@ export class McpSettingsService extends Service {
   /** One write at a time, so two switches do not lose a key: each write reads the file that the last one wrote. */
   private writes: Promise<unknown> = Promise.resolve()
 
-  constructor(ctx: Context, settingsFile: string, portFile: string) {
+  /** The last request time of each agent name (`connect.host`), owned by `apply`; read only. */
+  private readonly lastRequestAt: ReadonlyMap<string, number>
+
+  constructor(ctx: Context, settingsFile: string, portFile: string, lastRequestAt: ReadonlyMap<string, number> = new Map()) {
     super(ctx, 'mcpSettings')
     this.settingsFile = settingsFile
     this.portFile = portFile
+    this.lastRequestAt = lastRequestAt
+  }
+
+  /**
+   * The time (`Date.now()`) of the last authenticated POST on `/mcp` for each agent name, the `agent` of the token
+   * handshake (`connect.host`). In memory only: a host restart clears it. The name is the label the caller sent.
+   * @returns a copy, so the caller can not change the map of the server.
+   */
+  lastRequests(): Record<string, number> {
+    return Object.fromEntries(this.lastRequestAt)
   }
 
   /** Each mode with its state at this moment, as `deepwidgets_modes` gives it. */
@@ -1020,8 +1035,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return outcome
   }
 
+  /**
+   * The last request time of each agent name (`connect.host`): the `agent` of the token row, not its `agentId`. Each
+   * authenticated POST on `/mcp` deletes then sets the name, so the first key is the least recent one. In memory only.
+   */
+  const lastRequestAt = new Map<string, number>()
+
   // main_widget.settings: the Settings tab reads and writes the settings file and reads the port file of this row.
-  new McpSettingsService(ctx, settingsFile, portFile)
+  new McpSettingsService(ctx, settingsFile, portFile, lastRequestAt)
 
   /** The installer, while the plugin manager and the profile are there (`widget_phase2.creation`). */
   let installer: WidgetInstaller | undefined
@@ -1158,6 +1179,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (row === undefined) {
       send(res, 401, { error: 'missing or unknown bearer token; POST /mcp/token { agent, challenge } first' }, { 'www-authenticate': 'Bearer' })
       return
+    }
+    if (req.method === 'POST') {
+      lastRequestAt.delete(row.agent)
+      lastRequestAt.set(row.agent, Date.now())
+      for (const name of lastRequestAt.keys()) {
+        if (lastRequestAt.size <= MAX_LAST_REQUEST_NAMES) break
+        lastRequestAt.delete(name)
+      }
     }
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
