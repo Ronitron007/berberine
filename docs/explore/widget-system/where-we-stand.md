@@ -72,6 +72,7 @@ The operator made these decisions. They outrank every other document.
 | `widget.watchdog_rule` | The watchdog stops the host after a stall of 2 s when a widget runs, and after 10 s when no widget runs. Decided on 2026-11-06. Spec: `docs/specs/safe-host.md`. |
 | `widget.host_cleanup` | At a crash, the host disposes its plugins with a time limit of 3 s, then exits. A handover to a new host during the dispose is a later speed-up (`docs/explore/widget-system/host-handover.md`). Decided on 2026-11-09. |
 | `widget.port_owner` | Electron main owns the MCP port and forwards each request to the current host. Decided on 2026-11-09. |
+| `widget.connect_stdio` | Each desktop chat app connects to deepWidgets through one stdio adapter that comes with the app. The config of each app gets the same entry. Decided on 2026-11-29. The Connect step of the setup wizard ships before the consent, also decided on 2026-11-29: until the consent ships, the adapter uses the handshake of today, and `gap.token` stays open. Open: where the consent shows, and where the credentials stay. |
 
 ## The design `standing.design`
 

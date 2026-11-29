@@ -9,6 +9,12 @@
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
  * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide in
  * at most 8,000 characters, and library_template returns mode-off when modes.library is false.
+ * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
+ * window_set of the layer changes the window frame, and the agent value is not in chosen. After the route sets the lock,
+ * window_set of the lock gives operator-choice with its next step, and a call with the lock and the layer changes
+ * neither one. x and y of the locked window give window-locked, and after the route unlocks it, they move it. A
+ * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
+ * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
@@ -22,7 +28,7 @@ import { createRequire } from 'node:module'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 
@@ -37,6 +43,8 @@ const home = join(work, 'home')
 const logPath = join(work, 'host.log')
 const results = []
 let child
+/** The host cookie of the token URL, for the window route and the events route. */
+let cookie = ''
 
 function check(name, ok, detail = '') {
   results.push({ name, ok: Boolean(ok) })
@@ -164,16 +172,19 @@ async function startHost(port) {
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
-  await new Promise((resolve, reject) => {
+  const url = await new Promise((resolve, reject) => {
     let text = ''
     const timer = setTimeout(() => reject(new Error('the host did not print its URL in 90 s')), 90_000)
     child.stdout.on('data', (chunk) => {
       out.write(chunk)
       text += chunk
-      if (/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.test(text)) { clearTimeout(timer); resolve() }
+      const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(text)
+      if (match !== null) { clearTimeout(timer); resolve(match[0]) }
     })
     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
   })
+  const login = await fetch(url, { redirect: 'manual' })
+  cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
 }
 
 /** One request over node:http, which can set any Host header. Gives the status. */
@@ -200,6 +211,53 @@ async function predicateChecks() {
   check('isLoopbackHost: only 127.0.0.1, localhost, [::1] with an optional port pass',
     typeof host === 'function' && goodHosts.every((h) => host(h) === true) && badHosts.every((h) => host(h) === false),
     typeof host === 'function' ? JSON.stringify([...goodHosts, ...badHosts].map((h) => [h, host(h)])) : 'not exported')
+}
+
+/** One change of the window data through POST /api/widget-windows/<slug>, as Electron main sends it for the operator. */
+async function windowRoute(base, slug, change) {
+  const answer = await fetch(`${base}/api/widget-windows/${slug}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(change) })
+  return { status: answer.status, body: await answer.json().catch(() => null) }
+}
+
+/** One action of the main widget through its call route, as the panel calls it, with the host cookie. */
+async function mainRoute(base, action, args) {
+  const answer = await fetch(`${base}/api/widgets/main/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action, args }) })
+  return { status: answer.status, body: await answer.json().catch(() => null) }
+}
+
+/** Open GET /api/widgets/events and keep its frames. `next` waits for a frame that `test` takes. */
+async function openEvents(base) {
+  const controller = new AbortController()
+  const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
+  const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader()
+  const frames = []
+  let text = ''
+  const pump = (async () => {
+    try {
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) return
+        text += value
+        for (let cut = text.indexOf('\n\n'); cut >= 0; cut = text.indexOf('\n\n')) {
+          for (const line of text.slice(0, cut).split('\n')) if (line.startsWith('data: ')) frames.push(JSON.parse(line.slice(6)))
+          text = text.slice(cut + 2)
+        }
+      }
+    } catch { /* the stream was closed */ }
+  })()
+  return {
+    async next(test, ms = 10_000) {
+      for (const until = Date.now() + ms; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 50))) {
+        const found = frames.find(test)
+        if (found !== undefined) return found
+      }
+      return undefined
+    },
+    close() {
+      controller.abort()
+      return pump
+    },
+  }
 }
 
 /** Parse the JSON body of one tool answer. */
@@ -241,7 +299,8 @@ async function main() {
     check('tools/list advertises the input schema of widget_call', callSchema?.properties?.slug?.type === 'string' && callSchema?.properties?.args?.type === 'object' && callSchema?.required?.includes('action'), JSON.stringify(callSchema))
     const interact = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
-    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, and library_template', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template'].sort()), JSON.stringify(tools))
+    const window = ['window_get', 'window_set']
+    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions are exactly "Call deepwidgets_modes first."', client.getInstructions() === 'Call deepwidgets_modes first.', JSON.stringify(client.getInstructions()))
@@ -250,16 +309,18 @@ async function main() {
     const settingsFile = join(home, 'deepwidgets', 'settings.json')
     const modes = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
     const byName = new Map((modes?.modes ?? []).map((mode) => [mode.name, mode]))
-    check('deepwidgets_modes lists interact, create, and library, each on with no settings file, and the settings file path',
-      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
+    check('deepwidgets_modes lists interact, create, library, and window, each on with no settings file, and the settings file path',
+      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
       JSON.stringify(modes))
     const interactMode = byName.get('interact')
     const createMode = byName.get('create')
     const libraryMode = byName.get('library')
+    const windowMode = byName.get('window')
     check('each mode gives its goal, setting, tools, and guide',
       typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
-        && typeof libraryMode?.goal === 'string' && libraryMode?.setting === 'modes.library' && JSON.stringify(libraryMode?.tools) === JSON.stringify(['library_template']) && libraryMode?.guide?.args?.mode === 'library',
+        && typeof libraryMode?.goal === 'string' && libraryMode?.setting === 'modes.library' && JSON.stringify(libraryMode?.tools) === JSON.stringify(['library_template']) && libraryMode?.guide?.args?.mode === 'library'
+        && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set']) && windowMode?.guide?.args?.mode === 'window',
       JSON.stringify(modes?.modes))
 
     // The settings file is read at each call: an unparseable file turns no mode off, and the error is reported.
@@ -324,6 +385,10 @@ async function main() {
     }
     check('widget_guide with mode library gives the page guide with each part, in at most 8,000 characters', !libraryGuide?.error && lText.length > 0 && lText.length <= 8000 && Object.values(parts).every(Boolean),
       `${String(lText.length)} characters, parts ${JSON.stringify(parts)}`)
+    const windowGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'window' } }))?.guide ?? ''
+    check('widget_guide with mode window gives the window guide: the tools, chosen, operator-choice, and the size limits; the interact guide names the mode window',
+      ['window_get', 'window_set', 'chosen', 'operator-choice', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),
+      `${String(windowGuide.length)} characters`)
     const noMode = await client.callTool({ name: 'widget_guide', arguments: {} })
     check('widget_guide with no mode gives invalid-args with a nextStep that names the modes', noMode.isError === true && body(noMode)?.error?.code === 'invalid-args' && /interact/.test(body(noMode)?.error?.nextStep ?? ''), JSON.stringify(body(noMode)))
 
@@ -369,6 +434,8 @@ async function main() {
     check('widget_screenshot of sample on a CLI host gives screenshot-unavailable or no-window with a nextStep, and no image',
       sampleShot.isError === true && ['screenshot-unavailable', 'no-window'].includes(sampleShotError?.code) && typeof sampleShotError?.nextStep === 'string' && !sampleShot.content?.some((item) => item.type === 'image'),
       JSON.stringify(sampleShotError ?? sampleShot.content))
+
+    await windowPart(client, base, settingsFile)
   } finally {
     await client.close()
   }
@@ -420,6 +487,190 @@ async function main() {
   check('65 tokens keep the newest 64: the first token gets 401, the others work, the file has 64 rows',
     more.every((t) => typeof t === 'string') && oldest.status === 401 && keptOldest.status !== 401 && newest.status !== 401 && rows === 64,
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
+}
+
+/**
+ * window_manager.tools: the mode window on sample. window_get gives the window data of the hello frame. An agent layer
+ * changes the window frame and stays out of chosen. An operator lock of the route refuses window_set of the lock with
+ * operator-choice, and a call with the lock and the layer changes neither one. A size gives not-resizable. main is a
+ * slug that does not exist. "window": false in the settings file gives mode-off.
+ */
+async function windowPart(client, base, settingsFile) {
+  const tool = async (name, args) => {
+    const answer = await client.callTool({ name, arguments: args })
+    return { isError: answer.isError === true, body: body(answer) }
+  }
+  const events = await openEvents(base)
+  try {
+    const hello = await events.next((frame) => frame.type === 'hello')
+    const first = await tool('window_get', { slug: 'sample' })
+    const data = first.body?.window
+    check('window_get of sample gives the window data of the hello frame, with chosen',
+      !first.isError && first.body?.slug === 'sample' && data !== undefined && JSON.stringify(data) === JSON.stringify(hello?.windows?.sample)
+        && data.layer === 'top' && data.locked === false && data.resizable === false && JSON.stringify(data.chosen) === '[]',
+      JSON.stringify({ answer: first.body, hello: hello?.windows?.sample }))
+
+    const layer = await tool('window_set', { slug: 'sample', layer: 'normal' })
+    const frame = await events.next((item) => item.type === 'window' && item.slug === 'sample' && item.window?.layer === 'normal')
+    const afterLayer = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('window_set of the layer of sample changes the window frame, and the agent value is not in chosen',
+      !layer.isError && layer.body?.window?.layer === 'normal' && frame !== undefined && afterLayer?.layer === 'normal'
+        && !layer.body.window.chosen.includes('layer') && !frame.window.chosen.includes('layer') && JSON.stringify(afterLayer.chosen) === '[]',
+      JSON.stringify({ answer: layer.body, frame, afterLayer }))
+
+    const routeLock = await windowRoute(base, 'sample', { locked: true })
+    const lock = await tool('window_set', { slug: 'sample', locked: false })
+    const both = await tool('window_set', { slug: 'sample', locked: false, layer: 'top' })
+    const afterBoth = (await tool('window_get', { slug: 'sample' })).body?.window
+    const refusals = [lock, both].map((answer) => answer.body?.error)
+    check('after the route sets the lock, window_set of the lock gives operator-choice with a next step that asks the user',
+      routeLock.status === 200 && JSON.stringify(routeLock.body?.window?.chosen) === '["locked"]' && lock.isError
+        && refusals[0]?.code === 'operator-choice' && refusals[0].message.includes('locked') && /Ask the user/.test(refusals[0].nextStep ?? ''),
+      JSON.stringify({ route: routeLock, lock: lock.body }))
+    check('a window_set of the lock and the layer then changes neither one, and chosen has only the operator lock',
+      both.isError && refusals[1]?.code === 'operator-choice' && afterBoth?.locked === true && afterBoth.layer === 'normal' && JSON.stringify(afterBoth.chosen) === '["locked"]',
+      JSON.stringify({ both: both.body, afterBoth }))
+
+    // locked_window_moves_by_agent: a lock stops each move, also a move of an agent.
+    const move = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
+    const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
+    const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
+      [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(answer.body.error.nextStep ?? '') && !/locked false/.test(answer.body.error.nextStep))
+        && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
+      JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
+    const routeUnlock = await windowRoute(base, 'sample', { locked: false })
+    const free = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
+    check('after the route unlocks the window, window_set of x and y moves it, and chosen keeps only the operator lock',
+      routeUnlock.status === 200 && !free.isError && free.body?.window?.x === 400 && free.body.window.y === 300 && JSON.stringify(free.body.window.chosen) === '["locked"]',
+      JSON.stringify({ routeUnlock, free: free.body }))
+
+    // check_misses_agent_write_after_choice: a write of an agent keeps each operator choice, and an operator position
+    // refuses an agent position too.
+    const agentLayer = await tool('window_set', { slug: 'sample', layer: 'normal' })
+    const stillLocked = await tool('window_set', { slug: 'sample', locked: true })
+    check('after a write of an agent, chosen keeps the operator lock, and the lock still refuses the agent',
+      !agentLayer.isError && JSON.stringify(agentLayer.body?.window?.chosen) === '["locked"]' && stillLocked.isError && stillLocked.body?.error?.code === 'operator-choice',
+      JSON.stringify({ agentLayer: agentLayer.body, stillLocked: stillLocked.body }))
+    const routePlace = await windowRoute(base, 'sample', { x: 200, y: 150 })
+    const place = await tool('window_set', { slug: 'sample', x: 500, y: 350 })
+    const afterPlace = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('after the route sets a position, window_set of x and y gives operator-choice and changes nothing',
+      routePlace.status === 200 && place.isError && place.body?.error?.code === 'operator-choice' && afterPlace?.x === 200 && afterPlace.y === 150
+        && JSON.stringify(afterPlace.chosen) === '["locked","x","y"]',
+      JSON.stringify({ routePlace, place: place.body, afterPlace }))
+    await resizablePart(tool, base)
+
+    // not_resizable_next_step_misleads: a size with the layer changes no field, and the next step says so.
+    const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
+    const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
+      size.isError && size.body?.error?.code === 'not-resizable' && /changed no field/.test(size.body.error.nextStep ?? '') && !/still change/.test(size.body.error.nextStep)
+        && afterSize?.width === 320 && afterSize.height === 300 && afterSize.layer === 'normal',
+      JSON.stringify({ size: size.body, afterSize }))
+    const reset = await tool('window_set', { slug: 'sample', reset: true })
+    const lone = await tool('window_set', { slug: 'sample', x: 5 })
+    check('window_set refuses reset with invalid-args, and a lone x with bad-request of the runtime parse',
+      reset.isError && reset.body?.error?.code === 'invalid-args' && lone.isError && lone.body?.error?.code === 'bad-request',
+      JSON.stringify({ reset: reset.body, lone: lone.body }))
+
+    const unknown = await Promise.all(['main', 'ghost'].flatMap((slug) => [
+      tool('window_get', { slug }),
+      tool('window_set', { slug, layer: 'top' }),
+    ]))
+    const [mainGet, mainSet, ghostGet, ghostSet] = unknown.map((answer) => answer.body?.error)
+    check('window_get and window_set treat main as a slug that does not exist: unknown-widget with the text of a slug that does not exist',
+      unknown.every((answer) => answer.isError && answer.body?.error?.code === 'unknown-widget')
+        && mainGet.message === 'no widget "main"' && mainSet.message === mainGet.message && ghostGet.message === 'no widget "ghost"' && ghostSet.message === ghostGet.message,
+      JSON.stringify(unknown.map((answer) => answer.body)))
+
+    writeFileSync(settingsFile, JSON.stringify({ modes: { window: false } }))
+    const modes = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))?.modes ?? []
+    const offSet = await tool('window_set', { slug: 'sample', layer: 'top' })
+    const offGet = await tool('window_get', { slug: 'sample' })
+    const offErrors = [offSet, offGet].map((answer) => answer.body?.error)
+    const afterOff = (await tool('window_get', { slug: 'sample' })).body?.error?.code
+    rmSync(settingsFile)
+    const afterOn = (await tool('window_get', { slug: 'sample' })).body?.window
+    check('with "window": false in the settings file, deepwidgets_modes shows window off, and window_set and window_get give mode-off and change nothing',
+      modes.find((mode) => mode.name === 'window')?.on === false && modes.find((mode) => mode.name === 'create')?.on === true
+        && offErrors.every((error) => error?.code === 'mode-off' && error.mode === 'window' && error.setting === 'modes.window' && error.settingsFile === settingsFile)
+        && afterOff === 'mode-off' && afterOn?.layer === 'normal',
+      JSON.stringify({ modes, offErrors, afterOn }))
+  } finally {
+    await events.close()
+  }
+}
+
+/** The slug of the resizable test widget of {@link resizablePart}. */
+const RESIZABLE_SLUG = 'mcp-window'
+
+/**
+ * window_manager.tools on a resizable test widget, which widget_install installs from widget_template with
+ * window { resizable: true }. A lock of the route does not stop a size of an agent (window_manager.provisional).
+ */
+async function resizablePart(tool, base) {
+  const template = await tool('widget_template', { slug: RESIZABLE_SLUG, title: 'MCP window' })
+  const dir = join(work, RESIZABLE_SLUG)
+  for (const file of template.body?.files ?? []) {
+    let text = file.text
+    if (file.path === 'src/index.ts') {
+      text = text.replace('    program: PROGRAM,\n', '    program: PROGRAM,\n    window: { resizable: true },\n')
+      if (text === file.text) throw new Error('the template has no line "program: PROGRAM,"')
+    }
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
+    writeFileSync(join(dir, file.path), text)
+  }
+  const installed = await tool('widget_install', { dir })
+  const fresh = (await tool('window_get', { slug: RESIZABLE_SLUG })).body?.window
+  check('the test widget with window { resizable: true } installs, and window_get gives resizable true',
+    !installed.isError && installed.body?.application === 'applied' && fresh?.resizable === true && JSON.stringify(fresh.chosen) === '[]',
+    JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, fresh }))
+  // window_locked_next_step_on_agent_lock: the lock of an agent has no operator choice, so the next step tells the agent
+  // to undo it itself. Then the agent unlocks the window and moves it.
+  const agentLock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: true })
+  const agentLocked = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+  const agentUnlock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: false })
+  const agentMoved = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+  check('a lock of an agent gives window-locked with a next step to unlock it with window_set; then the agent unlocks the window and moves it',
+    !agentLock.isError && agentLocked.isError && agentLocked.body?.error?.code === 'window-locked' && /locked false first/.test(agentLocked.body.error.nextStep ?? '') && !/Ask the user/.test(agentLocked.body.error.nextStep)
+      && !agentUnlock.isError && !agentMoved.isError && agentMoved.body?.window?.x === 300 && JSON.stringify(agentMoved.body.window.chosen) === '[]',
+    JSON.stringify({ agentLock: agentLock.body?.error ?? 'ok', agentLocked: agentLocked.body, agentUnlock: agentUnlock.body?.error ?? 'ok', agentMoved: agentMoved.body }))
+  const lock = await windowRoute(base, RESIZABLE_SLUG, { locked: true })
+  const sized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 400, height: 250 })
+  check('a lock of the route does not stop a size of an agent, and the size is not in chosen',
+    lock.status === 200 && !sized.isError && sized.body?.window?.width === 400 && sized.body.window.height === 250 && sized.body.window.locked === true && JSON.stringify(sized.body.window.chosen) === '["locked"]',
+    JSON.stringify({ lock, sized: sized.body }))
+  // check_misses_agent_write_after_choice: an operator size refuses an agent size.
+  const routeSize = await windowRoute(base, RESIZABLE_SLUG, { width: 500, height: 300 })
+  const resized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 600, height: 400 })
+  const afterResize = (await tool('window_get', { slug: RESIZABLE_SLUG })).body?.window
+  check('after the route sets a size, window_set of the size gives operator-choice and changes nothing',
+    routeSize.status === 200 && resized.isError && resized.body?.error?.code === 'operator-choice' && afterResize?.width === 500 && afterResize.height === 300,
+    JSON.stringify({ routeSize, resized: resized.body, afterResize }))
+
+  // turned_off_gives_unknown_widget: a slug that is turned off or removed gives no-window, as the route gives it.
+  const listed = async (want) => {
+    for (let i = 0; i < 100; i += 1) {
+      const slugs = (await tool('widget_list', {})).body?.widgets?.map((widget) => widget.slug) ?? []
+      if (slugs.includes(RESIZABLE_SLUG) === want) return true
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    return false
+  }
+  const off = await mainRoute(base, 'turnOff', { slug: RESIZABLE_SLUG })
+  const gone = await listed(false)
+  const offAnswers = [await tool('window_get', { slug: RESIZABLE_SLUG }), await tool('window_set', { slug: RESIZABLE_SLUG, layer: 'normal' })]
+  const on = await mainRoute(base, 'turnOn', { slug: RESIZABLE_SLUG })
+  const back = await listed(true)
+  const onAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
+  const removed = await tool('widget_remove', { slug: RESIZABLE_SLUG })
+  const removedAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
+  check('window_get and window_set give no-window for a turned-off slug and for a removed slug, with a next step to tell the user',
+    off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'no-window' && /Tell the user/.test(answer.body.error.nextStep ?? ''))
+      && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 500
+      && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
+    JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
 }
 
 let exitCode = 1
