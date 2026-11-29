@@ -1,0 +1,9 @@
+judge off by flag (debug)
+original branch: local/connect-plan-o (work is on mr/20261129-2129-docs-task-not-a-code-tas-7826)
+review and merge by hand: branch mr/20261129-2129-docs-task-not-a-code-tas-7826 is not merged
+t-7db47826: accepted (exit 0)
+route: cascade  isolation: W5
+rung: K-h  class: -  signals: H=True D=True
+patch: /home/box/mr/patches/t-7db47826/r1-kimi-k3-high.patch
+state: /home/box/mr/tasks/t-7db47826/state.json
+EXIT 0

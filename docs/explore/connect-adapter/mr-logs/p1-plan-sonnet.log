@@ -1,0 +1,10 @@
+judge off by flag (debug)
+t-1651b70e: deferred (exit 75): claude rung S+ deferred: five_hour; no fallback in --once
+claude budget frees: ≈ in 60 min
+FINAL.md: /home/box/mr/patches/t-1651b70e/FINAL.md
+original branch: local/connect-plan-o (work is on mr/20261129-2135-docs-task-not-a-code-tas-b70e)
+t-1651b70e: deferred (exit 75)
+route: cascade  isolation: W5
+patch: -
+state: /home/box/mr/tasks/t-1651b70e/state.json
+EXIT 75
