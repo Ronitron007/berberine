@@ -85,7 +85,7 @@ async function until(check: () => boolean, ms = 3000): Promise<void> {
   const end = Date.now() + ms
   while (!check()) {
     if (Date.now() > end) throw new Error('timed out')
-    await new Promise((done) => setTimeout(done, 10))
+    await new Promise(done => setTimeout(done, 10))
   }
 }
 
@@ -219,7 +219,7 @@ describe('connect.adapter', () => {
     expect(run.lines[0]).toMatchObject({ id: 2 })
     run.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 'held' } })
     await until(() => server.posts.length === 3)
-    await new Promise((done) => setTimeout(done, 100))
+    await new Promise(done => setTimeout(done, 100))
     expect(run.lines).toHaveLength(1)
     run.stdin.end()
     expect(await run.exit).toBe(0)
@@ -251,7 +251,11 @@ describe('connect.adapter', () => {
     const run = start(await home(server.port))
     run.stdin.write('not json\n\n[]\nnull\n')
     await until(() => run.lines.length === 3)
-    expect(run.lines).toMatchObject([{ id: null, error: { code: -32700 } }, { id: null, error: { code: -32600 } }, { id: null, error: { code: -32600 } }])
+    expect(run.lines).toMatchObject([
+      { id: null, error: { code: -32700 } },
+      { id: null, error: { code: -32600 } },
+      { id: null, error: { code: -32600 } },
+    ])
     expect(server.posts).toHaveLength(0)
     run.stdin.end()
     expect(await run.exit).toBe(0)

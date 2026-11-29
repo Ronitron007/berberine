@@ -39,7 +39,11 @@ export function mcpAdapterPath(dshDir: string): string {
  * Write `<home>/bin/deepwidgets-mcp` in one rename: an exclusive temp file beside the target, mode 0755, then rename.
  * @returns the path, or the error; it never throws, so the app starts anyway.
  */
-export async function writeMcpAdapterScript(home: string, execPath: string, adapterPath: string): Promise<{ path: string } | { error: Error }> {
+export async function writeMcpAdapterScript(
+  home: string,
+  execPath: string,
+  adapterPath: string,
+): Promise<{ path: string } | { error: Error }> {
   const dir = join(home, 'bin')
   const target = join(dir, MCP_ADAPTER_NAME)
   const temp = join(dir, `.${MCP_ADAPTER_NAME}.${String(process.pid)}.${Math.random().toString(36).slice(2)}.tmp`)

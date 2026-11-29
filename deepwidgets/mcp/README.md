@@ -156,6 +156,37 @@ The render check gets the catalog of the widget definition. When the `CATALOG_ID
 
 The fences do not refuse the page (spec `agent_library.fence_warn`). Each finding is a warning of the gate `page-build`, and the install answer lists it. The host writes one warning line to its logger for each install that has such a warning. A PostCSS or Tailwind config file, `@plugin`, and `@config` still refuse the page.
 
+## Stdio adapter `mcp_readme.adapter`
+
+- A desktop chat app starts the adapter as a stdio MCP server. Its fixed path is `$DSH_HOME/bin/deepwidgets-mcp`. Electron main writes that script at each start (`connect.path`).
+
+- The entry of a chat app: command `$DSH_HOME/bin/deepwidgets-mcp`, arguments `--app <id>`. The entry holds no token.
+
+- `--app` is required: 1 to 64 printable ASCII characters. It is the `agent` of the handshake. Without it the adapter prints the usage and exits 2.
+
+- The adapter reads one JSON-RPC message (or batch) on each stdin line and sends it as one POST to `/mcp`. It writes each answer message on one stdout line. Requests run in parallel, so a long `subscriptions/listen` blocks nothing.
+
+- The HTTP side is the Streamable HTTP transport of `@modelcontextprotocol/client`. It sends the version headers and reads JSON and SSE answers.
+
+- Before the first POST, the adapter does the handshake and checks the proof with the nonce of `mcp.json`. A wrong proof sends no MCP message to that port.
+
+- Replay: a send that did not run (no connection, or Electron main's 503) is sent again for up to 10 s. A 401 gets one new handshake and one resend. A send that may have run is never sent again.
+
+- Errors, each with `error.data.reason`:
+
+  | Code | Reason | When |
+  |---|---|---|
+  | -32000 | `not-running` | No port file, refused or 503 for 10 s, or a second 401 |
+  | -32001 | `proof-failed` | The server on the port failed the proof check |
+  | -32002 | `outcome-unknown` | The connection dropped after the send; the request may have run |
+  | -32003 | `bad-answer` | The token step failed, or the answer had no reply for the id |
+
+- Logs go only to stderr. They never hold the nonce or the token.
+
+- Stdin end stops the adapter with exit 0.
+
+- `mcpSettings.lastRequests()` gives the time of the last `/mcp` POST of each agent name. It is in memory only.
+
 ## Limits `mcp_readme.limits`
 
 - The server accepts only requests from this computer (loopback addresses). It refuses browser requests.
@@ -163,3 +194,5 @@ The fences do not refuse the page (spec `agent_library.fence_warn`). Each findin
 - The handshake does not protect against a process of your own user. That process can read `mcp.json`.
 
 - The proof checks the server only at the handshake. If the host stops during a session, a different process can get the requests that follow. The steps above limit this to the requests before the first error.
+
+- The adapter sends no `Mcp-Param-*` headers.

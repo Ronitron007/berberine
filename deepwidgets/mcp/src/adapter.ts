@@ -243,16 +243,17 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   // ---- stdout: one line writer with back pressure ----
   let paused = false
   const bodies = new Set<IncomingMessage>()
-  let reader: ReturnType<typeof createInterface> | undefined
+  /** The stdin reader; it starts after the transport, so early callers see none. */
+  const lines: { reader?: ReturnType<typeof createInterface> } = {}
   function write(message: unknown): void {
     if (stdout.writableEnded || stdout.destroyed) return
     if (!stdout.write(`${JSON.stringify(message)}\n`) && !paused) {
       paused = true
-      reader?.pause()
+      lines.reader?.pause()
       for (const res of bodies) res.pause()
       stdout.once('drain', () => {
         paused = false
-        if (!stopped) reader?.resume()
+        if (!stopped) lines.reader?.resume()
         for (const res of bodies) res.resume()
       })
     }
@@ -572,7 +573,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     stopped = true
     stopAll.abort()
     void transport.close().catch(() => undefined)
-    reader?.close()
+    lines.reader?.close()
     const flushed = stdout.writableNeedDrain && !stdout.destroyed
       ? new Promise<void>((done) => {
         const timer = setTimeout(done, FLUSH_MS)
@@ -583,7 +584,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     void flushed.then(() => { finish(0) })
   }
 
-  reader = createInterface({ input: stdin, crlfDelay: Infinity, terminal: false })
+  const reader = createInterface({ input: stdin, crlfDelay: Infinity, terminal: false })
+  lines.reader = reader
   reader.on('line', onLine)
   reader.on('close', shutdown)
   stdin.on('error', (error) => { log(`stdin failed: ${error.message}`); shutdown() })
