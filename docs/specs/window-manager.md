@@ -93,6 +93,8 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 - The bar has no Hide button.
 
+- A first click on a widget window takes effect at once, also when another app is in front (`acceptFirstMouse: true`). The click also reaches the page. The operator decided this on 2026-11-29.
+
 - The bar talks only to Electron main, over its own IPC channel. It never calls a route of the widget origin. A route under `/api/widgets/<slug>/` is open to the page of the slug (`agent_library.serving.routes`). Thus a bar call through the widget origin would let an agent page act as the operator.
 
 - Electron main writes each operator choice to the host route `window_manager.route`.
@@ -163,6 +165,8 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 - Both tools treat `main` as a slug that does not exist (`main_widget.widget`).
 
+- **Paused:** the operator paused the tool `widget_screenshot` on 2026-11-29, because another line of work may cover it. The text below stays as the design.
+
 - The tool `widget_screenshot` belongs to the mode `interact`. It gives a PNG of the page of one widget window, as an MCP image.
 
 - Electron main makes the image with `webContents.capturePage()`. The host asks for it over IPC, as it asks for the render check (`apps/desktop/src/deepwidgets-render-check.ts`).
@@ -212,7 +216,7 @@ The operator did not decide these items. A later decision can change each one.
 
 - **One Space for a widget window:** a window of the type `panel` ignores `setVisibleOnAllWorkspaces(false)` (spike of 2026-10-27). Our widget windows are not of that type. Nobody checked them yet. The unit `wm.store` checks it first. If it does not work, the unit stops and reports.
 
-- **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `page_drag_area_takes_bar_clicks`, `clamp_misses_window_mostly_off_screen`, `check_misses_hide_and_poll_stop`, and `accept_first_mouse_reaches_page` also wait. The review is the comment on PR #154.
+- **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `page_drag_area_takes_bar_clicks`, `clamp_misses_window_mostly_off_screen`, and `check_misses_hide_and_poll_stop` also wait. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
 
 - **A capture of a window behind other windows:** nobody checked if `capturePage` gives the page of a window that another window covers. The unit `wm.screenshot` checks it.
 

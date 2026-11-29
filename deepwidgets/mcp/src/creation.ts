@@ -19,6 +19,7 @@
  */
 import { execFile, spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -207,21 +208,38 @@ interface Toolchain {
 
 let toolchain: Toolchain | undefined
 
+/**
+ * Rewrite an `app.asar` virtual path to its physical `app.asar.unpacked` counterpart (`packaged_app.paths`).
+ * External OS binaries (`esbuild`, `tsgolint`) and child Node processes reading real filesystem paths cannot
+ * read inside `app.asar`, whereas `testrun-child.js` intentionally stays on its `app.asar` path so it resolves
+ * `@deepseek-ai/cordis` inside the archive.
+ */
+export function physicalPath(path: string): string {
+  const unpacked = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
+  if (unpacked !== path && !existsSync(unpacked)) {
+    throw new Error(`packaged gate asset is missing from app.asar.unpacked: ${unpacked}`)
+  }
+  return unpacked
+}
+
 /** Resolve the gate tools once. Throws when this package is not built or a tool is missing. */
 function tools(): Toolchain {
   if (toolchain !== undefined) return toolchain
-  const root = dirname(require.resolve('@deepwidgets/mcp/package.json'))
+  const asarRoot = dirname(require.resolve('@deepwidgets/mcp/package.json'))
+  const unpackedRoot = physicalPath(asarRoot)
   const tsgolintRequire = createRequire(require.resolve('oxlint-tsgolint/package.json'))
   const binary = `tsgolint${process.platform === 'win32' ? '.exe' : ''}`
   toolchain = {
-    esbuild: require('esbuild') as typeof import('esbuild'),
-    oxlint: join(dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint'),
-    tsgolint: tsgolintRequire.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/${binary}`),
-    zod: dirname(require.resolve('zod/package.json')),
-    child: join(root, 'lib', 'testrun-child.js'),
-    widgetTypes: join(root, 'widget', 'widget.d.ts'),
-    template: join(root, 'widget', 'template', 'src', 'index.ts'),
-    pageTemplate: join(root, 'widget', 'template', 'page'),
+    // Load `esbuild` from `app.asar.unpacked` rather than setting `ESBUILD_BINARY_PATH`: `vite` (`page-build-child.js`)
+    // bundles its own nested `esbuild` major/minor version, so each `esbuild` JS wrapper must resolve its own sibling binary.
+    esbuild: require(physicalPath(require.resolve('esbuild'))) as typeof import('esbuild'),
+    oxlint: physicalPath(join(dirname(require.resolve('oxlint/package.json')), 'bin', 'oxlint')),
+    tsgolint: physicalPath(tsgolintRequire.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/${binary}`)),
+    zod: physicalPath(dirname(require.resolve('zod/package.json'))),
+    child: join(asarRoot, 'lib', 'testrun-child.js'),
+    widgetTypes: join(unpackedRoot, 'widget', 'widget.d.ts'),
+    template: join(unpackedRoot, 'widget', 'template', 'src', 'index.ts'),
+    pageTemplate: join(unpackedRoot, 'widget', 'template', 'page'),
   }
   return toolchain
 }
