@@ -522,7 +522,7 @@ async function windowPart(client, base, settingsFile) {
     const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
     const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
     check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
-      [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /unlock/.test(answer.body.error.nextStep ?? ''))
+      [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(answer.body.error.nextStep ?? '') && !/locked false/.test(answer.body.error.nextStep))
         && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
       JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
     const routeUnlock = await windowRoute(base, 'sample', { locked: false })
@@ -612,6 +612,16 @@ async function resizablePart(tool, base) {
   check('the test widget with window { resizable: true } installs, and window_get gives resizable true',
     !installed.isError && installed.body?.application === 'applied' && fresh?.resizable === true && JSON.stringify(fresh.chosen) === '[]',
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, fresh }))
+  // window_locked_next_step_on_agent_lock: the lock of an agent has no operator choice, so the next step tells the agent
+  // to undo it itself. Then the agent unlocks the window and moves it.
+  const agentLock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: true })
+  const agentLocked = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+  const agentUnlock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: false })
+  const agentMoved = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+  check('a lock of an agent gives window-locked with a next step to unlock it with window_set; then the agent unlocks the window and moves it',
+    !agentLock.isError && agentLocked.isError && agentLocked.body?.error?.code === 'window-locked' && /locked false first/.test(agentLocked.body.error.nextStep ?? '') && !/Ask the user/.test(agentLocked.body.error.nextStep)
+      && !agentUnlock.isError && !agentMoved.isError && agentMoved.body?.window?.x === 300 && JSON.stringify(agentMoved.body.window.chosen) === '[]',
+    JSON.stringify({ agentLock: agentLock.body?.error ?? 'ok', agentLocked: agentLocked.body, agentUnlock: agentUnlock.body?.error ?? 'ok', agentMoved: agentMoved.body }))
   const lock = await windowRoute(base, RESIZABLE_SLUG, { locked: true })
   const sized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 400, height: 250 })
   check('a lock of the route does not stop a size of an agent, and the size is not in chosen',

@@ -294,12 +294,15 @@ export type WindowErrorCode = keyof typeof WINDOW_ERROR_STATUS
 export class WindowError extends Error {
   readonly code: WindowErrorCode
   readonly status: number
+  /** For `window-locked`: who set the lock. An agent can undo the lock of an agent, and only the operator can undo the lock of the operator. */
+  readonly lockedBy?: WindowCaller
 
-  constructor(code: WindowErrorCode, message: string) {
+  constructor(code: WindowErrorCode, message: string, options: { lockedBy?: WindowCaller } = {}) {
     super(message)
     this.name = 'WindowError'
     this.code = code
     this.status = WINDOW_ERROR_STATUS[code]
+    if (options.lockedBy !== undefined) this.lockedBy = options.lockedBy
   }
 }
 
@@ -2035,7 +2038,10 @@ export function apply(ctx: Context, config: Config): void {
       if (by === 'agent') {
         const taken = named.filter((field) => chosen.has(field))
         if (taken.length > 0) throw new WindowError('operator-choice', `the operator chose ${taken.join(' and ')} of the window of ${slug}, so an agent can not change ${taken.length === 1 ? 'it' : 'them'}; nothing changed`)
-        if (change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
+        if (change.x !== undefined && windowData(slug, current).locked) {
+          const lockedBy: WindowCaller = chosen.has('locked') ? 'operator' : 'agent'
+          throw new WindowError('window-locked', `the window of ${slug} is locked by ${lockedBy === 'operator' ? 'the operator' : 'an agent'}, so it does not move; nothing changed`, { lockedBy })
+        }
       }
       const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
       if (change.layer !== undefined) next.layer = change.layer

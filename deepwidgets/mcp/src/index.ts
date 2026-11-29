@@ -130,8 +130,14 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
   'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
-  'window-locked': 'The window is locked, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
+  'window-locked': 'The user locked the window, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
 }
+
+/**
+ * The next step of `window-locked` when an agent set the lock: chosen has no `locked`, so the agent can undo the lock
+ * itself (window_locked_next_step_on_agent_lock).
+ */
+const AGENT_LOCK_NEXT_STEP = 'An agent locked the window, so it does not move. The call changed no field. chosen of window_get has no locked, so you can undo the lock: call window_set with locked false first, then send x and y. Keep the lock if another agent or the user wants it.'
 
 interface ToolError {
   code: ToolErrorCode
@@ -286,7 +292,7 @@ Each widget has one floating window. The user controls it on the window and in t
 3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
 4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. Ask the user to unlock it. A lock does not stop a change of the size. A locked window still takes clicks.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. When chosen has locked, ask the user to unlock it. Else an agent set the lock, and window_set with locked false undoes it. A lock does not stop a change of the size. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. Only the user shows or hides a window. You can read shown, but you can not set it.
@@ -349,7 +355,7 @@ function isWidgetError(error: unknown): error is Error & { code: WidgetErrorCode
 }
 
 /** True for an error of a change of the window data in the runtime (`window_manager.errors`), with the check of {@link isWidgetError}. */
-function isWindowError(error: unknown): error is Error & { code: WindowErrorCode } {
+function isWindowError(error: unknown): error is Error & { code: WindowErrorCode, lockedBy?: unknown } {
   if (!(error instanceof Error) || error.name !== 'WindowError') return false
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
@@ -866,7 +872,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   function failure(error: unknown): CallToolResult {
     if (error instanceof ModeOffError) return modeOff(error.mode)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
-    if (isWindowError(error)) return toolError(error.code, error.message)
+    if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
