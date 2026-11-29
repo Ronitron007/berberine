@@ -80,7 +80,7 @@ The server `instructions` text is one line: "Call deepwidgets_modes first." An M
 |---|---|---|
 | `deepwidgets_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
 | `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. |
-| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `library`. |
+| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, `library`, or `window`. |
 | `widget_describe` | `interact` | Gives the actions of one widget, the argument schemas, and the state. For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
 | `widget_changes` | `interact` | Gives the changes after a cursor. |
@@ -89,10 +89,12 @@ The server `instructions` text is one line: "Call deepwidgets_modes first." An M
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `library_template` | `library` | Gives the five files of the page folder of a widget: the three fixed files, an example `child.tsx`, and an example `library.tsx`. The example child has the catalog id `<slug>@1`. |
+| `window_get` | `window` | Gives the window data of one widget: `shown`, `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, and `chosen`. |
+| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, or `width` and `height` of one widget window. A value that an agent sets is not an operator choice. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`.
 
-The main widget, with the slug `main`, is for the operator only (`main_widget.widget`). `widget_list` does not list it, and `widget_changes` does not give its changes. `widget_describe` and `widget_call` give `unknown-widget` for it, as for a slug that does not exist. `widget_install` gives `slug-taken` for it, because it is a built-in widget.
+The main widget, with the slug `main`, is for the operator only (`main_widget.widget`). `widget_list` does not list it, and `widget_changes` does not give its changes. `widget_describe`, `widget_call`, `window_get`, and `window_set` give `unknown-widget` for it, as for a slug that does not exist. `widget_install` gives `slug-taken` for it, because it is a built-in widget.
 
 The row also provides the service `widgetInstaller` to the main widget. It gives the remove path of `widget_remove` and the source folder of an agent widget. The mode `create` does not gate it, because the operator calls it, not an agent.
 
@@ -105,11 +107,12 @@ A mode is one type of job that an agent does through this server. The spec is `d
 | `interact` | Use widgets that exist. | None. This mode is always on. |
 | `create` | Write, change, or remove a widget. | `modes.create` |
 | `library` | Write the page of a widget with components of the agent. | `modes.library` |
+| `window` | Read and change the window of a widget: its layer, lock, position, and size. | `modes.window` |
 
 The settings file is `$DSH_HOME/deepwidgets/settings.json`. This is the content:
 
 ```json
-{ "modes": { "create": true, "library": true } }
+{ "modes": { "create": true, "library": true, "window": true } }
 ```
 
 - The value `false` turns that mode off.
@@ -123,6 +126,10 @@ The settings file is `$DSH_HOME/deepwidgets/settings.json`. This is the content:
 - The file also holds the key `kit` of the widget kit (spec `kit.settings`). A switch of a mode keeps this key.
 
 When a mode is off, its tools stay in the tool list. A call of `widget_install`, `widget_reload`, or `widget_remove` then does nothing. It gives the error code `mode-off`, with the fields `mode`, `setting`, and `settingsFile`. `widget_template` and `widget_guide` still answer, because they only read.
+
+When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
+
+`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` refuses a call that names such a field with the error `operator-choice`, and it then changes no field. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
 
 When the mode `library` is off, `library_template` gives `mode-off` (spec `agent_library.guide.mode`). `widget_install` and `widget_reload` also give `mode-off`, with the mode `library`, for a widget folder that has `page/`. A widget folder with no `page/` installs as before. A page that is installed keeps its window.
 

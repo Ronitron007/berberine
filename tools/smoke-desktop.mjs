@@ -2994,13 +2994,17 @@ function settingsFileValue() {
  * launch-at-login switch off and disabled with its note. A set of the login item through main refuses with dev-run,
  * Electron main calls no setLoginItemSettings (a recorder stands in for it during the check), and macOS has no login
  * item for the dev app. The switch of create turns create off: widget_install gives mode-off, and the settings file has
- * "create": false. The switch turns create on again, and the install works.
+ * "create": false. The switch turns create on again, and the install works. The switch of window turns window off
+ * (window_manager.tools): window_set gives mode-off, and the settings file has "window": false. The switch turns window
+ * on again, and window_set changes the layer of the installed widget.
  */
 async function checkMainSettings(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const settingsFile = join(home, 'deepwidgets', 'settings.json')
   const portFile = join(home, 'deepwidgets', 'mcp.json')
-  const create = (value) => value.modes?.find((mode) => mode.mode === 'create')
+  const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
+  const create = modeRow('create')
+  const windowMode = modeRow('window')
   await pressMainTab(target, 1, deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
@@ -3009,7 +3013,7 @@ async function checkMainSettings(target, deadline) {
   const mcpFile = JSON.parse(readFileSync(portFile, 'utf8'))
   if (read.problems.length > 0) return `main settings: the tab shows a problem: ${JSON.stringify(read.problems)}`
   const modes = read.modes.map((mode) => `${mode.mode}:${mode.always ? 'always' : String(mode.checked)}`)
-  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
+  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true","window:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
   if (read.settingsFile !== settingsFile) return `main settings: the settings file is ${String(read.settingsFile)}, not ${settingsFile}`
   if (read.agents === null || !read.agents.includes('not built yet')) return `main settings: no note of the approved agents: ${String(read.agents)}`
   if (read.port !== String(mcpFile.port) || read.portFile !== portFile) return `main settings: the tab shows the port ${String(read.port)} at ${String(read.portFile)}, mcp.json has ${String(mcpFile.port)} at ${portFile}`
@@ -3066,9 +3070,9 @@ async function checkMainSettings(target, deadline) {
     writeFileSync(join(dir, file.path), file.text)
   }
   if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
-  const turn = async () => {
+  const turn = async (mode = 'create') => {
     const before = (await pollSettings(target, soon(), () => true)).value?.modesDone
-    if (await clickMain(target, '[data-dw=mode-switch][data-mode=create]', deadline) !== true) return 'no switch of create'
+    if (await clickMain(target, `[data-dw=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
     const ended = await pollSettings(target, soon(), (value) => value.modesDone === before + 1 && value.modesBusy === 'false')
     return ended.ok ? undefined : `the call of the switch did not end: ${JSON.stringify(ended.value)}`
   }
@@ -3091,6 +3095,27 @@ async function checkMainSettings(target, deadline) {
   note(`main settings create on install=${JSON.stringify(installed.body?.error ?? installed.body?.application)} file=${JSON.stringify(fileOn)}`)
   if (fileOn?.modes?.create !== true) return `main settings: with create on, the settings file is ${JSON.stringify(fileOn)}`
   if (installed.isError || installed.body?.application !== 'applied') return `main settings: with create on again, widget_install failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+
+  // window_manager.tools: the switch of window writes the settings file, and the next window_set reads it.
+  const windowOff = await turn('window')
+  if (windowOff !== undefined) return `main settings: window off: ${windowOff}`
+  const refusedSet = await tool('window_set', { slug: 'smoke-settings', layer: 'normal' })
+  const windowFileOff = settingsFileValue()
+  note(`main settings window off set=${JSON.stringify(refusedSet.body?.error ?? refusedSet.body)} file=${JSON.stringify(windowFileOff)}`)
+  if (!refusedSet.isError || refusedSet.body?.error?.code !== 'mode-off' || refusedSet.body.error.mode !== 'window') return `main settings: with window off in the Settings tab, window_set still works: ${JSON.stringify(refusedSet.body)}`
+  if (windowFileOff?.modes?.window !== false || windowFileOff.modes.create !== true) return `main settings: with window off, the settings file is ${JSON.stringify(windowFileOff)}`
+  const windowOffShown = await pollSettings(target, soon(), (value) => windowMode(value)?.checked === 'false')
+  if (!windowOffShown.ok) return `main settings: the switch of window does not show off: ${JSON.stringify(windowOffShown.value)}`
+  const windowOn = await turn('window')
+  if (windowOn !== undefined) return `main settings: window on: ${windowOn}`
+  const windowFileOn = settingsFileValue()
+  const changed = await tool('window_set', { slug: 'smoke-settings', layer: 'normal' })
+  note(`main settings window on set=${JSON.stringify(changed.body?.error ?? changed.body?.window)} file=${JSON.stringify(windowFileOn)}`)
+  if (windowFileOn?.modes?.window !== true) return `main settings: with window on, the settings file is ${JSON.stringify(windowFileOn)}`
+  if (changed.isError || changed.body?.window?.layer !== 'normal' || changed.body.window.chosen?.includes('layer') !== false) return `main settings: with window on again, window_set did not change the layer: ${JSON.stringify(changed.body)}`
+  const windowOnShown = await pollSettings(target, soon(), (value) => windowMode(value)?.checked === 'true')
+  if (!windowOnShown.ok) return `main settings: the switch of window does not show on: ${JSON.stringify(windowOnShown.value)}`
+
   const removed = await tool('widget_remove', { slug: 'smoke-settings' })
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
