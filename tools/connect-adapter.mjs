@@ -1,0 +1,244 @@
+#!/usr/bin/env node
+/**
+ * Host check of the stdio adapter deepwidgets-mcp (connect.adapter). It boots the CLI host (web profile) on a free
+ * loopback port with a temp home and runs `node deepwidgets/mcp/lib/adapter.js --app test-app`:
+ * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
+ * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
+ * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
+ * process B: a fake server with a wrong proof gets zero /mcp POSTs and id 3 gets -32001. No --app exits 2.
+ * Prints `connect-adapter: pass` and exits 0 only when every check passes. Needs `corepack pnpm run build:artifacts` first.
+ */
+import { spawn } from 'node:child_process'
+import { createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { createServer as createHttpServer } from 'node:http'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { pinnedExpression } from './in-host.mjs'
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const BIN = join(ROOT, 'apps/cli/lib/bin.js')
+const ADAPTER = join(ROOT, 'deepwidgets/mcp/lib/adapter.js')
+const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
+const home = join(work, 'home')
+const logPath = join(work, 'host.log')
+const results = []
+const children = []
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok) })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address()
+      server.close(() => resolve(port))
+    })
+  })
+}
+
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
+async function until(what, test, ms = 30_000) {
+  const end = Date.now() + ms
+  for (;;) {
+    const value = await test()
+    if (value) return value
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await sleep(50)
+  }
+}
+
+// ---- inspector: the Loader lookup of tools/widgets-runtime.mjs ----
+
+function cdpSession(url) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url)
+    const waiting = new Map()
+    let next = 0
+    socket.addEventListener('open', () => {
+      resolve({
+        send(method, params = {}) {
+          next += 1
+          const id = next
+          socket.send(JSON.stringify({ id, method, params }))
+          return new Promise((done, fail) => { waiting.set(id, { resolve: done, reject: fail }) })
+        },
+        close() { socket.close() },
+      })
+    })
+    socket.addEventListener('message', (event) => {
+      const message = JSON.parse(String(event.data))
+      const item = waiting.get(message.id)
+      if (item === undefined) return
+      waiting.delete(message.id)
+      if (message.error) item.reject(new Error(message.error.message ?? 'cdp error'))
+      else if (message.result?.exceptionDetails) {
+        const details = message.result.exceptionDetails
+        item.reject(new Error(details.exception?.description ?? details.text ?? 'evaluate failed'))
+      } else item.resolve(message.result)
+    })
+    socket.addEventListener('error', () => {
+      for (const item of waiting.values()) item.reject(new Error('debugger connection failed'))
+      reject(new Error('debugger connection failed'))
+    })
+  })
+}
+
+async function connectInspector(inspectPort) {
+  const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
+  if (typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('the inspector has no target')
+  const session = await cdpSession(targets[0].webSocketDebuggerUrl)
+  const proto = await session.send('Runtime.evaluate', { expression: 'Function.prototype' })
+  const functions = await session.send('Runtime.queryObjects', { prototypeObjectId: proto.result.objectId })
+  const loaderProto = await session.send('Runtime.callFunctionOn', {
+    objectId: functions.objects.objectId,
+    functionDeclaration: 'function () { const found = this.filter((fn) => fn.name === "Loader" && typeof fn.prototype?.showLog === "function" && typeof fn.prototype?.locate === "function"); if (found.length !== 1) throw new Error("Loader functions " + found.length); return found[0].prototype }',
+  })
+  const loaders = await session.send('Runtime.queryObjects', { prototypeObjectId: loaderProto.result.objectId })
+  await session.send('Runtime.callFunctionOn', {
+    objectId: loaders.objects.objectId,
+    functionDeclaration: 'function () { if (this.length !== 1) throw new Error("Loader instances " + this.length); globalThis.__mcpCheck = { loader: this[0] } }',
+  })
+  return {
+    /** Evaluate an async function body in the host; `mc` is the check scratch object. */
+    async run(body) {
+      const reply = await session.send('Runtime.evaluate', { expression: pinnedExpression(`(async (mc) => { ${body} })(globalThis.__mcpCheck)`), awaitPromise: true, returnByValue: true })
+      return reply.result.value
+    },
+    close() { session.close() },
+  }
+}
+
+async function startHost(port, inspectPort) {
+  mkdirSync(home, { recursive: true })
+  const out = createWriteStream(logPath, { flags: 'a' })
+  const child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
+    cwd: home, env: { ...process.env, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  children.push(child)
+  child.stderr.pipe(out)
+  await new Promise((resolve, reject) => {
+    let text = ''
+    const timer = setTimeout(() => reject(new Error('the host did not print its URL in 90 s')), 90_000)
+    child.stdout.on('data', (chunk) => {
+      out.write(chunk)
+      text += chunk
+      if (/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.test(text)) { clearTimeout(timer); resolve() }
+    })
+    child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
+  })
+  return child
+}
+
+const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8')) } catch { return undefined } }
+
+function adapter(env, args = ['--app', 'test-app']) {
+  const child = spawn(process.execPath, [ADAPTER, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
+  children.push(child)
+  const lines = []
+  let raw = ''
+  let err = ''
+  child.stdout.on('data', (chunk) => {
+    raw += chunk
+    for (;;) {
+      const i = raw.indexOf('\n')
+      if (i === -1) break
+      lines.push(raw.slice(0, i))
+      raw = raw.slice(i + 1)
+    }
+  })
+  child.stderr.on('data', (chunk) => { err += chunk })
+  const exit = new Promise((done) => child.once('exit', (code) => done(code)))
+  return { child, lines, exit, err: () => err, send: (m) => child.stdin.write(`${JSON.stringify(m)}\n`) }
+}
+const parsed = (a) => a.lines.map((line) => { try { return JSON.parse(line) } catch { return { unparsable: line } } })
+const answerOf = (a, id) => parsed(a).find((m) => m.id === id)
+
+const LAST = `
+  const fiber = mc.loader.ctx.plugin({ name: 'connect-adapter-check', inject: ['mcpSettings'], apply(ctx) { mc.ctx = ctx } })
+  await fiber
+  const value = mc.ctx.mcpSettings.lastRequests()
+  await fiber.dispose()
+  return value
+`
+
+async function main() {
+  // No --app: usage, exit 2.
+  const bare = adapter({ DSH_HOME: home }, [])
+  check('no --app exits 2', (await bare.exit) === 2 && bare.lines.length === 0)
+
+  const port = await freePort()
+  let inspectPort = await freePort()
+  let host = await startHost(port, inspectPort)
+  const first = await until('the port file', () => portFile())
+  let inspector = await connectInspector(inspectPort)
+  const before = await inspector.run(LAST)
+  check("lastRequests()['test-app'] is absent before", before['test-app'] === undefined, JSON.stringify(before))
+
+  const a = adapter({ DSH_HOME: home })
+  a.send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
+  const one = await until('tools/list id 1', () => answerOf(a, 1))
+  check('tools/list -> id 1 has widget_list', one.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(one).slice(0, 200))
+  const after = await inspector.run(LAST)
+  check("lastRequests()['test-app'] is a finite time after", Number.isFinite(after['test-app']), JSON.stringify(after))
+  inspector.close()
+
+  a.send({ jsonrpc: '2.0', id: 10, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '0' } } })
+  const init = await until('initialize', () => answerOf(a, 10))
+  check('legacy initialize answers', typeof init.result?.protocolVersion === 'string', JSON.stringify(init).slice(0, 200))
+  a.send({ jsonrpc: '2.0', method: 'notifications/initialized' })
+  a.send({ jsonrpc: '2.0', id: 11, method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'check', version: '0' } } } })
+  const discover = await until('server/discover', () => answerOf(a, 11))
+  check('modern server/discover answers', discover.result !== undefined, JSON.stringify(discover).slice(0, 200))
+
+  // Restart the host on the same home: new nonce, the same adapter works.
+  host.kill('SIGTERM')
+  await new Promise((done) => host.once('exit', done))
+  inspectPort = await freePort()
+  host = await startHost(port, inspectPort)
+  await until('a port file with a new nonce', () => { const f = portFile(); return f !== undefined && f.nonce !== first.nonce })
+  a.send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
+  const two = await until('tools/list id 2', () => answerOf(a, 2), 20_000)
+  check('after a host restart tools/list id 2 works on the same adapter', two.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(two).slice(0, 200))
+  a.child.stdin.end()
+  check('stdin end -> exit 0', (await a.exit) === 0)
+  check('stdout held only answer lines', parsed(a).every((m) => m.jsonrpc === '2.0'), a.lines.join('\n').slice(0, 300))
+
+  // Process B: a wrong proof gets no /mcp POST.
+  let mcpPosts = 0
+  const fake = createHttpServer((req, res) => {
+    if (req.url === '/mcp/token') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ token: 'tok', proof: '0'.repeat(64) })); return }
+    mcpPosts += 1
+    res.writeHead(500); res.end()
+  })
+  await new Promise((done) => fake.listen(0, '127.0.0.1', done))
+  const fakeHome = join(work, 'fake-home')
+  mkdirSync(join(fakeHome, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(fakeHome, 'deepwidgets', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
+  const b = adapter({ DSH_HOME: fakeHome })
+  b.send({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} })
+  const three = await until('id 3', () => answerOf(b, 3), 15_000)
+  check('wrong proof -> one -32001 line for id 3 and zero /mcp POSTs', three.error?.code === -32001 && mcpPosts === 0 && b.lines.length === 1, JSON.stringify(three))
+  b.child.stdin.end()
+  await b.exit
+  fake.close()
+}
+
+try {
+  await main()
+} catch (error) {
+  check('the check ran to the end', false, error instanceof Error ? error.stack : String(error))
+} finally {
+  for (const child of children) if (child.exitCode === null) child.kill('SIGKILL')
+  if (process.env.CONNECT_ADAPTER_KEEP !== '1') rmSync(work, { recursive: true, force: true })
+}
+const failed = results.filter((r) => !r.ok)
+if (failed.length === 0) { console.log('connect-adapter: pass'); process.exit(0) }
+console.log(`connect-adapter: FAIL (${String(failed.length)} of ${String(results.length)}); host log in ${logPath}`)
+process.exit(1)
