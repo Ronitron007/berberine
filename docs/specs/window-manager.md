@@ -216,7 +216,7 @@ The operator did not decide these items. A later decision can change each one.
 
 - **One Space for a widget window:** a window of the type `panel` ignores `setVisibleOnAllWorkspaces(false)` (spike of 2026-10-27). Our widget windows are not of that type. Nobody checked them yet. The unit `wm.store` checks it first. If it does not work, the unit stops and reports.
 
-- **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `page_drag_area_takes_bar_clicks`, `clamp_misses_window_mostly_off_screen`, and `check_misses_hide_and_poll_stop` also wait. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
+- **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `clamp_misses_window_mostly_off_screen` and `check_misses_hide_and_poll_stop` also wait. The operator accepted `page_drag_area_takes_bar_clicks` on 2026-11-29 and does not want a fix now. The goal is a product that people like to use first, not a hardened one. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
 
 - **A capture of a window behind other windows:** nobody checked if `capturePage` gives the page of a window that another window covers. The unit `wm.screenshot` checks it.
 
