@@ -201,17 +201,17 @@ function readBody(res: IncomingMessage, limit: number): Promise<Buffer> {
 
 /** One raw HTTP exchange on a new connection (`agent: false`); `connected` tells whether the socket emitted `connect`. */
 function rawRequest(port: number, path: string, method: string, headers: Record<string, string>, body: string | undefined, signal: AbortSignal | undefined):
-Promise<{ res: IncomingMessage } | { error: Error; connected: boolean }> {
+Promise<{ res: IncomingMessage } | { error: Error; connected: boolean; refused?: true }> {
   return new Promise((done) => {
     let connected = false
     let settled = false
-    const settle = (value: { res: IncomingMessage } | { error: Error; connected: boolean }): void => { if (!settled) { settled = true; done(value) } }
+    const settle = (value: { res: IncomingMessage } | { error: Error; connected: boolean; refused?: true }): void => { if (!settled) { settled = true; done(value) } }
     let req
     try {
       req = request({ host: '127.0.0.1', port, path, method, agent: false, headers, ...(signal === undefined ? {} : { signal }) })
     } catch (error) {
       // Node refused a header value: this message fails, the others go on.
-      settle({ error: error instanceof Error ? error : new Error(String(error)), connected: true })
+      settle({ error: error instanceof Error ? error : new Error(String(error)), connected: false, refused: true })
       return
     }
     req.on('socket', (socket) => { socket.once('connect', () => { connected = true }) })
@@ -276,6 +276,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const challenge = randomBytes(16).toString('base64url')
       const timeout = AbortSignal.timeout(Math.max(1, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now())))
       const answer = await rawRequest(info.port, '/mcp/token', 'POST', { 'content-type': 'application/json' }, JSON.stringify({ agent: app, challenge }), AbortSignal.any([timeout, stopAll.signal]))
+      if ('error' in answer && answer.connected) return new AdapterFailure('bad-answer', `the token request to port ${String(info.port)} dropped after the send`)
       if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error.message}` }
       const { res } = answer
       if (res.statusCode === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
@@ -328,6 +329,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     /** The body of the answer was cut (a socket error after the status line). */
     cut: boolean
     sse: boolean
+    /** The stdin line as it came, POSTed without a new serialization. */
+    text: string
     streamEnd: Promise<void>
     endStream: () => void
     /** The SSE body ended or was cut; a backstop when the SDK does not call `onRequestStreamEnd` (a resumable stream). */
@@ -361,7 +364,10 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     const exchange = exchanges.get(headers.get(EXCHANGE_HEADER) ?? '')
     headers.delete(EXCHANGE_HEADER)
     const method = init?.method ?? 'GET'
-    const body = typeof init?.body === 'string' ? init.body : undefined
+    // The handler is stateless: no standalone GET stream (405 makes the SDK stop), and no session id either way.
+    if (method !== 'POST') return new Response(null, { status: 405 })
+    headers.delete('mcp-session-id')
+    const body = exchange?.text ?? (typeof init?.body === 'string' ? init.body : undefined)
     const signal = init?.signal ?? undefined
     const deadline = Date.now() + budgetMs
     let unauthorized = 0
@@ -380,6 +386,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       headers.forEach((value, name) => { plain[name] = value })
       plain.authorization = `Bearer ${bound.token}`
       const answer = await rawRequest(bound.port, '/mcp', method, plain, body, signal)
+      if ('error' in answer && answer.refused === true) throw new AdapterFailure('bad-answer', 'Node refused a header value of this message')
       if ('error' in answer) {
         if (isAborted(signal)) throw new DOMException('aborted', 'AbortError')
         if (answer.connected) {
@@ -396,6 +403,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const status = res.statusCode ?? 0
       if (status === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
         res.resume()
+        // The host behind Electron main restarts: the next try does a new handshake and proof check.
+        dropBinding(bound)
         const left = deadline - Date.now()
         if (left <= 0) throw new AdapterFailure('not-running', 'deepWidgets is starting (503)')
         await sleep(Math.min(Math.max(retryAfterMs(res.headers), RETRY_FLOOR_MS), left), signal)
@@ -422,6 +431,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   function toResponse(res: IncomingMessage, exchange: Exchange | undefined, bound: Binding): Response {
     const responseHeaders = new Headers()
     for (const [name, value] of Object.entries(res.headers)) {
+      if (name === 'mcp-session-id') continue
       if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item)
       else if (value !== undefined) responseHeaders.set(name, value)
     }
@@ -469,12 +479,13 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         const item = exchange.pending.get(key)
         settle(exchange, key)
         const version = isObject(raw.result) ? raw.result.protocolVersion : undefined
-        if (item?.method === 'initialize' && typeof version === 'string' && version < MODERN_REVISION) transport.setProtocolVersion(version)
+        if (item?.method === 'initialize' && typeof version === 'string') transport.setProtocolVersion(version < MODERN_REVISION ? version : '')
       }
     }
     write(message)
   }
-  transport.onerror = (error: Error): void => { if (!stopped && !(error instanceof AdapterFailure)) log(error.message) }
+  // SDK error text can hold request headers (the bearer token): log only its kind.
+  transport.onerror = (error: Error): void => { if (!stopped && !(error instanceof AdapterFailure)) log(`the transport reported a ${error.name}`) }
   await transport.start()
 
   /** Map a failed send to the error line of each pending id. */
@@ -501,19 +512,19 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       }
     }
     if (exchange.cut) { failAll(exchange, (id) => adapterError(id, 'outcome-unknown')); return }
-    const detail = status === undefined ? (error instanceof Error ? error.message : String(error)) : `deepWidgets answered ${String(status)}`
+    const detail = status === undefined ? `the transport failed (${error instanceof Error ? error.name : 'error'})` : `deepWidgets answered ${String(status)}`
     log(`no usable answer: ${detail}`)
     failAll(exchange, (id) => adapterError(id, 'bad-answer', { detail }))
   }
 
-  async function exchangeLine(message: JSONRPCMessage | JSONRPCMessage[]): Promise<void> {
+  async function exchangeLine(text: string, message: JSONRPCMessage | JSONRPCMessage[]): Promise<void> {
     nextExchange += 1
     const name = String(nextExchange)
     let endStream!: () => void
     const streamEnd = new Promise<void>((done) => { endStream = done })
     let endBody!: () => void
     const bodyDone = new Promise<void>((done) => { endBody = done })
-    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController(), cut: false, sse: false, streamEnd, endStream, bodyDone, endBody }
+    const exchange: Exchange = { pending: new Map(), cancelled: new Set(), abort: new AbortController(), cut: false, sse: false, text, streamEnd, endStream, bodyDone, endBody }
     for (const item of requestsOf(message)) {
       const key = idKey(item.id)
       exchange.pending.set(key, item)
@@ -572,7 +583,7 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       return
     }
     cancel(message)
-    void exchangeLine(message as JSONRPCMessage | JSONRPCMessage[]).catch((error: unknown) => { log(`a message failed: ${error instanceof Error ? error.message : String(error)}`) })
+    void exchangeLine(line, message as JSONRPCMessage | JSONRPCMessage[]).catch((error: unknown) => { log(`a message failed (${error instanceof Error ? error.name : 'error'})`) })
   }
 
   function shutdown(): void {

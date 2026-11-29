@@ -42,8 +42,6 @@ async function fake(handler: Handler): Promise<Fake> {
         res.end(JSON.stringify({ token: `tok${String(state.tokens)}`, agentId: 'x', proof }))
         return
       }
-      // A stateless server has no standalone GET stream; the SDK transport opens one after `notifications/initialized`.
-      if (req.method === 'GET') { res.writeHead(405); res.end(); return }
       state.posts.push({ headers: req.headers, body })
       state.handler(req, body, res)
     })
@@ -259,5 +257,58 @@ describe('connect.adapter', () => {
     expect(server.posts).toHaveLength(0)
     run.stdin.end()
     expect(await run.exit).toBe(0)
+  })
+  it('POSTs the stdin line as it came, opens no GET, and sends no session id', async () => {
+    const server = await fake((_req, body, res) => {
+      const message = JSON.parse(body) as { id?: unknown }
+      if (message.id === undefined) { res.writeHead(202); res.end(); return }
+      res.writeHead(200, { 'content-type': 'application/json', 'mcp-session-id': 'sess-1' })
+      res.end(JSON.stringify(reply(body)))
+    })
+    const run = start(await home(server.port))
+    const line = '{ "jsonrpc":"2.0",  "id":1, "method":"initialize", "params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"c","version":"0"}} }'
+    run.stdin.write(`${line}\n`)
+    await until(() => run.lines.length === 1)
+    run.send({ jsonrpc: '2.0', method: 'notifications/initialized' })
+    run.send({ jsonrpc: '2.0', id: 2, method: 'ping' })
+    await until(() => run.lines.length === 2)
+    await new Promise(done => setTimeout(done, 100))
+    expect(server.posts[0]?.body).toBe(line)
+    expect(server.posts.every(post => post.headers['mcp-session-id'] === undefined)).toBe(true)
+    expect(server.posts).toHaveLength(3)
+    run.stdin.end()
+    await run.exit
+  })
+
+  it('after a 503 of Electron main does a new handshake and proof check before the resend', async () => {
+    let busy = 1
+    const server = await fake((_req, body, res) => {
+      if (busy > 0) {
+        busy -= 1
+        res.writeHead(503, { 'content-type': 'application/json', 'x-deepwidgets-answer': 'electron-main', 'retry-after': '0' })
+        res.end('{}')
+        return
+      }
+      json(res, reply(body))
+    })
+    const run = start(await home(server.port), ['--app', 'test-app'], 2000)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, result: { ok: true } })
+    expect(server.tokens).toBe(2)
+    run.stdin.end()
+    await run.exit
+  })
+
+  it('never writes the token to stdout or stderr', async () => {
+    const server = await fake((req) => { req.socket.destroy() })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    expect(JSON.stringify(run.lines)).not.toContain('tok1')
+    expect(run.stderr()).not.toContain('tok1')
+    expect(run.stderr()).not.toContain('test-nonce')
+    run.stdin.end()
+    await run.exit
   })
 })
