@@ -1160,6 +1160,7 @@ function wmMain(deadline, body) {
       const closed = await until((wm) => !wm.menu, 3000)
       return { ...value, closed: closed.ok }
     }
+    const key = (keyCode) => { contents.sendInputEvent({ type: 'keyDown', keyCode }); contents.sendInputEvent({ type: 'keyUp', keyCode }) }
     const capture = async () => {
       const raw = async (source) => {
         // A view that just showed can give UnknownVizError before its first frame: try again a few times.
@@ -1307,7 +1308,40 @@ async function checkWmPill(deadline) {
   if (items !== want) return `wm: the menu of the pill does not show Keep on top, Lock position, and Close: ${items}`
   if (menu.closed !== true || JSON.stringify(menu.after) !== JSON.stringify(pill)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
-  return await checkWmAgentMarks(deadline)
+  return await checkWmMenuCloses(deadline) ?? await checkWmAgentMarks(deadline)
+}
+
+/**
+ * window_manager.pill (escape_and_view_press_not_checked): the menu closes on Escape (a key event of
+ * webContents.sendInputEvent to the bar view), on a press in the clear part of the grown view left of the pill, and on a
+ * press on the page (a mouse event to the page). No choice reaches the Host.
+ */
+async function checkWmMenuCloses(deadline) {
+  const closes = await wmMain(deadline, `
+    const before = read().host
+    const steps = []
+    for (const how of ['escape', 'view', 'page']) {
+      const failed = await openMenu()
+      if (failed !== undefined) return { failed }
+      if (how === 'escape') key('Escape')
+      else if (how === 'view') input([{ type: 'mouseMove', x: 8, y: 8 }, { type: 'mouseDown', x: 8, y: 8, button: 'left', clickCount: 1 }, { type: 'mouseUp', x: 8, y: 8, button: 'left', clickCount: 1 }])
+      else {
+        const at = { x: 10, y: read().bounds.height - 10 }
+        window.webContents.sendInputEvent({ type: 'mouseDown', ...at, button: 'left', clickCount: 1 })
+        window.webContents.sendInputEvent({ type: 'mouseUp', ...at, button: 'left', clickCount: 1 })
+      }
+      const closed = await until((wm) => !wm.menu, 3000)
+      steps.push({ how, closed: closed.ok, barBounds: closed.value.barBounds })
+    }
+    await sleep(300)
+    hover({ x: -100000, y: -100000 })
+    return { steps, before, after: read().host, pending: read().pending }`)
+  note(`wm menu closes: ${JSON.stringify(closes)}`)
+  if (closes?.failed !== undefined) return `wm: ${String(closes.failed)}`
+  const open = closes?.steps?.find((step) => !step.closed)
+  if (closes?.steps?.length !== 3 || open !== undefined) return `wm: the menu of the pill did not close on ${String(open?.how ?? 'each way')}: ${JSON.stringify(closes)}`
+  if (JSON.stringify(closes.before) !== JSON.stringify(closes.after) || closes.pending !== null) return `wm: a close of the menu with no choice changed the window data: ${JSON.stringify(closes)}`
+  return undefined
 }
 
 /**
