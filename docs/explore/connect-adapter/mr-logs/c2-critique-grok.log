@@ -1,0 +1,7 @@
+judge off by flag (debug)
+t-62a26259: accepted (exit 0)
+route: cascade  isolation: W7
+rung: G-x  class: -  signals: H=True D=True
+patch: /home/box/mr/patches/t-62a26259/r1-grok-4.7-xhigh.patch
+state: /home/box/mr/tasks/t-62a26259/state.json
+EXIT 0

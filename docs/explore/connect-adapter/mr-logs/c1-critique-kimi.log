@@ -1,0 +1,7 @@
+judge off by flag (debug)
+t-ea3e7059: accepted (exit 0)
+route: cascade  isolation: W7
+rung: K-h  class: -  signals: H=True D=True
+patch: /home/box/mr/patches/t-ea3e7059/r1-kimi-k3-high.patch
+state: /home/box/mr/tasks/t-ea3e7059/state.json
+EXIT 0
