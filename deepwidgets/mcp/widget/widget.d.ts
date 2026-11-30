@@ -31,8 +31,9 @@ declare module 'deepwidgets:widget' {
   /**
    * The first window data of a new widget. The operator can change the layer, the lock, the place, and a size of a
    * resizable window. A reinstall, a reload, or a Turn on keeps the window as it is: a change here applies only to a
-   * slug that has no window yet. In the app, a bar with the controls of the operator covers the top 24 points of the
-   * window while the mouse is over it. Keep the controls of the page out of that strip.
+   * slug that has no window yet. In the app, a pill with the controls of the operator covers the top-right corner of
+   * the window while the mouse is over it: 52 by 24 points, 6 points from the top edge and the right edge. Its menu opens
+   * under it, 168 by 97 points. Keep the controls of the page out of that corner.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
