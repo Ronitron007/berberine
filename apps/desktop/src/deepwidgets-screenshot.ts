@@ -61,7 +61,13 @@ export const SCREENSHOT_MAX_SIDE = 1600
  * in device pixels when the image is scaled down to {@link SCREENSHOT_MAX_SIDE}.
  */
 export type ScreenshotAnswer =
-  | { readonly ok: true; readonly png: string; readonly width: number; readonly height: number; readonly scaledFrom?: { readonly width: number; readonly height: number } }
+  | {
+    readonly ok: true
+    readonly png: string
+    readonly width: number
+    readonly height: number
+    readonly scaledFrom?: { readonly width: number; readonly height: number }
+  }
   | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
 
 /**

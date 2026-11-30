@@ -16,25 +16,35 @@ function pngHead(width: number, height: number): Buffer {
 
 /**
  * A stub of a capture of `width` by `height` points, with one representation at `scale`, as a `NativeImage` gives it.
- * `toPNG` of a scale factor gives the pixels of that factor.
+ * `toPNG` of a scale factor gives the pixels of that factor. The mocks of `toPNG` and `resize` come with the image.
  */
-function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
-  return {
-    isEmpty: () => width === 0,
-    resize: vi.fn((size: { width: number, height: number }) => image(size.width, size.height, scale)),
-    getSize: () => ({ width, height }),
-    getScaleFactors: () => [scale],
-    toPNG: vi.fn((options?: { scaleFactor?: number }) => png ?? pngHead(Math.round(width * (options?.scaleFactor ?? 1)), Math.round(height * (options?.scaleFactor ?? 1)))),
+function stub(width: number, height: number, scale = 1, png?: Buffer) {
+  const pixels = (factor: number | undefined) => pngHead(Math.round(width * (factor ?? 1)), Math.round(height * (factor ?? 1)))
+  const toPNG = vi.fn((options?: { scaleFactor?: number }) => png ?? pixels(options?.scaleFactor))
+  const resize = vi.fn((size: { width: number; height: number }) => stub(size.width, size.height, scale).capture)
+  const capture = {
+    isEmpty: () => width === 0, resize, getSize: () => ({ width, height }), getScaleFactors: () => [scale], toPNG,
   } as unknown as NativeImage
+  return { capture, toPNG, resize }
+}
+
+/** The image of {@link stub}. */
+function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
+  return stub(width, height, scale, png).capture
 }
 
 /** The state of a stub page: a load of the page, and a renderer that ended. A test changes it during a capture. */
-interface PageState { destroyed?: boolean, loading?: boolean, crashed?: boolean }
+interface PageState { destroyed?: boolean; loading?: boolean; crashed?: boolean }
 
 /** A window target whose page gives `capture`. */
 function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
-  const page = { capturePage, isDestroyed: () => state.destroyed === true, isLoading: () => state.loading === true, isCrashed: () => state.crashed === true }
+  const page = {
+    capturePage,
+    isDestroyed: () => state.destroyed === true,
+    isLoading: () => state.loading === true,
+    isCrashed: () => state.crashed === true,
+  }
   return { target: { page, shown: state.shown ?? true, loaded: state.loaded ?? true }, capturePage, state }
 }
 
@@ -62,28 +72,30 @@ describe('the capture of a widget page (window_manager.tools)', () => {
   })
 
   it('gives the device pixels of a capture tagged with the display scale 2, not its points (text_size_may_be_points_at_scale_2)', async () => {
-    const capture = image(320, 300, 2)
+    const { capture, toPNG } = stub(320, 300, 2)
     expect(captureScale(capture)).toBe(2)
     expect(await captureWidget('sample', target(() => Promise.resolve(capture)).target)).toMatchObject({ ok: true, width: 640, height: 600 })
-    expect(capture.toPNG).toHaveBeenCalledWith({ scaleFactor: 2 })
+    expect(toPNG).toHaveBeenCalledWith({ scaleFactor: 2 })
   })
 
   it('gives the same pixels for a capture of a display of scale 2 that Electron tags 1, with no double scale', async () => {
-    const capture = image(640, 600, 1)
+    const { capture, toPNG } = stub(640, 600, 1)
     expect(await captureWidget('sample', target(() => Promise.resolve(capture)).target)).toMatchObject({ ok: true, width: 640, height: 600 })
-    expect(capture.toPNG).toHaveBeenCalledWith({ scaleFactor: 1 })
+    expect(toPNG).toHaveBeenCalledWith({ scaleFactor: 1 })
   })
 
   it('scales a page with a side over 1600 device pixels down to 1600, with its aspect ratio, and says so (screenshot_has_no_size_cap)', async () => {
     expect(SCREENSHOT_MAX_SIDE).toBe(1600)
-    const wide = image(2400, 1500)
-    expect(await captureWidget('sample', target(() => Promise.resolve(wide)).target)).toMatchObject({ ok: true, width: 1600, height: 1000, scaledFrom: { width: 2400, height: 1500 } })
+    const wide = stub(2400, 1500)
+    const wideAnswer = await captureWidget('sample', target(() => Promise.resolve(wide.capture)).target)
+    expect(wideAnswer).toMatchObject({ ok: true, width: 1600, height: 1000, scaledFrom: { width: 2400, height: 1500 } })
     expect(wide.resize).toHaveBeenCalledWith({ width: 1600, height: 1000, quality: 'good' })
     // At scale 2, a page of 2048 by 1000 points is 4096 by 2000 pixels. The image keeps the scale: 800 by 391 points.
     const retina = image(2048, 1000, 2)
-    expect(await captureWidget('sample', target(() => Promise.resolve(retina)).target)).toMatchObject({ ok: true, width: 1600, height: 782, scaledFrom: { width: 4096, height: 2000 } })
-    const fits = image(1600, 900)
-    const answer = await captureWidget('sample', target(() => Promise.resolve(fits)).target)
+    const retinaAnswer = await captureWidget('sample', target(() => Promise.resolve(retina)).target)
+    expect(retinaAnswer).toMatchObject({ ok: true, width: 1600, height: 782, scaledFrom: { width: 4096, height: 2000 } })
+    const fits = stub(1600, 900)
+    const answer = await captureWidget('sample', target(() => Promise.resolve(fits.capture)).target)
     expect(answer).toMatchObject({ ok: true, width: 1600, height: 900 })
     expect(answer).not.toHaveProperty('scaledFrom')
     expect(fits.resize).not.toHaveBeenCalled()
