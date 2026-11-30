@@ -95,6 +95,8 @@
  * the bar shown, the top band of the image must be the same as with the bar hidden. Under a window that covers it, the
  * window of sample must give the same image.
  * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
+ * After an add of sample, the next image must differ from the image before it. A second widget from the template must
+ * give its own image, not the image of sample.
  * A window of 2400 by 1500 points must give an image with a longest side of 1600 pixels, and its text item must give
  * the size of the page in scaledFrom.
  * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
@@ -1299,7 +1301,66 @@ async function checkWmScreenshot(deadline) {
   const main = await shoot('main')
   note(`wm screenshot main: ${JSON.stringify(main.error)}`)
   if (!main.isError || main.image !== undefined || main.error?.code !== 'unknown-widget') return `wm screenshot: widget_screenshot of main did not give unknown-widget: ${JSON.stringify(main.error ?? main.text)}`
-  return await checkWmScreenshotLarge(deadline, shoot, view.scale) ?? checkWmScreenshotCrash(deadline, shoot)
+  return await checkWmScreenshotFresh(deadline, call, shoot)
+    ?? await checkWmScreenshotLarge(deadline, shoot, view.scale)
+    ?? checkWmScreenshotCrash(deadline, shoot)
+}
+
+/**
+ * check_misses_wrong_slug_and_stale_image: an `add` of sample changes its count, and the next image must differ from
+ * the image before it. A second widget, installed from the template with another title, must give its own image: not
+ * the image of sample. The check removes the second widget at its end.
+ */
+async function checkWmScreenshotFresh(deadline, call, shoot) {
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const soon = (ms) => Math.min(deadline, Date.now() + ms)
+  const before = await shoot('sample')
+  if (before.image === undefined) return `wm screenshot: widget_screenshot of sample gave no image before the add: ${JSON.stringify(before.error ?? before.text)}`
+  const old = await decodePng(before.image.data)
+  const added = await tool('widget_call', { slug: 'sample', action: 'add', args: { by: 1 }, requestId: `wm-screenshot-${randomBytes(6).toString('hex')}` })
+  let changed = 0
+  let fresh
+  for (const until = soon(10_000); Date.now() < until && changed === 0; await delay(250)) {
+    const after = await shoot('sample')
+    if (after.image === undefined) continue
+    fresh = await decodePng(after.image.data)
+    changed = fresh.width === old.width && fresh.height === old.height ? pixelDiff(old, fresh) : 1
+  }
+  note(`wm screenshot fresh: ${JSON.stringify({ add: added.body?.rev ?? added.body?.error, changed })}`)
+  if (added.isError) return `wm screenshot: the add of sample failed: ${JSON.stringify(added.body)}`
+  if (changed === 0) return 'wm screenshot: after an add of sample, widget_screenshot gives the same image as before the add: an old image'
+  const slug = 'wm-shot-two'
+  const template = await tool('widget_template', { slug, title: 'Second window' })
+  const dir = join(temp, slug)
+  for (const file of template.body?.files ?? []) {
+    await mkdir(join(dir, file.path, '..'), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  let installed
+  try {
+    installed = await tool('widget_install', { dir })
+    if (installed.isError || installed.body?.application !== 'applied') return `wm screenshot: the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+    let second
+    for (const until = soon(30_000); Date.now() < until; await delay(500)) {
+      second = await shoot(slug)
+      if (second.image !== undefined) break
+    }
+    const sample = await shoot('sample')
+    if (second?.image === undefined || sample.image === undefined) return `wm screenshot: widget_screenshot gave no image of ${slug} or of sample: ${JSON.stringify({ second: second?.error, sample: sample.error })}`
+    const two = await decodePng(second.image.data)
+    const one = await decodePng(sample.image.data)
+    const differ = two.width === one.width && two.height === one.height ? pixelDiff(one, two) : 1
+    const told = JSON.parse(String(second.text ?? 'null'))
+    note(`wm screenshot second: ${JSON.stringify({ slug, width: two.width, height: two.height, differ, told })}`)
+    if (told?.slug !== slug || told.width !== two.width || told.height !== two.height) return `wm screenshot: the text item of ${slug} is ${String(second.text)}`
+    if (differ === 0) return `wm screenshot: widget_screenshot of ${slug} gives the image of sample`
+    return undefined
+  } finally {
+    if (installed !== undefined && !installed.isError) await tool('widget_remove', { slug }).catch(() => undefined)
+  }
 }
 
 /**
