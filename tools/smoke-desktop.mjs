@@ -1151,6 +1151,15 @@ function wmMain(deadline, body) {
       // find the menu of this one still open.
       return (await until((wm) => !wm.menu, 3000)).ok ? undefined : 'the menu did not close after a click of ' + name
     }
+    // The check marks of the menu: open the menu in the window, read aria-checked of its items, and close the menu.
+    const marks = async () => {
+      const failed = await openMenu()
+      if (failed !== undefined) return { failed }
+      const value = JSON.parse(await contents.executeJavaScript('JSON.stringify({ layer: document.querySelector("[data-bar=layer]")?.getAttribute("aria-checked") ?? null, lock: document.querySelector("[data-bar=lock]")?.getAttribute("aria-checked") ?? null })'))
+      hover({ x: -100000, y: -100000 })
+      const closed = await until((wm) => !wm.menu, 3000)
+      return { ...value, closed: closed.ok }
+    }
     const capture = async () => {
       const raw = async (source) => {
         // A view that just showed can give UnknownVizError before its first frame: try again a few times.
@@ -1298,6 +1307,36 @@ async function checkWmPill(deadline) {
   if (items !== want) return `wm: the menu of the pill does not show Keep on top, Lock position, and Close: ${items}`
   if (menu.closed !== true || JSON.stringify(menu.after) !== JSON.stringify(pill)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
+  return await checkWmAgentMarks(deadline)
+}
+
+/**
+ * window_manager.pill (check_marks_not_checked_after_change): the check marks of Keep on top and Lock position follow a
+ * change of an agent. window_set over MCP sets the layer normal and the lock, and the menu then shows Keep on top with
+ * no mark and Lock position with a mark. A second window_set puts back the layer top and no lock, and the marks follow.
+ * The values of an agent are not operator choices, so chosen stays empty for the next steps.
+ */
+async function checkWmAgentMarks(deadline) {
+  const call = await mcpClient(deadline)
+  const tool = async (args) => {
+    const result = await call('tools/call', { name: 'window_set', arguments: { slug: 'sample', ...args } })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const steps = []
+  for (const [args, want] of [[{ layer: 'normal', locked: true }, { layer: 'false', lock: 'true' }], [{ layer: 'top', locked: false }, { layer: 'true', lock: 'false' }]]) {
+    const set = await tool(args)
+    if (set.isError) return `wm: window_set ${JSON.stringify(args)} failed: ${JSON.stringify(set.body)}`
+    const read = await wmMain(deadline, `
+      const framed = await until((wm) => wm.host?.layer === ${JSON.stringify(args.layer)} && wm.host?.locked === ${String(args.locked)} && wm.top === ${String(args.layer === 'top')} && wm.movable === ${String(!args.locked)}, 5000)
+      if (!framed.ok) return { failed: 'the frame of window_set did not reach the window', value: framed.value.host }
+      return marks()`)
+    steps.push({ args, want, read })
+    if (read?.failed !== undefined) return `wm: ${String(read.failed)}: ${JSON.stringify(read)}`
+    if (read?.layer !== want.layer || read.lock !== want.lock || read.closed !== true) {
+      return `wm: after window_set ${JSON.stringify(args)}, the menu does not show Keep on top ${want.layer === 'true' ? 'with' : 'without'} a mark and Lock position ${want.lock === 'true' ? 'with' : 'without'} a mark: ${JSON.stringify(read)}`
+    }
+  }
+  note(`wm agent marks: ${JSON.stringify(steps)}`)
   return undefined
 }
 
@@ -3855,6 +3894,10 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main layer ${layer}=${JSON.stringify({ row: sampleRow(row.value), problems: row.value?.problems, window: window?.value === undefined ? window : { top: window.value.top, allSpaces: window.value.allSpaces, host: window.value.host?.layer, bounds: window.value.bounds } })}`)
     if (!row.ok) return `main: after a click of the layer switch, the row of sample does not show the layer ${layer}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the layer switch, isAlwaysOnTop() or isVisibleOnAllWorkspaces() of the window of sample is not ${String(top)}: ${JSON.stringify(window)}`
+    // check_marks_not_checked_after_change: the menu of the pill shows the layer of the panel.
+    const shownMarks = await wmMain(deadline, 'return marks()')
+    note(`main layer ${layer} marks=${JSON.stringify(shownMarks)}`)
+    if (shownMarks?.layer !== String(top) || shownMarks.closed !== true) return `main: after a click of the layer switch, the menu of the pill does not show Keep on top ${top ? 'with' : 'without'} a mark: ${JSON.stringify(shownMarks)}`
     const after = window.value.bounds
     if (after.x !== before.x || after.y !== before.y) return `main: a click of the layer switch moved the window of sample: ${JSON.stringify({ before, after })}`
   }
@@ -3867,6 +3910,9 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main lock ${String(locked)}=${JSON.stringify({ row: sampleRow(row.value), movable: window?.value?.movable, host: window?.value?.host?.locked })}`)
     if (!row.ok) return `main: after a click of the lock switch, the row of sample does not show ${locked ? 'Locked' : 'Not locked'}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the lock switch, isMovable() of the window of sample is not ${String(!locked)}: ${JSON.stringify(window)}`
+    const shownMarks = await wmMain(deadline, 'return marks()')
+    note(`main lock ${String(locked)} marks=${JSON.stringify(shownMarks)}`)
+    if (shownMarks?.lock !== String(locked) || shownMarks.closed !== true) return `main: after a click of the lock switch, the menu of the pill does not show Lock position ${locked ? 'with' : 'without'} a mark: ${JSON.stringify(shownMarks)}`
   }
 
   // A drag on the handle of the bar stores a position, and the row shows it. Reset position in the row deletes it.
