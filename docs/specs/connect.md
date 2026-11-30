@@ -1,0 +1,145 @@
+# Connect the chat apps `connect`
+
+This spec adds the Connect step of the setup wizard. The step connects the desktop chat apps of the operator to deepWidgets.
+
+The decisions are `widget.connect_stdio` and `widget.mcp_consent` in `docs/explore/widget-system/where-we-stand.md`. Each desktop chat app connects through one stdio adapter that comes with the app. The Connect step ships before the consent. Until the consent ships, `gap.token` stays open.
+
+## Words `connect.words`
+
+- **Chat app**: a desktop app that is an MCP client, such as Claude Desktop or Cursor.
+
+- **Adapter**: the program `deepwidgets-mcp`. A chat app starts it as a stdio MCP server. The adapter sends each message to the MCP server of deepWidgets.
+
+- **Entry**: the MCP server entry that the Connect step writes into the config of a chat app.
+
+- **Writer**: the code that adds or removes the entry for one chat app.
+
+## The research `connect.research`
+
+The research ran on 2026-11-29. It read the MCP specification, version 2026-07-28, and the documents of each vendor.
+
+- Each desktop chat app in the first set can start a stdio MCP server. Only some of them can connect to an HTTP server on `127.0.0.1`. Claude Desktop can not.
+
+- The specification tells a stdio server to get its credentials from its environment, not from the MCP authorization flow.
+
+- The security guide of the specification has this rule for a one-click install. The client must show the exact command and get explicit approval.
+
+- A chat app that the Finder starts does not get the `PATH` of the login shell. Thus an entry that names `node` fails when Node comes from nvm.
+
+- Claude Code rewrites `~/.claude.json` often, and a direct edit of that file can lose a server. The vendor CLI is safer.
+
+## The adapter `connect.adapter`
+
+- The adapter is a JavaScript entry of `@deepwidgets/mcp`. It has no dependency outside Node.
+
+- The adapter runs on the binary of the app with `ELECTRON_RUN_AS_NODE=1`. Thus the operator needs no Node. The CLI launcher `apps/desktop/cli/dsh` uses the same method.
+
+- The adapter reads newline-delimited JSON-RPC messages from its standard input. It sends each message as one POST to `/mcp` of the MCP server of deepWidgets.
+
+- The adapter writes each JSON-RPC message of the answer to its standard output, one message on each line. An answer can be one JSON object or a stream of server-sent events.
+
+- The adapter sends a request before the answer to an earlier request arrives. A long request, such as `subscriptions/listen`, does not stop the other requests.
+
+- The adapter writes logs only to its standard error. It writes nothing other than MCP messages to its standard output.
+
+- The adapter gets its token with the handshake of `mcp_readme.handshake`. Before it uses the token, it checks the proof with the nonce of `mcp.json`. When the proof is wrong, it sends no data to that port.
+
+- The handshake names the agent with the value of the option `--app`. Thus each chat app has its own agent name.
+
+- After a connection error or a 401, the adapter does the handshake again. A restart of the host thus needs no change in a chat app.
+
+- When deepWidgets does not run, the adapter answers each request with a JSON-RPC error. The error tells the operator to start deepWidgets.
+
+- The adapter stops when its standard input closes.
+
+## The fixed path `connect.path`
+
+- Electron main writes the file `$DSH_HOME/bin/deepwidgets-mcp` at each start. The file is a shell script with mode 0755.
+
+- The script starts the adapter on the current app binary. It gives the adapter the `DSH_HOME` of the app.
+
+- Each entry names this fixed path, not a path in the app bundle. Thus a move of the app breaks no entry after the next start of the app.
+
+## The entry `connect.entry`
+
+Each entry has the same shape. Its name is `deepwidgets`. Its command is the fixed path. Its arguments are `--app` and the ID of the chat app. The entry holds no token and no secret.
+
+## The writers `connect.writers`
+
+| Chat app | ID | How the writer adds the entry | After the add |
+|---|---|---|---|
+| Claude Desktop | `claude-desktop` | It edits `~/Library/Application Support/Claude/claude_desktop_config.json`, key `mcpServers`. | The operator quits and starts Claude again. |
+| Claude Code | `claude-code` | It runs `claude mcp add --scope user deepwidgets -- <path> --app claude-code`. | A new session sees the server. |
+| Cursor | `cursor` | It edits `~/.cursor/mcp.json`, key `mcpServers`. | Cursor can need a restart. |
+| VS Code with Copilot | `vscode` | It edits `~/.copilot/mcp-config.json`, key `mcpServers`. | Not known. The spike `connect.spikes.vscode` finds out. |
+| Codex and ChatGPT desktop | `codex` | It runs `codex mcp add deepwidgets -- <path> --app codex`. ChatGPT desktop reads the same file, `~/.codex/config.toml`. | A new session sees the server. |
+
+Each writer follows these rules:
+
+- A writer that edits a file adds or replaces only the key `deepwidgets`. It keeps all other entries.
+
+- A writer keeps the comments and the format of a file that has them.
+
+- Before the first change, a writer copies the file to a backup file beside it.
+
+- A writer writes a new file and renames it over the old one in one step.
+
+- When a file does not parse, the writer changes nothing. It gives an error that names the file.
+
+- A writer that runs a vendor CLI finds the CLI on the `PATH` of the host. The host gets the `PATH` of the login shell from Electron main.
+
+- When a vendor CLI is not found, the writer changes nothing. The wizard shows the exact command, so that the operator can run it.
+
+- The removal of an entry removes only the key `deepwidgets`, with the same rules.
+
+## The wizard step `connect.wizard`
+
+- The main widget gets the tab Connect.
+
+- The tab shows one row for each chat app of the first set. A row shows the name, the state, and the exact entry or command that Connect writes.
+
+- The tab finds a chat app by its app bundle in `/Applications` or `~/Applications`. It also finds a chat app by its CLI on the `PATH`. A chat app that the tab does not find shows the state Not found.
+
+- A click on Connect is the approval of the operator for the exact entry that the row shows.
+
+- The states of a row are Not found, Not connected, Waiting for the first call, and Connected.
+
+- After Connect, a row shows Waiting for the first call. It shows Connected only after a request with the agent name of that chat app reaches the MCP server.
+
+- A row shows the step that the chat app needs after the add, such as a restart.
+
+- Disconnect removes the entry. The row then shows Not connected.
+
+- On the first start of the app, the panel opens on the tab Connect.
+
+## The host side `connect.host`
+
+- The MCP server records the time of the last request for each agent name. The service `mcpSettings` gives these times to the main widget.
+
+- The main widget gets the actions `connectApps`, `connectApp`, and `disconnectApp`. The writers run in the host.
+
+## Provisional choices `connect.provisional`
+
+The operator has not decided these items. A later decision can change each one.
+
+| Item | Choice |
+|---|---|
+| The first set of chat apps | Claude Desktop, Claude Code, Cursor, VS Code with Copilot, and Codex with ChatGPT desktop |
+| The fixed path | `$DSH_HOME/bin/deepwidgets-mcp` |
+| The place of the step | The tab Connect of the main widget, open on the first start |
+| The entry name | `deepwidgets` |
+
+## Spikes `connect.spikes`
+
+| Name | Question | Blocks |
+|---|---|---|
+| `connect.spikes.vscode` | Does VS Code with Copilot read `~/.copilot/mcp-config.json` for a stdio server? Does it need a restart? | the VS Code row |
+| `connect.spikes.claude_desktop` | Does Claude Desktop start the fixed path, a shell script, from its config? | the Claude Desktop row |
+
+## Open points `connect.open`
+
+- `connect.open.consent`: where the consent shows, and where the credentials stay. The consent changes only the adapter. No entry changes.
+
+- `connect.open.windows`: the fixed path and the adapter on Windows.
+
+- `connect.open.more_apps`: Gemini CLI, Zed, LM Studio, Devin, and the other chat apps.
