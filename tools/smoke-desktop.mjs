@@ -34,6 +34,7 @@
  * change the rev in that row: the stream of main carries each change of another widget (main_widget.widgets). The row
  * of sample opens with its state viewer, Turn off, and no Remove. Turn off and Turn on in the page change its status.
  * Hide in the row hides the window of sample, and the row shows Hidden. Show shows the window again (main_widget.window_state).
+ * After each click of the layer switch and of the lock switch of the row, the menu of the pill shows the new check mark.
  * Close in the more menu of the pill of sample hides the window, and the row shows Hidden. Show in the row shows it again
  * (window_manager.pill).
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
@@ -83,7 +84,11 @@
  * the more button opens the menu under the pill: the view grows to the left and down, and keeps its top-right corner.
  * The menu has Keep on top, Lock position, and Close, and no Minimise. The hook point outside the window closes the
  * menu. The check saves rest.png, hover.png, and menu.png of the window in $TMPDIR/deepwidgets-wm-pill/: the page
- * with the bar view over it. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
+ * with the bar view over it. Escape, a press in the clear part of the grown view, and a press on the page each close
+ * the menu and change no window data. After window_set of an agent changes the layer and the lock, the open menu shows
+ * the new check marks. At 80 by 80 and at 200 by 120, the more button opens a native menu with the same items, and
+ * each item works through its click function (a script can not drive the mouse in a native menu). The check saves
+ * small-80.png. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
  * and the items: Lock position makes isMovable() false, then true again. Keep on top makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
  * closes the menu. The Host gets each choice: the next frame has it (wm.store). A drag on the grip (mouse down and up in
