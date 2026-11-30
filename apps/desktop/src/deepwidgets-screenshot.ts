@@ -56,6 +56,28 @@ export type ScreenshotAnswer =
   | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
 
 /**
+ * The size rule of an image (text_size_may_be_points_at_scale_2). `getSize()` of a `NativeImage` gives points: the
+ * pixels of a representation divided by its scale factor. A capture holds the device pixels of the page. Electron tags
+ * it with the scale factor of the display of the window, or with 1 when the bitmap is already in device pixels. Thus
+ * the device pixels are the points times the largest scale factor of the image, and the PNG of that scale factor holds
+ * them. The scale factor of the display alone does not work: for a bitmap tagged 1, it would double the pixels.
+ * @param image - a capture of a page.
+ */
+export function captureScale(image: Pick<NativeImage, 'getScaleFactors'>): number {
+  return Math.max(1, ...image.getScaleFactors())
+}
+
+/**
+ * The size of a PNG in pixels, from its IHDR chunk. The answer gives this size, so the size always agrees with the image.
+ * @param png - the bytes of a PNG.
+ * @returns the size, or undefined for bytes that are not a PNG.
+ */
+export function pngSize(png: Buffer): { readonly width: number; readonly height: number } | undefined {
+  if (png.length < 24 || png.readUInt32BE(0) !== 0x89504e47 || png.toString('latin1', 12, 16) !== 'IHDR') return undefined
+  return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
+}
+
+/**
  * The refusal of a page that has no image now: its first load did not end, a later load runs, or its renderer ended.
  * A reload of the page or of a failed agent page sets `isLoading()`, so `entry.loaded` of the window does not change.
  */
@@ -84,8 +106,11 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
     const image = await Promise.race([target.page.capturePage(), late])
     if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
     if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
-    const { width, height } = image.getSize()
-    return { ok: true, png: image.toPNG().toString('base64'), width, height }
+    const scale = captureScale(image)
+    const png = image.toPNG({ scaleFactor: scale })
+    const size = pngSize(png)
+    if (size === undefined) return failed(`the capture of the page of ${slug} did not give a PNG`)
+    return { ok: true, png: png.toString('base64'), width: size.width, height: size.height }
   } catch (error) {
     return failed(`the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`)
   } finally {

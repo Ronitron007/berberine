@@ -91,7 +91,7 @@
  * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. A script in
  * the page of sample finds no bar element, and its call of /api/widget-windows/sample gets 404.
  * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
- * of the page in device pixels, with pixels of more than one color. With the bar shown, the top band of the image must
+ * of the page in device pixels, with pixels of more than one color. Its text item must give the size of the PNG. With the bar shown, the top band of the image must
  * be the same as with the bar hidden. Under a window that covers it, the window of sample must give the same image.
  * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
  * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
@@ -1259,6 +1259,9 @@ async function checkWmScreenshot(deadline) {
   if (clean.format !== 'png') return `wm screenshot: the data of the image is not a PNG: ${String(clean.format)}`
   if (view.width !== bounds.width || view.height !== bounds.height) return `wm screenshot: the page of sample is not the size of its window: ${JSON.stringify({ view, bounds })}`
   if (clean.width !== want.width || clean.height !== want.height) return `wm screenshot: the image is ${String(clean.width)} by ${String(clean.height)} pixels, and the page is ${String(want.width)} by ${String(want.height)} device pixels`
+  // text_size_may_be_points_at_scale_2: the text item gives the size of the PNG, not the size of the page in points.
+  const told = JSON.parse(String(plain.text ?? 'null'))
+  if (told?.slug !== 'sample' || told.width !== clean.width || told.height !== clean.height) return `wm screenshot: the text item ${String(plain.text)} does not give the size of the PNG, ${String(clean.width)} by ${String(clean.height)}`
   if (oneColor(clean)) return 'wm screenshot: the pixels of the image of sample are all one color'
   // The bar shows over the top of the page. The image of the page webContents must not hold it.
   const shown = await wmMain(deadline, "const hovered = await hoverWindow(); const image = await contents.capturePage(); return { ok: hovered.ok, bar: image.isEmpty() ? null : image.toPNG().toString('base64') }")

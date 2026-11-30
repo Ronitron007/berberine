@@ -1,11 +1,30 @@
 /** The screenshot of a widget page for `widget_screenshot` (window_manager.tools), with a stub of the page webContents. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
-import { captureWidget, parseScreenshotRequest, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/deepwidgets-screenshot.ts'
+import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/deepwidgets-screenshot.ts'
 
-/** A stub of a captured image of `width` by `height` pixels, with `png` as its PNG bytes. */
-function image(width: number, height: number, png = 'png-bytes'): NativeImage {
-  return { isEmpty: () => width === 0, getSize: () => ({ width, height }), toPNG: () => Buffer.from(png) } as unknown as NativeImage
+/** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
+function pngHead(width: number, height: number): Buffer {
+  const png = Buffer.alloc(33)
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0)
+  png.writeUInt32BE(13, 8)
+  png.write('IHDR', 12, 'latin1')
+  png.writeUInt32BE(width, 16)
+  png.writeUInt32BE(height, 20)
+  return png
+}
+
+/**
+ * A stub of a capture of `width` by `height` points, with one representation at `scale`, as a `NativeImage` gives it.
+ * `toPNG` of a scale factor gives the pixels of that factor.
+ */
+function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
+  return {
+    isEmpty: () => width === 0,
+    getSize: () => ({ width, height }),
+    getScaleFactors: () => [scale],
+    toPNG: vi.fn((options?: { scaleFactor?: number }) => png ?? pngHead(Math.round(width * (options?.scaleFactor ?? 1)), Math.round(height * (options?.scaleFactor ?? 1)))),
+  } as unknown as NativeImage
 }
 
 /** The state of a stub page: a load of the page, and a renderer that ended. A test changes it during a capture. */
@@ -37,8 +56,28 @@ describe('the request of the Host (window_manager.tools)', () => {
 describe('the capture of a widget page (window_manager.tools)', () => {
   it('gives the PNG of the page in base64 with its size in pixels', async () => {
     const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)))
-    expect(await captureWidget('sample', window)).toEqual({ ok: true, png: Buffer.from('png-bytes').toString('base64'), width: 640, height: 600 })
+    expect(await captureWidget('sample', window)).toEqual({ ok: true, png: pngHead(640, 600).toString('base64'), width: 640, height: 600 })
     expect(capturePage).toHaveBeenCalledOnce()
+  })
+
+  it('gives the device pixels of a capture tagged with the display scale 2, not its points (text_size_may_be_points_at_scale_2)', async () => {
+    const capture = image(320, 300, 2)
+    expect(captureScale(capture)).toBe(2)
+    expect(await captureWidget('sample', target(() => Promise.resolve(capture)).target)).toMatchObject({ ok: true, width: 640, height: 600 })
+    expect(capture.toPNG).toHaveBeenCalledWith({ scaleFactor: 2 })
+  })
+
+  it('gives the same pixels for a capture of a display of scale 2 that Electron tags 1, with no double scale', async () => {
+    const capture = image(640, 600, 1)
+    expect(await captureWidget('sample', target(() => Promise.resolve(capture)).target)).toMatchObject({ ok: true, width: 640, height: 600 })
+    expect(capture.toPNG).toHaveBeenCalledWith({ scaleFactor: 1 })
+  })
+
+  it('reads the size from the IHDR chunk of the PNG, and refuses bytes that are not a PNG', async () => {
+    expect(pngSize(pngHead(17, 23))).toEqual({ width: 17, height: 23 })
+    expect(pngSize(Buffer.from('not a png at all, 24 bytes'))).toBeUndefined()
+    const answer = await captureWidget('sample', target(() => Promise.resolve(image(320, 300, 1, Buffer.from('png-bytes')))).target)
+    expect(answer).toMatchObject({ ok: false, code: 'capture-failed' })
   })
 
   it('gives no-window for a slug with no window and for a destroyed window, and captures nothing', async () => {
