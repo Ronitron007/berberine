@@ -1,0 +1,25 @@
+version: 1
+# Local mr override for deepWidgets connect.adapter (29 Nov 2026, Rohan t240u: use mr fully, ensemble across providers).
+# Providers: Anthropic (O/S via claude CLI), xAI Grok (G-* via cursor-agent: the only path mr has to a third provider),
+# OpenAI Codex gpt-6.2-sol runs beside mr with `codex exec` (installed mr has no codex runner).
+paths:
+  claude: /home/box/claude-limits/bin/claude
+  check: /home/box/claude-limits/check.sh
+  cursor_agent: cursor-agent
+  home: /home/box/mr
+  droid: /home/box/.local/bin/droid
+droid: {enabled: false}
+ladders:
+  code: {trivial: [S], easy: [S], medium: [S+, O], hard: [G-x, O], critical: [O, O+]}
+  test: {trivial: [S], easy: [S], medium: [S], hard: [S, O], critical: [O]}
+  bugfix: {trivial: [S], easy: [S], medium: [S, G-x], hard: [S+, G-x], critical: [O, O+]}
+  docs: {trivial: [S], easy: [S], medium: [S], hard: [O], critical: [O]}
+  review: {trivial: [S], easy: [S], medium: [S], hard: [S], critical: [S]}
+  plan: {trivial: [S], easy: [S], medium: [O], hard: [O], critical: [O]}
+# Cross-family review inside mr: a Claude author gets a Grok reviewer; a Grok author gets Sonnet.
+review: {map: {grok: S, kimi: S, composer: S, claude: G-x}, high_risk_grok: S, tiebreak: S}
+planner: {rungs: {trivial: S, easy: S, medium: S, hard: S, critical: O}}
+fallback_claude_denied: [G-x]
+judge: {mode: "off"}
+hygiene: {commands: {rohan-connect-adapter: ["corepack pnpm run build:artifacts"]}}
+timeouts: {rung_s: {cursor: 1800, claude: 4500, droid: 1800}, planner_s: 1200, reviewer_s: 1200, hygiene_s: 1800, acceptance_s: 900}
