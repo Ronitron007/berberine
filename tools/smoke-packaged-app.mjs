@@ -446,7 +446,8 @@ async function checkAdapterPath(home, appPath, label) {
   let err = ''
   child.stdout.on('data', (chunk) => { out += chunk.toString() })
   child.stderr.on('data', (chunk) => { err += chunk.toString() })
-  const exited = new Promise((done) => { child.once('exit', (code) => { done(code) }) })
+  // A spawn error (such as ENOENT) ends the wait as a failed check, so the finally block still runs.
+  const exited = new Promise((done) => { child.once('exit', (code) => { done(code) }); child.once('error', (error) => { done(`spawn error: ${error.message}`) }) })
   child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
   const lineDeadline = Date.now() + 30_000
   while (Date.now() < lineDeadline && !out.includes('\n')) await delay(100)

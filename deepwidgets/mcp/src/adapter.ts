@@ -276,17 +276,13 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const challenge = randomBytes(16).toString('base64url')
       const timeout = AbortSignal.timeout(Math.max(1, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now())))
       const answer = await rawRequest(info.port, '/mcp/token', 'POST', { 'content-type': 'application/json' }, JSON.stringify({ agent: app, challenge }), AbortSignal.any([timeout, stopAll.signal]))
-      // The token step sends no MCP message, so a drop after connect is safe to try again within the budget.
-      if ('error' in answer && answer.connected) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} dropped after the send` }
+      // No retry after connect: the host may have saved a token, and a retry loop would fill its table of 64.
+      if ('error' in answer && answer.connected) return new AdapterFailure('bad-answer', `the token request to port ${String(info.port)} dropped after the send`)
       if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error.message}` }
       const { res } = answer
       if (res.statusCode === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
         res.resume()
         return { kind: 'retry', waitMs: retryAfterMs(res.headers), detail: 'deepWidgets is starting (503)' }
-      }
-      if (res.statusCode === 502) {
-        res.resume()
-        return { kind: 'retry', waitMs: 0, detail: 'the token step answered 502' }
       }
       let body: Buffer
       try {
