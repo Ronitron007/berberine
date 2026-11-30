@@ -427,6 +427,41 @@ async function quitPackagedApp(child) {
   return { exited, survivors }
 }
 
+/**
+ * connect.path and connect.adapter in the packaged app: Electron main writes `$DSH_HOME/bin/deepwidgets-mcp`, mode
+ * 0755, with the current app binary in it. The script starts the adapter under ELECTRON_RUN_AS_NODE, and the
+ * adapter answers `tools/list` through the token handshake and the proof check. The child gets a bare PATH, as a
+ * chat app that the Finder starts.
+ */
+async function checkAdapterPath(home, appPath, label) {
+  const script = join(home, 'bin', 'deepwidgets-mcp')
+  const writtenBy = join(realpathSync(appPath), 'Contents', 'MacOS', 'deepWidgets')
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline && !(existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy))) await delay(250)
+  check(`${label}: fixed path names this app binary`, existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy), script)
+  const mode = statSync(script).mode & 0o777
+  check(`${label}: fixed path has mode 0755`, mode === 0o755, `mode=0o${mode.toString(8)}`)
+  const child = spawn(script, ['--app', 'packaged-smoke'], { stdio: ['pipe', 'pipe', 'pipe'], env: { HOME: process.env.HOME ?? '', PATH: '/usr/bin:/bin' } })
+  let out = ''
+  let err = ''
+  child.stdout.on('data', (chunk) => { out += chunk.toString() })
+  child.stderr.on('data', (chunk) => { err += chunk.toString() })
+  // A spawn error (such as ENOENT) ends the wait as a failed check, so the finally block still runs.
+  const exited = new Promise((done) => { child.once('exit', (code) => { done(code) }); child.once('error', (error) => { done(`spawn error: ${error.message}`) }) })
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+  const lineDeadline = Date.now() + 30_000
+  while (Date.now() < lineDeadline && !out.includes('\n')) await delay(100)
+  child.stdin.end()
+  const code = await Promise.race([exited, delay(10_000).then(() => 'timeout')])
+  if (code === 'timeout') child.kill('SIGKILL')
+  const lines = out.split('\n').filter(Boolean)
+  let answer
+  try { answer = JSON.parse(lines[0] ?? '') } catch { answer = undefined }
+  const names = (answer?.result?.tools ?? []).map((tool) => tool.name)
+  check(`${label}: the fixed path answers tools/list with widget_list`, lines.length === 1 && answer?.id === 1 && names.includes('widget_list'), `${out.slice(0, 300)} ${err.slice(-300)}`)
+  check(`${label}: the adapter exits 0 at stdin end`, code === 0, String(code))
+}
+
 async function callMainAction(mainPageWs, action, args = {}) {
   const res = await cdpEvaluate(
     mainPageWs,
@@ -535,6 +570,7 @@ try {
   check('mcp.json pid is Electron main pid', mcp.pid === activeApp.child.pid, `mcp.pid=${String(mcp.pid)} app.pid=${String(activeApp.child.pid)}`)
   const tools = await mcp.listTools()
   check('MCP exposes widget_install and library_template', tools.includes('widget_install') && tools.includes('library_template'), tools.join(','))
+  await checkAdapterPath(home, APP_PATH, 'packaged app')
 
   // Verify UIElement (no Dock icon) via lsappinfo
   const lsapp = await capture('/usr/bin/lsappinfo', ['info', '-only', 'ApplicationType', `-pid`, String(activeApp.child.pid)])
@@ -682,6 +718,8 @@ try {
   const movedDeadline = Date.now() + 90_000
   while (Date.now() < movedDeadline && !existsSync(portFile)) await delay(250)
   const movedMcp = await createMcpClient(portFile)
+  // The moved app writes the fixed path again with its new binary; the same entry of a chat app keeps working.
+  await checkAdapterPath(home, movedAppPath, 'relocated app')
   const movedMainTarget = await waitForTarget(
     activeApp.rendererPort,
     (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'),

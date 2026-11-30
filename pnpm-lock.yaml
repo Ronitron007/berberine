@@ -1311,6 +1311,9 @@ importers:
       '@deepwidgets/widget-kit':
         specifier: workspace:*
         version: link:../widget-kit
+      '@modelcontextprotocol/client':
+        specifier: 2.2.0
+        version: 2.2.0
       '@modelcontextprotocol/node':
         specifier: 2.0.0
         version: 2.0.0(@modelcontextprotocol/server@2.2.0)(hono@4.13.7)
@@ -1366,9 +1369,6 @@ importers:
       '@deepwidgets/widgets':
         specifier: workspace:*
         version: link:../widgets
-      '@modelcontextprotocol/client':
-        specifier: 2.2.0
-        version: 2.2.0
       '@types/validate-npm-package-name':
         specifier: 4.0.2
         version: 4.0.2
