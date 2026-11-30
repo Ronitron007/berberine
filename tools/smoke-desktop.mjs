@@ -1063,6 +1063,7 @@ function wmMain(deadline, body) {
     const { window, bar } = entry
     const contents = bar.view.webContents
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+    const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
     const read = () => {
       const data = this.data.get('sample')
       const host = this.host.get('sample')
@@ -1073,7 +1074,9 @@ function wmMain(deadline, body) {
         barLoaded: !contents.isLoading() && contents.getURL().startsWith('data:text/html'),
         ownRenderer: contents.getOSProcessId() !== window.webContents.getOSProcessId(),
         bounds: window.getBounds(), barBounds: bar.view.getBounds(),
-        menu: [...this.bars.bars.values()].find((item) => item.view === bar.view)?.menu === true,
+        menu: barEntry()?.menu === true,
+        // The native menu of a small window while it is open: its items.
+        popup: barEntry()?.popup?.items.map((item) => ({ label: item.label, type: item.type, checked: item.checked, enabled: item.enabled, visible: item.visible })) ?? null,
         movable: window.isMovable(), top: window.isAlwaysOnTop(), resizable: window.isResizable(),
         allSpaces: window.isVisibleOnAllWorkspaces(),
         home: this.placeOf({ ...data, position: undefined }, entry.row),
@@ -1226,6 +1229,7 @@ async function checkWmSteps(deadline) {
   if (!start.allSpaces) return `wm: a new window of the layer top is not on all Spaces: ${JSON.stringify(start)}`
   const failed = await checkWmPill(deadline)
     ?? await checkWmAgentRaces(deadline)
+    ?? await checkWmSmallWindow(deadline)
     ?? await checkWmButtons(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
@@ -1294,6 +1298,84 @@ async function checkWmPill(deadline) {
   if (items !== want) return `wm: the menu of the pill does not show Keep on top, Lock position, and Close: ${items}`
   if (menu.closed !== true || JSON.stringify(menu.after) !== JSON.stringify(pill)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
+  return undefined
+}
+
+/**
+ * window_manager.pill (small_window_menu_clips_close): a window too small for the menu in the window opens the same
+ * items as a native menu, which macOS draws outside the window. The check makes the window of sample 80 by 80, then 200
+ * by 120. At each size, a click of the more button opens the native menu with Keep on top (a mark), Lock position (no
+ * mark), and Close, each enabled, and the view stays the pill. A script can not drive the mouse in a native menu, so
+ * the check closes it with closePopup and runs each item with its click function, as a choice does: Keep on top makes
+ * isAlwaysOnTop() false, and Lock position makes isMovable() false, then each one goes back. Close hides the window, the
+ * record of the host has shown false, and the action show of main shows it again. At 80 by 80, the check saves
+ * small-80.png: the window with the pill. capturePage holds no native menu, and this Mac gives a script no screen
+ * capture. Then the window gets its size of 320 by 300 back.
+ */
+async function checkWmSmallWindow(deadline) {
+  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  for (const size of [{ width: 80, height: 80 }, { width: 200, height: 120 }]) {
+    const opened = await wmMain(deadline, `
+      window.setSize(${String(size.width)}, ${String(size.height)})
+      const sized = await until((wm) => wm.bounds.width === ${String(size.width)} && wm.bounds.height === ${String(size.height)}, 3000)
+      if (!sized.ok) return { failed: 'the window did not take the size ${String(size.width)} by ${String(size.height)}', value: sized.value.bounds }
+      if (!(await hoverWindow()).ok) return { failed: 'the pill does not show in the small window' }
+      await sleep(300)
+      const shot = ${size.width === 80 ? 'await capture()' : 'null'}
+      const failed = await press('more')
+      if (failed !== undefined) return { failed }
+      const popped = await until((wm) => wm.popup !== null, 3000)
+      return { ok: popped.ok, popup: popped.value.popup, menu: popped.value.menu, barBounds: popped.value.barBounds, bounds: popped.value.bounds, shot }`)
+    note(`wm small ${String(size.width)}x${String(size.height)} more: ${JSON.stringify({ ...opened, shot: opened?.shot === null ? null : 'taken' })}`)
+    if (opened?.failed !== undefined) return `wm: ${String(opened.failed)}: ${JSON.stringify(opened.value ?? null)}`
+    if (opened?.shot) await saveWmShot('small-80.png', opened.shot)
+    const pill = { x: size.width - 6 - 52, y: 6, width: 52, height: 24 }
+    const items = JSON.stringify((opened?.popup ?? []).map((item) => [item.label || item.type, item.checked, item.enabled, item.visible]))
+    const want = JSON.stringify([['Keep on top', true, true, true], ['Lock position', false, true, true], ['separator', false, true, true], ['Close', false, true, true]])
+    if (opened?.ok !== true || items !== want || opened.menu !== false || JSON.stringify(opened.barBounds) !== JSON.stringify(pill)) {
+      await wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } window.setSize(320, 300); return true').catch(() => undefined)
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with Keep on top, Lock position, and Close: ${JSON.stringify({ items, menu: opened?.menu, barBounds: opened?.barBounds, pill })}`
+    }
+    const chosen = await wmMain(deadline, `
+      const steps = []
+      const choose = async (label) => {
+        const menu = barEntry()?.popup
+        if (menu === undefined) {
+          const failed = await press('more')
+          if (failed !== undefined) return failed
+          if (!(await until((wm) => wm.popup !== null, 3000)).ok) return 'the more button did not open the native menu'
+        }
+        const open = barEntry().popup
+        const item = open.items.find((candidate) => candidate.label === label)
+        // macOS shows the menu in a later task: a close before it shows does nothing. Close it until it is gone.
+        for (const end = Date.now() + 5000; barEntry()?.popup !== undefined && Date.now() < end; await sleep(250)) open.closePopup(window)
+        if (barEntry()?.popup !== undefined) return 'the native menu did not close'
+        item.click()
+        return undefined
+      }
+      for (const [label, test] of [['Keep on top', (wm) => !wm.top && wm.host?.layer === 'normal'], ['Keep on top', (wm) => wm.top && wm.host?.layer === 'top'], ['Lock position', (wm) => !wm.movable && wm.host?.locked === true], ['Lock position', (wm) => wm.movable && wm.host?.locked === false]]) {
+        const failed = await choose(label)
+        if (failed !== undefined) return { failed, steps }
+        const done = await until((wm) => test(wm) && wm.pending === null, 5000)
+        steps.push({ label, ok: done.ok, top: done.value.top, movable: done.value.movable, host: done.value.host })
+      }
+      const failed = await choose('Close')
+      if (failed !== undefined) return { failed, steps }
+      const hidden = await until((wm) => !wm.visible && wm.pending === null, 5000)
+      steps.push({ label: 'Close', ok: hidden.ok, visible: hidden.value.visible })
+      hover({ x: -100000, y: -100000 })
+      return { steps }`)
+    note(`wm small ${String(size.width)}x${String(size.height)} items: ${JSON.stringify(chosen)}`)
+    const record = await hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
+    const back = await mainWindowAction('show', 'sample', deadline)
+    const shown = await waitWindowShown('sample', true, soon())
+    const restored = await wmMain(deadline, 'window.setSize(320, 300); return until((wm) => wm.bounds.width === 320 && wm.bounds.height === 300 && wm.visible, 5000)')
+    if (chosen?.failed !== undefined) return `wm: at ${String(size.width)} by ${String(size.height)}: ${String(chosen.failed)}: ${JSON.stringify(chosen.steps)}`
+    const wrong = chosen?.steps?.find((step) => !step.ok)
+    if (chosen?.steps?.length !== 5 || wrong !== undefined) return `wm: at ${String(size.width)} by ${String(size.height)}, the item ${String(wrong?.label)} of the native menu did not work: ${JSON.stringify(chosen)}`
+    if (record?.shown !== false) return `wm: at ${String(size.width)} by ${String(size.height)}, Close in the native menu did not write shown false: ${JSON.stringify(record)}`
+    if (back?.ok !== true || shown !== true || restored?.ok !== true) return `wm: the window of sample did not come back at 320 by 300 after the native menu: ${JSON.stringify({ back, shown, restored: restored?.value?.bounds })}`
+  }
   return undefined
 }
 

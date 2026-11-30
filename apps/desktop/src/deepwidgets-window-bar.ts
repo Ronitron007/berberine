@@ -7,11 +7,12 @@
  * more button. A drag on the grip moves the window from Electron main: the pill sends only the start and the end of the
  * drag, and Electron main follows the mouse while the drag lasts. The more button opens a menu under the pill, inside
  * the window: Keep on top, Lock position, and Close. The view grows to hold the menu, and shrinks to the pill when the
- * menu closes.
+ * menu closes. A window too small for that menu gets the same items as a native menu, which macOS draws outside the
+ * window (small_window_menu_clips_close).
  * @module deepwidgets-window-bar
  */
 import { fileURLToPath } from 'node:url'
-import { ipcMain, screen, WebContentsView, type BrowserWindow, type IpcMainEvent } from 'electron'
+import { ipcMain, Menu, screen, WebContentsView, type BrowserWindow, type IpcMainEvent } from 'electron'
 import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './deepwidgets-window-bar-protocol.ts'
 import type { ScreenPoint, ScreenRect } from './deepwidgets-window-place.ts'
 
@@ -99,6 +100,16 @@ export function barBounds(content: { readonly width: number; readonly height: nu
   return { x, y: WIDGET_PILL_INSET, width: right - x, height: Math.max(WIDGET_BAR_HEIGHT, Math.min(height, room)) }
 }
 
+/**
+ * True when the menu in the window fits in the content of the window, under the pill. Else the more button opens the
+ * native menu, so each item stays whole and usable.
+ * @param content - the size of the content of the window.
+ */
+export function menuFits(content: { readonly width: number; readonly height: number }): boolean {
+  return content.width >= WIDGET_PILL_INSET + WIDGET_MENU_WIDTH
+    && content.height >= WIDGET_PILL_INSET + WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT
+}
+
 /** What the bar asks of the owner of the window data. */
 export interface WidgetBarOwner {
   /** The operator chose Keep on top or Lock position in the more menu of `slug`. */
@@ -137,8 +148,10 @@ interface BarEntry {
   readonly window: BrowserWindow
   readonly view: WebContentsView
   state: WidgetBarState
-  /** True while the more menu is open. */
+  /** True while the more menu in the window is open. */
   menu: boolean
+  /** The native menu of a small window while it is open. The smoke check `DSH_SMOKE_WM` reads its items. */
+  popup: Menu | undefined
   drag: BarDrag | undefined
 }
 
@@ -181,13 +194,17 @@ export class WidgetWindowBars {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
     } })
     const contents = view.webContents
-    const entry: BarEntry = { slug, window, view, state, menu: false, drag: undefined }
+    const entry: BarEntry = { slug, window, view, state, menu: false, popup: undefined, drag: undefined }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
     view.setVisible(false)
     window.contentView.addChildView(view)
     this.fit(entry)
-    window.on('resize', () => { this.fit(entry) })
+    window.on('resize', () => {
+      // A window that becomes too small for the open menu closes it. The next click opens the native menu.
+      if (entry.menu && !window.isDestroyed() && !menuFits(window.getContentBounds())) this.setMenu(entry, false)
+      else this.fit(entry)
+    })
     window.once('closed', () => {
       this.endDrag(entry, false)
       this.bars.delete(contents.id)
@@ -258,7 +275,8 @@ export class WidgetWindowBars {
       return
     }
     if (command === 'more') {
-      this.setMenu(entry, !entry.menu)
+      if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
+      else this.popupMenu(entry)
       return
     }
     if (command === 'drag-end') {
@@ -270,6 +288,29 @@ export class WidgetWindowBars {
     if (command === 'layer' || command === 'lock') this.owner.toggle(entry.slug, command)
     else if (command === 'close') this.owner.close(entry.slug)
     else if (command === 'drag-start') this.startDrag(entry)
+  }
+
+  /**
+   * Open the items of the more menu as a native menu under the pill, for a window too small for the menu in the window.
+   * macOS draws a native menu outside the window, and it closes the menu on a choice, a click outside, and Escape. The
+   * check marks come from the state of the window when the menu opens.
+   */
+  private popupMenu(entry: BarEntry): void {
+    const { slug, window, state } = entry
+    const menu = Menu.buildFromTemplate([
+      { label: 'Keep on top', type: 'checkbox', checked: state.layer === 'top', click: () => { this.owner.toggle(slug, 'layer') } },
+      { label: 'Lock position', type: 'checkbox', checked: state.locked, click: () => { this.owner.toggle(slug, 'lock') } },
+      { type: 'separator' },
+      { label: 'Close', click: () => { this.owner.close(slug) } },
+    ])
+    const pill = barBounds(window.getContentBounds(), false)
+    entry.popup = menu
+    menu.popup({
+      window,
+      x: pill.x,
+      y: pill.y + pill.height + WIDGET_MENU_GAP,
+      callback: () => { if (entry.popup === menu) entry.popup = undefined },
+    })
   }
 
   /** Put the view at the pill, or at the pill and the menu, in the content of its window. */

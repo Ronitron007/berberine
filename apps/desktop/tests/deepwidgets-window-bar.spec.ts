@@ -8,7 +8,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const fake = vi.hoisted(() => {
   const listeners = new Map<string, (event: unknown, value: unknown) => void>()
   let nextId = 1
-  return { listeners, nextId: () => nextId++, views: [] as unknown[] }
+  /** Each native menu that the bars build: its template and the options of its popup. */
+  type Item = { label?: string; type?: string; checked?: boolean; click?: () => void }
+  const menus: { template: Item[]; popup: { mock: { calls: unknown[][] } } }[] = []
+  return { listeners, nextId: () => nextId++, views: [] as unknown[], menus }
 })
 
 vi.mock('electron', async () => {
@@ -33,6 +36,13 @@ vi.mock('electron', async () => {
     setBackgroundColor = vi.fn()
   }
   return {
+    Menu: {
+      buildFromTemplate: (template: never) => {
+        const menu = { template, popup: vi.fn() }
+        fake.menus.push(menu)
+        return menu
+      },
+    },
     WebContentsView: FakeView,
     ipcMain: { on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.listeners.set(channel, listener) } },
     screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
@@ -40,7 +50,7 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, barBounds, WIDGET_BAR_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET,
+  WidgetWindowBars, barBounds, menuFits, WIDGET_BAR_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET,
   WIDGET_PILL_WIDTH,
   HOVER_POLL_MS, DRAG_POLL_MS,
 } = await import('../src/deepwidgets-window-bar.ts')
@@ -66,12 +76,12 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 }) {
   })
 }
 
-function make() {
+function make(size = { width: 320, height: 300 }) {
   const owner = { toggle: vi.fn(), close: vi.fn(), movable: vi.fn(() => true), drag: vi.fn() }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
   bars.cursorPoint = () => cursor
-  const window = fakeWindow()
+  const window = fakeWindow({ x: 100, y: 100, ...size })
   const bar = bars.attach('sample', window as never, { layer: 'top', locked: false })
   const view = bar.view as unknown as View
   const sender = view.webContents as unknown as { id: number; mainFrame: unknown }
@@ -202,6 +212,38 @@ describe('the more menu', () => {
     expect(f.view.visible).toBe(false)
     expect(f.owner.toggle).not.toHaveBeenCalled()
     expect(f.owner.close).not.toHaveBeenCalled()
+  })
+
+  it('opens the same items as a native menu when the menu does not fit the window', () => {
+    for (const size of [{ width: 80, height: 80 }, { width: 200, height: 120 }, { width: 160, height: 300 }]) {
+      expect(menuFits(size)).toBe(false)
+      const f = make(size)
+      const built = fake.menus.length
+      f.bar.setState({ layer: 'normal', locked: true })
+      f.send('more')
+      expect(fake.menus.length).toBe(built + 1)
+      const menu = fake.menus.at(-1)!
+      expect(menu.template.map(item => [item.label ?? item.type, item.checked])).toEqual([
+        ['Keep on top', false], ['Lock position', true], ['separator', undefined], ['Close', undefined],
+      ])
+      // The view stays the pill, and the native menu opens under it.
+      const pill = barBounds(size, false)
+      expect(f.view.bounds).toEqual(pill)
+      expect(menu.popup.mock.calls[0]?.[0]).toMatchObject({ window: f.window, x: pill.x, y: pill.y + pill.height + WIDGET_MENU_GAP })
+      for (const item of menu.template) item.click?.()
+      expect(f.owner.toggle.mock.calls).toEqual([['sample', 'layer'], ['sample', 'lock']])
+      expect(f.owner.close.mock.calls).toEqual([['sample']])
+    }
+    expect(menuFits({ width: 174, height: 131 })).toBe(true)
+  })
+
+  it('closes the menu in the window when the window becomes too small for it', () => {
+    const f = make()
+    f.send('more')
+    expect(f.view.bounds).toEqual(MENU)
+    f.window.bounds = { ...f.window.bounds, width: 80, height: 80 }
+    f.window.emit('resize')
+    expect(f.view.bounds).toEqual(barBounds({ width: 80, height: 80 }, false))
   })
 
   it('stays inside a small window', () => {
