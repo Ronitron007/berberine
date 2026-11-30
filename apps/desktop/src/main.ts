@@ -84,6 +84,10 @@ import { slugOfHost, withWidgetCsp } from './deepwidgets-origin.ts'
 import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
 // deepwidgets-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
 import { DesktopLoginItem } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
+import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
+// deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
 /** deepWidgets trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
@@ -412,6 +416,18 @@ async function main(): Promise<void> {
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   const paths = resolveDesktopPaths()
+  // deepwidgets-trim: connect.path; added lines. Once per primary start, after app ready, with the home of the MCP
+  // port owner. Never fatal.
+  if (process.platform !== 'win32') {
+    void (async () => {
+      try {
+        const written = await writeMcpAdapterScript(resolveDshHome(undefined, process.env), process.execPath, mcpAdapterPath(resources.dsh))
+        if ('error' in written) console.warn(`deepwidgets: the MCP adapter path was not written: ${written.error.message}`)
+      } catch (error) {
+        console.warn(`deepwidgets: the MCP adapter path was not written: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })()
+  }
   const development = !app.isPackaged
   const primaryRuntime = development
     ? developmentPrimaryRuntime()

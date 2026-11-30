@@ -17,6 +17,7 @@
     "lib/index.js",
     "lib/testrun-child.js",
     "lib/page-build-child.js",
+    "lib/adapter.js",
     "lib/types/**/*.d.ts",
     "widget"
   ],
@@ -28,6 +29,7 @@
     "@deepseek-ai/dsh-home-paths": "workspace:*",
     "@deepwidgets/shell": "workspace:*",
     "@deepwidgets/widget-kit": "workspace:*",
+    "@modelcontextprotocol/client": "2.2.0",
     "@modelcontextprotocol/node": "2.0.0",
     "@modelcontextprotocol/server": "2.2.0",
     "@tailwindcss/vite": "4.3.3",
@@ -48,7 +50,6 @@
     "@deepseek-ai/dsh-plugin-manager": "workspace:*",
     "@deepwidgets/kit": "workspace:*",
     "@deepwidgets/widgets": "workspace:*",
-    "@modelcontextprotocol/client": "2.2.0",
     "@types/validate-npm-package-name": "4.0.2"
   },
   "dsh": {
