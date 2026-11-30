@@ -6,7 +6,9 @@ This file is the head node for every agent in this repository. Read it before an
 
 deepWidgets is an unofficial fork of DeepSeek Harness (DSH). The fork started as one squashed copy of DSH commit `22ddee3`. On 2026-11-02, [Ronitron007/deepWidgets#73](https://github.com/Ronitron007/deepWidgets/pull/73) merged DSH `master` `ce7073d5` into the fork through the vendor branch `rohan/dsh-upstream`. That upstream commit has Cordis `4.0.0-rc.11`. `docs/plans/upstream-sync.md` tells how a sync works. `UPSTREAM.md` gives the upstream commits and the license.
 
-The goal is a floating desktop widget whose plugins run on Cordis. DSH already has a Cordis host process, a Cordis client in the renderer, and an Electron desktop app. Thus deepWidgets starts from DSH and turns off the parts that it does not use.
+deepWidgets turns the PC desktop into a local-first, post-app UI runtime where any MCP-capable agent can spawn, inspect, operate, await, compose, and dispose live `.tsx` surfaces and bounded sub-agents under the PC owner's control — standardized on React 19, Vercel UI SDK (`@ui-sdk/core` + `@ui-sdk/react`) wrapped in `@deepwidgets/shell/ui/*` and `@deepwidgets/widget-kit`, with OpenUI removed, agent widgets isolated in per-slug `node:worker_threads` isolates connected to Master Cordis Control-Plane plugins through `PluginBridge`, and optional remote connectors deferred until the local loop is proven. Read the [product direction](docs/specs/product-direction.md), the [unified UI architecture verdict](docs/explore/reviews/future-of-ui-verdict.md), and the [control-plane plugins and worker widgets brief](docs/explore/reviews/control-plane-plugins-and-worker-widgets.md) before planning, implementing, or reviewing work. Use the unit brief for assigned scope and raise conflicts with the operator.
+
+The desktop widgets run on Cordis. DSH supplies the Cordis host, client, and Electron desktop app. deepWidgets starts from DSH and turns off the parts it does not use.
 
 ## Why most code does not run `head.why`
 
@@ -142,10 +144,10 @@ The file `tools/in-host.mjs` is not a check. It gives the pin wrappers for inspe
 
 | Path | Content |
 |---|---|
-| `docs/specs/` | `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`) |
+| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md` |
 | `docs/explore/widget-system/` | The widget decisions (`where-we-stand.md`, `standing.decided`), the checked facts, the open points, and the spikes `widget-kit-spike.md` (`kit_spike`), `plugins-spike.md` (`plugins_spike`), and `packaged-app-decisions.md` |
 | `docs/plans/` | The plans of the specs. Each plan unit is one PR. |
-| `docs/canvas/` | JSON Canvas boards that show how a system works, such as `floating-widget-processes.canvas`. |
+| `docs/canvas/` | JSON Canvas boards that show how a system works, such as `floating-widget-processes.canvas` and `control-plane-worker-bus.canvas`. |
 | `docs/tasks/` | The task file of a unit, written before the unit starts. `docs/tasks/README.md` is the task protocol. |
 | `deepwidgets/` | The `@deepwidgets/*` packages. Each package with code is in TypeScript. `build:artifacts` compiles each one, except `shell` and `widget-kit`, into `lib/`. The app and the tools load `lib/` (spec `ts_move`). `build:web` builds `shell` with Vite into `deepwidgets/shell/dist/widget`. `widget-kit` exports its source, and Vite bundles it into the shell page. `trim` has no package code, only a test bundle. A widget bundle, such as `probe`, has a host half and a client half. |
 | `tools/` | deepWidgets scripts, such as the smoke check. `tools/fixtures/` holds their fixtures. |
