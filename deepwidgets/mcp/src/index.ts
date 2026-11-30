@@ -102,7 +102,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 }
 
 /** The error codes of `widget_screenshot` (`window_manager.errors`) that the runtime does not have, with the code of a host with no Electron main. */
-type ScreenshotErrorCode = 'window-hidden' | 'screenshot-unavailable'
+type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
 type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
@@ -134,7 +134,9 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
   'window-hidden': 'The user hid the window of this widget, so it has no image. Ask the user to show the widget: the Show button of its row in the deepWidgets panel. Then call widget_screenshot again.',
   'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
-  'no-window':'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
+  'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
+  'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
+  'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
   'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
   'window-locked': 'The user locked the window, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
@@ -514,7 +516,7 @@ const SCREENSHOT_LIMIT_MS = 10_000
 /** The answer of Electron main: the PNG in base64 with its size in pixels, or a refusal. Same shape as `ScreenshotAnswer` of Electron main. */
 const screenshotAnswerSchema = z.union([
   z.object({ ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive() }),
-  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'not-loaded', 'capture-failed']), message: z.string() }),
+  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'window-loading', 'capture-failed']), message: z.string() }),
 ])
 type ScreenshotAnswer = z.infer<typeof screenshotAnswerSchema>
 
@@ -1175,10 +1177,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (answer.ok) {
       return { content: [{ type: 'image', data: answer.png, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify({ slug, width: answer.width, height: answer.height }) }] }
     }
-    if (answer.code === 'window-hidden') return toolError('window-hidden', answer.message)
-    if (answer.code === 'no-window') return toolError('no-window', answer.message)
-    if (answer.code === 'not-loaded') return toolError('no-window', answer.message, { nextStep: 'The window is still loading its page. Call widget_screenshot again in a few seconds.' })
-    return toolError('internal-error', `Electron main could not capture the page of ${slug}: ${answer.message}`)
+    // Each refusal of Electron main has its own code: a page that loads and a failed capture are not a failed host.
+    return toolError(answer.code, answer.message)
   }
 
   /**

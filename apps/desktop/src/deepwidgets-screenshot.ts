@@ -37,20 +37,33 @@ export function parseScreenshotRequest(message: unknown): ScreenshotRequest | un
 /** The widget window of a slug, as `DesktopWidgetWindows.captureTarget` gives it. */
 export interface CaptureTarget {
   /** The page webContents of the window. A test passes a stub. */
-  readonly page: { capturePage(): Promise<NativeImage>; isDestroyed(): boolean }
+  readonly page: { capturePage(): Promise<NativeImage>; isDestroyed(): boolean; isLoading(): boolean; isCrashed(): boolean }
   /** The shown state that the Host gave (`main_widget.window_state`). */
   readonly shown: boolean
-  /** True after a load of the page ended. */
+  /** True after the first load of the page ended. A later load and an ended renderer show in `page`. */
   readonly loaded: boolean
 }
 
-/** Why Electron main gives no image. */
-export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'not-loaded' | 'capture-failed'
+/**
+ * Why Electron main gives no image. `window-loading` is a state that ends soon: the page loads, or its renderer ended
+ * and the page has no image until it loads again.
+ */
+export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'window-loading' | 'capture-failed'
 
 /** The answer to the Host: the PNG in base64 with its size in pixels, or a refusal. */
 export type ScreenshotAnswer =
   | { readonly ok: true; readonly png: string; readonly width: number; readonly height: number }
   | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
+
+/**
+ * The refusal of a page that has no image now: its first load did not end, a later load runs, or its renderer ended.
+ * A reload of the page or of a failed agent page sets `isLoading()`, so `entry.loaded` of the window does not change.
+ */
+function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefined {
+  if (target.page.isCrashed()) return { ok: false, code: 'window-loading', message: `the renderer of the page of ${slug} ended, so the page has no image until it loads again` }
+  if (!target.loaded || target.page.isLoading()) return { ok: false, code: 'window-loading', message: `the window of ${slug} is loading its page` }
+  return undefined
+}
 
 /**
  * Capture the page of the widget window of `slug`. It never rejects.
@@ -60,18 +73,21 @@ export type ScreenshotAnswer =
 export async function captureWidget(slug: string, target: CaptureTarget | undefined): Promise<ScreenshotAnswer> {
   if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
   if (!target.shown) return { ok: false, code: 'window-hidden', message: `the user hid the window of ${slug}` }
-  if (!target.loaded) return { ok: false, code: 'not-loaded', message: `the window of ${slug} did not load its page yet` }
+  const before = loading(slug, target)
+  if (before !== undefined) return before
+  // A capture that fails because a load or a crash started during it is a page that loads, not a failure.
+  const failed = (message: string): ScreenshotAnswer => (target.page.isDestroyed() ? undefined : loading(slug, target)) ?? { ok: false, code: 'capture-failed', message }
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
   try {
     // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
     const image = await Promise.race([target.page.capturePage(), late])
-    if (image === 'late') return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms` }
-    if (image.isEmpty()) return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} is empty` }
+    if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
+    if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
     const { width, height } = image.getSize()
     return { ok: true, png: image.toPNG().toString('base64'), width, height }
   } catch (error) {
-    return { ok: false, code: 'capture-failed', message: `the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}` }
+    return failed(`the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`)
   } finally {
     clearTimeout(timer)
   }

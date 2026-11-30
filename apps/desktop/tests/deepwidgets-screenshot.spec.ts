@@ -8,11 +8,14 @@ function image(width: number, height: number, png = 'png-bytes'): NativeImage {
   return { isEmpty: () => width === 0, getSize: () => ({ width, height }), toPNG: () => Buffer.from(png) } as unknown as NativeImage
 }
 
+/** The state of a stub page: a load of the page, and a renderer that ended. A test changes it during a capture. */
+interface PageState { destroyed?: boolean, loading?: boolean, crashed?: boolean }
+
 /** A window target whose page gives `capture`. */
-function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & { destroyed?: boolean } = {}) {
+function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
-  const page = { capturePage, isDestroyed: () => state.destroyed === true }
-  return { target: { page, shown: state.shown ?? true, loaded: state.loaded ?? true }, capturePage }
+  const page = { capturePage, isDestroyed: () => state.destroyed === true, isLoading: () => state.loading === true, isCrashed: () => state.crashed === true }
+  return { target: { page, shown: state.shown ?? true, loaded: state.loaded ?? true }, capturePage, state }
 }
 
 afterEach(() => { vi.useRealTimers() })
@@ -51,10 +54,28 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(capturePage).not.toHaveBeenCalled()
   })
 
-  it('gives not-loaded for a window whose page did not load yet', async () => {
-    const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), { loaded: false })
-    expect(await captureWidget('sample', window)).toMatchObject({ ok: false, code: 'not-loaded' })
-    expect(capturePage).not.toHaveBeenCalled()
+  it('gives window-loading for a first load, a later load, and a renderer that ended, and captures nothing (reload_capture_says_host_failed)', async () => {
+    for (const state of [{ loaded: false }, { loading: true }, { crashed: true }]) {
+      const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), state)
+      expect(await captureWidget('sample', window), JSON.stringify(state)).toMatchObject({ ok: false, code: 'window-loading' })
+      expect(capturePage).not.toHaveBeenCalled()
+    }
+  })
+
+  it('gives window-loading for a capture that fails because a load starts during it, and capture-failed when the page stays loaded', async () => {
+    const reload = target(() => Promise.reject(new Error('UnknownVizError')))
+    reload.capturePage.mockImplementation(() => {
+      reload.state.loading = true
+      return Promise.reject(new Error('UnknownVizError'))
+    })
+    expect(await captureWidget('sample', reload.target)).toMatchObject({ ok: false, code: 'window-loading' })
+    const crash = target(() => Promise.resolve(image(640, 600)))
+    crash.capturePage.mockImplementation(() => {
+      crash.state.crashed = true
+      return Promise.resolve(image(0, 0))
+    })
+    expect(await captureWidget('sample', crash.target)).toMatchObject({ ok: false, code: 'window-loading' })
+    expect(await captureWidget('sample', target(() => Promise.reject(new Error('UnknownVizError'))).target)).toMatchObject({ ok: false, code: 'capture-failed' })
   })
 
   it('gives capture-failed for an empty image and for a capture that throws', async () => {

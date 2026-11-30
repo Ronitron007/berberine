@@ -94,6 +94,8 @@
  * of the page in device pixels, with pixels of more than one color. With the bar shown, the top band of the image must
  * be the same as with the bar hidden. Under a window that covers it, the window of sample must give the same image.
  * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
+ * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
+ * after a reload of the page it must give an image again.
  * With DSH_SMOKE_HOST_RESTART=1, the check kills the host once. The sample widget page must be live again
  * (count readable, an add shows, its stream did not close), and the main window must load again for the new host.
  * Then it kills the host again and quits the app while the restart waits; the app must exit with no kill.
@@ -1291,6 +1293,33 @@ async function checkWmScreenshot(deadline) {
   const main = await shoot('main')
   note(`wm screenshot main: ${JSON.stringify(main.error)}`)
   if (!main.isError || main.image !== undefined || main.error?.code !== 'unknown-widget') return `wm screenshot: widget_screenshot of main did not give unknown-widget: ${JSON.stringify(main.error ?? main.text)}`
+  return checkWmScreenshotCrash(deadline, shoot)
+}
+
+/**
+ * reload_capture_says_host_failed: the renderer of the page of sample ends. widget_screenshot gives window-loading with
+ * a next step to call again, not internal-error. After a reload of the page, it gives an image again. This step comes
+ * last, because the page gets a new renderer.
+ */
+async function checkWmScreenshotCrash(deadline, shoot) {
+  const crashed = await wmMain(deadline, 'window.webContents.forcefullyCrashRenderer(); return until(() => window.webContents.isCrashed(), 5000)')
+  const gone = await shoot('sample')
+  const reloaded = await wmMain(deadline, `
+    window.webContents.reload()
+    for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) if (!window.webContents.isLoading() && !window.webContents.isCrashed()) return true
+    return false
+  `)
+  let back
+  for (const until = Math.min(deadline, Date.now() + 15_000); Date.now() < until; await delay(500)) {
+    back = await shoot('sample')
+    if (!back.isError && back.image !== undefined) break
+  }
+  note(`wm screenshot crash: ${JSON.stringify({ crashed: crashed?.ok, error: gone.error, image: gone.image !== undefined, reloaded, back: back?.error ?? back?.text })}`)
+  if (crashed?.ok !== true) return 'wm screenshot: the renderer of the page of sample did not end'
+  if (!gone.isError || gone.image !== undefined || gone.error?.code !== 'window-loading' || !/again/i.test(String(gone.error?.nextStep))) {
+    return `wm screenshot: with the renderer of the page ended, widget_screenshot did not give window-loading with a next step to call again: ${JSON.stringify(gone.error ?? gone.text)}`
+  }
+  if (reloaded !== true || back?.isError !== false || back.image === undefined) return `wm screenshot: after a reload of the page, widget_screenshot gave no image: ${JSON.stringify({ reloaded, back: back?.error ?? back?.text })}`
   return undefined
 }
 
