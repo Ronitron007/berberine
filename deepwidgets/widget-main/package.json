@@ -21,6 +21,9 @@
     "@deepseek-ai/cordis": "workspace:~"
   },
   "dependencies": {
+    "@deepseek-ai/dsh-home-paths": "workspace:*",
+    "jsonc-parser": "3.3.1",
+    "smol-toml": "1.9.0",
     "zod": "4.4.3"
   },
   "devDependencies": {
@@ -31,7 +34,9 @@
     "@deepwidgets/widgets": "workspace:*"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   },
   "scripts": {
     "bundle": "tsdown",
