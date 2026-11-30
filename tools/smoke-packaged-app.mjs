@@ -1,0 +1,767 @@
+#!/usr/bin/env node
+/**
+ * End-to-end verification of the packaged macOS `deepWidgets.app` bundle (spec `packaged_app`).
+ *
+ * Verifies against a real built `deepWidgets.app`:
+ * 1. Bundle structure, `Info.plist` (`com.rohanmalik.deepwidgets`, `deepWidgets`, `LSUIElement`, `deepwidgets://`),
+ *    `codesign --verify --deep --strict`, menu-bar template icons, `.d.ts` retention in `app.asar.unpacked`, and
+ *    absence of unpacked `typescript`.
+ * 2. Default data home `~/.deepwidgets` when `DSH_HOME` is unset.
+ * 3. Live packaged boot under an isolated `DSH_HOME`: `LSUIElement` accessory app (no Dock icon), menu-bar icon and
+ *    panel (`dsh-app://w-main.widget/widget/main.html?slug=main`), floating `sample` widget window, and
+ *    `loginItem.settable === true` (`app.isPackaged === true`, read-only check).
+ * 4. Widget kit (`kit`) reaches `ready` with 8 locked core packages whose `core/<name>` symlinks resolve inside
+ *    `deepWidgets.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/...`, plus online `kitAdd('date-fns@^4')`
+ *    and `kitRemove('date-fns')`.
+ * 5. MCP token handshake over `$DSH_HOME/deepwidgets/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
+ *    gates) and of a custom-page widget importing `date-fns` + `@deepwidgets/shell` + `zod` (all 7/7 gates: `compile`,
+ *    `lint`, `test`, `page-files`, `page-types`, `page-build`, `page-render`, with 0 fence warnings and no skipped
+ *    render warning), live custom-page DOM verification, and `widget_remove`.
+ * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
+ *    `KitService` re-anchors all 8 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
+ *
+ * Uses `/tmp/deepwidgets-smoke.lock` unless `DEEPWIDGETS_SMOKE_LOCK_HELD=1`.
+ */
+
+import { execFile, execFileSync, spawn } from 'node:child_process'
+import { createHmac, randomBytes } from 'node:crypto'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { request as httpRequest } from 'node:http'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const DEFAULT_APP = join(
+  ROOT,
+  'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/deepWidgets.app',
+)
+const APP_PATH = resolve(process.env.DEEPWIDGETS_SMOKE_APP ?? DEFAULT_APP)
+const LOCK_DIR = '/tmp/deepwidgets-smoke.lock'
+const SCREENSHOT_DIR = process.env.DEEPWIDGETS_PACKAGED_SCREENSHOT_DIR ?? join(tmpdir(), 'deepwidgets-packaged-smoke')
+
+const results = []
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok), detail })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
+  if (!ok) throw new Error(`check failed: ${name}${detail === '' ? '' : `: ${detail}`}`)
+}
+
+function capture(command, args, env = process.env) {
+  return new Promise((resolvePromise) => {
+    execFile(command, args, { encoding: 'utf8', maxBuffer: 1 << 22, env }, (error, stdout, stderr) => {
+      const status = error === null ? 0 : typeof error.code === 'number' ? error.code : 1
+      resolvePromise({ status, stdout: stdout ?? '', stderr: stderr ?? '' })
+    })
+  })
+}
+
+function freePort() {
+  return new Promise((resolvePromise, reject) => {
+    const server = createServer()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address !== null ? address.port : 0
+      server.close(() => resolvePromise(port))
+    })
+  })
+}
+
+async function acquireLock() {
+  if (process.env.DEEPWIDGETS_SMOKE_LOCK_HELD === '1') return () => {}
+  while (true) {
+    try {
+      mkdirSync(LOCK_DIR)
+      return () => {
+        try { rmdirSync(LOCK_DIR) } catch { /* already released */ }
+      }
+    } catch {
+      await delay(5_000)
+    }
+  }
+}
+
+function httpPostJson(port, path, body, headers = {}) {
+  const payload = typeof body === 'string' ? body : JSON.stringify(body)
+  return new Promise((resolvePromise, reject) => {
+    const req = httpRequest(
+      {
+        host: '127.0.0.1',
+        port,
+        path,
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': Buffer.byteLength(payload),
+          ...headers,
+        },
+        timeout: 120_000,
+      },
+      (res) => {
+        let text = ''
+        res.setEncoding('utf8')
+        res.on('data', (chunk) => { text += chunk })
+        res.on('end', () => resolvePromise({ status: res.statusCode ?? 0, headers: res.headers, text }))
+      },
+    )
+    req.once('timeout', () => req.destroy(new Error(`POST ${path} timed out`)))
+    req.once('error', reject)
+    req.end(payload)
+  })
+}
+
+async function createMcpClient(portFile) {
+  const raw = JSON.parse(readFileSync(portFile, 'utf8'))
+  const mode = statSync(portFile).mode & 0o777
+  check('mcp.json mode 0600', mode === 0o600, `mode=0o${mode.toString(8)}`)
+  const challenge = randomBytes(16).toString('base64url')
+  const tokenRes = await httpPostJson(raw.port, '/mcp/token', { agent: 'packaged-smoke', challenge })
+  check('mcp token status 200', tokenRes.status === 200, `status=${String(tokenRes.status)} ${tokenRes.text}`)
+  const { token, proof } = JSON.parse(tokenRes.text)
+  const expectedProof = createHmac('sha256', raw.nonce).update(challenge).digest('hex')
+  check('mcp hmac proof matches', proof === expectedProof)
+
+  let id = 0
+  async function rpc(method, params) {
+    id += 1
+    const res = await httpPostJson(
+      raw.port,
+      '/mcp',
+      { jsonrpc: '2.0', id, method, params },
+      {
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${token}`,
+        'mcp-protocol-version': '2025-06-18',
+      },
+    )
+    const messages = String(res.headers['content-type'] ?? '').includes('text/event-stream')
+      ? res.text.split('\n').filter((line) => line.startsWith('data:')).map((line) => JSON.parse(line.slice(5)))
+      : [JSON.parse(res.text)]
+    const reply = messages.find((m) => m?.id === id)
+    if (reply?.error) throw new Error(`${method} error: ${JSON.stringify(reply.error)}`)
+    return reply?.result
+  }
+
+  await rpc('initialize', {
+    protocolVersion: '2025-06-18',
+    capabilities: {},
+    clientInfo: { name: 'packaged-smoke', version: '1.0.0' },
+  })
+
+  return {
+    port: raw.port,
+    pid: raw.pid,
+    async listTools() {
+      const res = await rpc('tools/list', {})
+      return res.tools.map((t) => t.name)
+    },
+    async callTool(name, args = {}) {
+      const res = await rpc('tools/call', { name, arguments: args })
+      const text = res.content?.find((item) => item.type === 'text')?.text ?? ''
+      let parsed
+      try { parsed = JSON.parse(text) } catch { parsed = text }
+      return { isError: Boolean(res.isError), text, parsed }
+    },
+  }
+}
+
+async function cdpEvaluate(wsUrl, expression, awaitPromise = true) {
+  return new Promise((resolvePromise, reject) => {
+    const socket = new WebSocket(wsUrl)
+    const timer = setTimeout(() => {
+      try { socket.close() } catch { /* ignore */ }
+      reject(new Error(`CDP evaluate timed out: ${expression.slice(0, 80)}`))
+    }, 30_000)
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: { expression, awaitPromise, returnByValue: true },
+      }))
+    })
+    socket.addEventListener('message', (event) => {
+      const msg = JSON.parse(String(event.data))
+      if (msg.id !== 1) return
+      clearTimeout(timer)
+      socket.close()
+      if (msg.error) reject(new Error(msg.error.message))
+      else if (msg.result?.exceptionDetails) {
+        reject(new Error(msg.result.exceptionDetails.exception?.description ?? msg.result.exceptionDetails.text ?? 'CDP exception'))
+      } else {
+        resolvePromise(msg.result?.result?.value)
+      }
+    })
+    socket.addEventListener('error', () => {
+      clearTimeout(timer)
+      reject(new Error('CDP websocket error'))
+    })
+  })
+}
+
+async function cdpScreenshot(wsUrl, outPath) {
+  return new Promise((resolvePromise, reject) => {
+    const socket = new WebSocket(wsUrl)
+    const timer = setTimeout(() => {
+      try { socket.close() } catch { /* ignore */ }
+      reject(new Error('CDP screenshot timed out'))
+    }, 15_000)
+    socket.addEventListener('open', () => {
+      socket.send(JSON.stringify({ id: 1, method: 'Page.captureScreenshot', params: { format: 'png' } }))
+    })
+    socket.addEventListener('message', (event) => {
+      const msg = JSON.parse(String(event.data))
+      if (msg.id !== 1) return
+      clearTimeout(timer)
+      socket.close()
+      if (msg.result?.data) {
+        mkdirSync(resolve(outPath, '..'), { recursive: true })
+        writeFileSync(outPath, Buffer.from(msg.result.data, 'base64'))
+        resolvePromise(outPath)
+      } else {
+        reject(new Error('CDP screenshot returned no data'))
+      }
+    })
+    socket.addEventListener('error', () => {
+      clearTimeout(timer)
+      reject(new Error('CDP screenshot websocket error'))
+    })
+  })
+}
+
+async function listTargets(port) {
+  const res = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(3_000) })
+  if (!res.ok) return []
+  return res.json()
+}
+
+async function waitForTarget(port, predicate, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const targets = await listTargets(port)
+      const found = targets.find(predicate)
+      if (found?.webSocketDebuggerUrl) return found
+    } catch { /* retry */ }
+    await delay(300)
+  }
+  const latest = await listTargets(port).catch(() => [])
+  throw new Error(`timed out waiting for target; saw: ${JSON.stringify(latest.map((t) => t.url))}`)
+}
+
+async function descendantPids(rootPid) {
+  const seen = new Set([String(rootPid)])
+  let frontier = [String(rootPid)]
+  while (frontier.length > 0) {
+    const next = []
+    for (const pid of frontier) {
+      const res = await capture('pgrep', ['-P', pid])
+      if (res.status !== 0) continue
+      for (const child of res.stdout.split('\n').map((s) => s.trim()).filter(Boolean)) {
+        if (!seen.has(child)) {
+          seen.add(child)
+          next.push(child)
+        }
+      }
+    }
+    frontier = next
+  }
+  return [...seen]
+}
+
+function writeHostOnlyWidget(dir, slug) {
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'deepwidgets:widget'
+import { z } from 'zod'
+
+export const name = 'widget-${slug}'
+export const inject = ['widgets']
+
+export function apply(ctx: WidgetContext): void {
+  ctx.widgets.register({
+    slug: '${slug}',
+    title: 'Packaged Counter',
+    program: 'root = Stack([CardHeader("Packaged Counter", s.label), TextContent(s.label)])\\ns = Query("get", {}, {count: 0, label: "count: 0"})\\n',
+    initialState: { count: 0, label: 'count: 0' },
+    actions: [
+      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      {
+        name: 'bump',
+        kind: 'mutation',
+        args: z.object({ step: z.number().int().default(1) }),
+        handler: ({ step }, w) => w.update((prev) => {
+          const next = prev.count + step
+          return { count: next, label: \`count: \${String(next)}\` }
+        }),
+      },
+    ],
+  })
+}
+`)
+}
+
+function writeCustomPageWidget(dir, slug, useDateFns = true) {
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  mkdirSync(join(dir, 'page'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'deepwidgets:widget'
+import { z } from 'zod'
+
+const PROGRAM = \`root = Stack([CardHeader("Packaged Page", s.note), Note(s.note)])
+s = Query("get", {}, {count: 0, note: "loading"})
+\`
+
+export const name = 'widget-${slug}'
+export const inject = ['widgets', 'timer']
+
+export function apply(ctx: WidgetContext): void {
+  ctx.widgets.register({
+    slug: '${slug}',
+    title: 'Packaged Page',
+    catalog: '${PAGE_CATALOG}',
+    program: PROGRAM,
+    initialState: { count: 0, note: '${PAGE_NOTE}' },
+    actions: [
+      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      {
+        name: 'add',
+        kind: 'mutation',
+        args: z.object({ by: z.number().int().default(1) }),
+        handler: ({ by }, w) => w.update((s) => ({ ...s, count: s.count + by })),
+      },
+    ],
+  })
+}
+`)
+  writeFileSync(join(dir, 'page', 'index.html'), templateText('index.html'))
+  writeFileSync(join(dir, 'page', 'main.tsx'), templateText('main.tsx'))
+  writeFileSync(join(dir, 'page', 'styles.css'), templateText('styles.css'))
+  writeFileSync(join(dir, 'page', 'child.tsx'), CHILD)
+  const extraImport = useDateFns ? "import { format } from 'date-fns'\n" : ''
+  const extraSuffix = useDateFns ? " + ' [' + format(new Date(2026, 10, 28), 'yyyy-MM-dd') + ']'" : ''
+  writeFileSync(join(dir, 'page', 'library.tsx'), `import { createLibrary, defineComponent } from '@openuidev/react-lang'
+import { z } from 'zod'
+import { CardHeader } from '@deepwidgets/shell/components/card-header.tsx'
+${extraImport}
+const Note = defineComponent({
+  name: 'Note',
+  description: 'One line of text.',
+  props: z.object({ text: z.string() }),
+  component: ({ props }) => <p className="text-xs font-medium" data-dw="note">{props.text${extraSuffix}}</p>,
+})
+
+const Stack = defineComponent({
+  name: 'Stack',
+  description: 'Children from top to bottom.',
+  props: z.object({ children: z.array(z.union([CardHeader.ref, Note.ref])) }),
+  component: ({ props, renderNode }) => <div className="flex flex-col gap-2">{renderNode(props.children)}</div>,
+})
+
+export const pageLibrary = createLibrary({ root: 'Stack', components: [Stack, CardHeader, Note] })
+`)
+}
+
+async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPath }) {
+  const executable = join(appBundlePath, 'Contents', 'MacOS', 'deepWidgets')
+  const mainInspectPort = await freePort()
+  const rendererPort = await freePort()
+  const logFd = openSync(logPath, 'a')
+  const child = spawn(
+    executable,
+    [
+      `--user-data-dir=${userData}`,
+      `--remote-debugging-port=${String(rendererPort)}`,
+      `--inspect=127.0.0.1:${String(mainInspectPort)}`,
+    ],
+    {
+      cwd: home,
+      env: {
+        ...process.env,
+        DSH_HOME: home,
+        DEEPWIDGETS_MCP_PORT: '0',
+        DEEPWIDGETS_LOGS_DIR: logsDir,
+      },
+      stdio: ['ignore', logFd, logFd],
+    },
+  )
+  return { child, mainInspectPort, rendererPort }
+}
+
+async function quitPackagedApp(child) {
+  const tracked = await descendantPids(child.pid)
+  if (child.exitCode === null) {
+    child.kill('SIGTERM')
+  }
+  const exited = await Promise.race([
+    new Promise((r) => child.once('exit', (code, signal) => r({ code, signal }))),
+    delay(20_000).then(() => null),
+  ])
+  if (exited === null) {
+    for (const pid of tracked) {
+      try { process.kill(Number(pid), 'SIGKILL') } catch { /* gone */ }
+    }
+    throw new Error('packaged app did not exit within 20s after SIGTERM')
+  }
+  await delay(500)
+  const survivors = []
+  for (const pid of tracked) {
+    try {
+      process.kill(Number(pid), 0)
+      survivors.push(pid)
+    } catch { /* gone */ }
+  }
+  return { exited, survivors }
+}
+
+/**
+ * connect.path and connect.adapter in the packaged app: Electron main writes `$DSH_HOME/bin/deepwidgets-mcp`, mode
+ * 0755, with the current app binary in it. The script starts the adapter under ELECTRON_RUN_AS_NODE, and the
+ * adapter answers `tools/list` through the token handshake and the proof check. The child gets a bare PATH, as a
+ * chat app that the Finder starts.
+ */
+async function checkAdapterPath(home, appPath, label) {
+  const script = join(home, 'bin', 'deepwidgets-mcp')
+  const writtenBy = join(realpathSync(appPath), 'Contents', 'MacOS', 'deepWidgets')
+  const deadline = Date.now() + 15_000
+  while (Date.now() < deadline && !(existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy))) await delay(250)
+  check(`${label}: fixed path names this app binary`, existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy), script)
+  const mode = statSync(script).mode & 0o777
+  check(`${label}: fixed path has mode 0755`, mode === 0o755, `mode=0o${mode.toString(8)}`)
+  const child = spawn(script, ['--app', 'packaged-smoke'], { stdio: ['pipe', 'pipe', 'pipe'], env: { HOME: process.env.HOME ?? '', PATH: '/usr/bin:/bin' } })
+  let out = ''
+  let err = ''
+  child.stdout.on('data', (chunk) => { out += chunk.toString() })
+  child.stderr.on('data', (chunk) => { err += chunk.toString() })
+  // A spawn error (such as ENOENT) ends the wait as a failed check, so the finally block still runs.
+  const exited = new Promise((done) => { child.once('exit', (code) => { done(code) }); child.once('error', (error) => { done(`spawn error: ${error.message}`) }) })
+  child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+  const lineDeadline = Date.now() + 30_000
+  while (Date.now() < lineDeadline && !out.includes('\n')) await delay(100)
+  child.stdin.end()
+  const code = await Promise.race([exited, delay(10_000).then(() => 'timeout')])
+  if (code === 'timeout') child.kill('SIGKILL')
+  const lines = out.split('\n').filter(Boolean)
+  let answer
+  try { answer = JSON.parse(lines[0] ?? '') } catch { answer = undefined }
+  const names = (answer?.result?.tools ?? []).map((tool) => tool.name)
+  check(`${label}: the fixed path answers tools/list with widget_list`, lines.length === 1 && answer?.id === 1 && names.includes('widget_list'), `${out.slice(0, 300)} ${err.slice(-300)}`)
+  check(`${label}: the adapter exits 0 at stdin end`, code === 0, String(code))
+}
+
+async function callMainAction(mainPageWs, action, args = {}) {
+  const res = await cdpEvaluate(
+    mainPageWs,
+    `fetch('/api/widgets/main/call', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(${JSON.stringify({ action, args })}),
+    }).then(async (r) => ({ status: r.status, body: await r.json() }))`,
+  )
+  if (res?.status !== 200 || res?.body?.ok !== true) {
+    throw new Error(`main.${action} failed: ${JSON.stringify(res)}`)
+  }
+  return res.body.result
+}
+
+const work = await mkdtemp(join(tmpdir(), 'smoke-packaged-app-'))
+const releaseLock = await acquireLock()
+let activeApp = null
+/** The relocated bundle while it is away from APP_PATH; the finally block moves it back. */
+let movedApp = null
+
+/**
+ * Move the relocated bundle back to APP_PATH. Synchronous, so a signal handler can use it.
+ * @returns {boolean} True when the bundle is at APP_PATH again, or never moved.
+ */
+function moveBack() {
+  if (movedApp === null) return true
+  try {
+    execFileSync('/bin/mv', [movedApp, APP_PATH])
+    movedApp = null
+    return true
+  } catch (error) {
+    console.error(`smoke-packaged-app: could not move ${movedApp} back to ${APP_PATH}: ${String(error)}`)
+    return false
+  }
+}
+
+try {
+  // 1. Static bundle & signature checks
+  check('deepWidgets.app exists', existsSync(APP_PATH), APP_PATH)
+  const executable = join(APP_PATH, 'Contents', 'MacOS', 'deepWidgets')
+  check('Contents/MacOS/deepWidgets executable exists', existsSync(executable), executable)
+
+  const plistRes = await capture('/usr/bin/plutil', ['-convert', 'json', '-o', '-', join(APP_PATH, 'Contents', 'Info.plist')])
+  check('Info.plist parses via plutil', plistRes.status === 0, plistRes.stderr)
+  const plist = JSON.parse(plistRes.stdout)
+  check('CFBundleIdentifier is com.rohanmalik.deepwidgets', plist.CFBundleIdentifier === 'com.rohanmalik.deepwidgets', plist.CFBundleIdentifier)
+  check('CFBundleName is deepWidgets', plist.CFBundleName === 'deepWidgets', plist.CFBundleName)
+  check('CFBundleExecutable is deepWidgets', plist.CFBundleExecutable === 'deepWidgets', plist.CFBundleExecutable)
+  check('LSUIElement is true', plist.LSUIElement === true, String(plist.LSUIElement))
+  const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
+  check('URL scheme is deepwidgets://', JSON.stringify(schemes) === JSON.stringify(['deepwidgets']), JSON.stringify(schemes))
+
+  const codesignRes = await capture('/usr/bin/codesign', ['--verify', '--deep', '--strict', APP_PATH])
+  check('codesign --verify --deep --strict passes', codesignRes.status === 0, `${codesignRes.stdout}${codesignRes.stderr}`)
+
+  const resources = join(APP_PATH, 'Contents', 'Resources')
+  check('trayTemplate.png shipped', existsSync(join(resources, 'trayTemplate.png')))
+  check('trayTemplate@2x.png shipped', existsSync(join(resources, 'trayTemplate@2x.png')))
+  check('no app-update.yml in standalone/unsigned build', !existsSync(join(resources, 'app-update.yml')))
+
+  const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
+  check('unpacked @deepwidgets/mcp exists', existsSync(join(unpackedModules, '@deepwidgets', 'mcp', 'package.json')))
+  check('unpacked @deepwidgets/widget-kit/src exists', existsSync(join(unpackedModules, '@deepwidgets', 'widget-kit', 'src', 'index.tsx')))
+  check('unpacked @deepwidgets/shell/dist/tokens exists', existsSync(join(unpackedModules, '@deepwidgets', 'shell', 'dist', 'tokens', 'base.css')))
+  check('retained zod .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, 'zod', 'index.d.ts')))
+  check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
+  check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
+
+  // 2. Default home (~/.deepwidgets) check when DSH_HOME is unset
+  const fakeOsHome = join(work, 'fake-os-home')
+  mkdirSync(fakeOsHome, { recursive: true })
+  const homeEnv = { ...process.env, HOME: fakeOsHome, USERPROFILE: fakeOsHome, ELECTRON_RUN_AS_NODE: '1' }
+  delete homeEnv.DSH_HOME
+  const homePathsEntry = join(resources, 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-home-paths', 'lib', 'index.js')
+  const defaultHomeRes = await capture(executable, [
+    '--input-type=module',
+    '-e',
+    `import { defaultDshHome, DEFAULT_DSH_HOME_DISPLAY } from ${JSON.stringify(homePathsEntry)}; console.log(JSON.stringify({ home: defaultDshHome(), display: DEFAULT_DSH_HOME_DISPLAY }));`,
+  ], homeEnv)
+  check('defaultDshHome executes under packaged binary', defaultHomeRes.status === 0, defaultHomeRes.stderr)
+  const parsedHome = JSON.parse(defaultHomeRes.stdout.trim())
+  check('default home is ~/.deepwidgets', parsedHome.home === join(fakeOsHome, '.deepwidgets') && parsedHome.display === '~/.deepwidgets', JSON.stringify(parsedHome))
+
+  // 3. Live packaged app boot
+  const home = join(work, 'dsh-home')
+  const userData = join(work, 'user-data')
+  const logsDir = join(work, 'logs')
+  const logPath = join(work, 'app.log')
+  mkdirSync(home, { recursive: true })
+  mkdirSync(userData, { recursive: true })
+  mkdirSync(logsDir, { recursive: true })
+
+  activeApp = await launchPackagedApp(APP_PATH, { home, userData, logsDir, logPath })
+  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portDeadline = Date.now() + 90_000
+  while (Date.now() < portDeadline && !existsSync(portFile)) {
+    if (activeApp.child.exitCode !== null) {
+      throw new Error(`packaged app exited early (${String(activeApp.child.exitCode)}): ${readFileSync(logPath, 'utf8').slice(-2000)}`)
+    }
+    await delay(250)
+  }
+  check('mcp.json written on boot', existsSync(portFile), portFile)
+
+  const mcp = await createMcpClient(portFile)
+  check('mcp.json pid is Electron main pid', mcp.pid === activeApp.child.pid, `mcp.pid=${String(mcp.pid)} app.pid=${String(activeApp.child.pid)}`)
+  const tools = await mcp.listTools()
+  check('MCP exposes widget_install and library_template', tools.includes('widget_install') && tools.includes('library_template'), tools.join(','))
+  await checkAdapterPath(home, APP_PATH, 'packaged app')
+
+  // Verify UIElement (no Dock icon) via lsappinfo
+  const lsapp = await capture('/usr/bin/lsappinfo', ['info', '-only', 'ApplicationType', `-pid`, String(activeApp.child.pid)])
+  check('lsappinfo reports UIElement (no Dock icon)', lsapp.stdout.includes('UIElement'), lsapp.stdout.trim())
+
+  // Wait for main panel target and sample floating window target
+  const mainTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'))
+  const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
+  check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
+  check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
+
+  // Wait until main widget UI renders sample row and capture screenshot
+  const mainReadyDeadline = Date.now() + 30_000
+  let mainText = ''
+  while (Date.now() < mainReadyDeadline) {
+    mainText = String(await cdpEvaluate(mainTarget.webSocketDebuggerUrl, 'document.body?.innerText ?? ""').catch(() => ''))
+    if (mainText.includes('sample')) break
+    await delay(300)
+  }
+  check('main panel renders sample widget row', mainText.includes('sample'), mainText.slice(0, 200))
+  mkdirSync(SCREENSHOT_DIR, { recursive: true })
+  await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
+  await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
+
+  // 4. Verify loginItem.settable === true & kit reaches ready with 8 physical core symlinks
+  let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
+  check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
+
+  const kitDeadline = Date.now() + 90_000
+  while (Date.now() < kitDeadline && settings.kit?.status === 'starting') {
+    await delay(500)
+    settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
+  }
+  check('widget kit reaches status ready', settings.kit?.status === 'ready', JSON.stringify(settings.kit))
+  const lockedCore = settings.kit?.core ?? []
+  check('widget kit reports 8 locked core packages', lockedCore.length === 8, lockedCore.map((p) => p.name).join(','))
+
+  const realAppUnpacked = realpathSync(join(APP_PATH, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
+  const kitVersionDir = join(home, 'deepwidgets', 'kit', 'versions', String(settings.kit.version), 'core')
+  for (const pkg of lockedCore) {
+    const linkPath = join(kitVersionDir, ...pkg.name.split('/'))
+    const stat = lstatSync(linkPath)
+    const target = realpathSync(linkPath)
+    check(`kit core/${pkg.name} symlink resolves into app.asar.unpacked`, stat.isSymbolicLink() && target.startsWith(realAppUnpacked), target)
+  }
+
+  // Add date-fns@^4 to kit via main widget action
+  await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitAdd', { spec: 'date-fns@^4' })
+  const addDeadline = Date.now() + 120_000
+  while (Date.now() < addDeadline) {
+    await delay(500)
+    settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
+    if (settings.kit?.status === 'ready') break
+  }
+  const hasDateFns = (settings.kit?.extras ?? []).some((p) => p.name === 'date-fns')
+  check('kitAdd(date-fns@^4) succeeded in packaged app', hasDateFns, JSON.stringify(settings.kit))
+
+  // 5. MCP widget_install: host-only widget (3/3 gates) + custom-page widget with date-fns (7/7 gates, 0 warnings)
+  const hostWidgetDir = join(work, 'pkg-counter')
+  writeHostOnlyWidget(hostWidgetDir, 'pkg-counter')
+  const hostInstall = await mcp.callTool('widget_install', { dir: hostWidgetDir })
+  check('host-only widget_install succeeded (3/3 gates)', !hostInstall.isError && hostInstall.parsed?.slug === 'pkg-counter', hostInstall.text)
+  check('host-only widget_install has 0 warnings', (hostInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(hostInstall.parsed?.warnings))
+
+  const bumpCall = await mcp.callTool('widget_call', { slug: 'pkg-counter', action: 'bump', args: { step: 5 } })
+  check('widget_call mutation works on packaged host-only widget', !bumpCall.isError && bumpCall.parsed?.result?.count === 5, bumpCall.text)
+  const removeHostWidget = await mcp.callTool('widget_remove', { slug: 'pkg-counter' })
+  check('widget_remove cleaned up host-only widget', !removeHostWidget.isError, removeHostWidget.text)
+
+  const pageWidgetDir = join(work, 'pkg-page')
+  writeCustomPageWidget(pageWidgetDir, 'pkg-page', true)
+  const pageInstall = await mcp.callTool('widget_install', { dir: pageWidgetDir })
+  check('custom-page widget_install succeeded', !pageInstall.isError && pageInstall.parsed?.slug === 'pkg-page', pageInstall.text)
+  const gateNames = (pageInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
+  check(
+    'all 7 gates (compile, lint, test, page-files, page-types, page-build, page-render) passed',
+    JSON.stringify(gateNames) === JSON.stringify([
+      'compile:true',
+      'lint:true',
+      'test:true',
+      'page-files:true',
+      'page-types:true',
+      'page-build:true',
+      'page-render:true',
+    ]),
+    gateNames.join(', '),
+  )
+  check('custom-page widget_install has 0 warnings (no fence or skipped-render warning)', (pageInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(pageInstall.parsed?.warnings))
+
+  const pageTarget = await waitForTarget(
+    activeApp.rendererPort,
+    (t) => String(t.url).startsWith('dsh-app://w-pkg-page.widget/widget/pkg-page/'),
+  )
+  const expectedNote = `${PAGE_NOTE} [2026-11-28]`
+  let renderedNote = ''
+  const noteDeadline = Date.now() + 30_000
+  while (Date.now() < noteDeadline) {
+    renderedNote = String(
+      await cdpEvaluate(pageTarget.webSocketDebuggerUrl, 'document.querySelector("[data-dw=note]")?.textContent ?? ""').catch(() => ''),
+    )
+    if (renderedNote === expectedNote) break
+    await delay(300)
+  }
+  check('live custom-page window rendered Note with date-fns output', renderedNote === expectedNote, renderedNote)
+  await cdpScreenshot(pageTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-custom-page-window.png'))
+
+  const removePageWidget = await mcp.callTool('widget_remove', { slug: 'pkg-page' })
+  check('widget_remove cleaned up custom-page widget', !removePageWidget.isError, removePageWidget.text)
+
+  await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitRemove', { name: 'date-fns' })
+  const removeDeadline = Date.now() + 120_000
+  while (Date.now() < removeDeadline) {
+    await delay(500)
+    settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
+    if (settings.kit?.status === 'ready') break
+  }
+  check('kitRemove(date-fns) succeeded in packaged app', !(settings.kit?.extras ?? []).some((p) => p.name === 'date-fns'), JSON.stringify(settings.kit))
+
+  // Clean shutdown of original app
+  const firstShutdown = await quitPackagedApp(activeApp.child, activeApp.mainInspectPort)
+  activeApp = null
+  check('first packaged app exited cleanly with 0 survivor processes', firstShutdown.survivors.length === 0, JSON.stringify(firstShutdown))
+
+  // 6. Relocation check: move deepWidgets.app to a new location and boot against the same DSH_HOME. A move, not a
+  // copy, so a link or a path that still names the old bundle fails the check. The finally block moves it back.
+  const movedParent = join(work, 'Moved Location')
+  mkdirSync(movedParent, { recursive: true })
+  const movedAppPath = join(movedParent, 'deepWidgets.app')
+  const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
+  check('moved deepWidgets.app to relocated directory', moveRes.status === 0, moveRes.stderr)
+  movedApp = movedAppPath
+  // An interrupt skips the finally block, so each signal stops the app, moves the bundle back, and frees the lock.
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+    process.once(signal, () => {
+      if (activeApp !== null && activeApp.child.exitCode === null) activeApp.child.kill('SIGKILL')
+      if (!moveBack()) console.error(`smoke-packaged-app: the bundle stays at ${movedAppPath}`)
+      releaseLock()
+      process.exit(code)
+    })
+  }
+  check('original deepWidgets.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
+
+  rmSync(portFile, { force: true })
+  activeApp = await launchPackagedApp(movedAppPath, { home, userData, logsDir, logPath })
+  const movedDeadline = Date.now() + 90_000
+  while (Date.now() < movedDeadline && !existsSync(portFile)) await delay(250)
+  const movedMcp = await createMcpClient(portFile)
+  // The moved app writes the fixed path again with its new binary; the same entry of a chat app keeps working.
+  await checkAdapterPath(home, movedAppPath, 'relocated app')
+  const movedMainTarget = await waitForTarget(
+    activeApp.rendererPort,
+    (t) => String(t.url).startsWith('dsh-app://w-main.widget/widget/main.html'),
+  )
+  let movedSettings = null
+  const movedKitDeadline = Date.now() + 60_000
+  while (Date.now() < movedKitDeadline) {
+    movedSettings = await callMainAction(movedMainTarget.webSocketDebuggerUrl, 'settings').catch(() => null)
+    if (movedSettings !== null && movedSettings.kit?.status !== 'starting') break
+    await delay(400)
+  }
+  check('relocated app kit reaches ready', movedSettings?.kit?.status === 'ready', JSON.stringify(movedSettings?.kit))
+
+  const movedRealUnpacked = realpathSync(join(movedAppPath, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
+  const movedKitCoreDir = join(home, 'deepwidgets', 'kit', 'versions', String(movedSettings.kit.version), 'core')
+  check('relocated app still reports 8 core packages', (movedSettings.kit?.core ?? []).length === 8, JSON.stringify(movedSettings.kit))
+  for (const pkg of movedSettings.kit?.core ?? []) {
+    const target = realpathSync(join(movedKitCoreDir, ...pkg.name.split('/')))
+    check(`relocated kit core/${pkg.name} re-anchored to moved app.asar.unpacked`, target.startsWith(movedRealUnpacked), target)
+  }
+
+  const movedPageDir = join(work, 'pkg-moved-page')
+  writeCustomPageWidget(movedPageDir, 'pkg-moved', false)
+  const movedInstall = await movedMcp.callTool('widget_install', { dir: movedPageDir })
+  check('relocated app passes all 7 gates on custom-page widget_install', !movedInstall.isError && movedInstall.parsed?.gates?.length === 7, movedInstall.text)
+  await movedMcp.callTool('widget_remove', { slug: 'pkg-moved' })
+
+  const secondShutdown = await quitPackagedApp(activeApp.child, activeApp.mainInspectPort)
+  activeApp = null
+  check('relocated packaged app exited cleanly with 0 survivor processes', secondShutdown.survivors.length === 0, JSON.stringify(secondShutdown))
+
+  console.log(`smoke-packaged-app: pass (${String(results.length)} checks, screenshots in ${SCREENSHOT_DIR})`)
+} finally {
+  if (activeApp !== null) {
+    await quitPackagedApp(activeApp.child, activeApp.mainInspectPort).catch(() => undefined)
+  }
+  const back = moveBack()
+  releaseLock()
+  // A bundle that could not move back is the only copy, so its work folder stays.
+  if (back) rmSync(work, { recursive: true, force: true })
+  else {
+    console.error(`smoke-packaged-app: kept ${work}, which holds the bundle`)
+    process.exitCode = 1
+  }
+}

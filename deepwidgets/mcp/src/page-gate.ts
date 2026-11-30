@@ -26,7 +26,7 @@ import { existsSync } from 'node:fs'
 import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, rmdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
-import type { GateReport } from './creation.ts'
+import { physicalPath, type GateReport } from './creation.ts'
 import type { PageBuildJob, PageBuildReport } from './page-build-child.ts'
 
 const require = createRequire(import.meta.url)
@@ -118,7 +118,7 @@ export interface PageInput {
   answers: Record<string, RenderAnswer>
 }
 
-/** The tools of the type gate: the same oxlint and tsgolint as the lint gate of the host gates. */
+/** The tools of the type and build gates: the same oxlint and tsgolint as the host gates. */
 export interface PageTools {
   oxlint: string
   tsgolint: string
@@ -162,9 +162,9 @@ const elapsed = (started: number): number => Math.round(performance.now() - star
 const hashText = (text: string): string => createHash('sha256').update(text).digest('hex')
 const errorText = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
-/** The folder of the template page, and of this package. */
+/** The physical folder of the template page, and of `page-build-child.js`, in `app.asar.unpacked` when packaged. */
 function packageRoot(): string {
-  return dirname(require.resolve('@deepwidgets/mcp/package.json'))
+  return physicalPath(dirname(require.resolve('@deepwidgets/mcp/package.json')))
 }
 
 /** True when `dir` has a folder `page/`. A bundle without it installs with the host gates only. */

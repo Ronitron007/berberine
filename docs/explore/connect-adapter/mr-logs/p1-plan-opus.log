@@ -1,0 +1,9 @@
+judge off by flag (debug)
+t-d4c523d3: interrupted (exit 143): interrupted by SIGTERM
+FINAL.md: /home/box/mr/patches/t-d4c523d3/FINAL.md
+original branch: local/connect-plan-o (work is on mr/20261129-2116-docs-task-not-a-code-tas-23d3)
+t-d4c523d3: interrupted (exit 143)
+route: cascade  isolation: W5
+patch: /home/box/mr/patches/t-d4c523d3/r1-claude-opus-5-5.patch
+state: /home/box/mr/tasks/t-d4c523d3/state.json
+EXIT 143

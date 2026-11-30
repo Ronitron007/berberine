@@ -43,6 +43,8 @@ $DSH_HOME/deepwidgets/kit/
 
 - `package.json` names each core package as `link:./core/<name>`. `pnpm-workspace.yaml` of the version names each one in `overrides`, with the same link, because pnpm 11 ignores `overrides` in `package.json`. Without the overrides, pnpm can put a copy of React from npm in place of the core (`kit.checked.core_link`).
 
+- The overrides also link `react-is` to the copy of the app, through `core/react-is`. `react-is` is not an allowed page import. The major version of `react-is` must match the major version of React. Without the link, an extra can get another `react-is`: under React 19, `recharts` with `prop-types` got `react-is` 16.13.1, and its chart cells lost their fill. `recharts` 2 got 18.3.1 and drew nothing (the review of PR #180, verified by a run).
+
 - `package.json` names each extra with an exact version. `pnpm add --save-exact` with a range still writes a range, so the service writes the exact version that pnpm resolved.
 
 - Each link in `core/` points to the real folder of the core package in the app. The host points each link again at each start. Thus an app update changes the core, and the lockfile does not change, because it holds only the relative links.
@@ -139,7 +141,7 @@ The service runs one change at a time, in order.
 
 - A widget build uses no network.
 
-- The name of a page build hashes the page sources and the kit version. Thus an install after a kit change builds the page again, and does not use the old build.
+- The name of a page build hashes the page sources, the kit version, and the version of each core package and of `react-is`. Thus an install after a kit change, or after an app update that changes the core, builds the page again, and does not use the old build. Before the core versions were in the hash, a reinstall after the move to React 19 kept the React 18 build (the review of PR #180, verified by a run).
 
 - The host half of a widget can not import an extra yet. The unit `kit.host_extras` adds that.
 
@@ -228,7 +230,7 @@ The service `kit` keeps two values in memory for the section:
 
 ## Open points `kit.open`
 
-- `kit.packaged`: the packaged app keeps the core in `app.asar`, and its file rules remove the type files (`apps/desktop/packaging/README.md`). Thus the links of `kit.folder` work only in the dev app and in a CLI host. The packaged app can not be built today (`build.packaged_deepwidgets`). When it can, a unit must unpack the core next to `app.asar` and keep its type files.
+None. `kit.packaged` is solved by `docs/specs/packaged-app.md` (`packaged_app.unpack`, `packaged_app.paths`): `scripts/deepwidgets-packages.mjs` unpacks the 8 `CORE` packages and the gate toolchain into `app.asar.unpacked` while retaining their `.d.ts` files, `appCoreFolders()` resolves `app.asar.unpacked` paths, and `KitService` refreshes `<kit>/versions/<current>/core/<name>` symlinks on each Host start.
 
 ## Later `kit.later`
 

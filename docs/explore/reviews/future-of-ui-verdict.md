@@ -43,9 +43,9 @@ Five architectural assets in the `16,029`-line active codebase carry genuine, de
 
 ## 3. Five usability and pliability chokepoints blocking the vision
 
-### 3.1 Zero plug-and-play MCP usability for real agents
+### 3.1 Plug-and-play MCP onboarding (`connect` in flight)
 
-Today a developer cannot install deepWidgets and connect Cursor, Claude Code, or Codex in 30 seconds. [deepwidgets/mcp/src/index.ts](../../../deepwidgets/mcp/src/index.ts) requires a bespoke local challenge exchange (`POST /mcp/token` + `HMAC-SHA256(nonce, challenge)` using `$DSH_HOME/deepwidgets/mcp.json`) and issues bearer tokens tied to an in-memory `epoch` that invalidates on every host restart. Standard MCP clients speak `stdio` or standard HTTP/OAuth, `mcp_consent` is parked, `@deepwidgets/mcp` ships no `stdio` bridge `bin` in [deepwidgets/mcp/package.json](../../../deepwidgets/mcp/package.json), and standalone `.app` packaging remains blocked by missing `@deepwidgets/*` release wiring and ASAR `.d.ts` stripping ([docs/specs/kit.md](../../specs/kit.md)).
+[deepwidgets/mcp/src/index.ts](../../../deepwidgets/mcp/src/index.ts) uses a local challenge exchange (`POST /mcp/token` + `HMAC-SHA256(nonce, challenge)` via `$DSH_HOME/deepwidgets/mcp.json`) and bearer tokens tied to an in-memory `epoch` that invalidates on host restart. Standard MCP clients speak `stdio`, so the `connect` spec ([docs/specs/connect.md](../../specs/connect.md)) ships the `deepwidgets-mcp` `stdio` adapter at `$DSH_HOME/bin/deepwidgets-mcp` (`connect.adapter` landed; `connect.writers` completes one-click client registration) atop the `app.asar.unpacked` gate and `.d.ts` packaging in `packaged_app` ([docs/specs/packaged-app.md](../../specs/packaged-app.md)).
 
 ### 3.2 Microservice deployment ceremony kills ephemerality
 

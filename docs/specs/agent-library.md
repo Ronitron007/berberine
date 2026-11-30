@@ -188,6 +188,14 @@ On the widget origin of the slug S, Electron main answers only these paths:
 
 - Electron main writes a log line for each of these steps.
 
+- A rejected load with errno -3 is not a failure by itself. Electron can reject the load of a page with the abort (errno -3) of the load before it. The URL of that error can be the URL of the older load, or the same URL when a load replaces a load of the same page. The code of that error is empty. Thus neither the code nor the URL tells a real failure from this abort.
+
+- After such a rejection, Electron main waits until the window stops loading. Then it checks whether the page of this load loaded. If the page loaded, Electron main runs the same steps as for a load that ends with no error. Thus a window that the operator hid stays hidden. If the page did not load, or the renderer ended during the wait, it counts one failure.
+
+- Each other rejection counts one failure, as before.
+
+- The evidence: standalone tests of Electron 44.7.0 on 2026-11-28 (verified by runs). A page replaced the shell while the shell still loaded. The new load then rejected with errno -3, an empty code, and the URL of the shell, though the page loaded. When a load replaced a load of the same page, the error had the URL of that page, and the page loaded too (the review of PR #164). Before this rule, the switch from the shared shell to a page counted a failure that did not occur, and loaded the page again (`deferred.phantom_load_failure`, the verify of PR #116).
+
 This follows the host: a crash gets a restart first, and safe mode comes only after a repeat (`safe_host`).
 
 ### Decisions of the free hour `agent_library.serving.decisions`

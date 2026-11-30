@@ -41,6 +41,14 @@ export function resolveDesktopAutoUpdateEnvironment(
   env: NodeJS.ProcessEnv,
 ): DesktopAutoUpdateEnvironment
 
+// deepwidgets-trim: packaged_app.rebrand. Added declaration.
+/**
+ * Whether the build has no update deployment: `DSH_DESKTOP_AUTO_UPDATE_ENV=none`.
+ * @param env - Packaging environment.
+ * @returns True for a standalone build.
+ */
+export function desktopAutoUpdateDisabled(env: NodeJS.ProcessEnv): boolean
+
 /**
  * Resolve one supported platform and architecture to its update directory.
  * @param platform - Target Node.js platform.

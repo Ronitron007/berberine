@@ -5,6 +5,8 @@ import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+// deepwidgets-trim: packaged_app. Added import for the SIGTERM quit.
+import nodeProcess from 'node:process'
 import { fileURLToPath } from 'node:url'
 import {
   app,
@@ -82,6 +84,10 @@ import { slugOfHost, withWidgetCsp } from './deepwidgets-origin.ts'
 import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
 // deepwidgets-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
 import { DesktopLoginItem } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
+import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
+// deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 
 /** deepWidgets trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
@@ -410,6 +416,18 @@ async function main(): Promise<void> {
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   const paths = resolveDesktopPaths()
+  // deepwidgets-trim: connect.path; added lines. Once per primary start, after app ready, with the home of the MCP
+  // port owner. Never fatal.
+  if (process.platform !== 'win32') {
+    void (async () => {
+      try {
+        const written = await writeMcpAdapterScript(resolveDshHome(undefined, process.env), process.execPath, mcpAdapterPath(resources.dsh))
+        if ('error' in written) console.warn(`deepwidgets: the MCP adapter path was not written: ${written.error.message}`)
+      } catch (error) {
+        console.warn(`deepwidgets: the MCP adapter path was not written: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    })()
+  }
   const development = !app.isPackaged
   const primaryRuntime = development
     ? developmentPrimaryRuntime()
@@ -1166,7 +1184,9 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    // deepwidgets-trim: packaged_app.rebrand.
+    // applicationName: 'DeepSeek Harness',
+    applicationName: 'deepWidgets',
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',
@@ -1494,10 +1514,16 @@ async function main(): Promise<void> {
     window.focus()
   }
 
-  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
+  // deepwidgets-trim: packaged_app.rebrand. External URL scheme deepwidgets://open (internal renderer scheme remains dsh-app).
+  // if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
+  // app.on('open-url', (event, url) => {
+  //   event.preventDefault()
+  //   if (url === 'dsh://open' || url === 'dsh://open/') focusPrimaryWindow()
+  // })
+  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('deepwidgets')
   app.on('open-url', (event, url) => {
     event.preventDefault()
-    if (url === 'dsh://open' || url === 'dsh://open/') focusPrimaryWindow()
+    if (url === 'deepwidgets://open' || url === 'deepwidgets://open/') focusPrimaryWindow()
   })
 
   // deepwidgets-trim: main_widget.menu_bar. A relaunch of the running app opens the panel, also while a widget window shows.
@@ -1511,7 +1537,13 @@ async function main(): Promise<void> {
     if (process.platform !== 'darwin') app.quit()
   })
   if (process.platform !== 'win32') powerMonitor.on('shutdown', () => { sessionEnding = true })
+  // deepwidgets-trim: packaged_app. Added lines. Graceful SIGTERM shutdown for launchd, CLI callers, and packaged smoke
+  // runs, where @electron/fuses turns `--inspect` off.
+  const onSigterm = (): void => { quitWithoutConfirmation() }
+  if (process.platform !== 'win32') nodeProcess.once('SIGTERM', onSigterm)
   const finishQuit = (): void => {
+    // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
+    nodeProcess.off('SIGTERM', onSigterm)
     quitting = true
     // deepwidgets-trim: widget_mvp.windows stops its stream at once. It awaits nothing, so it cannot hold the quit.
     widgetWindows.stop()
@@ -1550,6 +1582,8 @@ async function main(): Promise<void> {
   }
   app.on('before-quit', (event) => {
     if (shellInstallerOwnsQuit) {
+      // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
+      nodeProcess.off('SIGTERM', onSigterm)
       shuttingDown = true
       // deepwidgets-trim: widget_mvp.windows stops its stream at once.
       widgetWindows.stop()

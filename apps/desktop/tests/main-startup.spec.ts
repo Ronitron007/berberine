@@ -1487,10 +1487,10 @@ describe('desktop main startup', () => {
       expect(window.webContents.openDevTools).not.toHaveBeenCalled()
     })
 
-    it('opens the panel on a second launch and on dsh://open, and makes no DSH window', async () => {
+    it('opens the panel on a second launch and on deepwidgets://open, and makes no DSH window', async () => {
       await readyWorkspace()
       harness.app.emit('second-instance')
-      harness.app.emit('open-url', { preventDefault: vi.fn() }, 'dsh://open')
+      harness.app.emit('open-url', { preventDefault: vi.fn() }, 'deepwidgets://open')
       expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
       expect(harness.windows).toHaveLength(1)
       expect(harness.windows[0]!.show).not.toHaveBeenCalled()

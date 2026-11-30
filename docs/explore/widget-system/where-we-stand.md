@@ -72,6 +72,7 @@ The operator made these decisions. They outrank every other document.
 | `widget.watchdog_rule` | The watchdog stops the host after a stall of 2 s when a widget runs, and after 10 s when no widget runs. Decided on 2026-11-06. Spec: `docs/specs/safe-host.md`. |
 | `widget.host_cleanup` | At a crash, the host disposes its plugins with a time limit of 3 s, then exits. A handover to a new host during the dispose is a later speed-up (`docs/explore/widget-system/host-handover.md`). Decided on 2026-11-09. |
 | `widget.port_owner` | Electron main owns the MCP port and forwards each request to the current host. Decided on 2026-11-09. |
+| `widget.connect_stdio` | Each desktop chat app connects to deepWidgets through one stdio adapter that comes with the app. The config of each app gets the same entry. Decided on 2026-11-29. The Connect step of the setup wizard ships before the consent, also decided on 2026-11-29: until the consent ships, the adapter uses the handshake of today, and `gap.token` stays open. Open: where the consent shows, and where the credentials stay. |
 
 ## The design `standing.design`
 
@@ -224,7 +225,6 @@ Each item waits for a later decision of the operator. This list is the one place
 | `deferred.channels_push` | Later (2026-11-10): push to Claude Code through channels | `standing.design.agent` |
 | `deferred.mcp_prompts` | Not now (2026-11-10): MCP prompts as `/` shortcuts for the operator | `modes.later` |
 | `deferred.stylesheet_rules` | Decided in the free hour of 2026-11-16, open to the operator: `@plugin`, `@config`, and a PostCSS or Tailwind config file still refuse | `agent_library.fence_warn` |
-| `deferred.phantom_load_failure` | Merged as is on 2026-11-17 with PR #116. Not fixed. | A window can change from the shared shell to a page. Electron can then reject the page load with the abort (-3) of the old shell URL. `apps/desktop/src/deepwidgets-windows.ts` counts this abort as a page failure and loads the page again. `tools/widgets-create.mjs` then fails in 2 of 4 runs. After such a count, one real crash in 60 s shows the notice. A possible fix: ignore `ERR_ABORTED` for a URL that is not the URL of the load. |
 | `deferred.permission_layer` | Deferred on 2026-11-28. The operator wants a permission layer, designed as one large piece of work, and no partial guards before it. | `standing.permission_gaps` lists each known problem. |
 
 ## Permission gaps `standing.permission_gaps`
@@ -236,7 +236,7 @@ On 2026-11-28 the operator decided that these problems wait for a permission lay
 | `gap.services` | Agent code gets every host service through `ctx.get(name)` or `ctx.root[name]`, 32 services in all. The narrow `WidgetContext` of `deepwidgets/mcp/widget/widget.d.ts` is only a TypeScript type. | #63 |
 | `gap.node` | Agent code imports Node builtins through `process.getBuiltinModule`, a computed `import()`, or a static import under `// @ts-expect-error`. Each passes the compile, lint, and test gates. Thus agent code can run each command and read or write each file as the operator. | #63 |
 | `gap.test_gate` | The test gate runs the top-level code of a bundle that it then refuses (`deepwidgets/mcp/src/creation.ts`). A refused install still runs code. | #63 |
-| `gap.main_actions` | Agent code calls the actions of the main widget with `ctx.widgets.call('main', ...)`. The `Widgets` type hides `call`, but the service object has it (`deepwidgets/widgets/src/index.ts`, `call`). The caller names itself in `CallOptions.caller`. Thus agent code can turn a mode on, turn off or remove another widget, add a kit package, and change the refuse list. | #54, #127, #136, #156 |
+| `gap.main_actions` | Agent code calls the actions of the main widget with `ctx.widgets.call('main', ...)`. The `Widgets` type hides `call`, but the service object has it (`deepwidgets/widgets/src/index.ts`, `call`). The caller names itself in `CallOptions.caller`. Thus agent code can turn a mode on, turn off or remove another widget, add a kit package, and change the refuse list. It can also change the layer, the lock, or the position of each widget window as an operator choice (`setLayer`, `setLock`, `resetPosition`). | #54, #127, #136, #156, #168 |
 | `gap.mcp_settings` | Agent code calls `mcpSettings.setMode` and turns a mode on that the operator turned off | #136 |
 | `gap.kit` | Agent code calls `kit.add`, and the install scripts of the package run | #140. A run verified the add. The run of the scripts is inferred. |
 | `gap.root_listener` | A listener on `ctx.root` runs outside the ownership check of the agent row, and it stays after `widget_remove` | Cordis |
