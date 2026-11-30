@@ -1,7 +1,7 @@
 /** The screenshot of a widget page for `widget_screenshot` (window_manager.tools), with a stub of the page webContents. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
-import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/deepwidgets-screenshot.ts'
+import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MAX_SIDE, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/deepwidgets-screenshot.ts'
 
 /** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
 function pngHead(width: number, height: number): Buffer {
@@ -21,6 +21,7 @@ function pngHead(width: number, height: number): Buffer {
 function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
   return {
     isEmpty: () => width === 0,
+    resize: vi.fn((size: { width: number, height: number }) => image(size.width, size.height, scale)),
     getSize: () => ({ width, height }),
     getScaleFactors: () => [scale],
     toPNG: vi.fn((options?: { scaleFactor?: number }) => png ?? pngHead(Math.round(width * (options?.scaleFactor ?? 1)), Math.round(height * (options?.scaleFactor ?? 1)))),
@@ -71,6 +72,21 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     const capture = image(640, 600, 1)
     expect(await captureWidget('sample', target(() => Promise.resolve(capture)).target)).toMatchObject({ ok: true, width: 640, height: 600 })
     expect(capture.toPNG).toHaveBeenCalledWith({ scaleFactor: 1 })
+  })
+
+  it('scales a page with a side over 1600 device pixels down to 1600, with its aspect ratio, and says so (screenshot_has_no_size_cap)', async () => {
+    expect(SCREENSHOT_MAX_SIDE).toBe(1600)
+    const wide = image(2400, 1500)
+    expect(await captureWidget('sample', target(() => Promise.resolve(wide)).target)).toMatchObject({ ok: true, width: 1600, height: 1000, scaledFrom: { width: 2400, height: 1500 } })
+    expect(wide.resize).toHaveBeenCalledWith({ width: 1600, height: 1000, quality: 'good' })
+    // At scale 2, a page of 2048 by 1000 points is 4096 by 2000 pixels. The image keeps the scale: 800 by 391 points.
+    const retina = image(2048, 1000, 2)
+    expect(await captureWidget('sample', target(() => Promise.resolve(retina)).target)).toMatchObject({ ok: true, width: 1600, height: 782, scaledFrom: { width: 4096, height: 2000 } })
+    const fits = image(1600, 900)
+    const answer = await captureWidget('sample', target(() => Promise.resolve(fits)).target)
+    expect(answer).toMatchObject({ ok: true, width: 1600, height: 900 })
+    expect(answer).not.toHaveProperty('scaledFrom')
+    expect(fits.resize).not.toHaveBeenCalled()
   })
 
   it('reads the size from the IHDR chunk of the PNG, and refuses bytes that are not a PNG', async () => {

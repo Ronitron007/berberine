@@ -515,7 +515,10 @@ const SCREENSHOT_LIMIT_MS = 10_000
 
 /** The answer of Electron main: the PNG in base64 with its size in pixels, or a refusal. Same shape as `ScreenshotAnswer` of Electron main. */
 const screenshotAnswerSchema = z.union([
-  z.object({ ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive() }),
+  z.object({
+    ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
+    scaledFrom: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).optional(),
+  }),
   z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'window-loading', 'capture-failed']), message: z.string() }),
 ])
 type ScreenshotAnswer = z.infer<typeof screenshotAnswerSchema>
@@ -1080,7 +1083,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_screenshot', {
-      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display. A window that the user hid gives window-hidden.',
+      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A window that the user hid gives window-hidden.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, async (input) => {
@@ -1175,7 +1178,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the user hid the window of ${slug}`)
     const answer = await capture(slug)
     if (answer.ok) {
-      return { content: [{ type: 'image', data: answer.png, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify({ slug, width: answer.width, height: answer.height }) }] }
+      // screenshot_has_no_size_cap: Electron main scales a page with a side over 1600 device pixels down, and the text says so.
+      const scaled = answer.scaledFrom === undefined ? {} : { scaledFrom: answer.scaledFrom, note: `The page is ${String(answer.scaledFrom.width)} by ${String(answer.scaledFrom.height)} device pixels, so the image is scaled down to a longest side of 1600 pixels, with the same aspect ratio.` }
+      return { content: [{ type: 'image', data: answer.png, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify({ slug, width: answer.width, height: answer.height, ...scaled }) }] }
     }
     // Each refusal of Electron main has its own code: a page that loads and a failed capture are not a failed host.
     return toolError(answer.code, answer.message)

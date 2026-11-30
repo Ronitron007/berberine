@@ -91,9 +91,12 @@
  * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. A script in
  * the page of sample finds no bar element, and its call of /api/widget-windows/sample gets 404.
  * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
- * of the page in device pixels, with pixels of more than one color. Its text item must give the size of the PNG. With the bar shown, the top band of the image must
- * be the same as with the bar hidden. Under a window that covers it, the window of sample must give the same image.
+ * of the page in device pixels, with pixels of more than one color. Its text item must give the size of the PNG. With
+ * the bar shown, the top band of the image must be the same as with the bar hidden. Under a window that covers it, the
+ * window of sample must give the same image.
  * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
+ * A window of 2400 by 1500 points must give an image with a longest side of 1600 pixels, and its text item must give
+ * the size of the page in scaledFrom.
  * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
  * after a reload of the page it must give an image again.
  * With DSH_SMOKE_HOST_RESTART=1, the check kills the host once. The sample widget page must be live again
@@ -1296,7 +1299,40 @@ async function checkWmScreenshot(deadline) {
   const main = await shoot('main')
   note(`wm screenshot main: ${JSON.stringify(main.error)}`)
   if (!main.isError || main.image !== undefined || main.error?.code !== 'unknown-widget') return `wm screenshot: widget_screenshot of main did not give unknown-widget: ${JSON.stringify(main.error ?? main.text)}`
-  return checkWmScreenshotCrash(deadline, shoot)
+  return await checkWmScreenshotLarge(deadline, shoot, view.scale) ?? checkWmScreenshotCrash(deadline, shoot)
+}
+
+/**
+ * screenshot_has_no_size_cap: the window of sample grows to 2400 by 1500 points. The image must have a longest side of
+ * 1600 pixels with the aspect ratio of the page, pixels of more than one color, and a text item that gives the size of
+ * the page in device pixels in `scaledFrom`. Then the window gets its size back.
+ */
+async function checkWmScreenshotLarge(deadline, shoot, scale) {
+  try {
+    const grown = await wmMain(deadline, `
+      const before = window.getBounds()
+      this.__smokeBounds = before
+      window.setBounds({ x: before.x, y: before.y, width: 2400, height: 1500 })
+      await sleep(1000)
+      return { before, after: window.getBounds() }
+    `)
+    const big = await shoot('sample')
+    const image = big.image === undefined ? undefined : await decodePng(big.image.data)
+    const told = JSON.parse(String(big.text ?? 'null'))
+    const page = grown?.after === undefined ? undefined : { width: Math.round(grown.after.width * scale), height: Math.round(grown.after.height * scale) }
+    note(`wm screenshot large: ${JSON.stringify({ grown, error: big.error, width: image?.width, height: image?.height, bytes: big.image?.data?.length, told })}`)
+    if (page === undefined || Math.max(page.width, page.height) <= 1600) return `wm screenshot: the window of sample did not grow past 1600 device pixels: ${JSON.stringify(grown)}`
+    if (image === undefined) return `wm screenshot: the large window gave no image: ${JSON.stringify(big.error ?? big.text)}`
+    const wantHeight = Math.round(page.height * 1600 / page.width)
+    if (image.width !== 1600 || Math.abs(image.height - wantHeight) > 1) return `wm screenshot: the image of a page of ${String(page.width)} by ${String(page.height)} pixels is ${String(image.width)} by ${String(image.height)}, not 1600 by ${String(wantHeight)}`
+    if (oneColor(image)) return 'wm screenshot: the scaled image of sample has pixels of one color'
+    if (told?.width !== image.width || told.height !== image.height || told.scaledFrom?.width !== page.width || told.scaledFrom?.height !== page.height || typeof told.note !== 'string') {
+      return `wm screenshot: the text item of the scaled image does not give its size and scaledFrom: ${String(big.text)}`
+    }
+    return undefined
+  } finally {
+    await wmMain(deadline, 'if (this.__smokeBounds !== undefined) window.setBounds(this.__smokeBounds); delete this.__smokeBounds; await sleep(500); return window.getBounds()').catch(() => undefined)
+  }
 }
 
 /**

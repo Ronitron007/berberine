@@ -50,9 +50,18 @@ export interface CaptureTarget {
  */
 export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'window-loading' | 'capture-failed'
 
-/** The answer to the Host: the PNG in base64 with its size in pixels, or a refusal. */
+/**
+ * The longest side of an image in device pixels. A page with a longer side gives an image scaled down to this side, with
+ * its aspect ratio.
+ */
+export const SCREENSHOT_MAX_SIDE = 1600
+
+/**
+ * The answer to the Host: the PNG in base64 with its size in pixels, or a refusal. `scaledFrom` is the size of the page
+ * in device pixels when the image is scaled down to {@link SCREENSHOT_MAX_SIDE}.
+ */
 export type ScreenshotAnswer =
-  | { readonly ok: true; readonly png: string; readonly width: number; readonly height: number }
+  | { readonly ok: true; readonly png: string; readonly width: number; readonly height: number; readonly scaledFrom?: { readonly width: number; readonly height: number } }
   | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
 
 /**
@@ -107,10 +116,15 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
     if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
     if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
     const scale = captureScale(image)
-    const png = image.toPNG({ scaleFactor: scale })
+    const points = image.getSize()
+    const pixels = { width: Math.round(points.width * scale), height: Math.round(points.height * scale) }
+    // screenshot_has_no_size_cap: a large page scales down before the PNG, so the PNG and its base64 stay small.
+    const fit = SCREENSHOT_MAX_SIDE / Math.max(pixels.width, pixels.height)
+    const sized = fit >= 1 ? image : image.resize({ width: Math.max(1, Math.round(points.width * fit)), height: Math.max(1, Math.round(points.height * fit)), quality: 'good' })
+    const png = sized.toPNG({ scaleFactor: scale })
     const size = pngSize(png)
     if (size === undefined) return failed(`the capture of the page of ${slug} did not give a PNG`)
-    return { ok: true, png: png.toString('base64'), width: size.width, height: size.height }
+    return { ok: true, png: png.toString('base64'), width: size.width, height: size.height, ...(fit >= 1 ? {} : { scaledFrom: pixels }) }
   } catch (error) {
     return failed(`the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`)
   } finally {
