@@ -216,6 +216,8 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
 
 function Details({ id, widget, control }: { id: string, widget: Widget, control: RowControl }) {
   const { status, catalog, state, program, actions, source, rows } = widget
+  const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
+  const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
   return (
     <div id={id} className="flex flex-col gap-3 px-3 pb-3" data-dw="widget-details">
       {status.kind === 'failed' ? <div className="dwm-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div> : null}
@@ -256,8 +258,8 @@ function Details({ id, widget, control }: { id: string, widget: Widget, control:
           )}
         </Field>
         <Field label="Window">
-          {widget.window === undefined ? <Muted>No window</Muted>
-            : <span data-dw="window" data-window={widget.window}>{widget.window === 'shown' ? 'Shown' : 'Hidden'}</span>}
+          {windowState === undefined ? <Muted>No window</Muted>
+            : <span data-dw="window" data-window={windowState}>{windowLabel}</span>}
         </Field>
         {widget.windowData === undefined ? null : <WindowFields windowData={widget.windowData} control={control} />}
       </dl>

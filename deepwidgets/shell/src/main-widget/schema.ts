@@ -57,6 +57,7 @@ export const WidgetSchema = z.object({
     y: z.number().optional(),
     chipX: z.number().optional(),
     chipY: z.number().optional(),
+    minimised: z.boolean().optional(),
   }).optional(),
 })
 export type Widget = z.infer<typeof WidgetSchema>

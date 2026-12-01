@@ -4694,6 +4694,28 @@ async function checkMainPage(target, closed, deadline) {
   if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
+  // panel_row_silent_on_chip: Minimise in the menu of the pill makes the row show Minimised with Hide, and a click on
+  // the chip makes the row show Shown again.
+  const pillMinimised = await wmMain(deadline, `
+    const failed = await click('minimise')
+    if (failed !== undefined) return { failed }
+    hover({ x: -100000, y: -100000 })
+    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
+  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
+  if (pillMinimised?.failed !== undefined) return `main: ${String(pillMinimised.failed)}`
+  const minimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'minimised' && sampleRow(value)?.windowText === 'Minimised' && sampleRow(value)?.hide === true && sampleRow(value)?.show === false)
+  note(`main pill minimise=${JSON.stringify({ window: pillMinimised?.ok, row: sampleRow(minimisedRow.value) })}`)
+  if (pillMinimised?.ok !== true) return `main: Minimise in the menu of the pill did not make sample a chip: ${JSON.stringify(pillMinimised?.value ?? pillMinimised)}`
+  if (!minimisedRow.ok) return `main: while sample is minimised, the row of sample does not show Minimised with Hide: ${JSON.stringify(sampleRow(minimisedRow.value) ?? minimisedRow.value)}`
+  const unminimised = await wmMain(deadline, `
+    const pressed = await pressChip({ x: 0, y: 0 })
+    if (typeof pressed === 'string') return { failed: pressed }
+    hover({ x: -100000, y: -100000 })
+    return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
+  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
+  if (unminimised?.failed !== undefined || unminimised?.ok !== true) return `main: a click on the chip of sample did not show the window again: ${JSON.stringify(unminimised)}`
+  const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'shown' && sampleRow(value)?.windowText === 'Shown' && sampleRow(value)?.hide === true)
+  if (!unminimisedRow.ok) return `main: after a click on the chip, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 
