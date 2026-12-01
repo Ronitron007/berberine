@@ -1267,6 +1267,8 @@ async function main(): Promise<void> {
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
+      // deepwidgets-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
+      connectSeen: join(resolveDshHome(undefined, process.env), 'deepwidgets', 'connect-seen'),
     })
   }
   const backgroundNotice = process.platform === 'win32'

@@ -1,4 +1,7 @@
 /** The macOS menu bar and its panel (main_widget.menu_bar, main_widget.panel), with fakes of Electron and electron-menubar. */
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
@@ -45,12 +48,12 @@ vi.mock('electron', () => ({
 }))
 vi.mock('electron-menubar', () => ({ Menubar: fake.FakeMenubar }))
 
-const { DesktopMenuBar, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, READY_DEADLINE_MS } = await import('../src/deepwidgets-menu-bar.ts')
+const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, READY_DEADLINE_MS } = await import('../src/deepwidgets-menu-bar.ts')
 
 type Item = { label?: string; type?: string; click?: () => void }
 
-function make() {
-  const options = { iconPath: 'trayTemplate.png', quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn() }
+function make(extra: { connectSeen?: string } = {}) {
+  const options = { iconPath: 'trayTemplate.png', quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
   const bar = new DesktopMenuBar(fake.app as never, options)
   const menubar = fake.menubars.at(-1)!
   return { bar, menubar, options }
@@ -241,5 +244,57 @@ describe('the panel (main_widget.panel)', () => {
     expect(options.failed).not.toHaveBeenCalled()
     panel.webContents.emit('render-process-gone', {}, { reason: 'oom' })
     expect(options.failed).toHaveBeenCalledOnce()
+  })
+})
+
+describe('the first start (connect.wizard.first_start)', () => {
+  const marker = (): string => join(mkdtempSync(join(tmpdir(), 'deepwidgets-menu-bar-')), 'deepwidgets', 'connect-seen')
+
+  it('opens the panel on the Connect tab and writes the marker after the page shows that tab', async () => {
+    const file = marker()
+    const { menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    panel.visible = true
+    menubar.emit('ready')
+    expect(menubar.showWindow).toHaveBeenCalledOnce()
+    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
+    expect(PANEL_CONNECT_TAB_EVENT).toBe('deepwidgets-panel-connect-tab')
+    expect(panel.webContents.executeJavaScript.mock.calls[0]![0]).toContain(`new Event(${JSON.stringify(PANEL_CONNECT_TAB_EVENT)})`)
+  })
+
+  it('writes no marker while the panel is hidden, and writes it when the panel shows (first_start_seen_while_hidden)', async () => {
+    const file = marker()
+    const { bar, menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    menubar.emit('ready')
+    await vi.waitFor(() => { expect(panel.webContents.executeJavaScript.mock.calls.length).toBeGreaterThanOrEqual(2) })
+    expect(existsSync(file)).toBe(false)
+    panel.visible = true
+    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
+    bar.dispose()
+  })
+
+  it('writes no marker while the page shows another tab', async () => {
+    const file = marker()
+    const { bar, menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    panel.visible = true
+    panel.webContents.executeJavaScript.mockResolvedValue(false)
+    menubar.emit('ready')
+    await vi.waitFor(() => { expect(panel.webContents.executeJavaScript).toHaveBeenCalled() })
+    await Promise.resolve()
+    expect(existsSync(file)).toBe(false)
+    bar.dispose()
+  })
+
+  it('opens nothing when the marker exists', () => {
+    const file = marker()
+    mkdirSync(join(file, '..'), { recursive: true })
+    writeFileSync(file, '')
+    const { menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    menubar.emit('ready')
+    expect(menubar.showWindow).not.toHaveBeenCalled()
+    expect(panel.webContents.executeJavaScript).not.toHaveBeenCalled()
   })
 })
