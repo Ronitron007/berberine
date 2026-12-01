@@ -34,6 +34,9 @@
  *   deletes it and its choice, and keeps the other choices.
  * - main_widget.widgets in safe mode: a second host start with DEEPWIDGETS_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
+ * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 5 chat apps of the first set, and the
+ *   preview of Cursor names the fixed path. connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and
+ *   --app cursor, and connectApps then shows the entry. disconnectApp removes it. An app outside the set is refused.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 8 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -54,7 +57,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { createWriteStream, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -837,7 +840,7 @@ async function settingsPart(call, dir) {
   const names = settings?.modes?.modes?.map((mode) => `${mode.name}:${String(mode.setting)}:${String(mode.on)}`)
   check('the query settings gives each mode from the settings file, with interact always on',
     read.body?.ok === true && settings?.modes?.ok === true && settings.modes.file === settingsFile && settings.modes.error === undefined
-      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true"]',
+      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true","window:modes.window:true"]',
     JSON.stringify(settings?.modes))
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
@@ -1021,6 +1024,42 @@ async function hostPart() {
   await silentParentPart(port)
   await kitLockPart(port)
   await kitUnavailablePart(port)
+  await connectPart(port)
+}
+
+/**
+ * connect.writers.actions: the actions connectApps, connectApp, and disconnectApp of main, with a temporary HOME. Only
+ * Cursor writes here: the CLI writers would run the real claude or codex of this computer.
+ */
+async function connectPart(port) {
+  const osHome = join(work, 'os-home')
+  mkdirSync(osHome, { recursive: true })
+  await stopHost()
+  await startHost(port, { HOME: osHome })
+  let up = await route('main', 'connectApps').catch(() => undefined)
+  for (let i = 0; i < 100 && up?.body?.ok !== true; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    up = await route('main', 'connectApps').catch(() => undefined)
+  }
+  const fixedPath = join(home, 'bin', 'deepwidgets-mcp')
+  const apps = up?.body?.result?.apps
+  check('connect: connectApps gives the 5 chat apps of the first set in order',
+    Array.isArray(apps) && JSON.stringify(apps.map((app) => app.id)) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex']), JSON.stringify(up?.body))
+  const before = apps?.find((app) => app.id === 'cursor')
+  check('connect: the Cursor row has no entry, and its preview names the fixed path', before?.entry === false && before.preview.includes(fixedPath) && typeof before.afterAdd === 'string', JSON.stringify(before))
+  const added = await route('main', 'connectApp', { app: 'cursor' })
+  const file = join(osHome, '.cursor', 'mcp.json')
+  const written = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+  check('connect: connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and --app cursor',
+    added.body?.result?.ok === true && written?.mcpServers?.deepwidgets?.command === fixedPath && JSON.stringify(written.mcpServers.deepwidgets.args) === '["--app","cursor"]',
+    JSON.stringify({ added: added.body, written }))
+  const after = await route('main', 'connectApps')
+  check('connect: connectApps then shows the entry of Cursor', after.body?.result?.apps?.find((app) => app.id === 'cursor')?.entry === true, JSON.stringify(after.body))
+  const removed = await route('main', 'disconnectApp', { app: 'cursor' })
+  const left = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+  check('connect: disconnectApp removes the entry', removed.body?.result?.ok === true && left !== undefined && left.mcpServers?.deepwidgets === undefined, JSON.stringify({ removed: removed.body, left }))
+  const refused = await route('main', 'connectApp', { app: 'not-an-app' })
+  check('connect: connectApp refuses an app outside the first set with invalid-args', refused.status === 422 && refused.body?.ok === false && refused.body.error?.code === 'invalid-args', JSON.stringify(refused))
 }
 
 /**

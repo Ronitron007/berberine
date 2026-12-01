@@ -37,7 +37,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepwidgets/kit'
-import type { WidgetErrorCode } from '@deepwidgets/widgets'
+import type { WidgetErrorCode, WindowErrorCode } from '@deepwidgets/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -75,6 +75,8 @@ const FORWARD_HEADER = 'x-deepwidgets-forward'
 const execFileAsync = promisify(execFile)
 /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
 const MAX_AGENTS = 64
+/** The most agent names whose last request time the server keeps (`connect.host`); the least recent name goes first. */
+const MAX_LAST_REQUEST_NAMES = 256
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
 const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
 const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
@@ -95,8 +97,18 @@ function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   return error
 }
 
+/** The `no-window` error of the window data in the runtime (`window_manager.errors`), with the same code and text. */
+function noWindow(slug: string): Error & { code: 'no-window' } {
+  const error = Object.assign(new Error(`${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`), { code: 'no-window' as const })
+  error.name = 'WindowError'
+  return error
+}
+
+/** The error codes of `widget_screenshot` (`window_manager.errors`) that the runtime does not have, with the code of a host with no Electron main. */
+type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
+
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | CreationErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -123,7 +135,21 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
+  'window-hidden': 'The user hid the window of this widget, so it has no image. Ask the user to show the widget: the Show button of its row in the deepWidgets panel. Then call widget_screenshot again.',
+  'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
+  'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
+  'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
+  'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
+  'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
+  'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
+  'window-locked': 'The user locked the window, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the deepWidgets panel. To change the other fields, call window_set again without x and y.',
 }
+
+/**
+ * The next step of `window-locked` when an agent set the lock: chosen has no `locked`, so the agent can undo the lock
+ * itself (window_locked_next_step_on_agent_lock).
+ */
+const AGENT_LOCK_NEXT_STEP = 'An agent locked the window, so it does not move. The call changed no field. chosen of window_get has no locked, so you can undo the lock: call window_set with locked false first, then send x and y. Keep the lock if another agent or the user wants it.'
 
 interface ToolError {
   code: ToolErrorCode
@@ -151,12 +177,14 @@ interface ModeSpec {
 /**
  * The modes, in the order of `modes.list`. `kit` and `plugin` join this list when their stage ships.
  * `widget_list` and `widget_guide` are shared and belong to no mode. The mode `library` also gates `widget_install`
- * and `widget_reload` of a bundle with `page/` (`agent_library.guide.mode`).
+ * and `widget_reload` of a bundle with `page/` (`agent_library.guide.mode`). The mode `window` holds the tools of the
+ * window data (`window_manager.tools`).
  */
 const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes'] },
+  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, and size', setting: 'modes.window', tools: ['window_get', 'window_set'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
 type ModeName = Mode['name']
@@ -168,7 +196,7 @@ const MODE_NAMES = MODES.map((mode) => mode.name) as [ModeName, ...ModeName[]]
 const SETTING_OF = Object.fromEntries(MODES.filter((mode): mode is GatedSpec => mode.setting !== null).map((mode) => [mode.name, mode.setting])) as Record<GatedMode, string>
 
 /** The settings file (`modes.settings`). Other keys are for later stages; this stage ignores them. */
-const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional() }).optional() })
+const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional(), window: z.boolean().optional() }).optional() })
 
 /** The settings at one tool call. `error` is set when the file exists and does not parse; then each mode is on. */
 interface Settings {
@@ -201,7 +229,7 @@ async function loadSettingsFile(file: string): Promise<SettingsFile> {
     return { error: `the settings file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
   }
   const checked = settingsSchema.safeParse(parsed)
-  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true } }: ${z.prettifyError(checked.error)}` }
+  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true, "window": true } }: ${z.prettifyError(checked.error)}` }
   return { raw: parsed as Record<string, unknown>, settings: checked.data }
 }
 
@@ -239,10 +267,11 @@ async function loadRefuseBuilds(file: string): Promise<{ raw: Record<string, unk
  * also turns no mode off, so a broken file never locks the agent out; `deepwidgets_modes` reports its error.
  */
 async function readSettings(file: string): Promise<Settings> {
-  const allOn: Settings['on'] = { create: true, library: true }
+  const allOn: Settings['on'] = { create: true, library: true, window: true }
   const loaded = await loadSettingsFile(file)
   if ('error' in loaded) return { on: allOn, error: loaded.error }
-  return { on: { create: loaded.settings.modes?.create ?? true, library: loaded.settings.modes?.library ?? true } }
+  const modes = loaded.settings.modes
+  return { on: { create: modes?.create ?? true, library: modes?.library ?? true, window: modes?.window ?? true } }
 }
 
 /** A call that a mode that is off refuses after it started, such as an install that found `page/` (`agent_library.guide.mode`). */
@@ -262,6 +291,24 @@ const INTERACT_GUIDE = `# Using widgets
 4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`.
 5. A tool error gives code, message, and nextStep. Do what nextStep says.
 6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
+7. To read or change the window of a widget, use the mode window.
+8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A window that the user hid gives window-hidden.
+`
+
+/** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
+const WINDOW_GUIDE = `# Changing widget windows
+
+Each widget has one floating window. The user controls it on the window and in the deepWidgets panel.
+
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, and chosen.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, or width and height together.
+3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
+4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
+5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. When chosen has locked, ask the user to unlock it. Else an agent set the lock, and window_set with locked false undoes it. A lock does not stop a change of the size. A locked window still takes clicks.
+7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
+8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
+9. Only the user shows or hides a window. You can read shown, but you can not set it.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -316,6 +363,13 @@ const hashToken = (token: string): string => createHash('sha256').update(token).
 /** True for an error of the widget runtime. The check is structural: the runtime class is not imported as a value. */
 function isWidgetError(error: unknown): error is Error & { code: WidgetErrorCode, rev?: number | undefined } {
   if (!(error instanceof Error) || error.name !== 'WidgetError') return false
+  const code = (error as { code?: unknown }).code
+  return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
+}
+
+/** True for an error of a change of the window data in the runtime (`window_manager.errors`), with the check of {@link isWidgetError}. */
+function isWindowError(error: unknown): error is Error & { code: WindowErrorCode, lockedBy?: unknown } {
+  if (!(error instanceof Error) || error.name !== 'WindowError') return false
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
 }
@@ -450,6 +504,60 @@ function mainRenderCheck(): RenderCheck {
     process.on('message', listen)
     const message: RenderCheckMessage = { type: 'deepwidgets-render-check', checkId, check }
     process.send(message, (error: Error | null) => {
+      if (error === null) return
+      done()
+      reject(error)
+    })
+  })
+}
+
+/** The IPC message of `widget_screenshot` between the host and Electron main. Same name as `apps/desktop/src/deepwidgets-screenshot.ts`. */
+const SCREENSHOT_MESSAGE = 'deepwidgets-screenshot'
+/** Electron main ends its capture in 5 s. The wait here is longer, so the answer of Electron main comes first. */
+const SCREENSHOT_LIMIT_MS = 10_000
+
+/** The answer of Electron main: the PNG in base64 with its size in pixels, or a refusal. Same shape as `ScreenshotAnswer` of Electron main. */
+const screenshotAnswerSchema = z.union([
+  z.object({
+    ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
+    scaledFrom: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).optional(),
+  }),
+  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'window-loading', 'capture-failed']), message: z.string() }),
+])
+type ScreenshotAnswer = z.infer<typeof screenshotAnswerSchema>
+
+/**
+ * window_manager.tools: ask Electron main over the IPC channel of the host for the PNG of the page of the widget window
+ * of a slug, as the render check asks. Electron main captures the page webContents only.
+ * @returns the ask. It rejects when the IPC channel is closed, when Electron main does not answer in time, or when the
+ *   answer has a shape that the host can not read.
+ */
+function mainScreenshot(): (slug: string) => Promise<ScreenshotAnswer> {
+  let next = 1
+  return (slug) => new Promise<ScreenshotAnswer>((resolve, reject) => {
+    if (!process.connected || process.send === undefined) {
+      reject(new Error('the IPC channel to Electron main is closed'))
+      return
+    }
+    const callId = next++
+    const listen = (message: unknown): void => {
+      const value = message as { type?: unknown, callId?: unknown, answer?: unknown } | null
+      if (typeof value !== 'object' || value === null || value.type !== SCREENSHOT_MESSAGE || value.callId !== callId) return
+      done()
+      const parsed = screenshotAnswerSchema.safeParse(value.answer)
+      if (parsed.success) resolve(parsed.data)
+      else reject(new Error(`Electron main gave a screenshot answer in a shape that the host can not read: ${z.prettifyError(parsed.error)}`))
+    }
+    const timer = setTimeout(() => {
+      done()
+      reject(new Error(`Electron main did not answer the screenshot of ${slug} in ${String(SCREENSHOT_LIMIT_MS)} ms`))
+    }, SCREENSHOT_LIMIT_MS)
+    function done(): void {
+      clearTimeout(timer)
+      process.off('message', listen)
+    }
+    process.on('message', listen)
+    process.send({ type: SCREENSHOT_MESSAGE, callId, slug }, (error: Error | null) => {
       if (error === null) return
       done()
       reject(error)
@@ -691,10 +799,23 @@ export class McpSettingsService extends Service {
   /** One write at a time, so two switches do not lose a key: each write reads the file that the last one wrote. */
   private writes: Promise<unknown> = Promise.resolve()
 
-  constructor(ctx: Context, settingsFile: string, portFile: string) {
+  /** The last request time of each agent name (`connect.host`), owned by `apply`; read only. */
+  private readonly lastRequestAt: ReadonlyMap<string, number>
+
+  constructor(ctx: Context, settingsFile: string, portFile: string, lastRequestAt: ReadonlyMap<string, number> = new Map()) {
     super(ctx, 'mcpSettings')
     this.settingsFile = settingsFile
     this.portFile = portFile
+    this.lastRequestAt = lastRequestAt
+  }
+
+  /**
+   * The time (`Date.now()`) of the last authenticated POST on `/mcp` for each agent name, the `agent` of the token
+   * handshake (`connect.host`). In memory only: a host restart clears it. The name is the label the caller sent.
+   * @returns a copy, so the caller can not change the map of the server.
+   */
+  lastRequests(): Record<string, number> {
+    return Object.fromEntries(this.lastRequestAt)
   }
 
   /** Each mode with its state at this moment, as `deepwidgets_modes` gives it. */
@@ -831,6 +952,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   function failure(error: unknown): CallToolResult {
     if (error instanceof ModeOffError) return modeOff(error.mode)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
+    if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -881,6 +1003,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   function buildServer(agentId: string): McpServer {
     const widgets = ctx.widgets
+    const records = ctx.widgetRecords
     const listInput = z.object({})
     const guideInput = z.object({ mode: z.enum(MODE_NAMES) })
     const describeInput = z.object({ slug: z.string() })
@@ -895,6 +1018,18 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const libraryTemplateInput = z.object({ slug: z.string().regex(SLUG).optional() })
     const installInput = z.object({ dir: z.string().min(1) })
     const slugInput = z.object({ slug: z.string().regex(SLUG) })
+    const windowGetInput = z.object({ slug: z.string() })
+    // window_manager.tools: the runtime parses the change again (pairs and size limits), on the path of the route. A
+    // field that the agent does not send has no key, as the runtime takes it.
+    const windowSetInput = z.object({
+      slug: z.string(),
+      layer: z.enum(['top', 'normal']).exactOptional(),
+      locked: z.boolean().exactOptional(),
+      x: z.number().int().exactOptional(),
+      y: z.number().int().exactOptional(),
+      width: z.number().int().exactOptional(),
+      height: z.number().int().exactOptional(),
+    }).strict()
     const mcp = new McpServer(
       { name: 'deepwidgets', version: '0.0.0' },
       // modes.instructions: Claude Code reads this text once, at connect, so it holds no fact that can go stale.
@@ -950,6 +1085,20 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       return out
     }))
 
+    mcp.registerTool('widget_screenshot', {
+      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A window that the user hid gives window-hidden.',
+      inputSchema: lenient(describeInput),
+      annotations: { readOnlyHint: true },
+    }, async (input) => {
+      const parsed = describeInput.safeParse(input ?? {})
+      if (!parsed.success) return toolError('invalid-args', z.prettifyError(parsed.error))
+      try {
+        return await screenshot(parsed.data.slug)
+      } catch (error) {
+        return failure(error)
+      }
+    })
+
     mcp.registerTool('widget_template', {
       description: 'Give the files of the TypeScript widget template, with the slug and title filled in. Write them into an empty folder, change them, then call widget_install with the absolute folder path.',
       inputSchema: lenient(templateInput),
@@ -960,11 +1109,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates.',
+      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, and the fields that only the user can change.',
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
-    }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : await guideText() }), {
-      invalidNextStep: 'Pass mode: interact, create, or library. deepwidgets_modes lists the modes.',
+    }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }), {
+      invalidNextStep: 'Pass mode: interact, create, library, or window. deepwidgets_modes lists the modes.',
     }))
 
     mcp.registerTool('widget_install', {
@@ -993,7 +1142,65 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         nextStep: `Write each file under the folder of the widget, next to src/. In src/index.ts, set catalog: '${name}@1' in the widget definition: it is the CATALOG_ID of page/child.tsx. Do not change page/index.html, page/main.tsx, or the dw-core block of page/styles.css. Then call widget_install with the absolute folder path. Call widget_guide with mode "library" for the page rules.`,
       }
     }, { mode: 'library' }))
+
+    mcp.registerTool('window_get', {
+      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, and chosen. chosen names the fields that the user set; window_set can not change them.',
+      inputSchema: lenient(windowGetInput),
+      annotations: { readOnlyHint: true },
+    }, tool(windowGetInput, ({ slug }) => {
+      windowSlug(slug)
+      return { slug, window: records.windowData(slug) }
+    }, { mode: 'window' }))
+
+    mcp.registerTool('window_set', {
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user.',
+      inputSchema: lenient(windowSetInput),
+    }, tool(windowSetInput, async ({ slug, ...change }) => {
+      windowSlug(slug)
+      return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
+    }, {
+      mode: 'window',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, or width and height together, each as a whole number. Call widget_guide with mode "window" for the rules.',
+    }))
     return mcp
+  }
+
+  /** window_manager.tools: Electron main captures each widget window. A CLI host has no Electron main. */
+  const capture = forwarded && process.connected ? mainScreenshot() : undefined
+
+  /**
+   * window_manager.tools: the answer of `widget_screenshot`, an MCP image of the page of the window of `slug`. `main` and
+   * a slug that `widget_list` does not give are unknown (`main_widget.widget`). A widget that is off has no window. The
+   * shown state of the runtime gives `window-hidden` before Electron main is asked.
+   */
+  async function screenshot(slug: string): Promise<CallToolResult> {
+    const listed = slug === MAIN_SLUG ? undefined : ctx.widgets.list().find((widget) => widget.slug === slug)
+    if (listed === undefined) throw unknownWidget(slug)
+    if (listed.off !== undefined) return toolError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
+    if (capture === undefined) return toolError('screenshot-unavailable', 'this host has no Electron main, so it has no widget windows')
+    if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the user hid the window of ${slug}`)
+    const answer = await capture(slug)
+    if (answer.ok) {
+      // screenshot_has_no_size_cap: Electron main scales a page with a side over 1600 device pixels down, and the text says so.
+      const scaled = answer.scaledFrom === undefined ? {} : { scaledFrom: answer.scaledFrom, note: `The page is ${String(answer.scaledFrom.width)} by ${String(answer.scaledFrom.height)} device pixels, so the image is scaled down to a longest side of 1600 pixels, with the same aspect ratio.` }
+      return { content: [{ type: 'image', data: answer.png, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify({ slug, width: answer.width, height: answer.height, ...scaled }) }] }
+    }
+    // Each refusal of Electron main has its own code: a page that loads and a failed capture are not a failed host.
+    return toolError(answer.code, answer.message)
+  }
+
+  /**
+   * window_manager.tools: refuse a slug with no widget window before a window tool reads or writes it. `main` is unknown,
+   * as in widget_describe (`main_widget.widget`). A live or a failed widget has a window. A widget that safe mode keeps
+   * off, or a slug that is turned off or removed, has no window (`no-window`, as the route gives it). Another slug is
+   * unknown.
+   */
+  function windowSlug(slug: string): void {
+    if (slug === MAIN_SLUG) throw unknownWidget(slug)
+    const listed = ctx.widgets.list().find((widget) => widget.slug === slug)
+    if (listed !== undefined && listed.off === undefined) return
+    if (listed !== undefined || ctx.widgetRecords.windowKnown(slug)) throw noWindow(slug)
+    throw unknownWidget(slug)
   }
 
   /**
@@ -1023,8 +1230,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return outcome
   }
 
+  /**
+   * The last request time of each agent name (`connect.host`): the `agent` of the token row, not its `agentId`. Each
+   * authenticated POST on `/mcp` deletes then sets the name, so the first key is the least recent one. In memory only.
+   */
+  const lastRequestAt = new Map<string, number>()
+
   // main_widget.settings: the Settings tab reads and writes the settings file and reads the port file of this row.
-  new McpSettingsService(ctx, settingsFile, portFile)
+  new McpSettingsService(ctx, settingsFile, portFile, lastRequestAt)
 
   /** The installer, while the plugin manager and the profile are there (`widget_phase2.creation`). */
   let installer: WidgetInstaller | undefined
@@ -1161,6 +1374,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (row === undefined) {
       send(res, 401, { error: 'missing or unknown bearer token; POST /mcp/token { agent, challenge } first' }, { 'www-authenticate': 'Bearer' })
       return
+    }
+    if (req.method === 'POST') {
+      lastRequestAt.delete(row.agent)
+      lastRequestAt.set(row.agent, Date.now())
+      for (const name of lastRequestAt.keys()) {
+        if (lastRequestAt.size <= MAX_LAST_REQUEST_NAMES) break
+        lastRequestAt.delete(name)
+      }
     }
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike

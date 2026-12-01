@@ -42,7 +42,7 @@
  *   logs a line too;
  * - a bundle with no page/ installs with the host gates only. The page link goes, and the builds stay.
  * The mode library (agent_library.guide), in the CLI host:
- * - deepwidgets_modes lists interact, create, and library. library_template gives five files: the fixed files of the
+ * - deepwidgets_modes lists interact, create, library, and window. library_template gives five files: the fixed files of the
  *   template, and an example child with the catalog <slug>@1 and an example library that extends the shell library;
  * - a bundle from widget_template and library_template, with only catalog set in src/index.ts, passes each gate;
  * - with { "modes": { "library": false } }, library_template, widget_install of a bundle with page/, and widget_reload
@@ -265,8 +265,8 @@ async function hostPart() {
   const slugs = async () => (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   try {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
-    const want = ['deepwidgets_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_template']
-    check('tools/list has deepwidgets_modes, the four interact tools, the five create tools, and library_template', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
+    const want = ['deepwidgets_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
+    check('tools/list has deepwidgets_modes, the five interact tools, the five create tools, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''
@@ -754,8 +754,8 @@ async function libraryPart(call, slugs) {
   const pageDir = join(profileDir, 'deepwidgets-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('deepwidgets_modes')).body?.modes ?? []
   const library = modes.find((mode) => mode.name === 'library')
-  check('deepwidgets_modes lists interact, create, and library; library has the setting modes.library and the tool library_template',
-    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library']) && library?.on === true && library?.setting === 'modes.library' && JSON.stringify(library?.tools) === JSON.stringify(['library_template']),
+  check('deepwidgets_modes lists interact, create, library, and window; library has the setting modes.library and the tool library_template',
+    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && library?.on === true && library?.setting === 'modes.library' && JSON.stringify(library?.tools) === JSON.stringify(['library_template']),
     JSON.stringify(modes))
 
   const answer = await call('library_template', { slug: LIBRARY_SLUG })

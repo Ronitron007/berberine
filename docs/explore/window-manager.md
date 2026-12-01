@@ -281,6 +281,33 @@ These facts bear on the build:
 
 - The defaults of the agent apply only to a new widget. A reinstall changes no window data. This also holds for a field that the operator never changed.
 
+## Call: a quieter bar `wm_design.chrome`
+
+**Status: decided.** On 2026-11-29 the operator asked for a way to minimise or close a widget from the widget, with fewer buttons. The operator approved the mocks on the same day.
+
+The research came from web search results. Nobody checked these apps by hand.
+
+| App | Pattern | Lesson |
+|---|---|---|
+| Codex Pets | One small floating companion. A status bubble shows only when something changes. A command or a setting shows or hides it. | No buttons on the object |
+| BetterTouchTool floating menus | Always visible, or open on hover, or show on a trigger | Small by default, large on intent |
+| Atoll and Alcove | A small state that grows on hover and shows controls on a click | Two steps |
+| macOS desktop widgets | No chrome. A drag moves the widget, and a right click edits it. | The widget is the handle |
+
+The decision:
+
+- At rest, a widget shows only its content.
+
+- On hover, a small pill at the top-right corner shows a grip and a more button.
+
+- The more menu has Keep on top, Lock position, Minimise, and Close.
+
+- Minimise makes the window a chip with the title and one live value.
+
+- Close is the Hide of the panel. Before this decision, the bar had no Hide button.
+
+The spec is `window_manager.pill`. The plan units are `wm.pill` and `wm.chip`.
+
 ## Points that follow from the answers `wm_design.derived`
 
 The operator did not answer these points one by one. Each one follows from an answer above or from a spec. The operator can change each one.

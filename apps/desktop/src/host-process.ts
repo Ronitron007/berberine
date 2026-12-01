@@ -14,6 +14,8 @@ import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from
 import { parseWidgetPages, type WidgetPages } from './deepwidgets-origin.ts'
 // deepwidgets-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
 import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
+import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './deepwidgets-screenshot.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 
 interface ReadyEvent {
@@ -47,10 +49,16 @@ interface PlatformSessionEvent {
 // type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
 //   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
 //   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+// deepwidgets-trim: window_manager.tools. The request of the screenshot of a widget page is one more event.
+// type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+//   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
 type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
+  | { readonly type: 'deepwidgets-screenshot'; readonly callId: number; readonly slug: string }
 
 // deepwidgets-trim: agent_library.build_gate.render. The deepWidgets events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
@@ -111,6 +119,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // deepwidgets-trim: added case; main_widget.settings.
     case LOGIN_ITEM_MESSAGE:
       return parseLoginItemRequest(candidate) !== undefined
+    // deepwidgets-trim: added case; window_manager.tools.
+    case SCREENSHOT_MESSAGE:
+      return parseScreenshotRequest(candidate) !== undefined
     case 'ready':
       return typeof candidate.url === 'string'
     case 'platform-session': {
@@ -233,6 +244,7 @@ export class DesktopHostProcess {
    * @param onRenderCheck - deepWidgets `agent_library.build_gate.render`: runs the render check of a built page.
    * @param onPages - deepWidgets `agent_library.serving.changes`: the page state of the widgets, at each change.
    * @param onLoginItem - deepWidgets `main_widget.settings`: reads or sets the login item that the Host asks for.
+   * @param onScreenshot - deepWidgets `window_manager.tools`: captures the page of the widget window of a slug.
    */
   constructor(
     private readonly node: string,
@@ -254,6 +266,8 @@ export class DesktopHostProcess {
     private readonly onPages?: (pages: WidgetPages) => void,
     // deepwidgets-trim: added parameter; main_widget.settings. Reads or sets the login item that the Host asks for.
     private readonly onLoginItem?: (open: boolean | null) => LoginItemAnswer,
+    // deepwidgets-trim: added parameter; window_manager.tools. Captures the page of the widget window that the Host asks for.
+    private readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>,
   ) {}
 
   /**
@@ -314,6 +328,8 @@ export class DesktopHostProcess {
       }
       // deepwidgets-trim: added branch; main_widget.settings.
       else if (message.type === 'deepwidgets-login-item') this.loginItem(child, message.callId, message.open)
+      // deepwidgets-trim: added branch; window_manager.tools.
+      else if (message.type === 'deepwidgets-screenshot') this.screenshot(child, message.callId, message.slug)
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true
         else this.fail(new Error('dsh desktop host acknowledged an unrequested shutdown'))
@@ -375,6 +391,23 @@ export class DesktopHostProcess {
     const answer: LoginItemAnswer = this.onLoginItem?.(open) ?? { ok: false, code: 'login-item-failed', message: 'Electron main has no login item' }
     // A Host that exited during the call gets no answer.
     if (child.connected) child.send({ type: LOGIN_ITEM_MESSAGE, callId, answer }, (_error) => {})
+  }
+
+  /**
+   * deepWidgets `window_manager.tools`: capture the page of the widget window of `slug` and send the answer to the Host.
+   * A Host with no handler here gets `no-window`, so the tool tells the agent that no window is there.
+   * @param child - the Host process that asked.
+   * @param callId - the id of the request, echoed in the answer.
+   * @param slug - the slug of the widget window.
+   */
+  private screenshot(child: ChildProcess, callId: number, slug: string): void {
+    const run = this.onScreenshot ?? ((): Promise<ScreenshotAnswer> => Promise.resolve({ ok: false, code: 'no-window', message: 'Electron main has no widget windows' }))
+    void run(slug).catch((error: unknown): ScreenshotAnswer => ({
+      ok: false, code: 'capture-failed', message: error instanceof Error ? error.message : String(error),
+    })).then((answer) => {
+      // A Host that exited during the capture gets no answer.
+      if (child.connected) child.send({ type: SCREENSHOT_MESSAGE, callId, answer }, (_error) => {})
+    })
   }
 
   /**
