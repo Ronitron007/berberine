@@ -2,6 +2,8 @@
 
 29 November 2026
 
+**Operator decision update (1 December 2026).** OpenUI stays as the program layer, and Vercel UI SDK supplies the control primitives under it (`widget.ui_sdk_under_openui`). This supersedes each removal of OpenUI below. The data is in the spike `ui_sdk_spike` (`docs/explore/widget-system/ui-sdk-spike.md`).
+
 This document records the settled product and UI architecture verdict for [docs/specs/product-direction.md](../../specs/product-direction.md), superseding the remote-connector-first framing in [architecture.md](architecture.md) and [decision-history.md](decision-history.md) as well as the OpenUI-retention and React-18-deferral positions in [ephemeral-surface-design.md](ephemeral-surface-design.md) and [widget-interaction-ui-sdk.md](widget-interaction-ui-sdk.md).
 
 ## 1. Settled executive verdict

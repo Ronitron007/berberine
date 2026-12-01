@@ -43,7 +43,7 @@ $DSH_HOME/deepwidgets/kit/
 
 - `package.json` names each core package as `link:./core/<name>`. `pnpm-workspace.yaml` of the version names each one in `overrides`, with the same link, because pnpm 11 ignores `overrides` in `package.json`. Without the overrides, pnpm can put a copy of React from npm in place of the core (`kit.checked.core_link`).
 
-- The overrides also link `react-is` to the copy of the app, through `core/react-is`. `react-is` is not an allowed page import. The major version of `react-is` must match the major version of React. Without the link, an extra can get another `react-is`: under React 19, `recharts` with `prop-types` got `react-is` 16.13.1, and its chart cells lost their fill. `recharts` 2 got 18.3.1 and drew nothing (the review of PR #180, verified by a run).
+- The overrides also link `react-is` to the copy of the app, through `core/react-is`. `react-is` is not an allowed page import. The major version of `react-is` must match the major version of React. Without the link, an extra can get another `react-is`: under React 19, `recharts` with `prop-types` got `react-is` 16.13.1, and its chart cells lost their fill. `recharts` 2 got 18.3.1 and drew nothing (the review of PR #180, verified by a run). A kit version made before this rule gets the link at its next change, `add` or `remove`. The host start does not change it. The operator accepted this on 2026-12-01, because no profile in use has such a kit.
 
 - `package.json` names each extra with an exact version. `pnpm add --save-exact` with a range still writes a range, so the service writes the exact version that pnpm resolved.
 

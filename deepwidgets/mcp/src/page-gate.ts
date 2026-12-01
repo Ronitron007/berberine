@@ -70,13 +70,17 @@ export const ALLOWED_TEXT = `${ALLOWED.filter((name) => !name.startsWith('vite/'
 
 /**
  * The packages of the widget kit for one run of the page gates (`kit.gates`): the real folder of each core package and
- * of each extra of the current kit version, by package name. `folders()` of the service `kit` gives them.
+ * of each extra of the current kit version, by package name, and the folder of `react-is`, which the kit links
+ * (`kit.folder`). `folders()` of the service `kit` gives them.
  */
 export interface PageKit {
   /** The kit version. The name of a page build hashes it, so a kit change builds each page again. */
   version: number
+  /** The core. The name of a page build hashes the version of each one, so an app update builds each page again. */
   core: Record<string, string>
   extras: Record<string, string>
+  /** The `react-is` of the app. It is no allowed page import, and the name of a page build hashes its version. */
+  reactIs: string
 }
 
 /** What Electron main gets for the render check (`agent_library.build_gate.render`). */
@@ -198,11 +202,19 @@ async function pageLinks(dir: string): Promise<string[]> {
   return links
 }
 
+/** The version in the `package.json` of the package folder `folder`. */
+async function packageVersion(folder: string): Promise<string> {
+  const version = (JSON.parse(await readFile(join(folder, 'package.json'), 'utf8')) as { version?: unknown }).version
+  if (typeof version !== 'string') throw new Error(`the package in ${folder} has no version`)
+  return version
+}
+
 /**
- * The hash that names a page build: the kit version, then the relative path and the text of each file of the page,
- * sorted (`kit.gates`). An install of the same sources after a kit change thus builds the page again.
+ * The hash that names a page build (`kit.gates`): the kit version, the name and the version of each core package and
+ * of `react-is`, sorted, then the relative path and the text of each file of the page, sorted. An install of the same
+ * sources after a kit change, or after an app update that changes the core, thus builds the page again.
  */
-async function buildHash(page: string, kitVersion: number): Promise<string> {
+async function buildHash(page: string, kit: PageKit): Promise<string> {
   const files: string[] = []
   const walk = async (dir: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -212,7 +224,9 @@ async function buildHash(page: string, kitVersion: number): Promise<string> {
     }
   }
   await walk(page)
-  const hash = createHash('sha256').update(`kit ${String(kitVersion)}`).update('\0')
+  const hash = createHash('sha256').update(`kit ${String(kit.version)}`).update('\0')
+  const linked = [...Object.entries(kit.core), ['react-is', kit.reactIs] as const].sort(([a], [b]) => a.localeCompare(b))
+  for (const [name, folder] of linked) hash.update(`${name}@${await packageVersion(folder)}`).update('\0')
   for (const file of files.sort()) hash.update(relative(page, file)).update('\0').update(await readFile(file)).update('\0')
   return hash.digest('hex').slice(0, 16)
 }
@@ -270,6 +284,13 @@ async function stagePage(dir: string, stagingRoot: string, kit: PageKit): Promis
       allowImportingTsExtensions: true,
       types: [],
       lib: ['es2024', 'dom', 'dom.iterable'],
+      paths: {
+        'react': ['./node_modules/@types/react'],
+        'react/jsx-runtime': ['./node_modules/@types/react/jsx-runtime'],
+        'react/jsx-dev-runtime': ['./node_modules/@types/react/jsx-dev-runtime'],
+        'react-dom': ['./node_modules/@types/react-dom'],
+        'react-dom/client': ['./node_modules/@types/react-dom/client'],
+      },
     },
     files: [join(staging, 'page-env.d.ts')],
     include: ['page/**/*'],
@@ -395,7 +416,7 @@ export async function runPageGates(dir: string, input: PageInput, tools: PageToo
   gates.push(files)
   if (!files.ok) return { gates }
   const { staging, page } = await stagePage(dir, folders.stagingRoot, kit)
-  const name = `page-${await buildHash(page, kit.version)}`
+  const name = `page-${await buildHash(page, kit)}`
   const made = !existsSync(folders.slugDir)
   await mkdir(folders.slugDir, { recursive: true })
   const slugDir = await realpath(folders.slugDir)

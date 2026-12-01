@@ -315,6 +315,14 @@ describe('connect.writers: detect and preview', () => {
     expect(await writers['claude-code'].detect()).toBe(true)
   })
 
+  it('finds Cursor by its new bundle name Grok Build', async () => {
+    const { env, roots } = await setup()
+    const cursor = connectWriters(env).cursor
+    expect(await cursor.detect()).toBe(false)
+    await mkdir(join(roots, 'Grok Build.app'))
+    expect(await cursor.detect()).toBe(true)
+  })
+
   it('previews the exact entry or the exact command', async () => {
     const { env } = await setup()
     const writers = connectWriters(env)

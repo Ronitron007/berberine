@@ -22,7 +22,7 @@ These parts are not in the branch yet:
 
 ## What stays `react19.keep`
 
-- OpenUI stays, with the pin of `@openuidev/react-lang` 1.0.1 (`standing.hard.openui_internals`). The decision about UI SDK comes after the spike.
+- OpenUI stays, with the pin of `@openuidev/react-lang` 1.0.1 (`standing.hard.openui_internals`). On 2026-12-01 the operator decided that OpenUI stays and UI SDK goes under it (`widget.ui_sdk_under_openui`).
 
 - Electron stays at 44.7.0 (`head.rules`). The upstream DSH move to React 19 also moves Electron to 44.11.5. A sync with upstream is a later decision of the operator.
 

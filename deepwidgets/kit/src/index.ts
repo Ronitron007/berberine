@@ -40,7 +40,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import { withFileLock } from '@deepseek-ai/dsh-atomic-write'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import { z } from 'zod'
-import { appCoreFolders, CORE, firstManifestText, isCore, pnpmfileText, repositoryPnpm, workspaceText } from './folder.ts'
+import { appCoreFolders, appReactIsFolder, CORE, firstManifestText, isCore, isLinked, pnpmfileText, REACT_IS, repositoryPnpm, workspaceText } from './folder.ts'
 import type { CoreName } from './folder.ts'
 import { immaturePackage, logBlock, NOT_FOUND_CODES, outputTail, passed, pnpmCode, refusedPackage, runPnpm, wasRefused } from './pnpm.ts'
 import type { PnpmCommand, PnpmRun } from './pnpm.ts'
@@ -163,11 +163,16 @@ export interface KitState {
   extras: KitPackage[]
 }
 
-/** What `folders()` gives: the real folder of each core package and of each extra of the current version. */
+/**
+ * What `folders()` gives: the real folder of each core package and of each extra of the current version, and the real
+ * folder of `react-is`, which the overrides link (`kit.folder`). The name of a page build hashes the versions of the
+ * core and of `react-is` (`kit.gates`).
+ */
 export interface KitFolders {
   version: number
   core: Record<string, string>
   extras: Record<string, string>
+  reactIs: string
 }
 
 type Availability = { available: true } | { available: false, reason: string }
@@ -192,6 +197,15 @@ function changeErrorOf(error: unknown): KitChangeError {
   }
 }
 
+/**
+ * The refusal `in-core` of `add` and `remove` for a package that the kit links to the app: a core package, or `react-is`,
+ * which is not an allowed page import (`kit.folder`).
+ */
+function linkedError(name: string): KitError {
+  const what = isCore(name) ? 'is in the core of the kit' : 'is linked to the copy of the app and is not an allowed page import'
+  return new KitError('in-core', `${name} ${what}, which only an app update changes`, { package: name })
+}
+
 /** A change for people and for the host log: `add date-fns@^4` or `remove date-fns`. */
 const targetText = (target: KitChangeTarget): string => target.kind === 'add' ? `add ${target.spec}` : `remove ${target.name}`
 
@@ -214,6 +228,8 @@ export class KitService extends Service {
   private availability: Availability = { available: false, reason: 'the kit has not started' }
   /** The real folders of the core in the app; undefined when they do not resolve. */
   private core: Record<CoreName, string> | undefined
+  /** The real folder of `react-is` in the app, which `core/react-is` links (`kit.folder`); undefined with no core. */
+  private reactIs: string | undefined
   private readonly started: Promise<void>
   /** True when the start ended, with or without success. `folders()` reads it and never waits for the start. */
   private startDone = false
@@ -253,7 +269,10 @@ export class KitService extends Service {
    */
   private async start(): Promise<void> {
     try {
-      this.core = appCoreFolders()
+      const core = appCoreFolders()
+      const reactIs = appReactIsFolder()
+      this.core = core
+      this.reactIs = reactIs
       await mkdir(join(this.dir, 'versions'), { recursive: true })
       this.pnpmVersion = await this.checkPnpm()
       // kit.service.lock: the start waits for a change of another process, so it never removes a version in work.
@@ -399,16 +418,17 @@ export class KitService extends Service {
   }
 
   /**
-   * Point each link `core/<name>` of the version `dir` at the folder of the core package in the app. The lockfile holds
-   * only the relative links, so an app update changes the core and not the lockfile. Each link in `node_modules` goes
-   * through `core/`, so no install is needed after it.
+   * Point each link `core/<name>` of the version `dir` at the folder of the core package in the app, and `core/react-is`
+   * at the `react-is` of the app (`kit.folder`). The lockfile holds only the relative links, so an app update changes
+   * the core and not the lockfile. Each link in `node_modules` goes through `core/`, so no install is needed after it.
    */
   private async linkCore(dir: string): Promise<void> {
     const core = this.core
-    if (core === undefined) throw new Error('the core folders of the app are not known')
-    for (const name of CORE) {
+    const reactIs = this.reactIs
+    if (core === undefined || reactIs === undefined) throw new Error('the core folders of the app are not known')
+    const targets: [string, string][] = [...CORE.map((name): [string, string] => [name, core[name]]), [REACT_IS, reactIs]]
+    for (const [name, target] of targets) {
       const link = join(dir, 'core', name)
-      const target = core[name]
       if (await readlink(link).catch(() => undefined) === target) continue
       await mkdir(dirname(link), { recursive: true })
       const temp = `${link}.${randomBytes(6).toString('hex')}.tmp`
@@ -581,16 +601,17 @@ export class KitService extends Service {
    * of a change that it took, so a caller may drop that promise. A refusal at once gives a promise that is already
    * rejected, and a caller must handle it in the same turn: a rejection with no handler ends the host.
    * @returns the kit after the change.
-   * @throws {KitError} `in-core` for a core package, `not-found` for a spec that is not an npm package name with an
-   * optional version or range and for a package or version that npm does not have, `install-failed` with the pnpm code
-   * and the package, or `kit-unavailable` when the kit has no version. A refusal leaves the current version as it was.
+   * @throws {KitError} `in-core` for a core package or `react-is`, `not-found` for a spec that is not an npm package
+   * name with an optional version or range and for a package or version that npm does not have, `install-failed` with
+   * the pnpm code and the package, or `kit-unavailable` when the kit has no version. A refusal leaves the current version
+   * as it was.
    * `in-core` and the `not-found` of a spec refuse at once: the kit takes no change, and `last` stays.
    */
   add(spec: string): Promise<KitState> {
     const match = SPEC.exec(spec)
     const name = match?.[1]
     if (name === undefined || spec.length > 300) return Promise.reject(new KitError('not-found', `${JSON.stringify(spec)} is not an npm package name with an optional version or range`, { package: spec }))
-    if (isCore(name)) return Promise.reject(new KitError('in-core', `${name} is in the core of the kit, which only an app update changes`, { package: name }))
+    if (isLinked(name)) return Promise.reject(linkedError(name))
     return this.change({ kind: 'add', spec }, async (dir) => {
       const run = await this.pnpmIn(dir, ['add', '--save-exact', spec], CHANGE_LIMIT_MS)
       if (!passed(run)) throw this.changeError(run, name)
@@ -611,12 +632,12 @@ export class KitService extends Service {
   /**
    * Remove one extra. The kit takes the change as {@link add} does.
    * @returns the kit after the change.
-   * @throws {KitError} `in-core` for a core package, `not-found` when the kit has no such extra, `install-failed`, or
-   * `kit-unavailable`. A refusal leaves the current version as it was. `in-core` and the `not-found` of a name that npm
-   * does not allow refuse at once, with no change.
+   * @throws {KitError} `in-core` for a core package or `react-is`, `not-found` when the kit has no such extra,
+   * `install-failed`, or `kit-unavailable`. A refusal leaves the current version as it was. `in-core` and the `not-found`
+   * of a name that npm does not allow refuse at once, with no change.
    */
   remove(name: string): Promise<KitState> {
-    if (isCore(name)) return Promise.reject(new KitError('in-core', `${name} is in the core of the kit, which only an app update changes`, { package: name }))
+    if (isLinked(name)) return Promise.reject(linkedError(name))
     if (!NAME.test(name)) return Promise.reject(new KitError('not-found', `${JSON.stringify(name)} is not an npm package name`, { package: name }))
     return this.change({ kind: 'remove', name }, async (dir) => {
       if ((await manifestDependencies(dir))[name] === undefined) throw new KitError('not-found', `the kit has no extra ${name}`, { package: name })
@@ -673,7 +694,8 @@ export class KitService extends Service {
   }
 
   /**
-   * The real folder of each core package and of each extra of the current version, for the page gates (`kit.gates`).
+   * The real folder of each core package and of each extra of the current version, for the page gates (`kit.gates`), and
+   * the folder of `react-is` (`kit.folder`), whose version the name of a page build hashes. `react-is` is no extra.
    * It never waits for the start or for the lock (`kit.service.lock`), so the installer queue never stops on the kit.
    * A change of this process does not hold it back: `current` names a whole version until the change swaps it.
    * @throws {KitError} `kit-unavailable` at once while the start runs, while another process holds the lock of the
@@ -685,13 +707,13 @@ export class KitService extends Service {
     const holder = await this.otherLockHolder()
     if (holder !== undefined) throw new KitError('kit-unavailable', `the widget kit is not ready: the process ${String(holder)} holds its lock and changes it now`)
     const version = await this.currentVersion()
-    if (version === undefined || this.core === undefined) throw new KitError('kit-unavailable', 'the widget kit has no version')
+    if (version === undefined || this.core === undefined || this.reactIs === undefined) throw new KitError('kit-unavailable', 'the widget kit has no version')
     const dir = this.versionDir(version)
     const extras: Record<string, string> = {}
     for (const name of Object.keys(await manifestDependencies(dir))) {
       if (!isCore(name)) extras[name] = await realpath(join(dir, 'node_modules', name))
     }
-    return { version, core: { ...this.core }, extras }
+    return { version, core: { ...this.core }, extras, reactIs: this.reactIs }
   }
 
   /** Stop the pnpm runs and wait for the start and the changes to end. */
