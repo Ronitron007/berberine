@@ -1,0 +1,32 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "guide",
+    "args": {}
+  },
+  "ms": 12,
+  "isError": false,
+  "body": {
+    "result": {
+      "guide": "Quickboard: a Quickdraw whiteboard. Coordinates in page px, origin top left, y down.\nEach call is complete in the widget: it builds the Quickdraw records here, so it works while the window is hidden.\nadd {elements:[...]} takes simple input:\n  {type:\"rectangle\"|\"ellipse\"|\"diamond\"|\"triangle\"|\"hexagon\"|\"star\"|\"cloud\", x, y, width?=160, height?=80, label?:\"text\", color?, fill?, id?}\n  {type:\"text\", x, y, text, fontSize?}   {type:\"note\", x, y, text, color?}\n  {type:\"arrow\"|\"line\", from?:\"<id>\", to?:\"<id>\", label?, x?, y?, points?:[[0,0],[dx,dy]]}\n  {type:\"freedraw\", points:[[x,y],...]}\n  color and fill: a hex value (mapped to the nearest of 12 colors) or a color id: black, grey, light-violet, violet, blue, light-blue, yellow, orange, green, light-green, light-red, red.\n  One shape has one color: fill makes the body the pastel of that color. strokeStyle: solid|dashed|dotted|draw. strokeWidth: px.\n  An arrow with from and to stays bound: when the agent or the user moves a bound shape, the widget routes the arrow again.\nset {elements:[...]} replaces the board with the same input, or with full Quickdraw records (they have typeName).\nupdate {changes:[{id, x?, y?, width?, height?, angle?, color?, fill?, text?, label?, fontSize?, strokeStyle?, strokeWidth?, from?, to?}]}.\nremove {ids:[...]} (an arrow takes its label), clear {}.\nQueries: tree (one line per record), get (full records; assets:true adds the image data).",
+      "editable": [
+        "x",
+        "y",
+        "width",
+        "height",
+        "angle",
+        "color",
+        "fill",
+        "text",
+        "label",
+        "fontSize",
+        "strokeStyle",
+        "strokeWidth",
+        "from",
+        "to"
+      ]
+    },
+    "rev": 0
+  }
+}

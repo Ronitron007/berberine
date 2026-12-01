@@ -1,0 +1,29 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "straw",
+          "from": [
+            0.2,
+            3,
+            0.5
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "straw"
+      ]
+    },
+    "rev": 201
+  }
+}

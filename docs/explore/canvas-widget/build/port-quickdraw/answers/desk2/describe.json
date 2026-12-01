@@ -1,0 +1,378 @@
+{
+  "tool": "widget_describe",
+  "args": {
+    "slug": "quickboard"
+  },
+  "ms": 392,
+  "isError": false,
+  "body": {
+    "slug": "quickboard",
+    "title": "Quickboard",
+    "rev": 9,
+    "programRev": 1,
+    "catalog": "quickboard@1",
+    "actions": [
+      {
+        "name": "add",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "rectangle",
+                      "ellipse",
+                      "diamond",
+                      "triangle",
+                      "hexagon",
+                      "star",
+                      "cloud",
+                      "text",
+                      "note",
+                      "arrow",
+                      "line",
+                      "freedraw"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "angle": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fill": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "fontSize": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeWidth": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeStyle": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "draw"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "set",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "typeName": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "update",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "changes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "angle": {
+                    "type": "number"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fill": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "fontSize": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeStyle": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "draw"
+                    ]
+                  },
+                  "strokeWidth": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "remove",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "clear",
+        "kind": "mutation",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "sync",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "put": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "typeName": {
+                    "type": "string",
+                    "enum": [
+                      "shape",
+                      "asset"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "typeName"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "put",
+            "removed"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "get",
+        "kind": "query",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "assets": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "tree",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "guide",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "scene",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      }
+    ],
+    "source": "<work>/port-quickdraw/quickboard",
+    "state": {
+      "records": {},
+      "nextId": 1,
+      "agentRev": 9,
+      "userWrites": 0
+    }
+  }
+}

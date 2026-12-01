@@ -1,0 +1,75 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "db",
+          "x": 460,
+          "fill": "#ffc9c9"
+        },
+        {
+          "id": "api",
+          "label": "API v2"
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "db",
+        "api"
+      ],
+      "rerouted": [],
+      "records": [
+        {
+          "id": "db",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 460,
+          "y": 80,
+          "rot": 0,
+          "z": 2,
+          "props": {
+            "geo": "ellipse",
+            "w": 160,
+            "h": 90,
+            "color": "light-red",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Database"
+          }
+        },
+        {
+          "id": "api",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 80,
+          "y": 80,
+          "rot": 0,
+          "z": 1,
+          "props": {
+            "geo": "rectangle",
+            "w": 180,
+            "h": 80,
+            "color": "light-blue",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "API v2"
+          }
+        }
+      ],
+      "rev": 8
+    },
+    "rev": 8
+  }
+}

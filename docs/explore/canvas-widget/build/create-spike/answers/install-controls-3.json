@@ -1,0 +1,82 @@
+{
+  "tool": "widget_install",
+  "args": {
+    "dir": "<work>/create-spike/canvas"
+  },
+  "ms": 9121,
+  "isError": false,
+  "body": {
+    "slug": "canvas",
+    "replaced": true,
+    "application": "applied",
+    "programUpdated": false,
+    "gates": [
+      {
+        "gate": "compile",
+        "ok": true,
+        "ms": 39,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "lint",
+        "ok": true,
+        "ms": 462,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "test",
+        "ok": true,
+        "ms": 1619,
+        "diagnostics": [],
+        "warnings": [
+          "action mode: its args schema refuses {}, so the test run did not call it",
+          "action set: its args schema refuses {}, so the test run did not call it",
+          "action add: its args schema refuses {}, so the test run did not call it",
+          "action update: its args schema refuses {}, so the test run did not call it",
+          "action remove: its args schema refuses {}, so the test run did not call it",
+          "action select: its args schema refuses {}, so the test run did not call it"
+        ]
+      },
+      {
+        "gate": "page-files",
+        "ok": true,
+        "ms": 4,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "page-types",
+        "ok": true,
+        "ms": 313,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "page-build",
+        "ok": true,
+        "ms": 3074,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "page-render",
+        "ok": true,
+        "ms": 686,
+        "diagnostics": [],
+        "warnings": []
+      }
+    ],
+    "warnings": [
+      "action mode: its args schema refuses {}, so the test run did not call it",
+      "action set: its args schema refuses {}, so the test run did not call it",
+      "action add: its args schema refuses {}, so the test run did not call it",
+      "action update: its args schema refuses {}, so the test run did not call it",
+      "action remove: its args schema refuses {}, so the test run did not call it",
+      "action select: its args schema refuses {}, so the test run did not call it"
+    ],
+    "page": "<work>/create-spike/home/profiles/desktop/deepwidgets-widgets/canvas/page",
+    "nextStep": "Call widget_describe with the slug, then widget_call each action to check it."
+  }
+}

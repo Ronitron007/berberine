@@ -1,0 +1,47 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "note",
+          "id": "hn",
+          "x": 700,
+          "y": 300,
+          "text": "to remove"
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "hn"
+      ],
+      "records": [
+        {
+          "id": "hn",
+          "typeName": "shape",
+          "type": "note",
+          "x": 700,
+          "y": 300,
+          "rot": 0,
+          "z": 12,
+          "props": {
+            "text": "to remove",
+            "color": "yellow",
+            "size": "m",
+            "font": "draw",
+            "scale": 1
+          }
+        }
+      ],
+      "rev": 17
+    },
+    "rev": 21
+  }
+}

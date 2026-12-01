@@ -1,0 +1,28 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "nope",
+          "pos": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 3,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "handler-error",
+      "message": "unknown id nope in mode 3d",
+      "nextStep": "The action threw. Do not retry unchanged. Tell the user the message."
+    }
+  }
+}

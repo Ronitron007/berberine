@@ -1,0 +1,13 @@
+{"electron":"44.7.0","sample_ms":6000,"window":"show:false (hidden)"}
+{"mode":"static-webgl","throttling":true,"visibility":"visible","frames_per_s":0,"timer_ticks_per_s":0,"renderer_cpu_pct":0,"gpu_cpu_pct":0}
+{"mode":"static-webgl","throttling":false,"visibility":"visible","frames_per_s":0,"timer_ticks_per_s":0,"renderer_cpu_pct":0,"gpu_cpu_pct":0}
+{"mode":"raf-idle","throttling":true,"visibility":"visible","frames_per_s":120.3,"timer_ticks_per_s":0,"renderer_cpu_pct":0.4,"gpu_cpu_pct":0.2}
+[62452:1201/174445.003833:ERROR:base/process/process_mac.cc:53] task_policy_set TASK_CATEGORY_POLICY: (os/kern) invalid argument (4)
+[62452:1201/174445.004777:ERROR:base/process/process_mac.cc:98] task_policy_set TASK_SUPPRESSION_POLICY: (os/kern) invalid argument (4)
+{"mode":"raf-idle","throttling":false,"visibility":"visible","frames_per_s":120,"timer_ticks_per_s":0,"renderer_cpu_pct":0.5,"gpu_cpu_pct":0.2}
+{"mode":"raf-webgl","throttling":true,"visibility":"visible","frames_per_s":119.8,"timer_ticks_per_s":0,"renderer_cpu_pct":1.4,"gpu_cpu_pct":2.6}
+[62452:1201/174501.689495:ERROR:base/process/process_mac.cc:53] task_policy_set TASK_CATEGORY_POLICY: (os/kern) invalid argument (4)
+[62452:1201/174501.689527:ERROR:base/process/process_mac.cc:98] task_policy_set TASK_SUPPRESSION_POLICY: (os/kern) invalid argument (4)
+{"mode":"raf-webgl","throttling":false,"visibility":"visible","frames_per_s":120.2,"timer_ticks_per_s":0,"renderer_cpu_pct":1.2,"gpu_cpu_pct":2.2}
+{"mode":"timer","throttling":true,"visibility":"visible","frames_per_s":0,"timer_ticks_per_s":100,"renderer_cpu_pct":0.1,"gpu_cpu_pct":0}
+{"mode":"timer","throttling":false,"visibility":"visible","frames_per_s":0,"timer_ticks_per_s":100,"renderer_cpu_pct":0.1,"gpu_cpu_pct":0}

@@ -1,0 +1,25 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "db",
+          "x": 460,
+          "backgroundColor": "#ffc9c9"
+        }
+      ]
+    }
+  },
+  "ms": 3,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "invalid-args",
+      "message": "✖ Unrecognized key: \"backgroundColor\"\n  → at changes[0]",
+      "nextStep": "Fix args to match the action args schema from widget_describe, then retry."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "clear",
+    "args": {}
+  },
+  "ms": 20,
+  "isError": false,
+  "body": {
+    "result": {
+      "rev": 7
+    },
+    "rev": 16
+  }
+}

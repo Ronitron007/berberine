@@ -1,0 +1,32 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 14,
+      "lines": [
+        "api geo:rectangle at=80,80 size=180x80 \"API v2\" color=light-blue",
+        "db geo:ellipse at=460,80 size=160x90 \"Database\" color=light-red",
+        "a1 arrow at=268,121 size=184x2 api->db color=black",
+        "a1.label text at=344,109 size=33x26 \"SQL\" labelOf=a1 color=black",
+        "title text at=80,20 size=198x32 \"Agent drew this\" color=black",
+        "cache geo:diamond at=640,120 size=140x100 \"Cache\" color=yellow",
+        "a2 arrow at=268,129 size=364x34 api->cache color=black",
+        "cv geo:star at=720,420 size=100x100 \"cov\" color=orange",
+        "h1 geo:rectangle at=140,460 size=160x70 \"Hidden update\" color=light-violet",
+        "ha arrow at=279,221 size=354x235 cache->h1 color=black",
+        "ha.label text at=390,325 size=132x26 \"while hidden\" labelOf=ha color=black",
+        "shape:mx4n3t2m00y9lz draw at=779,261 size=0x0 color=blue",
+        "shape:mx4n411z01abif image at=700,80 size=120x80 color=-",
+        "asset:mx4n411o003abl asset 120x80 src=data:image/png;base64,..."
+      ]
+    },
+    "rev": 25
+  }
+}

@@ -1,0 +1,26 @@
+{
+ "summary": {
+  "total": 2,
+  "byKind": {
+   "console.error": 2
+  },
+  "requests": 4,
+  "fontRequests": 1
+ },
+ "entries": [
+  {
+   "kind": "console.error",
+   "text": "Failed to use workers for subsetting, falling back to the main thread. ErrorEvent"
+  },
+  {
+   "kind": "console.error",
+   "text": "Skipped glyph subsetting EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'self'\".\n\n    at new Function (<anonymous>)\n    at mA (dsh-app://w-board.widget/widget/board/assets/subset-shared.chunk-CN0Vw10O.js:2:2151)\n    at xA (dsh-app://w-board.widget/widget/board/assets/subset-shared.chunk-CN0Vw10O.js:5:30)\n    at dsh-app://w-board.widget/widget/board/assets/subset-shared.chunk-CN0Vw10O.js:22:6124\n    at dsh-app://w-board.widget/widget/board/assets/subset-shared.chunk-CN0Vw1"
+  }
+ ],
+ "requests": [
+  "dsh-app://w-board.widget/widget/board/assets/Excalifont-Regular-a88b72a24fb54c9f94e3b5fdaa7481c9-DBEDukyo.woff2",
+  "dsh-app://w-board.widget/widget/board/assets/subset-shared.chunk-CN0Vw10O.js",
+  "dsh-app://w-board.widget/widget/board/assets/subset-worker.chunk-DJdw7mmq.js",
+  "dsh-app://w-board.widget/widget/board/assets/subset-worker.chunk-DJdw7mmq.js"
+ ]
+}

@@ -1,0 +1,16 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "guide",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "guide": "Canvas formats and conventions.\n3D (mode \"3d\"): right-handed, Y up, ground at y = 0, X right in the FRONT view, Z toward the FRONT camera. Lengths in units (m, cm, mm). Angles in degrees.\nPart: {id, shape, color?: \"#rrggbb\", opacity?: 0..1, ...}. pos is the centre. axis is x, y or z (default y). rot is the three.js Euler order XYZ, in degrees.\n  box {size:[x,y,z], pos, rot?}  cylinder {r, h, rTop?, axis?, pos, rot?}  cone {r, h, axis?, pos, rot?}\n  capsule {r, h (length of the straight middle), axis?, pos, rot?}  sphere {r, pos}  torus {r, tube, axis? (the hole axis), pos, rot?}\n  rod {from:[x,y,z], to:[x,y,z], r}\n  array {of: one part with no id, count, step:[dx,dy,dz] | radial:{axis, center:[x,y,z]}}: copy k has the id <id>.<k>.\n2D (mode \"2d\"): origin top left, x right, y down, in board units. The board is width by height.\nItem: {id, kind, stroke?, fill?, strokeWidth?, ...}: rect {x,y,w,h,radius?}, ellipse {cx,cy,rx,ry}, line {from:[x,y], to:[x,y]}, arrow {from, to}, path {points:[[x,y],...], closed?, smooth?}, text {x, y (baseline), text, size?}.\nActions: mode, set, add, update, remove, clear, view, select. Queries: guide, tree, measure, get.\nmeasure in 3D is computed by the canvas window (three.js + BVH) and stored; when the scene changed since, the answer says stale: true until the window computes again."
+    },
+    "rev": 0
+  }
+}

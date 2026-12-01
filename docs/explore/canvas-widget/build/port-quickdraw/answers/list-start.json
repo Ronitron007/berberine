@@ -1,0 +1,17 @@
+{
+  "tool": "widget_list",
+  "args": {},
+  "ms": 8,
+  "isError": false,
+  "body": {
+    "cursor": "1d1a46a2:4",
+    "widgets": [
+      {
+        "slug": "quickboard",
+        "title": "Quickboard",
+        "rev": 7,
+        "programRev": 1
+      }
+    ]
+  }
+}

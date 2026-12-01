@@ -1,0 +1,512 @@
+{
+  "tool": "widget_describe",
+  "args": {
+    "slug": "quickboard"
+  },
+  "ms": 257,
+  "isError": false,
+  "body": {
+    "slug": "quickboard",
+    "title": "Quickboard",
+    "rev": 7,
+    "programRev": 1,
+    "catalog": "quickboard@1",
+    "actions": [
+      {
+        "name": "add",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "rectangle",
+                      "ellipse",
+                      "diamond",
+                      "triangle",
+                      "hexagon",
+                      "star",
+                      "cloud",
+                      "text",
+                      "note",
+                      "arrow",
+                      "line",
+                      "freedraw"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "angle": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fill": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "points": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "fontSize": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeWidth": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeStyle": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "draw"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "set",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "typeName": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "update",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "changes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "height": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "angle": {
+                    "type": "number"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fill": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "fontSize": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "strokeStyle": {
+                    "type": "string",
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "draw"
+                    ]
+                  },
+                  "strokeWidth": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "remove",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "clear",
+        "kind": "mutation",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "sync",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "put": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "typeName": {
+                    "type": "string",
+                    "enum": [
+                      "shape",
+                      "asset"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "typeName"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "put",
+            "removed"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "get",
+        "kind": "query",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "assets": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "tree",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "guide",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "scene",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      }
+    ],
+    "source": "<work>/port-quickdraw/quickboard",
+    "state": {
+      "records": {
+        "api": {
+          "id": "api",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 80,
+          "y": 80,
+          "rot": 0,
+          "z": 1,
+          "props": {
+            "geo": "rectangle",
+            "w": 180,
+            "h": 80,
+            "color": "light-blue",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "API v2"
+          }
+        },
+        "db": {
+          "id": "db",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 460,
+          "y": 80,
+          "rot": 0,
+          "z": 2,
+          "props": {
+            "geo": "ellipse",
+            "w": 160,
+            "h": 90,
+            "color": "light-red",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Database"
+          }
+        },
+        "a1": {
+          "id": "a1",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 267.9992696398396,
+          "y": 121.32431445459243,
+          "rot": 0,
+          "z": 3,
+          "props": {
+            "dx": 184.00146072032078,
+            "dy": 2.4865062259502793,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "db"
+          }
+        },
+        "a1.label": {
+          "id": "a1.label",
+          "typeName": "shape",
+          "type": "text",
+          "x": 343.5,
+          "y": 109.36756756756756,
+          "rot": 0,
+          "z": 4,
+          "props": {
+            "text": "SQL",
+            "color": "black",
+            "size": "s",
+            "font": "draw",
+            "autosize": true,
+            "scale": 1,
+            "labelOf": "a1"
+          }
+        },
+        "title": {
+          "id": "title",
+          "typeName": "shape",
+          "type": "text",
+          "x": 80,
+          "y": 20,
+          "rot": 0,
+          "z": 5,
+          "props": {
+            "text": "Agent drew this",
+            "color": "black",
+            "size": "m",
+            "font": "draw",
+            "autosize": true,
+            "scale": 0.9230769230769231
+          }
+        },
+        "cache": {
+          "id": "cache",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 420,
+          "y": 260,
+          "rot": 0,
+          "z": 6,
+          "props": {
+            "geo": "diamond",
+            "w": 140,
+            "h": 100,
+            "color": "yellow",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Cache"
+          }
+        },
+        "a2": {
+          "id": "a2",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 244.24725900335744,
+          "y": 164.0843100332435,
+          "rot": 0,
+          "z": 7,
+          "props": {
+            "dx": 168.87390304591668,
+            "dy": 100.26887993351303,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "cache"
+          }
+        }
+      },
+      "nextId": 1,
+      "agentRev": 7,
+      "userWrites": 0
+    }
+  }
+}
