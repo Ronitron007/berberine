@@ -32,13 +32,27 @@ const CORE_NAMES: ReadonlySet<string> = new Set(CORE)
 /** True when `name` is a core package. */
 export const isCore = (name: string): boolean => CORE_NAMES.has(name)
 
-/** The dependency spec of a core package in a kit version: a link to `core/<name>` in the version. */
-export const coreSpec = (name: CoreName): string => `link:./core/${name}`
+/**
+ * The package `react-is`, which the overrides also link to the copy of the app, through `core/react-is` (`kit.folder`).
+ * Its major version must match the major version of React. It is not a core package and not an allowed page import:
+ * no `package.json` of a kit version names it, so `folders()` gives no extra for it. Without the link, an extra can get
+ * another copy: under React 19, `recharts` with `prop-types` got `react-is` 16.13.1, and its chart cells lost their fill.
+ */
+export const REACT_IS = 'react-is'
+
+/** The packages that the kit links to the app through `core/<name>`: the core, and `react-is`. */
+const LINKED = [...CORE, REACT_IS] as const
+
+/** True for a core package and for `react-is`: the kit links each one to the app, and `add` and `remove` refuse it. */
+export const isLinked = (name: string): boolean => isCore(name) || name === REACT_IS
+
+/** The dependency spec of a core package or of `react-is` in a kit version: a link to `core/<name>` in the version. */
+export const coreSpec = (name: (typeof LINKED)[number]): string => `link:./core/${name}`
 
 /**
  * Map an `app.asar` virtual path to its physical `app.asar.unpacked` folder on disk (`packaged_app.paths`).
  * External tools (`pnpm`, `tsgolint`, `vite`) cannot follow symlinks into an ASAR archive, so every core package
- * in `CORE` is unpacked by `electron-builder` and resolved to its physical path here.
+ * in `CORE`, and `react-is`, is unpacked by `electron-builder` and resolved to its physical path here.
  */
 function physicalFolder(path: string): string {
   const unpacked = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
@@ -46,6 +60,24 @@ function physicalFolder(path: string): string {
     throw new Error(`the core package folder ${path} is missing from app.asar.unpacked at ${unpacked}`)
   }
   return realpathSync(unpacked)
+}
+
+/** The real folder of the package `name` that `from` resolves, in `app.asar.unpacked` when packaged. */
+function resolvedFolder(from: NodeJS.Require, name: string): string {
+  // A package can leave `package.json` out of its exports, so the folder comes from the node_modules lookup paths.
+  const found = (from.resolve.paths(name) ?? []).map((base) => join(base, name)).find((path) => existsSync(join(path, 'package.json')))
+  if (found === undefined) throw new Error(`the package ${name} of the kit does not resolve from the app`)
+  return physicalFolder(found)
+}
+
+/**
+ * The real folder of `react-is` in the app (`kit.folder`): the copy that `@deepwidgets/shell` depends on, which has the
+ * major version of React. In the packaged app, it is in `app.asar.unpacked`.
+ * @throws {Error} when `react-is` does not resolve from the shell.
+ */
+export function appReactIsFolder(): string {
+  const shell = physicalFolder(dirname(require.resolve('@deepwidgets/shell/package.json')))
+  return resolvedFolder(createRequire(join(shell, 'package.json')), REACT_IS)
 }
 
 /**
@@ -56,20 +88,14 @@ function physicalFolder(path: string): string {
 export function appCoreFolders(): Record<CoreName, string> {
   const kit = physicalFolder(dirname(require.resolve('@deepwidgets/widget-kit/package.json')))
   const kitRequire = createRequire(join(kit, 'package.json'))
-  // A package can leave `package.json` out of its exports, so the folder comes from the node_modules lookup paths.
-  const folder = (from: NodeJS.Require, name: string): string => {
-    const found = (from.resolve.paths(name) ?? []).map((base) => join(base, name)).find((path) => existsSync(join(path, 'package.json')))
-    if (found === undefined) throw new Error(`the core package ${name} does not resolve from the app`)
-    return physicalFolder(found)
-  }
-  const lang = folder(kitRequire, '@openuidev/react-lang')
+  const lang = resolvedFolder(kitRequire, '@openuidev/react-lang')
   return {
-    'react': folder(kitRequire, 'react'),
-    'react-dom': folder(kitRequire, 'react-dom'),
-    '@types/react': folder(kitRequire, '@types/react'),
-    '@types/react-dom': folder(kitRequire, '@types/react-dom'),
+    'react': resolvedFolder(kitRequire, 'react'),
+    'react-dom': resolvedFolder(kitRequire, 'react-dom'),
+    '@types/react': resolvedFolder(kitRequire, '@types/react'),
+    '@types/react-dom': resolvedFolder(kitRequire, '@types/react-dom'),
     '@openuidev/react-lang': lang,
-    'zod': folder(createRequire(join(lang, 'package.json')), 'zod'),
+    'zod': resolvedFolder(createRequire(join(lang, 'package.json')), 'zod'),
     '@deepwidgets/widget-kit': kit,
     '@deepwidgets/shell': physicalFolder(dirname(require.resolve('@deepwidgets/shell/package.json'))),
   }
@@ -97,7 +123,8 @@ export function firstManifestText(): string {
 /**
  * The `pnpm-workspace.yaml` of a kit version: the store and the cache of the kit, the release hold of
  * `kit.release_hold`, the build policy of `kit.build_scripts`, and the core links again as overrides. Without the
- * overrides, pnpm can put a copy of React from npm in place of the core.
+ * overrides, pnpm can put a copy of React from npm in place of the core. The overrides also link `react-is`
+ * (`kit.folder`).
  */
 export function workspaceText(): string {
   return [
@@ -107,7 +134,7 @@ export function workspaceText(): string {
     'minimumReleaseAge: 1440',
     'dangerouslyAllowAllBuilds: true',
     'overrides:',
-    ...CORE.map((name) => `  ${JSON.stringify(name)}: ${JSON.stringify(coreSpec(name))}`),
+    ...LINKED.map((name) => `  ${JSON.stringify(name)}: ${JSON.stringify(coreSpec(name))}`),
     '',
   ].join('\n')
 }

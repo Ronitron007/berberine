@@ -84,6 +84,8 @@ import { slugOfHost, withWidgetCsp } from './deepwidgets-origin.ts'
 import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
 // deepwidgets-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
 import { DesktopLoginItem } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
+import { captureWidget } from './deepwidgets-screenshot.ts'
 // deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
 import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
 // deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
@@ -610,7 +612,9 @@ async function main(): Promise<void> {
       // }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) })
       }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) },
       // deepwidgets-trim: main_widget.panel. The Quit control of the panel uses the quit path of the menu bar.
-      open => loginItem.answer(open), requestQuit)
+      // deepwidgets-trim: window_manager.tools. The Host asks for the screenshot of the page of a widget window.
+      // open => loginItem.answer(open))
+      open => loginItem.answer(open), requestQuit, slug => captureWidget(slug, widgetWindows.captureTarget(slug)))
     return {
       start: async () => {
         traceSteps.step('host-started')

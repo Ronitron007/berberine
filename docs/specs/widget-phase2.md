@@ -49,9 +49,21 @@ The spike code is plain JavaScript and goes in behind flags. Port it to TypeScri
 
 2. Lint and type-check it with oxlint (type-aware) and the widget type file. The rules refuse a raw `setTimeout`, `setInterval`, or `setImmediate`, a floating promise, and `while (true)` with no exit.
 
-3. Run the bundle in a throwaway process with a 256 MB heap limit: run `apply`, call each action once, and let timers run for 1.5 s.
+3. Run the bundle in a throwaway process with a 256 MB heap limit: run `apply`, call each action once, and let timers run for 1.5 s. The gate refuses the bundle when the run has a stall (`widget_phase2.creation.stall`).
 
 Then copy the staged build into a folder that the profile owns, and install it with the plugin manager (`hmr` applies it at once).
+
+### Stall rule `widget_phase2.creation.stall`
+
+A stall is a gap of 750 ms in which the test process prints no line. The gap starts after the first line. The test process prints a heartbeat line every 100 ms. Thus only code that blocks the event loop of the test process causes a stall.
+
+- The host measures the gap with a timer in its own event loop. The timer ticks every 50 ms. The gap starts at the last line that the host read.
+
+- If more than 250 ms pass between two ticks, the event loop of the host did not run. Lines of the test process can wait unread in the pipe. Thus the host starts the gap again at that tick, and it does not refuse the bundle at that tick.
+
+- The stall diagnostic names the step of the test run. The steps are `apply`, each action, and `timers`.
+
+On 2026-11-28, 5 of 14 first installs after the app start got a false stall. The main widget blocked the event loop of the host for about 1 s. Then the timer ran before the host read the waiting heartbeats.
 
 ### Tools `widget_phase2.creation.tools`
 

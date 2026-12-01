@@ -296,6 +296,29 @@ function errorLines(error: unknown, root: string): string[] {
   return [`${place}${text.split('\n')[0] ?? text}`]
 }
 
+/**
+ * The Vite build of the staging copy of a page, with the one config of the build gate. The fences add their findings
+ * to `findings`. `extra` plugins run after the fences: the check `tools/react-copies.mjs` adds one that records the
+ * modules of the page (`react19.move`).
+ */
+export async function buildPage(job: PageBuildJob, findings: FenceFindings, reads: Set<string>, extra: Plugin[] = []): Promise<void> {
+  await build({
+    configFile: false,
+    root: job.root,
+    base: job.base,
+    mode: 'production',
+    logLevel: 'silent',
+    envDir: job.emptyDir,
+    publicDir: false,
+    cacheDir: job.cacheDir,
+    plugins: [importFence(job, findings), react(), tailwindcss(), outputFence(job, () => allowedFolders(job.modules), reads, findings), ...extra],
+    resolve: { dedupe: ['react', 'react-dom'] },
+    // An inline config: Vite does not look for a PostCSS config file of the page.
+    css: { postcss: {} },
+    build: { outDir: job.outDir, emptyOutDir: true, target: 'chrome140', reportCompressedSize: false },
+  })
+}
+
 async function main(): Promise<void> {
   const file = process.argv[2]
   if (file === undefined) throw new Error('usage: page-build-child.js <job.json>')
@@ -309,28 +332,14 @@ async function main(): Promise<void> {
   const reads = recordReads()
   const findings = newFindings()
   try {
-    await build({
-      configFile: false,
-      root: job.root,
-      base: job.base,
-      mode: 'production',
-      logLevel: 'silent',
-      envDir: job.emptyDir,
-      publicDir: false,
-      cacheDir: job.cacheDir,
-      plugins: [importFence(job, findings), react(), tailwindcss(), outputFence(job, () => allowedFolders(job.modules), reads, findings)],
-      resolve: { dedupe: ['react', 'react-dom'] },
-      // An inline config: Vite does not look for a PostCSS config file of the page.
-      css: { postcss: {} },
-      build: { outDir: job.outDir, emptyOutDir: true, target: 'chrome140', reportCompressedSize: false },
-    })
+    await buildPage(job, findings, reads)
     out({ ok: true, diagnostics: [], warnings: findings.warnings })
   } catch (error) {
     out({ ok: false, diagnostics: errorLines(error, root).slice(0, MAX_DIAGNOSTICS), warnings: findings.warnings })
   }
 }
 
-// The checks import this module for `allowedFolders`. Only the build process runs `main`.
+// The checks import this module for `allowedFolders` and `buildPage`. Only the build process runs `main`.
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch((error: unknown) => {
     process.stderr.write(`page-build-child: ${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)

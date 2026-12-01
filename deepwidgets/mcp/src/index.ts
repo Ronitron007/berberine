@@ -48,6 +48,9 @@ import { CreationError, pageTemplateFiles, templateFiles, widgetTypesText, Widge
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
+// The check tools/page-rebuild.mjs runs the page gates with no host (`kit.gates`).
+export { runPageGates } from './page-gate.ts'
+export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 import { LIBRARY_GUIDE } from './library-guide.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
@@ -101,8 +104,11 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
   return error
 }
 
+/** The error codes of `widget_screenshot` (`window_manager.errors`) that the runtime does not have, with the code of a host with no Electron main. */
+type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
+
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -129,6 +135,10 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
+  'window-hidden': 'The user hid the window of this widget, so it has no image. Ask the user to show the widget: the Show button of its row in the deepWidgets panel. Then call widget_screenshot again.',
+  'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
+  'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
+  'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
   'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the deepWidgets panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
   'operator-choice': 'The user set this field on the window or in the deepWidgets panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
@@ -171,7 +181,7 @@ interface ModeSpec {
  * window data (`window_manager.tools`).
  */
 const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes'] },
+  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
   { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, and size', setting: 'modes.window', tools: ['window_get', 'window_set'] },
@@ -282,6 +292,7 @@ const INTERACT_GUIDE = `# Using widgets
 5. A tool error gives code, message, and nextStep. Do what nextStep says.
 6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
 7. To read or change the window of a widget, use the mode window.
+8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A window that the user hid gives window-hidden.
 `
 
 /** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
@@ -493,6 +504,60 @@ function mainRenderCheck(): RenderCheck {
     process.on('message', listen)
     const message: RenderCheckMessage = { type: 'deepwidgets-render-check', checkId, check }
     process.send(message, (error: Error | null) => {
+      if (error === null) return
+      done()
+      reject(error)
+    })
+  })
+}
+
+/** The IPC message of `widget_screenshot` between the host and Electron main. Same name as `apps/desktop/src/deepwidgets-screenshot.ts`. */
+const SCREENSHOT_MESSAGE = 'deepwidgets-screenshot'
+/** Electron main ends its capture in 5 s. The wait here is longer, so the answer of Electron main comes first. */
+const SCREENSHOT_LIMIT_MS = 10_000
+
+/** The answer of Electron main: the PNG in base64 with its size in pixels, or a refusal. Same shape as `ScreenshotAnswer` of Electron main. */
+const screenshotAnswerSchema = z.union([
+  z.object({
+    ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
+    scaledFrom: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).optional(),
+  }),
+  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'window-loading', 'capture-failed']), message: z.string() }),
+])
+type ScreenshotAnswer = z.infer<typeof screenshotAnswerSchema>
+
+/**
+ * window_manager.tools: ask Electron main over the IPC channel of the host for the PNG of the page of the widget window
+ * of a slug, as the render check asks. Electron main captures the page webContents only.
+ * @returns the ask. It rejects when the IPC channel is closed, when Electron main does not answer in time, or when the
+ *   answer has a shape that the host can not read.
+ */
+function mainScreenshot(): (slug: string) => Promise<ScreenshotAnswer> {
+  let next = 1
+  return (slug) => new Promise<ScreenshotAnswer>((resolve, reject) => {
+    if (!process.connected || process.send === undefined) {
+      reject(new Error('the IPC channel to Electron main is closed'))
+      return
+    }
+    const callId = next++
+    const listen = (message: unknown): void => {
+      const value = message as { type?: unknown, callId?: unknown, answer?: unknown } | null
+      if (typeof value !== 'object' || value === null || value.type !== SCREENSHOT_MESSAGE || value.callId !== callId) return
+      done()
+      const parsed = screenshotAnswerSchema.safeParse(value.answer)
+      if (parsed.success) resolve(parsed.data)
+      else reject(new Error(`Electron main gave a screenshot answer in a shape that the host can not read: ${z.prettifyError(parsed.error)}`))
+    }
+    const timer = setTimeout(() => {
+      done()
+      reject(new Error(`Electron main did not answer the screenshot of ${slug} in ${String(SCREENSHOT_LIMIT_MS)} ms`))
+    }, SCREENSHOT_LIMIT_MS)
+    function done(): void {
+      clearTimeout(timer)
+      process.off('message', listen)
+    }
+    process.on('message', listen)
+    process.send({ type: SCREENSHOT_MESSAGE, callId, slug }, (error: Error | null) => {
       if (error === null) return
       done()
       reject(error)
@@ -1029,6 +1094,20 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       return out
     }))
 
+    mcp.registerTool('widget_screenshot', {
+      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A window that the user hid gives window-hidden.',
+      inputSchema: lenient(describeInput),
+      annotations: { readOnlyHint: true },
+    }, async (input) => {
+      const parsed = describeInput.safeParse(input ?? {})
+      if (!parsed.success) return toolError('invalid-args', z.prettifyError(parsed.error))
+      try {
+        return await screenshot(parsed.data.slug)
+      } catch (error) {
+        return failure(error)
+      }
+    })
+
     mcp.registerTool('widget_template', {
       description: 'Give the files of the TypeScript widget template, with the slug and title filled in. Write them into an empty folder, change them, then call widget_install with the absolute folder path.',
       inputSchema: lenient(templateInput),
@@ -1093,6 +1172,30 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, or width and height together, each as a whole number. Call widget_guide with mode "window" for the rules.',
     }))
     return mcp
+  }
+
+  /** window_manager.tools: Electron main captures each widget window. A CLI host has no Electron main. */
+  const capture = forwarded && process.connected ? mainScreenshot() : undefined
+
+  /**
+   * window_manager.tools: the answer of `widget_screenshot`, an MCP image of the page of the window of `slug`. `main` and
+   * a slug that `widget_list` does not give are unknown (`main_widget.widget`). A widget that is off has no window. The
+   * shown state of the runtime gives `window-hidden` before Electron main is asked.
+   */
+  async function screenshot(slug: string): Promise<CallToolResult> {
+    const listed = slug === MAIN_SLUG ? undefined : ctx.widgets.list().find((widget) => widget.slug === slug)
+    if (listed === undefined) throw unknownWidget(slug)
+    if (listed.off !== undefined) return toolError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
+    if (capture === undefined) return toolError('screenshot-unavailable', 'this host has no Electron main, so it has no widget windows')
+    if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the user hid the window of ${slug}`)
+    const answer = await capture(slug)
+    if (answer.ok) {
+      // screenshot_has_no_size_cap: Electron main scales a page with a side over 1600 device pixels down, and the text says so.
+      const scaled = answer.scaledFrom === undefined ? {} : { scaledFrom: answer.scaledFrom, note: `The page is ${String(answer.scaledFrom.width)} by ${String(answer.scaledFrom.height)} device pixels, so the image is scaled down to a longest side of 1600 pixels, with the same aspect ratio.` }
+      return { content: [{ type: 'image', data: answer.png, mimeType: 'image/png' }, { type: 'text', text: JSON.stringify({ slug, width: answer.width, height: answer.height, ...scaled }) }] }
+    }
+    // Each refusal of Electron main has its own code: a page that loads and a failed capture are not a failed host.
+    return toolError(answer.code, answer.message)
   }
 
   /**

@@ -6,7 +6,18 @@
     "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
   },
   "files": [
-    "src/index.ts"
+    "src/index.ts",
+    "src/connect/index.ts",
+    "src/connect/model.ts",
+    "src/connect/cli.ts",
+    "src/connect/cli-writer.ts",
+    "src/connect/common.ts",
+    "src/connect/safe-edit.ts",
+    "src/connect/claude-desktop.ts",
+    "src/connect/claude-code.ts",
+    "src/connect/cursor.ts",
+    "src/connect/vscode.ts",
+    "src/connect/codex.ts"
   ],
   "references": [
     {
@@ -23,6 +34,9 @@
     },
     {
       "path": "../mcp/tsconfig.host.json"
+    },
+    {
+      "path": "../../packages/util/home-paths"
     }
   ]
 }
