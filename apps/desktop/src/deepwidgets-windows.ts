@@ -5,10 +5,11 @@
  * lists a page link for it, else the shared shell. This module also answers the requests of a widget origin.
  * The Host keeps the window data of each slug (`main_widget.window_state`, `window_manager.data`): each frame of the
  * events stream carries the shown state, the layer, the lock, the position, and the size, and this module makes the
- * window match it. Each window has the bar of `window_manager.bar` (`deepwidgets-window-bar.ts`). The bar changes the
- * layer, the lock, and the position of the window (`window_manager.move`). This module sends each such operator choice to
- * the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice that the Host does not have yet waits
- * here, and it wins over the frames until the Host has it: a change made while the Host is down goes to the next Host.
+ * window match it. Each window has the pill of `window_manager.pill` (`deepwidgets-window-bar.ts`). The pill changes the
+ * layer, the lock, and the position of the window (`window_manager.move`), and its Close hides the window. This module
+ * sends each such operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
+ * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
+ * Host is down goes to the next Host.
  * @module deepwidgets-windows
  */
 import { join } from 'node:path'
@@ -154,6 +155,7 @@ export class DesktopWidgetWindows {
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggle: (slug, control) => { this.toggle(slug, control) },
+    close: (slug) => { this.closeChosen(slug) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
@@ -301,17 +303,19 @@ export class DesktopWidgetWindows {
 
   /**
    * Obey the window data of one frame: open the window of the slug, or make the open window match the data. Each choice
-   * that waits for the Host wins over the frame, so a frame from before the choice does not undo it. Then the choices
-   * of the slug go to the Host.
+   * that waits for the Host wins over the frame, so a frame from before the choice does not undo it. This holds for a
+   * Close of the pill too: the window stays hidden. Then the choices of the slug go to the Host.
    * @param slug - the slug of the frame.
    * @param frame - the window data of the frame.
    */
   private obey(slug: string, frame: HostWindowData): void {
     if (this.stopped) return
     this.listed.add(slug)
-    const { shown, ...host } = frame
+    const { shown: hostShown, ...host } = frame
     this.host.set(slug, host)
-    const next = withPending(host, this.pending.get(slug))
+    const pending = this.pending.get(slug)
+    const next = withPending(host, pending)
+    const shown = pending?.shown ?? hostShown
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) {
       this.data.set(slug, next)
@@ -610,8 +614,8 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * The layer button and the lock button of the bar (`window_manager.bar`). A layer change does not move the window, so
-   * a locked window stays in place. A lock stops a move, and not a resize. Each change is an operator choice.
+   * Keep on top and Lock position in the more menu of the pill (`window_manager.pill`). A layer change does not move the
+   * window, so a locked window stays in place. A lock stops a move, and not a resize. Each change is an operator choice.
    */
   private toggle(slug: string, control: 'layer' | 'lock'): void {
     const entry = this.windows.get(slug)
@@ -630,7 +634,19 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * A drag on the handle of the bar. At its end, the position that the window has is an operator choice: macOS can put
+   * Close in the more menu of the pill (`window_manager.pill`): the window hides at once, and the Host gets `shown` false
+   * as an operator choice. This is the Hide of the panel (`main_widget.window_state`), so the window stays hidden through
+   * a Host start and a Turn off and Turn on, until Show in the panel.
+   */
+  private closeChosen(slug: string): void {
+    const entry = this.windows.get(slug)
+    if (entry === undefined || entry.window.isDestroyed()) return
+    this.show(entry, false)
+    this.choose(slug, { shown: false })
+  }
+
+  /**
+   * A drag on the grip of the pill. At its end, the position that the window has is an operator choice: macOS can put
    * the window at another place than the one asked (stored_position_not_window_position). A drag that did not move the
    * window stores nothing (handle_click_stores_position). The bar starts a drag only on a window that is not locked
    * (`movable`). A lock that comes during the drag, from an agent or the panel, does not stop it, so the drop of the
