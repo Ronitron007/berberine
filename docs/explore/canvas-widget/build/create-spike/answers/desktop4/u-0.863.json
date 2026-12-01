@@ -1,0 +1,29 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "ring",
+          "pos": [
+            -0.3,
+            0.863,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 17,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "ring"
+      ]
+    },
+    "rev": 68
+  }
+}

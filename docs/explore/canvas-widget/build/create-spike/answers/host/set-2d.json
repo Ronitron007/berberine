@@ -1,0 +1,79 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "set",
+    "args": {
+      "width": 400,
+      "height": 300,
+      "items": [
+        {
+          "id": "r1",
+          "kind": "rect",
+          "x": 20,
+          "y": 20,
+          "w": 120,
+          "h": 80,
+          "fill": "#fde68a",
+          "radius": 6
+        },
+        {
+          "id": "e1",
+          "kind": "ellipse",
+          "cx": 120,
+          "cy": 90,
+          "rx": 40,
+          "ry": 25,
+          "fill": "#bfdbfe"
+        },
+        {
+          "id": "a1",
+          "kind": "arrow",
+          "from": [
+            160,
+            60
+          ],
+          "to": [
+            300,
+            60
+          ]
+        },
+        {
+          "id": "p1",
+          "kind": "path",
+          "points": [
+            [
+              300,
+              200
+            ],
+            [
+              350,
+              250
+            ],
+            [
+              420,
+              220
+            ]
+          ],
+          "smooth": true
+        },
+        {
+          "id": "t1",
+          "kind": "text",
+          "x": 20,
+          "y": 280,
+          "text": "desk plan",
+          "size": 18
+        }
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 5
+    },
+    "rev": 10
+  }
+}

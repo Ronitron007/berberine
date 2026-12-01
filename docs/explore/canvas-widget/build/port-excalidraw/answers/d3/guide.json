@@ -1,0 +1,16 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "guide",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "guide": "Board: an Excalidraw whiteboard. Coordinates in scene px, origin top left, y down.\nadd {elements:[...]} takes simple input, converted by the board window with Excalidraw convertToExcalidrawElements:\n  {type:\"rectangle\"|\"ellipse\"|\"diamond\", x, y, width?=160, height?=80, label?:\"text\", color?:\"#hex\" (stroke), fill?:\"#hex\", id?}\n  {type:\"text\", x, y, text, fontSize?}\n  {type:\"arrow\"|\"line\", from?:\"<id>\", to?:\"<id>\", label?, x?, y?, points?:[[0,0],[dx,dy]]}\n  Any other Excalidraw skeleton field passes through (strokeWidth, roughness, fillStyle, strokeStyle, ...).\nset {elements:[...]} replaces the scene with the same input, or with full Excalidraw elements (they have version).\nupdate {changes:[{id, x?, y?, width?, height?, angle?, strokeColor?, backgroundColor?, text?, label?, ...}]}. label changes the bound text of a shape.\nremove {ids:[...]} (a shape takes its bound label), clear {}. An id stays taken after a user deletes it.\nQueries: tree (one line per element), get (full elements; files:true adds the image data).\nNew elements show as (pending) until the board window converts them; the window must be open."
+    },
+    "rev": 16
+  }
+}

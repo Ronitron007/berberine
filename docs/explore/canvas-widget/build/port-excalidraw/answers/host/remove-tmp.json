@@ -1,0 +1,23 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "remove",
+    "args": {
+      "ids": [
+        "tmp"
+      ]
+    }
+  },
+  "ms": 14,
+  "isError": false,
+  "body": {
+    "result": {
+      "removed": [
+        "tmp"
+      ],
+      "rev": 3
+    },
+    "rev": 3
+  }
+}

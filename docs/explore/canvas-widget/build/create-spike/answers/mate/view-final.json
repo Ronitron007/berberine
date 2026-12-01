@@ -1,0 +1,25 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "view",
+    "args": {
+      "reset": true,
+      "layout": "single",
+      "azimuth": 35,
+      "elevation": 22
+    }
+  },
+  "ms": 17,
+  "isError": false,
+  "body": {
+    "result": {
+      "layout": "single",
+      "labels": false,
+      "focus": [],
+      "azimuth": 35,
+      "elevation": 22
+    },
+    "rev": 264
+  }
+}

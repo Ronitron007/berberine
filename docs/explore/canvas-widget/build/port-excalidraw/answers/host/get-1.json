@@ -1,0 +1,71 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "get",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "elements": [],
+      "pending": [
+        {
+          "type": "rectangle",
+          "id": "api",
+          "x": 80,
+          "y": 80,
+          "width": 180,
+          "height": 80,
+          "backgroundColor": "#a5d8ff",
+          "fillStyle": "solid",
+          "label": {
+            "text": "API"
+          }
+        },
+        {
+          "type": "ellipse",
+          "id": "db",
+          "x": 420,
+          "y": 80,
+          "width": 160,
+          "height": 90,
+          "backgroundColor": "#b2f2bb",
+          "fillStyle": "solid",
+          "label": {
+            "text": "Database"
+          }
+        },
+        {
+          "type": "arrow",
+          "id": "a1",
+          "label": {
+            "text": "SQL"
+          },
+          "start": {
+            "id": "api"
+          },
+          "end": {
+            "id": "db"
+          },
+          "x": 0,
+          "y": 0
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "x": 80,
+          "y": 20,
+          "text": "Agent drew this",
+          "fontSize": 24
+        }
+      ],
+      "files": [],
+      "agentRev": 3,
+      "ack": 0,
+      "pageWrites": 0
+    },
+    "rev": 3
+  }
+}

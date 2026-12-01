@@ -1,0 +1,19 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "measure",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "stale": true,
+      "key": "dab913b0",
+      "note": "the canvas window has not measured this scene yet; it measures within a second when its window is open"
+    },
+    "rev": 7
+  }
+}

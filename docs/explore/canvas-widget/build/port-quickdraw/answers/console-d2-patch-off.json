@@ -1,0 +1,18 @@
+{
+ "summary": {
+  "total": 0,
+  "byKind": {},
+  "requests": 7,
+  "fontRequests": 1
+ },
+ "entries": [],
+ "requests": [
+  "dsh-app://w-quickboard.widget/widget/quickboard/?slug=quickboard",
+  "dsh-app://w-quickboard.widget/widget/quickboard/assets/index-CD1icaSp.js",
+  "dsh-app://w-quickboard.widget/widget/quickboard/assets/index-BWkwRXyZ.css",
+  "dsh-app://w-quickboard.widget/api/widgets/quickboard/program",
+  "dsh-app://w-quickboard.widget/api/widgets/quickboard/stream",
+  "dsh-app://w-quickboard.widget/api/widgets/quickboard/call",
+  "dsh-app://w-quickboard.widget/widget/quickboard/assets/libre-baskerville-latin-500-BC1pVWsl.woff2"
+ ]
+}

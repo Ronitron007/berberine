@@ -1,0 +1,51 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "rectangle",
+          "id": "tmp",
+          "x": 700,
+          "y": 400,
+          "label": "temp"
+        }
+      ]
+    }
+  },
+  "ms": 31,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "tmp"
+      ],
+      "records": [
+        {
+          "id": "tmp",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 700,
+          "y": 400,
+          "rot": 0,
+          "z": 8,
+          "props": {
+            "geo": "rectangle",
+            "w": 160,
+            "h": 80,
+            "color": "black",
+            "size": "m",
+            "dash": "draw",
+            "fill": "none",
+            "font": "draw",
+            "label": "temp"
+          }
+        }
+      ],
+      "rev": 4
+    },
+    "rev": 4
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "mode",
+    "args": {
+      "mode": "3d"
+    }
+  },
+  "ms": 17,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d"
+    },
+    "rev": 18
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "cache",
+          "x": 640,
+          "y": 120
+        }
+      ]
+    }
+  },
+  "ms": 18,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "cache"
+      ],
+      "rerouted": [
+        "a2",
+        "ha"
+      ],
+      "records": [
+        {
+          "id": "cache",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 640,
+          "y": 120,
+          "rot": 0,
+          "z": 6,
+          "props": {
+            "geo": "diamond",
+            "w": 140,
+            "h": 100,
+            "color": "yellow",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Cache"
+          }
+        },
+        {
+          "id": "a2",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 267.9659253924476,
+          "y": 129.07091901781922,
+          "rot": 0,
+          "z": 7,
+          "props": {
+            "dx": 364.06814921510477,
+            "dy": 33.710013816213404,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "cache"
+          }
+        },
+        {
+          "id": "ha",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 633.3331501459352,
+          "y": 220.85046163790008,
+          "rot": 0,
+          "z": 10,
+          "props": {
+            "dx": -353.89706952263964,
+            "dy": 234.72764815277122,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "cache",
+            "to": "h1"
+          }
+        }
+      ],
+      "rev": 19
+    },
+    "rev": 25
+  }
+}

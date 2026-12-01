@@ -1,0 +1,14 @@
+--- ctrl+wheel zoom
+wheel
+{"tool":"selection","zoom":1.516,"scroll":[-94,-537]}
+--- hand drag
+key h
+drag
+{"tool":"hand","zoom":1.516,"scroll":[-193,-603]}
+key v
+--- shift+1 zoom to fit
+key !
+{"tool":"selection","zoom":1.516,"scroll":[-193,-603]}
+--- meta+= zoom in
+key =
+{"tool":"selection","zoom":1.516,"scroll":[-193,-603]}

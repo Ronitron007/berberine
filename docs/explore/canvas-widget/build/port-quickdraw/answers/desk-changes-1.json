@@ -1,0 +1,67 @@
+{
+  "tool": "widget_changes",
+  "args": {
+    "since": "1d1a46a2:4"
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "cursor": "1d1a46a2:10",
+    "changes": [
+      {
+        "seq": 5,
+        "at": 1796125678399,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "quickboard-spike-b38875",
+        "action": "update",
+        "rev": 8
+      },
+      {
+        "seq": 6,
+        "at": 1796125689644,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "quickboard-spike-bc6153",
+        "action": "clear",
+        "rev": 9
+      },
+      {
+        "seq": 7,
+        "at": 1796125690397,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "quickboard-spike-85cf1d",
+        "action": "add",
+        "rev": 10
+      },
+      {
+        "seq": 8,
+        "at": 1796125690736,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "quickboard-spike-e97ca0",
+        "action": "add",
+        "rev": 11
+      },
+      {
+        "seq": 9,
+        "at": 1796125690761,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "quickboard-spike-e97ca0",
+        "action": "update",
+        "rev": 12
+      },
+      {
+        "seq": 10,
+        "at": 1796125720188,
+        "slug": "quickboard",
+        "kind": "state",
+        "by": "user",
+        "action": "sync",
+        "rev": 13
+      }
+    ]
+  }
+}
