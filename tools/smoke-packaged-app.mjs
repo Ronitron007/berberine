@@ -598,6 +598,12 @@ try {
   // 4. Verify loginItem.settable === true & kit reaches ready with 8 physical core symlinks
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
+  // connect.writers in the packaged app: the writers load their dependencies (jsonc-parser, smol-toml) from the app.
+  const connect = await callMainAction(mainTarget.webSocketDebuggerUrl, 'connectApps')
+  const connectIds = (connect?.apps ?? []).map((app) => app.id)
+  check('packaged app: connectApps gives the 5 chat apps with the fixed path in each preview',
+    JSON.stringify(connectIds) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex'])
+      && connect.apps.every((app) => app.preview.includes(join(home, 'bin', 'deepwidgets-mcp'))), JSON.stringify(connect))
 
   const kitDeadline = Date.now() + 90_000
   while (Date.now() < kitDeadline && settings.kit?.status === 'starting') {
