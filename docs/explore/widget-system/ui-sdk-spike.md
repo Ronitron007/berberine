@@ -2,6 +2,8 @@
 
 This file records the spike of the Vercel Labs UI SDK (`@ui-sdk/core` and `@ui-sdk/react`), run on 2026-11-29. The question is whether UI SDK fits deepWidgets now. The operator uses these measurements to decide whether to replace OpenUI (`@openuidev/react-lang`) now or later. This file is not a spec. The spec `react19` names this spike.
 
+The section `ui_sdk_spike.openui` records a second part, run on 2026-12-01, after the decision `widget.ui_sdk_under_openui`. It tests one UI SDK Select under OpenUI, in the real app.
+
 Each result has a label. "Verified" means that a run or a read of the code gave the result. "Inferred" means that the result comes from other facts, with no run. The claims come from three reviews on the branch `rohan/deepwidgets-product-direction` (`ef6705d21a`): `docs/specs/product-direction.md`, `docs/explore/reviews/future-of-ui-verdict.md`, and `docs/explore/reviews/widget-interaction-ui-sdk.md`.
 
 ## Setup `ui_sdk_spike.setup`
@@ -348,3 +350,245 @@ Other parts also change. The shell loses the 19 OpenUI components of `deepwidget
 - The spike did not test a screen reader, IME input, dark mode, reduced motion, the window bar view, or the Web Components adapter.
 
 - The spike code and the raw results are in the session scratchpad, which a cleanup can remove. The scripts are `harness/main.mjs`, `scripts/build-page.mjs`, `scripts/gates.mts`, `scripts/vendor.mjs`, and `scripts/api-diff.py`.
+
+## UI SDK under OpenUI `ui_sdk_spike.openui`
+
+On 2026-12-01 the operator decided that UI SDK goes under OpenUI (`widget.ui_sdk_under_openui`). OpenUI stays the program layer. This section tests one UI SDK control, a Select, inside a real OpenUI program. The runs took place on 2026-12-01. Each result has a label. "Verified" means that a run, a build, or a read gave the result. "Inferred" means that the result comes from other facts, with no run.
+
+### Setup `ui_sdk_spike.openui.setup`
+
+| Item | Value |
+|---|---|
+| Base | `origin/main` at `f316b27eb6`, with React 19.3.1 |
+| Spike code | The branch `rohan/ui-sdk-under-openui` at `9de60da0c8`. The spike opens no code PR for it. |
+| UI SDK | `@ui-sdk/core` and `@ui-sdk/react` at `0.1.0-beta.20`, published on 2026-11-29 |
+| Electron | 44.7.0, in the dev app of `start:desktop` |
+| Builds | Node 24.8.0 and pnpm 11.28.5 |
+
+The npm dist-tag `latest` was `0.1.0-beta.23`, 14 hours old. pnpm 11 added beta.23 to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` by itself, with no prompt (verified by a run). Its message names `minimumReleaseAgeStrict: true` as the setting that makes it ask first. The spike removed that change. It used beta.20, which is older than the release hold of 24 hours. npm has no beta.21 and no beta.22.
+
+### What the spike built `ui_sdk_spike.openui.built`
+
+The spike looked for prior art first (verified by a read):
+
+- The docs of UI SDK have no recipe for a control inside another renderer, such as OpenUI or json-render.
+
+- The shadcn/ui project wraps its Select on Base UI, React Aria, and Radix. It has no Select on UI SDK.
+
+- The examples of the UI SDK repository style each part with plain CSS on its `data-slot`.
+
+Thus the spike built the wrapper from these parts.
+
+| Part | File | What it does |
+|---|---|---|
+| The wrapper | `deepwidgets/shell/src/ui/ui-sdk-select.tsx` | One closed React component, `Select`, with the props of `ui_sdk_spike.openui.surface`. Inside, it uses the UI SDK parts `Select`, `SelectLabel`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, and `SelectItemIndicator`. |
+| The theme | The same file | Tailwind classes on the token map of `page.css`, as the shadcn pieces of the shell have. The spike does not import `@ui-sdk/core/web.css`. |
+| The catalog entry | `deepwidgets/shell/src/library.tsx` | `Select(label, options, value?, action?, choice?)` in `shadcn-widgets@1`, made with `defineComponent`. The props are a zod schema. `value` and `choice` use `reactive()` and `useStateField`. A change runs `action` through `useTriggerAction`, as the Checkbox does. |
+| The layer | `src/styles.css` and `page.css` | `@layer ui-sdk` comes before the layers of the page, as the UI SDK docs tell. In `page.css`, it comes after `dw-core`. |
+| The harness | `tools/spike/ui-sdk-select.mjs`, run by `DSH_SMOKE_UISDK` of `tools/smoke-desktop.mjs` | It installs the test widgets over MCP and drives each window with the DevTools protocol. |
+| The build scripts | `tools/spike/ui-sdk-copies.mjs` and `tools/spike/ui-sdk-extra-copy.mjs` | They count the copies of each package and measure the size. They need no host. |
+
+### The binding `ui_sdk_spike.openui.binding`
+
+These facts come from a read of `@openuidev/react-lang` and `@openuidev/lang-core` 1.0.1 (verified by a read):
+
+- With a `$variable`, `useStateField(name, value)` reads and writes the store of the page. With another value, it reads a local field first, and then the value. Thus one local write hides each later value of the prop.
+
+- A `Mutation` reads its arguments from the store when the action runs. An action has no access to the value of a change. Thus only a `$variable` can carry the choice to a `Mutation`.
+
+- Only an action can copy a Query field into a `$variable`, with `@Set`. No action runs at a host write. Thus a host write can not reach a `$variable`. The full run of `ui_sdk_spike.openui.renders` shows this.
+
+For these reasons, the catalog entry has two value props:
+
+- `value` is what the Select shows. It is a Query field for host state, or a `$variable` for a filter of the page.
+
+- `choice` is a `$variable`. The Select writes the new value into it before `action` runs, and the `Mutation` reads it.
+
+A Query field changes only when the host answers. Thus the Select shows the choice until the Query field changes, or for 1.5 s after the action ends. The pattern for host state:
+
+```
+root = Card([Select("Tone", tones, s.tone, Action([@Run(setTone), @Run(s)]), $tone)])
+$tone = null
+s = Query("get", {}, {tone: "neutral"})
+setTone = Mutation("setTone", {tone: $tone})
+tones = [{value: "neutral", label: "Neutral"}, {value: "warm", label: "Warm"}]
+```
+
+The prompt of `lang-core` adds two sections to the guide of `shadcn-widgets@1`: "Interactive Filters" and "Forms". They teach `Select("dateRange", [SelectItem("7", "Last 7 days")], null, null, $dateRange)`, `FormControl`, and `Form` (verified by a read of `dist/guide.md`). The catalog has none of these components on `main`. With this Select, the same lines teach the wrong arguments. `scripts/guide.ts` must change these sections, or the catalog must use that signature.
+
+### Renders in the app `ui_sdk_spike.openui.renders`
+
+**Method**. `DSH_SMOKE_UISDK` boots the dev app with a new profile, as each smoke check does. An MCP client installs the test widgets with `widget_install`. The harness finds the window of each widget at its widget origin. Each window is the real widget window: 320 by 300 points, with no frame, and with `WIDGET_CSP`. The harness drives the page with the DevTools protocol: `Input.dispatchKeyEvent`, `Input.dispatchMouseEvent` with the button down for 80 ms, and `Runtime.evaluate` for each read. It reads the state with `widget_describe`, and it writes the state with `widget_call`. After the first focus test, the harness turns on the DevTools focus emulation. The page then acts as the focused window.
+
+The harness ran three times:
+
+- The full run tested both widgets. The results come from it, unless a row names another run.
+
+- The first page run tested only the agent page. The test gate stopped its install (`ui_sdk_spike.openui.limits`).
+
+- The page run tested only the agent page, with the same bundle, and passed.
+
+The widget `uisdk-shell` uses the shared shell. It has three Selects:
+
+- Tone: `Select("Tone", tones, s.tone, Action([@Run(setTone), @Run(s)]), $tone)`, with 6 options. The host state is the truth.
+
+- Mode: `Select("Mode", ["auto", "manual", "off"], $mode, Action([@Run(setMode), @Run(s)]))`. The store of the page is the truth.
+
+- Size: `Select("Size", ["XS", "S", "M", "L", "XL", "XXL"], $size)`, with no action. It is a filter of the page.
+
+The widget `uisdk-page` has a page from `library_template`. Its library extends the shell library, keeps the example `Note`, and adds `Picker`. `Picker` imports `@deepwidgets/shell/ui/ui-sdk-select.tsx` directly. The program uses the Tone Select of the shell, `Picker`, and `Note`.
+
+| Test | Result |
+|---|---|
+| The program renders in the shared shell, and the bound value shows | The install took 10.2 s. Tone showed "Neutral", the label of `s.tone`. Mode showed `auto` from `$mode`, and Size showed `M` from `$size`. |
+| A change runs the action | A choice of Formal with the keys changed the state from `{tone: "neutral", changes: 0}` to `{tone: "formal", changes: 1}` in `widget_describe`. A click on Warm changed it to `warm`. |
+| A host write over `widget_call`, with `value` from a Query | `setTone` with `terse` answered in 51 ms. The Select showed Terse 52 ms after the call started. |
+| A host write over `widget_call`, with `value` from a `$variable` | A choice of `manual` with the keys ran `setMode`, and the host state became `manual`. Then `setMode` with `off` over MCP changed the Stat of `s.mode` to `off`. The Select still showed `manual` 1.5 s later. |
+| The agent page through the page gates | The install took 11.9 s. Each gate passed: `page-types` in 668 ms, `page-build` in 6,146 ms, and `page-render` in 641 ms. The gates gave 0 fence warnings. The page showed Tone "Neutral" and `Picker` "One". |
+| A change on the agent page | The page run: Enter opened the list. Three ArrowDown keys and Enter chose Playful. The state went from `{tone: "neutral", changes: 0}` to `{tone: "playful", changes: 1}`, and focus went back to the trigger. In the full run, the trigger had no focus when the key came, so no list opened. The page run checked the focus before the key. |
+| A host write on the agent page | The Select showed Detailed 46 ms after the call started. |
+| The agent component | A click chose Three in `Picker`, and its note showed "picked Three". |
+
+### Behavior in the widget window `ui_sdk_spike.openui.window`
+
+The full run verified each row. The window was visible, and the page drew 61 frames in 500 ms.
+
+| Test | Result |
+|---|---|
+| Tab | Tab moves through the triggers in the order of the page. Each trigger has the role `combobox`. |
+| Enter on the trigger | The list opens. Focus goes to the selected item, and `aria-expanded` is `true`. |
+| ArrowDown, ArrowDown, Enter | The highlight moves one item at each key. Enter chooses the item and closes the list. The trigger shows the choice 4 ms after the key, and the host value 25 ms after the key. Focus goes back to the trigger. |
+| End in the open list | The highlight goes to the last item. The list scrolls it into view. |
+| Escape | The list closes, and the value stays. Focus goes back to the trigger. |
+| A click on an item | The Select chooses the item. Focus goes back to the trigger. |
+| A press outside the list | The list closes, and the value stays. Focus goes to `body`, not to the trigger. |
+| Tab in the open list | The list closes, and the value stays. Focus goes to the next trigger. |
+| A blur of the window, from `blur()` in Electron main | The list closes. Focus goes to `body`. |
+| The key "p" on the closed trigger | The value changes to Playful at once, and no list opens. The action runs, and the host state changes. |
+| A press and a release in the same instant | The list opens. The Select chooses no item. |
+| A closed list | It stays in the page with `display: none`, out of the top layer. A click on the Size trigger, at the old place of the Tone list, opened the Size list. |
+
+| Popup | Place in the 320 by 300 window |
+|---|---|
+| Tone, 6 items, trigger at y 85 | Below the trigger, 296 by 171 at y 121. `max-height` is 171 px, from `--available-height`. The items need 200 px, so the list scrolls. It stays in the window. |
+| Size, 6 items, trigger at y 220 near the bottom | Above the trigger (`data-side="top"`), 296 by 202 at y 14. All 6 items show, with no scroll. |
+
+The list is in the top layer of the browser, so no parent clips it. While it is open, it can cover the other controls of the page. The pill of the window bar is 52 by 24 points, 6 points from the top edge and the right edge. A list above a trigger near the bottom can start at y 14. Thus the pill covers the right end of its first item on hover (inferred from the place of the list). The harness did not show the bar.
+
+### CSP `ui_sdk_spike.openui.csp`
+
+The page loaded under `WIDGET_CSP` and the meta policy of `index.html`. UI SDK added its CSS as one `<style id="ui-sdk-hidden">` element, with 0 adopted style sheets, because the page has no `csp-nonce` meta. `style-src 'unsafe-inline'` allows that element. The page had 0 console errors.
+
+Each page gave 2 `securitypolicyviolation` events for `script-src`, with the blocked URI `eval`. In the shell page, both come from line 9, column 3002, of the vendor chunk `styles-*.js`. In the agent page, both come from line 49, column 55267, of its entry chunk. Each place is `allowsEval` of zod 4, which runs `new Function("")` in a `try` (verified by a read of the built files). The vendor chunk of the shell of `main` has the same code at the same place. Thus zod gives these events on `main` too (inferred: the app did not run the shell of `main`). The UI SDK chunks have no `eval` and no `new Function`.
+
+### One React and the size `ui_sdk_spike.openui.size`
+
+**Method**. `tools/react-copies.mjs` ran on the spike branch. The script `tools/spike/ui-sdk-copies.mjs` uses the same recorder on three builds: the shell with its Vite config, the page template, and the agent page of `ui_sdk_spike.openui.renders`. The page builds use `buildPage` of `page-build-child.js`, next to links to the 8 core packages, as the gate links them. For the page template on the shell of `main`, the script built on a copy of the shell with the files of `main`. The start load is each file that the built `index.html` names, with gzip at level 9.
+
+| Build | `react` | `react-dom` | `@ui-sdk/core` | `@ui-sdk/react` |
+|---|---|---|---|---|
+| Shell page | 1 (19.3.1) | 1 (19.3.1) | 1 (beta.20) | 1 (beta.20) |
+| Page template | 1 | 1 | 1 | 1 |
+| Agent page | 1 | 1 | 1 | 1 |
+
+`tools/react-copies.mjs` passed 7 of its 8 checks on the spike branch: the shell build, the page template, and the page with the kit extras `recharts` and `prop-types`. The check of the core in `app.asar.unpacked` failed, because the spike built no packaged app.
+
+| Page | Start load on `main` | Start load with the Select | Change |
+|---|---|---|---|
+| Shell page (`index.html`) | 505.8 KB (149.8 KB gzip) | 661.1 KB (206.2 KB gzip) | +155.3 KB (+56.4 KB gzip), +31% |
+| Page template, with its files of `main` | 502.6 KB (147.2 KB gzip) | 659.3 KB (204.0 KB gzip) | +156.7 KB (+56.8 KB gzip) |
+| Agent page (`Picker` and `Note`) | | 659.8 KB (204.1 KB gzip) | |
+
+The shell also got a lazy chunk `sheet-presentation` of 40.2 KB, which loads only for a sheet. The CSS grew from 60.4 KB to 62.3 KB. Before the minifier, `@ui-sdk/core` gave 293.6 KB to the start load, and `@ui-sdk/react` gave 42.7 KB.
+
+The shell library imports the wrapper at its top. Thus each agent page that extends `@deepwidgets/shell/library` pays the full cost, also with no Select in its program. One Select costs about the same as OpenUI and zod together (173.1 KB in `ui_sdk_spike.size`).
+
+### Placement `ui_sdk_spike.openui.placement`
+
+| Choice | Copies in one page | What the page gates need | What an agent page sees |
+|---|---|---|---|
+| A dependency of the shell only (the spike) | 1 of each (verified by a build) | No change. The page reaches the wrapper through `@deepwidgets/shell/ui/*` and `@deepwidgets/shell/library`, which the list allows. The output fence allows each dependency of the shell. The gates gave 0 warnings (verified by a run). | Only the API of the wrapper. An import of `@ui-sdk/*` does not resolve, because the staging `node_modules` has no link to it (inferred from `stagePage`). |
+| A kit extra next to the wrapper | 2 of `@ui-sdk/core` and 2 of `@ui-sdk/react`, also with the same version (verified by a build) | No change | The beta API, and a second copy of the behavior engine |
+| A kit core package | 1 of each, if the kit links the copy of the app (inferred) | Add `@ui-sdk/react/` and `@ui-sdk/core/` to `ALLOWED_PREFIXES`. Add both packages to `CORE` and `appCoreFolders`. | The beta API. A beta change in an app update can fail the type gate of an agent page at its next install. |
+
+**Method for the kit extra**. `tools/spike/ui-sdk-extra-copy.mjs` copies the UI SDK of the app into a kit folder and links that folder as an extra. A kit installs an extra from npm into its own store. Thus the folder of an extra is never the folder of the app. The test page uses the shell Select and also imports `@ui-sdk/react/select`. React stayed 1 copy, because the build dedupes it and the kit links it.
+
+For the packaged app, `scripts/deepwidgets-packages.mjs` visits the dependencies and the peers of `@deepwidgets/shell`. Thus it unpacks `@ui-sdk/*` into `app.asar.unpacked` with no change (inferred from a read).
+
+### The surface of the wrapper `ui_sdk_spike.openui.surface`
+
+The wrapper is one component with the props of deepWidgets, so a beta change stays in one file of the shell. From beta.19 to beta.23, `dist/select.d.ts` of `@ui-sdk/react` did not change. The Select types of `@ui-sdk/core` changed in 4 internal lines (verified by a diff of the npm packages). The changelog of beta.20 to beta.23 has fixes, and more changes of agent behavior.
+
+| Part | The API of deepWidgets |
+|---|---|
+| Props | `label: string`, `options: { value, label, disabled? }[]`, `value: string \| null`, `placeholder?`, `disabled?`, and `className?` for the layout of the outer element |
+| Event | `onValueChange(value: string)`. It never gives `null`. |
+| Styles | Tailwind classes on the token map, inside the file. A page can find `data-dw="select"`, `select-trigger`, `select-value`, and `select-content`. |
+| Catalog | `Select(label, options, value?, action?, choice?)` |
+
+The wrapper must not expose these parts of UI SDK:
+
+- The parts (`SelectTrigger`, `SelectContent`, `SelectItem`, and the others) and their `render` prop
+
+- The change details: `reason`, `source`, and `cancel()`
+
+- `createSelectController()` and the prop `controller`
+
+- `items` as `ListData`, with groups and separators
+
+- The place props: `side`, `align`, `sideOffset`, `alignOffset`, `collisionPadding`, `anchor`, `alignItemWithTrigger`, and `container`
+
+- `presentation`, `modal`, `virtualFocus`, `keepMounted`, and `dismissible`
+
+- `multiple`, the search parts, and the async props: `query`, `filter`, `status`, and `onLoadMore`
+
+- The names of `data-slot`, the state attributes, and the CSS variables, such as `--anchor-width` and `--available-height`. Agent styles must not depend on them.
+
+- `createAgent()` and the `data-agent-*` attributes, until the bridge is stable (`widget.ui_sdk_under_openui`)
+
+### Verdict `ui_sdk_spike.openui.verdict`
+
+| Claim | Measured result | Result |
+|---|---|---|
+| A UI SDK Select fits in `@deepwidgets/shell/ui/` and in `shadcn-widgets@1`, with zod props, `useStateField`, and an action | `tsc -b` of the shell, the shell build, and the shell specs (2 of 2) passed. `widget-kit-imports` passed. | Pass |
+| A program with the Select renders in the shared shell of a real widget window, and the bound value shows | Tone showed the label of `s.tone`. Mode and Size showed their `$variable`. | Pass |
+| A change in the Select runs the action, and `widget_describe` shows the new state | A choice with the keys and a choice with a click each wrote the host state | Pass |
+| A `widget_call` write updates the Select through the live refresh | With `value` from a Query, the Select showed the write 52 ms after the call started. With `value` from a `$variable`, the Select kept its old value. | Pass with a Query field. Fail with a `$variable`. |
+| The control works on an agent page from `library_template`, through the page gates, and the render check passes | Each gate passed with 0 fence warnings. A choice with the keys wrote the host state (the page run). A host write showed in 46 ms. | Pass |
+| Keyboard navigation works in a 320 by 300 frameless window | Tab, Enter, the arrow keys, End, Escape, and Tab out each worked | Pass |
+| Focus goes back to the trigger after the list closes | Yes after Escape and after a choice. No after a press outside or a blur of the window: focus goes to `body`. | Pass, with a note |
+| The popup fits the window | Below a trigger at the top, the list takes the free height and scrolls. Near the bottom, it opens above. | Pass |
+| A key on a closed trigger changes nothing | The key "p" chose Playful and ran the action | Fail |
+| UI SDK causes no CSP violation under `WIDGET_CSP` | 0 from UI SDK. The 2 `eval` events come from zod 4, which `main` has too. | Pass |
+| The shell build and the agent page build have one React | 1 copy of `react`, `react-dom`, and each UI SDK package. `tools/react-copies.mjs` passed 7 of 8 checks. The eighth needs a packaged app. | Pass |
+| One control adds little to the shell page | +155.3 KB (+56.4 KB gzip), +31%. Each agent page that extends the shell library pays it too. | Fail |
+| UI SDK as a dependency of the shell only keeps one copy, with no change to the allowed imports | 1 copy and 0 warnings. A kit extra gave 2 copies. | Pass |
+| The wrapper hides the churn of the beta | The props are ours. The React Select types did not change from beta.19 to beta.23. | Pass |
+
+### Facts for the spec `ui_sdk_spike.openui.facts`
+
+- **The binding.** A control for host state shows a Query field and gives the choice to the action in a `$variable` (`choice`). A `$variable` alone does not follow a host write. OpenUI has no other way to give a choice to a `Mutation`.
+
+- **The size.** The shell library imports the wrapper at its top. Thus each agent page that extends the library grows from 502.6 KB to 659.3 KB, also with no Select. A lazy chunk for the UI SDK controls, as the charts have, can keep that cost for the pages that use them (inferred, not built).
+
+- **The placement.** Keep UI SDK a dependency of the shell only. It keeps one copy, needs no change to the page gates, and keeps the beta API away from agent code.
+
+More facts for the spec:
+
+- A key on a closed trigger chooses an item that starts with that letter, and runs the action (verified with the key "p"). One stray key can thus write the host state.
+
+- The guide of `shadcn-widgets@1` already teaches `Select(name, [SelectItem(...)], null, null, $binding)` from the prompt of `lang-core`. The catalog Select must match that signature, or `scripts/guide.ts` must change those lines.
+
+- After a press outside the list, or a blur of the window, focus goes to `body`. A keyboard user must then press Tab to get back into the page.
+
+### Limits `ui_sdk_spike.openui.limits`
+
+- Most steps used the DevTools focus emulation. One step gave the window real focus with `focus()` and `blur()` of Electron main.
+
+- The spike did not test a screen reader, IME input, dark mode, reduced motion, or the window bar over the list.
+
+- The spike did not build the packaged app. Thus it did not run the page gates on the core in `app.asar.unpacked`.
+
+- Other agents ran checks on the Mac during the runs. The times can vary by tens of ms. The test gate stopped the first page run with a stall of more than 750 ms, while the load average of the Mac was about 20. The page run passed with the same bundle.
+
+- The spike tested only the Select. Each other control needs its own wrapper and its own test.
