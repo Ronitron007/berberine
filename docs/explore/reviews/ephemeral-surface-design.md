@@ -2,6 +2,8 @@
 
 29 November 2026
 
+**Operator decision update (1 December 2026).** OpenUI stays as the program layer, and Vercel UI SDK supplies the control primitives under it (`widget.ui_sdk_under_openui`). This supersedes each removal of OpenUI below. The data is in the spike `ui_sdk_spike` (`docs/explore/widget-system/ui-sdk-spike.md`).
+
 The agent review proposes a local collaboration milestone before the hosted connector. The [product direction](../../specs/product-direction.md) and [unified architecture verdict](future-of-ui-verdict.md) record the settled operator decision: drop OpenUI (`@openuidev/react-lang`), upgrade unconditionally to React 19, ship `@deepwidgets/shell/ui/*` + `@deepwidgets/widget-kit` on Vercel UI SDK (`@ui-sdk/core` + `@ui-sdk/react`), and compile ephemeral `.tsx` surfaces via in-memory `esbuild.transform` over a pre-bundled ESM importmap rather than keeping the OpenUI catalog renderer proposed in the table below. The lease, `decisionId` receipt lookup, renderer `requestId`, and trusted desktop confirmation mechanics below remain active requirements.
 
 ## The first workflow
