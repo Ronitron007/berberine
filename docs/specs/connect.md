@@ -71,7 +71,7 @@ Each entry has the same shape. Its name is `deepwidgets`. Its command is the fix
 | Claude Desktop | `claude-desktop` | It edits `~/Library/Application Support/Claude/claude_desktop_config.json`, key `mcpServers`. | The operator quits and starts Claude again. |
 | Claude Code | `claude-code` | It runs `claude mcp add --scope user deepwidgets -- <path> --app claude-code`. | A new session sees the server. |
 | Cursor | `cursor` | It edits `~/.cursor/mcp.json`, key `mcpServers`. | Cursor can need a restart. |
-| VS Code with Copilot | `vscode` | It edits `~/.copilot/mcp-config.json`, key `mcpServers`. | Not known. The spike `connect.spikes.vscode` finds out. |
+| VS Code with Copilot | `vscode` | It edits `~/.copilot/mcp-config.json`, key `mcpServers`. | Not known. The spike `connect.spikes.vscode` is blocked (`connect.spikes.results`). |
 | Codex and ChatGPT desktop | `codex` | It runs `codex mcp add deepwidgets -- <path> --app codex`. ChatGPT desktop reads the same file, `~/.codex/config.toml`. | A new session sees the server. |
 
 Each writer follows these rules:
@@ -135,6 +135,31 @@ The operator has not decided these items. A later decision can change each one.
 |---|---|---|
 | `connect.spikes.vscode` | Does VS Code with Copilot read `~/.copilot/mcp-config.json` for a stdio server? Does it need a restart? | the VS Code row |
 | `connect.spikes.claude_desktop` | Does Claude Desktop start the fixed path, a shell script, from its config? | the Claude Desktop row |
+
+### Results `connect.spikes.results`
+
+The spikes ran on the Mac of the operator on 2026-12-01. The adapter came from the app build of [Ronitron007/deepWidgets#192](https://github.com/Ronitron007/deepWidgets/pull/192).
+
+| Spike | App and version | Answer |
+|---|---|---|
+| `connect.spikes.claude_desktop` | Claude Desktop 7.37095.0 | Yes. After the operator quits and starts Claude again, Claude starts the fixed path with `--app claude-desktop`. Without a restart, Claude does not start the entry. |
+| `connect.spikes.vscode` | VS Code 1.143.1 | Not answered. On the Mac of the operator, the setting `chat.disableAIFeatures` is `true`. This setting turns off chat and MCP in VS Code. |
+
+The same run showed these facts:
+
+- Claude Desktop gives the adapter the `PATH` of the login shell.
+
+- Claude Desktop writes its own preferences to `claude_desktop_config.json` while it runs. Two of these writes kept the entry `deepwidgets`.
+
+- Claude Desktop also tries to start the entry for its Cowork and Code sessions. Its log `mcp-server-deepwidgets.log` shows these attempts.
+
+- When deepWidgets does not run, the adapter answers `initialize` with the error `-32000` after about 10 s. The message tells the operator to start deepWidgets.
+
+- Grok Build 3.32.24 is Cursor with a new bundle name, `Grok Build.app`. It has the bundle ID, the version, and the data folder `.cursor` of Cursor.
+
+- Grok Build reads `~/.cursor/mcp.json` at its start. It connected to the adapter and listed the tools of deepWidgets.
+
+- The writer `cursor` looks for the bundle `Cursor.app` and the CLI `cursor`. It does not find the bundle `Grok Build.app`.
 
 ## Open points `connect.open`
 
