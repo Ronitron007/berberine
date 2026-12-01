@@ -179,9 +179,10 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
  * window shows here when the change frame of the host runs the query again.
  */
 function WindowFields({ windowData, control }: { windowData: NonNullable<Widget['windowData']>, control: RowControl }) {
-  const { layer, locked, x, y } = windowData
+  const { layer, locked, x, y, chipX, chipY } = windowData
   const busy = control.busy !== undefined
   const position = x === undefined || y === undefined ? undefined : `${String(x)}, ${String(y)}`
+  const hasChipPosition = chipX !== undefined && chipY !== undefined
   return (
     <>
       <Field label="Layer">
@@ -203,7 +204,7 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
           <span className="tabular-nums" data-dw="position" data-position={position ?? 'default'}>
             {position ?? <Muted>Default</Muted>}
           </span>
-          <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || position === undefined}
+          <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || (position === undefined && !hasChipPosition)}
             title="Move the window to the default position" data-dw="reset-position">
             <RotateCcw />{control.busy === 'resetPosition' ? BUSY_TEXT.resetPosition : 'Reset position'}
           </Button>

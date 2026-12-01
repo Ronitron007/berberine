@@ -1179,7 +1179,7 @@ function wmMain(deadline, body) {
         // The top of the work area of the primary display: the default position of row 0 is 16 points below it.
         areaTop: this.placeOf({ ...data, position: undefined, height: 1 }, 0).y - 16,
         dragging: this.bars.dragging('sample'),
-        host: host === undefined ? null : { ...host, position: host.position ?? null },
+        host: host === undefined ? null : { ...host, position: host.position ?? null, chipPosition: host.chipPosition ?? null },
         pending: this.pending.get('sample') ?? null,
       }
     }
@@ -1938,17 +1938,23 @@ async function checkWmChip(deadline) {
   note(`wm chip live: ${JSON.stringify({ added, live })}`)
   if (live?.ok !== true) problems.push(`after an add of sample, the chip does not show ${String(count + 1)}: ${JSON.stringify(live?.text)}`)
 
-  // A drag moves the chip, and not the window.
+  // A drag moves the chip, stores its place as an operator choice, and does not move the window.
   const dragged = await wmMain(deadline, `
     const moved = await pressChip({ x: 70, y: 40 })
     if (typeof moved === 'string') return { failed: moved }
     hover({ x: -100000, y: -100000 })
-    const after = read()
-    return { moved, window: after.bounds, visible: after.visible, minimised: after.host?.minimised, pending: after.pending }`)
-  note(`wm chip drag: ${JSON.stringify(dragged)}`)
+    const stored = await until((wm) => wm.pending === null && wm.host?.chipPosition?.x === moved.after?.x && wm.host?.chipPosition?.y === moved.after?.y, 5000)
+    const after = stored.value
+    return { moved, stored: stored.ok, window: after.bounds, visible: after.visible, minimised: after.host?.minimised, chipPosition: after.host?.chipPosition, pending: after.pending }`)
+  const draggedRecord = await recordOf()
+  note(`wm chip drag: ${JSON.stringify({ dragged, record: draggedRecord })}`)
   if (dragged?.failed !== undefined) return `wm chip: ${String(dragged.failed)}`
   const { moved } = dragged ?? {}
+  const draggedPlace = moved?.after === undefined || moved.after === null ? undefined : { x: moved.after.x, y: moved.after.y }
   if (moved?.started !== true || moved.ended !== true || moved.after?.x !== moved.before.x + 70 || moved.after?.y !== moved.before.y + 40) problems.push(`a drag on the chip did not move it by 70, 40: ${JSON.stringify(moved)}`)
+  if (dragged?.stored !== true || draggedRecord?.chipX !== draggedPlace?.x || draggedRecord?.chipY !== draggedPlace?.y || !draggedRecord.chosen?.includes('chipX') || !draggedRecord.chosen?.includes('chipY')) {
+    problems.push(`a drag on the chip did not store its place as an operator choice: ${JSON.stringify({ dragged, record: draggedRecord })}`)
+  }
   if (dragged?.visible !== false || dragged.minimised !== true || dragged.window?.x !== minimised.before.x || dragged.window?.y !== minimised.before.y) problems.push(`a drag on the chip showed or moved the window: ${JSON.stringify(dragged)}`)
 
   // A click on the chip opens the window at its last size and place.
@@ -1967,13 +1973,16 @@ async function checkWmChip(deadline) {
   if (opened?.bounds?.x !== before.x || opened.bounds.y !== before.y) problems.push(`a click on the chip opened the window at ${JSON.stringify(opened?.bounds)}, not at its last place ${JSON.stringify(before)}`)
   if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
 
-  // After Minimise, Turn off, and Turn on, the new window is still a chip.
+  // After the next Minimise, and after Turn off and Turn on, the chip opens at its dragged place.
   const again = await wmMain(deadline, `
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
     hover({ x: -100000, y: -100000 })
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
   if (again?.failed !== undefined || again?.ok !== true) return `wm chip: Minimise before Turn off did not make a chip: ${JSON.stringify(again)}`
+  if (again.value?.chip?.bounds?.x !== draggedPlace?.x || again.value?.chip?.bounds?.y !== draggedPlace?.y) {
+    problems.push(`at the next Minimise, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(again.value?.chip?.bounds)}`)
+  }
   for (const enabled of [false, true]) {
     const turned = await setSample(enabled, deadline)
     if (turned !== undefined) return `wm chip: ${turned}`
@@ -1989,6 +1998,9 @@ async function checkWmChip(deadline) {
   const countNow = await countOf()
   if (fresh?.ok !== true || later?.value?.visible !== false || later.value.chip?.shown !== true || later.value.host?.minimised !== true || later.text?.value !== String(countNow)) {
     problems.push(`after Minimise, Turn off, and Turn on, the new window of sample is not a chip with the count ${String(countNow)}: ${JSON.stringify({ fresh, later })}`)
+  }
+  if (later?.value?.chip?.bounds?.x !== draggedPlace?.x || later.value?.chip?.bounds?.y !== draggedPlace?.y) {
+    problems.push(`after Turn off and Turn on, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(later?.value?.chip?.bounds)}`)
   }
   const restored = await wmMain(deadline, `
     const pressed = await pressChip({ x: 0, y: 0 })

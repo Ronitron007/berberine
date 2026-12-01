@@ -226,9 +226,10 @@ export type WindowLayer = 'top' | 'normal'
 
 /**
  * The fields of the window data that an operator choice sets (`window_manager.data`), in the order of `chosen`. Only the
- * operator sets `minimised`, with Minimise and a click on the chip (`window_manager.pill`).
+ * operator sets `minimised`, with Minimise and a click on the chip, and `chipX` and `chipY`, with a drag on the chip
+ * (`window_manager.pill`).
  */
-export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised'] as const
+export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised', 'chipX', 'chipY'] as const
 
 /** One field of the window data that an operator choice sets. */
 export type WindowChoice = typeof WINDOW_CHOICES[number]
@@ -293,6 +294,9 @@ export interface WindowData {
   resizable: boolean
   /** True while the window is a chip (`window_manager.pill`). Only the operator changes it. */
   minimised: boolean
+  /** The stored place of the chip (`window_manager.pill`). Missing when the chip has none: it then opens at the place of the window. */
+  chipX?: number
+  chipY?: number
   /** The fields with an operator choice. */
   chosen: WindowChoice[]
 }
@@ -346,14 +350,17 @@ export interface WindowChange {
 
 /**
  * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
- * also `shown` and `minimised`. Only the route takes them: the Close in the more menu of the pill sends `shown` false,
- * Minimise sends `minimised` true, and a click on the chip sends `minimised` false (`window_manager.pill`). The service
- * method `setWindow` refuses both, so the panel shows and hides a window only with `setWindowShown`, and an agent
- * (`window_set`) can not change the shown state or the minimised state.
+ * also `shown`, `minimised`, and `chipX`/`chipY`. Only the route takes them: the Close in the more menu of the pill
+ * sends `shown` false, Minimise sends `minimised` true, a click on the chip sends `minimised` false, and a drag on the
+ * chip sends `chipX` and `chipY` (`window_manager.pill`). The service method `setWindow` refuses them, so the panel
+ * shows and hides a window only with `setWindowShown`, and an agent (`window_set`) can not change the shown state, the
+ * minimised state, or the chip place.
  */
 interface WindowRouteChange extends WindowChange {
   shown?: boolean
   minimised?: boolean
+  chipX?: number
+  chipY?: number
 }
 
 /**
@@ -486,6 +493,8 @@ const windowSchema = z.object({
   height: z.number().int().positive().optional(),
   resizable: z.boolean().optional(),
   minimised: z.boolean().optional(),
+  chipX: z.number().int().optional(),
+  chipY: z.number().int().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
 }).strict()
 const requestSchema = z.object({
@@ -652,12 +661,17 @@ function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
   const { layer, locked, x, y, width, height, reset, ...rest } = body as Record<string, unknown>
-  const { shown, minimised, ...others } = rest
+  const { shown, minimised, chipX, chipY, ...others } = rest
   const unknown = Object.keys(route ? others : rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, ' : ''}or reset`)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, chipX and chipY, ' : ''}or reset`)
   const change: WindowRouteChange = {}
   if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
   if (route && minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
+  if (route && (chipX !== undefined || chipY !== undefined)) {
+    if (!Number.isSafeInteger(chipX) || !Number.isSafeInteger(chipY)) refuse('chipX and chipY must come together, as whole numbers of screen points')
+    change.chipX = chipX as number
+    change.chipY = chipY as number
+  }
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
   if (x !== undefined || y !== undefined) {
@@ -673,7 +687,7 @@ function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   }
   if (reset !== undefined) {
     if (reset !== true) refuse('reset must be true')
-    if (change.x !== undefined) refuse('reset deletes the position, so it does not come with x and y')
+    if (change.x !== undefined || change.chipX !== undefined) refuse('reset deletes the position, so it does not come with x and y or chipX and chipY')
     change.reset = true
   }
   if (Object.keys(change).length === 0) refuse('the body names no field of the window data')
@@ -1275,6 +1289,7 @@ export function apply(ctx: Context, config: Config): void {
       height: record?.height ?? defaults.height,
       resizable: record?.resizable ?? defaults.resizable,
       minimised: record?.minimised ?? false,
+      ...(record?.chipX === undefined || record.chipY === undefined ? {} : { chipX: record.chipX, chipY: record.chipY }),
       chosen: [...(record?.chosen ?? [])],
     }
   }
@@ -2155,6 +2170,10 @@ export function apply(ctx: Context, config: Config): void {
         next.x = change.x
         next.y = change.y
       }
+      if (change.chipX !== undefined && change.chipY !== undefined) {
+        next.chipX = change.chipX
+        next.chipY = change.chipY
+      }
       if (change.width !== undefined && change.height !== undefined) {
         next.width = change.width
         next.height = change.height
@@ -2163,8 +2182,12 @@ export function apply(ctx: Context, config: Config): void {
       if (change.reset === true) {
         delete next.x
         delete next.y
+        delete next.chipX
+        delete next.chipY
         chosen.delete('x')
         chosen.delete('y')
+        chosen.delete('chipX')
+        chosen.delete('chipY')
       }
       next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
       return next

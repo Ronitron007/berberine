@@ -175,6 +175,8 @@ export interface WidgetBarOwner {
    * position of the window when the drag started, so the owner can tell a drag with no move (`window_manager.move`).
    */
   drag(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void
+  /** A drag on the chip of `slug` ended at `point` (`window_manager.pill`). */
+  dragChip(slug: string, point: ScreenPoint): void
 }
 
 /** The bar of one widget window. */
@@ -184,15 +186,16 @@ export interface WidgetBar {
   /** Show the layer and the lock of the window in the menu. */
   setState(state: WidgetBarState): void
   /**
-   * Show the chip of the window with this text and layer, or close it with undefined. A new chip opens at the place of
-   * the window. A chip that shows keeps its place.
+   * Show the chip of the window with this text, layer, and place, or close it with undefined. A chip that shows moves
+   * only when `position` changes outside a drag.
    */
   setChip(chip: WidgetChipState | undefined): void
 }
 
-/** The text and the layer of a chip. */
+/** The text, the layer, and the place of a chip. */
 export interface WidgetChipState extends WidgetChipMessage {
   readonly layer: WidgetLayer
+  readonly position: ScreenPoint
 }
 
 /** One press on a chip. */
@@ -330,6 +333,16 @@ export class WidgetWindowBars {
    */
   dragging(slug: string): boolean {
     for (const entry of this.bars.values()) if (entry.slug === slug && entry.drag !== undefined) return true
+    return false
+  }
+
+  /**
+   * True while a press on the chip of `slug` lasts.
+   * @param slug - the slug of the window.
+   * @returns true while the chip is pressed.
+   */
+  chipDragging(slug: string): boolean {
+    for (const entry of this.bars.values()) if (entry.slug === slug && entry.chip?.press !== undefined) return true
     return false
   }
 
@@ -496,19 +509,21 @@ export class WidgetWindowBars {
     const prev = chip.state
     chip.state = next
     if (prev.layer !== next.layer) setChipLayer(chip.window, next.layer)
+    if (chip.press === undefined && (prev.position.x !== next.position.x || prev.position.y !== next.position.y)) {
+      chip.window.setPosition(next.position.x, next.position.y)
+    }
     if (prev.title === next.title && prev.value === next.value) return
     sendChip(chip)
   }
 
   /**
-   * Open the chip of one window at the place of the window. It shows with no focus when its page loads. A first click
+   * Open the chip of one window at `state.position`. It shows with no focus when its page loads. A first click
    * on it takes effect at once, also when another app is in front.
    */
   private openChip(entry: BarEntry, state: WidgetChipState): void {
-    const [x = 0, y = 0] = entry.window.getPosition()
     const window = new BrowserWindow({
-      x,
-      y,
+      x: state.position.x,
+      y: state.position.y,
       width: WIDGET_CHIP_MIN_WIDTH,
       height: WIDGET_CHIP_HEIGHT,
       frame: false,
@@ -588,7 +603,13 @@ export class WidgetWindowBars {
     clearInterval(press.timer)
     const point = this.followChip(chip)
     chip.press = undefined
-    if (Math.abs(point.x - press.start.x) > CHIP_CLICK_SLOP || Math.abs(point.y - press.start.y) > CHIP_CLICK_SLOP) return
+    if (Math.abs(point.x - press.start.x) > CHIP_CLICK_SLOP || Math.abs(point.y - press.start.y) > CHIP_CLICK_SLOP) {
+      const [x = point.x, y = point.y] = chip.window.getPosition()
+      if (x === press.start.x && y === press.start.y) return
+      chip.state = { ...chip.state, position: { x, y } }
+      this.owner.dragChip(entry.slug, { x, y })
+      return
+    }
     chip.window.setPosition(press.start.x, press.start.y)
     this.owner.restore(entry.slug)
   }

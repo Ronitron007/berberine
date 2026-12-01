@@ -96,7 +96,8 @@ const {
   WIDGET_BAR_IPC, parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage,
 } = await import('../src/deepwidgets-window-bar-protocol.ts')
 const {
-  choiceBody, defaultPosition, newWindowData, parseWindowData, placeWindow, settleChoice, touchesDisplay, withPending, WIDGET_GAP,
+  choiceBody, defaultPosition, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, touchesDisplay,
+  withPending, WIDGET_GAP,
 } = await import('../src/deepwidgets-window-place.ts')
 
 type View = InstanceType<typeof import('electron').WebContentsView> & { visible: boolean; bounds: { width: number; height: number } }
@@ -117,7 +118,10 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 }) {
 }
 
 function make(size = { width: 320, height: 300 }) {
-  const owner = { toggle: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn() }
+  const owner = {
+    toggle: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(),
+    dragChip: vi.fn(),
+  }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
   bars.cursorPoint = () => cursor
@@ -344,7 +348,7 @@ type ChipWindow = {
 }
 
 describe('the chip', () => {
-  const text = { title: 'Sample', value: '7', layer: 'top' as const }
+  const text = { title: 'Sample', value: '7', layer: 'top' as const, position: { x: 100, y: 100 } }
   const open = async (f: ReturnType<typeof make>, state: typeof text = text) => {
     const before = fake.chips.length
     f.bar.setChip(state)
@@ -357,11 +361,11 @@ describe('the chip', () => {
     return { chip, send }
   }
 
-  it('opens as a separate window at the place of the window, with the bar preload, preferred size mode, the text, and the layer', async () => {
+  it('opens as a separate window at its given place, with the bar preload, preferred size mode, the text, and the layer', async () => {
     const f = make()
-    const { chip } = await open(f)
+    const { chip } = await open(f, { ...text, position: { x: 240, y: 180 } })
     expect(chip.options).toMatchObject({
-      x: 100, y: 100, width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT,
+      x: 240, y: 180, width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT,
       transparent: true, frame: false, acceptFirstMouse: true, show: false,
     })
     expect(chip.options.webPreferences).toMatchObject({
@@ -372,17 +376,19 @@ describe('the chip', () => {
     expect([chip.top, chip.allSpaces]).toEqual([true, true])
   })
 
-  it('takes a new text and layer, resizes from preferred-size-changed while keeping its place, and closes with undefined', async () => {
+  it('takes a new text, layer, and place, resizes from preferred-size-changed while keeping its place, and closes with undefined', async () => {
     const f = make()
     const { chip } = await open(f)
     chip.position = [400, 300]
-    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal' })
+    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal', position: { x: 100, y: 100 } })
     chip.webContents.emit('preferred-size-changed', {}, { width: 142.2, height: WIDGET_CHIP_HEIGHT })
     expect(fake.chips.at(-1)).toBe(chip)
     expect(chip.position).toEqual([400, 300])
     expect(chip.size).toEqual([143, WIDGET_CHIP_HEIGHT])
     expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '12345' })
     expect([chip.top, chip.allSpaces]).toEqual([false, false])
+    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal', position: { x: 220, y: 160 } })
+    expect(chip.position).toEqual([220, 160])
     f.bar.setChip(undefined)
     expect(chip.destroyed).toBe(true)
   })
@@ -397,22 +403,26 @@ describe('the chip', () => {
     vi.advanceTimersByTime(DRAG_POLL_MS)
     send('chip-release')
     expect(f.owner.restore.mock.calls).toEqual([['sample']])
+    expect(f.owner.dragChip).not.toHaveBeenCalled()
     expect(chip.position).toEqual([100, 100])
   })
 
-  it('moves with the mouse during a press, and a moved press does not open the window', async () => {
+  it('moves with the mouse during a press, reports the end position to the owner, and does not open the window', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
     const f = make()
     const { chip, send } = await open(f)
     f.setCursor({ x: 120, y: 110 })
     send('chip-press')
+    expect(f.bars.chipDragging('sample')).toBe(true)
     f.setCursor({ x: 180, y: 150 })
     vi.advanceTimersByTime(DRAG_POLL_MS)
     expect(chip.position).toEqual([160, 140])
     f.setCursor({ x: 200, y: 170 })
     send('chip-release')
     send('chip-release')
+    expect(f.bars.chipDragging('sample')).toBe(false)
     expect(chip.position).toEqual([180, 160])
+    expect(f.owner.dragChip.mock.calls).toEqual([['sample', { x: 180, y: 160 }]])
     expect(f.owner.restore).not.toHaveBeenCalled()
     vi.advanceTimersByTime(DRAG_POLL_MS * 5)
     expect(chip.position).toEqual([180, 160])
@@ -489,40 +499,61 @@ describe('the window place', () => {
   })
 
   it('gives a new widget the layer top, no lock, no position, 320 by 300, no resize, and no chip', () => {
-    expect(newWindowData()).toEqual({ layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false, minimised: false })
+    expect(newWindowData()).toEqual({
+      layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false, minimised: false,
+      chipPosition: undefined,
+    })
+  })
+
+  it('keeps a stored chip position on a display, and falls back to the window position off the displays', () => {
+    const size = { width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT }
+    expect(placeChip({ x: 600, y: 420 }, { x: 100, y: 100 }, displays, size)).toEqual({ x: 600, y: 420 })
+    expect(placeChip({ x: 3000, y: 420 }, { x: 100, y: 100 }, displays, size)).toEqual({ x: 100, y: 100 })
+    expect(placeChip(undefined, { x: 100, y: 100 }, displays, size)).toEqual({ x: 100, y: 100 })
   })
 })
 
 describe('the window data of the Host', () => {
-  const host = { layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true, minimised: false }
+  const host = {
+    layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true,
+    minimised: false, chipPosition: undefined,
+  }
   const noChip = { title: undefined, value: undefined }
 
   it('parses the window data of a frame, and gives the default for each missing or bad field', () => {
-    expect(parseWindowData({ shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200, resizable: true, minimised: true, chosen: ['x', 'y'] }, true, { title: 'Sample', value: '7' }))
-      .toEqual({ shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' } })
+    expect(parseWindowData({
+      shown: false, layer: 'normal', locked: true, x: -20, y: 60, chipX: 310, chipY: 220, width: 400, height: 200,
+      resizable: true, minimised: true, chosen: ['x', 'y', 'chipX', 'chipY'],
+    }, true, { title: 'Sample', value: '7' }))
+      .toEqual({
+        shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, chipPosition: { x: 310, y: 220 },
+        width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' },
+      })
     expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false, chip: noChip })
-    expect(parseWindowData({ layer: 'desktop', x: 5, width: 50, height: 200, locked: 'yes', minimised: 'yes' }, undefined, { title: 4, value: '' }))
+    expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes' }, undefined, { title: 4, value: '' }))
       .toEqual({ ...newWindowData(), shown: true, chip: noChip })
     expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
   })
 
   it('shows each choice that waits over the data of the Host', () => {
     expect(withPending(host, undefined)).toEqual(host)
-    expect(withPending(host, { layer: 'normal', position: { x: 1, y: 2 }, size: { width: 500, height: 300 } }))
-      .toEqual({ ...host, layer: 'normal', position: { x: 1, y: 2 }, width: 500, height: 300 })
+    expect(withPending(host, { layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 9, y: 8 }, size: { width: 500, height: 300 } }))
+      .toEqual({ ...host, layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 9, y: 8 }, width: 500, height: 300 })
     expect(withPending({ ...host, resizable: false }, { locked: true })).toEqual({ ...host, resizable: false, locked: true })
     expect(withPending(host, { minimised: true })).toEqual({ ...host, minimised: true })
     expect(withPending({ ...host, minimised: true }, { minimised: false })).toEqual(host)
   })
 
   it('sends a choice as the body of the route, and keeps only a choice that changed during the send', () => {
-    expect(choiceBody({ layer: 'normal', locked: true, position: { x: 1, y: 2 }, size: { width: 500, height: 300 } }))
-      .toEqual({ layer: 'normal', locked: true, x: 1, y: 2, width: 500, height: 300 })
+    expect(choiceBody({ layer: 'normal', locked: true, position: { x: 1, y: 2 }, chipPosition: { x: 7, y: 8 }, size: { width: 500, height: 300 } }))
+      .toEqual({ layer: 'normal', locked: true, x: 1, y: 2, chipX: 7, chipY: 8, width: 500, height: 300 })
     expect(choiceBody({ shown: false })).toEqual({ shown: false })
     expect(choiceBody({ minimised: true })).toEqual({ minimised: true })
     expect(choiceBody({ minimised: false })).toEqual({ minimised: false })
     expect(settleChoice({ minimised: false, layer: 'normal' }, { minimised: true })).toEqual({ minimised: false, layer: 'normal' })
     expect(settleChoice({ minimised: true }, { minimised: true })).toBeUndefined()
+    expect(settleChoice({ chipPosition: { x: 7, y: 8 } }, { chipPosition: { x: 7, y: 8 } })).toBeUndefined()
+    expect(settleChoice({ chipPosition: { x: 9, y: 8 } }, { chipPosition: { x: 7, y: 8 } })).toEqual({ chipPosition: { x: 9, y: 8 } })
     expect(settleChoice({ shown: false, layer: 'normal' }, { shown: false })).toEqual({ layer: 'normal' })
     expect(settleChoice({ shown: false }, { layer: 'top' })).toEqual({ shown: false })
     expect(settleChoice({ layer: 'normal', position: { x: 1, y: 2 } }, { layer: 'normal', position: { x: 1, y: 2 } })).toBeUndefined()
