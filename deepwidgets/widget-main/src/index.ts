@@ -159,11 +159,12 @@ export type ConnectResult = ConnectOutcome | { ok: false, code: 'handler-error',
 
 /**
  * connect.wizard.async: the change of one chat app that runs now, or the end of its last change. The times are in ms
- * since the epoch.
+ * since the epoch. A done change keeps `startedAt`: the page shows Connected after an add only for a request at or
+ * after that time, because the chat app can call between the write of its config and the end of the change.
  */
 export type ConnectChange =
   | { state: 'running', kind: ConnectKind, startedAt: number }
-  | { state: 'done', kind: ConnectKind, endedAt: number, outcome: ConnectResult }
+  | { state: 'done', kind: ConnectKind, startedAt: number, endedAt: number, outcome: ConnectResult }
 
 /** One chat app in the answer of `connectApps` (`connect.writers.actions`). The page derives the state of the row. */
 export interface ConnectAppRow {
@@ -692,7 +693,7 @@ export function apply(ctx: Context): void {
         ctx.logger.error(`widget-main: the ${kind} of the entry of ${id} failed with a defect`, error)
         return { ok: false, code: 'handler-error', message: error instanceof Error ? error.message : String(error) }
       })
-      .then((outcome) => { connectChanges.set(id, { state: 'done', kind, endedAt: Date.now(), outcome }) })
+      .then((outcome) => { connectChanges.set(id, { state: 'done', kind, startedAt: change.startedAt, endedAt: Date.now(), outcome }) })
     return { app: id, change }
   }
 

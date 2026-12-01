@@ -146,7 +146,7 @@ export const ConnectResultSchema = z.union([
 /** The change of a chat app that runs now, or the end of its last change (`connect.wizard.async`, type `ConnectChange`). */
 export const ConnectChangeSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('running'), kind: z.enum(['add', 'remove']), startedAt: z.number() }),
-  z.object({ state: z.literal('done'), kind: z.enum(['add', 'remove']), endedAt: z.number(), outcome: ConnectResultSchema }),
+  z.object({ state: z.literal('done'), kind: z.enum(['add', 'remove']), startedAt: z.number(), endedAt: z.number(), outcome: ConnectResultSchema }),
 ])
 export type ConnectChange = z.infer<typeof ConnectChangeSchema>
 

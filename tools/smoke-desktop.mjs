@@ -75,7 +75,8 @@
  * writes the marker before the app starts, so its panel stays closed. The Cursor row shows Not connected. Connect
  * writes the entry to ~/.cursor/mcp.json, and the row shows Waiting for the first call. The check runs the fixed path
  * with --app cursor and sends tools/list, and the row shows Connected. Disconnect removes the entry, and the row shows
- * Not connected. Then Connect on the Claude Code row starts a change of the stub: while it runs, the button is off, and
+ * Not connected. A second round in the same host run must show Waiting for the first call again after Connect, before
+ * the next tools/list (stale_request_shows_connected). Then Connect on the Claude Code row starts a change of the stub: while it runs, the button is off, and
  * the query widgets of main answers in at most 2 s. The check saves $TMPDIR/deepwidgets-connect-tab/connect.png.
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @deepwidgets/widget-main. The boot must add it in its template place and log the change. Run it with
@@ -3808,10 +3809,42 @@ async function adapterToolsList(app, until) {
 }
 
 /**
+ * One round of Cursor in the Connect tab: Connect writes the entry, and the row shows Waiting for the first call. After
+ * tools/list through the fixed path, the row shows Connected. Disconnect removes the entry, and the row shows Not
+ * connected. Gives the failure text, or undefined.
+ */
+async function cursorRound(target, round, fixedPath, deadline, soon) {
+  if (!await clickMain(target, '[data-dw=connect][data-app=cursor]', deadline)) return `connect (${round} round): no Connect button on the Cursor row`
+  const waiting = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'waiting' && connectRow(value, 'cursor').busy === 'false')
+  const written = cursorEntry()
+  note(`connect ${round} round after Connect=${JSON.stringify({ row: connectRow(waiting.value, 'cursor'), written })}`)
+  if (!waiting.ok) return `connect (${round} round): after Connect, the Cursor row did not show Waiting for the first call: ${JSON.stringify(connectRow(waiting.value, 'cursor') ?? waiting.value)}`
+  const row = connectRow(waiting.value, 'cursor')
+  if (row.text !== 'Waiting for the first call' || row.button !== 'disconnect' || typeof row.afterAdd !== 'string' || row.afterAdd === '') return `connect (${round} round): the waiting Cursor row has no Disconnect or no step after the add: ${JSON.stringify(row)}`
+  if (written?.command !== fixedPath || JSON.stringify(written.args) !== '["--app","cursor"]') return `connect (${round} round): Connect did not write the entry of the fixed path to ~/.cursor/mcp.json: ${JSON.stringify(written)}`
+
+  const listed = await adapterToolsList('cursor', soon(30_000))
+  note(`connect ${round} round fixed path tools/list=${JSON.stringify(listed)}`)
+  if (!listed.names.includes('widget_list') || listed.code !== 0) return `connect (${round} round): the fixed path did not answer tools/list with --app cursor: ${JSON.stringify(listed)}`
+  const connected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'connected')
+  note(`connect ${round} round after the call=${JSON.stringify(connectRow(connected.value, 'cursor'))}`)
+  if (!connected.ok || connectRow(connected.value, 'cursor').text !== 'Connected') return `connect (${round} round): after the call, the Cursor row did not show Connected: ${JSON.stringify(connectRow(connected.value, 'cursor') ?? connected.value)}`
+  if (round === 'first') await shootMain('connect.png', deadline, CONNECT_SHOTS)
+
+  if (!await clickMain(target, '[data-dw=disconnect][data-app=cursor]', deadline)) return `connect (${round} round): no Disconnect button on the Cursor row`
+  const disconnected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'not-connected' && connectRow(value, 'cursor').busy === 'false')
+  const left = cursorEntry()
+  note(`connect ${round} round after Disconnect=${JSON.stringify({ row: connectRow(disconnected.value, 'cursor'), left })}`)
+  if (!disconnected.ok) return `connect (${round} round): after Disconnect, the Cursor row did not show Not connected: ${JSON.stringify(connectRow(disconnected.value, 'cursor') ?? disconnected.value)}`
+  if (left !== null) return `connect (${round} round): Disconnect did not remove the entry from ~/.cursor/mcp.json: ${JSON.stringify(left)}`
+  return undefined
+}
+
+/**
  * The Connect tab of main (connect.wizard) with the temporary HOME of DSH_SMOKE_CONNECT. The first start opens the panel
  * on the Connect tab and writes the marker. Then Cursor goes from Not connected to Waiting for the first call, to
- * Connected after the first call of the fixed path, and back to Not connected. Then a change of the stub claude runs
- * while the query widgets of main answers.
+ * Connected after the first call of the fixed path, and back to Not connected, two times in one host run. Then a change
+ * of the stub claude runs while the query widgets of main answers.
  */
 async function checkConnect(deadline) {
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
@@ -3847,29 +3880,12 @@ async function checkConnectPanel(deadline, soon) {
   for (const until = soon(5000); !existsSync(connectSeen) && Date.now() < until;) await delay(200)
   if (!existsSync(connectSeen)) return `connect: Electron main did not write the marker ${connectSeen} after the panel showed the Connect tab`
 
-  if (!await clickMain(target, '[data-dw=connect][data-app=cursor]', deadline)) return 'connect: no Connect button on the Cursor row'
-  const waiting = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'waiting' && connectRow(value, 'cursor').busy === 'false')
-  const written = cursorEntry()
-  note(`connect after Connect=${JSON.stringify({ row: connectRow(waiting.value, 'cursor'), written })}`)
-  if (!waiting.ok) return `connect: after Connect, the Cursor row did not show Waiting for the first call: ${JSON.stringify(connectRow(waiting.value, 'cursor') ?? waiting.value)}`
-  const row = connectRow(waiting.value, 'cursor')
-  if (row.text !== 'Waiting for the first call' || row.button !== 'disconnect' || typeof row.afterAdd !== 'string' || row.afterAdd === '') return `connect: the waiting Cursor row has no Disconnect or no step after the add: ${JSON.stringify(row)}`
-  if (written?.command !== fixedPath || JSON.stringify(written.args) !== '["--app","cursor"]') return `connect: Connect did not write the entry of the fixed path to ~/.cursor/mcp.json: ${JSON.stringify(written)}`
-
-  const listed = await adapterToolsList('cursor', soon(30_000))
-  note(`connect fixed path tools/list=${JSON.stringify(listed)}`)
-  if (!listed.names.includes('widget_list') || listed.code !== 0) return `connect: the fixed path did not answer tools/list with --app cursor: ${JSON.stringify(listed)}`
-  const connected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'connected')
-  note(`connect after the first call=${JSON.stringify(connectRow(connected.value, 'cursor'))}`)
-  if (!connected.ok || connectRow(connected.value, 'cursor').text !== 'Connected') return `connect: after the first call, the Cursor row did not show Connected: ${JSON.stringify(connectRow(connected.value, 'cursor') ?? connected.value)}`
-  await shootMain('connect.png', deadline, CONNECT_SHOTS)
-
-  if (!await clickMain(target, '[data-dw=disconnect][data-app=cursor]', deadline)) return 'connect: no Disconnect button on the Cursor row'
-  const disconnected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'not-connected' && connectRow(value, 'cursor').busy === 'false')
-  const left = cursorEntry()
-  note(`connect after Disconnect=${JSON.stringify({ row: connectRow(disconnected.value, 'cursor'), left })}`)
-  if (!disconnected.ok) return `connect: after Disconnect, the Cursor row did not show Not connected: ${JSON.stringify(connectRow(disconnected.value, 'cursor') ?? disconnected.value)}`
-  if (left !== null) return `connect: Disconnect did not remove the entry from ~/.cursor/mcp.json: ${JSON.stringify(left)}`
+  // stale_request_shows_connected: the second Connect follows a first call of Cursor in the same host run. The row must
+  // wait for a new call.
+  for (const round of ['first', 'second']) {
+    const failed = await cursorRound(target, round, fixedPath, deadline, soon)
+    if (failed !== undefined) return failed
+  }
 
   // The stub claude must be the claude that the host finds, so no real claude of this Mac runs.
   const claude = await hostWidgets(deadline, `() => {

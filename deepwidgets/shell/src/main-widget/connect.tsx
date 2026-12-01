@@ -18,12 +18,21 @@ import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntil
 export type ConnectState = 'connected' | 'waiting' | 'not-found' | 'not-connected'
 
 /**
+ * True when the chat app called after the start of its last add. After an add, a request from before it is old: the
+ * operator can Connect, Disconnect, and Connect again in one host run (stale_request_shows_connected).
+ */
+function calledSinceAdd(app: ConnectApp): boolean {
+  if (app.lastRequestAt === undefined) return false
+  return app.change?.kind !== 'add' || app.lastRequestAt >= app.change.startedAt
+}
+
+/**
  * connect.wizard.states: the rules in the order of the spec. The first rule that holds gives the state, and a row that no
  * rule takes is Not connected. A row with an entry and no app bundle thus shows its entry, so that the operator can
  * remove it.
  */
 const STATE_RULES: readonly (readonly [ConnectState, (app: ConnectApp) => boolean])[] = [
-  ['connected', (app) => app.entry && app.lastRequestAt !== undefined],
+  ['connected', (app) => app.entry && calledSinceAdd(app)],
   ['waiting', (app) => app.entry],
   ['not-found', (app) => !app.found],
 ]

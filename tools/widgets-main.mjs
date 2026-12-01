@@ -39,8 +39,8 @@
  *   --app cursor, and connectApps then shows the entry. disconnectApp removes it. An app outside the set is refused.
  * - connect.wizard.async: the PATH of the host has a stub claude that sleeps 3 s, and no codex. connectApp of
  *   claude-code answers in at most 1 s with the change that runs. A second connectApp gives connect-busy, and a mutation
- *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change, and the stub got the
- *   exact command. connectApp of codex ends with cli-not-found and the exact command in change.
+ *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
+ *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 8 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -1100,7 +1100,8 @@ async function connectPart(port) {
   const ended = await waitConnect('claude-code', changeDone)
   const args = existsSync(cliLog) ? readFileSync(cliLog, 'utf8').trim() : ''
   check('connect: after the change ends, connectApps gives its result in change, and the stub got the exact command',
-    ended?.change?.state === 'done' && ended.change.kind === 'add' && ended.change.outcome?.ok === true && ended.change.endedAt >= change?.startedAt
+    ended?.change?.state === 'done' && ended.change.kind === 'add' && ended.change.outcome?.ok === true && ended.change.startedAt === change?.startedAt
+      && ended.change.endedAt >= ended.change.startedAt
       && args === `mcp add --scope user deepwidgets -- ${fixedPath} --app claude-code`,
     JSON.stringify({ change: ended?.change, args }))
 
