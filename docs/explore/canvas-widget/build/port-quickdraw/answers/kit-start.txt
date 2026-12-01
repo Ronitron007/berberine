@@ -1,0 +1,3 @@
+[I] kit: made kit version 1 with the core only (pnpm 11.28.5)
+RESULT {"ok":true,"value":{"version":1,"available":true,"status":"ready","core":[{"name":"react","version":"18.3.1"},{"name":"react-dom","version":"18.3.1"},{"name":"@types/react","version":"18.3.31"},{"name":"@types/react-dom","version":"18.3.7"},{"name":"@openuidev/react-lang","version":"1.0.1"},{"name":"zod","version":"4.4.3"},{"name":"@deepwidgets/widget-kit","version":"0.0.0"},{"name":"@deepwidgets/shell","version":"0.0.0"}],"extras":[]}}
+node tools/fixtures/kit-process.mjs $Q/home/deepwidgets/kit  start  0.86s user 0.18s system 110% cpu 0.936 total

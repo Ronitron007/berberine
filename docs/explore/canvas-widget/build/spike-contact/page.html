@@ -1,0 +1,281 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="margin:0;background:#fff">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { MeshBVH } from './node_modules/three-mesh-bvh/build/index.module.js';
+
+const PANEL = 640;
+const rad = (d) => (d * Math.PI) / 180;
+const r3 = (n) => Math.round(n * 1000) / 1000;
+
+function geometryOf(p) {
+  const axis = p.axis || 'y';
+  let g;
+  switch (p.shape) {
+    case 'box': g = new THREE.BoxGeometry(p.size[0], p.size[1], p.size[2]); break;
+    case 'cylinder': g = new THREE.CylinderGeometry(p.rTop ?? p.r, p.r, p.h, 40); break;
+    case 'cone': g = new THREE.ConeGeometry(p.r, p.h, 40); break;
+    case 'capsule': g = new THREE.CapsuleGeometry(p.r, p.h, 8, 20); break;
+    case 'sphere': return new THREE.SphereGeometry(p.r, 40, 20);
+    case 'torus': {
+      g = new THREE.TorusGeometry(p.r, p.tube, 16, 56);
+      if (axis === 'y') g.rotateX(rad(90));
+      if (axis === 'x') g.rotateY(rad(90));
+      return g;
+    }
+    default: throw new Error(`unknown shape "${p.shape}" on part "${p.id}"`);
+  }
+  if (p.shape !== 'box') {
+    if (axis === 'x') g.rotateZ(rad(-90));
+    if (axis === 'z') g.rotateX(rad(90));
+  }
+  return g;
+}
+
+function meshOf(p) {
+  const material = new THREE.MeshStandardMaterial({
+    color: p.color || '#9aa3ad', roughness: 0.75, metalness: 0.05,
+    transparent: (p.opacity ?? 1) < 1, opacity: p.opacity ?? 1,
+  });
+  if (p.shape === 'rod') {
+    const from = new THREE.Vector3(...p.from), to = new THREE.Vector3(...p.to);
+    const length = from.distanceTo(to);
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, length, 24), material);
+    mesh.position.copy(from).add(to).multiplyScalar(0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
+    return mesh;
+  }
+  const mesh = new THREE.Mesh(geometryOf(p), material);
+  const rot = p.rot || [0, 0, 0];
+  mesh.rotation.set(rad(rot[0]), rad(rot[1]), rad(rot[2]));
+  const pos = p.pos || [0, 0, 0];
+  mesh.position.set(pos[0], pos[1], pos[2]);
+  return mesh;
+}
+
+function niceStep(span) {
+  const raw = span / 8, pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  const m = raw / pow;
+  return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * pow;
+}
+
+function readbackOf(scene, boxes, issues) {
+  const eps = 1e-4 * Math.max(1, ...Object.values(boxes).map((b) => b.getSize(new THREE.Vector3()).length()));
+  const ids = Object.keys(boxes);
+  const parts = ids.map((id) => {
+    const b = boxes[id], size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    return { id, min: b.min.toArray().map(r3), max: b.max.toArray().map(r3), center: c.toArray().map(r3), size: size.toArray().map(r3) };
+  });
+  const checks = [...issues];
+  for (const id of ids) {
+    const b = boxes[id];
+    if (b.min.y < -eps * 10) checks.push({ check: 'below_ground', id, by: r3(-b.min.y) });
+    const grown = b.clone().expandByScalar(eps * 20);
+    const touches = ids.some((o) => o !== id && grown.intersectsBox(boxes[o]));
+    if (b.min.y > eps * 10 && !touches) checks.push({ check: 'floating', id, gap_to_ground: r3(b.min.y) });
+  }
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const a = boxes[ids[i]], b = boxes[ids[j]];
+    const inter = a.clone().intersect(b);
+    if (inter.isEmpty()) continue;
+    const vol = (x) => { const s = x.getSize(new THREE.Vector3()); return s.x * s.y * s.z; };
+    const share = vol(inter) / Math.min(vol(a), vol(b));
+    if (share > 0.2) checks.push({ check: 'overlap', a: ids[i], b: ids[j], share_of_smaller: r3(share) });
+  }
+  return {
+    units: scene.units || 'm',
+    convention: 'right-handed, Y up, ground at y=0, X to the right in FRONT view, Z toward the FRONT camera',
+    note: 'boxes are axis-aligned bounds; a rotated part reads larger than it is',
+    parts, checks,
+  };
+}
+
+function contactsOf(partMeshes, boxes, span) {
+  const tol = Math.max(span * 1e-3, 1e-9), reach = span * 0.02;
+  const ids = Object.keys(partMeshes);
+  const trees = new Map();
+  const treeOf = (mesh) => { if (!trees.has(mesh)) trees.set(mesh, new MeshBVH(mesh.geometry)); return trees.get(mesh); };
+  const toA = new THREE.Matrix4(), h1 = { point: new THREE.Vector3() }, h2 = { point: new THREE.Vector3() };
+  let hitTests = 0, gapTests = 0;
+  const meshBox = new Map();
+  const boxOf = (mesh) => { if (!meshBox.has(mesh)) meshBox.set(mesh, new THREE.Box3().setFromObject(mesh, true)); return meshBox.get(mesh); };
+  const near = (ma, mb, margin) => boxOf(ma).clone().expandByScalar(margin).intersectsBox(boxOf(mb));
+  const hits = (a, b) => {
+    for (const ma of partMeshes[a]) for (const mb of partMeshes[b]) {
+      if (!near(ma, mb, 0)) continue;
+      hitTests++;
+      toA.copy(ma.matrixWorld).invert().multiply(mb.matrixWorld);
+      if (treeOf(ma).intersectsGeometry(mb.geometry, toA)) return true;
+    }
+    return false;
+  };
+  const gapOf = (a, b) => {
+    let best = Infinity;
+    for (const ma of partMeshes[a]) for (const mb of partMeshes[b]) {
+      if (!near(ma, mb, reach)) continue;
+      gapTests++;
+      toA.copy(ma.matrixWorld).invert().multiply(mb.matrixWorld);
+      const hit = treeOf(ma).closestPointToGeometry(mb.geometry, toA, h1, h2, 0, Infinity);
+      if (!hit) continue;
+      const p1 = h1.point.clone().applyMatrix4(ma.matrixWorld);
+      const p2 = h2.point.clone().applyMatrix4(mb.matrixWorld);
+      best = Math.min(best, p1.distanceTo(p2));
+    }
+    return best;
+  };
+  const parent = Object.fromEntries([...ids, '(ground)'].map((id) => [id, id]));
+  const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  const join = (a, b) => { parent[find(a)] = find(b); };
+  const touching = Object.fromEntries(ids.map((id) => [id, []]));
+  const link = (a, b) => { join(a, b); touching[a].push(b); touching[b].push(a); };
+  for (const id of ids) if (boxes[id].min.y <= tol) { join(id, '(ground)'); touching[id].push('(ground)'); }
+  const candidates = [];
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const a = ids[i], b = ids[j];
+    if (!boxes[a].clone().expandByScalar(reach).intersectsBox(boxes[b])) continue;
+    if (hits(a, b)) link(a, b); else candidates.push([a, b]);
+  }
+  const gaps = [];
+  for (const [a, b] of candidates) {
+    if (find(a) === find(b)) continue;
+    const gap = gapOf(a, b);
+    if (gap <= tol) link(a, b); else if (gap <= reach) gaps.push({ a, b, gap });
+  }
+  const groups = {};
+  for (const id of ids) (groups[find(id)] ||= []).push(id);
+  const floating = Object.entries(groups).filter(([root]) => root !== find('(ground)')).map(([, members]) => {
+    const inside = new Set(members);
+    const out = gaps.filter((g) => inside.has(g.a) !== inside.has(g.b)).sort((x, y) => x.gap - y.gap)[0];
+    const ground = Math.min(...members.map((id) => boxes[id].min.y));
+    return {
+      parts: members,
+      nearest: out ? { from: inside.has(out.a) ? out.a : out.b, to: inside.has(out.a) ? out.b : out.a, gap: Math.round(out.gap * 10000) / 10000 } : null,
+      above_ground: Math.round(ground * 10000) / 10000,
+    };
+  });
+  const pairs = Object.values(touching).reduce((n, list) => n + list.filter((x) => x !== '(ground)').length, 0) / 2;
+  return { tolerance: tol, touching_pairs: pairs, on_ground: ids.filter((id) => touching[id].includes('(ground)')), floating_groups: floating, touching, tests: hitTests + gapTests, frameMismatch: gapTests };
+}
+
+window.renderScene = function (scene) {
+  try { return renderSceneInner(scene); } catch (e) { return { error: String(e.message || e).slice(0, 500) }; }
+};
+function renderSceneInner(scene) {
+  const root = new THREE.Scene();
+  root.background = new THREE.Color('#f4f5f7');
+  root.add(new THREE.HemisphereLight('#ffffff', '#8a8f98', 1.1));
+  const sun = new THREE.DirectionalLight('#ffffff', 1.6);
+  sun.position.set(3, 6, 4);
+  root.add(sun);
+
+  const boxes = {}, issues = [], partMeshes = {};
+  const outline = (mesh) => mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 30), new THREE.LineBasicMaterial({ color: '#20242b' })));
+  if (typeof scene.code === 'string') {
+    const group = new THREE.Group();
+    try { new Function('THREE', 'scene', scene.code)(THREE, group); }
+    catch (e) { issues.push({ check: 'code_error', error: String(e.stack || e.message).slice(0, 700) }); }
+    root.add(group);
+    group.updateMatrixWorld(true);
+    const found = [];
+    group.traverse((o) => { if (o.isMesh) found.push(o); });
+    found.forEach(outline);
+    let unnamed = 0;
+    for (const child of group.children) {
+      const box = new THREE.Box3().setFromObject(child);
+      if (box.isEmpty()) continue;
+      const id = child.name || `unnamed${++unnamed}`;
+      boxes[id] = new THREE.Box3().setFromObject(child, true);
+      partMeshes[id] = [];
+      child.traverse((o) => { if (o.isMesh) partMeshes[id].push(o); });
+    }
+  } else for (const p of scene.parts) {
+    let mesh;
+    try { mesh = meshOf(p); } catch (e) { issues.push({ check: 'bad_part', id: p.id, error: String(e.message) }); continue; }
+    if (p.sit) {
+      if (!boxes[p.sit]) issues.push({ check: 'bad_sit', id: p.id, error: `"${p.sit}" is not declared before "${p.id}"` });
+      else {
+        const own = new THREE.Box3().setFromObject(mesh);
+        mesh.position.y += boxes[p.sit].max.y - own.min.y;
+      }
+    }
+    mesh.updateMatrixWorld(true);
+    root.add(mesh);
+    outline(mesh);
+    boxes[p.id] = new THREE.Box3().setFromObject(mesh, true);
+    partMeshes[p.id] = [mesh];
+  }
+
+  const all = new THREE.Box3();
+  const focus = scene.view?.focus?.filter((id) => boxes[id]);
+  if (focus?.length) for (const id of focus) all.union(boxes[id]);
+  else { for (const b of Object.values(boxes)) all.union(b); all.expandByPoint(new THREE.Vector3(0, 0, 0)); }
+  const centre = all.getCenter(new THREE.Vector3()), size = all.getSize(new THREE.Vector3());
+  const span = Math.max(size.x, size.y, size.z) || 1;
+  const step = niceStep(span);
+  const cells = Math.ceil((span * 1.6) / step / 2) * 2;
+  const grid = new THREE.GridHelper(cells * step, cells, '#6b7280', '#c5cad3');
+  root.add(grid);
+  const axisLength = span * 0.45;
+  root.add(new THREE.AxesHelper(axisLength));
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(PANEL, PANEL, false);
+  const gl = renderer.getContext();
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'unknown';
+
+  const half = span * 0.72, far = span * 20, d = span * 6;
+  const ortho = (pos, up) => {
+    const c = new THREE.OrthographicCamera(-half, half, half, -half, 0.001, far);
+    c.position.copy(centre).add(pos); c.up.copy(up); c.lookAt(centre); return c;
+  };
+  const persp = new THREE.PerspectiveCamera(32, 1, span / 100, far);
+  persp.position.copy(centre).add(new THREE.Vector3(1, 0.75, 1.25).normalize().multiplyScalar(span * 2.6));
+  persp.lookAt(centre);
+  const views = [
+    { name: 'ISO (camera at +X +Y +Z)', camera: persp },
+    { name: 'FRONT (camera at +Z): X right, Y up', camera: ortho(new THREE.Vector3(0, 0, d), new THREE.Vector3(0, 1, 0)) },
+    { name: 'RIGHT (camera at +X): Z left, Y up', camera: ortho(new THREE.Vector3(d, 0, 0), new THREE.Vector3(0, 1, 0)) },
+    { name: 'TOP (camera at +Y): X right, Z down', camera: ortho(new THREE.Vector3(0, d, 0), new THREE.Vector3(0, 0, -1)) },
+  ];
+
+  const sheet = document.createElement('canvas');
+  sheet.width = PANEL * 2; sheet.height = PANEL * 2;
+  const ctx = sheet.getContext('2d');
+  const tag = (text, x, y, fill, ink) => {
+    ctx.font = '600 15px -apple-system, Helvetica, Arial, sans-serif';
+    const w = ctx.measureText(text).width + 10;
+    ctx.fillStyle = fill; ctx.fillRect(x - w / 2, y - 11, w, 21);
+    ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y);
+  };
+  views.forEach((view, i) => {
+    const ox = (i % 2) * PANEL, oy = Math.floor(i / 2) * PANEL;
+    view.camera.updateMatrixWorld(true);
+    renderer.render(root, view.camera);
+    ctx.drawImage(renderer.domElement, ox, oy, PANEL, PANEL);
+    const project = (v) => { const q = v.clone().project(view.camera); return [ox + (q.x + 1) / 2 * PANEL, oy + (1 - q.y) / 2 * PANEL]; };
+    for (const [letter, tip, colour] of [['X', [axisLength, 0, 0], '#c62828'], ['Y', [0, axisLength, 0], '#2e7d32'], ['Z', [0, 0, axisLength], '#1565c0']]) {
+      const [x, y] = project(new THREE.Vector3(...tip));
+      tag(letter, x, y, colour, '#ffffff');
+    }
+    for (const id of (scene.view?.labels === false ? [] : focus?.length ? focus : Object.keys(boxes))) {
+      const [x, y] = project(boxes[id].getCenter(new THREE.Vector3()));
+      tag(id, x, y, 'rgba(255,255,255,0.85)', '#111827');
+    }
+    ctx.fillStyle = '#111827'; ctx.fillRect(ox, oy, PANEL, 26);
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 15px -apple-system, Helvetica, Arial, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${view.name}   |   grid cell = ${r3(step)} ${scene.units || 'm'}`, ox + 8, oy + 13);
+    ctx.strokeStyle = '#111827'; ctx.strokeRect(ox + 0.5, oy + 0.5, PANEL - 1, PANEL - 1);
+  });
+
+  const readback = readbackOf(scene, boxes, issues);
+  const t0 = performance.now();
+  readback.contacts = contactsOf(partMeshes, boxes, span);
+  readback.contacts.ms = Math.round(performance.now() - t0);
+  return { sheet: sheet.toDataURL('image/png'), readback, gpu };
+}
+window.ready = true;
+</script>

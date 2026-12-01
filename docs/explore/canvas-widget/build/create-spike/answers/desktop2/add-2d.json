@@ -1,0 +1,33 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "add",
+    "args": {
+      "items": [
+        {
+          "id": "l1",
+          "kind": "line",
+          "from": [
+            0,
+            150
+          ],
+          "to": [
+            400,
+            150
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "l1"
+      ]
+    },
+    "rev": 48
+  }
+}

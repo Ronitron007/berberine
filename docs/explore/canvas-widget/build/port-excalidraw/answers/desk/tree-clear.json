@@ -1,0 +1,18 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 7,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 0,
+      "pending": 0,
+      "lines": []
+    },
+    "rev": 9
+  }
+}

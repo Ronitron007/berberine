@@ -1,0 +1,36 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "diamond",
+          "id": "cache",
+          "x": 420,
+          "y": 260,
+          "width": 140,
+          "height": 100,
+          "label": "Cache",
+          "fill": "#ffec99"
+        },
+        {
+          "type": "arrow",
+          "id": "a2",
+          "from": "api",
+          "to": "cache"
+        }
+      ]
+    }
+  },
+  "ms": 7,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "handler-error",
+      "message": "the id cache exists",
+      "nextStep": "The action threw. Do not retry unchanged. Tell the user the message."
+    }
+  }
+}

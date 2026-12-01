@@ -1,0 +1,25 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "r1",
+          "w": 140
+        }
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "r1"
+      ]
+    },
+    "rev": 49
+  }
+}

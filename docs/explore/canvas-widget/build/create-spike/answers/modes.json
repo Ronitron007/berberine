@@ -1,0 +1,77 @@
+{
+  "tool": "deepwidgets_modes",
+  "args": {},
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "modes": [
+      {
+        "name": "interact",
+        "goal": "Use widgets that exist",
+        "on": true,
+        "setting": null,
+        "tools": [
+          "widget_describe",
+          "widget_call",
+          "widget_changes"
+        ],
+        "guide": {
+          "tool": "widget_guide",
+          "args": {
+            "mode": "interact"
+          }
+        }
+      },
+      {
+        "name": "create",
+        "goal": "Write, change, or remove a widget",
+        "on": true,
+        "setting": "modes.create",
+        "tools": [
+          "widget_template",
+          "widget_install",
+          "widget_reload",
+          "widget_remove"
+        ],
+        "guide": {
+          "tool": "widget_guide",
+          "args": {
+            "mode": "create"
+          }
+        }
+      },
+      {
+        "name": "library",
+        "goal": "Write the page of a widget with components of the agent",
+        "on": true,
+        "setting": "modes.library",
+        "tools": [
+          "library_template"
+        ],
+        "guide": {
+          "tool": "widget_guide",
+          "args": {
+            "mode": "library"
+          }
+        }
+      },
+      {
+        "name": "window",
+        "goal": "Read and change the window of a widget: its layer, lock, position, and size",
+        "on": true,
+        "setting": "modes.window",
+        "tools": [
+          "window_get",
+          "window_set"
+        ],
+        "guide": {
+          "tool": "widget_guide",
+          "args": {
+            "mode": "window"
+          }
+        }
+      }
+    ],
+    "settingsFile": "<work>/create-spike/home/deepwidgets/settings.json"
+  }
+}

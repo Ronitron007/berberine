@@ -1,0 +1,36 @@
+{
+ "summary": {
+  "total": 4,
+  "byKind": {
+   "log.security.error": 2,
+   "net.failed": 1,
+   "console.warning": 1
+  },
+  "requests": 1,
+  "fontRequests": 0
+ },
+ "entries": [
+  {
+   "kind": "log.security.error",
+   "text": "Loading the image 'blob:dsh-app://w-quickboard.widget/81477328-b295-4f4e-a452-ef814f8f6bcf' violates the following Content Security Policy directive: \"img-src 'self' data:\". The action has been blocked.",
+   "url": "dsh-app://w-quickboard.widget/widget/quickboard/?slug=quickboard"
+  },
+  {
+   "kind": "log.security.error",
+   "text": "Loading the image 'blob:dsh-app://w-quickboard.widget/81477328-b295-4f4e-a452-ef814f8f6bcf' violates the following Content Security Policy directive: \"img-src 'self' data:\". The action has been blocked.",
+   "url": "dsh-app://w-quickboard.widget/widget/quickboard/?slug=quickboard"
+  },
+  {
+   "kind": "net.failed",
+   "text": " csp ",
+   "url": "blob:dsh-app://w-quickboard.widget/81477328-b295-4f4e-a452-ef814f8f6bcf"
+  },
+  {
+   "kind": "console.warning",
+   "text": "image import failed Event"
+  }
+ ],
+ "requests": [
+  "blob:dsh-app://w-quickboard.widget/81477328-b295-4f4e-a452-ef814f8f6bcf"
+ ]
+}

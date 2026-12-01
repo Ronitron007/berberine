@@ -1,0 +1,19 @@
+{
+  "tool": "widget_install",
+  "args": {
+    "dir": "<work>/port-excalidraw/board"
+  },
+  "ms": 2325,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "gate-failed",
+      "message": "the page-types gate refused the bundle; nothing was installed",
+      "nextStep": "Fix the type error at each diagnostic, then call widget_install again. A page may import only: react, react/jsx-runtime, react/jsx-dev-runtime, react-dom, react-dom/client, @openuidev/react-lang, @deepwidgets/widget-kit, @deepwidgets/shell/library, zod, @deepwidgets/shell/ui/*, @deepwidgets/shell/components/*, each extra of the widget kit with its subpaths, and files in page/. Nothing was installed.",
+      "gate": "page-types",
+      "diagnostics": [
+        "page/fonts.ts:8:28: Property 'glob' does not exist on type 'ImportMeta'. [Error/typescript(TS2339)]"
+      ]
+    }
+  }
+}

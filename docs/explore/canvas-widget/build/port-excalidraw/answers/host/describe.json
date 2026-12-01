@@ -1,0 +1,316 @@
+{
+  "tool": "widget_describe",
+  "args": {
+    "slug": "board"
+  },
+  "ms": 624,
+  "isError": false,
+  "body": {
+    "slug": "board",
+    "title": "Board",
+    "rev": 0,
+    "programRev": 1,
+    "catalog": "board@1",
+    "actions": [
+      {
+        "name": "add",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "rectangle",
+                      "ellipse",
+                      "diamond",
+                      "text",
+                      "arrow",
+                      "line",
+                      "freedraw",
+                      "image",
+                      "frame"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  },
+                  "width": {
+                    "type": "number"
+                  },
+                  "height": {
+                    "type": "number"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ],
+                        "additionalProperties": {}
+                      }
+                    ]
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fill": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "set",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "elements"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "update",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "changes": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": {}
+              }
+            }
+          },
+          "required": [
+            "changes"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "remove",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "ids": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "ids"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "clear",
+        "kind": "mutation",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "sync",
+        "kind": "mutation",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "elements": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "type"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "files": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "mimeType": {
+                    "type": "string"
+                  },
+                  "dataURL": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "mimeType",
+                  "dataURL"
+                ],
+                "additionalProperties": {}
+              }
+            },
+            "ack": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "elements",
+            "ack"
+          ],
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "get",
+        "kind": "query",
+        "args": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "boolean"
+            },
+            "deleted": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "timeoutMs": 5000
+      },
+      {
+        "name": "tree",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "guide",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      },
+      {
+        "name": "scene",
+        "kind": "query",
+        "args": null,
+        "timeoutMs": 5000
+      }
+    ],
+    "source": "<work>/port-excalidraw/board",
+    "state": {
+      "elements": [],
+      "files": {},
+      "pending": [],
+      "agentRev": 0,
+      "ack": 0,
+      "pageWrites": 0,
+      "nextId": 1
+    }
+  }
+}

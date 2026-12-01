@@ -1,0 +1,26 @@
+{
+  "tool": "window_get",
+  "args": {
+    "slug": "quickboard"
+  },
+  "ms": 8,
+  "isError": false,
+  "body": {
+    "slug": "quickboard",
+    "window": {
+      "shown": true,
+      "layer": "normal",
+      "locked": false,
+      "x": 133,
+      "y": 170,
+      "width": 960,
+      "height": 640,
+      "resizable": true,
+      "chosen": [
+        "layer",
+        "x",
+        "y"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 0,
+      "lines": []
+    },
+    "rev": 9
+  }
+}

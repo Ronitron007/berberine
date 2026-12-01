@@ -1,0 +1,80 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "diamond",
+          "id": "cache",
+          "x": 420,
+          "y": 260,
+          "width": 140,
+          "height": 100,
+          "label": "Cache",
+          "fill": "#ffec99"
+        },
+        {
+          "type": "arrow",
+          "id": "a2",
+          "from": "api",
+          "to": "cache"
+        }
+      ]
+    }
+  },
+  "ms": 56,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "cache",
+        "a2"
+      ],
+      "records": [
+        {
+          "id": "cache",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 420,
+          "y": 260,
+          "rot": 0,
+          "z": 6,
+          "props": {
+            "geo": "diamond",
+            "w": 140,
+            "h": 100,
+            "color": "yellow",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Cache"
+          }
+        },
+        {
+          "id": "a2",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 244.24725900335744,
+          "y": 164.0843100332435,
+          "rot": 0,
+          "z": 7,
+          "props": {
+            "dx": 168.87390304591668,
+            "dy": 100.26887993351303,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "cache"
+          }
+        }
+      ],
+      "rev": 2
+    },
+    "rev": 2
+  }
+}

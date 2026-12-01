@@ -1,0 +1,17 @@
+{
+  "tool": "widget_template",
+  "args": {
+    "slug": "board"
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "files": [
+      {
+        "path": "src/index.ts",
+        "text": "/**\n * A widget bundle: one widget, written in TypeScript. Change the slug, the title, the state,\n * the actions, and the program. Keep `name`, `inject`, and `apply`.\n * - A timer uses ctx.interval or ctx.timeout, never setTimeout or setInterval.\n * - Await each promise, or end it with .catch().\n * - The program is OpenUI Lang. Call widget_guide with mode \"create\" for the components.\n * - window gives the first layer and size of a new widget, for example\n *   window: { layer: 'normal', width: 400, height: 200, resizable: true }. A reinstall keeps the window as it is.\n * - In the app, a bar covers the top 24 points of the window while the mouse is over it. Keep controls out of it.\n */\nimport type { WidgetContext } from 'deepwidgets:widget'\nimport { z } from 'zod'\n\nconst SLUG = 'board'\n\ninterface State {\n  count: number\n}\n\nconst PROGRAM = `root = Card([CardHeader(\"My widget\", \"A counter\"), Stat(\"Count\", s.count), Row([Button(\"Add 1\", Action([@Run(add), @Run(s)])), Button(\"Reset\", Action([@Run(reset), @Run(s)]), \"outline\")])])\ns = Query(\"get\", {}, {count: 0})\nadd = Mutation(\"add\", {by: 1})\nreset = Mutation(\"reset\", {})\n`\n\nexport const name = `widget-${SLUG}`\nexport const inject = ['widgets', 'timer']\n\nexport function apply(ctx: WidgetContext): void {\n  ctx.widgets.register({\n    slug: SLUG,\n    title: 'My widget',\n    program: PROGRAM,\n    initialState: { count: 0 } satisfies State as State,\n    actions: [\n      { name: 'get', kind: 'query', handler: (_args, w) => w.state },\n      {\n        name: 'add',\n        kind: 'mutation',\n        args: z.object({ by: z.number().int().default(1) }),\n        handler: ({ by }, w) => w.update((state) => ({ count: state.count + by })),\n      },\n      { name: 'reset', kind: 'mutation', handler: (_args, w) => w.update(() => ({ count: 0 })) },\n    ],\n  })\n}\n"
+      }
+    ],
+    "nextStep": "Write each file under one empty folder (src/index.ts), change it, then call widget_install with the absolute folder path. Call widget_guide with mode \"create\" for the API and the components."
+  }
+}

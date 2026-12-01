@@ -1,0 +1,91 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "measure",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "2d",
+      "board": {
+        "width": 400,
+        "height": 300
+      },
+      "items": [
+        {
+          "id": "r1",
+          "min": [
+            20,
+            20
+          ],
+          "max": [
+            160,
+            100
+          ]
+        },
+        {
+          "id": "e1",
+          "min": [
+            80,
+            65
+          ],
+          "max": [
+            160,
+            115
+          ]
+        },
+        {
+          "id": "a1",
+          "min": [
+            160,
+            60
+          ],
+          "max": [
+            300,
+            60
+          ]
+        },
+        {
+          "id": "p1",
+          "min": [
+            300,
+            200
+          ],
+          "max": [
+            420,
+            250
+          ]
+        },
+        {
+          "id": "t1",
+          "min": [
+            20,
+            262
+          ],
+          "max": [
+            117.2,
+            284.5
+          ],
+          "approx": true
+        }
+      ],
+      "overlaps": [
+        {
+          "a": "r1",
+          "b": "e1",
+          "area": 2800
+        }
+      ],
+      "off_board": [
+        {
+          "id": "p1",
+          "outside": "partly"
+        }
+      ]
+    },
+    "rev": 50
+  }
+}

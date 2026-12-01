@@ -1,0 +1,1394 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "measure",
+    "args": {}
+  },
+  "ms": 7,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "stale": false,
+      "key": "f8ac01c4",
+      "measuredAt": 1796111559797,
+      "units": "cm",
+      "on_ground": [
+        "foot"
+      ],
+      "below_ground": [],
+      "floating_groups": [],
+      "touching": {
+        "foot": [
+          "stem"
+        ],
+        "stem": [
+          "foot",
+          "body"
+        ],
+        "body": [
+          "stem",
+          "belly",
+          "straw"
+        ],
+        "belly": [
+          "body",
+          "waist",
+          "straw"
+        ],
+        "straw": [
+          "body",
+          "belly",
+          "waist",
+          "flare",
+          "rim",
+          "yerba",
+          "collar",
+          "straw_top"
+        ],
+        "waist": [
+          "belly",
+          "flare",
+          "straw"
+        ],
+        "flare": [
+          "waist",
+          "rim",
+          "yerba",
+          "yerba_bit.0",
+          "yerba_bit.1",
+          "yerba_bit.2",
+          "yerba_bit.3",
+          "yerba_bit.4",
+          "yerba_bit.5",
+          "yerba_bit.6",
+          "straw"
+        ],
+        "rim": [
+          "flare",
+          "straw"
+        ],
+        "yerba": [
+          "flare",
+          "yerba_bit.0",
+          "yerba_bit.1",
+          "yerba_bit.2",
+          "yerba_bit.3",
+          "yerba_bit.4",
+          "yerba_bit.5",
+          "yerba_bit.6",
+          "straw"
+        ],
+        "yerba_bit.0": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.1": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.2": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.3": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.4": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.5": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.6": [
+          "flare",
+          "yerba"
+        ],
+        "collar": [
+          "straw",
+          "straw_top"
+        ],
+        "straw_top": [
+          "straw",
+          "collar",
+          "mouthpiece"
+        ],
+        "mouthpiece": [
+          "straw_top"
+        ]
+      },
+      "contacts": [
+        {
+          "a": "foot",
+          "b": "stem",
+          "kind": "intersect"
+        },
+        {
+          "a": "stem",
+          "b": "body",
+          "kind": "intersect"
+        },
+        {
+          "a": "body",
+          "b": "belly",
+          "kind": "intersect"
+        },
+        {
+          "a": "body",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "belly",
+          "b": "waist",
+          "kind": "intersect"
+        },
+        {
+          "a": "belly",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "waist",
+          "b": "flare",
+          "kind": "contact"
+        },
+        {
+          "a": "waist",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "rim",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba",
+          "kind": "contact"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.0",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.1",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.2",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.3",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.4",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.5",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.6",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "rim",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.0",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.1",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.2",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.3",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.4",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.5",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.6",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw",
+          "b": "collar",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw",
+          "b": "straw_top",
+          "kind": "intersect"
+        },
+        {
+          "a": "collar",
+          "b": "straw_top",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw_top",
+          "b": "mouthpiece",
+          "kind": "intersect"
+        }
+      ],
+      "parts": [
+        {
+          "id": "foot",
+          "min": [
+            -2.5,
+            0,
+            -2.5
+          ],
+          "max": [
+            2.5,
+            1,
+            2.5
+          ]
+        },
+        {
+          "id": "stem",
+          "min": [
+            -2.4,
+            1,
+            -2.4
+          ],
+          "max": [
+            2.4,
+            1.8,
+            2.4
+          ]
+        },
+        {
+          "id": "body",
+          "min": [
+            -3.2,
+            1.8,
+            -3.2
+          ],
+          "max": [
+            3.2,
+            4,
+            3.2
+          ]
+        },
+        {
+          "id": "belly",
+          "min": [
+            -3.2,
+            4,
+            -3.2
+          ],
+          "max": [
+            3.2,
+            6.5,
+            3.2
+          ]
+        },
+        {
+          "id": "waist",
+          "min": [
+            -3,
+            6.5,
+            -3
+          ],
+          "max": [
+            3,
+            8,
+            3
+          ]
+        },
+        {
+          "id": "flare",
+          "min": [
+            -4,
+            8,
+            -4
+          ],
+          "max": [
+            4,
+            9.8,
+            4
+          ]
+        },
+        {
+          "id": "rim",
+          "min": [
+            -4.05,
+            9.6,
+            -4.05
+          ],
+          "max": [
+            4.05,
+            10,
+            4.05
+          ]
+        },
+        {
+          "id": "yerba",
+          "min": [
+            -3.6,
+            9.8,
+            -3.6
+          ],
+          "max": [
+            3.6,
+            9.95,
+            3.6
+          ]
+        },
+        {
+          "id": "yerba_bit.0",
+          "min": [
+            1.25,
+            9.7,
+            -0.25
+          ],
+          "max": [
+            1.75,
+            10.2,
+            0.25
+          ]
+        },
+        {
+          "id": "yerba_bit.1",
+          "min": [
+            0.68523,
+            9.7,
+            -1.42275
+          ],
+          "max": [
+            1.18523,
+            10.2,
+            -0.92275
+          ]
+        },
+        {
+          "id": "yerba_bit.2",
+          "min": [
+            -0.58378,
+            9.7,
+            -1.71239
+          ],
+          "max": [
+            -0.08378,
+            10.2,
+            -1.21239
+          ]
+        },
+        {
+          "id": "yerba_bit.3",
+          "min": [
+            -1.60145,
+            9.7,
+            -0.90083
+          ],
+          "max": [
+            -1.10145,
+            10.2,
+            -0.40083
+          ]
+        },
+        {
+          "id": "yerba_bit.4",
+          "min": [
+            -1.60145,
+            9.7,
+            0.40083
+          ],
+          "max": [
+            -1.10145,
+            10.2,
+            0.90083
+          ]
+        },
+        {
+          "id": "yerba_bit.5",
+          "min": [
+            -0.58378,
+            9.7,
+            1.21239
+          ],
+          "max": [
+            -0.08378,
+            10.2,
+            1.71239
+          ]
+        },
+        {
+          "id": "yerba_bit.6",
+          "min": [
+            0.68523,
+            9.7,
+            0.92275
+          ],
+          "max": [
+            1.18523,
+            10.2,
+            1.42275
+          ]
+        },
+        {
+          "id": "straw",
+          "min": [
+            0.9154,
+            2.90513,
+            0.2
+          ],
+          "max": [
+            4.4846,
+            12.09487,
+            0.8
+          ]
+        },
+        {
+          "id": "collar",
+          "min": [
+            3.52309,
+            11.1077,
+            0.05
+          ],
+          "max": [
+            4.62691,
+            12.1423,
+            0.95
+          ]
+        },
+        {
+          "id": "straw_top",
+          "min": [
+            3.96,
+            11.82,
+            0.2
+          ],
+          "max": [
+            6.84,
+            15.38,
+            0.8
+          ]
+        },
+        {
+          "id": "mouthpiece",
+          "min": [
+            5.28,
+            13.65,
+            0.35
+          ],
+          "max": [
+            6.96,
+            15.47,
+            0.65
+          ]
+        }
+      ],
+      "tolerance": 0.01,
+      "method": "three-mesh-bvh intersectsGeometry + closestPointToGeometry on tessellated meshes",
+      "ms": 77408,
+      "debug": {
+        "foot|stem": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "foot|body": {
+          "first": 0.8,
+          "again": 0.8,
+          "vertex": 0.8
+        },
+        "foot|belly": {
+          "first": 3,
+          "again": 3,
+          "vertex": 3
+        },
+        "foot|waist": {
+          "first": 5.5,
+          "again": 5.5,
+          "vertex": 5.5
+        },
+        "foot|flare": {
+          "first": 7,
+          "again": 7,
+          "vertex": 7
+        },
+        "foot|rim": {
+          "first": 8.83476,
+          "again": 8.83476,
+          "vertex": 8.83573
+        },
+        "foot|yerba": {
+          "first": 8.8,
+          "again": 8.8,
+          "vertex": 8.8
+        },
+        "foot|yerba_bit.0": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.1": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.2": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.3": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.4": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.5": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|yerba_bit.6": {
+          "first": 8.7,
+          "again": 8.7,
+          "vertex": 8.7
+        },
+        "foot|straw": {
+          "first": 1.90513,
+          "again": 1.90513,
+          "vertex": 1.90513
+        },
+        "foot|collar": {
+          "first": 10.43696,
+          "again": 10.43696,
+          "vertex": 10.43696
+        },
+        "foot|straw_top": {
+          "first": 11.14423,
+          "again": 11.14423,
+          "vertex": 11.14423
+        },
+        "foot|mouthpiece": {
+          "first": 13.3334,
+          "again": 13.3334,
+          "vertex": 13.3334
+        },
+        "stem|body": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "stem|belly": {
+          "first": 2.2,
+          "again": 2.2,
+          "vertex": 2.2
+        },
+        "stem|waist": {
+          "first": 4.7,
+          "again": 4.7,
+          "vertex": 4.7
+        },
+        "stem|flare": {
+          "first": 6.2,
+          "again": 6.2,
+          "vertex": 6.2
+        },
+        "stem|rim": {
+          "first": 7.93029,
+          "again": 7.93029,
+          "vertex": 7.93104
+        },
+        "stem|yerba": {
+          "first": 8,
+          "again": 8,
+          "vertex": 8
+        },
+        "stem|yerba_bit.0": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.1": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.2": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.3": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.4": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.5": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|yerba_bit.6": {
+          "first": 7.9,
+          "again": 7.9,
+          "vertex": 7.9
+        },
+        "stem|straw": {
+          "first": 1.10513,
+          "again": 1.10513,
+          "vertex": 1.10513
+        },
+        "stem|collar": {
+          "first": 9.52132,
+          "again": 9.52132,
+          "vertex": 9.52139
+        },
+        "stem|straw_top": {
+          "first": 10.23138,
+          "again": 10.23138,
+          "vertex": 10.23138
+        },
+        "stem|mouthpiece": {
+          "first": 12.38919,
+          "again": 12.38919,
+          "vertex": 12.38919
+        },
+        "body|belly": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "body|waist": {
+          "first": 2.5,
+          "again": 2.5,
+          "vertex": 2.5
+        },
+        "body|flare": {
+          "first": 4,
+          "again": 4,
+          "vertex": 4
+        },
+        "body|rim": {
+          "first": 5.63711,
+          "again": 5.63711,
+          "vertex": 5.6376
+        },
+        "body|yerba": {
+          "first": 5.8,
+          "again": 5.8,
+          "vertex": 5.8
+        },
+        "body|yerba_bit.0": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.1": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.2": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.3": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.4": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.5": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|yerba_bit.6": {
+          "first": 5.7,
+          "again": 5.7,
+          "vertex": 5.7
+        },
+        "body|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.90513
+        },
+        "body|collar": {
+          "first": 7.20947,
+          "again": 7.20947,
+          "vertex": 7.20947
+        },
+        "body|straw_top": {
+          "first": 7.92246,
+          "again": 7.92246,
+          "vertex": 7.92246
+        },
+        "body|mouthpiece": {
+          "first": 10.05273,
+          "again": 10.05273,
+          "vertex": 10.05273
+        },
+        "belly|waist": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "belly|flare": {
+          "first": 1.5,
+          "again": 1.5,
+          "vertex": 1.5
+        },
+        "belly|rim": {
+          "first": 3.20669,
+          "again": 3.20669,
+          "vertex": 3.20772
+        },
+        "belly|yerba": {
+          "first": 3.3,
+          "again": 3.3,
+          "vertex": 3.3
+        },
+        "belly|yerba_bit.0": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.1": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.2": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.3": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.4": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.5": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|yerba_bit.6": {
+          "first": 3.2,
+          "again": 3.2,
+          "vertex": 3.2
+        },
+        "belly|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.90513
+        },
+        "belly|collar": {
+          "first": 4.81548,
+          "again": 4.81548,
+          "vertex": 4.81548
+        },
+        "belly|straw_top": {
+          "first": 5.51927,
+          "again": 5.51927,
+          "vertex": 5.51927
+        },
+        "belly|mouthpiece": {
+          "first": 7.76026,
+          "again": 7.76026,
+          "vertex": 7.76026
+        },
+        "waist|flare": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "waist|rim": {
+          "first": 1.83356,
+          "again": 1.83356,
+          "vertex": 1.83547
+        },
+        "waist|yerba": {
+          "first": 1.8,
+          "again": 1.8,
+          "vertex": 1.8
+        },
+        "waist|yerba_bit.0": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.1": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.2": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.3": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.4": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.5": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|yerba_bit.6": {
+          "first": 1.7,
+          "again": 1.7,
+          "vertex": 1.7
+        },
+        "waist|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 3.40513
+        },
+        "waist|collar": {
+          "first": 3.41568,
+          "again": 3.41568,
+          "vertex": 3.41577
+        },
+        "waist|straw_top": {
+          "first": 4.12987,
+          "again": 4.12987,
+          "vertex": 4.12987
+        },
+        "waist|mouthpiece": {
+          "first": 6.4524,
+          "again": 6.4524,
+          "vertex": 6.4524
+        },
+        "flare|rim": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "flare|yerba": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "flare|yerba_bit.0": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.1": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.2": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.3": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.4": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.5": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|yerba_bit.6": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.0086
+        },
+        "flare|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 2.16719
+        },
+        "flare|collar": {
+          "first": 1.36828,
+          "again": 1.36828,
+          "vertex": 1.36832
+        },
+        "flare|straw_top": {
+          "first": 2.07436,
+          "again": 2.07436,
+          "vertex": 2.07436
+        },
+        "flare|mouthpiece": {
+          "first": 4.3471,
+          "again": 4.3471,
+          "vertex": 4.3471
+        },
+        "rim|yerba": {
+          "first": 0.04609,
+          "again": 0.04609,
+          "vertex": 0.04609
+        },
+        "rim|yerba_bit.0": {
+          "first": 1.90306,
+          "again": 1.90306,
+          "vertex": 1.90306
+        },
+        "rim|yerba_bit.1": {
+          "first": 1.90191,
+          "again": 1.90191,
+          "vertex": 1.90191
+        },
+        "rim|yerba_bit.2": {
+          "first": 1.90132,
+          "again": 1.90132,
+          "vertex": 1.90132
+        },
+        "rim|yerba_bit.3": {
+          "first": 1.90129,
+          "again": 1.90129,
+          "vertex": 1.90129
+        },
+        "rim|yerba_bit.4": {
+          "first": 1.90129,
+          "again": 1.90129,
+          "vertex": 1.90129
+        },
+        "rim|yerba_bit.5": {
+          "first": 1.90132,
+          "again": 1.90132,
+          "vertex": 1.90132
+        },
+        "rim|yerba_bit.6": {
+          "first": 1.90191,
+          "again": 1.90191,
+          "vertex": 1.90191
+        },
+        "rim|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 2.00481
+        },
+        "rim|collar": {
+          "first": 1.21052,
+          "again": 1.21052,
+          "vertex": 1.21053
+        },
+        "rim|straw_top": {
+          "first": 1.91315,
+          "again": 1.91315,
+          "vertex": 1.91315
+        },
+        "rim|mouthpiece": {
+          "first": 4.21685,
+          "again": 4.21685,
+          "vertex": 4.21685
+        },
+        "yerba|yerba_bit.0": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.1": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.2": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.3": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.4": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.5": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|yerba_bit.6": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "yerba|straw": {
+          "first": 0,
+          "again": 0,
+          "vertex": 2.13845
+        },
+        "yerba|collar": {
+          "first": 1.34492,
+          "again": 1.34492,
+          "vertex": 1.34562
+        },
+        "yerba|straw_top": {
+          "first": 2.06285,
+          "again": 2.06285,
+          "vertex": 2.06286
+        },
+        "yerba|mouthpiece": {
+          "first": 4.4199,
+          "again": 4.4199,
+          "vertex": 4.4199
+        },
+        "yerba_bit.0|yerba_bit.1": {
+          "first": 0.80266,
+          "again": 0.80266,
+          "vertex": 0.80266
+        },
+        "yerba_bit.0|yerba_bit.2": {
+          "first": 1.84561,
+          "again": 1.84561,
+          "vertex": 1.84561
+        },
+        "yerba_bit.0|yerba_bit.3": {
+          "first": 2.42521,
+          "again": 2.42521,
+          "vertex": 2.42521
+        },
+        "yerba_bit.0|yerba_bit.4": {
+          "first": 2.42521,
+          "again": 2.42521,
+          "vertex": 2.42521
+        },
+        "yerba_bit.0|yerba_bit.5": {
+          "first": 1.84561,
+          "again": 1.84561,
+          "vertex": 1.84561
+        },
+        "yerba_bit.0|yerba_bit.6": {
+          "first": 0.80266,
+          "again": 0.80266,
+          "vertex": 0.80266
+        },
+        "yerba_bit.0|straw": {
+          "first": 1.42748,
+          "again": 1.42748,
+          "vertex": 3.01308
+        },
+        "yerba_bit.0|collar": {
+          "first": 2.27329,
+          "again": 2.27329,
+          "vertex": 2.27329
+        },
+        "yerba_bit.0|straw_top": {
+          "first": 3.09668,
+          "again": 3.09668,
+          "vertex": 3.09668
+        },
+        "yerba_bit.0|mouthpiece": {
+          "first": 5.44141,
+          "again": 5.44141,
+          "vertex": 5.44141
+        },
+        "yerba_bit.1|yerba_bit.2": {
+          "first": 0.80222,
+          "again": 0.80222,
+          "vertex": 0.80222
+        },
+        "yerba_bit.1|yerba_bit.3": {
+          "first": 1.84594,
+          "again": 1.84594,
+          "vertex": 1.84594
+        },
+        "yerba_bit.1|yerba_bit.4": {
+          "first": 2.42489,
+          "again": 2.42489,
+          "vertex": 2.42489
+        },
+        "yerba_bit.1|yerba_bit.5": {
+          "first": 2.42573,
+          "again": 2.42573,
+          "vertex": 2.42573
+        },
+        "yerba_bit.1|yerba_bit.6": {
+          "first": 1.84549,
+          "again": 1.84549,
+          "vertex": 1.84549
+        },
+        "yerba_bit.1|straw": {
+          "first": 2.41686,
+          "again": 2.41686,
+          "vertex": 3.74726
+        },
+        "yerba_bit.1|collar": {
+          "first": 3.08471,
+          "again": 3.08471,
+          "vertex": 3.08471
+        },
+        "yerba_bit.1|straw_top": {
+          "first": 3.80656,
+          "again": 3.80656,
+          "vertex": 3.80656
+        },
+        "yerba_bit.1|mouthpiece": {
+          "first": 6.00929,
+          "again": 6.00929,
+          "vertex": 6.00929
+        },
+        "yerba_bit.2|yerba_bit.3": {
+          "first": 0.80179,
+          "again": 0.80179,
+          "vertex": 0.80179
+        },
+        "yerba_bit.2|yerba_bit.4": {
+          "first": 1.84646,
+          "again": 1.84646,
+          "vertex": 1.84646
+        },
+        "yerba_bit.2|yerba_bit.5": {
+          "first": 2.42478,
+          "again": 2.42478,
+          "vertex": 2.42478
+        },
+        "yerba_bit.2|yerba_bit.6": {
+          "first": 2.42573,
+          "again": 2.42573,
+          "vertex": 2.42573
+        },
+        "yerba_bit.2|straw": {
+          "first": 3.59679,
+          "again": 3.59679,
+          "vertex": 4.86994
+        },
+        "yerba_bit.2|collar": {
+          "first": 4.26282,
+          "again": 4.26282,
+          "vertex": 4.26282
+        },
+        "yerba_bit.2|straw_top": {
+          "first": 4.93185,
+          "again": 4.93185,
+          "vertex": 4.93185
+        },
+        "yerba_bit.2|mouthpiece": {
+          "first": 7.01515,
+          "again": 7.01515,
+          "vertex": 7.01515
+        },
+        "yerba_bit.3|yerba_bit.4": {
+          "first": 0.80165,
+          "again": 0.80165,
+          "vertex": 0.80165
+        },
+        "yerba_bit.3|yerba_bit.5": {
+          "first": 1.84646,
+          "again": 1.84646,
+          "vertex": 1.84646
+        },
+        "yerba_bit.3|yerba_bit.6": {
+          "first": 2.42489,
+          "again": 2.42489,
+          "vertex": 2.42489
+        },
+        "yerba_bit.3|straw": {
+          "first": 4.20962,
+          "again": 4.20962,
+          "vertex": 5.54529
+        },
+        "yerba_bit.3|collar": {
+          "first": 4.95031,
+          "again": 4.95031,
+          "vertex": 4.95031
+        },
+        "yerba_bit.3|straw_top": {
+          "first": 5.61523,
+          "again": 5.61523,
+          "vertex": 5.61523
+        },
+        "yerba_bit.3|mouthpiece": {
+          "first": 7.68456,
+          "again": 7.68456,
+          "vertex": 7.68456
+        },
+        "yerba_bit.4|yerba_bit.5": {
+          "first": 0.80179,
+          "again": 0.80179,
+          "vertex": 0.80179
+        },
+        "yerba_bit.4|yerba_bit.6": {
+          "first": 1.84594,
+          "again": 1.84594,
+          "vertex": 1.84594
+        },
+        "yerba_bit.4|straw": {
+          "first": 4.07119,
+          "again": 4.07119,
+          "vertex": 5.43894
+        },
+        "yerba_bit.4|collar": {
+          "first": 4.83581,
+          "again": 4.83581,
+          "vertex": 4.83581
+        },
+        "yerba_bit.4|straw_top": {
+          "first": 5.51266,
+          "again": 5.51266,
+          "vertex": 5.51266
+        },
+        "yerba_bit.4|mouthpiece": {
+          "first": 7.62112,
+          "again": 7.62112,
+          "vertex": 7.62112
+        },
+        "yerba_bit.5|yerba_bit.6": {
+          "first": 0.80222,
+          "again": 0.80222,
+          "vertex": 0.80222
+        },
+        "yerba_bit.5|straw": {
+          "first": 3.22755,
+          "again": 3.22755,
+          "vertex": 4.59893
+        },
+        "yerba_bit.5|collar": {
+          "first": 3.96594,
+          "again": 3.96594,
+          "vertex": 3.96594
+        },
+        "yerba_bit.5|straw_top": {
+          "first": 4.67335,
+          "again": 4.67335,
+          "vertex": 4.67335
+        },
+        "yerba_bit.5|mouthpiece": {
+          "first": 6.8321,
+          "again": 6.8321,
+          "vertex": 6.8321
+        },
+        "yerba_bit.6|straw": {
+          "first": 1.98978,
+          "again": 1.98978,
+          "vertex": 3.47602
+        },
+        "yerba_bit.6|collar": {
+          "first": 2.77488,
+          "again": 2.77488,
+          "vertex": 2.77488
+        },
+        "yerba_bit.6|straw_top": {
+          "first": 3.55603,
+          "again": 3.55603,
+          "vertex": 3.55603
+        },
+        "yerba_bit.6|mouthpiece": {
+          "first": 5.8433,
+          "again": 5.8433,
+          "vertex": 5.8433
+        },
+        "straw|collar": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "straw|straw_top": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "straw|mouthpiece": {
+          "first": 2.30513,
+          "again": 2.30513,
+          "vertex": 2.31568
+        },
+        "collar|straw_top": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0
+        },
+        "collar|mouthpiece": {
+          "first": 2.2577,
+          "again": 2.2577,
+          "vertex": 2.26218
+        },
+        "straw_top|mouthpiece": {
+          "first": 0,
+          "again": 0,
+          "vertex": 0.17571
+        }
+      },
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) @deepseek-ai/dsh-desktop/0.2.2-alpha.2 Chrome/152.0.7977.130 Electron/44.7.0 Safari/537.36"
+    },
+    "rev": 200
+  }
+}
