@@ -70,7 +70,7 @@ Each entry has the same shape. Its name is `deepwidgets`. Its command is the fix
 |---|---|---|---|
 | Claude Desktop | `claude-desktop` | It edits `~/Library/Application Support/Claude/claude_desktop_config.json`, key `mcpServers`. | The operator quits and starts Claude again. |
 | Claude Code | `claude-code` | It runs `claude mcp add --scope user deepwidgets -- <path> --app claude-code`. | A new session sees the server. |
-| Cursor | `cursor` | It edits `~/.cursor/mcp.json`, key `mcpServers`. | Cursor can need a restart. |
+| Cursor | `cursor` | It edits `~/.cursor/mcp.json`, key `mcpServers`. Grok Build is Cursor with a new bundle name, and it reads the same file. | Cursor can need a restart. |
 | VS Code with Copilot | `vscode` | It edits `~/.copilot/mcp-config.json`, key `mcpServers`. | Not known. The spike `connect.spikes.vscode` is blocked (`connect.spikes.results`). |
 | Codex and ChatGPT desktop | `codex` | It runs `codex mcp add deepwidgets -- <path> --app codex`. ChatGPT desktop reads the same file, `~/.codex/config.toml`. | A new session sees the server. |
 
@@ -159,7 +159,7 @@ The same run showed these facts:
 
 - Grok Build reads `~/.cursor/mcp.json` at its start. It connected to the adapter and listed the tools of deepWidgets.
 
-- The writer `cursor` looks for the bundle `Cursor.app` and the CLI `cursor`. It does not find the bundle `Grok Build.app`.
+- The writer `cursor` looked only for the bundle `Cursor.app` and the CLI `cursor`. Since [Ronitron007/deepWidgets#202](https://github.com/Ronitron007/deepWidgets/pull/202), it also finds the bundle `Grok Build.app`.
 
 ## Open points `connect.open`
 
