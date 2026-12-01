@@ -1,7 +1,8 @@
 /**
  * Boot the unpackaged desktop app and check that the main renderer and host answer.
  * With DSH_SMOKE_PROBE=1, also check that the renderer shows the host process id.
- * With DSH_SMOKE_TRACE=1, also read /api/trace from the main window and check the trace test.
+ * With DSH_SMOKE_TRACE=1, also read /api/trace from the main window and check the trace test. The run sets
+ * DEEPWIDGETS_DEBUG=1, because the trace window opens only in debug mode.
  * With DSH_SMOKE_HELLO=1, also check that the main window shows hello and that no welcome window opened.
  * With DSH_SMOKE_ROWS set to a folder, also compare the loaded rows with the row lists in that folder.
  * With DSH_SMOKE_ROWS_SAVE set to a path, also write the host row snapshot to that file.
@@ -531,6 +532,8 @@ const appEnv = {
   DEEPWIDGETS_MCP_PORT: process.env.DEEPWIDGETS_MCP_PORT ?? '0',
   // Crash reports and crash dumps of the app go into the temp folder, not ~/Library/Logs.
   DEEPWIDGETS_LOGS_DIR: appLogs,
+  // The trace window opens only in debug mode, and the trace test reads its page.
+  ...(process.env.DSH_SMOKE_TRACE === '1' ? { DEEPWIDGETS_DEBUG: '1' } : {}),
 }
 const child = spawn('corepack', ['pnpm', 'run', 'start:desktop'], {
   cwd: root,
