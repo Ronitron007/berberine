@@ -1230,20 +1230,26 @@ function wmMain(deadline, body) {
       const first = read().chip
       if (first === null || !first.shown) return 'the chip of sample does not show'
       const chipPage = chipOf().window.webContents
+      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
+      let early = false
+      const send = (event) => {
+        if (chipPage.isDestroyed()) early = true
+        else chipPage.sendInputEvent(event)
+      }
       const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
       const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
       hover(start)
-      chipPage.sendInputEvent({ type: 'mouseMove', ...local })
-      chipPage.sendInputEvent({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
+      send({ type: 'mouseMove', ...local })
+      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
       // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
       const started = await until((wm) => wm.chip?.pressing === true, 1000)
       hover({ x: start.x + delta.x, y: start.y + delta.y })
-      chipPage.sendInputEvent({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
+      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
       await sleep(300)
-      chipPage.sendInputEvent({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
+      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
       const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
       await sleep(200)
-      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok }
+      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
     }
     const captureChip = async () => {
       const chip = chipOf()
