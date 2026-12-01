@@ -11,18 +11,24 @@
  *   main does: the hello frame and the row of main give hidden, and the other window data and `chosen` stay. Shown true
  *   brings the window back. A shown value that is not true or false gives bad-request. The service method setWindow of
  *   widgetRecords, which the panel and agents use, refuses shown with bad-request. The route refuses shown for main.
+ * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
+ *   The frames give the chip of sample with its title and the count, the key of its window.chip. While sample is
+ *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
+ *   bad-request, and the service method setWindow refuses minimised with bad-request.
  * - window_manager.data: after a host restart, the hello frame gives the same values.
  * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
  *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
  *   Turn off and Turn on keep 400. An agent widget_remove and a widget_install keep 400. The Remove of main deletes the
- *   record, and the next widget_install with width 500 gives 500. A size for the test widget is stored.
+ *   record, and the next widget_install with width 500 gives 500. A size for the test widget is stored. The test widget
+ *   has no window.chip, so its chip has only its title. Its minimised choice stays through a reinstall, Turn off and Turn
+ *   on, and an agent widget_remove and widget_install. The Remove of main clears it.
  * - window_manager.route: reset deletes the position of sample and its choice.
  * - window_manager.defaults: a record with only the shown state (from before wm.store, or from a Hide of a failed entry)
  *   takes the agent defaults of the next reinstall one time, and keeps its shown state. A second reinstall with other
  *   defaults keeps them.
  * - window_manager.defaults: a definition with a bad window value fails its registration with a TypeError, and the
  *   message of a size names 80 to 4096 points. widget_install of such a bundle fails the test gate, and its next step
- *   names the field window and the allowed values.
+ *   names the field window and the allowed values. This holds for a bad window.chip too: its next step names chip.
  * - window_manager.route: a page of sample can not reach the route: the widget origin gives 404 for
  *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/deepwidgets-origin.ts). DSH_SMOKE_WM=1 calls it from the
  *   real page too.
@@ -282,14 +288,45 @@ async function samplePart() {
   const layer = await windowRoute('sample', { layer: 'normal' })
   const locked = await windowRoute('sample', { locked: true })
   const placed = await windowRoute('sample', { x: 300, y: 200 })
-  const want = { shown: true, layer: 'normal', locked: true, x: 300, y: 200, width: 320, height: 300, resizable: false, chosen: ['layer', 'locked', 'x', 'y'] }
-  check('the route sets the layer, the lock, and a position of sample, and each answer gives the whole window data',
-    [layer, locked, placed].every((answer) => answer.status === 200 && answer.body?.ok === true) && hasWindow(placed.body?.window, want),
-    JSON.stringify({ layer: layer.body, locked: locked.body, placed: placed.body }))
+  const minimised = await windowRoute('sample', { minimised: true })
+  const want = {
+    shown: true, layer: 'normal', locked: true, x: 300, y: 200, width: 320, height: 300, resizable: false, minimised: true,
+    chosen: ['layer', 'locked', 'x', 'y', 'minimised'],
+  }
+  check('the route sets the layer, the lock, a position, and minimised of sample, and each answer gives the whole window data',
+    [layer, locked, placed, minimised].every((answer) => answer.status === 200 && answer.body?.ok === true) && hasWindow(minimised.body?.window, want),
+    JSON.stringify({ layer: layer.body, locked: locked.body, placed: placed.body, minimised: minimised.body }))
   const hello = await eventsHello()
   check('the hello frame gives the values of sample with chosen, and does not name main',
     hasWindow(hello?.windows?.sample, want) && hello?.shown?.sample === true && hello.windows.main === undefined && !hello.slugs.includes('main'),
     JSON.stringify(hello?.windows))
+
+  // window_manager.pill: the chip of sample shows its title and the count, the key that its window.chip names. While
+  // sample is minimised, each state write gives a window frame with the new count.
+  const count = (await route('sample', 'get')).body?.result?.count
+  check('the hello frame gives the chip of sample: the title Sample and the count',
+    typeof count === 'number' && JSON.stringify(hello?.windows?.sample?.chip) === JSON.stringify({ title: 'Sample', value: String(count) }),
+    JSON.stringify({ count, chip: hello?.windows?.sample?.chip }))
+  const live = await openEvents()
+  await live.next((frame) => frame.type === 'hello')
+  const added = await route('sample', 'add', { by: 1 })
+  const liveFrame = await live.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.chip?.value === String(count + 1))
+  await live.close()
+  check('a state write of minimised sample gives a window frame with the new count in its chip, and the other window data',
+    added.body?.ok === true && hasWindow(liveFrame?.window, want) && liveFrame?.window?.chip?.title === 'Sample',
+    JSON.stringify({ added: added.body, frames: live.frames.filter((frame) => frame.slug === 'sample') }))
+  const badMinimised = await windowRoute('sample', { minimised: 'yes' })
+  const serviceMinimised = await inHost(`
+    try {
+      await loader.ctx.get('widgetRecords').setWindow('sample', { minimised: false })
+      return { stored: true }
+    } catch (error) {
+      return { code: error?.code ?? null, message: String(error?.message) }
+    }`)
+  const afterMinimised = await helloWindow('sample')
+  check('a minimised value that is not true or false gives bad-request, and the service method setWindow refuses minimised with bad-request',
+    badMinimised.status === 400 && badMinimised.body?.error?.code === 'bad-request' && serviceMinimised?.code === 'bad-request' && hasWindow(afterMinimised, want),
+    JSON.stringify({ badMinimised: badMinimised.body, serviceMinimised, afterMinimised }))
 
   const hidden = await route('main', 'hide', { slug: 'sample' })
   const afterHide = await helloWindow('sample')
@@ -392,12 +429,19 @@ async function hostPart() {
   const installed = await call('widget_install', { dir })
   const added = await stream.next((frame) => frame.type === 'added' && frame.slug === SLUG)
   await stream.close()
-  check('the test widget gets its agent defaults in its first added frame',
-    !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, defaults) && added?.shown === true,
+  check('the test widget gets its agent defaults in its first added frame, and its chip has only its title',
+    !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, { ...defaults, minimised: false })
+      && added?.shown === true && JSON.stringify(added?.window?.chip) === JSON.stringify({ title: 'Windows Check' }),
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, added }))
   await sleep(500)
   const stored = await helloWindow(SLUG)
   check('the hello frame of the test widget gives the same agent defaults', hasWindow(stored, defaults), JSON.stringify(stored))
+
+  // window_manager.pill: the Minimise of the operator is an operator choice, so it stays as the other choices do.
+  const minimisedTest = await windowRoute(SLUG, { minimised: true })
+  const chosenDefaults = { ...defaults, minimised: true, chosen: ['minimised'] }
+  check('the route sets minimised of the test widget as an operator choice',
+    minimisedTest.status === 200 && hasWindow(minimisedTest.body?.window, chosenDefaults), JSON.stringify(minimisedTest.body))
 
   // A reinstall with width 500: no frame and no hello may give 500.
   writeFileSync(source, testSource(templateText, 500))
@@ -409,8 +453,8 @@ async function hostPart() {
   const reinstalledHello = await helloWindow(SLUG)
   await watch.close()
   const leaked = watch.frames.filter((frame) => frame.slug === SLUG && frame.window !== undefined && frame.window.width !== 400)
-  check('a reinstall with width 500 keeps 400: no frame and no hello gives 500',
-    !reinstalled.isError && reinstalled.body?.application === 'applied' && leaked.length === 0 && hasWindow(reinstalledHello, defaults),
+  check('a reinstall with width 500 keeps 400 and minimised: no frame and no hello gives 500',
+    !reinstalled.isError && reinstalled.body?.application === 'applied' && leaked.length === 0 && hasWindow(reinstalledHello, chosenDefaults),
     JSON.stringify({ reinstalled: reinstalled.body?.error ?? reinstalled.body?.application, leaked, hello: reinstalledHello }))
 
   // Turn off and Turn on keep it.
@@ -425,7 +469,8 @@ async function hostPart() {
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')
   await sleep(500)
   const turned = await helloWindow(SLUG)
-  check('Turn off and Turn on keep 400', off.body?.result?.ok === true && on.body?.result?.ok === true && hasWindow(turned, defaults), JSON.stringify({ off: off.body, on: on.body, turned }))
+  check('Turn off and Turn on keep 400 and minimised',
+    off.body?.result?.ok === true && on.body?.result?.ok === true && hasWindow(turned, chosenDefaults), JSON.stringify({ off: off.body, on: on.body, turned }))
 
   // An agent widget_remove and a widget_install keep it.
   const removed = await call('widget_remove', { slug: SLUG })
@@ -435,15 +480,15 @@ async function hostPart() {
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')
   await sleep(500)
   const kept = await helloWindow(SLUG)
-  check('an agent widget_remove and a widget_install keep 400',
-    !removed.isError && !back.isError && back.body?.application === 'applied' && hasWindow(kept, defaults),
+  check('an agent widget_remove and a widget_install keep 400 and minimised',
+    !removed.isError && !back.isError && back.body?.application === 'applied' && hasWindow(kept, chosenDefaults),
     JSON.stringify({ removed: removed.body?.error ?? removed.body?.application, back: back.body?.error ?? back.body?.application, kept }))
 
   // A size for the resizable test widget is an operator choice.
   const sized = await windowRoute(SLUG, { width: 450, height: 250 })
   const sizedHello = await helloWindow(SLUG)
   check('a size for the resizable test widget is stored as an operator choice',
-    sized.status === 200 && hasWindow(sizedHello, { ...defaults, width: 450, height: 250, chosen: ['width', 'height'] }),
+    sized.status === 200 && hasWindow(sizedHello, { ...chosenDefaults, width: 450, height: 250, chosen: ['width', 'height', 'minimised'] }),
     JSON.stringify({ sized: sized.body, hello: sizedHello }))
 
   // The Remove of main deletes the record: the next install with width 500 is a new widget.
@@ -455,8 +500,8 @@ async function hostPart() {
   await freshStream.close()
   await sleep(500)
   const freshHello = await helloWindow(SLUG)
-  const newDefaults = { ...defaults, width: 500 }
-  check('the Remove of main deletes the record, and the next widget_install with width 500 gives 500',
+  const newDefaults = { ...defaults, width: 500, minimised: false }
+  check('the Remove of main deletes the record, and the next widget_install with width 500 gives 500 and no minimised',
     operatorRemoved.body?.result?.ok === true && !fresh.isError && fresh.body?.application === 'applied' && hasWindow(freshAdded?.window, newDefaults) && hasWindow(freshHello, newDefaults),
     JSON.stringify({ removed: operatorRemoved.body?.result, fresh: fresh.body?.error ?? fresh.body?.application, added: freshAdded?.window, hello: freshHello }))
 
@@ -489,7 +534,7 @@ async function hostPart() {
   // ---- window_manager.route: reset ----
   const reset = await windowRoute('sample', { reset: true })
   const resetHello = await helloWindow('sample')
-  const resetWant = { ...sampleWant, x: undefined, y: undefined, chosen: ['layer', 'locked'] }
+  const resetWant = { ...sampleWant, x: undefined, y: undefined, chosen: ['layer', 'locked', 'minimised'] }
   check('reset deletes the position of sample and its choice', reset.status === 200 && hasWindow(reset.body?.window, resetWant) && hasWindow(resetHello, resetWant),
     JSON.stringify({ reset: reset.body, hello: resetHello }))
   const resetWithPlace = await windowRoute('sample', { reset: true, x: 1, y: 2 })
@@ -498,7 +543,7 @@ async function hostPart() {
   // ---- window_manager.defaults: a bad window value fails the registration ----
   const bad = await inHost(`
     const widgets = loader.ctx.get('widgets')
-    const tries = [{ layer: 'desktop' }, { width: 50 }, { height: 300.5 }, { resizable: 'yes' }, { opacity: 1 }, 'top']
+    const tries = [{ layer: 'desktop' }, { width: 50 }, { height: 300.5 }, { resizable: 'yes' }, { opacity: 1 }, 'top', { chip: '' }, { chip: 5 }]
     return tries.map((window) => {
       try {
         widgets.register({ slug: 'bad-window', title: 'Bad', program: '', initialState: null, actions: [], window })
@@ -508,8 +553,9 @@ async function hostPart() {
       }
     })`)
   check('a definition with a bad window value fails its registration with a TypeError',
-    Array.isArray(bad) && bad.length === 6 && bad.every((line) => line.startsWith('TypeError: widgets: bad-window: window'))
-      && bad[1].includes('whole number of points from 80 to 4096'),
+    Array.isArray(bad) && bad.length === 8 && bad.every((line) => line.startsWith('TypeError: widgets: bad-window: window'))
+      && bad[1].includes('whole number of points from 80 to 4096')
+      && bad.slice(6).every((line) => line.includes('window.chip must be the name of one key of the state, a non-empty string')),
     JSON.stringify(bad))
   const badListed = (await eventsHello())?.slugs?.includes('bad-window')
   check('the refused definition has no window', badListed === false, String(badListed))
@@ -519,6 +565,7 @@ async function hostPart() {
   const gateCases = [
     { window: 'window: { width: 50 },', diagnostic: 'window.width must be a whole number of points from 80 to 4096' },
     { window: 'window: JSON.parse(\'{"opacity": 1}\') as { layer?: "top" },', diagnostic: 'window has the unknown field "opacity"' },
+    { window: "window: { chip: '' },", diagnostic: 'window.chip must be the name of one key of the state, a non-empty string', next: 'chip is the name of one key of the state' },
   ]
   for (const item of gateCases) {
     mkdirSync(join(badDir, 'src'), { recursive: true })
@@ -528,7 +575,8 @@ async function hostPart() {
     const error = refused.body?.error
     check(`widget_install of a bad window value gives gate-failed at the test gate, with a next step that names the field: ${item.diagnostic}`,
       refused.isError && error?.code === 'gate-failed' && error.gate === 'test' && error.diagnostics?.some((line) => line.includes(item.diagnostic))
-        && typeof error.nextStep === 'string' && error.nextStep.includes('field window') && error.nextStep.includes('whole numbers of points from 80 to 4096'),
+        && typeof error.nextStep === 'string' && error.nextStep.includes('field window') && error.nextStep.includes('whole numbers of points from 80 to 4096')
+        && (item.next === undefined || error.nextStep.includes(item.next)),
       JSON.stringify(error))
   }
 
