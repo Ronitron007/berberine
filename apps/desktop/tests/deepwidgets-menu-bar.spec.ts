@@ -254,6 +254,7 @@ describe('the first start (connect.wizard.first_start)', () => {
     const file = marker()
     const { menubar } = make({ connectSeen: file })
     const panel = withPanel(menubar)
+    panel.visible = true
     menubar.emit('ready')
     expect(menubar.showWindow).toHaveBeenCalledOnce()
     await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
@@ -261,10 +262,23 @@ describe('the first start (connect.wizard.first_start)', () => {
     expect(panel.webContents.executeJavaScript.mock.calls[0]![0]).toContain(`new Event(${JSON.stringify(PANEL_CONNECT_TAB_EVENT)})`)
   })
 
+  it('writes no marker while the panel is hidden, and writes it when the panel shows (first_start_seen_while_hidden)', async () => {
+    const file = marker()
+    const { bar, menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    menubar.emit('ready')
+    await vi.waitFor(() => { expect(panel.webContents.executeJavaScript.mock.calls.length).toBeGreaterThanOrEqual(2) })
+    expect(existsSync(file)).toBe(false)
+    panel.visible = true
+    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
+    bar.dispose()
+  })
+
   it('writes no marker while the page shows another tab', async () => {
     const file = marker()
     const { bar, menubar } = make({ connectSeen: file })
     const panel = withPanel(menubar)
+    panel.visible = true
     panel.webContents.executeJavaScript.mockResolvedValue(false)
     menubar.emit('ready')
     await vi.waitFor(() => { expect(panel.webContents.executeJavaScript).toHaveBeenCalled() })

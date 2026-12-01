@@ -188,8 +188,10 @@ export class DesktopMenuBar {
   }
 
   /**
-   * connect.wizard.first_start: open the panel, send the event of the Connect tab until the page shows that tab, then
-   * write the marker. A start that ends first writes no marker, so the next start opens the tab again.
+   * connect.wizard.first_start: open the panel, send the event of the Connect tab until the panel shows with that tab,
+   * then write the marker. The panel hides when it loses focus, also before the page has its tabs: a hidden panel
+   * writes no marker, and the loop keeps trying, so an open by the operator before the deadline still counts
+   * (first_start_seen_while_hidden). A start that ends first writes no marker, so the next start opens the tab again.
    */
   private async firstStart(marker: string): Promise<void> {
     this.open()
@@ -203,7 +205,7 @@ export class DesktopMenuBar {
       if (this.disposed || panel === undefined || panel.isDestroyed()) return
       // A page that loads again (after a crash of its renderer) rejects the call; the next try reaches the new page.
       const shown: unknown = await panel.webContents.executeJavaScript(expression).catch(() => false)
-      if (shown === true) {
+      if (shown === true && panel.isVisible()) {
         try {
           mkdirSync(dirname(marker), { recursive: true })
           writeFileSync(marker, '')
