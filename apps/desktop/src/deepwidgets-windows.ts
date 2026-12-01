@@ -6,8 +6,9 @@
  * The Host keeps the window data of each slug (`main_widget.window_state`, `window_manager.data`): each frame of the
  * events stream carries the shown state, the layer, the lock, the position, and the size, and this module makes the
  * window match it. Each window has the pill of `window_manager.pill` (`deepwidgets-window-bar.ts`). The pill changes the
- * layer, the lock, and the position of the window (`window_manager.move`), and its Close hides the window. This module
- * sends each such operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
+ * layer, the lock, and the position of the window (`window_manager.move`), its Close hides the window, and its Minimise
+ * makes the window a chip. A click on the chip opens the window again. This module sends each such operator choice to
+ * the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
  * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
  * Host is down goes to the next Host.
  * @module deepwidgets-windows
@@ -22,7 +23,7 @@ import { WidgetWindowBars, type WidgetBar } from './deepwidgets-window-bar.ts'
 import type { WidgetLayer } from './deepwidgets-window-bar-protocol.ts'
 import {
   choiceBody, newWindowData, parseWindowData, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
-  type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetWindowData,
+  type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
 } from './deepwidgets-window-place.ts'
 
 /** One slug of a frame and its window data. */
@@ -152,10 +153,14 @@ export class DesktopWidgetWindows {
   private readonly sending = new Set<string>()
   /** The slugs that the stream of the current Host listed. A send waits for its slug, so its route exists. */
   private readonly listed = new Set<string>()
+  /** The text of the chip of each slug in the last frame of the Host (`window_manager.pill`). */
+  private readonly chipTexts = new Map<string, WidgetChipText>()
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggle: (slug, control) => { this.toggle(slug, control) },
     close: (slug) => { this.closeChosen(slug) },
+    minimise: (slug) => { this.minimiseChosen(slug, true) },
+    restore: (slug) => { this.minimiseChosen(slug, false) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
@@ -311,8 +316,9 @@ export class DesktopWidgetWindows {
   private obey(slug: string, frame: HostWindowData): void {
     if (this.stopped) return
     this.listed.add(slug)
-    const { shown: hostShown, ...host } = frame
+    const { shown: hostShown, chip, ...host } = frame
     this.host.set(slug, host)
+    this.chipTexts.set(slug, chip)
     const pending = this.pending.get(slug)
     const next = withPending(host, pending)
     const shown = pending?.shown ?? hostShown
@@ -322,7 +328,7 @@ export class DesktopWidgetWindows {
       this.open(slug, shown)
     } else {
       this.apply(slug, entry, next)
-      this.show(entry, shown)
+      this.show(slug, entry, shown)
     }
     this.flush(slug)
   }
@@ -391,21 +397,39 @@ export class DesktopWidgetWindows {
       if (entry.mode === 'page' && !this.stopped && !window.isDestroyed()) this.pageFailed(slug, entry, entry.loads, `its renderer ended (${details.reason})`)
     })
     this.load(slug, entry)
+    // A minimised window opens as its chip at once. Its page loads hidden.
+    this.present(slug, entry)
+  }
+
+  /** Obey the shown state of the Host. */
+  private show(slug: string, entry: WidgetWindow, shown: boolean): void {
+    entry.shown = shown
+    this.present(slug, entry)
   }
 
   /**
-   * Obey the shown state of the Host. A shown window shows with no focus, so it does not take the keys of the operator.
-   * A window whose page did not load yet shows when its load ends.
+   * Make the window and its chip match the shown state and the minimised state (`main_widget.window_state`,
+   * `window_manager.pill`). A shown window that is not minimised shows with no focus, so it does not take the keys of
+   * the operator. A window whose page did not load yet shows when its load ends. A shown minimised window hides, and its
+   * chip shows with the last text of the Host. A hidden window hides its chip too. The window keeps its size and place
+   * while it is a chip.
    */
-  private show(entry: WidgetWindow, shown: boolean): void {
-    entry.shown = shown
+  private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (!shown) window.hide()
+    const data = this.data.get(slug)
+    const minimised = data?.minimised === true
+    if (!entry.shown || minimised) window.hide()
     else if (entry.loaded === true && !window.isVisible()) {
       window.showInactive()
       this.bars.watch()
     }
+    if (!entry.shown || !minimised) {
+      entry.bar.setChip(undefined)
+      return
+    }
+    const text = this.chipTexts.get(slug)
+    entry.bar.setChip({ title: text?.title ?? slug, value: text?.value ?? '', layer: data.layer })
   }
 
   /**
@@ -420,7 +444,7 @@ export class DesktopWidgetWindows {
     void window.loadURL(url).then(() => {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
-      if (entry.shown) {
+      if (entry.shown && this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
       }
@@ -485,6 +509,7 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
+    if (prev.minimised !== next.minimised || prev.layer !== next.layer) this.present(slug, entry)
   }
 
   /**
@@ -641,8 +666,24 @@ export class DesktopWidgetWindows {
   private closeChosen(slug: string): void {
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) return
-    this.show(entry, false)
+    this.show(slug, entry, false)
     this.choose(slug, { shown: false })
+  }
+
+  /**
+   * Minimise in the more menu of the pill, and a click on the chip (`window_manager.pill`). Minimise hides the window
+   * and shows its chip. A click on the chip closes the chip and shows the window again: its size and place did not
+   * change while it was a chip. The Host gets `minimised` as an operator choice, so the chip stays through a Host
+   * start, a Turn off and Turn on, and an agent reinstall.
+   * @param minimised - true for Minimise, false for a click on the chip.
+   */
+  private minimiseChosen(slug: string, minimised: boolean): void {
+    const entry = this.windows.get(slug)
+    const data = this.data.get(slug)
+    if (entry === undefined || data === undefined || entry.window.isDestroyed() || data.minimised === minimised) return
+    data.minimised = minimised
+    this.present(slug, entry)
+    this.choose(slug, { minimised })
   }
 
   /**
