@@ -490,6 +490,9 @@ async function main(): Promise<void> {
   let menuBar: DesktopMenuBar | undefined
   // deepwidgets-trim: main_widget.settings. The login item of the Settings tab; a dev run sets none. Added line.
   const loginItem = new DesktopLoginItem(app, process.platform)
+  // deepwidgets-trim: main_widget.menu_bar. The menu item and the panel Quit control both call this, so both reach the
+  // confirmation in before-quit.
+  const requestQuit = (): void => { app.quit() }
   /**
    * The operating system is ending the session: the quit skips its confirmation. Windows sets it
    * on the definitive session-end message. macOS sets it on the power-off notification, which
@@ -606,7 +609,8 @@ async function main(): Promise<void> {
       // deepwidgets-trim: main_widget.settings. The Host asks for the login item of the Settings tab.
       // }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) })
       }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) },
-      open => loginItem.answer(open))
+      // deepwidgets-trim: main_widget.panel. The Quit control of the panel uses the quit path of the menu bar.
+      open => loginItem.answer(open), requestQuit)
     return {
       start: async () => {
         traceSteps.step('host-started')
@@ -1250,7 +1254,7 @@ async function main(): Promise<void> {
     // The tray is the way back to a hidden window; without it, relaunching the application still focuses it.
     try {
       tray = new DesktopTray({ iconPath: trayIconPath, locale: currentDesktopLocale,
-        open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
+        open: () => { focusPrimaryWindow() }, quit: requestQuit })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }
   // deepwidgets-trim: main_widget.menu_bar. The menu bar icon is the only way into the app on macOS, so a failure here
@@ -1259,7 +1263,7 @@ async function main(): Promise<void> {
   if (darwin) {
     menuBar = new DesktopMenuBar(app, {
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
-      quit: () => { app.quit() },
+      quit: requestQuit,
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },

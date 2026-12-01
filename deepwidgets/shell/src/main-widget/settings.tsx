@@ -7,12 +7,12 @@
  * @module @deepwidgets/shell/main-widget/settings
  */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Check, Copy, Lock, Plus, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { useCall } from './call.tsx'
+import { useAppQuit, useCall } from './call.tsx'
 import {
   KitAnswerSchema,
   LoginItemAnswerSchema,
@@ -419,6 +419,36 @@ const STATUS_HINT: Record<LoginStatus, string> = {
   'requires-approval': 'macOS has the login item, but it waits for your approval. Approve deepWidgets in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
   'not-registered': 'The app does not open at login.',
   'not-found': 'macOS can not find the app. A build with an ad-hoc signature can give this after each rebuild.',
+}
+
+/**
+ * Widget kit and approved agents, folded under one line (`main_widget.settings`). The sections stay mounted, so a kit
+ * change that is in progress keeps running while the line is closed.
+ */
+export function AdvancedView({ children }: { children: ReactNode }) {
+  return (
+    <details className="dwm-advanced" data-dw="settings-advanced">
+      <summary className="dwm-advanced-summary">
+        <ChevronRight className="dwm-advanced-chevron" aria-hidden="true" />
+        <span className="font-medium text-foreground">Advanced</span>
+        <span className="ml-auto text-[11px] text-muted-foreground">Widget kit · Approved agents</span>
+      </summary>
+      <div className="dwm-advanced-body">{children}</div>
+    </details>
+  )
+}
+
+/** Quit deepWidgets. The same confirmation as the menu item "Quit deepWidgets". */
+export function QuitAppView() {
+  const appQuit = useAppQuit()
+  return (
+    <div className="dwm-quit-block" data-dw="settings-quit">
+      <button type="button" className="dwm-quit-row" onClick={appQuit.quit} disabled={appQuit.busy} data-dw="quit-app">
+        <Power aria-hidden="true" />{appQuit.busy ? 'Quitting…' : 'Quit deepWidgets'}
+      </button>
+      {appQuit.error === undefined ? null : <span className="text-xs text-destructive" role="alert" data-dw="control-error">{appQuit.error}</span>}
+    </div>
+  )
 }
 
 /** Launch at login: one switch and the status from macOS. In a dev run, the switch is off and disabled. */

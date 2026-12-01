@@ -2657,7 +2657,7 @@ function mainReadExpression() {
   return `JSON.stringify({
   dw: window.__dw === undefined ? null : { catalog: window.__dw.catalog, state: window.__dw.state, stream: window.__dw.stream, streamOpens: window.__dw.streamOpens, refreshes: window.__dw.refreshes, errors: window.__dw.errors },
   problems: [...document.querySelectorAll('[data-dw=state-error], [data-dw=query-error], [data-dw=main-problem], [data-dw=control-error]')].map((node) => node.textContent),
-  tabs: [...document.querySelectorAll('[data-dw=tab]')].map((node) => node.textContent),
+  tabs: [...document.querySelectorAll('[data-dw=tab]')].map((node) => node.textContent.trim()),
   rows: [...document.querySelectorAll('[data-dw=widget-row]')].map((row) => ({
     slug: row.dataset.slug,
     open: row.dataset.open,
@@ -3014,7 +3014,7 @@ async function checkMain(deadline) {
 
   // A second launch opens the panel (widget.relaunch), on the Widgets tab (main_widget.provisional,
   // second_launch_keeps_tab). The hidden panel shows the Settings tab before it.
-  await pressMainTab(target, 1, deadline)
+  await pressMainTab(target, 2, deadline)
   const tabBefore = await activeMainTab(target, deadline)
   if (tabBefore !== 'Settings') return `main: the hidden panel did not switch to Settings before the second launch: ${String(tabBefore)}`
   const second = await launchAgain(atStart.execPath, Math.min(deadline, Date.now() + 60_000))
@@ -3048,13 +3048,13 @@ function pressMainTab(target, index, deadline) {
 
 /** The title of the active tab of the page of main. */
 function activeMainTab(target, deadline) {
-  return evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null", deadline)
+  return evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent?.trim() ?? null", deadline)
 }
 
 /** Read the Settings tab of the page of main (main_widget.settings). */
 function settingsReadExpression() {
   return `JSON.stringify({
-  active: document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null,
+  active: document.querySelector('[data-dw=tab][data-state=active]')?.textContent?.trim() ?? null,
   modes: [...document.querySelectorAll('[data-dw=mode]')].map((row) => {
     const control = row.querySelector('[data-dw=mode-switch]')
     return { mode: row.dataset.mode, checked: control?.getAttribute('aria-checked') ?? null, disabled: control?.disabled ?? null, always: row.querySelector('[data-dw=mode-always-on]') !== null }
@@ -3120,7 +3120,7 @@ async function checkMainSettings(target, deadline) {
   const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
   const create = modeRow('create')
   const windowMode = modeRow('window')
-  await pressMainTab(target, 1, deadline)
+  await pressMainTab(target, 2, deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `main settings: the Settings tab did not show the modes, the port, and the login item: ${JSON.stringify(shown.value)}`
@@ -3438,7 +3438,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'deepwidgets-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Connections","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
 
@@ -3466,8 +3466,8 @@ async function checkMainPage(target, closed, deadline) {
     document.querySelectorAll('[data-dw=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
   })()`, deadline)
-  const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null", deadline)
-  await pressTab(1)
+  const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent?.trim() ?? null", deadline)
+  await pressTab(2)
   await delay(300)
   const switched = await activeTab()
   await pressTab(0)

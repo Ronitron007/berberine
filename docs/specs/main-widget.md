@@ -60,6 +60,8 @@ The research for this spec is in `main_widget.research`.
 
 - The panel loads the page of the main widget from disk, so it needs no host to load. While the host starts or restarts, the page shows the loading state of the core (`widget.main_loading`).
 
+- Quit in the tab bar and Quit deepWidgets in Settings call the action `quit` of `main`. The host asks Electron main with the message `deepwidgets-quit`. Electron main calls the same function as the menu item "Quit deepWidgets" (`main_widget.menu_bar`), which is `app.quit()`. The confirmation is the one `before-quit` already shows. A host with no Electron main refuses the action.
+
 ## The main widget `main_widget.widget`
 
 - `main` is a built-in slug (`widget.builtin_slugs`). `widget_install` gives `slug-taken` for it.
@@ -78,9 +80,9 @@ The research for this spec is in `main_widget.research`.
 
 - The panel loads the page from the widget origin of `main`, at `dsh-app://w-main.widget/widget/main.html?slug=main`. The route `/widget/` of a widget origin serves the shared shell (`agent_library.serving.routes`).
 
-- The child of `main` has its own component set, `deepwidgets-main@1`. The set holds the parts of the two tabs, such as the widget table and the state viewer.
+- The child of `main` has its own component set, `deepwidgets-main@1`. The set holds the parts of the tabs, such as the widget tiles and the state viewer.
 
-- The page has two tabs: Widgets (`main_widget.widgets`) and Settings (`main_widget.settings`).
+- The page has three tabs: Widgets (`main_widget.widgets`), Connections (`main_widget.connections`), and Settings (`main_widget.settings`). A Quit control sits at the end of the tab bar. It is not a tab. The first tab stays Widgets, so `deepwidgets-panel-first-tab` still opens it (`main_widget.provisional`).
 
 ## The program of a built-in widget `main_widget.seed`
 
@@ -100,9 +102,15 @@ The research for this spec is in `main_widget.research`.
 
 ## The Widgets tab `main_widget.widgets`
 
-The Widgets tab shows one row for each widget. It also shows a widget that the operator turned off, and a widget that safe mode keeps off. The tab has no row for `main`.
+The Widgets tab shows one tile for each widget that is not failed and not in safe mode. It also shows a widget that the operator turned off. A failed widget, and a widget that safe mode keeps off, is a card above the grid, with its failure text and Reload. The tab has no tile for `main`.
 
-Each row shows these fields:
+With at most three tiles, the first tile spans the row. With four to six tiles, the grid has two columns. With seven or more, the grid has three columns and the tiles are compact. Every tile has an eye and an on/off switch. With more than ten widgets, the tab shows a filter for the title and the slug. The line above the grid reads "On screen · N of M".
+
+A tile that is on screen has a teal strip. A hidden tile is muted, and its eye hides the window or shows it. A tile that is off is dimmed, and its eye does nothing. The switch stays. The body of a tile opens the detail. The detail shows the title, the kind, and the status, then the controls, then the window, then the fields under one closed line, Details. That line shows the slug and the state rev.
+
+Show all and Hide all call `show` or `hide` once for each widget that has a window. Reload calls `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`.
+
+The detail shows these fields:
 
 | Field | Value |
 |---|---|
@@ -116,13 +124,15 @@ Each row shows these fields:
 | Row | The plugin row id and the package name |
 | Window | Shown or hidden |
 
-Each row has these controls:
+The detail has these controls:
 
 - **Show and Hide:** shows or hides the widget window. The host keeps the choice (`main_widget.window_state`).
 
 - **Turn off and Turn on:** turns the plugin row of the widget off or on. It uses `setPluginEnabled` of the DSH plugin manager. A widget that is off has no window and no routes. Its state stays.
 
 - **Remove:** removes an agent widget. It uses the same path as `widget_remove`, so the state stays. The page asks the operator to confirm first. A built-in widget has no Remove control.
+
+- **Reload:** runs the gates again on the source of a failed agent widget and replaces its bundle. A built-in widget refuses with the code of the installer.
 
 The tab shows each change at once. A change can be a new widget, a removal, a state write, a program write, or a window change.
 
@@ -134,16 +144,21 @@ The tab shows each change at once. A change can be a new widget, a removal, a st
 
 - This is the first part of the host half of the window manager (`widget.window_manager`).
 
+## The Connections tab `main_widget.connections`
+
+The Connections tab reserves its place in the tab bar. It shows an icon, the line "Reserved for Connections", and one short line. The Connections work fills this tab later. The view is its own component.
+
 ## The Settings tab `main_widget.settings`
 
-The Settings tab has these sections:
+The Settings tab has these sections, in this order. Widget kit and Approved agents sit under one closed line, Advanced. Quit deepWidgets is the last row. It uses the quit path of `main_widget.panel`.
 
 | Section | Control | The source of the value |
 |---|---|---|
 | MCP modes | One switch for each gated mode. `interact` shows as always on. | The settings file of `modes.settings` |
-| Approved agents | One row for each agent, with its name, its approval time, its last use, and a Revoke button | `mcp_consent.agents`. Until `mcp.consent_server` ships, the section says that the consent server is not built yet. |
-| MCP port | The port number and the path of `mcp.json`. Each one has a copy button. The operator can not change them. | `mcp.json`, which Electron main writes (`safe_host.port`) |
 | Launch at login | One switch, and the status that macOS gives: `enabled`, `requires-approval`, `not-registered`, or `not-found` | Electron main |
+| MCP port | The port number and the path of `mcp.json`. Each one has a copy button. The operator can not change them. | `mcp.json`, which Electron main writes (`safe_host.port`) |
+| Widget kit | The status, the version, the core, the extras, and the refused install scripts. It sits under Advanced. | The service `kit` (`kit.pane`) |
+| Approved agents | One row for each agent, with its name, its approval time, its last use, and a Revoke button. It sits under Advanced. | `mcp_consent.agents`. Until `mcp.consent_server` ships, the section says that the consent server is not built yet. |
 
 - A change takes effect at once, with no restart.
 
