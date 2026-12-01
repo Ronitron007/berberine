@@ -25,6 +25,10 @@ export interface ConnectEnv {
   appRoots: readonly string[]
   /** The value of `PATH` that a CLI writer searches. */
   path: string
+  /** `CODEX_HOME`: the folder of `config.toml`. Unset means `~/.codex`, as for Codex. */
+  codexHome?: string | undefined
+  /** `CLAUDE_CONFIG_DIR`: the folder of `.claude.json`. Unset means the home folder, as for Claude Code. */
+  claudeConfigDir?: string | undefined
   /** Run a command with no shell. The default gives it 30 s. */
   run: (file: string, args: readonly string[]) => Promise<RunResult>
 }
@@ -50,7 +54,7 @@ export interface ChatAppWriter {
   afterAdd: string
   /** True when the app bundle or the CLI of the chat app is on this computer. */
   detect: () => Promise<boolean>
-  /** True when the config of the chat app has the entry `deepwidgets`. It changes nothing. */
+  /** True when the config of the chat app has the entry `deepwidgets` and the entry is not off. It changes nothing. */
   state: () => Promise<boolean>
   /** The exact entry that `add` writes, or the exact command that it runs. */
   preview: (adapterPath: string) => string

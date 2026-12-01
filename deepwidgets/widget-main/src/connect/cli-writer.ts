@@ -45,16 +45,21 @@ export interface CliWriterSpec {
 
 export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
   const removeText = commandText(spec.cli, spec.removeArgs)
+  /** True when the chat app starts the entry: Codex turns one off with `enabled = false`. */
+  const on = (entry: Record<string, unknown>): boolean => entry.enabled !== false && entry.disabled !== true
   /** True when the entry already starts this adapter for this chat app and is on: an add then changes nothing. */
   const matches = (entry: Record<string, unknown>, adapterPath: string): boolean =>
-    entry.command === adapterPath && JSON.stringify(entry.args) === JSON.stringify(adapterArgs(spec.id))
-      && entry.enabled !== false && entry.disabled !== true
+    entry.command === adapterPath && JSON.stringify(entry.args) === JSON.stringify(adapterArgs(spec.id)) && on(entry)
   return {
     id: spec.id,
     name: spec.name,
     afterAdd: spec.afterAdd,
     detect: () => Promise.resolve(found(env, spec.bundles, [spec.cli])),
-    state: async () => (await spec.entry()).kind === 'present',
+    // An entry that is off shows as not connected, so the page offers Connect, which turns it on.
+    state: async () => {
+      const read = await spec.entry()
+      return read.kind === 'present' && on(read.entry)
+    },
     preview: (adapterPath) => commandText(spec.cli, spec.addArgs(adapterPath)),
     add: async (adapterPath): Promise<ConnectOutcome> => {
       const read = await spec.entry()

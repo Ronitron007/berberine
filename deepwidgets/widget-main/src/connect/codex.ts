@@ -1,6 +1,7 @@
 /**
  * Codex and ChatGPT desktop (`connect.writers`): the CLI `codex`. Both read `~/.codex/config.toml`, and Codex edits it
  * with the comments kept, so the writer never edits that file. It reads it only for the entry that is there now.
+ * `CODEX_HOME` moves the file, as it does for Codex.
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -21,7 +22,7 @@ export function codexWriter(env: ConnectEnv): ChatAppWriter {
     entry: async (): Promise<EntryRead> => {
       let text: string
       try {
-        text = await readFile(join(env.home, '.codex', 'config.toml'), 'utf8')
+        text = await readFile(join(env.codexHome ?? join(env.home, '.codex'), 'config.toml'), 'utf8')
       } catch (error) {
         return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' }
       }

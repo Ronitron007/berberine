@@ -1,6 +1,7 @@
 /**
  * Claude Code (`connect.writers`): the CLI `claude`, user scope. Claude Code rewrites `~/.claude.json` often, so the
- * writer never edits that file. It reads it only for the entry that is there now.
+ * writer never edits that file. It reads it only for the entry that is there now. `CLAUDE_CONFIG_DIR` moves the file, as
+ * it does for Claude Code.
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -20,7 +21,7 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
     entry: async (): Promise<EntryRead> => {
       let text: string
       try {
-        text = await readFile(join(env.home, '.claude.json'), 'utf8')
+        text = await readFile(join(env.claudeConfigDir ?? env.home, '.claude.json'), 'utf8')
       } catch (error) {
         return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' }
       }

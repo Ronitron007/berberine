@@ -19,7 +19,14 @@ export { backupPath } from './safe-edit.ts'
 /** The environment of the host: the home folder, `/Applications` and `~/Applications`, and the `PATH` of the host. */
 export function hostConnectEnv(): ConnectEnv {
   const home = homedir()
-  return { home, appRoots: ['/Applications', join(home, 'Applications')], path: process.env.PATH ?? '', run: runCommand }
+  return {
+    home,
+    appRoots: ['/Applications', join(home, 'Applications')],
+    path: process.env.PATH ?? '',
+    codexHome: process.env.CODEX_HOME || undefined,
+    claudeConfigDir: process.env.CLAUDE_CONFIG_DIR || undefined,
+    run: runCommand,
+  }
 }
 
 /** The fixed path of the adapter (`connect.path`): `$DSH_HOME/bin/deepwidgets-mcp`. */

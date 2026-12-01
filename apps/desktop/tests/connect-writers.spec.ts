@@ -272,8 +272,28 @@ describe('connect.writers: review cases', () => {
     await stub(bin, 'codex', log)
     await mkdir(join(home, '.codex'))
     await writeFile(join(home, '.codex', 'config.toml'), `[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\nenabled = false\n`)
-    expect(await connectWriters(env).codex.add(ADAPTER)).toEqual({ ok: true })
+    const codex = connectWriters(env).codex
+    expect(await codex.state()).toBe(false)
+    expect(await codex.add(ADAPTER)).toEqual({ ok: true })
     expect((await calls(log)).map(call => call.slice(0, 2).join(' '))).toEqual(['mcp remove', 'mcp add'])
+  })
+
+  it('reads config.toml in CODEX_HOME and .claude.json in CLAUDE_CONFIG_DIR', async () => {
+    const { env, home, bin, log } = await setup()
+    await stub(bin, 'claude', log)
+    const codexHome = join(home, 'codex-home')
+    const claudeConfigDir = join(home, 'claude-config')
+    await mkdir(codexHome)
+    await mkdir(claudeConfigDir)
+    await writeFile(join(codexHome, 'config.toml'), `[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
+    await writeFile(join(claudeConfigDir, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { command: ADAPTER, args: ['--app', 'claude-code'] } } }))
+    const writers = connectWriters({ ...env, codexHome, claudeConfigDir })
+    expect(await writers.codex.state()).toBe(true)
+    expect(await writers['claude-code'].state()).toBe(true)
+    expect(await connectWriters(env).codex.state()).toBe(false)
+    // The entry in CLAUDE_CONFIG_DIR already starts this adapter: the add runs no CLI.
+    expect(await writers['claude-code'].add(ADAPTER)).toEqual({ ok: true })
+    expect(await calls(log)).toEqual([])
   })
 
   it('skips a PATH folder that is not absolute', async () => {
