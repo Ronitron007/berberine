@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0">
+<script>
+window.montage = async function (items, cols, cell) {
+  const rows = Math.ceil(items.length / cols), head = 26;
+  const c = document.createElement('canvas'); c.width = cols * cell; c.height = rows * (cell + head);
+  const ctx = c.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, c.width, c.height);
+  for (let i = 0; i < items.length; i++) {
+    const img = new Image(); img.src = items[i].url; await img.decode();
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * (cell + head);
+    ctx.drawImage(img, 0, 26, 640, 614, x, y + head, cell, cell * 614 / 640);
+    ctx.fillStyle = '#111827'; ctx.fillRect(x, y, cell, head);
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 14px -apple-system, Helvetica, Arial'; ctx.textBaseline = 'middle';
+    ctx.fillText(items[i].label, x + 8, y + head / 2);
+    ctx.strokeStyle = '#111827'; ctx.strokeRect(x + 0.5, y + 0.5, cell - 1, cell + head - 1);
+  }
+  return c.toDataURL('image/png');
+};
+</script>
