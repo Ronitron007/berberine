@@ -27,6 +27,8 @@ const CLOSURE_ROOTS = [
   '@types/react-dom',
   '@openuidev/react-lang',
   'zod',
+  // The kit links `react-is` to this copy through `core/react-is` (kit.folder), so it must be a real folder on disk.
+  'react-is',
 ]
 
 /**

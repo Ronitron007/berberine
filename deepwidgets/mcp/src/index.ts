@@ -48,6 +48,9 @@ import { CreationError, pageTemplateFiles, templateFiles, widgetTypesText, Widge
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
+// The check tools/page-rebuild.mjs runs the page gates with no host (`kit.gates`).
+export { runPageGates } from './page-gate.ts'
+export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 import { LIBRARY_GUIDE } from './library-guide.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'

@@ -88,6 +88,8 @@ async function fixture(external: boolean) {
     ['@types/react-dom', { name: '@types/react-dom' }],
     ['@openuidev/react-lang', { name: '@openuidev/react-lang', dependencies: { zod: '4.4.3' } }],
     ['zod', { name: 'zod' }],
+    // react19.move: the kit links react-is to the copy of the app (kit.folder), so the closure unpacks it too.
+    ['react-is', { name: 'react-is' }],
     ['typescript', { name: 'typescript' }],
   ] as const) {
     const directory = join(source, 'node_modules', name)
@@ -298,7 +300,7 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   // }
   expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
   expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
-  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod']) {
+  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod', 'react-is']) {
     expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   }
   for (const file of files) {
