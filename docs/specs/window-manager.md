@@ -197,6 +197,8 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 - The image holds the page only, without the bar and without the screen around the window.
 
+- The image is at most 1600 pixels on its longest side. A larger page is scaled down, and the answer says so.
+
 - A hidden window gives the error `window-hidden`. Its next step tells the agent to ask the operator to show the widget.
 
 ## Errors `window_manager.errors`
@@ -207,6 +209,9 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 | `operator-choice` | `window_set` names a field with an operator choice |
 | `window-locked` | `window_set` moves a locked window |
 | `window-hidden` | `widget_screenshot` names a hidden window |
+| `window-loading` | `widget_screenshot` names a window whose page loads, or whose renderer ended. The agent can try again in a moment. |
+| `capture-failed` | Electron main could not make the image |
+| `screenshot-unavailable` | The host has no Electron main, for example a CLI host |
 | `no-window` | The slug has no live or failed entry |
 | `mode-off` | The mode `window` is off (`modes.refusal`) |
 
