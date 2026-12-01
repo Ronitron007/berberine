@@ -155,7 +155,7 @@ export interface ConnectAppRow {
   name: string
   /** The app bundle or the CLI of the chat app is on this computer. */
   found: boolean
-  /** The config of the chat app has the entry `deepwidgets`. */
+  /** The config of the chat app has the entry `deepwidgets`, and the entry is not off (Codex `enabled = false`). */
   entry: boolean
   /** The exact entry that Connect writes, or the exact command that it runs. */
   preview: string
