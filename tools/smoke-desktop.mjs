@@ -90,6 +90,17 @@
  * off and Turn on: the new window of sample has them. The check kills the host and clicks the layer button in the gap:
  * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. A script in
  * the page of sample finds no bar element, and its call of /api/widget-windows/sample gets 404.
+ * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
+ * of the page in device pixels, with pixels of more than one color. Its text item must give the size of the PNG. With
+ * the bar shown, the top band of the image must be the same as with the bar hidden. Under a window that covers it, the
+ * window of sample must give the same image.
+ * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
+ * After an add of sample, the next image must differ from the image before it. A second widget from the template must
+ * give its own image, not the image of sample.
+ * A window of 2400 by 1500 points must give an image with a longest side of 1600 pixels, and its text item must give
+ * the size of the page in scaledFrom.
+ * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
+ * after a reload of the page it must give an image again.
  * With DSH_SMOKE_HOST_RESTART=1, the check kills the host once. The sample widget page must be live again
  * (count readable, an add shows, its stream did not close), and the main window must load again for the new host.
  * Then it kills the host again and quits the app while the restart waits; the app must exit with no kill.
@@ -127,6 +138,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -1188,7 +1200,259 @@ async function checkWmSteps(deadline) {
   const afterPage = await wmMain(deadline, 'await sleep(500); return read()')
   note(`wm page route: ${JSON.stringify({ fromPage, host: afterPage?.host })}`)
   if (fromPage.status !== 404 || afterPage?.host?.layer !== 'top') return `wm: a call of /api/widget-windows/sample from the page of sample did not get 404: ${JSON.stringify({ fromPage, host: afterPage?.host })}`
+  return checkWmScreenshot(deadline)
+}
+
+/** The pixels of one PNG in base64, with sharp of apps/desktop: the format, the size, and RGBA bytes. */
+async function decodePng(data) {
+  const sharp = createRequire(join(root, 'apps', 'desktop', 'package.json'))('sharp')
+  const bytes = Buffer.from(String(data), 'base64')
+  const { format } = await sharp(bytes).metadata()
+  const { data: pixels, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  return { format, width: info.width, height: info.height, pixels }
+}
+
+/** True when each pixel of a decoded image has the color of the first pixel. */
+function oneColor(image) {
+  const { pixels } = image
+  for (let at = 4; at < pixels.length; at += 1) if (pixels[at] !== pixels[at % 4]) return false
+  return true
+}
+
+/**
+ * The part of the pixels in the top `rows` rows (all rows when undefined) that differ between two decoded images of one
+ * width by more than 32 in a color channel.
+ */
+function pixelDiff(a, b, rows) {
+  const end = Math.min(a.height, b.height, rows ?? a.height) * a.width
+  let differ = 0
+  for (let pixel = 0; pixel < end; pixel += 1) {
+    const at = pixel * 4
+    if (Math.max(Math.abs(a.pixels[at] - b.pixels[at]), Math.abs(a.pixels[at + 1] - b.pixels[at + 1]), Math.abs(a.pixels[at + 2] - b.pixels[at + 2])) > 32) differ += 1
+  }
+  return end === 0 ? 1 : differ / end
+}
+
+/**
+ * window_manager.tools: widget_screenshot of sample over MCP. The answer is an MCP image of type image/png. Its size is
+ * the size of the page in device pixels (innerWidth and innerHeight times devicePixelRatio of the page), and its pixels
+ * are not all one color. With the bar shown, the top band of the image is the same as with the bar hidden, and the bar
+ * itself looks different there: the image does not hold the bar. A window that another window covers gives the image of
+ * the page too. After the Hide of main, the tool gives window-hidden with a next step that tells the agent to ask for a
+ * Show. main gives unknown-widget.
+ */
+async function checkWmScreenshot(deadline) {
+  const call = await mcpClient(deadline)
+  const shoot = async (slug) => {
+    const result = await call('tools/call', { name: 'widget_screenshot', arguments: { slug } })
+    const image = result?.content?.find((item) => item?.type === 'image')
+    return { isError: result?.isError === true, image, error: result?.structuredContent?.error ?? null, text: result?.content?.find((item) => item?.type === 'text')?.text }
+  }
+  const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
+  if (page === undefined) return 'wm screenshot: no renderer page for the window of sample'
+  const viewOf = async () => JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, 'JSON.stringify({ width: innerWidth, height: innerHeight, scale: devicePixelRatio, visibility: document.visibilityState })', deadline)))
+  const view = await viewOf()
+  const unhovered = await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); return until((wm) => !wm.barShown, 3000)')
+  if (unhovered?.ok !== true) return `wm screenshot: the bar does not hide with the hook point outside the window: ${JSON.stringify(unhovered)}`
+  const plain = await shoot('sample')
+  if (plain.isError || plain.image === undefined) return `wm screenshot: widget_screenshot of sample gave no image: ${JSON.stringify(plain.error ?? plain.text)}`
+  if (plain.image.mimeType !== 'image/png' || typeof plain.image.data !== 'string') return `wm screenshot: the image is not of type image/png with base64 data: ${JSON.stringify({ mimeType: plain.image.mimeType, data: typeof plain.image.data })}`
+  const clean = await decodePng(plain.image.data)
+  const bounds = unhovered.value.bounds
+  const want = { width: Math.round(view.width * view.scale), height: Math.round(view.height * view.scale) }
+  note(`wm screenshot: ${JSON.stringify({ view, bounds, format: clean.format, width: clean.width, height: clean.height, text: plain.text })}`)
+  if (clean.format !== 'png') return `wm screenshot: the data of the image is not a PNG: ${String(clean.format)}`
+  if (view.width !== bounds.width || view.height !== bounds.height) return `wm screenshot: the page of sample is not the size of its window: ${JSON.stringify({ view, bounds })}`
+  if (clean.width !== want.width || clean.height !== want.height) return `wm screenshot: the image is ${String(clean.width)} by ${String(clean.height)} pixels, and the page is ${String(want.width)} by ${String(want.height)} device pixels`
+  // text_size_may_be_points_at_scale_2: the text item gives the size of the PNG, not the size of the page in points.
+  const told = JSON.parse(String(plain.text ?? 'null'))
+  if (told?.slug !== 'sample' || told.width !== clean.width || told.height !== clean.height) return `wm screenshot: the text item ${String(plain.text)} does not give the size of the PNG, ${String(clean.width)} by ${String(clean.height)}`
+  if (oneColor(clean)) return 'wm screenshot: the pixels of the image of sample are all one color'
+  // The bar shows over the top of the page. The image of the page webContents must not hold it.
+  const shown = await wmMain(deadline, "const hovered = await hoverWindow(); const image = await contents.capturePage(); return { ok: hovered.ok, bar: image.isEmpty() ? null : image.toPNG().toString('base64') }")
+  if (shown?.ok !== true || typeof shown.bar !== 'string') return `wm screenshot: the bar does not show with the hook point in the window: ${JSON.stringify({ ok: shown?.ok })}`
+  const withBar = await shoot('sample')
+  const still = await wmMain(deadline, 'return read().barShown')
+  if (withBar.isError || withBar.image === undefined) return `wm screenshot: with the bar shown, widget_screenshot gave no image: ${JSON.stringify(withBar.error ?? withBar.text)}`
+  const barred = await decodePng(withBar.image.data)
+  const bar = await decodePng(shown.bar)
+  const band = Math.round(24 * view.scale)
+  const barDiff = barred.width === clean.width && barred.height === clean.height ? pixelDiff(clean, barred, band) : 1
+  // The bar view alone, against the top of the page: the bar must look different, or the check above can not see it.
+  const barSeen = bar.width === clean.width ? pixelDiff(clean, bar, band) : null
+  note(`wm screenshot bar: ${JSON.stringify({ still, band, barDiff, barSeen, bar: { width: bar.width, height: bar.height } })}`)
+  if (still !== true) return 'wm screenshot: the bar hid during the capture with the bar shown'
+  if (barSeen === null || barSeen < 0.05) return `wm screenshot: the bar looks like the top of the page, so the check can not see it in the image: ${JSON.stringify({ barSeen, bar: { width: bar.width, height: bar.height } })}`
+  if (barDiff > 0.005) return `wm screenshot: with the bar shown, the top ${String(band)} rows of the image differ from the image with the bar hidden (${String(barDiff)}): the image holds the bar`
+  await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); return until((wm) => !wm.barShown, 3000)')
+  const failed = await checkWmScreenshotBehind(deadline, shoot, clean, viewOf)
+  if (failed !== undefined) return failed
+  // main_widget.window_state: after the Hide of the operator, the tool gives window-hidden, with the next step to ask for a Show.
+  const hide = await mainWindowAction('hide', 'sample', deadline)
+  if (hide?.ok !== true) return `wm screenshot: the action hide of main did not hide sample: ${JSON.stringify(hide)}`
+  const refused = await shoot('sample')
+  const back = await mainWindowAction('show', 'sample', deadline)
+  const again = await waitWindowShown('sample', true, Math.min(deadline, Date.now() + 15_000))
+  note(`wm screenshot hidden: ${JSON.stringify({ error: refused.error, image: refused.image !== undefined, show: back?.ok, shown: again })}`)
+  if (!refused.isError || refused.image !== undefined || refused.error?.code !== 'window-hidden' || !/show the widget/i.test(String(refused.error?.nextStep))) {
+    return `wm screenshot: after the Hide of main, widget_screenshot did not give window-hidden with its next step: ${JSON.stringify(refused.error ?? refused.text)}`
+  }
+  if (back?.ok !== true || again !== true) return `wm screenshot: the action show of main did not show sample again: ${JSON.stringify({ back, again })}`
+  const main = await shoot('main')
+  note(`wm screenshot main: ${JSON.stringify(main.error)}`)
+  if (!main.isError || main.image !== undefined || main.error?.code !== 'unknown-widget') return `wm screenshot: widget_screenshot of main did not give unknown-widget: ${JSON.stringify(main.error ?? main.text)}`
+  return await checkWmScreenshotFresh(deadline, call, shoot)
+    ?? await checkWmScreenshotLarge(deadline, shoot, view.scale)
+    ?? checkWmScreenshotCrash(deadline, shoot)
+}
+
+/**
+ * check_misses_wrong_slug_and_stale_image: an `add` of sample changes its count, and the next image must differ from
+ * the image before it. A second widget, installed from the template with another title, must give its own image: not
+ * the image of sample. The check removes the second widget at its end.
+ */
+async function checkWmScreenshotFresh(deadline, call, shoot) {
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const soon = (ms) => Math.min(deadline, Date.now() + ms)
+  const before = await shoot('sample')
+  if (before.image === undefined) return `wm screenshot: widget_screenshot of sample gave no image before the add: ${JSON.stringify(before.error ?? before.text)}`
+  const old = await decodePng(before.image.data)
+  const added = await tool('widget_call', { slug: 'sample', action: 'add', args: { by: 1 }, requestId: `wm-screenshot-${randomBytes(6).toString('hex')}` })
+  let changed = 0
+  let fresh
+  for (const until = soon(10_000); Date.now() < until && changed === 0; await delay(250)) {
+    const after = await shoot('sample')
+    if (after.image === undefined) continue
+    fresh = await decodePng(after.image.data)
+    changed = fresh.width === old.width && fresh.height === old.height ? pixelDiff(old, fresh) : 1
+  }
+  note(`wm screenshot fresh: ${JSON.stringify({ add: added.body?.rev ?? added.body?.error, changed })}`)
+  if (added.isError) return `wm screenshot: the add of sample failed: ${JSON.stringify(added.body)}`
+  if (changed === 0) return 'wm screenshot: after an add of sample, widget_screenshot gives the same image as before the add: an old image'
+  const slug = 'wm-shot-two'
+  const template = await tool('widget_template', { slug, title: 'Second window' })
+  const dir = join(temp, slug)
+  for (const file of template.body?.files ?? []) {
+    await mkdir(join(dir, file.path, '..'), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  let installed
+  try {
+    installed = await tool('widget_install', { dir })
+    if (installed.isError || installed.body?.application !== 'applied') return `wm screenshot: the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+    let second
+    for (const until = soon(30_000); Date.now() < until; await delay(500)) {
+      second = await shoot(slug)
+      if (second.image !== undefined) break
+    }
+    const sample = await shoot('sample')
+    if (second?.image === undefined || sample.image === undefined) return `wm screenshot: widget_screenshot gave no image of ${slug} or of sample: ${JSON.stringify({ second: second?.error, sample: sample.error })}`
+    const two = await decodePng(second.image.data)
+    const one = await decodePng(sample.image.data)
+    const differ = two.width === one.width && two.height === one.height ? pixelDiff(one, two) : 1
+    const told = JSON.parse(String(second.text ?? 'null'))
+    note(`wm screenshot second: ${JSON.stringify({ slug, width: two.width, height: two.height, differ, told })}`)
+    if (told?.slug !== slug || told.width !== two.width || told.height !== two.height) return `wm screenshot: the text item of ${slug} is ${String(second.text)}`
+    if (differ === 0) return `wm screenshot: widget_screenshot of ${slug} gives the image of sample`
+    return undefined
+  } finally {
+    if (installed !== undefined && !installed.isError) await tool('widget_remove', { slug }).catch(() => undefined)
+  }
+}
+
+/**
+ * screenshot_has_no_size_cap: the window of sample grows to 2400 by 1500 points. The image must have a longest side of
+ * 1600 pixels with the aspect ratio of the page, pixels of more than one color, and a text item that gives the size of
+ * the page in device pixels in `scaledFrom`. Then the window gets its size back.
+ */
+async function checkWmScreenshotLarge(deadline, shoot, scale) {
+  try {
+    const grown = await wmMain(deadline, `
+      const before = window.getBounds()
+      this.__smokeBounds = before
+      window.setBounds({ x: before.x, y: before.y, width: 2400, height: 1500 })
+      await sleep(1000)
+      return { before, after: window.getBounds() }
+    `)
+    const big = await shoot('sample')
+    const image = big.image === undefined ? undefined : await decodePng(big.image.data)
+    const told = JSON.parse(String(big.text ?? 'null'))
+    const page = grown?.after === undefined ? undefined : { width: Math.round(grown.after.width * scale), height: Math.round(grown.after.height * scale) }
+    note(`wm screenshot large: ${JSON.stringify({ grown, error: big.error, width: image?.width, height: image?.height, bytes: big.image?.data?.length, told })}`)
+    if (page === undefined || Math.max(page.width, page.height) <= 1600) return `wm screenshot: the window of sample did not grow past 1600 device pixels: ${JSON.stringify(grown)}`
+    if (image === undefined) return `wm screenshot: the large window gave no image: ${JSON.stringify(big.error ?? big.text)}`
+    const wantHeight = Math.round(page.height * 1600 / page.width)
+    if (image.width !== 1600 || Math.abs(image.height - wantHeight) > 1) return `wm screenshot: the image of a page of ${String(page.width)} by ${String(page.height)} pixels is ${String(image.width)} by ${String(image.height)}, not 1600 by ${String(wantHeight)}`
+    if (oneColor(image)) return 'wm screenshot: the scaled image of sample has pixels of one color'
+    if (told?.width !== image.width || told.height !== image.height || told.scaledFrom?.width !== page.width || told.scaledFrom?.height !== page.height || typeof told.note !== 'string') {
+      return `wm screenshot: the text item of the scaled image does not give its size and scaledFrom: ${String(big.text)}`
+    }
+    return undefined
+  } finally {
+    await wmMain(deadline, 'if (this.__smokeBounds !== undefined) window.setBounds(this.__smokeBounds); delete this.__smokeBounds; await sleep(500); return window.getBounds()').catch(() => undefined)
+  }
+}
+
+/**
+ * reload_capture_says_host_failed: the renderer of the page of sample ends. widget_screenshot gives window-loading with
+ * a next step to call again, not internal-error. After a reload of the page, it gives an image again. This step comes
+ * last, because the page gets a new renderer.
+ */
+async function checkWmScreenshotCrash(deadline, shoot) {
+  const crashed = await wmMain(deadline, 'window.webContents.forcefullyCrashRenderer(); return until(() => window.webContents.isCrashed(), 5000)')
+  const gone = await shoot('sample')
+  const reloaded = await wmMain(deadline, `
+    window.webContents.reload()
+    for (const end = Date.now() + 15000; Date.now() < end; await sleep(100)) if (!window.webContents.isLoading() && !window.webContents.isCrashed()) return true
+    return false
+  `)
+  let back
+  for (const until = Math.min(deadline, Date.now() + 15_000); Date.now() < until; await delay(500)) {
+    back = await shoot('sample')
+    if (!back.isError && back.image !== undefined) break
+  }
+  note(`wm screenshot crash: ${JSON.stringify({ crashed: crashed?.ok, error: gone.error, image: gone.image !== undefined, reloaded, back: back?.error ?? back?.text })}`)
+  if (crashed?.ok !== true) return 'wm screenshot: the renderer of the page of sample did not end'
+  if (!gone.isError || gone.image !== undefined || gone.error?.code !== 'window-loading' || !/again/i.test(String(gone.error?.nextStep))) {
+    return `wm screenshot: with the renderer of the page ended, widget_screenshot did not give window-loading with a next step to call again: ${JSON.stringify(gone.error ?? gone.text)}`
+  }
+  if (reloaded !== true || back?.isError !== false || back.image === undefined) return `wm screenshot: after a reload of the page, widget_screenshot gave no image: ${JSON.stringify({ reloaded, back: back?.error ?? back?.text })}`
   return undefined
+}
+
+/**
+ * window_manager.open, a capture of a window behind other windows: a window of the level screen-saver covers the window
+ * of sample, and widget_screenshot must give the image of the page, the same as with no cover. The note gives the
+ * visibility state of the page under the cover, which tells whether Chromium took the window as covered.
+ */
+async function checkWmScreenshotBehind(deadline, shoot, clean, viewOf) {
+  try {
+    const cover = await wmMain(deadline, `
+      const Window = window.constructor
+      const { x, y, width, height } = window.getBounds()
+      const cover = new Window({ x, y, width, height, frame: false, show: false, focusable: false, skipTaskbar: true, hasShadow: false, backgroundColor: '#ff00ff', webPreferences: { sandbox: true, contextIsolation: true } })
+      this.__smokeCover = cover
+      cover.setAlwaysOnTop(true, 'screen-saver')
+      cover.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true })
+      await cover.loadURL('data:text/html,<body style="margin:0;background:%23ff00ff"></body>')
+      cover.showInactive()
+      await sleep(1500)
+      return { visible: cover.isVisible(), bounds: cover.getBounds(), sample: window.getBounds(), top: window.isAlwaysOnTop() }
+    `)
+    const view = await viewOf()
+    const behind = await shoot('sample')
+    const image = behind.image === undefined ? undefined : await decodePng(behind.image.data)
+    const diff = image !== undefined && image.width === clean.width && image.height === clean.height ? pixelDiff(clean, image) : null
+    note(`wm screenshot behind: ${JSON.stringify({ cover, visibility: view.visibility, error: behind.error, width: image?.width, height: image?.height, diff })}`)
+    if (cover?.visible !== true || JSON.stringify(cover.bounds) !== JSON.stringify(cover.sample)) return `wm screenshot: the cover window does not cover the window of sample: ${JSON.stringify(cover)}`
+    if (diff === null || diff > 0.01) return `wm screenshot: a window behind another window gave no image of its page: ${JSON.stringify({ error: behind.error, diff, visibility: view.visibility })}`
+    return undefined
+  } finally {
+    await wmMain(deadline, 'this.__smokeCover?.destroy(); delete this.__smokeCover; return true').catch(() => undefined)
+  }
 }
 
 /**
