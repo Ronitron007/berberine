@@ -106,14 +106,16 @@ export const WIDGET_BAR_URL = `data:text/html;charset=utf-8,${encodeURIComponent
 
 /**
  * The page of a chip: static markup with no script, as the bar page. The bar preload puts the title and the value in it.
- * The colors are those of the pill.
+ * `enablePreferredSizeMode` reports the intrinsic width of the chip to Electron main (`preferred-size-changed`), and
+ * Electron main sets the window bounds from {@link WIDGET_CHIP_MIN_WIDTH} to {@link WIDGET_CHIP_MAX_WIDTH}. Only a text
+ * wider than {@link WIDGET_CHIP_MAX_WIDTH} cuts with an ellipsis. The colors are those of the pill.
  */
 const CHIP_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
 :root{--pop:rgb(255,255,255);--fg:rgb(15,17,21);--muted:rgb(102,106,114);--line:rgba(0,0,0,.12)}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-[data-bar=chip]{box-sizing:border-box;width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:var(--pop);border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap;overflow:hidden}
+html,body{margin:0;width:max-content;height:${String(WIDGET_CHIP_HEIGHT)}px;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+[data-bar=chip]{box-sizing:border-box;width:max-content;min-width:${String(WIDGET_CHIP_MIN_WIDTH)}px;max-width:${String(WIDGET_CHIP_MAX_WIDTH)}px;height:${String(WIDGET_CHIP_HEIGHT)}px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:var(--pop);border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap;overflow:hidden}
 [data-bar=chip-title],[data-bar=chip-value]{min-width:0;overflow:hidden;text-overflow:ellipsis}
 [data-bar=chip-title]{color:var(--muted)}
 [data-bar=chip-value]{flex:none;max-width:60%;font-weight:600;font-variant-numeric:tabular-nums}
@@ -123,14 +125,13 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 export const WIDGET_CHIP_URL = `data:text/html;charset=utf-8,${encodeURIComponent(CHIP_PAGE)}`
 
 /**
- * The size of a chip for its text: the padding, and about 7 points for each character, from
- * {@link WIDGET_CHIP_MIN_WIDTH} to {@link WIDGET_CHIP_MAX_WIDTH}.
- * @param text - the title and the value of the chip.
+ * Clamp a measured chip width to the allowed range.
+ * @param width - the preferred width that Chromium measured for the chip page, in points.
+ * @returns a whole number of points from {@link WIDGET_CHIP_MIN_WIDTH} to {@link WIDGET_CHIP_MAX_WIDTH}.
  */
-export function chipSize(text: WidgetChipMessage): { readonly width: number; readonly height: number } {
-  const value = text.value === '' ? 0 : 8 + 7.5 * text.value.length
-  const width = Math.round(26 + 7 * text.title.length + value)
-  return { width: Math.min(WIDGET_CHIP_MAX_WIDTH, Math.max(WIDGET_CHIP_MIN_WIDTH, width)), height: WIDGET_CHIP_HEIGHT }
+export function chipWidth(width: number): number {
+  if (!Number.isFinite(width)) return WIDGET_CHIP_MIN_WIDTH
+  return Math.min(WIDGET_CHIP_MAX_WIDTH, Math.max(WIDGET_CHIP_MIN_WIDTH, Math.ceil(width)))
 }
 
 /**
@@ -496,8 +497,6 @@ export class WidgetWindowBars {
     chip.state = next
     if (prev.layer !== next.layer) setChipLayer(chip.window, next.layer)
     if (prev.title === next.title && prev.value === next.value) return
-    const [x = 0, y = 0] = chip.window.getPosition()
-    chip.window.setBounds({ x, y, ...chipSize(next) })
     sendChip(chip)
   }
 
@@ -510,7 +509,8 @@ export class WidgetWindowBars {
     const window = new BrowserWindow({
       x,
       y,
-      ...chipSize(state),
+      width: WIDGET_CHIP_MIN_WIDTH,
+      height: WIDGET_CHIP_HEIGHT,
       frame: false,
       transparent: true,
       hasShadow: false,
@@ -523,7 +523,14 @@ export class WidgetWindowBars {
       alwaysOnTop: state.layer === 'top',
       show: false,
       title: `deepWidgets ${entry.slug} chip`,
-      webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true },
+      webPreferences: {
+        preload: this.preload,
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        enablePreferredSizeMode: true,
+      },
     })
     const chip: ChipEntry = { window, state, press: undefined }
     entry.chip = chip
@@ -537,6 +544,11 @@ export class WidgetWindowBars {
     })
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', (event) => { event.preventDefault() })
+    contents.on('preferred-size-changed', (_event, size) => {
+      if (window.isDestroyed() || entry.chip !== chip) return
+      const [cx = 0, cy = 0] = window.getPosition()
+      window.setBounds({ x: cx, y: cy, width: chipWidth(size.width), height: WIDGET_CHIP_HEIGHT })
+    })
     contents.on('did-finish-load', () => { sendChip(chip) })
     void contents.loadURL(WIDGET_CHIP_URL).then(() => {
       if (!window.isDestroyed() && entry.chip === chip) window.showInactive()

@@ -88,7 +88,7 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, barBounds, chipSize, menuFits, WIDGET_BAR_HEIGHT, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH,
+  WidgetWindowBars, barBounds, chipWidth, menuFits, WIDGET_BAR_HEIGHT, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH,
   WIDGET_CHIP_URL, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET, WIDGET_PILL_WIDTH,
   HOVER_POLL_MS, DRAG_POLL_MS,
 } = await import('../src/deepwidgets-window-bar.ts')
@@ -339,7 +339,7 @@ type ChipWindow = {
     mainFrame: unknown
     loadURL: ReturnType<typeof vi.fn>
     send: ReturnType<typeof vi.fn>
-    emit(name: string): boolean
+    emit(name: string, ...args: unknown[]): boolean
   }
 }
 
@@ -357,25 +357,30 @@ describe('the chip', () => {
     return { chip, send }
   }
 
-  it('opens as a separate window at the place of the window, with the bar preload, the text, and the layer', async () => {
+  it('opens as a separate window at the place of the window, with the bar preload, preferred size mode, the text, and the layer', async () => {
     const f = make()
     const { chip } = await open(f)
-    expect(chip.options)
-      .toMatchObject({ x: 100, y: 100, ...chipSize(text), transparent: true, frame: false, acceptFirstMouse: true, show: false })
-    expect(chip.options.webPreferences).toMatchObject({ preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false })
+    expect(chip.options).toMatchObject({
+      x: 100, y: 100, width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT,
+      transparent: true, frame: false, acceptFirstMouse: true, show: false,
+    })
+    expect(chip.options.webPreferences).toMatchObject({
+      preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false, enablePreferredSizeMode: true,
+    })
     expect(chip.webContents.loadURL).toHaveBeenCalledWith(WIDGET_CHIP_URL)
     expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '7' })
     expect([chip.top, chip.allSpaces]).toEqual([true, true])
   })
 
-  it('takes a new text and layer, keeps its place, and closes with undefined', async () => {
+  it('takes a new text and layer, resizes from preferred-size-changed while keeping its place, and closes with undefined', async () => {
     const f = make()
     const { chip } = await open(f)
     chip.position = [400, 300]
     f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal' })
+    chip.webContents.emit('preferred-size-changed', {}, { width: 142.2, height: WIDGET_CHIP_HEIGHT })
     expect(fake.chips.at(-1)).toBe(chip)
     expect(chip.position).toEqual([400, 300])
-    expect(chip.size).toEqual([chipSize({ title: 'Sample', value: '12345' }).width, WIDGET_CHIP_HEIGHT])
+    expect(chip.size).toEqual([143, WIDGET_CHIP_HEIGHT])
     expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '12345' })
     expect([chip.top, chip.allSpaces]).toEqual([false, false])
     f.bar.setChip(undefined)
@@ -435,10 +440,11 @@ describe('the chip', () => {
     expect(chip.destroyed).toBe(true)
   })
 
-  it('has a width for its text, from the smallest to the largest width', () => {
-    expect(chipSize({ title: 'S', value: '' })).toEqual({ width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT })
-    expect(chipSize({ title: 'Sample', value: '7' }).width).toBeGreaterThan(chipSize({ title: 'Sample', value: '' }).width)
-    expect(chipSize({ title: 'x'.repeat(64), value: 'y'.repeat(64) }).width).toBe(WIDGET_CHIP_MAX_WIDTH)
+  it('clamps a measured chip width from the smallest to the largest width', () => {
+    expect(chipWidth(24)).toBe(WIDGET_CHIP_MIN_WIDTH)
+    expect(chipWidth(Number.NaN)).toBe(WIDGET_CHIP_MIN_WIDTH)
+    expect(chipWidth(182.1)).toBe(183)
+    expect(chipWidth(420)).toBe(WIDGET_CHIP_MAX_WIDTH)
   })
 })
 

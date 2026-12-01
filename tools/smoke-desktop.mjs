@@ -1996,7 +1996,69 @@ async function checkWmChip(deadline) {
     hover({ x: -100000, y: -100000 })
     return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
   if (restored?.failed !== undefined || restored?.ok !== true) problems.push(`a click on the chip after Turn on did not show the window: ${JSON.stringify(restored)}`)
-  return problems.length === 0 ? undefined : `wm chip: ${problems.join('; ')}`
+  if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
+  return checkWmChipLongTitle(deadline)
+}
+
+/**
+ * chip_width_cuts_title: a chip of a widget with a wide capital title shows the full title without an ellipsis cut, and
+ * its window bounds hold the measured width of the chip.
+ */
+async function checkWmChipLongTitle(deadline) {
+  const slug = 'wm-chip-long'
+  const title = 'MMMMWWWWMMMMWWWW'
+  const call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const template = await tool('widget_template', { slug, title })
+  const dir = join(temp, slug)
+  for (const file of template.body?.files ?? []) {
+    await mkdir(join(dir, file.path, '..'), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  let installed
+  try {
+    installed = await tool('widget_install', { dir })
+    if (installed.isError || installed.body?.application !== 'applied') return `wm chip long title: the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+    const measured = await withWidgetWindows(deadline, `async function () {
+      const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+      let entry
+      for (const end = Date.now() + 20000; Date.now() < end; await sleep(100)) {
+        entry = this.windows.get(${JSON.stringify(slug)})
+        if (entry !== undefined && !entry.window.isDestroyed() && entry.window.isVisible() && entry.loaded === true) break
+      }
+      if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return { failed: 'the window of ' + ${JSON.stringify(slug)} + ' did not show' }
+      this.minimiseChosen(${JSON.stringify(slug)}, true)
+      const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === entry.bar.view)
+      let latest = null
+      for (const end = Date.now() + 10000; Date.now() < end; await sleep(100)) {
+        const chip = barEntry()?.chip
+        if (chip === undefined || chip.window.isDestroyed() || !chip.window.isVisible() || chip.window.webContents.isLoading()) continue
+        const bounds = chip.window.getBounds()
+        const dom = JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify((() => { const chipEl = document.querySelector("[data-bar=chip]"); const titleEl = document.querySelector("[data-bar=chip-title]"); const chipRect = chipEl?.getBoundingClientRect() ?? null; const titleRect = titleEl?.getBoundingClientRect() ?? null; return { title: titleEl?.textContent ?? null, chipRect, titleRect, titleClientWidth: titleEl?.clientWidth ?? 0, titleScrollWidth: titleEl?.scrollWidth ?? 0 } })())'))
+        latest = { bounds, dom }
+        if (dom.title === ${JSON.stringify(title)} && bounds.width > 150 && dom.titleScrollWidth <= dom.titleClientWidth && dom.chipRect !== null && dom.chipRect.x + dom.chipRect.width <= bounds.width + 0.5) {
+          return { ok: true, ...latest }
+        }
+      }
+      return { ok: false, ...(latest ?? { bounds: null, dom: null }) }
+    }`)
+    note(`wm chip long title: ${JSON.stringify(measured)}`)
+    if (measured?.failed !== undefined) return `wm chip long title: ${String(measured.failed)}`
+    const { bounds, dom } = measured ?? {}
+    if (dom?.title !== title) return `wm chip long title: the chip did not show ${title}: ${JSON.stringify(measured)}`
+    if (bounds?.height !== 28 || bounds.width <= 150 || bounds.width > 240) {
+      return `wm chip long title: the chip bounds ${JSON.stringify(bounds)} do not match the measured width of ${title} (old guessed width was 138)`
+    }
+    if (dom.titleClientWidth <= 0 || dom.titleScrollWidth > dom.titleClientWidth || dom.chipRect === null || dom.chipRect.x < 0 || dom.chipRect.x + dom.chipRect.width > bounds.width + 0.5) {
+      return `wm chip long title: the chip cut or clipped ${title}: ${JSON.stringify(measured)}`
+    }
+    return undefined
+  } finally {
+    if (installed !== undefined && !installed.isError) await tool('widget_remove', { slug }).catch(() => undefined)
+  }
 }
 
 /**
