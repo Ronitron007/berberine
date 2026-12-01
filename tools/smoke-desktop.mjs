@@ -160,6 +160,8 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux.mjs'
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
+// Spike `ui_sdk_spike.openui`, on the spike branch only.
+import { checkUiSdk } from './spike/ui-sdk-select.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -585,6 +587,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'mcp-port') failed = await checkMcpPortOwner(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
+        if (failed === undefined && (process.env.DSH_SMOKE_UISDK ?? '') !== '') failed = await checkUiSdk({ deadline, out: process.env.DSH_SMOKE_UISDK, mcpClient, widgetUrl, rendererPort, cdpSession, note, withWidgetWindows })
       }
     }
   }

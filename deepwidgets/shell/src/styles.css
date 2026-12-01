@@ -1,7 +1,8 @@
 /* Widget shell stylesheet (ported from the overnight shell spike). Tailwind v4 compiles the classes that the shadcn components use.
    Theming option `theme.tailwind_map` (recommended): DSH owns the values (--dsw-*),
    the shell maps shadcn's variable names onto --dsw-alias-* once, here. */
-@layer theme, base, components, utilities;
+/* Spike `ui_sdk_spike.openui`: the layer `ui-sdk` of the run-time CSS of UI SDK comes first, so the shell styles win. */
+@layer ui-sdk, theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);

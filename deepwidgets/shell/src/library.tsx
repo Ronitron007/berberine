@@ -1,11 +1,12 @@
 /**
  * The component set `shadcn-widgets@1`: the widget-sized subset of the OpenUI shadcn example
  * (thesysdev/openui examples/design-systems/shadcn @ 9bc3192), plus the widget-only parts
- * Stat, Row, List, Empty, a reactive Input, a Checkbox with an action, and a Button with action().
+ * Stat, Row, List, Empty, a reactive Input, a Checkbox with an action, a Button with action(), and (spike
+ * `ui_sdk_spike.openui`) a Select on UI SDK.
  * The charts render from a lazy chunk. Ported from the overnight shell spike.
  * @module @deepwidgets/shell/library
  */
-import { Suspense, lazy, useId } from 'react'
+import { Suspense, lazy, useId, useState } from 'react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, reactive, useStateField, useTriggerAction } from '@openuidev/react-lang'
 import type { ChartProps } from './charts-impl.tsx'
@@ -19,6 +20,7 @@ import { TextContent } from './components/text-content.tsx'
 import { Button as UiButton } from './ui/button.tsx'
 import { Checkbox as UiCheckbox } from './ui/checkbox.tsx'
 import { Input as UiInput } from './ui/input.tsx'
+import { Select as UiSelect } from './ui/ui-sdk-select.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -88,6 +90,44 @@ const Checkbox = defineComponent({
   },
 })
 
+// Spike `ui_sdk_spike.openui`: the UI SDK Select of `ui/ui-sdk-select.tsx` in the catalog.
+// `value` is what the Select shows: a $variable, or a value from a Query. A $variable takes the new value at once.
+// A value from a Query changes only when the host answers, so the page shows the choice until then. `choice` is a
+// $variable that gets the new value before `action` runs, so a Mutation can read it.
+const SelectOptionSchema = z.union([z.string(), z.object({ value: z.string(), label: z.string(), disabled: z.boolean().optional() })])
+/** How long a choice shows after its action ends while the host value stays the same, in ms. */
+const PENDING_MS = 1500
+const Select = defineComponent({
+  name: 'Select',
+  description: 'Dropdown with a label. options: strings, or {value, label} objects. value: the shown value, a $variable or a Query field. action runs after a change. choice: a $variable that gets the new value before action runs; a Mutation reads it.',
+  props: z.object({
+    label: z.string(),
+    options: z.array(SelectOptionSchema),
+    value: reactive(z.string().nullable().optional()),
+    action: action().optional(),
+    choice: reactive(z.string().nullable().optional()),
+  }),
+  component: ({ props }) => {
+    const trigger = useTriggerAction()
+    const shown = useStateField(`select:${props.label}`, props.value)
+    const choice = useStateField(`select:${props.label}:choice`, props.choice)
+    const [pending, setPending] = useState<{ value: string, base: unknown } | null>(null)
+    const options = props.options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))
+    const value = pending !== null && pending.base === shown.value ? pending.value : (shown.value ?? null)
+    return (
+      <UiSelect label={props.label} options={options} value={value} onValueChange={(next) => {
+        if (shown.isReactive) shown.setValue(next)
+        else setPending({ value: next, base: shown.value })
+        if (choice.isReactive) choice.setValue(next)
+        if (props.action === undefined) return
+        void Promise.resolve(trigger(props.label, undefined, props.action as TriggerPlan)).finally(() => {
+          setTimeout(() => { setPending((current) => (current?.value === next ? null : current)) }, PENDING_MS)
+        })
+      }} />
+    )
+  },
+})
+
 const Empty = defineComponent({
   name: 'Empty',
   description: 'Empty state: title and optional hint. Use when a list has no rows.',
@@ -117,7 +157,7 @@ const LineChart = defineComponent({
   component: ({ props }) => <Suspense fallback={chartFallback}><LazyLine props={props satisfies ChartProps} /></Suspense>,
 })
 
-const leafRefs = [CardHeader, TextContent, Stat, Button, Input, Checkbox, Badge, Progress, Alert, Separator, Table, Empty, BarChart, LineChart]
+const leafRefs = [CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Badge, Progress, Alert, Separator, Table, Empty, BarChart, LineChart]
   .map((component) => component.ref)
 
 const Row = defineComponent({
@@ -144,5 +184,5 @@ const Card = defineComponent({
 /** The library of `shadcn-widgets@1`. The root is `Card`. */
 export const widgetLibrary = createLibrary({
   root: 'Card',
-  components: [Card, Row, List, CardHeader, TextContent, Stat, Button, Input, Checkbox, Badge, Progress, Alert, Separator, Table, Col, Empty, BarChart, LineChart, Series],
+  components: [Card, Row, List, CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Badge, Progress, Alert, Separator, Table, Col, Empty, BarChart, LineChart, Series],
 })
