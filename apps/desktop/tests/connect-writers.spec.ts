@@ -248,6 +248,34 @@ describe('connect.writers: review cases', () => {
     expect(await connectWriters(env).codex.remove()).toEqual({ ok: true })
   })
 
+  it('keeps the CLI refusal of a removal when ~/.claude.json can not be read', async () => {
+    const { env, home, bin, log } = await setup()
+    await stub(bin, 'claude', log, 1)
+    await writeFile(join(home, '.claude.json'), '{ "mcpServers": { "deepwi')
+    expect(await connectWriters(env)['claude-code'].remove()).toMatchObject({ ok: false, code: 'cli-failed' })
+  })
+
+  it('answers cli-not-found for a removal with no CLI when the config can not be read', async () => {
+    const { env, home } = await setup()
+    await mkdir(join(home, '.codex'))
+    await writeFile(join(home, '.codex', 'config.toml'), '[mcp_servers.deepwidgets\n')
+    expect(await connectWriters({ ...env, path: '/nonexistent-folder' }).codex.remove()).toMatchObject({ ok: false, code: 'cli-not-found' })
+  })
+
+  it('answers ok for a removal with no CLI when the config has no entry', async () => {
+    const { env } = await setup()
+    expect(await connectWriters({ ...env, path: '/nonexistent-folder' }).codex.remove()).toEqual({ ok: true })
+  })
+
+  it('removes and adds again a Codex entry that starts this adapter but is off', async () => {
+    const { env, home, bin, log } = await setup()
+    await stub(bin, 'codex', log)
+    await mkdir(join(home, '.codex'))
+    await writeFile(join(home, '.codex', 'config.toml'), `[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\nenabled = false\n`)
+    expect(await connectWriters(env).codex.add(ADAPTER)).toEqual({ ok: true })
+    expect((await calls(log)).map(call => call.slice(0, 2).join(' '))).toEqual(['mcp remove', 'mcp add'])
+  })
+
   it('skips a PATH folder that is not absolute', async () => {
     const { env, bin, log } = await setup()
     await stub(bin, 'claude', log)

@@ -5,7 +5,29 @@
  */
 import { commandText, findOnPath, runCli } from './cli.ts'
 import { adapterArgs, found } from './common.ts'
-import type { ChatAppId, ChatAppWriter, ConnectEnv, ConnectOutcome } from './model.ts'
+import { ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectOutcome } from './model.ts'
+
+/**
+ * The entry `deepwidgets` in a config now. `unreadable` is a config that exists but can not be read or parsed, such
+ * as a file that the chat app writes at this moment: it is never taken as a config with no entry.
+ */
+export type EntryRead =
+  | { kind: 'absent' }
+  | { kind: 'present', entry: Record<string, unknown> }
+  | { kind: 'unreadable' }
+
+const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/** The entry `deepwidgets` under the table `servers` of a parsed config. A shape that is not a table is unreadable. */
+export function entryOf(config: unknown, servers: string): EntryRead {
+  if (!isObject(config)) return { kind: 'unreadable' }
+  const table = config[servers]
+  if (table === undefined) return { kind: 'absent' }
+  if (!isObject(table)) return { kind: 'unreadable' }
+  const entry = table[ENTRY_NAME]
+  if (entry === undefined) return { kind: 'absent' }
+  return isObject(entry) ? { kind: 'present', entry } : { kind: 'unreadable' }
+}
 
 /** What one CLI writer needs. */
 export interface CliWriterSpec {
@@ -17,24 +39,26 @@ export interface CliWriterSpec {
   cli: string
   addArgs: (adapterPath: string) => string[]
   removeArgs: readonly string[]
-  /** The entry `deepwidgets` in the config now, or undefined when there is none or the config can not be read. */
-  entry: () => Promise<Record<string, unknown> | undefined>
+  /** The entry `deepwidgets` in the config now. */
+  entry: () => Promise<EntryRead>
 }
 
 export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
   const removeText = commandText(spec.cli, spec.removeArgs)
-  /** True when the entry already starts this adapter for this chat app: an add then changes nothing. */
+  /** True when the entry already starts this adapter for this chat app and is on: an add then changes nothing. */
   const matches = (entry: Record<string, unknown>, adapterPath: string): boolean =>
     entry.command === adapterPath && JSON.stringify(entry.args) === JSON.stringify(adapterArgs(spec.id))
+      && entry.enabled !== false && entry.disabled !== true
   return {
     id: spec.id,
     name: spec.name,
     afterAdd: spec.afterAdd,
     detect: () => Promise.resolve(found(env, spec.bundles, [spec.cli])),
-    state: async () => (await spec.entry()) !== undefined,
+    state: async () => (await spec.entry()).kind === 'present',
     preview: (adapterPath) => commandText(spec.cli, spec.addArgs(adapterPath)),
     add: async (adapterPath): Promise<ConnectOutcome> => {
-      const current = await spec.entry()
+      const read = await spec.entry()
+      const current = read.kind === 'present' ? read.entry : undefined
       if (current !== undefined && matches(current, adapterPath)) return { ok: true }
       const addText = commandText(spec.cli, spec.addArgs(adapterPath))
       if (findOnPath(spec.cli, env.path) === undefined) {
@@ -51,12 +75,13 @@ export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
       return added
     },
     remove: async (): Promise<ConnectOutcome> => {
-      // The CLI is the authority: a config that can not be read now does not skip the removal.
-      if (findOnPath(spec.cli, env.path) === undefined && (await spec.entry()) === undefined) return { ok: true }
+      // The CLI is the authority: only a config that is read and has no entry skips a CLI that is missing.
+      if (findOnPath(spec.cli, env.path) === undefined && (await spec.entry()).kind === 'absent') return { ok: true }
       const removed = await runCli(spec.cli, spec.removeArgs, env.path, env.run)
       if (removed.ok) return removed
-      // A CLI that refuses because the entry is not there: the result is what Disconnect asks for.
-      if (removed.code === 'cli-failed' && (await spec.entry()) === undefined) return { ok: true }
+      // A CLI that refuses because the entry is not there: the result is what Disconnect asks for. A config that can
+      // not be read gives no such proof, so the refusal stays.
+      if (removed.code === 'cli-failed' && (await spec.entry()).kind === 'absent') return { ok: true }
       return removed
     },
   }

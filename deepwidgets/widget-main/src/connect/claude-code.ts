@@ -4,7 +4,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { cliWriter } from './cli-writer.ts'
+import { cliWriter, entryOf, type EntryRead } from './cli-writer.ts'
 import { adapterArgs } from './common.ts'
 import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
@@ -17,15 +17,21 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
     cli: 'claude',
     addArgs: (adapterPath) => ['mcp', 'add', '--scope', 'user', ENTRY_NAME, '--', adapterPath, ...adapterArgs('claude-code')],
     removeArgs: ['mcp', 'remove', '--scope', 'user', ENTRY_NAME],
-    entry: async () => {
+    entry: async (): Promise<EntryRead> => {
+      let text: string
       try {
-        // The file is plain JSON, and it can be large: JSON.parse is several times faster than a parser with comments.
-        const config = JSON.parse(await readFile(join(env.home, '.claude.json'), 'utf8')) as { mcpServers?: Record<string, unknown> }
-        const entry = config.mcpServers?.[ENTRY_NAME]
-        return entry !== null && typeof entry === 'object' ? entry as Record<string, unknown> : undefined
-      } catch {
-        return undefined
+        text = await readFile(join(env.home, '.claude.json'), 'utf8')
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' }
       }
+      // The file is plain JSON, and it can be large: JSON.parse is several times faster than a parser with comments.
+      let config: unknown
+      try {
+        config = JSON.parse(text)
+      } catch {
+        return { kind: 'unreadable' }
+      }
+      return entryOf(config, 'mcpServers')
     },
   }, env)
 }

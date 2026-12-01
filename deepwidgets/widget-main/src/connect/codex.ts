@@ -5,7 +5,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
-import { cliWriter } from './cli-writer.ts'
+import { cliWriter, entryOf, type EntryRead } from './cli-writer.ts'
 import { adapterArgs } from './common.ts'
 import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
@@ -18,14 +18,20 @@ export function codexWriter(env: ConnectEnv): ChatAppWriter {
     cli: 'codex',
     addArgs: (adapterPath) => ['mcp', 'add', ENTRY_NAME, '--', adapterPath, ...adapterArgs('codex')],
     removeArgs: ['mcp', 'remove', ENTRY_NAME],
-    entry: async () => {
+    entry: async (): Promise<EntryRead> => {
+      let text: string
       try {
-        const servers = parse(await readFile(join(env.home, '.codex', 'config.toml'), 'utf8')).mcp_servers
-        const entry = typeof servers === 'object' && !Array.isArray(servers) ? (servers as Record<string, unknown>)[ENTRY_NAME] : undefined
-        return entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : undefined
-      } catch {
-        return undefined
+        text = await readFile(join(env.home, '.codex', 'config.toml'), 'utf8')
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' }
       }
+      let config: unknown
+      try {
+        config = parse(text)
+      } catch {
+        return { kind: 'unreadable' }
+      }
+      return entryOf(config, 'mcp_servers')
     },
   }, env)
 }
