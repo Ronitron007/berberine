@@ -532,8 +532,8 @@ const appEnv = {
   DEEPWIDGETS_MCP_PORT: process.env.DEEPWIDGETS_MCP_PORT ?? '0',
   // Crash reports and crash dumps of the app go into the temp folder, not ~/Library/Logs.
   DEEPWIDGETS_LOGS_DIR: appLogs,
-  // The trace window opens only in debug mode, and the trace test reads its page.
-  ...(process.env.DSH_SMOKE_TRACE === '1' ? { DEEPWIDGETS_DEBUG: '1' } : {}),
+  // The trace window opens only in debug mode, and the trace test reads its page. Other runs never get it.
+  DEEPWIDGETS_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
 }
 const child = spawn('corepack', ['pnpm', 'run', 'start:desktop'], {
   cwd: root,

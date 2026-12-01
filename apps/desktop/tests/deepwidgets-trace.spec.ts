@@ -46,6 +46,17 @@ describe('the trace window (floating_widget.window)', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('reads DEEPWIDGETS_DEBUG once, when Electron main loads the module', async () => {
+    const off = await load(undefined)
+    vi.stubEnv('DEEPWIDGETS_DEBUG', '1')
+    off.openTraceWindow(vi.fn())
+    expect(windows).toHaveLength(0)
+    const on = await load('1')
+    vi.stubEnv('DEEPWIDGETS_DEBUG', '0')
+    on.openTraceWindow(vi.fn())
+    expect(windows).toHaveLength(1)
+  })
+
   it('opens once with DEEPWIDGETS_DEBUG=1', async () => {
     const { openTraceWindow } = await load('1')
     const onOpen = vi.fn()
