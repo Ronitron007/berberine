@@ -189,7 +189,7 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 - The operator paused the tool `widget_screenshot` on 2026-11-29, and started it again on the same day.
 
-- On 2026-12-01 the operator kept `widget_screenshot` in the mode `interact` for now. This goes against the rule "Keep capabilities explicit and separable" of `docs/specs/product-direction.md` (revision `f1d069f850`), which names screenshots as a capability of their own. A later decision can move the tool to a gated mode.
+- On 2026-12-01 the operator kept `widget_screenshot` in the mode `interact`. The operator counts a screenshot of a widget page as live observation, which `interact` allows. Thus it does not conflict with the rule "Keep capabilities explicit and separable" of `docs/specs/product-direction.md` (revision `f1d069f850`).
 
 - The tool `widget_screenshot` belongs to the mode `interact`. It gives a PNG of the page of one widget window, as an MCP image.
 
