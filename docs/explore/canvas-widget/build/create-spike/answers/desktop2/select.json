@@ -1,0 +1,22 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "select",
+    "args": {
+      "ids": [
+        "top"
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "selected": [
+        "top"
+      ]
+    },
+    "rev": 45
+  }
+}

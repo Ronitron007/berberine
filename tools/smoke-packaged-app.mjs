@@ -554,6 +554,10 @@ try {
   mkdirSync(home, { recursive: true })
   mkdirSync(userData, { recursive: true })
   mkdirSync(logsDir, { recursive: true })
+  // connect.wizard.first_start: with no marker, the panel opens by itself on the Connect tab. These checks expect the
+  // Widgets tab.
+  mkdirSync(join(home, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(home, 'deepwidgets', 'connect-seen'), '')
 
   activeApp = await launchPackagedApp(APP_PATH, { home, userData, logsDir, logPath })
   const portFile = join(home, 'deepwidgets', 'mcp.json')

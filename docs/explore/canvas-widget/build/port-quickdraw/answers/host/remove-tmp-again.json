@@ -1,0 +1,25 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "remove",
+    "args": {
+      "ids": [
+        "tmp"
+      ]
+    }
+  },
+  "ms": 35,
+  "isError": false,
+  "body": {
+    "result": {
+      "removed": [
+        "tmp"
+      ],
+      "unknown": [],
+      "unbound": [],
+      "rev": 7
+    },
+    "rev": 7
+  }
+}

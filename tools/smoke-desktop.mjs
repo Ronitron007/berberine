@@ -69,6 +69,16 @@
  * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
  * tab.
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
+ * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
+ * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
+ * stub claude sleeps 10 s. The run has no marker file $DSH_HOME/deepwidgets/connect-seen, so the panel must open by
+ * itself on the Connect tab, and Electron main must then write the marker (connect.wizard.first_start). Each other run
+ * writes the marker before the app starts, so its panel stays closed. The Cursor row shows Not connected. Connect
+ * writes the entry to ~/.cursor/mcp.json, and the row shows Waiting for the first call. The check runs the fixed path
+ * with --app cursor and sends tools/list, and the row shows Connected. Disconnect removes the entry, and the row shows
+ * Not connected. A second round in the same host run must show Waiting for the first call again after Connect, before
+ * the next tools/list (stale_request_shows_connected). Then Connect on the Claude Code row starts a change of the stub: while it runs, the button is off, and
+ * the query widgets of main answers in at most 2 s. The check saves $TMPDIR/deepwidgets-connect-tab/connect.png.
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @deepwidgets/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
@@ -156,7 +166,7 @@ import { request as httpRequest } from 'node:http'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { crc32, deflateSync } from 'node:zlib'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux.mjs'
@@ -284,6 +294,14 @@ const SETTINGS_SHOTS = join(tmpdir(), 'deepwidgets-main-settings')
 const WM_PANEL_SHOTS = join(tmpdir(), 'deepwidgets-wm-panel')
 /** The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, and with the menu (window_manager.pill). */
 const WM_PILL_SHOTS = join(tmpdir(), 'deepwidgets-wm-pill')
+/** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
+const CONNECT_SHOTS = join(tmpdir(), 'deepwidgets-connect-tab')
+/** The marker of the first start (connect.wizard.first_start). */
+const connectSeen = join(home, 'deepwidgets', 'connect-seen')
+/** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
+const connectHome = join(temp, 'os-home')
+const connectBin = join(temp, 'connect-bin')
+const connectCliLog = join(temp, 'connect-cli.log')
 await mkdir(home)
 await mkdir(userData)
 openSync(logPath, 'a')
@@ -303,6 +321,19 @@ if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
  * start of the host waits for it, so the panel page opens while the kit status is starting. checkMainKit ends the
  * holder, and the page must then read the end of the start by itself.
  */
+if (process.env.DSH_SMOKE_CONNECT === '1') {
+  await mkdir(join(connectHome, '.cursor'), { recursive: true })
+  await mkdir(join(connectHome, 'Applications', 'Cursor.app'), { recursive: true })
+  // With no startup file in HOME, an interactive zsh runs zsh-newuser-install in the login-shell read of Electron main.
+  writeFileSync(join(connectHome, '.zshrc'), '')
+  await mkdir(connectBin)
+  writeFileSync(join(connectBin, 'claude'), `#!/bin/sh\nprintf 'claude %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\nsleep 10\n`, { mode: 0o755 })
+  writeFileSync(join(connectBin, 'codex'), `#!/bin/sh\nprintf 'codex %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\n`, { mode: 0o755 })
+} else {
+  await mkdir(join(home, 'deepwidgets'), { recursive: true })
+  writeFileSync(connectSeen, '')
+}
+
 let kitLockHolder
 if (process.env.DSH_SMOKE_MAIN === '1') {
   const kitDir = join(home, 'deepwidgets', 'kit')
@@ -534,6 +565,17 @@ const appEnv = {
   DEEPWIDGETS_LOGS_DIR: appLogs,
   // The trace window opens only in debug mode, and the trace test reads its page. Other runs never get it.
   DEEPWIDGETS_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
+  ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
+    HOME: connectHome,
+    // corepack keeps pnpm under the home folder: the run keeps the cache of this Mac, so it downloads nothing.
+    COREPACK_HOME: process.env.COREPACK_HOME ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node', 'corepack'),
+    PATH: `${connectBin}:${process.env.PATH ?? ''}`,
+  } : {}),
+}
+if (process.env.DSH_SMOKE_CONNECT === '1') {
+  // The writers read these folders in place of the HOME of the run.
+  delete appEnv.CLAUDE_CONFIG_DIR
+  delete appEnv.CODEX_HOME
 }
 const child = spawn('corepack', ['pnpm', 'run', 'start:desktop'], {
   cwd: root,
@@ -550,6 +592,13 @@ if (groupWatcher !== undefined) groupWatcher.stdin.write(`${String(groupId)}\n`)
 child.once('error', (error) => { note(`spawn error=${error.message}`) })
 note(`group=${String(groupId)} renderer=${String(rendererPort)} hostInspect=${String(hostInspectPort)} mainInspect=${String(mainInspectPort)}`)
 child.unref()
+/**
+ * smoke_main_needs_focus: in DSH_SMOKE_CONNECT, the first start opens the panel before the host is ready, and another
+ * app on this shared Mac can take the focus in that time. The run holds the panel open from its start, and gives the
+ * option of the app, so checkConnect can set it back.
+ */
+const connectHold = process.env.DSH_SMOKE_CONNECT === '1' ? holdPanelOpen(Date.now() + timeoutMs) : undefined
+connectHold?.catch(() => undefined)
 
 let hostPid
 /** The port of the host web server, as waitForHost found it. */
@@ -580,6 +629,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_WM === '1') failed = await checkWm(deadline)
         // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_WINDOWS === '1') failed = await checkWindows(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === '1') failed = await checkHostRestart(page, deadline)
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'give-up') failed = await checkHostGiveUp(deadline)
@@ -3699,6 +3749,194 @@ async function checkMain(deadline) {
   return undefined
 }
 
+/** Read the Connect tab of the page of main (connect.wizard): the active tab, and each row with its state and button. */
+function connectReadExpression() {
+  return `JSON.stringify({
+  active: document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null,
+  rows: [...document.querySelectorAll('[data-dw=connect-app]')].map((row) => {
+    const button = row.querySelector('[data-dw=connect], [data-dw=disconnect]')
+    return {
+      app: row.dataset.app, state: row.dataset.state, busy: row.dataset.busy, text: row.querySelector('[data-dw=connect-state]')?.textContent ?? null,
+      button: button?.dataset.dw ?? null, disabled: button?.disabled ?? null,
+      preview: row.querySelector('[data-dw=connect-preview]')?.textContent ?? null,
+      afterAdd: row.querySelector('[data-dw=connect-after-add]')?.textContent ?? null,
+      error: row.querySelector('[data-dw=connect-error]')?.textContent ?? null,
+    }
+  }),
+  problems: [...document.querySelectorAll('[data-dw=main-problem], [data-dw=control-error], [data-dw=query-error], [data-dw=state-error]')].map((node) => node.textContent),
+})`
+}
+
+/** Poll the Connect tab until `accept` takes the read value. */
+async function pollConnect(target, until, accept) {
+  let last
+  while (Date.now() < until) {
+    try {
+      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, connectReadExpression(), until)))
+      if (accept(last)) return { value: last, ok: true }
+    } catch (error) {
+      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
+    }
+    await delay(200)
+  }
+  return { value: last, ok: false }
+}
+
+/** The row of `app` in a read of the Connect tab. */
+function connectRow(value, app) {
+  return value?.rows?.find((row) => row.app === app)
+}
+
+/** The entry deepwidgets of ~/.cursor/mcp.json in the HOME of the run, or the reason that it could not be read. */
+function cursorEntry() {
+  try {
+    return JSON.parse(readFileSync(join(connectHome, '.cursor', 'mcp.json'), 'utf8')).mcpServers?.deepwidgets ?? null
+  } catch (error) {
+    return { unreadable: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/**
+ * Run the fixed path with `--app <app>`, as a chat app that the Finder starts, and send tools/list. Gives the names of
+ * the tools in the answer, the output, and the exit code.
+ */
+async function adapterToolsList(app, until) {
+  const script = join(home, 'bin', 'deepwidgets-mcp')
+  const adapter = spawn(script, ['--app', app], { stdio: ['pipe', 'pipe', 'pipe'], env: { HOME: connectHome, PATH: '/usr/bin:/bin' } })
+  let out = ''
+  let err = ''
+  adapter.stdout.on('data', (chunk) => { out += chunk.toString() })
+  adapter.stderr.on('data', (chunk) => { err += chunk.toString() })
+  const exited = new Promise((done) => { adapter.once('exit', (code) => { done(code) }); adapter.once('error', (error) => { done(`spawn error: ${error.message}`) }) })
+  adapter.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`)
+  while (Date.now() < until && !out.includes('\n')) await delay(100)
+  adapter.stdin.end()
+  const code = await Promise.race([exited, delay(10_000).then(() => 'timeout')])
+  if (code === 'timeout') adapter.kill('SIGKILL')
+  let answer
+  try { answer = JSON.parse(out.split('\n')[0] ?? '') } catch { answer = undefined }
+  return { names: (answer?.result?.tools ?? []).map((tool) => tool.name), out: out.slice(0, 300), err: err.slice(-300), code }
+}
+
+/**
+ * One round of Cursor in the Connect tab: Connect writes the entry, and the row shows Waiting for the first call. After
+ * tools/list through the fixed path, the row shows Connected. Disconnect removes the entry, and the row shows Not
+ * connected. Gives the failure text, or undefined.
+ */
+async function cursorRound(target, round, fixedPath, deadline, soon) {
+  if (!await clickMain(target, '[data-dw=connect][data-app=cursor]', deadline)) return `connect (${round} round): no Connect button on the Cursor row`
+  const waiting = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'waiting' && connectRow(value, 'cursor').busy === 'false')
+  const written = cursorEntry()
+  note(`connect ${round} round after Connect=${JSON.stringify({ row: connectRow(waiting.value, 'cursor'), written })}`)
+  if (!waiting.ok) return `connect (${round} round): after Connect, the Cursor row did not show Waiting for the first call: ${JSON.stringify(connectRow(waiting.value, 'cursor') ?? waiting.value)}`
+  const row = connectRow(waiting.value, 'cursor')
+  if (row.text !== 'Waiting for the first call' || row.button !== 'disconnect' || typeof row.afterAdd !== 'string' || row.afterAdd === '') return `connect (${round} round): the waiting Cursor row has no Disconnect or no step after the add: ${JSON.stringify(row)}`
+  if (written?.command !== fixedPath || JSON.stringify(written.args) !== '["--app","cursor"]') return `connect (${round} round): Connect did not write the entry of the fixed path to ~/.cursor/mcp.json: ${JSON.stringify(written)}`
+
+  const listed = await adapterToolsList('cursor', soon(30_000))
+  note(`connect ${round} round fixed path tools/list=${JSON.stringify(listed)}`)
+  if (!listed.names.includes('widget_list') || listed.code !== 0) return `connect (${round} round): the fixed path did not answer tools/list with --app cursor: ${JSON.stringify(listed)}`
+  const connected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'connected')
+  note(`connect ${round} round after the call=${JSON.stringify(connectRow(connected.value, 'cursor'))}`)
+  if (!connected.ok || connectRow(connected.value, 'cursor').text !== 'Connected') return `connect (${round} round): after the call, the Cursor row did not show Connected: ${JSON.stringify(connectRow(connected.value, 'cursor') ?? connected.value)}`
+  if (round === 'first') await shootMain('connect.png', deadline, CONNECT_SHOTS)
+
+  if (!await clickMain(target, '[data-dw=disconnect][data-app=cursor]', deadline)) return `connect (${round} round): no Disconnect button on the Cursor row`
+  const disconnected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'not-connected' && connectRow(value, 'cursor').busy === 'false')
+  const left = cursorEntry()
+  note(`connect ${round} round after Disconnect=${JSON.stringify({ row: connectRow(disconnected.value, 'cursor'), left })}`)
+  if (!disconnected.ok) return `connect (${round} round): after Disconnect, the Cursor row did not show Not connected: ${JSON.stringify(connectRow(disconnected.value, 'cursor') ?? disconnected.value)}`
+  if (left !== null) return `connect (${round} round): Disconnect did not remove the entry from ~/.cursor/mcp.json: ${JSON.stringify(left)}`
+  return undefined
+}
+
+/**
+ * The Connect tab of main (connect.wizard) with the temporary HOME of DSH_SMOKE_CONNECT. The first start opens the panel
+ * on the Connect tab and writes the marker. Then Cursor goes from Not connected to Waiting for the first call, to
+ * Connected after the first call of the fixed path, and back to Not connected, two times in one host run. Then a change
+ * of the stub claude runs while the query widgets of main answers.
+ */
+async function checkConnect(deadline) {
+  const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
+  const hideOnBlur = await connectHold
+  try {
+    return await checkConnectPanel(deadline, soon)
+  } finally {
+    await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+  }
+}
+
+/** Set hideOnBlur of the panel to false as soon as Electron main has its menu bar. Gives the value of the app. */
+async function holdPanelOpen(until) {
+  let last
+  while (Date.now() < until) {
+    try {
+      return await withMenuBar(Math.min(until, Date.now() + 5000), "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
+    } catch (error) {
+      last = error
+    }
+    await delay(100)
+  }
+  throw new Error(`connect: the run could not hold the panel open: ${last instanceof Error ? last.message : String(last)}`)
+}
+
+async function checkConnectPanel(deadline, soon) {
+  const opened = await pollMenuBar(soon(60_000), (value) => value.panel?.visible === true && value.panel.url === MAIN_PAGE_URL)
+  note(`connect panel at the first start=${JSON.stringify(opened.value)}`)
+  if (!opened.ok) return `connect: the panel did not open by itself at the first start: ${JSON.stringify(opened.value)}`
+  let target
+  while (target === undefined && Date.now() < soon()) {
+    const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json().catch(() => [])
+    target = targets.find((item) => item?.type === 'page' && item.url === MAIN_PAGE_URL && typeof item.webSocketDebuggerUrl === 'string')
+    if (target === undefined) await delay(250)
+  }
+  if (target === undefined) return `connect: no page at ${MAIN_PAGE_URL}`
+  const fixedPath = join(home, 'bin', 'deepwidgets-mcp')
+  const first = await pollConnect(target, soon(60_000), (value) => value.active === 'Connect' && connectRow(value, 'cursor')?.state === 'not-connected')
+  note(`connect first read=${JSON.stringify(first.value)}`)
+  if (first.value?.active !== 'Connect') return `connect: the panel did not show the Connect tab at the first start: ${JSON.stringify(first.value)}`
+  if (!first.ok) return `connect: the Cursor row does not show Not connected: ${JSON.stringify(connectRow(first.value, 'cursor') ?? first.value)}`
+  const cursor = connectRow(first.value, 'cursor')
+  if (cursor.text !== 'Not connected' || cursor.button !== 'connect' || cursor.disabled !== false || !String(cursor.preview).includes(fixedPath)) {
+    return `connect: the Cursor row has no Connect button or no preview of the fixed path: ${JSON.stringify(cursor)}`
+  }
+  for (const until = soon(5000); !existsSync(connectSeen) && Date.now() < until;) await delay(200)
+  if (!existsSync(connectSeen)) return `connect: Electron main did not write the marker ${connectSeen} after the panel showed the Connect tab`
+
+  // stale_request_shows_connected: the second Connect follows a first call of Cursor in the same host run. The row must
+  // wait for a new call.
+  for (const round of ['first', 'second']) {
+    const failed = await cursorRound(target, round, fixedPath, deadline, soon)
+    if (failed !== undefined) return failed
+  }
+
+  // The stub claude must be the claude that the host finds, so no real claude of this Mac runs.
+  const claude = await hostWidgets(deadline, `() => {
+    const { existsSync } = process.getBuiltinModule('node:fs')
+    return (process.env.PATH ?? '').split(':').find((dir) => dir.startsWith('/') && existsSync(dir + '/claude')) ?? null
+  }`, [])
+  if (claude !== connectBin) return `connect: the host finds claude in ${String(claude)}, not the stub in ${connectBin}`
+  const idle = await pollConnect(target, soon(), (value) => connectRow(value, 'claude-code')?.button === 'connect')
+  if (!idle.ok) return `connect: the Claude Code row has no Connect button: ${JSON.stringify(connectRow(idle.value, 'claude-code') ?? idle.value)}`
+  if (!await clickMain(target, '[data-dw=connect][data-app=claude-code]', deadline)) return 'connect: no Connect button on the Claude Code row'
+  const busy = await pollConnect(target, soon(5000), (value) => connectRow(value, 'claude-code')?.busy === 'true' && connectRow(value, 'claude-code').disabled === true)
+  if (!busy.ok) return `connect: while the change of Claude Code runs, its button is not off: ${JSON.stringify(connectRow(busy.value, 'claude-code') ?? busy.value)}`
+  const asked = Date.now()
+  const widgets = await callMain(target, 'widgets', {}, deadline)
+  const widgetsMs = Date.now() - asked
+  const still = await pollConnect(target, soon(), () => true)
+  note(`connect query widgets during the change=${JSON.stringify({ ms: widgetsMs, status: widgets.status, ok: widgets.body?.ok, row: connectRow(still.value, 'claude-code') })}`)
+  if (widgets.status !== 200 || widgets.body?.ok !== true || widgetsMs > 2000) return `connect: while a change runs, the query widgets took ${String(widgetsMs)} ms or failed: ${JSON.stringify({ status: widgets.status, error: widgets.body?.error })}`
+  if (connectRow(still.value, 'claude-code')?.busy !== 'true') return 'connect: the change of the stub claude ended before the query widgets answered; the check proves nothing'
+  const ended = await pollConnect(target, soon(30_000), (value) => connectRow(value, 'claude-code')?.busy === 'false')
+  const args = existsSync(connectCliLog) ? readFileSync(connectCliLog, 'utf8').trim() : ''
+  note(`connect after the change of the stub=${JSON.stringify({ row: connectRow(ended.value, 'claude-code'), args })}`)
+  if (!ended.ok) return `connect: the change of Claude Code did not end: ${JSON.stringify(connectRow(ended.value, 'claude-code') ?? ended.value)}`
+  if (args !== `claude mcp add --scope user deepwidgets -- ${fixedPath} --app claude-code`) return `connect: the stub claude got ${JSON.stringify(args)}`
+  if (ended.value.problems.length > 0) return `connect: the page shows problems: ${JSON.stringify(ended.value.problems)}`
+  return undefined
+}
+
 /** Press the tab `index` of the page of main. Radix activates a tab on mousedown. */
 function pressMainTab(target, index, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
@@ -4099,7 +4337,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'deepwidgets-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Settings","Connect"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
 

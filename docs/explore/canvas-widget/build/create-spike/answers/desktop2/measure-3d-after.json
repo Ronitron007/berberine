@@ -1,0 +1,172 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "measure",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "stale": false,
+      "key": "dab913b0",
+      "measuredAt": 1796110607646,
+      "units": "m",
+      "on_ground": [
+        "leg.0",
+        "leg.1"
+      ],
+      "below_ground": [],
+      "floating_groups": [
+        {
+          "parts": [
+            "lamp"
+          ],
+          "nearest": {
+            "from": "lamp",
+            "to": "leg.1",
+            "gap": 0.23913
+          },
+          "above_ground": 0.754
+        },
+        {
+          "parts": [
+            "ring"
+          ],
+          "nearest": {
+            "from": "ring",
+            "to": "top",
+            "gap": 0.10134
+          },
+          "above_ground": 0.85
+        }
+      ],
+      "touching": {
+        "top": [
+          "leg.0",
+          "leg.1"
+        ],
+        "leg.0": [
+          "top",
+          "stay"
+        ],
+        "leg.1": [
+          "top",
+          "stay"
+        ],
+        "stay": [
+          "leg.0",
+          "leg.1"
+        ]
+      },
+      "contacts": [
+        {
+          "a": "top",
+          "b": "leg.0",
+          "kind": "contact"
+        },
+        {
+          "a": "top",
+          "b": "leg.1",
+          "kind": "contact"
+        },
+        {
+          "a": "leg.0",
+          "b": "stay",
+          "kind": "intersect"
+        },
+        {
+          "a": "leg.1",
+          "b": "stay",
+          "kind": "intersect"
+        }
+      ],
+      "parts": [
+        {
+          "id": "top",
+          "min": [
+            -0.6,
+            0.71,
+            -0.3
+          ],
+          "max": [
+            0.6,
+            0.75,
+            0.3
+          ]
+        },
+        {
+          "id": "leg.0",
+          "min": [
+            -0.575,
+            0,
+            -0.275
+          ],
+          "max": [
+            -0.525,
+            0.71,
+            -0.225
+          ]
+        },
+        {
+          "id": "leg.1",
+          "min": [
+            0.525,
+            0,
+            -0.275
+          ],
+          "max": [
+            0.575,
+            0.71,
+            -0.225
+          ]
+        },
+        {
+          "id": "stay",
+          "min": [
+            -0.55,
+            0.29,
+            -0.26
+          ],
+          "max": [
+            0.55,
+            0.31,
+            -0.24
+          ]
+        },
+        {
+          "id": "lamp",
+          "min": [
+            0.35,
+            0.754,
+            -0.05
+          ],
+          "max": [
+            0.45,
+            1.054,
+            0.05
+          ]
+        },
+        {
+          "id": "ring",
+          "min": [
+            -0.41,
+            0.85,
+            -0.11
+          ],
+          "max": [
+            -0.19,
+            0.87,
+            0.11
+          ]
+        }
+      ],
+      "tolerance": 0.0001,
+      "method": "three-mesh-bvh intersectsGeometry + closestPointToGeometry on tessellated meshes",
+      "ms": 118
+    },
+    "rev": 55
+  }
+}

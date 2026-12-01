@@ -1,0 +1,24 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "units": "m",
+      "lines": [
+        "top box size=[1.2,0.04,0.6] pos=[0,0.73,0]",
+        "leg array of box x2 step=[1.1,0,0] -> leg.0,leg.1",
+        "stay rod r=0.01 from=[-0.55,0.3,-0.25] to=[0.55,0.3,-0.25]",
+        "lamp cylinder r=0.05 h=0.3 axis=y pos=[0.4,0.904,0]",
+        "ring torus r=0.1 tube=0.01 axis=y pos=[-0.3,0.86,0]"
+      ]
+    },
+    "rev": 25
+  }
+}

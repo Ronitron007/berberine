@@ -1,0 +1,72 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "h1",
+          "x": 140,
+          "y": 460,
+          "label": "Hidden update"
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "h1"
+      ],
+      "rerouted": [
+        "ha"
+      ],
+      "records": [
+        {
+          "id": "h1",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 140,
+          "y": 460,
+          "rot": 0,
+          "z": 9,
+          "props": {
+            "geo": "rectangle",
+            "w": 160,
+            "h": 70,
+            "color": "light-violet",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Hidden update"
+          }
+        },
+        {
+          "id": "ha",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 413.400541021432,
+          "y": 362.4848144853151,
+          "rot": 0,
+          "z": 10,
+          "props": {
+            "dx": -135.72000096178294,
+            "dy": 92.9933339923328,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "cache",
+            "to": "h1"
+          }
+        }
+      ],
+      "rev": 16
+    },
+    "rev": 20
+  }
+}

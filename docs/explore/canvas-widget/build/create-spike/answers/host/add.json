@@ -1,0 +1,45 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "add",
+    "args": {
+      "parts": [
+        {
+          "id": "lamp",
+          "shape": "cylinder",
+          "r": 0.05,
+          "h": 0.3,
+          "pos": [
+            0.4,
+            0.904,
+            0
+          ],
+          "color": "#eeeeee"
+        },
+        {
+          "id": "ring",
+          "shape": "torus",
+          "r": 0.1,
+          "tube": 0.01,
+          "pos": [
+            -0.3,
+            0.76,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "lamp",
+        "ring"
+      ]
+    },
+    "rev": 3
+  }
+}

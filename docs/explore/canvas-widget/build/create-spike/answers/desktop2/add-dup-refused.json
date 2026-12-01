@@ -1,0 +1,30 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "add",
+    "args": {
+      "parts": [
+        {
+          "id": "top",
+          "shape": "sphere",
+          "r": 0.1,
+          "pos": [
+            0,
+            2,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 7,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "handler-error",
+      "message": "the id top is used two times",
+      "nextStep": "The action threw. Do not retry unchanged. Tell the user the message."
+    }
+  }
+}

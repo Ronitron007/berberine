@@ -1,0 +1,96 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "db",
+          "x": 460,
+          "fill": "#ffc9c9"
+        },
+        {
+          "id": "api",
+          "label": "API v2"
+        }
+      ]
+    }
+  },
+  "ms": 58,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "db",
+        "api"
+      ],
+      "rerouted": [
+        "a1"
+      ],
+      "records": [
+        {
+          "id": "db",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 460,
+          "y": 80,
+          "rot": 0,
+          "z": 2,
+          "props": {
+            "geo": "ellipse",
+            "w": 160,
+            "h": 90,
+            "color": "light-red",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Database"
+          }
+        },
+        {
+          "id": "api",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 80,
+          "y": 80,
+          "rot": 0,
+          "z": 1,
+          "props": {
+            "geo": "rectangle",
+            "w": 180,
+            "h": 80,
+            "color": "light-blue",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "API v2"
+          }
+        },
+        {
+          "id": "a1",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 267.9992696398396,
+          "y": 121.32431445459243,
+          "rot": 0,
+          "z": 3,
+          "props": {
+            "dx": 184.00146072032078,
+            "dy": 2.4865062259502793,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "db"
+          }
+        }
+      ],
+      "rev": 3
+    },
+    "rev": 3
+  }
+}

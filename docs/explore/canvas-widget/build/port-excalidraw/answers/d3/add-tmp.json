@@ -1,0 +1,30 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "rectangle",
+          "id": "tmp",
+          "x": 700,
+          "y": 400,
+          "label": "temp"
+        }
+      ]
+    }
+  },
+  "ms": 21,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "tmp"
+      ],
+      "rev": 11,
+      "note": "pending until the board window converts them"
+    },
+    "rev": 22
+  }
+}

@@ -3,9 +3,13 @@
  * widget. The specs are `main_widget.menu_bar` and `main_widget.panel` in `docs/specs/main-widget.md`.
  * The app has no Dock icon because its `Info.plist` sets `LSUIElement`; this module never calls `app.dock.hide()`.
  * `electron-menubar` puts the panel under the icon, shows it on the active Space and over an app in full screen,
- * and hides it when it loses focus.
+ * and hides it when it loses focus. At the first start of the app, the panel opens by itself on its Connect tab
+ * (`connect.wizard.first_start` in `docs/specs/connect.md`).
  * @module deepwidgets-menu-bar
  */
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, Menu, nativeImage, Tray, type App } from 'electron'
 import { Menubar } from 'electron-menubar'
 import { widgetHost } from './deepwidgets-origin.ts'
@@ -27,6 +31,20 @@ export const PANEL_CRASH_WINDOW_MS = 60_000
  * as `deepwidgets/shell/src/main-widget/library.tsx`.
  */
 export const PANEL_FIRST_TAB_EVENT = 'deepwidgets-panel-first-tab'
+/**
+ * The DOM event that makes the page of main show its Connect tab (`connect.wizard.first_start`). Same name as
+ * `deepwidgets/shell/src/main-widget/library.tsx`.
+ */
+export const PANEL_CONNECT_TAB_EVENT = 'deepwidgets-panel-connect-tab'
+/** The title of the Connect tab in the program of main (`PROGRAM` of `@deepwidgets/widget-main`). */
+const CONNECT_TAB_TITLE = 'Connect'
+/**
+ * The first start sends the event again at this interval until the page shows the Connect tab: the page shows its tabs
+ * only after the Host starts and gives the program.
+ */
+export const CONNECT_TAB_RETRY_MS = 250
+/** The first start stops after this time. The marker stays unwritten, so the next start opens the tab again. */
+export const CONNECT_TAB_DEADLINE_MS = 180_000
 
 /** What Electron main gives the menu bar. */
 export interface DesktopMenuBarOptions {
@@ -38,6 +56,11 @@ export interface DesktopMenuBarOptions {
   readonly failed: (error: Error) => void
   /** The operator looks at the app: the panel shows or takes the focus. */
   readonly attention: () => void
+  /**
+   * The marker file `$DSH_HOME/deepwidgets/connect-seen`. With no file, the start is a first start: the panel opens by
+   * itself on its Connect tab, and the file is written after the page shows that tab.
+   */
+  readonly connectSeen?: string
 }
 
 /** The menu bar icon for the whole run, and the panel with the page of the main widget. */
@@ -54,6 +77,8 @@ export class DesktopMenuBar {
   private focusedBefore: BrowserWindow | undefined
   /** The times of the recent ends of the renderer of the panel. */
   private crashes: number[] = []
+  /** True after dispose(): the first start stops. */
+  private disposed = false
 
   /**
    * Create the icon and the panel. The panel loads its page at once, from disk, so it needs no Host to load
@@ -103,7 +128,11 @@ export class DesktopMenuBar {
     this.readyDeadline = setTimeout(() => {
       options.failed(new Error(`deepwidgets-menu-bar: the menu bar did not start in ${String(READY_DEADLINE_MS / 1000)} s; the icon has no click and no menu`))
     }, READY_DEADLINE_MS)
-    this.menubar.once('ready', () => { clearTimeout(this.readyDeadline) })
+    this.menubar.once('ready', () => {
+      clearTimeout(this.readyDeadline)
+      const marker = options.connectSeen
+      if (marker !== undefined && !existsSync(marker)) void this.firstStart(marker)
+    })
     // panel_close_takes_widget_focus: menubar emits `show` before the panel takes the focus.
     this.menubar.on('show', () => {
       const focused = BrowserWindow.getFocusedWindow() ?? undefined
@@ -159,6 +188,38 @@ export class DesktopMenuBar {
   }
 
   /**
+   * connect.wizard.first_start: open the panel, send the event of the Connect tab until the panel shows with that tab,
+   * then write the marker. The panel hides when it loses focus, also before the page has its tabs: a hidden panel
+   * writes no marker, and the loop keeps trying, so an open by the operator before the deadline still counts
+   * (first_start_seen_while_hidden). A start that ends first writes no marker, so the next start opens the tab again.
+   */
+  private async firstStart(marker: string): Promise<void> {
+    this.open()
+    const expression = `(() => {
+      window.dispatchEvent(new Event(${JSON.stringify(PANEL_CONNECT_TAB_EVENT)}))
+      return document.querySelector('[data-dw=tab][data-state=active]')?.textContent === ${JSON.stringify(CONNECT_TAB_TITLE)}
+    })()`
+    const end = Date.now() + CONNECT_TAB_DEADLINE_MS
+    while (Date.now() < end) {
+      const panel = this.panel
+      if (this.disposed || panel === undefined || panel.isDestroyed()) return
+      // A page that loads again (after a crash of its renderer) rejects the call; the next try reaches the new page.
+      const shown: unknown = await panel.webContents.executeJavaScript(expression).catch(() => false)
+      if (shown === true && panel.isVisible()) {
+        try {
+          mkdirSync(dirname(marker), { recursive: true })
+          writeFileSync(marker, '')
+        } catch (error) {
+          console.warn('deepwidgets-menu-bar: the marker of the first start was not written; the next start opens the Connect tab again', error)
+        }
+        return
+      }
+      await delay(CONNECT_TAB_RETRY_MS)
+    }
+    console.warn(`deepwidgets-menu-bar: the page did not show the Connect tab in ${String(CONNECT_TAB_DEADLINE_MS / 1000)} s; the next start opens it again`)
+  }
+
+  /**
    * Give the keys back to the window or the app that had them, after a click on the icon closed the panel. When a window
    * of this app had the keys before the panel opened, and it still shows, it takes them again
    * (panel_close_takes_widget_focus): the operator typed in a floating widget. Else the panel activated this app, and
@@ -182,6 +243,7 @@ export class DesktopMenuBar {
 
   /** Remove the panel and the icon; called once the quit is confirmed so no dead icon outlives the process. */
   dispose(): void {
+    this.disposed = true
     clearTimeout(this.readyDeadline)
     this.menubar.destroy()
     if (!this.tray.isDestroyed()) this.tray.destroy()

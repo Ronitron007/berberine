@@ -1,0 +1,324 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "scene",
+    "args": {}
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "units": "cm",
+      "parts": [
+        {
+          "id": "foot",
+          "shape": "cylinder",
+          "r": 2.5,
+          "h": 1,
+          "rTop": 1.8,
+          "pos": [
+            0,
+            0.5,
+            0
+          ],
+          "color": "#5e2a16"
+        },
+        {
+          "id": "stem",
+          "shape": "cylinder",
+          "r": 1.8,
+          "h": 0.8,
+          "rTop": 2.4,
+          "pos": [
+            0,
+            1.4,
+            0
+          ],
+          "color": "#6b3019"
+        },
+        {
+          "id": "body",
+          "shape": "cylinder",
+          "r": 2.4,
+          "h": 2.2,
+          "rTop": 3.2,
+          "pos": [
+            0,
+            2.9,
+            0
+          ],
+          "color": "#8a3f22"
+        },
+        {
+          "id": "belly",
+          "shape": "cylinder",
+          "r": 3.2,
+          "h": 2.5,
+          "rTop": 3,
+          "pos": [
+            0,
+            5.25,
+            0
+          ],
+          "color": "#8f4424"
+        },
+        {
+          "id": "waist",
+          "shape": "cylinder",
+          "r": 3,
+          "h": 1.5,
+          "rTop": 2.9,
+          "pos": [
+            0,
+            7.25,
+            0
+          ],
+          "color": "#8a3f22"
+        },
+        {
+          "id": "flare",
+          "shape": "cylinder",
+          "r": 2.9,
+          "h": 1.8,
+          "rTop": 4,
+          "pos": [
+            0,
+            8.9,
+            0
+          ],
+          "color": "#924626"
+        },
+        {
+          "id": "rim",
+          "shape": "torus",
+          "r": 3.85,
+          "tube": 0.2,
+          "axis": "y",
+          "pos": [
+            0,
+            9.8,
+            0
+          ],
+          "color": "#7a351a"
+        },
+        {
+          "id": "yerba",
+          "shape": "cylinder",
+          "r": 3.6,
+          "h": 0.15,
+          "pos": [
+            0,
+            9.875,
+            0
+          ],
+          "color": "#6b7a3a"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            1.5,
+            9.95,
+            0
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.0"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            0.9352347027881004,
+            9.95,
+            -1.1727472237020446
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.1"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            -0.3337814009344715,
+            9.95,
+            -1.4623918682727355
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.2"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            -1.3514533018536286,
+            9.95,
+            -0.6508256086763373
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.3"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            -1.3514533018536288,
+            9.95,
+            0.650825608676337
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.4"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            -0.33378140093447056,
+            9.95,
+            1.4623918682727357
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.5"
+        },
+        {
+          "shape": "sphere",
+          "r": 0.25,
+          "pos": [
+            0.9352347027881001,
+            9.95,
+            1.1727472237020449
+          ],
+          "color": "#9aa85a",
+          "id": "yerba_bit.6"
+        },
+        {
+          "id": "straw",
+          "shape": "rod",
+          "from": [
+            0.2,
+            3,
+            0.5
+          ],
+          "to": [
+            4.2,
+            12,
+            0.5
+          ],
+          "r": 0.3,
+          "color": "#c0c4c8"
+        },
+        {
+          "id": "collar",
+          "shape": "rod",
+          "from": [
+            3.95,
+            11.25,
+            0.5
+          ],
+          "to": [
+            4.2,
+            12,
+            0.5
+          ],
+          "r": 0.45,
+          "color": "#a9adb2"
+        },
+        {
+          "id": "straw_top",
+          "shape": "rod",
+          "from": [
+            4.2,
+            12,
+            0.5
+          ],
+          "to": [
+            6.6,
+            15.2,
+            0.5
+          ],
+          "r": 0.3,
+          "color": "#c0c4c8"
+        },
+        {
+          "id": "mouthpiece",
+          "shape": "box",
+          "size": [
+            0.9,
+            1.6,
+            0.3
+          ],
+          "pos": [
+            6.12,
+            14.56,
+            0.5
+          ],
+          "rot": [
+            0,
+            0,
+            -36.87
+          ],
+          "color": "#d4d7da"
+        }
+      ],
+      "width": 400,
+      "height": 300,
+      "items": [
+        {
+          "id": "r1",
+          "kind": "rect",
+          "x": 20,
+          "y": 20,
+          "w": 120,
+          "h": 80,
+          "fill": "#fde68a"
+        },
+        {
+          "id": "a1",
+          "kind": "arrow",
+          "from": [
+            160,
+            60
+          ],
+          "to": [
+            300,
+            60
+          ]
+        },
+        {
+          "id": "t1",
+          "kind": "text",
+          "x": 20,
+          "y": 280,
+          "text": "desk plan",
+          "size": 18
+        }
+      ],
+      "view": {
+        "layout": "single",
+        "labels": false,
+        "focus": [],
+        "azimuth": 51.2942,
+        "elevation": 15.256,
+        "target": [
+          1.455,
+          7.735,
+          0
+        ],
+        "distance": 36.9493,
+        "ortho": {
+          "target": [
+            4.7663,
+            7.735,
+            2.5645
+          ],
+          "zoom": 1
+        }
+      },
+      "selected": [],
+      "key": "436cebdd",
+      "reportKey": "436cebdd"
+    },
+    "rev": 247
+  }
+}

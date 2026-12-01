@@ -1,0 +1,530 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "measure",
+    "args": {}
+  },
+  "ms": 6,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "stale": false,
+      "key": "1468d185",
+      "measuredAt": 1796111900377,
+      "units": "cm",
+      "on_ground": [
+        "foot"
+      ],
+      "below_ground": [],
+      "floating_groups": [],
+      "touching": {
+        "foot": [
+          "stem"
+        ],
+        "stem": [
+          "foot",
+          "body"
+        ],
+        "body": [
+          "stem",
+          "belly",
+          "straw"
+        ],
+        "belly": [
+          "body",
+          "waist",
+          "straw"
+        ],
+        "straw": [
+          "body",
+          "belly",
+          "waist",
+          "flare",
+          "yerba",
+          "collar",
+          "straw_top"
+        ],
+        "waist": [
+          "belly",
+          "flare",
+          "straw"
+        ],
+        "flare": [
+          "waist",
+          "rim",
+          "yerba",
+          "yerba_bit.0",
+          "yerba_bit.1",
+          "yerba_bit.2",
+          "yerba_bit.3",
+          "yerba_bit.4",
+          "yerba_bit.5",
+          "yerba_bit.6",
+          "straw"
+        ],
+        "rim": [
+          "flare"
+        ],
+        "yerba": [
+          "flare",
+          "yerba_bit.0",
+          "yerba_bit.1",
+          "yerba_bit.2",
+          "yerba_bit.3",
+          "yerba_bit.4",
+          "yerba_bit.5",
+          "yerba_bit.6",
+          "straw"
+        ],
+        "yerba_bit.0": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.1": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.2": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.3": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.4": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.5": [
+          "flare",
+          "yerba"
+        ],
+        "yerba_bit.6": [
+          "flare",
+          "yerba"
+        ],
+        "collar": [
+          "straw",
+          "straw_top"
+        ],
+        "straw_top": [
+          "straw",
+          "collar",
+          "mouthpiece"
+        ],
+        "mouthpiece": [
+          "straw_top"
+        ]
+      },
+      "contacts": [
+        {
+          "a": "foot",
+          "b": "stem",
+          "kind": "intersect"
+        },
+        {
+          "a": "stem",
+          "b": "body",
+          "kind": "intersect"
+        },
+        {
+          "a": "body",
+          "b": "belly",
+          "kind": "intersect"
+        },
+        {
+          "a": "body",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "belly",
+          "b": "waist",
+          "kind": "intersect"
+        },
+        {
+          "a": "belly",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "waist",
+          "b": "flare",
+          "kind": "contact"
+        },
+        {
+          "a": "waist",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "rim",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba",
+          "kind": "contact"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.0",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.1",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.2",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.3",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.4",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.5",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "yerba_bit.6",
+          "kind": "intersect"
+        },
+        {
+          "a": "flare",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.0",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.1",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.2",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.3",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.4",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.5",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "yerba_bit.6",
+          "kind": "intersect"
+        },
+        {
+          "a": "yerba",
+          "b": "straw",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw",
+          "b": "collar",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw",
+          "b": "straw_top",
+          "kind": "intersect"
+        },
+        {
+          "a": "collar",
+          "b": "straw_top",
+          "kind": "intersect"
+        },
+        {
+          "a": "straw_top",
+          "b": "mouthpiece",
+          "kind": "intersect"
+        }
+      ],
+      "parts": [
+        {
+          "id": "foot",
+          "min": [
+            -2.5,
+            0,
+            -2.5
+          ],
+          "max": [
+            2.5,
+            1,
+            2.5
+          ]
+        },
+        {
+          "id": "stem",
+          "min": [
+            -2.4,
+            1,
+            -2.4
+          ],
+          "max": [
+            2.4,
+            1.8,
+            2.4
+          ]
+        },
+        {
+          "id": "body",
+          "min": [
+            -3.2,
+            1.8,
+            -3.2
+          ],
+          "max": [
+            3.2,
+            4,
+            3.2
+          ]
+        },
+        {
+          "id": "belly",
+          "min": [
+            -3.2,
+            4,
+            -3.2
+          ],
+          "max": [
+            3.2,
+            6.5,
+            3.2
+          ]
+        },
+        {
+          "id": "waist",
+          "min": [
+            -3,
+            6.5,
+            -3
+          ],
+          "max": [
+            3,
+            8,
+            3
+          ]
+        },
+        {
+          "id": "flare",
+          "min": [
+            -4,
+            8,
+            -4
+          ],
+          "max": [
+            4,
+            9.8,
+            4
+          ]
+        },
+        {
+          "id": "rim",
+          "min": [
+            -4.05,
+            9.6,
+            -4.05
+          ],
+          "max": [
+            4.05,
+            10,
+            4.05
+          ]
+        },
+        {
+          "id": "yerba",
+          "min": [
+            -3.6,
+            9.8,
+            -3.6
+          ],
+          "max": [
+            3.6,
+            9.95,
+            3.6
+          ]
+        },
+        {
+          "id": "yerba_bit.0",
+          "min": [
+            1.25,
+            9.7,
+            -0.25
+          ],
+          "max": [
+            1.75,
+            10.2,
+            0.25
+          ]
+        },
+        {
+          "id": "yerba_bit.1",
+          "min": [
+            0.68523,
+            9.7,
+            -1.42275
+          ],
+          "max": [
+            1.18523,
+            10.2,
+            -0.92275
+          ]
+        },
+        {
+          "id": "yerba_bit.2",
+          "min": [
+            -0.58378,
+            9.7,
+            -1.71239
+          ],
+          "max": [
+            -0.08378,
+            10.2,
+            -1.21239
+          ]
+        },
+        {
+          "id": "yerba_bit.3",
+          "min": [
+            -1.60145,
+            9.7,
+            -0.90083
+          ],
+          "max": [
+            -1.10145,
+            10.2,
+            -0.40083
+          ]
+        },
+        {
+          "id": "yerba_bit.4",
+          "min": [
+            -1.60145,
+            9.7,
+            0.40083
+          ],
+          "max": [
+            -1.10145,
+            10.2,
+            0.90083
+          ]
+        },
+        {
+          "id": "yerba_bit.5",
+          "min": [
+            -0.58378,
+            9.7,
+            1.21239
+          ],
+          "max": [
+            -0.08378,
+            10.2,
+            1.71239
+          ]
+        },
+        {
+          "id": "yerba_bit.6",
+          "min": [
+            0.68523,
+            9.7,
+            0.92275
+          ],
+          "max": [
+            1.18523,
+            10.2,
+            1.42275
+          ]
+        },
+        {
+          "id": "straw",
+          "min": [
+            -0.07414,
+            2.87816,
+            0.2
+          ],
+          "max": [
+            4.47414,
+            12.12184,
+            0.8
+          ]
+        },
+        {
+          "id": "collar",
+          "min": [
+            3.52309,
+            11.1077,
+            0.05
+          ],
+          "max": [
+            4.62691,
+            12.1423,
+            0.95
+          ]
+        },
+        {
+          "id": "straw_top",
+          "min": [
+            3.96,
+            11.82,
+            0.2
+          ],
+          "max": [
+            6.84,
+            15.38,
+            0.8
+          ]
+        },
+        {
+          "id": "mouthpiece",
+          "min": [
+            5.28,
+            13.65,
+            0.35
+          ],
+          "max": [
+            6.96,
+            15.47,
+            0.65
+          ]
+        }
+      ],
+      "tolerance": 0.01,
+      "method": "three-mesh-bvh intersectsGeometry + closestPointToGeometry on tessellated meshes",
+      "ms": 37623,
+      "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) @deepseek-ai/dsh-desktop/0.2.2-alpha.2 Chrome/152.0.7977.130 Electron/44.7.0 Safari/537.36"
+    },
+    "rev": 263
+  }
+}
