@@ -16,7 +16,9 @@
  * 5. MCP token handshake over `$DSH_HOME/deepwidgets/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
  *    gates) and of a custom-page widget importing `date-fns` + `@deepwidgets/shell` + `zod` (all 7/7 gates: `compile`,
  *    `lint`, `test`, `page-files`, `page-types`, `page-build`, `page-render`, with 0 fence warnings and no skipped
- *    render warning), live custom-page DOM verification, and `widget_remove`.
+ *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `library_template` with
+ *    the Select of UI SDK (`ui_sdk.select`, tools/fixtures/ui-sdk-widgets.mjs) passes the same 7 gates with 0 warnings:
+ *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
  * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
  *    `KitService` re-anchors all 8 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
@@ -45,6 +47,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
+import { writeSelectPage } from './fixtures/ui-sdk-widgets.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
@@ -689,6 +692,54 @@ try {
 
   const removePageWidget = await mcp.callTool('widget_remove', { slug: 'pkg-page' })
   check('widget_remove cleaned up custom-page widget', !removePageWidget.isError, removePageWidget.text)
+
+  // ui_sdk.select: a page with the Select of UI SDK. The part and UI SDK come from app.asar.unpacked through
+  // @deepwidgets/shell (ui_sdk.placement). A failed test gate with a stall (widget.gate_stall) runs one more time.
+  const selectTemplate = await mcp.callTool('library_template', { slug: 'pkg-select' })
+  check('library_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
+  const selectDir = writeSelectPage(join(work, 'pkg-select'), 'pkg-select', selectTemplate.parsed.files)
+  let selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
+  if (selectInstall.isError && selectInstall.parsed?.error?.gate === 'test' && (selectInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
+    console.log(`the test gate stalled, so the install of the Select page runs one more time: ${selectInstall.text.slice(0, 300)}`)
+    selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
+  }
+  check(
+    'Select page widget_install passes all 7 gates',
+    !selectInstall.isError && JSON.stringify((selectInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)) === JSON.stringify([
+      'compile:true',
+      'lint:true',
+      'test:true',
+      'page-files:true',
+      'page-types:true',
+      'page-build:true',
+      'page-render:true',
+    ]),
+    selectInstall.text,
+  )
+  check('Select page widget_install has 0 warnings', (selectInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(selectInstall.parsed?.warnings))
+  const selectTarget = await waitForTarget(
+    activeApp.rendererPort,
+    (t) => String(t.url).startsWith('dsh-app://w-pkg-select.widget/widget/pkg-select/'),
+  )
+  const selectTexts = 'JSON.stringify([...document.querySelectorAll("[data-dw=select]")].map((root) => root.querySelector("[data-dw=select-value]")?.textContent ?? ""))'
+  const waitSelects = async (want) => {
+    let texts = ''
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline) {
+      texts = String(await cdpEvaluate(selectTarget.webSocketDebuggerUrl, selectTexts).catch(() => ''))
+      if (texts === JSON.stringify(want)) break
+      await delay(300)
+    }
+    return texts
+  }
+  const shownSelects = await waitSelects(['Neutral', 'One'])
+  check('the Select page window shows the Select of the catalog and the agent component on the part', shownSelects === JSON.stringify(['Neutral', 'One']), shownSelects)
+  await cdpScreenshot(selectTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-select-window.png'))
+  const toneWrite = await mcp.callTool('widget_call', { slug: 'pkg-select', action: 'setTone', args: { tone: 'terse' } })
+  const writtenSelects = await waitSelects(['Terse', 'One'])
+  check('a widget_call write shows in the Select of the packaged page', !toneWrite.isError && writtenSelects === JSON.stringify(['Terse', 'One']), `${toneWrite.text.slice(0, 300)} ${writtenSelects}`)
+  const removeSelectWidget = await mcp.callTool('widget_remove', { slug: 'pkg-select' })
+  check('widget_remove cleaned up the Select page widget', !removeSelectWidget.isError, removeSelectWidget.text)
 
   await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitRemove', { name: 'date-fns' })
   const removeDeadline = Date.now() + 120_000
