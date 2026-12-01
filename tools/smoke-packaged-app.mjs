@@ -46,6 +46,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 
+import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
   ROOT,
@@ -512,6 +514,9 @@ try {
   check('CFBundleName is deepWidgets', plist.CFBundleName === 'deepWidgets', plist.CFBundleName)
   check('CFBundleExecutable is deepWidgets', plist.CFBundleExecutable === 'deepWidgets', plist.CFBundleExecutable)
   check('LSUIElement is true', plist.LSUIElement === true, String(plist.LSUIElement))
+  const release = readDeepwidgetsRelease()
+  check('native product version matches the release file', plist.CFBundleShortVersionString === release.version, plist.CFBundleShortVersionString)
+  check('native build matches the release file', plist.CFBundleVersion === String(release.build), plist.CFBundleVersion)
   const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
   check('URL scheme is deepwidgets://', JSON.stringify(schemes) === JSON.stringify(['deepwidgets']), JSON.stringify(schemes))
 

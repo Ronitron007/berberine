@@ -25,6 +25,7 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
+import { readDesktopBuildIdentity } from './deepwidgets-identity.ts'
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
@@ -182,6 +183,10 @@ async function waitForOperationReports(): Promise<void> {
   } finally { clearTimeout(timer) }
 }
 
+function desktopBuildIdentity() {
+  return readDesktopBuildIdentity(app.getAppPath(), app.isPackaged, app.getVersion())
+}
+
 function persistCrashReport(error: unknown, source: CrashReportSource): Promise<string | undefined> {
   const directory = app.getPath('logs')
   const report = writeCrashReport(directory, {
@@ -192,7 +197,7 @@ function persistCrashReport(error: unknown, source: CrashReportSource): Promise<
     ...(error instanceof DesktopHostFatalError && error.diagnostic !== undefined ? { hostDiagnostic: error.diagnostic } : {}),
     rendererConsole: rendererConsole.snapshot(),
     app: {
-      name: app.name, version: app.getVersion(), platform: process.platform, arch: process.arch,
+      name: app.name, ...desktopBuildIdentity(), platform: process.platform, arch: process.arch,
       electron: process.versions.electron, node: process.versions.node, locale: currentDesktopLocale().id,
     },
     time: new Date(),
@@ -516,8 +521,8 @@ async function main(): Promise<void> {
   // Copy comes from the same locale as the update prompts so the dialog
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
-    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: locale.messages.aboutProduct,
-      detail: formatDesktopMessage(locale.messages.aboutVersion, { version: app.getVersion() }),
+    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: 'deepWidgets',
+      detail: [formatDesktopMessage(locale.messages.aboutVersion, { version: identity.version }), buildDetail()].join('\n'),
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
   const commandManager = new DesktopCommandManager({
@@ -1183,13 +1188,18 @@ async function main(): Promise<void> {
 
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
+  const identity = desktopBuildIdentity()
+  const buildDetail = (): string => {
+    const labels = currentDesktopLocale().messages
+    const build = formatDesktopMessage(labels.buildIdentity, { build: String(identity.build ?? '—'), commit: identity.commit?.slice(0, 7) ?? '—' })
+    return [build, identity.dirty && labels.buildModified, identity.development && labels.buildDevelopment].filter(Boolean).join(' · ')
+  }
   app.setAboutPanelOptions({
     // deepwidgets-trim: packaged_app.rebrand.
     // applicationName: 'DeepSeek Harness',
     applicationName: 'deepWidgets',
-    applicationVersion: app.getVersion(),
-    // The release has no separate build number; omit Electron's bundle version.
-    version: '',
+    applicationVersion: identity.version,
+    version: buildDetail(),
     copyright: '',
     iconPath: applicationIconPath,
   })
@@ -1258,6 +1268,8 @@ async function main(): Promise<void> {
   // "Quit deepWidgets" takes the quit path of today. Added lines.
   if (darwin) {
     menuBar = new DesktopMenuBar(app, {
+      aboutLabel: currentDesktopLocale().messages.aboutMenu,
+      about: () => { app.showAboutPanel() },
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
       quit: () => { app.quit() },
       failed: (error) => { reportFatal(error, 'main') },

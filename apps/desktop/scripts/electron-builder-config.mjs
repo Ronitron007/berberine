@@ -1,3 +1,4 @@
+import { readDeepwidgetsRelease } from './deepwidgets-release.mjs'
 import { readInstallerLocales, renderInstallerStrings } from './installer-locales.mjs'
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
 // deepwidgets-trim: packaged_app.unpack. Unpack the deepWidgets gate toolchain and widget-kit core to app.asar.unpacked.
@@ -109,7 +110,9 @@ export function createElectronBuilderConfig(
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
-  const productVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
+  const runtimeVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
+  const release = (unsigned || standaloneSigned) && preparedRuntime === undefined ? readDeepwidgetsRelease() : undefined
+  const productVersion = release?.version ?? runtimeVersion
   const buildVersion = resolveDesktopBuildVersion(env, productVersion)
   if (update?.channel === 'latest' && buildVersion.includes('-')) throw new Error('desktop package: latest requires a stable version')
   const packaged = resolveDesktopBuildCommit(env)
@@ -122,7 +125,8 @@ export function createElectronBuilderConfig(
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? 'nightly',
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
-      ...buildVersion === productVersion ? {} : { version: buildVersion },
+      version: buildVersion,
+      ...(release && { deepwidgetsBuild: release.build, deepwidgetsRuntimeVersion: runtimeVersion }),
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
     // deepwidgets-trim: packaged_app.rebrand.
@@ -183,6 +187,7 @@ export function createElectronBuilderConfig(
       ...(resolvedPlatform === 'darwin' ? ['trayTemplate.png', 'trayTemplate@2x.png'].map(name => ({ from: fileURLToPath(new URL(`../resources/${name}`, import.meta.url)), to: name })) : []),
     ],
     mac: {
+      ...(release && { bundleVersion: String(release.build), bundleShortVersion: release.version }),
       icon: fileURLToPath(new URL('../resources/icon-macos.png', import.meta.url)),
       category: 'public.app-category.developer-tools',
       // macOS matches the application locale against this bundle, not Electron Framework resources.
@@ -238,7 +243,7 @@ export function createElectronBuilderConfig(
       // The bundled runtime declares whichever version prepared it: the product version for an ordinary
       // release, and a rewritten one for installed-update qualification.
       await verifyDesktopRuntime(buildPaths.dsh,
-        preparedRuntimeVersion ?? productVersion, { platform: resolvedPlatform, arch: resolvedArch })
+        preparedRuntimeVersion ?? runtimeVersion, { platform: resolvedPlatform, arch: resolvedArch })
       // Unsigned Windows builds skip electron-builder's afterSign hook.
       if (packagesWindows && unsigned) await verifyWindowsAsarUnpack(buildPaths.dsh, resourcesDir, windowsCode)
     },
