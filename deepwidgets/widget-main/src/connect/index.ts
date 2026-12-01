@@ -10,10 +10,10 @@ import { claudeDesktopWriter } from './claude-desktop.ts'
 import { runCommand } from './cli.ts'
 import { codexWriter } from './codex.ts'
 import { cursorWriter } from './cursor.ts'
-import type { ChatAppId, ChatAppWriter, ConnectEnv } from './types.ts'
+import type { ChatAppId, ChatAppWriter, ConnectEnv } from './model.ts'
 import { vscodeWriter } from './vscode.ts'
 
-export { CHAT_APP_IDS, ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectErrorCode, type ConnectOutcome, type RunResult } from './types.ts'
+export { CHAT_APP_IDS, ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectErrorCode, type ConnectOutcome, type RunResult } from './model.ts'
 export { backupPath } from './safe-edit.ts'
 
 /** The environment of the host: the home folder, `/Applications` and `~/Applications`, and the `PATH` of the host. */

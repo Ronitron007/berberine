@@ -4,16 +4,19 @@
  */
 import { execFile } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
-import { delimiter, join } from 'node:path'
-import type { ConnectOutcome, RunResult } from './types.ts'
+import { delimiter, isAbsolute, join } from 'node:path'
+import type { ConnectOutcome, RunResult } from './model.ts'
 
 /** The time limit of one CLI command. */
 export const CLI_TIMEOUT_MS = 30_000
 
-/** The first executable file `name` in the folders of `path`, or undefined. */
+/**
+ * The first executable file `name` in the folders of `path`, or undefined. A folder that is not absolute (such as `.`)
+ * is skipped: it depends on the working folder of the host.
+ */
 export function findOnPath(name: string, path: string): string | undefined {
   for (const folder of path.split(delimiter)) {
-    if (folder === '') continue
+    if (!isAbsolute(folder)) continue
     const file = join(folder, name)
     try {
       if (!statSync(file).isFile()) continue

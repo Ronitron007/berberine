@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { findOnPath } from './cli.ts'
 import { editConfig, readConfig } from './safe-edit.ts'
-import { ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv } from './types.ts'
+import { ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 /** True when an app bundle with one of `bundles` is in a root, or a CLI of `clis` is on the `PATH`. */
 export function found(env: ConnectEnv, bundles: readonly string[], clis: readonly string[]): boolean {

@@ -1,7 +1,7 @@
 /** Cursor (`connect.writers`): the file `~/.cursor/mcp.json`, key `mcpServers`. */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
-import type { ChatAppWriter, ConnectEnv } from './types.ts'
+import type { ChatAppWriter, ConnectEnv } from './model.ts'
 
 export function cursorWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({

@@ -4,7 +4,7 @@
  */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
-import type { ChatAppWriter, ConnectEnv } from './types.ts'
+import type { ChatAppWriter, ConnectEnv } from './model.ts'
 
 export function vscodeWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({

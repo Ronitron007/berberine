@@ -8,8 +8,9 @@
   "files": [
     "src/index.ts",
     "src/connect/index.ts",
-    "src/connect/types.ts",
+    "src/connect/model.ts",
     "src/connect/cli.ts",
+    "src/connect/cli-writer.ts",
     "src/connect/common.ts",
     "src/connect/safe-edit.ts",
     "src/connect/claude-desktop.ts",

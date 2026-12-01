@@ -1,40 +1,31 @@
 /**
  * Codex and ChatGPT desktop (`connect.writers`): the CLI `codex`. Both read `~/.codex/config.toml`, and Codex edits it
- * with the comments kept, so the writer never edits that file. It reads it only for the state.
+ * with the comments kept, so the writer never edits that file. It reads it only for the entry that is there now.
  */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'
-import { commandText, runCli } from './cli.ts'
-import { adapterArgs, found } from './common.ts'
-import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './types.ts'
-
-const addArgs = (adapterPath: string): string[] => ['mcp', 'add', ENTRY_NAME, '--', adapterPath, ...adapterArgs('codex')]
-const removeArgs = ['mcp', 'remove', ENTRY_NAME]
+import { cliWriter } from './cli-writer.ts'
+import { adapterArgs } from './common.ts'
+import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function codexWriter(env: ConnectEnv): ChatAppWriter {
-  const state = async (): Promise<boolean> => {
-    try {
-      const servers = parse(await readFile(join(env.home, '.codex', 'config.toml'), 'utf8')).mcp_servers
-      return typeof servers === 'object' && !Array.isArray(servers) && ENTRY_NAME in servers
-    } catch {
-      return false
-    }
-  }
-  return {
+  return cliWriter({
     id: 'codex',
     name: 'Codex and ChatGPT desktop',
     afterAdd: 'A new Codex or ChatGPT session sees deepWidgets.',
-    detect: () => Promise.resolve(found(env, ['ChatGPT.app', 'Codex.app'], ['codex'])),
-    state,
-    preview: (adapterPath) => commandText('codex', addArgs(adapterPath)),
-    add: async (adapterPath) => {
-      if (await state()) {
-        const removed = await runCli('codex', removeArgs, env.path, env.run)
-        if (!removed.ok) return removed
+    bundles: ['ChatGPT.app', 'Codex.app'],
+    cli: 'codex',
+    addArgs: (adapterPath) => ['mcp', 'add', ENTRY_NAME, '--', adapterPath, ...adapterArgs('codex')],
+    removeArgs: ['mcp', 'remove', ENTRY_NAME],
+    entry: async () => {
+      try {
+        const servers = parse(await readFile(join(env.home, '.codex', 'config.toml'), 'utf8')).mcp_servers
+        const entry = typeof servers === 'object' && !Array.isArray(servers) ? (servers as Record<string, unknown>)[ENTRY_NAME] : undefined
+        return entry !== null && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : undefined
+      } catch {
+        return undefined
       }
-      return runCli('codex', addArgs(adapterPath), env.path, env.run)
     },
-    remove: async () => (await state()) ? runCli('codex', removeArgs, env.path, env.run) : { ok: true },
-  }
+  }, env)
 }

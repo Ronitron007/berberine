@@ -3,9 +3,9 @@
  * format, one backup, a file that does not parse), the CLI writers with stub `claude` and `codex` commands, a missing
  * CLI, the removal, and the detection of an app bundle.
  */
-import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { backupPath, connectWriters, type ConnectEnv } from '../../../deepwidgets/widget-main/src/connect/index.ts'
 import { runCommand } from '../../../deepwidgets/widget-main/src/connect/cli.ts'
@@ -153,13 +153,15 @@ describe('connect.writers: the CLI writers', () => {
     const codex = connectWriters(env).codex
     expect(await codex.add(ADAPTER)).toEqual({ ok: true })
     expect((await calls(log))[0]).toEqual(['mcp', 'add', 'deepwidgets', '--', ADAPTER, '--app', 'codex'])
-    expect(await codex.remove()).toEqual({ ok: true })
-    expect(await calls(log)).toHaveLength(1)
-    await mkdir(join(home, '.codex'))
-    await writeFile(join(home, '.codex', 'config.toml'), `# keep\n[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\n`)
-    expect(await codex.state()).toBe(true)
+    // The CLI is the authority for a removal, also when the config shows no entry.
     expect(await codex.remove()).toEqual({ ok: true })
     expect((await calls(log))[1]).toEqual(['mcp', 'remove', 'deepwidgets'])
+    await mkdir(join(home, '.codex'))
+    await writeFile(join(home, '.codex', 'config.toml'), `# keep\n[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
+    expect(await codex.state()).toBe(true)
+    // An entry that already starts this adapter: the add changes nothing and runs no CLI.
+    expect(await codex.add(ADAPTER)).toEqual({ ok: true })
+    expect(await calls(log)).toHaveLength(2)
   })
 
   it('changes nothing for a missing CLI and answers cli-not-found with the exact command', async () => {
@@ -177,6 +179,79 @@ describe('connect.writers: the CLI writers', () => {
     expect(outcome).toMatchObject({ ok: false, code: 'cli-failed' })
     if (outcome.ok) throw new Error('the add of a failing CLI answered ok')
     expect(outcome.message).toContain('code 3')
+  })
+})
+
+describe('connect.writers: review cases', () => {
+  it.each([['null', 'null'], ['an array', '[]'], ['a string', '"x"']])('refuses mcpServers that is %s with config-unreadable and changes nothing', async (_name, value) => {
+    const { env, home } = await setup()
+    const file = join(home, '.cursor', 'mcp.json')
+    await mkdir(join(home, '.cursor'))
+    const text = `{ "mcpServers": ${value} }\n`
+    await writeFile(file, text)
+    const cursor = connectWriters(env).cursor
+    expect(await cursor.add(ADAPTER)).toMatchObject({ ok: false, code: 'config-unreadable' })
+    expect(await cursor.remove()).toMatchObject({ ok: false, code: 'config-unreadable' })
+    expect(await readFile(file, 'utf8')).toBe(text)
+  })
+
+  it('edits the file that a linked config names, and keeps the link', async () => {
+    const { env, home } = await setup()
+    const dotfiles = join(home, 'dotfiles')
+    await mkdir(dotfiles)
+    await writeFile(join(dotfiles, 'cursor-mcp.json'), CURSOR_CONFIG)
+    await mkdir(join(home, '.cursor'))
+    await symlink(join(dotfiles, 'cursor-mcp.json'), join(home, '.cursor', 'mcp.json'))
+    expect(await connectWriters(env).cursor.add(ADAPTER)).toEqual({ ok: true })
+    expect((await lstat(join(home, '.cursor', 'mcp.json'))).isSymbolicLink()).toBe(true)
+    expect(parseConfig(await readFile(join(dotfiles, 'cursor-mcp.json'), 'utf8'))?.mcpServers).toMatchObject({ deepwidgets: { command: ADAPTER } })
+  })
+
+  it('refuses a link to a missing file with write-failed, and keeps the link', async () => {
+    const { env, home } = await setup()
+    await mkdir(join(home, '.cursor'))
+    await symlink(join(home, 'missing.json'), join(home, '.cursor', 'mcp.json'))
+    expect(await connectWriters(env).cursor.add(ADAPTER)).toMatchObject({ ok: false, code: 'write-failed' })
+    expect((await lstat(join(home, '.cursor', 'mcp.json'))).isSymbolicLink()).toBe(true)
+  })
+
+  it('runs no CLI when the Claude Code entry already starts this adapter', async () => {
+    const { env, home, bin, log } = await setup()
+    await stub(bin, 'claude', log)
+    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { type: 'stdio', command: ADAPTER, args: ['--app', 'claude-code'], env: {} } } }))
+    expect(await connectWriters(env)['claude-code'].add(ADAPTER)).toEqual({ ok: true })
+    expect(await calls(log)).toEqual([])
+  })
+
+  it('runs the Claude Code removal also when ~/.claude.json can not be read', async () => {
+    const { env, home, bin, log } = await setup()
+    await stub(bin, 'claude', log)
+    await writeFile(join(home, '.claude.json'), '{ "mcpServers": { "deepwi')
+    expect(await connectWriters(env)['claude-code'].remove()).toEqual({ ok: true })
+    expect(await calls(log)).toEqual([['mcp', 'remove', '--scope', 'user', 'deepwidgets']])
+  })
+
+  it('names both commands when the CLI is missing and an old entry must go first', async () => {
+    const { env, home } = await setup()
+    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { command: 'old' } } }))
+    const outcome = await connectWriters({ ...env, path: '/nonexistent-folder' })['claude-code'].add(ADAPTER)
+    expect(outcome).toMatchObject({
+      ok: false,
+      code: 'cli-not-found',
+      command: `claude mcp remove --scope user deepwidgets && claude mcp add --scope user deepwidgets -- ${ADAPTER} --app claude-code`,
+    })
+  })
+
+  it('answers ok when the CLI refuses a removal of an entry that is not there', async () => {
+    const { env, bin, log } = await setup()
+    await stub(bin, 'codex', log, 1)
+    expect(await connectWriters(env).codex.remove()).toEqual({ ok: true })
+  })
+
+  it('skips a PATH folder that is not absolute', async () => {
+    const { env, bin, log } = await setup()
+    await stub(bin, 'claude', log)
+    expect(await connectWriters({ ...env, path: relative(process.cwd(), bin) })['claude-code'].detect()).toBe(false)
   })
 })
 

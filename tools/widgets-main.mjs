@@ -1059,7 +1059,7 @@ async function connectPart(port) {
   const left = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
   check('connect: disconnectApp removes the entry', removed.body?.result?.ok === true && left !== undefined && left.mcpServers?.deepwidgets === undefined, JSON.stringify({ removed: removed.body, left }))
   const refused = await route('main', 'connectApp', { app: 'not-an-app' })
-  check('connect: connectApp refuses an app outside the first set', refused.body?.ok !== true || refused.body?.result?.ok !== true, JSON.stringify(refused))
+  check('connect: connectApp refuses an app outside the first set with invalid-args', refused.status === 422 && refused.body?.ok === false && refused.body.error?.code === 'invalid-args', JSON.stringify(refused))
 }
 
 /**
