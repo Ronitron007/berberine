@@ -97,14 +97,15 @@ const isSize = (value: unknown): value is number =>
  * Host, with only the shown state, gives the defaults.
  * @param value - the `window` object of a frame, or the entry of its slug in `windows` of a `hello`.
  * @param shown - the `shown` value of the frame, used when `value` has none.
+ * @param chip - the `chip` object of a frame, or the entry of its slug in `chips` of a `hello` (`window_manager.pill`).
  */
-export function parseWindowData(value: unknown, shown: unknown): HostWindowData {
+export function parseWindowData(value: unknown, shown: unknown, chip?: unknown): HostWindowData {
   const data = newWindowData()
   const frame = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {}
   const placed = Number.isSafeInteger(frame.x) && Number.isSafeInteger(frame.y)
   const position = placed ? { x: frame.x as number, y: frame.y as number } : undefined
   const sized = isSize(frame.width) && isSize(frame.height)
-  const chip = typeof frame.chip === 'object' && frame.chip !== null ? frame.chip as Record<string, unknown> : {}
+  const text = typeof chip === 'object' && chip !== null ? chip as Record<string, unknown> : {}
   return {
     shown: (frame.shown ?? shown) !== false,
     layer: frame.layer === 'normal' ? 'normal' : 'top',
@@ -114,7 +115,7 @@ export function parseWindowData(value: unknown, shown: unknown): HostWindowData 
     height: sized ? frame.height as number : data.height,
     resizable: frame.resizable === true,
     minimised: frame.minimised === true,
-    chip: { title: chipPart(chip.title), value: chipPart(chip.value) },
+    chip: { title: chipPart(text.title), value: chipPart(text.value) },
   }
 }
 

@@ -305,15 +305,15 @@ async function samplePart() {
   // sample is minimised, each state write gives a window frame with the new count.
   const count = (await route('sample', 'get')).body?.result?.count
   check('the hello frame gives the chip of sample: the title Sample and the count',
-    typeof count === 'number' && JSON.stringify(hello?.windows?.sample?.chip) === JSON.stringify({ title: 'Sample', value: String(count) }),
-    JSON.stringify({ count, chip: hello?.windows?.sample?.chip }))
+    typeof count === 'number' && JSON.stringify(hello?.chips?.sample) === JSON.stringify({ title: 'Sample', value: String(count) }),
+    JSON.stringify({ count, chip: hello?.chips?.sample }))
   const live = await openEvents()
   await live.next((frame) => frame.type === 'hello')
   const added = await route('sample', 'add', { by: 1 })
-  const liveFrame = await live.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.chip?.value === String(count + 1))
+  const liveFrame = await live.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.chip?.value === String(count + 1))
   await live.close()
   check('a state write of minimised sample gives a window frame with the new count in its chip, and the other window data',
-    added.body?.ok === true && hasWindow(liveFrame?.window, want) && liveFrame?.window?.chip?.title === 'Sample',
+    added.body?.ok === true && hasWindow(liveFrame?.window, want) && liveFrame?.chip?.title === 'Sample',
     JSON.stringify({ added: added.body, frames: live.frames.filter((frame) => frame.slug === 'sample') }))
   const badMinimised = await windowRoute('sample', { minimised: 'yes' })
   const serviceMinimised = await inHost(`
@@ -431,7 +431,7 @@ async function hostPart() {
   await stream.close()
   check('the test widget gets its agent defaults in its first added frame, and its chip has only its title',
     !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, { ...defaults, minimised: false })
-      && added?.shown === true && JSON.stringify(added?.window?.chip) === JSON.stringify({ title: 'Windows Check' }),
+      && added?.shown === true && JSON.stringify(added?.chip) === JSON.stringify({ title: 'Windows Check' }),
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, added }))
   await sleep(500)
   const stored = await helloWindow(SLUG)

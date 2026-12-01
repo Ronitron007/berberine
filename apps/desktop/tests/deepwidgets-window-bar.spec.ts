@@ -492,12 +492,12 @@ describe('the window data of the Host', () => {
   const noChip = { title: undefined, value: undefined }
 
   it('parses the window data of a frame, and gives the default for each missing or bad field', () => {
-    expect(parseWindowData({ shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200, resizable: true, minimised: true, chosen: ['x', 'y'], chip: { title: 'Sample', value: '7' } }, true))
+    expect(parseWindowData({ shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200, resizable: true, minimised: true, chosen: ['x', 'y'] }, true, { title: 'Sample', value: '7' }))
       .toEqual({ shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' } })
     expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false, chip: noChip })
-    expect(parseWindowData({ layer: 'desktop', x: 5, width: 50, height: 200, locked: 'yes', minimised: 'yes', chip: { title: 4, value: '' } }, undefined))
+    expect(parseWindowData({ layer: 'desktop', x: 5, width: 50, height: 200, locked: 'yes', minimised: 'yes' }, undefined, { title: 4, value: '' }))
       .toEqual({ ...newWindowData(), shown: true, chip: noChip })
-    expect(parseWindowData({ chip: { title: 'T'.repeat(100) } }, true).chip.title).toBe('T'.repeat(64))
+    expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
   })
 
   it('shows each choice that waits over the data of the Host', () => {

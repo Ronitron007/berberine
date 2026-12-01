@@ -1297,9 +1297,7 @@ export function apply(ctx: Context, config: Config): void {
     const value = typeof data === 'object' && data !== null && !Array.isArray(data) ? chipText((data as Record<string, unknown>)[key]) : undefined
     return value === undefined ? { title } : { title, value }
   }
-  /** The window data of `slug` in a frame of the events route: the whole window data and the text of its chip. */
-  const frameWindow = (slug: string, record: WindowRecord | undefined): WindowData & { chip: WindowChip } =>
-    ({ ...windowData(slug, record), chip: chipOf(slug) })
+
   /** main_widget.window_state: whether the widget window of `slug` shows. A slug with no record shows. */
   const shownOf = (slug: string): boolean => windowRecord(slug)?.shown ?? true
   function sendEvent(message: unknown): void {
@@ -1307,8 +1305,8 @@ export function apply(ctx: Context, config: Config): void {
     for (const open of [...events]) open.send(frame)
   }
   /**
-   * One frame of the events route for `slug`. An `added` frame carries the whole window data of its window and the text
-   * of its chip in `window`, and the shown state also in `shown`.
+   * One frame of the events route for `slug`. An `added` frame carries the whole window data of its window in `window`,
+   * the shown state also in `shown`, and the text of its chip in `chip` (window_manager.pill).
    */
   function pushEvent(message: { type: 'added' | 'removed', slug: string }): void {
     if (!windowed(message.slug)) return
@@ -1316,25 +1314,28 @@ export function apply(ctx: Context, config: Config): void {
       sendEvent(message)
       return
     }
-    const window = frameWindow(message.slug, windowRecord(message.slug))
-    sendEvent({ ...message, shown: window.shown, window })
+    const window = windowOf(message.slug)
+    sendEvent({ ...message, shown: window.shown, window, chip: chipOf(message.slug) })
   }
   /**
-   * The first frame of the events route: each slug with a widget window, its shown state, and its whole window data with
-   * the text of its chip.
+   * The first frame of the events route: each slug with a widget window, its shown state, its whole window data, and the
+   * text of its chip.
    */
-  function eventsHello(): { type: 'hello', slugs: string[], shown: Record<string, boolean>, windows: Record<string, WindowData> } {
+  function eventsHello(): {
+    type: 'hello', slugs: string[], shown: Record<string, boolean>, windows: Record<string, WindowData>, chips: Record<string, WindowChip>
+  } {
     const slugs = [...widgets.keys()].filter(windowed)
-    const windows = Object.fromEntries(slugs.map((slug) => [slug, frameWindow(slug, windowRecord(slug))]))
-    return { type: 'hello', slugs, shown: Object.fromEntries(slugs.map((slug) => [slug, windows[slug]?.shown ?? true])), windows }
+    const windows = Object.fromEntries(slugs.map((slug) => [slug, windowOf(slug)]))
+    const chips = Object.fromEntries(slugs.map((slug) => [slug, chipOf(slug)]))
+    return { type: 'hello', slugs, shown: Object.fromEntries(slugs.map((slug) => [slug, windows[slug]?.shown ?? true])), windows, chips }
   }
   ctx.on('domain/changed', (change) => {
     if (change.domain !== 'widgets') return
     if (change.table === 'windows') {
       // main_widget.window_state: the write is durable, so Electron main can obey it. A slug that is not live has no window.
       if (!widgets.has(change.key) || !windowed(change.key)) return
-      const window = frameWindow(change.key, change.operation === 'put' ? change.value as WindowRecord : undefined)
-      sendEvent({ type: 'window', slug: change.key, shown: window.shown, window })
+      const window = windowData(change.key, change.operation === 'put' ? change.value as WindowRecord : undefined)
+      sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
       signalMain()
       return
     }
@@ -1346,8 +1347,8 @@ export function apply(ctx: Context, config: Config): void {
       // text in a `window` frame. A window that is not minimised gets the text with the frame of its Minimise.
       const record = windowed(change.key) && widgets.get(change.key)?.registration.window.chip !== undefined ? windowRecord(change.key) : undefined
       if (record?.minimised === true) {
-        const window = frameWindow(change.key, record)
-        sendEvent({ type: 'window', slug: change.key, shown: window.shown, window })
+        const window = windowData(change.key, record)
+        sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
       }
     }
     else if (change.table === 'program') push(change.key, { type: 'program', rev })
