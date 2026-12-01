@@ -17,6 +17,7 @@ import { BrowserWindow, screen } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { isWidgetSlug, widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './deepwidgets-origin.ts'
 import { servePageFile } from './deepwidgets-page-path.ts'
+import type { CaptureTarget } from './deepwidgets-screenshot.ts'
 import { WidgetWindowBars, type WidgetBar } from './deepwidgets-window-bar.ts'
 import type { WidgetLayer } from './deepwidgets-window-bar-protocol.ts'
 import {
@@ -201,6 +202,17 @@ export class DesktopWidgetWindows {
     const answer = await servePageFile(request, folder ?? '', route.path, false)
     if (answer.status === 404 && route.orShell) return servers.shell(request, false)
     return answer
+  }
+
+  /**
+   * The page of the window of `slug` for the tool `widget_screenshot` (`window_manager.tools`), or undefined when no
+   * window of the slug is open. The page is the webContents of the window. The bar is another view over it.
+   * @param slug - the slug of the request.
+   */
+  captureTarget(slug: string): CaptureTarget | undefined {
+    const entry = this.windows.get(slug)
+    if (entry === undefined || entry.window.isDestroyed()) return undefined
+    return { page: entry.window.webContents, shown: entry.shown, loaded: entry.loaded === true }
   }
 
   /**
