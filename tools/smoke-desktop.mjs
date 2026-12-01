@@ -589,6 +589,13 @@ if (groupWatcher !== undefined) groupWatcher.stdin.write(`${String(groupId)}\n`)
 child.once('error', (error) => { note(`spawn error=${error.message}`) })
 note(`group=${String(groupId)} renderer=${String(rendererPort)} hostInspect=${String(hostInspectPort)} mainInspect=${String(mainInspectPort)}`)
 child.unref()
+/**
+ * smoke_main_needs_focus: in DSH_SMOKE_CONNECT, the first start opens the panel before the host is ready, and another
+ * app on this shared Mac can take the focus in that time. The run holds the panel open from its start, and gives the
+ * option of the app, so checkConnect can set it back.
+ */
+const connectHold = process.env.DSH_SMOKE_CONNECT === '1' ? holdPanelOpen(Date.now() + timeoutMs) : undefined
+connectHold?.catch(() => undefined)
 
 let hostPid
 /** The port of the host web server, as waitForHost found it. */
@@ -3848,8 +3855,7 @@ async function cursorRound(target, round, fixedPath, deadline, soon) {
  */
 async function checkConnect(deadline) {
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
-  // smoke_main_needs_focus: another app on this shared Mac can take the focus, so the panel keeps showing during the check.
-  const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
+  const hideOnBlur = await connectHold
   try {
     return await checkConnectPanel(deadline, soon)
   } finally {
@@ -3857,9 +3863,23 @@ async function checkConnect(deadline) {
   }
 }
 
+/** Set hideOnBlur of the panel to false as soon as Electron main has its menu bar. Gives the value of the app. */
+async function holdPanelOpen(until) {
+  let last
+  while (Date.now() < until) {
+    try {
+      return await withMenuBar(Math.min(until, Date.now() + 5000), "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
+    } catch (error) {
+      last = error
+    }
+    await delay(100)
+  }
+  throw new Error(`connect: the run could not hold the panel open: ${last instanceof Error ? last.message : String(last)}`)
+}
+
 async function checkConnectPanel(deadline, soon) {
   const opened = await pollMenuBar(soon(60_000), (value) => value.panel?.visible === true && value.panel.url === MAIN_PAGE_URL)
-  note(`connect panel at the first start=${JSON.stringify(opened.value?.panel)}`)
+  note(`connect panel at the first start=${JSON.stringify(opened.value)}`)
   if (!opened.ok) return `connect: the panel did not open by itself at the first start: ${JSON.stringify(opened.value)}`
   let target
   while (target === undefined && Date.now() < soon()) {
