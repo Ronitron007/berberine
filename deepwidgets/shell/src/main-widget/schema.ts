@@ -134,6 +134,35 @@ export const KitAnswerSchema = z.union([KitSchema.extend({ ok: z.literal(true) }
 export const LoginStatusSchema = z.enum(['enabled', 'requires-approval', 'not-registered', 'not-found'])
 export type LoginStatus = z.infer<typeof LoginStatusSchema>
 
+/**
+ * The end of a change of the entry of a chat app (type `ConnectResult` of main). A failure has the code of the writer,
+ * or `handler-error`. `command` is the exact command that the operator can run, for example with `cli-not-found`.
+ */
+export const ConnectResultSchema = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), code: z.string(), message: z.string(), command: z.string().optional() }),
+])
+
+/** The change of a chat app that runs now, or the end of its last change (`connect.wizard.async`, type `ConnectChange`). */
+export const ConnectChangeSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('running'), kind: z.enum(['add', 'remove']), startedAt: z.number() }),
+  z.object({ state: z.literal('done'), kind: z.enum(['add', 'remove']), endedAt: z.number(), outcome: ConnectResultSchema }),
+])
+export type ConnectChange = z.infer<typeof ConnectChangeSchema>
+
+/** One chat app of the Connect tab (`connect.wizard`): a row of the query `connectApps` of main (type `ConnectAppRow`). */
+export const ConnectAppSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  found: z.boolean(),
+  entry: z.boolean(),
+  preview: z.string(),
+  afterAdd: z.string(),
+  lastRequestAt: z.number().optional(),
+  change: ConnectChangeSchema.optional(),
+})
+export type ConnectApp = z.infer<typeof ConnectAppSchema>
+
 /** The launch-at-login switch, as Electron main reads it back. `settable` is false in a dev run. */
 export const LoginItemAnswerSchema = z.union([
   z.object({

@@ -28,7 +28,7 @@ import {
 } from './schema.ts'
 
 /** One section of the tab: a title, and its content. */
-function Section({ title, dw, children, extra }: { title: string, dw: string, children: ReactNode, extra?: Record<string, string> }) {
+export function Section({ title, dw, children, extra }: { title: string, dw: string, children: ReactNode, extra?: Record<string, string> }) {
   return (
     <section className="dwm-section" data-dw={dw} {...extra}>
       <h3 className="dwm-section-title">{title}</h3>
@@ -37,17 +37,17 @@ function Section({ title, dw, children, extra }: { title: string, dw: string, ch
   )
 }
 
-function Loading() {
+export function Loading() {
   return <div className="flex flex-col gap-2" aria-busy="true"><div className="dw-skeleton" /></div>
 }
 
 /** A section that the host did not fill, or a shape that the page can not read. */
-function SectionProblem({ text }: { text: string }) {
+export function SectionProblem({ text }: { text: string }) {
   return <div className="dwm-callout" data-tone="error" role="alert" data-dw="main-problem">{text}</div>
 }
 
 /** The refusal of a switch, under the section. */
-function CallError({ message }: { message: string | undefined }) {
+export function CallError({ message }: { message: string | undefined }) {
   if (message === undefined) return null
   return <span className="text-xs text-destructive" role="alert" data-dw="control-error">{message}</span>
 }
@@ -77,7 +77,7 @@ function useSwitchCall() {
  * Keep the answer of a switch until the query gives new data, so the switch does not go back to the old value
  * between the answer and the refresh.
  */
-function useAnswerUntilRefresh<T>(data: unknown): [T | undefined, (value: T) => void] {
+export function useAnswerUntilRefresh<T>(data: unknown): [T | undefined, (value: T) => void] {
   const [kept, setKept] = useState<{ base: unknown, value: T } | undefined>(undefined)
   return [kept !== undefined && kept.base === data ? kept.value : undefined, (value) => { setKept({ base: data, value }) }]
 }
@@ -369,7 +369,7 @@ export function ApprovedAgentsView() {
 }
 
 /** A button that copies `text`. It says for a moment that it copied, or that the copy failed. */
-function CopyButton({ text, label, dw }: { text: string, label: string, dw: string }) {
+export function CopyButton({ text, label, dw }: { text: string, label: string, dw: string }) {
   const [copied, setCopied] = useState<'copied' | 'failed' | undefined>(undefined)
   useEffect(() => {
     if (copied === undefined) return
