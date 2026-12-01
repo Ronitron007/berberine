@@ -7,6 +7,10 @@
  *   of main keep them. A size for sample gives not-resizable and changes nothing. A body with a lone x or an unknown
  *   field gives bad-request. The route refuses main with unknown-widget. A slug that is turned off or removed gets the
  *   JSON error no-window. A slug that this host never knew has no exact route, so it gets the 404 of the shared channel.
+ * - window_manager.pill: the route takes shown false, the Close of the pill. It writes the shown state as the Hide of
+ *   main does: the hello frame and the row of main give hidden, and the other window data and `chosen` stay. Shown true
+ *   brings the window back. A shown value that is not true or false gives bad-request. The service method setWindow of
+ *   widgetRecords, which the panel and agents use, refuses shown with bad-request. The route refuses shown for main.
  * - window_manager.data: after a host restart, the hello frame gives the same values.
  * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
  *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
@@ -295,6 +299,33 @@ async function samplePart() {
     hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, { ...want, shown: false }) && hasWindow(afterShow, want),
     JSON.stringify({ afterHide, afterShow }))
 
+  // window_manager.pill: Close of the pill is the Hide of main, through the route. It is an operator choice of the shown
+  // state: it writes only `shown`, and `chosen` stays.
+  const closed = await windowRoute('sample', { shown: false })
+  const afterClose = await helloWindow('sample')
+  const closedRows = await waitRows((rows) => rows.get('sample')?.window === 'hidden')
+  const reopened = await windowRoute('sample', { shown: true })
+  const afterOpen = await helloWindow('sample')
+  check('the route takes shown false (the Close of the pill): the hello frame and the row of main give hidden, and the other window data stays',
+    closed.status === 200 && closed.body?.ok === true && hasWindow(closed.body.window, { ...want, shown: false }) && hasWindow(afterClose, { ...want, shown: false })
+      && closedRows.get('sample')?.window === 'hidden',
+    JSON.stringify({ closed: closed.body, afterClose, row: closedRows.get('sample')?.window }))
+  check('the route takes shown true, and the window data is as before the Close',
+    reopened.status === 200 && hasWindow(reopened.body?.window, want) && hasWindow(afterOpen, want),
+    JSON.stringify({ reopened: reopened.body, afterOpen }))
+  const badShown = await windowRoute('sample', { shown: 'no' })
+  const serviceShown = await inHost(`
+    try {
+      await loader.ctx.get('widgetRecords').setWindow('sample', { shown: false })
+      return { stored: true }
+    } catch (error) {
+      return { code: error?.code ?? null, message: String(error?.message) }
+    }`)
+  const afterRefused = await helloWindow('sample')
+  check('a shown value that is not true or false gives bad-request, and the service method setWindow refuses shown with bad-request',
+    badShown.status === 400 && badShown.body?.error?.code === 'bad-request' && serviceShown?.code === 'bad-request' && hasWindow(afterRefused, want),
+    JSON.stringify({ badShown: badShown.body, serviceShown, afterRefused }))
+
   const size = await windowRoute('sample', { width: 400, height: 250 })
   const afterSize = await helloWindow('sample')
   check('a size for sample gives not-resizable and changes nothing',
@@ -313,10 +344,11 @@ async function samplePart() {
     [small, large].every((answer) => String(answer.body?.error?.message).includes('whole numbers of points from 80 to 4096')),
     JSON.stringify({ small: small.body, large: large.body }))
   const main = await windowRoute('main', { layer: 'normal' })
+  const mainShown = await windowRoute('main', { shown: false })
   const none = await windowRoute('no-such-widget', { layer: 'normal' })
-  check('the route refuses main with unknown-widget, and a slug that this host never knew gets 404',
-    main.status === 404 && main.body?.error?.code === 'unknown-widget' && none.status === 404,
-    JSON.stringify({ main, none }))
+  check('the route refuses main with unknown-widget, also for shown, and a slug that this host never knew gets 404',
+    main.status === 404 && main.body?.error?.code === 'unknown-widget' && mainShown.status === 404 && mainShown.body?.error?.code === 'unknown-widget' && none.status === 404,
+    JSON.stringify({ main, mainShown, none }))
   return want
 }
 

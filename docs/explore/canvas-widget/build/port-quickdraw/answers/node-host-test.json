@@ -1,0 +1,467 @@
+[
+ {
+  "name": "add",
+  "args": {
+   "elements": [
+    {
+     "type": "rectangle",
+     "id": "api",
+     "x": 80,
+     "y": 80,
+     "width": 180,
+     "height": 80,
+     "label": "API",
+     "fill": "#a5d8ff"
+    },
+    {
+     "type": "ellipse",
+     "id": "db",
+     "x": 420,
+     "y": 80,
+     "width": 160,
+     "height": 90,
+     "label": "Database",
+     "fill": "#b2f2bb"
+    },
+    {
+     "type": "arrow",
+     "id": "a1",
+     "from": "api",
+     "to": "db",
+     "label": "SQL"
+    },
+    {
+     "type": "text",
+     "id": "title",
+     "x": 80,
+     "y": 20,
+     "text": "Agent drew this",
+     "fontSize": 24
+    }
+   ]
+  },
+  "out": {
+   "added": [
+    "api",
+    "db",
+    "a1",
+    "title"
+   ],
+   "records": [
+    {
+     "id": "api",
+     "typeName": "shape",
+     "type": "geo",
+     "x": 80,
+     "y": 80,
+     "rot": 0,
+     "z": 1,
+     "props": {
+      "geo": "rectangle",
+      "w": 180,
+      "h": 80,
+      "color": "light-blue",
+      "size": "m",
+      "dash": "draw",
+      "fill": "solid",
+      "font": "draw",
+      "label": "API"
+     }
+    },
+    {
+     "id": "db",
+     "typeName": "shape",
+     "type": "geo",
+     "x": 420,
+     "y": 80,
+     "rot": 0,
+     "z": 2,
+     "props": {
+      "geo": "ellipse",
+      "w": 160,
+      "h": 90,
+      "color": "light-green",
+      "size": "m",
+      "dash": "draw",
+      "fill": "solid",
+      "font": "draw",
+      "label": "Database"
+     }
+    },
+    {
+     "id": "a1",
+     "typeName": "shape",
+     "type": "arrow",
+     "x": 267.9990818844292,
+     "y": 121.4848345740065,
+     "rot": 0,
+     "z": 3,
+     "props": {
+      "dx": 144.00183623114162,
+      "dy": 2.1818460035021445,
+      "bend": 0,
+      "color": "black",
+      "size": "m",
+      "dash": "solid",
+      "from": "api",
+      "to": "db"
+     }
+    },
+    {
+     "id": "a1.label",
+     "typeName": "shape",
+     "type": "text",
+     "x": 323.5,
+     "y": 109.37575757575756,
+     "rot": 0,
+     "z": 4,
+     "props": {
+      "text": "SQL",
+      "color": "black",
+      "size": "s",
+      "font": "draw",
+      "autosize": true,
+      "scale": 1,
+      "labelOf": "a1"
+     }
+    },
+    {
+     "id": "title",
+     "typeName": "shape",
+     "type": "text",
+     "x": 80,
+     "y": 20,
+     "rot": 0,
+     "z": 5,
+     "props": {
+      "text": "Agent drew this",
+      "color": "black",
+      "size": "m",
+      "font": "draw",
+      "autosize": true,
+      "scale": 0.9230769230769231
+     }
+    }
+   ],
+   "rev": 1
+  }
+ },
+ {
+  "name": "tree",
+  "out": {
+   "count": 5,
+   "lines": [
+    "api geo:rectangle at=80,80 size=180x80 \"API\" color=light-blue",
+    "db geo:ellipse at=420,80 size=160x90 \"Database\" color=light-green",
+    "a1 arrow at=268,121 size=144x2 api->db color=black",
+    "a1.label text at=324,109 size=33x26 \"SQL\" labelOf=a1 color=black",
+    "title text at=80,20 size=198x32 \"Agent drew this\" color=black"
+   ]
+  }
+ },
+ {
+  "name": "add",
+  "args": {
+   "elements": [
+    {
+     "type": "rectangle",
+     "id": "api",
+     "x": 0,
+     "y": 0
+    }
+   ]
+  },
+  "out": {
+   "error": "the id api exists"
+  }
+ },
+ {
+  "name": "update",
+  "args": {
+   "changes": [
+    {
+     "id": "db",
+     "x": 460,
+     "y": 260,
+     "fill": "#ffc9c9"
+    },
+    {
+     "id": "api",
+     "label": "API v2"
+    }
+   ]
+  },
+  "out": {
+   "updated": [
+    "db",
+    "api"
+   ],
+   "rerouted": [
+    "a1"
+   ],
+   "records": [
+    {
+     "id": "db",
+     "typeName": "shape",
+     "type": "geo",
+     "x": 460,
+     "y": 260,
+     "rot": 0,
+     "z": 2,
+     "props": {
+      "geo": "ellipse",
+      "w": 160,
+      "h": 90,
+      "color": "light-red",
+      "size": "m",
+      "dash": "draw",
+      "fill": "solid",
+      "font": "draw",
+      "label": "Database"
+     }
+    },
+    {
+     "id": "api",
+     "typeName": "shape",
+     "type": "geo",
+     "x": 80,
+     "y": 80,
+     "rot": 0,
+     "z": 1,
+     "props": {
+      "geo": "rectangle",
+      "w": 180,
+      "h": 80,
+      "color": "light-blue",
+      "size": "m",
+      "dash": "draw",
+      "fill": "solid",
+      "font": "draw",
+      "label": "API v2"
+     }
+    },
+    {
+     "id": "a1",
+     "typeName": "shape",
+     "type": "arrow",
+     "x": 257.15541752799936,
+     "y": 163.57770876399968,
+     "rot": 0,
+     "z": 3,
+     "props": {
+      "dx": 195.68916494400128,
+      "dy": 97.84458247200064,
+      "bend": 0,
+      "color": "black",
+      "size": "m",
+      "dash": "solid",
+      "from": "api",
+      "to": "db"
+     }
+    }
+   ],
+   "rev": 2
+  }
+ },
+ {
+  "name": "update",
+  "args": {
+   "changes": [
+    {
+     "id": "nope",
+     "x": 1
+    }
+   ]
+  },
+  "out": {
+   "error": "unknown id nope"
+  }
+ },
+ {
+  "name": "tree",
+  "out": {
+   "count": 5,
+   "lines": [
+    "api geo:rectangle at=80,80 size=180x80 \"API v2\" color=light-blue",
+    "db geo:ellipse at=460,260 size=160x90 \"Database\" color=light-red",
+    "a1 arrow at=257,164 size=196x98 api->db color=black",
+    "a1.label text at=339,199 size=33x26 \"SQL\" labelOf=a1 color=black",
+    "title text at=80,20 size=198x32 \"Agent drew this\" color=black"
+   ]
+  }
+ },
+ {
+  "name": "sync",
+  "args": {
+   "put": [
+    {
+     "id": "api",
+     "typeName": "shape",
+     "type": "geo",
+     "x": 120,
+     "y": 300,
+     "rot": 0,
+     "z": 1,
+     "props": {
+      "geo": "rectangle",
+      "w": 180,
+      "h": 80,
+      "color": "light-blue",
+      "size": "m",
+      "dash": "draw",
+      "fill": "solid",
+      "font": "draw",
+      "label": "API v2"
+     }
+    }
+   ],
+   "removed": []
+  },
+  "out": {
+   "count": 5,
+   "rerouted": [
+    "a1"
+   ]
+  }
+ },
+ {
+  "name": "tree",
+  "out": {
+   "count": 5,
+   "lines": [
+    "api geo:rectangle at=120,300 size=180x80 \"API v2\" color=light-blue",
+    "db geo:ellipse at=460,260 size=160x90 \"Database\" color=light-red",
+    "a1 arrow at=308,314 size=144x15 api->db color=black",
+    "a1.label text at=364,309 size=33x26 \"SQL\" labelOf=a1 color=black",
+    "title text at=80,20 size=198x32 \"Agent drew this\" color=black"
+   ]
+  }
+ },
+ {
+  "name": "add",
+  "args": {
+   "elements": [
+    {
+     "type": "freedraw",
+     "points": [
+      [
+       10,
+       10
+      ],
+      [
+       30,
+       40
+      ],
+      [
+       60,
+       20
+      ]
+     ],
+     "color": "red"
+    },
+    {
+     "type": "note",
+     "x": 700,
+     "y": 80,
+     "text": "hi"
+    }
+   ]
+  },
+  "out": {
+   "added": [
+    "el1",
+    "el2"
+   ],
+   "records": [
+    {
+     "id": "el1",
+     "typeName": "shape",
+     "type": "draw",
+     "x": 10,
+     "y": 10,
+     "rot": 0,
+     "z": 6,
+     "props": {
+      "pts": [
+       0,
+       0,
+       0.5,
+       20,
+       30,
+       0.5,
+       50,
+       10,
+       0.5
+      ],
+      "color": "red",
+      "size": "m",
+      "dash": "draw",
+      "done": true
+     }
+    },
+    {
+     "id": "el2",
+     "typeName": "shape",
+     "type": "note",
+     "x": 700,
+     "y": 80,
+     "rot": 0,
+     "z": 7,
+     "props": {
+      "text": "hi",
+      "color": "yellow",
+      "size": "m",
+      "font": "draw",
+      "scale": 1
+     }
+    }
+   ],
+   "rev": 3
+  }
+ },
+ {
+  "name": "remove",
+  "args": {
+   "ids": [
+    "db"
+   ]
+  },
+  "out": {
+   "removed": [
+    "db"
+   ],
+   "unknown": [],
+   "unbound": [
+    "a1"
+   ],
+   "rev": 4
+  }
+ },
+ {
+  "name": "tree",
+  "out": {
+   "count": 6,
+   "lines": [
+    "api geo:rectangle at=120,300 size=180x80 \"API v2\" color=light-blue",
+    "a1 arrow at=308,314 size=144x15 color=black",
+    "a1.label text at=364,309 size=33x26 \"SQL\" labelOf=a1 color=black",
+    "title text at=80,20 size=198x32 \"Agent drew this\" color=black",
+    "el1 draw at=10,10 size=50x30 color=red",
+    "el2 note at=700,80 size=200x200 \"hi\" color=yellow"
+   ]
+  }
+ },
+ {
+  "name": "clear",
+  "out": {
+   "rev": 5
+  }
+ },
+ {
+  "name": "tree",
+  "out": {
+   "count": 0,
+   "lines": []
+  }
+ }
+]

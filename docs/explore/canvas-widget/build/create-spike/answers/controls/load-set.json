@@ -1,0 +1,74 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "set",
+    "args": {
+      "units": "m",
+      "parts": [
+        {
+          "id": "top",
+          "shape": "box",
+          "size": [
+            1.2,
+            0.04,
+            0.6
+          ],
+          "pos": [
+            0,
+            0.73,
+            0
+          ],
+          "color": "#b5895a"
+        },
+        {
+          "id": "leg",
+          "shape": "array",
+          "of": {
+            "shape": "box",
+            "size": [
+              0.05,
+              0.71,
+              0.05
+            ],
+            "pos": [
+              -0.55,
+              0.355,
+              -0.25
+            ],
+            "color": "#7a5a3a"
+          },
+          "count": 2,
+          "step": [
+            1.1,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "stay",
+          "shape": "rod",
+          "from": [
+            -0.55,
+            0.3,
+            -0.25
+          ],
+          "to": [
+            0.55,
+            0.3,
+            -0.25
+          ],
+          "r": 0.01
+        }
+      ]
+    }
+  },
+  "ms": 15,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 4
+    },
+    "rev": 185
+  }
+}

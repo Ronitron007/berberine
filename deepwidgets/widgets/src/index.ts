@@ -321,6 +321,16 @@ export interface WindowChange {
 }
 
 /**
+ * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
+ * also `shown`. Only the route takes `shown`: the Close in the more menu of the pill sends `shown` false
+ * (`window_manager.pill`). The service method `setWindow` refuses it, so the panel shows and hides a window only with
+ * `setWindowShown`, and an agent (`window_set`) can not change the shown state.
+ */
+interface WindowRouteChange extends WindowChange {
+  shown?: boolean
+}
+
+/**
  * Who makes a change of the window data. A value of the `operator`, on the bar or in the panel, is an operator choice.
  * A value of an `agent`, through `window_set` (`window_manager.tools`), is not one. An agent can not change a field with
  * an operator choice, it can not move a locked window, and it can not reset the position.
@@ -584,15 +594,18 @@ function windowDefaults(slug: string, value: unknown): Readonly<Required<WidgetW
 
 /**
  * Parse the body of `POST /api/widget-windows/<slug>` (`window_manager.route`) at the boundary.
+ * @param route - true for the body of the route: it can also hold `shown`, the Close of the pill.
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
-function parseWindowChange(body: unknown): WindowChange {
+function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
   const { layer, locked, x, y, width, height, reset, ...rest } = body as Record<string, unknown>
-  const unknown = Object.keys(rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, or reset`)
-  const change: WindowChange = {}
+  const { shown, ...others } = rest
+  const unknown = Object.keys(route ? others : rest)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, ' : ''}or reset`)
+  const change: WindowRouteChange = {}
+  if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
   if (x !== undefined || y !== undefined) {
@@ -1662,7 +1675,7 @@ export function apply(ctx: Context, config: Config): void {
       requestBody: 'buffered',
       fetch: guarded(async (request) => {
         try {
-          const change = parseWindowChange(await readBody(request))
+          const change = parseWindowChange(await readBody(request), true)
           return json(200, { ok: true, window: await setWindow(slug, change, 'operator') })
         } catch (error) {
           return failure(error)
@@ -2016,7 +2029,9 @@ export function apply(ctx: Context, config: Config): void {
   }
   /**
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
-   * `chosen`. `reset` deletes the position and its choice.
+   * `chosen`. `reset` deletes the position and its choice. `shown` is the Close of the pill (window_manager.pill): it
+   * writes the shown state as the Hide of main does (main_widget.window_state), in the same record write, and `chosen`
+   * does not name it. Only the route gives `shown`, always with `by` `operator`.
    *
    * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` and the lock at its
    * turn on the write chain, so an operator choice or a lock that lands just before it refuses it. A lock stops each
@@ -2027,7 +2042,7 @@ export function apply(ctx: Context, config: Config): void {
    *   with an operator choice, `window-locked` for an agent position of a locked window, and `bad-request` for an agent
    *   change with `reset`. A refused change writes nothing.
    */
-  async function setWindow(slug: string, change: WindowChange, by: WindowCaller): Promise<WindowData> {
+  async function setWindow(slug: string, change: WindowRouteChange, by: WindowCaller): Promise<WindowData> {
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     if (!widgets.has(slug)) throw new WindowError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
     if (by === 'agent' && change.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
@@ -2046,6 +2061,7 @@ export function apply(ctx: Context, config: Config): void {
       const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
       if (change.layer !== undefined) next.layer = change.layer
       if (change.locked !== undefined) next.locked = change.locked
+      if (change.shown !== undefined) next.shown = change.shown
       if (change.x !== undefined && change.y !== undefined) {
         next.x = change.x
         next.y = change.y

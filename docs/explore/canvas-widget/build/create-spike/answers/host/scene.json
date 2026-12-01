@@ -1,0 +1,118 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "scene",
+    "args": {}
+  },
+  "ms": 5,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "units": "m",
+      "parts": [
+        {
+          "id": "top",
+          "shape": "box",
+          "size": [
+            1.2,
+            0.04,
+            0.6
+          ],
+          "pos": [
+            0,
+            0.73,
+            0
+          ],
+          "color": "#b5895a"
+        },
+        {
+          "shape": "box",
+          "size": [
+            0.05,
+            0.71,
+            0.05
+          ],
+          "pos": [
+            -0.55,
+            0.355,
+            -0.25
+          ],
+          "color": "#7a5a3a",
+          "id": "leg.0"
+        },
+        {
+          "shape": "box",
+          "size": [
+            0.05,
+            0.71,
+            0.05
+          ],
+          "pos": [
+            0.55,
+            0.355,
+            -0.25
+          ],
+          "color": "#7a5a3a",
+          "id": "leg.1"
+        },
+        {
+          "id": "stay",
+          "shape": "rod",
+          "from": [
+            -0.55,
+            0.3,
+            -0.25
+          ],
+          "to": [
+            0.55,
+            0.3,
+            -0.25
+          ],
+          "r": 0.01
+        },
+        {
+          "id": "lamp",
+          "shape": "cylinder",
+          "r": 0.05,
+          "h": 0.3,
+          "pos": [
+            0.4,
+            0.904,
+            0
+          ],
+          "color": "#eeeeee"
+        },
+        {
+          "id": "ring",
+          "shape": "torus",
+          "r": 0.1,
+          "tube": 0.01,
+          "pos": [
+            -0.3,
+            0.86,
+            0
+          ]
+        }
+      ],
+      "width": 400,
+      "height": 300,
+      "items": [],
+      "view": {
+        "layout": "quad",
+        "labels": true,
+        "focus": [
+          "lamp",
+          "top"
+        ],
+        "azimuth": 35,
+        "elevation": 25
+      },
+      "selected": [],
+      "key": "dab913b0",
+      "reportKey": ""
+    },
+    "rev": 15
+  }
+}

@@ -39,9 +39,10 @@ export interface HostWindowData extends WidgetWindowData {
 
 /**
  * An operator choice that Electron main did not get the Host to store yet (`window_manager.route`). Each field is one
- * change of the bar or of the window edges.
+ * change of the bar or of the window edges. `shown` false is the Close of the more menu (`window_manager.pill`).
  */
 export interface PendingChoice {
+  readonly shown?: boolean
   readonly layer?: WidgetLayer
   readonly locked?: boolean
   readonly position?: ScreenPoint
@@ -114,6 +115,7 @@ export function withPending(host: WidgetWindowData, pending: PendingChoice | und
  */
 export function choiceBody(pending: PendingChoice): Record<string, unknown> {
   return {
+    ...(pending.shown === undefined ? {} : { shown: pending.shown }),
     ...(pending.layer === undefined ? {} : { layer: pending.layer }),
     ...(pending.locked === undefined ? {} : { locked: pending.locked }),
     ...(pending.position === undefined ? {} : { x: pending.position.x, y: pending.position.y }),
@@ -131,6 +133,7 @@ export function settleChoice(pending: PendingChoice | undefined, sent: PendingCh
   if (pending === undefined) return undefined
   const same = (a: ScreenPoint | PendingChoice['size'] | undefined, b: typeof a): boolean => JSON.stringify(a) === JSON.stringify(b)
   const rest: { -readonly [K in keyof PendingChoice]: PendingChoice[K] } = {}
+  if (pending.shown !== undefined && pending.shown !== sent.shown) rest.shown = pending.shown
   if (pending.layer !== undefined && pending.layer !== sent.layer) rest.layer = pending.layer
   if (pending.locked !== undefined && pending.locked !== sent.locked) rest.locked = pending.locked
   if (pending.position !== undefined && !same(pending.position, sent.position)) rest.position = pending.position

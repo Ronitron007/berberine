@@ -1,0 +1,26 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "rectangle",
+          "id": "api",
+          "x": 0,
+          "y": 0
+        }
+      ]
+    }
+  },
+  "ms": 5,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "handler-error",
+      "message": "the id api exists",
+      "nextStep": "The action threw. Do not retry unchanged. Tell the user the message."
+    }
+  }
+}

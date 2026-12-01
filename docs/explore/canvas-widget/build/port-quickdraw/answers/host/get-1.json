@@ -1,0 +1,153 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "get",
+    "args": {}
+  },
+  "ms": 9,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 7,
+      "records": [
+        {
+          "id": "api",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 80,
+          "y": 80,
+          "rot": 0,
+          "z": 1,
+          "props": {
+            "geo": "rectangle",
+            "w": 180,
+            "h": 80,
+            "color": "light-blue",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "API v2"
+          }
+        },
+        {
+          "id": "db",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 460,
+          "y": 80,
+          "rot": 0,
+          "z": 2,
+          "props": {
+            "geo": "ellipse",
+            "w": 160,
+            "h": 90,
+            "color": "light-red",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Database"
+          }
+        },
+        {
+          "id": "a1",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 267.9992696398396,
+          "y": 121.32431445459243,
+          "rot": 0,
+          "z": 3,
+          "props": {
+            "dx": 184.00146072032078,
+            "dy": 2.4865062259502793,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "db"
+          }
+        },
+        {
+          "id": "a1.label",
+          "typeName": "shape",
+          "type": "text",
+          "x": 343.5,
+          "y": 109.36756756756756,
+          "rot": 0,
+          "z": 4,
+          "props": {
+            "text": "SQL",
+            "color": "black",
+            "size": "s",
+            "font": "draw",
+            "autosize": true,
+            "scale": 1,
+            "labelOf": "a1"
+          }
+        },
+        {
+          "id": "title",
+          "typeName": "shape",
+          "type": "text",
+          "x": 80,
+          "y": 20,
+          "rot": 0,
+          "z": 5,
+          "props": {
+            "text": "Agent drew this",
+            "color": "black",
+            "size": "m",
+            "font": "draw",
+            "autosize": true,
+            "scale": 0.9230769230769231
+          }
+        },
+        {
+          "id": "cache",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 420,
+          "y": 260,
+          "rot": 0,
+          "z": 6,
+          "props": {
+            "geo": "diamond",
+            "w": 140,
+            "h": 100,
+            "color": "yellow",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Cache"
+          }
+        },
+        {
+          "id": "a2",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 244.24725900335744,
+          "y": 164.0843100332435,
+          "rot": 0,
+          "z": 7,
+          "props": {
+            "dx": 168.87390304591668,
+            "dy": 100.26887993351303,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "api",
+            "to": "cache"
+          }
+        }
+      ],
+      "agentRev": 7,
+      "userWrites": 0
+    },
+    "rev": 7
+  }
+}

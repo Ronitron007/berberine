@@ -1,0 +1,24 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "nope",
+          "x": 1
+        }
+      ]
+    }
+  },
+  "ms": 18,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "handler-error",
+      "message": "unknown id nope",
+      "nextStep": "The action threw. Do not retry unchanged. Tell the user the message."
+    }
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "cv",
+          "x": 720
+        }
+      ]
+    }
+  },
+  "ms": 17,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "cv"
+      ],
+      "rerouted": [],
+      "records": [
+        {
+          "id": "cv",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 720,
+          "y": 420,
+          "rot": 0,
+          "z": 8,
+          "props": {
+            "geo": "star",
+            "w": 100,
+            "h": 100,
+            "color": "orange",
+            "size": "m",
+            "dash": "draw",
+            "fill": "none",
+            "font": "draw",
+            "label": "cov"
+          }
+        }
+      ],
+      "rev": 14
+    },
+    "rev": 18
+  }
+}

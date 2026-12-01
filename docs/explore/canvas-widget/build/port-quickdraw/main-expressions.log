@@ -1,0 +1,6 @@
+2026-12-01 17:23:45	JSON.stringify(require("electron").BrowserWindow.getAllWindows().map((w) => ({ url: w.webContents.getURL().slice(0, 48), visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused(), top: w.isAlwaysOnTop(), throttling: w.webContents.getBackgroundThrottling(), bounds: w.getBounds() })))
+2026-12-01 17:24:06	JSON.stringify(require("electron").BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("w-quickboard")).map((w) => ({ visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused() })))
+2026-12-01 17:24:23	JSON.stringify(require("electron").BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("w-quickboard")).map((w) => ({ visible: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused() })))
+2026-12-01 17:26:49	require("electron").BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("w-quickboard")).map((w) => { w.webContents.setBackgroundThrottling(false); return w.webContents.getBackgroundThrottling() })
+2026-12-01 17:27:42	require("electron").BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("w-quickboard")).map((w) => { w.webContents.setBackgroundThrottling(true); return w.webContents.getBackgroundThrottling() })
+2026-12-01 17:27:58	require("electron").app.quit(), "quit"

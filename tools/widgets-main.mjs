@@ -34,6 +34,13 @@
  *   deletes it and its choice, and keeps the other choices.
  * - main_widget.widgets in safe mode: a second host start with DEEPWIDGETS_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
+ * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 5 chat apps of the first set, and the
+ *   preview of Cursor names the fixed path. connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and
+ *   --app cursor, and connectApps then shows the entry. disconnectApp removes it. An app outside the set is refused.
+ * - connect.wizard.async: the PATH of the host has a stub claude that sleeps 3 s, and no codex. connectApp of
+ *   claude-code answers in at most 1 s with the change that runs. A second connectApp gives connect-busy, and a mutation
+ *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
+ *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 8 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -54,7 +61,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { createWriteStream, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -1021,6 +1028,90 @@ async function hostPart() {
   await silentParentPart(port)
   await kitLockPart(port)
   await kitUnavailablePart(port)
+  await connectPart(port)
+}
+
+/** The row of `app` in the answer of connectApps, polled until `test` holds, for at most `ms`. */
+async function waitConnect(app, test, ms = 15_000) {
+  let row
+  for (const until = Date.now() + ms; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 100))) {
+    const answer = await route('main', 'connectApps').catch(() => undefined)
+    row = answer?.body?.result?.apps?.find((item) => item.id === app)
+    if (row !== undefined && test(row)) return row
+  }
+  return row
+}
+
+const changeDone = (row) => row?.change?.state === 'done'
+
+/**
+ * connect.writers.actions and connect.wizard.async: the actions connectApps, connectApp, and disconnectApp of main, with
+ * a temporary HOME. The PATH of the host has only a stub claude and the system folders, so no real claude or codex of
+ * this computer runs.
+ */
+async function connectPart(port) {
+  const osHome = join(work, 'os-home')
+  const bin = join(work, 'connect-bin')
+  const cliLog = join(work, 'connect-cli.log')
+  mkdirSync(osHome, { recursive: true })
+  mkdirSync(bin, { recursive: true })
+  writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(cliLog)}\nsleep 3\n`, { mode: 0o755 })
+  await stopHost()
+  await startHost(port, { HOME: osHome, PATH: `${bin}:/usr/bin:/bin`, CLAUDE_CONFIG_DIR: '', CODEX_HOME: '' })
+  let up = await route('main', 'connectApps').catch(() => undefined)
+  for (let i = 0; i < 100 && up?.body?.ok !== true; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    up = await route('main', 'connectApps').catch(() => undefined)
+  }
+  const fixedPath = join(home, 'bin', 'deepwidgets-mcp')
+  const apps = up?.body?.result?.apps
+  check('connect: connectApps gives the 5 chat apps of the first set in order',
+    Array.isArray(apps) && JSON.stringify(apps.map((app) => app.id)) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex']), JSON.stringify(up?.body))
+  const before = apps?.find((app) => app.id === 'cursor')
+  check('connect: the Cursor row has no entry, and its preview names the fixed path', before?.entry === false && before.preview.includes(fixedPath) && typeof before.afterAdd === 'string', JSON.stringify(before))
+  const added = await route('main', 'connectApp', { app: 'cursor' })
+  const addedRow = await waitConnect('cursor', changeDone)
+  const file = join(osHome, '.cursor', 'mcp.json')
+  const written = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+  check('connect: connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and --app cursor',
+    added.body?.result?.ok === true && addedRow?.change?.outcome?.ok === true && written?.mcpServers?.deepwidgets?.command === fixedPath && JSON.stringify(written.mcpServers.deepwidgets.args) === '["--app","cursor"]',
+    JSON.stringify({ added: added.body, change: addedRow?.change, written }))
+  check('connect: connectApps then shows the entry of Cursor', addedRow?.entry === true, JSON.stringify(addedRow))
+  const removed = await route('main', 'disconnectApp', { app: 'cursor' })
+  const removedRow = await waitConnect('cursor', (row) => changeDone(row) && row.change.kind === 'remove')
+  const left = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
+  check('connect: disconnectApp removes the entry', removed.body?.result?.ok === true && removedRow?.change?.outcome?.ok === true && removedRow.entry === false && left !== undefined && left.mcpServers?.deepwidgets === undefined,
+    JSON.stringify({ removed: removed.body, change: removedRow?.change, left }))
+  const refused = await route('main', 'connectApp', { app: 'not-an-app' })
+  check('connect: connectApp refuses an app outside the first set with invalid-args', refused.status === 422 && refused.body?.ok === false && refused.body.error?.code === 'invalid-args', JSON.stringify(refused))
+
+  const started = await timedRoute('connectApp', { app: 'claude-code' })
+  const change = started.body?.result?.change
+  check('connect: connectApp of claude-code answers in at most 1 s with the change that runs',
+    started.ms <= 1_000 && started.body?.result?.ok === true && started.body.result.app === 'claude-code' && change?.state === 'running' && change.kind === 'add',
+    JSON.stringify({ ms: started.ms, body: started.body }))
+  const busy = await timedRoute('connectApp', { app: 'claude-code' })
+  check('connect: a second connectApp of claude-code while the first runs gives connect-busy', refusedWith(busy) === 'connect-busy', JSON.stringify(busy.body))
+  const other = await timedRoute('setLoginItem', { open: false })
+  check('connect: a mutation of main answers in at most 1 s while the change runs (connect_blocks_main_queue)',
+    other.ms <= 1_000 && other.body?.ok === true, JSON.stringify({ ms: other.ms, body: other.body }))
+  const running = await waitConnect('claude-code', () => true, 1_000)
+  check('connect: connectApps gives the change that runs', running?.change?.state === 'running', JSON.stringify(running))
+  const ended = await waitConnect('claude-code', changeDone)
+  const args = existsSync(cliLog) ? readFileSync(cliLog, 'utf8').trim() : ''
+  check('connect: after the change ends, connectApps gives its result in change, and the stub got the exact command',
+    ended?.change?.state === 'done' && ended.change.kind === 'add' && ended.change.outcome?.ok === true && ended.change.startedAt === change?.startedAt
+      && ended.change.endedAt >= ended.change.startedAt
+      && args === `mcp add --scope user deepwidgets -- ${fixedPath} --app claude-code`,
+    JSON.stringify({ change: ended?.change, args }))
+
+  const codex = await route('main', 'connectApp', { app: 'codex' })
+  const failed = await waitConnect('codex', changeDone)
+  const outcome = failed?.change?.outcome
+  check('connect: connectApp of codex with no codex on the PATH ends with cli-not-found and the exact command in change',
+    codex.body?.result?.ok === true && outcome?.ok === false && outcome.code === 'cli-not-found' && outcome.command === `codex mcp add deepwidgets -- ${fixedPath} --app codex`
+      && typeof outcome.message === 'string' && failed.entry === false,
+    JSON.stringify({ answer: codex.body, change: failed?.change }))
 }
 
 /**

@@ -85,6 +85,8 @@ import { slugOfHost, withWidgetCsp } from './deepwidgets-origin.ts'
 import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
 // deepwidgets-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
 import { DesktopLoginItem } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
+import { captureWidget } from './deepwidgets-screenshot.ts'
 // deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
 import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
 // deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
@@ -611,7 +613,9 @@ async function main(): Promise<void> {
       // deepwidgets-trim: main_widget.settings. The Host asks for the login item of the Settings tab.
       // }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) })
       }, (mcp) => { mcpLink?.update(mcp) }, check => renderChecks.run(check), (pages) => { widgetWindows.setPages(pages) },
-      open => loginItem.answer(open))
+      // deepwidgets-trim: window_manager.tools. The Host asks for the screenshot of the page of a widget window.
+      // open => loginItem.answer(open))
+      open => loginItem.answer(open), slug => captureWidget(slug, widgetWindows.captureTarget(slug)))
     return {
       start: async () => {
         traceSteps.step('host-started')
@@ -1275,6 +1279,8 @@ async function main(): Promise<void> {
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
+      // deepwidgets-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
+      connectSeen: join(resolveDshHome(undefined, process.env), 'deepwidgets', 'connect-seen'),
     })
   }
   const backgroundNotice = process.platform === 'win32'

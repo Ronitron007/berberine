@@ -1,0 +1,99 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "rectangle",
+          "id": "h1",
+          "x": 80,
+          "y": 420,
+          "width": 160,
+          "height": 70,
+          "label": "Hidden add",
+          "fill": "#d0bfff"
+        },
+        {
+          "type": "arrow",
+          "id": "ha",
+          "from": "cache",
+          "to": "h1",
+          "label": "while hidden"
+        }
+      ]
+    }
+  },
+  "ms": 28,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "h1",
+        "ha"
+      ],
+      "records": [
+        {
+          "id": "h1",
+          "typeName": "shape",
+          "type": "geo",
+          "x": 80,
+          "y": 420,
+          "rot": 0,
+          "z": 9,
+          "props": {
+            "geo": "rectangle",
+            "w": 160,
+            "h": 70,
+            "color": "light-violet",
+            "size": "m",
+            "dash": "draw",
+            "fill": "solid",
+            "font": "draw",
+            "label": "Hidden add"
+          }
+        },
+        {
+          "id": "ha",
+          "typeName": "shape",
+          "type": "arrow",
+          "x": 412.6758443678157,
+          "y": 343.9757653535355,
+          "rot": 0,
+          "z": 10,
+          "props": {
+            "dx": -165.69651632183837,
+            "dy": 72.80604505050474,
+            "bend": 0,
+            "color": "black",
+            "size": "m",
+            "dash": "solid",
+            "from": "cache",
+            "to": "h1"
+          }
+        },
+        {
+          "id": "ha.label",
+          "typeName": "shape",
+          "type": "text",
+          "x": 263.8275862068965,
+          "y": 367.1787878787879,
+          "rot": 0,
+          "z": 11,
+          "props": {
+            "text": "while hidden",
+            "color": "black",
+            "size": "s",
+            "font": "draw",
+            "autosize": true,
+            "scale": 1,
+            "labelOf": "ha"
+          }
+        }
+      ],
+      "rev": 15
+    },
+    "rev": 19
+  }
+}

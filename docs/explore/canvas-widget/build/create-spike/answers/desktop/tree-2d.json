@@ -1,0 +1,27 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "2d",
+      "board": {
+        "width": 400,
+        "height": 300
+      },
+      "lines": [
+        "r1 rect box=[20,20]..[160,100]",
+        "e1 ellipse box=[80,65]..[160,115]",
+        "a1 arrow box=[160,60]..[300,60]",
+        "p1 path box=[300,200]..[420,250]",
+        "t1 text box=[20,262]..[117.2,284.5] \"desk plan\""
+      ]
+    },
+    "rev": 32
+  }
+}

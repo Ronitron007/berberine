@@ -1,0 +1,23 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 0,
+      "pending": 4,
+      "lines": [
+        "api rectangle at=80,80 size=180x80 \"API\" (pending)",
+        "db ellipse at=420,80 size=160x90 \"Database\" (pending)",
+        "a1 arrow at=0,0 size=?x? \"SQL\" api->db (pending)",
+        "title text at=80,20 size=?x? \"Agent drew this\" (pending)"
+      ]
+    },
+    "rev": 1
+  }
+}

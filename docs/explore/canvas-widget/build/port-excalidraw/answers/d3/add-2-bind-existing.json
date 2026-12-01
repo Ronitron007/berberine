@@ -1,0 +1,40 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "add",
+    "args": {
+      "elements": [
+        {
+          "type": "diamond",
+          "id": "cache",
+          "x": 420,
+          "y": 260,
+          "width": 140,
+          "height": 100,
+          "label": "Cache",
+          "fill": "#ffec99"
+        },
+        {
+          "type": "arrow",
+          "id": "a2",
+          "from": "api",
+          "to": "cache"
+        }
+      ]
+    }
+  },
+  "ms": 18,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "cache",
+        "a2"
+      ],
+      "rev": 9,
+      "note": "pending until the board window converts them"
+    },
+    "rev": 19
+  }
+}

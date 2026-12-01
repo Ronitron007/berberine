@@ -167,3 +167,18 @@
 .dwm-settings-list .dwm-setting-row + .dwm-setting-row { border-top: 1px solid var(--border); }
 .dwm-path { color: var(--muted-foreground); overflow-wrap: anywhere; }
 .dwm-path code { font-family: var(--ds-font-family-code), monospace; font-size: 11px; color: var(--foreground); }
+
+/* ---- the Connect tab (connect.wizard) ---- */
+.dwm-connect-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
+.dwm-settings-list .dwm-connect-row + .dwm-connect-row { border-top: 1px solid var(--border); }
+.dwm-preview {
+  display: block;
+  padding: 4px 6px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-markdown-inline-code, var(--muted));
+  font-family: var(--ds-font-family-code), monospace;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}

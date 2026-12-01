@@ -1,0 +1,32 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "update",
+    "args": {
+      "changes": [
+        {
+          "id": "db",
+          "x": 460,
+          "backgroundColor": "#ffc9c9"
+        },
+        {
+          "id": "api",
+          "label": "API v2"
+        }
+      ]
+    }
+  },
+  "ms": 23,
+  "isError": false,
+  "body": {
+    "result": {
+      "updated": [
+        "db",
+        "api"
+      ],
+      "rev": 10
+    },
+    "rev": 21
+  }
+}
