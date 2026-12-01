@@ -12,6 +12,8 @@
   },
   "dependencies": {
     "@openuidev/react-lang": "1.0.1",
+    "@quickdrawjs/core": "0.3.0",
+    "@quickdrawjs/react": "0.3.0",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",

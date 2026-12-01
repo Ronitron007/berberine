@@ -581,7 +581,7 @@ async function windowDataPart(call) {
 }
 
 /** The core of the kit (kit.terms), in the order of read(). */
-const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell']
+const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** The time that one change of the kit may take in this check. A change runs pnpm online. */
 const KIT_CHANGE_MS = 300_000
 
@@ -719,7 +719,7 @@ async function kitPart(call) {
   const brokenKit = await kitSettings()
   const brokenSet = await route('main', 'setRefuseBuilds', { names: [] })
   check('with a settings file that does not parse, only the refuse list of the part kit is a refusal, and setRefuseBuilds refuses with settings-unreadable and keeps the file',
-    kitReady(brokenKit) && brokenKit.core?.length === 8 && brokenKit.refuseBuilds?.ok === false && brokenKit.refuseBuilds.code === 'settings-unreadable'
+    kitReady(brokenKit) && brokenKit.core?.length === KIT_CORE.length && brokenKit.refuseBuilds?.ok === false && brokenKit.refuseBuilds.code === 'settings-unreadable'
       && refusedWith(brokenSet) === 'settings-unreadable' && readFileSync(settingsFile, 'utf8') === broken,
     JSON.stringify({ list: brokenKit?.refuseBuilds, status: brokenKit?.status, set: brokenSet.body }))
   writeFileSync(settingsFile, kept)
