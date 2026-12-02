@@ -91,6 +91,18 @@ function parseWidgetEvent(data: string): WidgetEvent | undefined {
   return undefined
 }
 
+/**
+ * The main-frame document of the current load of a window (`agent_library.serving.failures`). Each new document has
+ * its own render frame, so an event of the document that the load replaced does not count for it.
+ */
+interface LoadDocument {
+  readonly url: string
+  readonly processId: number
+  readonly routingId: number
+  /** True after `did-frame-finish-load` of this render frame: the document loaded. */
+  done: boolean
+}
+
 /** One open panel window and the page that it shows. */
 interface WidgetWindow {
   readonly window: BrowserWindow
@@ -126,6 +138,10 @@ interface WidgetWindow {
   nativeMoving: boolean
   /** The timer that sends the end position of a move with a drag area of the page. */
   nativeMoveTimer?: ReturnType<typeof setTimeout>
+  /** The main-frame document that committed after the current load began. An error page or a failed load clears it. */
+  document?: LoadDocument | undefined
+  /** After a rejection with errno -3: the check that runs when the window stops loading. */
+  settle?: (() => void) | undefined
 }
 
 /** How the widget origin reaches the shared shell and the Host. Electron main gives these. */
@@ -400,6 +416,7 @@ export class DesktopWidgetWindows {
     window.webContents.on('render-process-gone', (_event, details) => {
       if (entry.mode === 'page' && !this.stopped && !window.isDestroyed()) this.pageFailed(slug, entry, entry.loads, `its renderer ended (${details.reason})`)
     })
+    this.trackDocument(entry)
     this.load(slug, entry)
     // A minimised window opens as its chip at once. Its page loads hidden.
     this.present(slug, entry)
@@ -447,22 +464,69 @@ export class DesktopWidgetWindows {
     if (window.isDestroyed()) return
     const load = ++entry.loads
     const url = widgetUrl(slug, mode)
-    void window.loadURL(url).then(() => {
+    // Only a document of this load tells whether this load loaded.
+    entry.document = undefined
+    entry.settle = undefined
+    const ended = (): void => {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
       if (entry.shown && this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
       }
-    }, (error: unknown) => {
-      // A newer load stopped this one.
-      if (window.isDestroyed() || load !== entry.loads) return
+    }
+    const failed = (error: unknown): void => {
       console.warn(`deepwidgets-windows: the window of ${slug} did not load ${url}`, error)
       if (mode !== 'page' || this.stopped) { window.destroy(); return }
       // A renderer that ends during the load also rejects the load. The wait lets the gone event of the same attempt
       // count first, so the attempt counts one failure, not two.
       setTimeout(() => { if (!window.isDestroyed()) this.pageFailed(slug, entry, load, 'its load failed') }, LOAD_FAILURE_SETTLE_MS)
+    }
+    void window.loadURL(url).then(ended, (error: unknown) => {
+      // A newer load stopped this one.
+      if (window.isDestroyed() || load !== entry.loads) return
+      if ((error as { errno?: unknown } | undefined)?.errno !== -3) { failed(error); return }
+      // errno -3 decides nothing (`agent_library.serving.failures`). Electron rejects a load with the first main-frame
+      // `did-fail-load` after the call, and a document that this load replaced while it still loaded sends its abort
+      // (-3) then, with an empty code and the URL of either load. When the window stops loading, the document of this
+      // load tells whether its page loaded. The check waits as a failed load does, so the gone event of a renderer that
+      // ended counts first, and a dead renderer never shows.
+      entry.settle = () => {
+        entry.settle = undefined
+        setTimeout(() => {
+          if (window.isDestroyed() || this.stopped || load !== entry.loads) return
+          const document = entry.document
+          if (window.webContents.isCrashed() || document?.url !== url || !document.done) { failed(error); return }
+          console.info(`deepwidgets-windows: the window of ${slug} loaded ${url}, though Electron rejected the load with errno -3`)
+          ended()
+        }, LOAD_FAILURE_SETTLE_MS)
+      }
+      if (!window.webContents.isLoading()) entry.settle()
     })
+  }
+
+  /**
+   * Keep the main-frame document of the current load of a window (`agent_library.serving.failures`). An event of
+   * another render frame, such as the late abort (-3) of the document that a load replaced, does not change it.
+   */
+  private trackDocument(entry: WidgetWindow): void {
+    const contents = entry.window.webContents
+    const own = (processId: number, routingId: number): boolean =>
+      entry.document?.processId === processId && entry.document.routingId === routingId
+    contents.on('did-frame-navigate', (_event, url, _code, _text, isMainFrame, processId, routingId) => {
+      if (isMainFrame) entry.document = { url, processId, routingId, done: false }
+    })
+    // An error page replaced the document.
+    contents.on('did-fail-provisional-load', (_event, _code, _description, _url, isMainFrame) => {
+      if (isMainFrame) entry.document = undefined
+    })
+    contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame, processId, routingId) => {
+      if (isMainFrame && code !== -3 && own(processId, routingId)) entry.document = undefined
+    })
+    contents.on('did-frame-finish-load', (_event, isMainFrame, processId, routingId) => {
+      if (isMainFrame && entry.document !== undefined && own(processId, routingId)) entry.document.done = true
+    })
+    contents.on('did-stop-loading', () => { if (!contents.isLoading()) entry.settle?.() })
   }
 
   /**
