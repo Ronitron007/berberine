@@ -19,10 +19,10 @@ import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { isWidgetSlug, widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './deepwidgets-origin.ts'
 import { servePageFile } from './deepwidgets-page-path.ts'
 import type { CaptureTarget } from './deepwidgets-screenshot.ts'
-import { WidgetWindowBars, type WidgetBar } from './deepwidgets-window-bar.ts'
+import { WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WidgetWindowBars, type WidgetBar } from './deepwidgets-window-bar.ts'
 import type { WidgetLayer } from './deepwidgets-window-bar-protocol.ts'
 import {
-  choiceBody, newWindowData, parseWindowData, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
+  choiceBody, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
   type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
 } from './deepwidgets-window-place.ts'
 
@@ -182,6 +182,7 @@ export class DesktopWidgetWindows {
     restore: (slug) => { this.minimiseChosen(slug, false) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
+    dragChip: (slug, point) => { this.chipDragged(slug, point) },
   })
   private watchingDisplays = false
   /** The page state of the Host. It stays across a Host restart, because the page files stay. */
@@ -448,8 +449,10 @@ export class DesktopWidgetWindows {
       entry.bar.setChip(undefined)
       return
     }
+    const [wx = 0, wy = 0] = window.getPosition()
+    const position = this.chipPlaceOf(data.chipPosition, { x: wx, y: wy })
     const text = this.chipTexts.get(slug)
-    entry.bar.setChip({ title: text?.title ?? slug, value: text?.value ?? '', layer: data.layer })
+    entry.bar.setChip({ title: text?.title ?? slug, value: text?.value ?? '', layer: data.layer, position })
   }
 
   /**
@@ -571,12 +574,15 @@ export class DesktopWidgetWindows {
     const sized = prev.width !== next.width || prev.height !== next.height
     if (sized) window.setSize(next.width, next.height)
     const moved = prev.position?.x !== next.position?.x || prev.position?.y !== next.position?.y
+    const chipMoved = prev.chipPosition?.x !== next.chipPosition?.x || prev.chipPosition?.y !== next.chipPosition?.y
     if ((moved || sized) && !this.bars.dragging(slug) && !(entry.nativeMove && entry.nativeMoving)) {
       const place = this.placeOf(next, entry.row)
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
-    if (prev.minimised !== next.minimised || prev.layer !== next.layer) this.present(slug, entry)
+    if (prev.minimised !== next.minimised || prev.layer !== next.layer || ((moved || chipMoved) && next.minimised)) {
+      this.present(slug, entry)
+    }
   }
 
   /**
@@ -674,6 +680,14 @@ export class DesktopWidgetWindows {
     return placeWindow(data, row, screen.getPrimaryDisplay().workArea, screen.getAllDisplays().map(display => display.bounds))
   }
 
+  /** The place of a chip on the current displays (`window_manager.pill`). */
+  private chipPlaceOf(chipPosition: ScreenPoint | undefined, fallback: ScreenPoint): ScreenPoint {
+    return placeChip(
+      chipPosition, fallback, screen.getAllDisplays().map(display => display.bounds),
+      { width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT },
+    )
+  }
+
   /** Move a window from code. The `moved` event of this move is not a move by the operator. */
   private moveTo(entry: WidgetWindow, point: ScreenPoint): void {
     if (entry.window.isDestroyed()) return
@@ -702,6 +716,7 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = entry.window.getPosition()
       const place = this.placeOf({ ...data, position: { x, y } }, entry.row)
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
+      if (data.minimised && entry.shown && !this.bars.chipDragging(slug)) this.present(slug, entry)
     }
   }
 
@@ -770,6 +785,15 @@ export class DesktopWidgetWindows {
     if (x === start.x && y === start.y) return
     data.position = { x, y }
     this.choose(slug, { position: data.position })
+  }
+
+  /** The end of a drag on the chip (`window_manager.pill`): the place of the chip is an operator choice. */
+  private chipDragged(slug: string, point: ScreenPoint): void {
+    const data = this.data.get(slug)
+    if (data === undefined) return
+    if (data.chipPosition?.x === point.x && data.chipPosition.y === point.y) return
+    data.chipPosition = point
+    this.choose(slug, { chipPosition: point })
   }
 
   /**

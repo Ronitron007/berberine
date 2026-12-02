@@ -1179,7 +1179,7 @@ function wmMain(deadline, body) {
         // The top of the work area of the primary display: the default position of row 0 is 16 points below it.
         areaTop: this.placeOf({ ...data, position: undefined, height: 1 }, 0).y - 16,
         dragging: this.bars.dragging('sample'),
-        host: host === undefined ? null : { ...host, position: host.position ?? null },
+        host: host === undefined ? null : { ...host, position: host.position ?? null, chipPosition: host.chipPosition ?? null },
         pending: this.pending.get('sample') ?? null,
       }
     }
@@ -1938,17 +1938,23 @@ async function checkWmChip(deadline) {
   note(`wm chip live: ${JSON.stringify({ added, live })}`)
   if (live?.ok !== true) problems.push(`after an add of sample, the chip does not show ${String(count + 1)}: ${JSON.stringify(live?.text)}`)
 
-  // A drag moves the chip, and not the window.
+  // A drag moves the chip, stores its place as an operator choice, and does not move the window.
   const dragged = await wmMain(deadline, `
     const moved = await pressChip({ x: 70, y: 40 })
     if (typeof moved === 'string') return { failed: moved }
     hover({ x: -100000, y: -100000 })
-    const after = read()
-    return { moved, window: after.bounds, visible: after.visible, minimised: after.host?.minimised, pending: after.pending }`)
-  note(`wm chip drag: ${JSON.stringify(dragged)}`)
+    const stored = await until((wm) => wm.pending === null && wm.host?.chipPosition?.x === moved.after?.x && wm.host?.chipPosition?.y === moved.after?.y, 5000)
+    const after = stored.value
+    return { moved, stored: stored.ok, window: after.bounds, visible: after.visible, minimised: after.host?.minimised, chipPosition: after.host?.chipPosition, pending: after.pending }`)
+  const draggedRecord = await recordOf()
+  note(`wm chip drag: ${JSON.stringify({ dragged, record: draggedRecord })}`)
   if (dragged?.failed !== undefined) return `wm chip: ${String(dragged.failed)}`
   const { moved } = dragged ?? {}
+  const draggedPlace = moved?.after === undefined || moved.after === null ? undefined : { x: moved.after.x, y: moved.after.y }
   if (moved?.started !== true || moved.ended !== true || moved.after?.x !== moved.before.x + 70 || moved.after?.y !== moved.before.y + 40) problems.push(`a drag on the chip did not move it by 70, 40: ${JSON.stringify(moved)}`)
+  if (dragged?.stored !== true || draggedRecord?.chipX !== draggedPlace?.x || draggedRecord?.chipY !== draggedPlace?.y || !draggedRecord.chosen?.includes('chipX') || !draggedRecord.chosen?.includes('chipY')) {
+    problems.push(`a drag on the chip did not store its place as an operator choice: ${JSON.stringify({ dragged, record: draggedRecord })}`)
+  }
   if (dragged?.visible !== false || dragged.minimised !== true || dragged.window?.x !== minimised.before.x || dragged.window?.y !== minimised.before.y) problems.push(`a drag on the chip showed or moved the window: ${JSON.stringify(dragged)}`)
 
   // A click on the chip opens the window at its last size and place.
@@ -1967,13 +1973,16 @@ async function checkWmChip(deadline) {
   if (opened?.bounds?.x !== before.x || opened.bounds.y !== before.y) problems.push(`a click on the chip opened the window at ${JSON.stringify(opened?.bounds)}, not at its last place ${JSON.stringify(before)}`)
   if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
 
-  // After Minimise, Turn off, and Turn on, the new window is still a chip.
+  // After the next Minimise, and after Turn off and Turn on, the chip opens at its dragged place.
   const again = await wmMain(deadline, `
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
     hover({ x: -100000, y: -100000 })
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
   if (again?.failed !== undefined || again?.ok !== true) return `wm chip: Minimise before Turn off did not make a chip: ${JSON.stringify(again)}`
+  if (again.value?.chip?.bounds?.x !== draggedPlace?.x || again.value?.chip?.bounds?.y !== draggedPlace?.y) {
+    problems.push(`at the next Minimise, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(again.value?.chip?.bounds)}`)
+  }
   for (const enabled of [false, true]) {
     const turned = await setSample(enabled, deadline)
     if (turned !== undefined) return `wm chip: ${turned}`
@@ -1990,13 +1999,78 @@ async function checkWmChip(deadline) {
   if (fresh?.ok !== true || later?.value?.visible !== false || later.value.chip?.shown !== true || later.value.host?.minimised !== true || later.text?.value !== String(countNow)) {
     problems.push(`after Minimise, Turn off, and Turn on, the new window of sample is not a chip with the count ${String(countNow)}: ${JSON.stringify({ fresh, later })}`)
   }
+  if (later?.value?.chip?.bounds?.x !== draggedPlace?.x || later.value?.chip?.bounds?.y !== draggedPlace?.y) {
+    problems.push(`after Turn off and Turn on, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(later?.value?.chip?.bounds)}`)
+  }
   const restored = await wmMain(deadline, `
     const pressed = await pressChip({ x: 0, y: 0 })
     if (typeof pressed === 'string') return { failed: pressed }
     hover({ x: -100000, y: -100000 })
     return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
   if (restored?.failed !== undefined || restored?.ok !== true) problems.push(`a click on the chip after Turn on did not show the window: ${JSON.stringify(restored)}`)
-  return problems.length === 0 ? undefined : `wm chip: ${problems.join('; ')}`
+  if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
+  return checkWmChipLongTitle(deadline)
+}
+
+/**
+ * chip_width_cuts_title: a chip of a widget with a wide capital title shows the full title without an ellipsis cut, and
+ * its window bounds hold the measured width of the chip.
+ */
+async function checkWmChipLongTitle(deadline) {
+  const slug = 'wm-chip-long'
+  const title = 'MMMMWWWWMMMMWWWW'
+  const call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const template = await tool('widget_template', { slug, title })
+  const dir = join(temp, slug)
+  for (const file of template.body?.files ?? []) {
+    await mkdir(join(dir, file.path, '..'), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  let installed
+  try {
+    installed = await tool('widget_install', { dir })
+    if (installed.isError || installed.body?.application !== 'applied') return `wm chip long title: the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+    const measured = await withWidgetWindows(deadline, `async function () {
+      const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+      let entry
+      for (const end = Date.now() + 20000; Date.now() < end; await sleep(100)) {
+        entry = this.windows.get(${JSON.stringify(slug)})
+        if (entry !== undefined && !entry.window.isDestroyed() && entry.window.isVisible() && entry.loaded === true) break
+      }
+      if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return { failed: 'the window of ' + ${JSON.stringify(slug)} + ' did not show' }
+      this.minimiseChosen(${JSON.stringify(slug)}, true)
+      const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === entry.bar.view)
+      let latest = null
+      for (const end = Date.now() + 10000; Date.now() < end; await sleep(100)) {
+        const chip = barEntry()?.chip
+        if (chip === undefined || chip.window.isDestroyed() || !chip.window.isVisible() || chip.window.webContents.isLoading()) continue
+        const bounds = chip.window.getBounds()
+        const dom = JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify((() => { const chipEl = document.querySelector("[data-bar=chip]"); const titleEl = document.querySelector("[data-bar=chip-title]"); const chipRect = chipEl?.getBoundingClientRect() ?? null; const titleRect = titleEl?.getBoundingClientRect() ?? null; return { title: titleEl?.textContent ?? null, chipRect, titleRect, titleClientWidth: titleEl?.clientWidth ?? 0, titleScrollWidth: titleEl?.scrollWidth ?? 0 } })())'))
+        latest = { bounds, dom }
+        if (dom.title === ${JSON.stringify(title)} && bounds.width > 150 && dom.titleScrollWidth <= dom.titleClientWidth && dom.chipRect !== null && dom.chipRect.x + dom.chipRect.width <= bounds.width + 0.5) {
+          return { ok: true, ...latest }
+        }
+      }
+      return { ok: false, ...(latest ?? { bounds: null, dom: null }) }
+    }`)
+    note(`wm chip long title: ${JSON.stringify(measured)}`)
+    if (measured?.failed !== undefined) return `wm chip long title: ${String(measured.failed)}`
+    const { bounds, dom } = measured ?? {}
+    if (dom?.title !== title) return `wm chip long title: the chip did not show ${title}: ${JSON.stringify(measured)}`
+    if (bounds?.height !== 28 || bounds.width <= 150 || bounds.width > 240) {
+      return `wm chip long title: the chip bounds ${JSON.stringify(bounds)} do not match the measured width of ${title} (old guessed width was 138)`
+    }
+    if (dom.titleClientWidth <= 0 || dom.titleScrollWidth > dom.titleClientWidth || dom.chipRect === null || dom.chipRect.x < 0 || dom.chipRect.x + dom.chipRect.width > bounds.width + 0.5) {
+      return `wm chip long title: the chip cut or clipped ${title}: ${JSON.stringify(measured)}`
+    }
+    return undefined
+  } finally {
+    if (installed !== undefined && !installed.isError) await tool('widget_remove', { slug }).catch(() => undefined)
+  }
 }
 
 /**
@@ -4620,6 +4694,28 @@ async function checkMainPage(target, closed, deadline) {
   if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
+  // panel_row_silent_on_chip: Minimise in the menu of the pill makes the row show Minimised with Hide, and a click on
+  // the chip makes the row show Shown again.
+  const pillMinimised = await wmMain(deadline, `
+    const failed = await click('minimise')
+    if (failed !== undefined) return { failed }
+    hover({ x: -100000, y: -100000 })
+    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
+  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
+  if (pillMinimised?.failed !== undefined) return `main: ${String(pillMinimised.failed)}`
+  const minimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'minimised' && sampleRow(value)?.windowText === 'Minimised' && sampleRow(value)?.hide === true && sampleRow(value)?.show === false)
+  note(`main pill minimise=${JSON.stringify({ window: pillMinimised?.ok, row: sampleRow(minimisedRow.value) })}`)
+  if (pillMinimised?.ok !== true) return `main: Minimise in the menu of the pill did not make sample a chip: ${JSON.stringify(pillMinimised?.value ?? pillMinimised)}`
+  if (!minimisedRow.ok) return `main: while sample is minimised, the row of sample does not show Minimised with Hide: ${JSON.stringify(sampleRow(minimisedRow.value) ?? minimisedRow.value)}`
+  const unminimised = await wmMain(deadline, `
+    const pressed = await pressChip({ x: 0, y: 0 })
+    if (typeof pressed === 'string') return { failed: pressed }
+    hover({ x: -100000, y: -100000 })
+    return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
+  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
+  if (unminimised?.failed !== undefined || unminimised?.ok !== true) return `main: a click on the chip of sample did not show the window again: ${JSON.stringify(unminimised)}`
+  const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'shown' && sampleRow(value)?.windowText === 'Shown' && sampleRow(value)?.hide === true)
+  if (!unminimisedRow.ok) return `main: after a click on the chip, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 
