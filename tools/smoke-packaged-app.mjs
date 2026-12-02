@@ -585,6 +585,9 @@ try {
   const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
   check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
   check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
+  // canvas.ship: the app installs the canvas at its first start, through the gates, with no install call.
+  const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
+  check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
   // Wait until main widget UI renders sample row and capture screenshot
   const mainReadyDeadline = Date.now() + 30_000

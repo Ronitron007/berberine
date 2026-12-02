@@ -160,12 +160,16 @@
  * watchdog-widget. A 150 MB JSON.parse in host code must not end the host. Then the watchdog widget loops in an
  * action: the host must die within 2.5 s and come back, the watchdog window must show failed with the reason, and the
  * sample page must stay live, with no safe mode and no second crash (`widget.isolation_watchdog`).
- * With DSH_SMOKE_CANVAS=1, the check installs the seed folder deepwidgets/mcp/widget/seed/canvas over MCP (canvas.board).
+ * With DSH_SMOKE_CANVAS=1, the run starts with the npm registry blocked and the modes create and library off. The app
+ * must install the canvas by itself at its first start (canvas.ship): its window must show, the profile must have its
+ * built page, the seed record must name it, and widget_install of an agent must give mode-off. Then the modes go on, and
+ * the check installs the seed folder deepwidgets/mcp/widget/seed/canvas over MCP (canvas.board).
  * The render check must pass, and the window of canvas must show. With the window hidden by the Hide of main, six
  * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
  * must name the user only for that edit. An image dropped on the board must show with no policy error, and the board
- * must have no watermark.
+ * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
+ * must not install it again. Each other run sets DEEPWIDGETS_SEED=off, so the app installs no seed widget.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -336,6 +340,11 @@ if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
  * start of the host waits for it, so the panel page opens while the kit status is starting. checkMainKit ends the
  * holder, and the page must then read the end of the start by itself.
  */
+if (process.env.DSH_SMOKE_CANVAS === '1') {
+  // canvas.ship: the seed install runs while the modes create and library are off, because the app does it, not an agent.
+  await mkdir(join(home, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: false, library: false } })}\n`)
+}
 if (process.env.DSH_SMOKE_CONNECT === '1') {
   await mkdir(join(connectHome, '.cursor'), { recursive: true })
   await mkdir(join(connectHome, 'Applications', 'Cursor.app'), { recursive: true })
@@ -580,6 +589,10 @@ const appEnv = {
   DEEPWIDGETS_LOGS_DIR: appLogs,
   // The trace window opens only in debug mode, and the trace test reads its page. Other runs never get it.
   DEEPWIDGETS_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
+  // canvas.ship: the app installs its seed widgets at a start. Only the canvas run wants them, so each other run keeps
+  // its widget list. The canvas run also blocks the npm registry: the seed install must need no network.
+  DEEPWIDGETS_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
+  ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
     HOME: connectHome,
     // corepack keeps pnpm under the home folder: the run keeps the cache of this Mac, so it downloads nothing.
@@ -3367,6 +3380,24 @@ async function checkCanvas(deadline) {
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
+  const profile = join(home, 'profiles', 'desktop')
+  const recordFile = join(profile, 'deepwidgets-seed-widgets.json')
+  const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
+  const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
+
+  // canvas.ship: the app installs the canvas at its first start, with no install call, no npm registry, and the modes
+  // create and library off.
+  if (await waitWindowShown(slug, true, soon(120_000)) !== true) return `canvas: seed: the window of canvas did not show at the first start: ${JSON.stringify(seedLines())}`
+  // The seed writes its log line after the install applies, so a moment after the window shows.
+  for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
+  note(`canvas seed lines=${JSON.stringify(seedLines())} record=${JSON.stringify(recorded())}`)
+  if (!existsSync(join(profile, 'deepwidgets-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
+  if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
+  if (!seedLines().some((line) => line.includes('installed canvas'))) return `canvas: seed: the host log has no seed install of canvas: ${JSON.stringify(seedLines())}`
+  const modeOff = await tool('widget_install', { dir: seed })
+  if (modeOff.body?.error?.code !== 'mode-off') return `canvas: seed: with create off, widget_install of an agent did not give mode-off: ${JSON.stringify(modeOff.body)}`
+  writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
+
   const installed = await tool('widget_install', { dir: seed })
   const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
   note(`canvas install=${JSON.stringify({ isError: installed.isError, application: installed.body?.application, render, warnings: installed.body?.warnings, error: installed.body?.error })}`)
@@ -3396,6 +3427,15 @@ async function checkCanvas(deadline) {
   const emptyShot = await shootPage()
   const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
 
+  // The install above replaced the canvas that the seed installed. Right after a replace, one call can take about 700 ms
+  // (a finding of canvas.ship), so the timed calls wait until three writes in a row answer in at most 100 ms.
+  const settleStart = Date.now()
+  for (let fast = 0, until = soon(30_000); fast < 3 && Date.now() < until;) {
+    const at = Date.now()
+    await tool('widget_call', { slug, action: 'mode', args: { mode: '2d' } })
+    fast = Date.now() - at <= 100 ? fast + 1 : 0
+  }
+  note(`canvas settle ms=${String(Date.now() - settleStart)}`)
   const start = await tool('widget_changes', {})
   if (await mainWindowAction('hide', slug, deadline) === undefined) return 'canvas: the Hide of main gave no result'
   if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not hide'
@@ -3482,10 +3522,23 @@ async function checkCanvas(deadline) {
   }
   if (image === undefined) return 'canvas: the dropped image did not reach the host as a data: asset and an image shape'
 
-  const removed = await tool('widget_remove', { slug })
-  if (removed.isError) return `canvas: widget_remove failed: ${JSON.stringify(removed.body)}`
-  const gone = await waitPages(widgetUrl(slug, 'page'), 0, soon(), 'after widget_remove')
-  return gone === undefined ? undefined : `canvas: ${gone}`
+  // canvas.ship: after the Remove of the operator in main, a new host start does not install the canvas again.
+  const removed = await hostWidgets(deadline, `async (widgets, slug) => widgets.call('main', 'remove', { slug }, { caller: 'smoke-canvas' })`, [slug])
+  note(`canvas main remove=${JSON.stringify(removed)}`)
+  const gone = await waitPages(widgetUrl(slug, 'page'), 0, soon(), 'after the Remove of main')
+  if (gone !== undefined) return `canvas: ${gone}`
+  const before = seedLines().length
+  const killed = await killHost('canvas seed')
+  if (!await waitForNewHost(killed.pid, soon(90_000))) return 'canvas: seed: no new host after the kill'
+  for (const until = soon(90_000); Date.now() < until && seedLines().length === before; await delay(500));
+  const last = seedLines().at(-1) ?? ''
+  note(`canvas seed after remove=${JSON.stringify(last)}`)
+  if (seedLines().length === before) return 'canvas: seed: the new host did not run the seed'
+  if (!last.includes('installed none') || !last.includes('in the record before: canvas')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
+  const listed = await (await mcpClient(deadline))('tools/call', { name: 'widget_list', arguments: {} })
+  const slugs = (listed?.structuredContent?.widgets ?? JSON.parse(listed?.content?.[0]?.text ?? '{}').widgets ?? []).map((widget) => widget.slug)
+  if (slugs.includes(slug)) return `canvas: seed: the canvas came back after the Remove of main: ${JSON.stringify(slugs)}`
+  return undefined
 }
 
 /**
