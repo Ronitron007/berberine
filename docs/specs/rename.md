@@ -130,10 +130,12 @@ These rules are proposals. The operator can change each one.
 
 The name guides the colours. Berberine is a bright yellow plant alkaloid from barberry and goldenseal. People used it as a yellow dye. Under UV light it glows yellow-green. Barberry berries are red. This spec chooses no colour value. The theme tokens of `page.css` and of the DSH theme get the new colours in their own unit.
 
+## Order `rename.order`
+
+The rename comes after the units of `ui_sdk`, because both change the same files. The master session settled this on 2026-12-03.
+
 ## Open points `rename.open`
 
 - `rename.open.scheme`: the scheme `dsh-app://`. The operator leans to a change, but is not sure where the scheme is used. It is the internal scheme of each page of the app: the DSH window, the panel of `main` (`dsh-app://w-main.widget/widget/main.html`), and each widget window (`dsh-app://w-<slug>.widget`). Two constants set it: `SCHEME` in `apps/desktop/src/ipc.ts` and in `apps/desktop/src/deepwidgets-origin.ts`. It is in 139 files with 916 hits, with 39 files in `apps/desktop` and 15 in `packages/client`. A new scheme gives each widget page a new origin. Thus the browser storage of a page, such as `localStorage`, does not follow.
-
-- `rename.open.order`: the rename touches the same files as the units of `ui_sdk`. The operator decides whether the rename comes before or after those units.
 
 - `rename.open.colours`: the colour values, from `rename.colours`

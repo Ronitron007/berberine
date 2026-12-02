@@ -188,7 +188,7 @@ For each well, the check compares the pixels of the line with the pixels of the 
 
 - The check captures with `webContents.capturePage()` and reads the pixels with `toBitmap()`. This capture holds only the page, not the material (inferred). Also, this Mac gives a script no screen capture (verified by a read of a comment in `tools/smoke-desktop.mjs`).
 
-- Thus the check paints the backdrop set behind the page in place of the material. The backdrop set holds black, white, and a busy photo, and one capture of each chosen material over each of them. The captures of the material are the open point `design.open.backdrops`.
+- Thus the check paints the backdrop set behind the page in place of the material. The backdrop set holds black, white, and a busy photo (`design.settled`).
 
 - The check measures each surface at its own size. A widget window is 320 by 300, and the panel is 420 by 600. The pill, the menu, and the chip have their fixed sizes. It measures each state where the operator can stop, not a frame of an animation.
 
@@ -294,21 +294,25 @@ The notes are in the scratch folder of the spec author. These are the results:
 
 ## Open points `design.open`
 
-- `design.open.colours`: the colour values. `design.colours` gives the method.
+- `design.open.colours`: the colour values. Another agent of the operator owns them. `design.colours` gives the method.
 
 - `design.open.material_kind`: the kind of `vibrancy` for a widget window and for the panel, such as `popover`, `menu`, `hud`, or `under-window`. The unit `design.material` shows each kind to the operator in screenshots.
 
-- `design.open.chip_material`: the chip gets a material, or it keeps a solid soft surface as the pill does.
+- `design.open.chip_material`: the chip gets a material, or it keeps a solid soft surface as the pill does. The operator decides by eye after a few tries (2026-12-03).
 
-- `design.open.backdrops`: the captures of the material for the backdrop set. A script gets no screen capture on this Mac. Thus the operator captures them one time by hand, with the permission for screen recording. Until then, the backdrop set has only black, white, and the busy photo.
+## Settled details `design.settled`
 
-- `design.open.dark`: a dark mode. The widget page has no dark theme today, and the HealForm values are for a light surface.
+The master session settled these details on 2026-12-03, because the operator did not want to decide them:
 
-- `design.open.corners`: the corner radius of a window with a material, and the radius of the glass surface in it.
+- The backdrop set has black, white, and the busy photo. No capture of the material by hand is needed.
 
-- `design.open.other_systems`: Windows and Linux. No test on this Mac covers them.
+- The corner radius of a window with a material matches the radius of a macOS window. The operator judges it in the screenshots of `design.material`.
 
 ## Later `design.later`
+
+- A dark mode. The widget page has no dark theme today, and the HealForm values are for a light surface.
+
+- Windows and Linux. No test on this Mac covers them.
 
 - Refraction, as in `liquid-glass-react`
 
