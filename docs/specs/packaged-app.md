@@ -65,8 +65,13 @@ Right-click the macOS menu bar icon and choose **About deepWidgets** to see the 
 
 1. Edit both values in the release file, write the user-facing release notes and commit. Build once from that clean commit. The standard local command is `pnpm --dir apps/desktop run package:mac:arm64:unsigned`. Public distribution uses the signed and notarized standalone packaging path.
 2. Run `node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)"` on macOS. It mounts the image read-only, checks its filename, native and Electron metadata and bundled DSH manifests, then prints a JSON receipt with the SHA-256 of the DMG.
-3. For stable promotion, use a clean checkout at the release commit with its immutable `deepwidgets-v<version>` tag. Run the same command with `--release --history "$RECEIPTS"`. Supply the trusted, complete JSON array of published Apple Silicon DMG receipts. Each entry has `version`, `build`, `commit` (full SHA) and `sha256`. Supply `[]` only after confirming that no release exists. Stable checks require Gatekeeper acceptance, the exact committed version, and increasing version and build. Rechecking an existing release requires the same bytes and commit.
-4. Promote the exact verified DMG. The publisher must reserve each release identity atomically, retain its receipt and reject conflicting bytes. The local verifier only reads history. Run `node --test tools/check-desktop-release.test.mjs` for the release-history cases.
+3. For a release, use a clean checkout at the release commit with its `deepwidgets-v<version>` tag. Run the same command with `--release`. It also requires Gatekeeper acceptance, the signed filename, and the committed version and build of that tag.
+
+## Pull request checks
+
+The [desktop CI workflow](../../.github/workflows/desktop-ci.yml) runs on pull requests into `main`, merge groups and pushes to `main`. The check named `deepwidgets / verify` starts from a clean Linux checkout and installs the frozen lockfile with the pnpm version declared in the root manifest. Its summary records the tested SHA, runner architecture and toolchain. Each build and test command must succeed. Documentation changes also run the check.
+
+The check builds the workspace and Electron entry points, verifies types, and runs the desktop, MCP adapter, widget kit and shell tests. Two host exercises cover retrying a mutation after a crash and reconnecting an existing adapter after a restart. The workflow-definition test checks the triggers, permissions and required steps. Maintainers can require the status on `main` after its first hosted run. macOS packaging and signed candidate qualification use the artifact checks described in this document.
 
 ## Open points `packaged_app.open`
 

@@ -4,9 +4,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { verifyPublication } from './check-desktop-release.mjs'
+import { verifyRelease } from './check-desktop-release.mjs'
 
-test('checks release order, tag ownership and identical published bytes', async t => {
+test('checks the release commit and tag ownership', async t => {
   const root = await mkdtemp(join(tmpdir(), 'deepwidgets-release-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -22,16 +22,11 @@ test('checks release order, tag ownership and identical published bytes', async 
   }
   const first = await release('0.3.0', 1)
   const next = await release('0.3.1', 2)
-  verifyPublication(first, [], root)
-  verifyPublication(next, [first], root)
-  verifyPublication(first, [first, next], root)
-  assert.throws(() => verifyPublication(next, undefined, root), /history/)
-  assert.throws(() => verifyPublication({ ...next, dirty: true }, [], root), /clean/)
-  assert.throws(() => verifyPublication({ ...next, build: 3 }, [], root), /disagrees/)
-  assert.throws(() => verifyPublication({ ...next, sha256: 'b'.repeat(64) }, [next], root), /conflicting/)
-  assert.throws(() => verifyPublication(first, [next], root), /advance/)
-  const reused = await release('0.3.2', 2)
-  assert.throws(() => verifyPublication(reused, [next], root), /advance/)
+  verifyRelease(first, root)
+  verifyRelease(next, root)
+  assert.throws(() => verifyRelease({ ...next, dirty: true }, root), /clean/)
+  assert.throws(() => verifyRelease({ ...next, build: 3 }, root), /disagrees/)
+  const moved = await release('0.3.2', 3)
   git('tag', '-f', 'deepwidgets-v0.3.2', next.commit)
-  assert.throws(() => verifyPublication(reused, [], root), /different commit/)
+  assert.throws(() => verifyRelease(moved, root), /different commit/)
 })

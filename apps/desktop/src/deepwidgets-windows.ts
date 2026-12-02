@@ -6,8 +6,9 @@
  * The Host keeps the window data of each slug (`main_widget.window_state`, `window_manager.data`): each frame of the
  * events stream carries the shown state, the layer, the lock, the position, and the size, and this module makes the
  * window match it. Each window has the pill of `window_manager.pill` (`deepwidgets-window-bar.ts`). The pill changes the
- * layer, the lock, and the position of the window (`window_manager.move`), and its Close hides the window. This module
- * sends each such operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
+ * layer, the lock, and the position of the window (`window_manager.move`), its Close hides the window, and its Minimise
+ * makes the window a chip. A click on the chip opens the window again. This module sends each such operator choice to
+ * the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
  * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
  * Host is down goes to the next Host.
  * @module deepwidgets-windows
@@ -22,7 +23,7 @@ import { WidgetWindowBars, type WidgetBar } from './deepwidgets-window-bar.ts'
 import type { WidgetLayer } from './deepwidgets-window-bar-protocol.ts'
 import {
   choiceBody, newWindowData, parseWindowData, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
-  type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetWindowData,
+  type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
 } from './deepwidgets-window-place.ts'
 
 /** One slug of a frame and its window data. */
@@ -74,17 +75,32 @@ function parseWidgetEvent(data: string): WidgetEvent | undefined {
   let value: unknown
   try { value = JSON.parse(data) } catch { return undefined }
   if (typeof value !== 'object' || value === null) return undefined
-  const frame = value as { type?: unknown; slug?: unknown; slugs?: unknown; shown?: unknown; window?: unknown; windows?: unknown }
+  type Frame = Partial<Record<'type' | 'slug' | 'slugs' | 'shown' | 'window' | 'windows' | 'chip' | 'chips', unknown>>
+  const frame = value as Frame
+  const record = (field: unknown): Record<string, unknown> => typeof field === 'object' && field !== null ? field as Record<string, unknown> : {}
   if (frame.type === 'hello' && Array.isArray(frame.slugs)) {
-    const shown = typeof frame.shown === 'object' && frame.shown !== null ? frame.shown as Record<string, unknown> : {}
-    const windows = typeof frame.windows === 'object' && frame.windows !== null ? frame.windows as Record<string, unknown> : {}
-    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], shown[slug]) })) }
+    const shown = record(frame.shown)
+    const windows = record(frame.windows)
+    const chips = record(frame.chips)
+    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], shown[slug], chips[slug]) })) }
   }
   if ((frame.type === 'added' || frame.type === 'window') && validSlug(frame.slug)) {
-    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.shown) }
+    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.shown, frame.chip) }
   }
   if (frame.type === 'removed' && validSlug(frame.slug)) return { type: 'removed', slug: frame.slug }
   return undefined
+}
+
+/**
+ * The main-frame document of the current load of a window (`agent_library.serving.failures`). Each new document has
+ * its own render frame, so an event of the document that the load replaced does not count for it.
+ */
+interface LoadDocument {
+  readonly url: string
+  readonly processId: number
+  readonly routingId: number
+  /** True after `did-frame-finish-load` of this render frame: the document loaded. */
+  done: boolean
 }
 
 /** One open panel window and the page that it shows. */
@@ -122,6 +138,10 @@ interface WidgetWindow {
   nativeMoving: boolean
   /** The timer that sends the end position of a move with a drag area of the page. */
   nativeMoveTimer?: ReturnType<typeof setTimeout>
+  /** The main-frame document that committed after the current load began. An error page or a failed load clears it. */
+  document?: LoadDocument | undefined
+  /** After a rejection with errno -3: the check that runs when the window stops loading. */
+  settle?: (() => void) | undefined
 }
 
 /** How the widget origin reaches the shared shell and the Host. Electron main gives these. */
@@ -152,10 +172,14 @@ export class DesktopWidgetWindows {
   private readonly sending = new Set<string>()
   /** The slugs that the stream of the current Host listed. A send waits for its slug, so its route exists. */
   private readonly listed = new Set<string>()
+  /** The text of the chip of each slug in the last frame of the Host (`window_manager.pill`). */
+  private readonly chipTexts = new Map<string, WidgetChipText>()
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggle: (slug, control) => { this.toggle(slug, control) },
     close: (slug) => { this.closeChosen(slug) },
+    minimise: (slug) => { this.minimiseChosen(slug, true) },
+    restore: (slug) => { this.minimiseChosen(slug, false) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
@@ -311,8 +335,9 @@ export class DesktopWidgetWindows {
   private obey(slug: string, frame: HostWindowData): void {
     if (this.stopped) return
     this.listed.add(slug)
-    const { shown: hostShown, ...host } = frame
+    const { shown: hostShown, chip, ...host } = frame
     this.host.set(slug, host)
+    this.chipTexts.set(slug, chip)
     const pending = this.pending.get(slug)
     const next = withPending(host, pending)
     const shown = pending?.shown ?? hostShown
@@ -322,7 +347,7 @@ export class DesktopWidgetWindows {
       this.open(slug, shown)
     } else {
       this.apply(slug, entry, next)
-      this.show(entry, shown)
+      this.show(slug, entry, shown)
     }
     this.flush(slug)
   }
@@ -390,22 +415,41 @@ export class DesktopWidgetWindows {
     window.webContents.on('render-process-gone', (_event, details) => {
       if (entry.mode === 'page' && !this.stopped && !window.isDestroyed()) this.pageFailed(slug, entry, entry.loads, `its renderer ended (${details.reason})`)
     })
+    this.trackDocument(entry)
     this.load(slug, entry)
+    // A minimised window opens as its chip at once. Its page loads hidden.
+    this.present(slug, entry)
+  }
+
+  /** Obey the shown state of the Host. */
+  private show(slug: string, entry: WidgetWindow, shown: boolean): void {
+    entry.shown = shown
+    this.present(slug, entry)
   }
 
   /**
-   * Obey the shown state of the Host. A shown window shows with no focus, so it does not take the keys of the operator.
-   * A window whose page did not load yet shows when its load ends.
+   * Make the window and its chip match the shown state and the minimised state (`main_widget.window_state`,
+   * `window_manager.pill`). A shown window that is not minimised shows with no focus, so it does not take the keys of
+   * the operator. A window whose page did not load yet shows when its load ends. A shown minimised window hides, and its
+   * chip shows with the last text of the Host. A hidden window hides its chip too. The window keeps its size and place
+   * while it is a chip.
    */
-  private show(entry: WidgetWindow, shown: boolean): void {
-    entry.shown = shown
+  private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    if (!shown) window.hide()
+    const data = this.data.get(slug)
+    const minimised = data?.minimised === true
+    if (!entry.shown || minimised) window.hide()
     else if (entry.loaded === true && !window.isVisible()) {
       window.showInactive()
       this.bars.watch()
     }
+    if (!entry.shown || !minimised) {
+      entry.bar.setChip(undefined)
+      return
+    }
+    const text = this.chipTexts.get(slug)
+    entry.bar.setChip({ title: text?.title ?? slug, value: text?.value ?? '', layer: data.layer })
   }
 
   /**
@@ -417,22 +461,69 @@ export class DesktopWidgetWindows {
     if (window.isDestroyed()) return
     const load = ++entry.loads
     const url = widgetUrl(slug, mode)
-    void window.loadURL(url).then(() => {
+    // Only a document of this load tells whether this load loaded.
+    entry.document = undefined
+    entry.settle = undefined
+    const ended = (): void => {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
-      if (entry.shown) {
+      if (entry.shown && this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
       }
-    }, (error: unknown) => {
-      // A newer load stopped this one.
-      if (window.isDestroyed() || load !== entry.loads) return
+    }
+    const failed = (error: unknown): void => {
       console.warn(`deepwidgets-windows: the window of ${slug} did not load ${url}`, error)
       if (mode !== 'page' || this.stopped) { window.destroy(); return }
       // A renderer that ends during the load also rejects the load. The wait lets the gone event of the same attempt
       // count first, so the attempt counts one failure, not two.
       setTimeout(() => { if (!window.isDestroyed()) this.pageFailed(slug, entry, load, 'its load failed') }, LOAD_FAILURE_SETTLE_MS)
+    }
+    void window.loadURL(url).then(ended, (error: unknown) => {
+      // A newer load stopped this one.
+      if (window.isDestroyed() || load !== entry.loads) return
+      if ((error as { errno?: unknown } | undefined)?.errno !== -3) { failed(error); return }
+      // errno -3 decides nothing (`agent_library.serving.failures`). Electron rejects a load with the first main-frame
+      // `did-fail-load` after the call, and a document that this load replaced while it still loaded sends its abort
+      // (-3) then, with an empty code and the URL of either load. When the window stops loading, the document of this
+      // load tells whether its page loaded. The check waits as a failed load does, so the gone event of a renderer that
+      // ended counts first, and a dead renderer never shows.
+      entry.settle = () => {
+        entry.settle = undefined
+        setTimeout(() => {
+          if (window.isDestroyed() || this.stopped || load !== entry.loads) return
+          const document = entry.document
+          if (window.webContents.isCrashed() || document?.url !== url || !document.done) { failed(error); return }
+          console.info(`deepwidgets-windows: the window of ${slug} loaded ${url}, though Electron rejected the load with errno -3`)
+          ended()
+        }, LOAD_FAILURE_SETTLE_MS)
+      }
+      if (!window.webContents.isLoading()) entry.settle()
     })
+  }
+
+  /**
+   * Keep the main-frame document of the current load of a window (`agent_library.serving.failures`). An event of
+   * another render frame, such as the late abort (-3) of the document that a load replaced, does not change it.
+   */
+  private trackDocument(entry: WidgetWindow): void {
+    const contents = entry.window.webContents
+    const own = (processId: number, routingId: number): boolean =>
+      entry.document?.processId === processId && entry.document.routingId === routingId
+    contents.on('did-frame-navigate', (_event, url, _code, _text, isMainFrame, processId, routingId) => {
+      if (isMainFrame) entry.document = { url, processId, routingId, done: false }
+    })
+    // An error page replaced the document.
+    contents.on('did-fail-provisional-load', (_event, _code, _description, _url, isMainFrame) => {
+      if (isMainFrame) entry.document = undefined
+    })
+    contents.on('did-fail-load', (_event, code, _description, _url, isMainFrame, processId, routingId) => {
+      if (isMainFrame && code !== -3 && own(processId, routingId)) entry.document = undefined
+    })
+    contents.on('did-frame-finish-load', (_event, isMainFrame, processId, routingId) => {
+      if (isMainFrame && entry.document !== undefined && own(processId, routingId)) entry.document.done = true
+    })
+    contents.on('did-stop-loading', () => { if (!contents.isLoading()) entry.settle?.() })
   }
 
   /**
@@ -485,6 +576,7 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
+    if (prev.minimised !== next.minimised || prev.layer !== next.layer) this.present(slug, entry)
   }
 
   /**
@@ -641,8 +733,24 @@ export class DesktopWidgetWindows {
   private closeChosen(slug: string): void {
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) return
-    this.show(entry, false)
+    this.show(slug, entry, false)
     this.choose(slug, { shown: false })
+  }
+
+  /**
+   * Minimise in the more menu of the pill, and a click on the chip (`window_manager.pill`). Minimise hides the window
+   * and shows its chip. A click on the chip closes the chip and shows the window again: its size and place did not
+   * change while it was a chip. The Host gets `minimised` as an operator choice, so the chip stays through a Host
+   * start, a Turn off and Turn on, and an agent reinstall.
+   * @param minimised - true for Minimise, false for a click on the chip.
+   */
+  private minimiseChosen(slug: string, minimised: boolean): void {
+    const entry = this.windows.get(slug)
+    const data = this.data.get(slug)
+    if (entry === undefined || data === undefined || entry.window.isDestroyed() || data.minimised === minimised) return
+    data.minimised = minimised
+    this.present(slug, entry)
+    this.choose(slug, { minimised })
   }
 
   /**

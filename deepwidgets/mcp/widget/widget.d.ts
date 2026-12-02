@@ -33,7 +33,8 @@ declare module 'deepwidgets:widget' {
    * resizable window. A reinstall, a reload, or a Turn on keeps the window as it is: a change here applies only to a
    * slug that has no window yet. In the app, a pill with the controls of the operator covers the top-right corner of
    * the window while the mouse is over it: 52 by 24 points, 6 points from the top edge and the right edge. Its menu opens
-   * under it, 168 by 97 points. Keep the controls of the page out of that corner.
+   * under it, 168 by 123 points. Keep the controls of the page out of that corner. Its menu can also make the window a
+   * chip: a small pill with the title and the value of the state key that `chip` names.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
@@ -44,6 +45,11 @@ declare module 'deepwidgets:widget' {
     height?: number
     /** true: the operator can resize the window at its edges. Default false. */
     resizable?: boolean
+    /**
+     * The name of one key of the state, for example 'count'. When the operator minimises the window, the chip shows the
+     * title and the live value of this key. Without it, the chip shows only the title. A reinstall can change it.
+     */
+    chip?: string
   }
 
   /** A widget definition. */
