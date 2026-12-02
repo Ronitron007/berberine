@@ -54,9 +54,15 @@ const ALLOWED = [
   'zod',
   // Vite adds this import to the entry of the page itself.
   'vite/modulepreload-polyfill',
+  // The board of the kit core (`canvas.kit`).
+  '@quickdrawjs/core',
+  '@quickdrawjs/react',
 ]
-/** The shadcn pieces of the shell: `@deepwidgets/shell/ui/<file>` and `@deepwidgets/shell/components/<file>`. */
-const ALLOWED_PREFIXES = ['@deepwidgets/shell/ui/', '@deepwidgets/shell/components/']
+/**
+ * The shadcn pieces of the shell: `@deepwidgets/shell/ui/<file>` and `@deepwidgets/shell/components/<file>`. Also the
+ * subpaths of the board of the kit core, such as `@quickdrawjs/core/styles.css`.
+ */
+const ALLOWED_PREFIXES = ['@deepwidgets/shell/ui/', '@deepwidgets/shell/components/', '@quickdrawjs/core/', '@quickdrawjs/react/']
 /** A built page in the folder of its slug: `page-<hash>`, and `page-<hash>.tmp` while the gates run. */
 export const PAGE_BUILD = /^page-[0-9a-f]{16}$/
 export const PAGE_BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/

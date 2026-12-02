@@ -16,11 +16,55 @@ The counts come from `git grep` on `origin/main` at `d171a9151d`, with no `pnpm-
 
 ## What does not change `rename.keep`
 
-- The names of DeepSeek Harness stay: `DSH_HOME`, `dsh-app://`, `@deepseek-ai/*`, and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`).
+- These names of DeepSeek Harness stay in DSH code: `DSH_HOME`, the scheme `dsh-app://`, `@deepseek-ai/*`, and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`). The rename stops at the boundary of `rename.boundary`.
 
 - A record keeps the old name. It tells what happened, and a rewrite changes the evidence. A record can get one line at its top that names the rename.
 
 - The widget origins `dsh-app://w-<slug>.widget` have no old name.
+
+## Decisions `rename.decisions`
+
+The operator decided these points on 2026-12-02:
+
+- The display name is lowercase: "berberine".
+
+- Each prefix `dw` becomes `brne`: `data-brne`, `@layer brne-core`, and the class prefix `brnem-`. Agent pages and their styles find the parts by `data-brne` (`ui_sdk.surface`).
+
+- The GitHub repository becomes `Ronitron007/berberine`, and the local folder becomes `/Users/rohanmalik/berberine`.
+
+The operator decided these points on 2026-12-03:
+
+- The rename stops at a boundary (`rename.boundary`). DSH code keeps its DSH names. The new name is only in the names that a person or an agent sees. This replaces the decision of 2026-12-02 that `DSH_HOME` becomes `BERBERINE_HOME` in each file.
+
+- The boundary is at runtime, not in a build step. The operator chose the way with the smallest risk of errors, during a sync and in the app.
+
+- The scheme `dsh-app://` stays. This closes the open point `rename.open.scheme`.
+
+The reasons for the boundary are these:
+
+- A rename of a DSH name on an upstream line adds a conflict at each later sync (`upstream_sync.plan.names`). `DSH_HOME` is in 538 files with 1,297 hits, and many of them are in DSH packages.
+
+- A build step that renames the bundle must also rename 395 `@deepseek-ai/*` packages. The app resolves these packages at runtime. The tests check the source, not that renamed bundle.
+
+- The MIT license of DSH needs the copyright notice of DeepSeek in each copy. Thus the bundle keeps a DSH name in all cases.
+
+These decisions have a cost:
+
+- GitHub sends the old repository URLs to the new name. A clone keeps working, but each `--repo Ronitron007/deepWidgets` in a script or a brief must change.
+
+- Each worktree stores the absolute path of the main checkout. After the move of the local folder, `git worktree repair` must run. The memory folder of each agent session is keyed by the old path, so it does not follow the move.
+
+## The boundary `rename.boundary`
+
+- The data home has the variable `BERBERINE_HOME`. The resolver `resolveRoot` in `packages/util/home-paths/src/index.ts` reads it. The order is an explicit configured path, then `$BERBERINE_HOME`, then `$DSH_HOME`, then `~/.berberine`.
+
+- When `BERBERINE_HOME` and `DSH_HOME` name different folders, `BERBERINE_HOME` wins.
+
+- Almost each process gets its home from this resolver. Thus no start point of a process must copy the variable. The wrapper of the MCP adapter writes the resolved home into its command as `DSH_HOME` (`apps/desktop/src/deepwidgets-mcp-adapter-path.ts`). Thus an agent that starts the adapter needs no variable.
+
+- The new name is also in the app identity and the external URL scheme (`rename.places.identity`). It is also in the text of `rename.places.display`.
+
+- A fork line in a DSH file can have the new name. Examples are an import of a fork file and a trim marker. A DSH line keeps its DSH name. The name check of `upstream_sync.plan.names` fails when a DSH name goes away from a DSH file.
 
 ## The places `rename.places`
 
@@ -110,14 +154,10 @@ These rules are proposals. The operator can change each one.
 
 The name guides the colours. Berberine is a bright yellow plant alkaloid from barberry and goldenseal. People used it as a yellow dye. Under UV light it glows yellow-green. Barberry berries are red. This spec chooses no colour value. The theme tokens of `page.css` and of the DSH theme get the new colours in their own unit.
 
+## Order `rename.order`
+
+The rename comes after the units of `ui_sdk`, because both change the same files. The master session settled this on 2026-12-03.
+
 ## Open points `rename.open`
-
-- `rename.open.display_case`: the display form of the name, "berberine" or "Berberine". The operator wrote "berberine".
-
-- `rename.open.prefix`: the prefix `dw` of `data-dw`, `dw-core`, and `dwm-`. Agent pages and their styles find the parts by `data-dw` (`ui_sdk.surface`). A new prefix changes that contract.
-
-- `rename.open.repo`: the name of the GitHub repository `Ronitron007/deepWidgets`, and the local folder `/Users/rohanmalik/deepWidgets`. Each worktree and each agent session uses the local path.
-
-- `rename.open.order`: the rename touches the same files as the units of `ui_sdk`. The operator decides whether the rename comes before or after those units.
 
 - `rename.open.colours`: the colour values, from `rename.colours`

@@ -10,7 +10,7 @@
  * 3. Live packaged boot under an isolated `DSH_HOME`: `LSUIElement` accessory app (no Dock icon), menu-bar icon and
  *    panel (`dsh-app://w-main.widget/widget/main.html?slug=main`), floating `sample` widget window, and
  *    `loginItem.settable === true` (`app.isPackaged === true`, read-only check).
- * 4. Widget kit (`kit`) reaches `ready` with 8 locked core packages whose `core/<name>` symlinks resolve inside
+ * 4. Widget kit (`kit`) reaches `ready` with 10 locked core packages whose `core/<name>` symlinks resolve inside
  *    `deepWidgets.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/...`, plus online `kitAdd('date-fns@^4')`
  *    and `kitRemove('date-fns')`.
  * 5. MCP token handshake over `$DSH_HOME/deepwidgets/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
@@ -23,7 +23,7 @@
  *    its window, the shell of the app loads the Select from its lazy chunk `select-*.js`, which is not in the start load,
  *    and the three Selects show their values (`ui_sdk.lazy`).
  * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
- *    `KitService` re-anchors all 8 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
+ *    `KitService` re-anchors all 10 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
  * Uses `/tmp/deepwidgets-smoke.lock` unless `DEEPWIDGETS_SMOKE_LOCK_HELD=1`.
  */
@@ -650,7 +650,7 @@ try {
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
   await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
 
-  // 4. Verify loginItem.settable === true & kit reaches ready with 8 physical core symlinks
+  // 4. Verify loginItem.settable === true & kit reaches ready with 10 physical core symlinks
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
   // connect.writers in the packaged app: the writers load their dependencies (jsonc-parser, smol-toml) from the app.
@@ -667,7 +667,7 @@ try {
   }
   check('widget kit reaches status ready', settings.kit?.status === 'ready', JSON.stringify(settings.kit))
   const lockedCore = settings.kit?.core ?? []
-  check('widget kit reports 8 locked core packages', lockedCore.length === 8, lockedCore.map((p) => p.name).join(','))
+  check('widget kit reports 10 locked core packages', lockedCore.length === 10, lockedCore.map((p) => p.name).join(','))
 
   const realAppUnpacked = realpathSync(join(APP_PATH, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
   const kitVersionDir = join(home, 'deepwidgets', 'kit', 'versions', String(settings.kit.version), 'core')
@@ -877,7 +877,7 @@ try {
 
   const movedRealUnpacked = realpathSync(join(movedAppPath, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
   const movedKitCoreDir = join(home, 'deepwidgets', 'kit', 'versions', String(movedSettings.kit.version), 'core')
-  check('relocated app still reports 8 core packages', (movedSettings.kit?.core ?? []).length === 8, JSON.stringify(movedSettings.kit))
+  check('relocated app still reports 10 core packages', (movedSettings.kit?.core ?? []).length === 10, JSON.stringify(movedSettings.kit))
   for (const pkg of movedSettings.kit?.core ?? []) {
     const target = realpathSync(join(movedKitCoreDir, ...pkg.name.split('/')))
     check(`relocated kit core/${pkg.name} re-anchored to moved app.asar.unpacked`, target.startsWith(movedRealUnpacked), target)
