@@ -17,6 +17,8 @@ import { ToolsContext, type CallTool } from './tools.ts'
 interface Answer { records: BoardRecord[] }
 
 const SYNC_DELAY_MS = 300
+/** The waits before each retry of a failed `sync`, about 30 s in all: long enough for a restart of the host. */
+const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
 
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x !== null && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : x))
 
@@ -24,11 +26,17 @@ function BoardView({ records, call }: { records: BoardRecord[], call: CallTool |
   const store = useMemo(() => new Store(), [])
   /** The ids that the operator changed and the host did not take yet, with the generation of the last change. */
   const dirty = useRef(new Map<string, number>())
+  /** The last version of each record that the host gave. */
+  const seen = useRef(new Map<string, BoardRecord>())
+  /** For each dirty id, the host version that the edit of the operator started from, or null for a new record. */
+  const bases = useRef(new Map<string, BoardRecord | null>())
   const gen = useRef(0)
+  const failures = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     const host = new Map(records.map((rec) => [rec.id, rec]))
+    seen.current = host
     const diff: Diff = { added: {}, updated: {}, removed: {} }
     for (const [id, rec] of host) {
       if (dirty.current.has(id)) continue
@@ -45,14 +53,46 @@ function BoardView({ records, call }: { records: BoardRecord[], call: CallTool |
     const sent = new Map(dirty.current)
     const put = [...sent.keys()].map((id) => store.get(id)).filter((rec): rec is BoardRecord => rec !== undefined)
     const removed = [...sent.keys()].filter((id) => !store.has(id))
-    call({ name: 'sync', arguments: { put: JSON.parse(JSON.stringify(put)) as unknown, removed } })
-      .then(() => { for (const [id, g] of sent) if (dirty.current.get(id) === g) dirty.current.delete(id) })
-      .catch((error: unknown) => { console.warn('canvas: the edits of the operator did not reach the host', error) })
+    const from = Object.fromEntries([...sent.keys()].map((id) => [id, bases.current.get(id) ?? null]))
+    const settle = (ok: boolean, reason: unknown) => {
+      if (ok) {
+        failures.current = 0
+        for (const [id, g] of sent) if (dirty.current.get(id) === g) { dirty.current.delete(id); bases.current.delete(id) }
+        return
+      }
+      const wait = RETRY_MS[failures.current++]
+      if (wait !== undefined) {
+        console.warn(`canvas: the edits of the operator did not reach the host; trying again in ${String(wait)} ms`, reason)
+        clearTimeout(timer.current)
+        timer.current = setTimeout(flush, wait)
+        return
+      }
+      // The host refused the same edits again and again: drop them, so the board shows the records of the host again.
+      console.warn('canvas: the host kept refusing the edits of the operator; the board shows the records of the host', reason)
+      failures.current = 0
+      for (const id of sent.keys()) { dirty.current.delete(id); bases.current.delete(id) }
+      const back = seen.current
+      const diff: Diff = { added: {}, updated: {}, removed: {} }
+      for (const id of sent.keys()) {
+        const have = store.get(id)
+        const host = back.get(id)
+        if (host === undefined) { if (have !== undefined) diff.removed[id] = have }
+        else if (have === undefined) diff.added[id] = host
+        else diff.updated[id] = [have, host]
+      }
+      store.applyDiff(diff, 'remote')
+    }
+    call({ name: 'sync', arguments: { put: JSON.parse(JSON.stringify(put)) as unknown, removed, bases: JSON.parse(JSON.stringify(from)) as unknown } })
+      .then((answer) => { const failed = (answer as { isError?: boolean } | null)?.isError === true; settle(!failed, failed ? answer : undefined) })
+      .catch((error: unknown) => { settle(false, error) })
   }, [call, store])
 
   useEffect(() => store.listen((diff) => {
     gen.current++
-    for (const id of [...Object.keys(diff.added), ...Object.keys(diff.updated), ...Object.keys(diff.removed)]) dirty.current.set(id, gen.current)
+    for (const id of [...Object.keys(diff.added), ...Object.keys(diff.updated), ...Object.keys(diff.removed)]) {
+      if (!dirty.current.has(id)) bases.current.set(id, seen.current.get(id) ?? null)
+      dirty.current.set(id, gen.current)
+    }
     clearTimeout(timer.current)
     timer.current = setTimeout(flush, SYNC_DELAY_MS)
   }, { source: 'user' }), [store, flush])

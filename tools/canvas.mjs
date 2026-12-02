@@ -180,9 +180,65 @@ async function main() {
   const cleared = await act('clear', {})
   check('clear empties the board', !cleared.isError && (await records()).length === 0, JSON.stringify(cleared.body))
 
+  // Full records: set takes a valid record, and refuses one that would blank the board, with the index and the id.
+  const geo = { id: 'g', typeName: 'shape', type: 'geo', x: 10, y: 10, rot: 0, z: 1, props: { geo: 'rectangle', w: 100, h: 60, color: 'blue', size: 'm', dash: 'draw', fill: 'none', font: 'draw' } }
+  const fullSet = await act('set', { elements: [geo, { type: 'ellipse', id: 'e', x: 300, y: 10 }] })
+  check('set takes a full record beside simple input', !fullSet.isError && fullSet.body?.result?.count === 2, JSON.stringify(fullSet.body))
+  const noProps = await act('set', { elements: [{ id: 'x', typeName: 'shape', type: 'geo', x: 0, y: 0 }] })
+  const badColor = await act('set', { elements: [{ ...geo, props: { ...geo.props, color: 'pink' } }] })
+  check('set refuses a record with no props, and a record with a color that Quickdraw does not have',
+    noProps.isError && /record 0 \(id x\)/.test(noProps.body?.error?.message ?? '') && badColor.isError && (await records()).length === 2,
+    JSON.stringify([noProps.body?.error?.message, badColor.body?.error?.message]))
+
+  // Style fields go to the right prop.
+  await act('add', { elements: [{ type: 'text', id: 'tx', x: 10, y: 200, text: 'Size' }] })
+  const textStroke = await act('update', { changes: [{ id: 'tx', strokeWidth: 10 }] })
+  const geoFont = await act('update', { changes: [{ id: 'g', fontSize: 48 }] })
+  const afterStyle = byId(await records())
+  check('strokeWidth is refused on a text, and fontSize on a shape sets the size of its label',
+    textStroke.isError && !geoFont.isError && afterStyle.g?.props?.labelSize === 'xl' && afterStyle.g?.props?.size === 'm' && afterStyle.tx?.props?.size === 'm',
+    JSON.stringify({ textStroke: textStroke.body?.error?.message, g: afterStyle.g?.props }))
+
+  // An arrow with a label can not take the id of an existing label record.
+  await act('add', { elements: [{ type: 'arrow', id: 'k', from: 'g', to: 'e', label: 'one' }] })
+  await act('remove', { ids: ['k'] })
+  await act('add', { elements: [{ type: 'note', id: 'k.label', x: 500, y: 300, text: 'not a label' }] })
+  const collide = await act('add', { elements: [{ type: 'arrow', id: 'k', from: 'g', to: 'e', label: 'two' }] })
+  check('an arrow with a label is refused when the id of its label exists', collide.isError && byId(await records())['k.label']?.type === 'note', JSON.stringify(collide.body))
+
+  // A move of a bound arrow by an agent frees the arrow.
+  await act('add', { elements: [{ type: 'arrow', id: 'ge', from: 'g', to: 'e' }] })
+  const arrowMove = await act('update', { changes: [{ id: 'ge', x: 50, y: 400 }] })
+  const freed = byId(await records()).ge
+  check('an update that moves a bound arrow frees it, and does not route it back', !arrowMove.isError && freed?.x === 50 && freed?.props?.from === undefined && freed?.props?.to === undefined, JSON.stringify(freed))
+
+  // sync: the edits of the operator. The page sends each record with the host version that the edit started from.
+  await act('add', { elements: [{ type: 'arrow', id: 'ab2', from: 'g', to: 'e', label: 'flow' }] })
+  const before = byId(await records())
+  await act('update', { changes: [{ id: 'g', color: 'red' }] })
+  const dragged = { ...before.g, x: before.g.x + 30 }
+  const merge = await act('sync', { put: [dragged], removed: [], bases: { g: before.g } })
+  const afterMerge = byId(await records())
+  check('sync keeps the change of an agent that came during the edit of the operator, and takes the move of the operator',
+    !merge.isError && merge.body?.result?.merged?.includes('g') && afterMerge.g?.props?.color === 'red' && afterMerge.g?.x === before.g.x + 30 && merge.body?.result?.rerouted?.includes('ab2'),
+    JSON.stringify({ result: merge.body?.result, g: afterMerge.g }))
+  const dropArrow = await act('sync', { put: [], removed: ['ab2'], bases: { ab2: before.ab2 } })
+  check('sync of a removed arrow also removes its label', !dropArrow.isError && byId(await records())['ab2.label'] === undefined, JSON.stringify(dropArrow.body))
+  const dropShape = await act('sync', { put: [], removed: ['e'], bases: {} })
+  check('sync of a removed shape frees the arrows that named it', !dropShape.isError && dropShape.body?.result?.unbound?.length >= 0 && Object.values(byId(await records())).every((record) => record.props?.to !== 'e' && record.props?.from !== 'e'), JSON.stringify(dropShape.body))
+  const image = { id: 'im', typeName: 'shape', type: 'image', x: 0, y: 500, rot: 0, z: 9, props: { w: 10, h: 10, assetId: 'asset:1' } }
+  const asset = { id: 'asset:1', typeName: 'asset', src: 'data:image/png;base64,iVBORw0KGgo=', w: 10, h: 10 }
+  await act('sync', { put: [asset, image], removed: [], bases: { 'asset:1': null, im: null } })
+  const withImage = (await records()).some((record) => record.id === 'asset:1')
+  await act('sync', { put: [], removed: ['im'], bases: { im: image } })
+  check('the asset of a removed image goes too', withImage && !(await records()).some((record) => record.id === 'asset:1'), JSON.stringify((await records()).map((record) => record.id)))
+  const badSync = await act('sync', { put: [{ id: 'y', typeName: 'shape', type: 'geo', x: 0, y: 0 }], removed: [] })
+  check('sync refuses a record that would blank the board', badSync.isError && byId(await records()).y === undefined, JSON.stringify(badSync.body?.error?.message))
+  await act('clear', {})
+
   const feed = await tool('widget_changes', { since: start.body?.cursor })
   const own = (feed.body?.changes ?? []).filter((change) => change.slug === SLUG && change.kind === 'state')
-  check('widget_changes names the agent for each state change of the canvas', own.length >= 7 && own.every((change) => change.by !== 'user'), JSON.stringify(own.map((change) => [change.action, change.by])))
+  check('widget_changes names this agent for each state change of the canvas', own.length >= 7 && own.every((change) => String(change.by).startsWith('canvas-check')), JSON.stringify(own.map((change) => [change.action, change.by])))
 
   const slow = timings.filter((timing) => timing.ms > CALL_LIMIT_MS)
   check(`each call answers in at most ${String(CALL_LIMIT_MS)} ms`, slow.length === 0, JSON.stringify(slow.length > 0 ? slow : timings.map((timing) => timing.ms)))
