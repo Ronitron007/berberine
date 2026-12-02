@@ -62,7 +62,7 @@
  * settings.json has "create": false. On again, the install works. The check saves
  * $TMPDIR/deepwidgets-main-settings/settings.png. Another live process holds the lock of the kit when the app starts.
  * While the kit start waits for it, the section "Widget kit" (kit.pane.view) shows the status starting, and its controls
- * are off. Then the holder ends, and the page must show ready within 5 s after the start ends, with 8 core rows and a
+ * are off. Then the holder ends, and the page must show ready within 5 s after the start ends, with 10 core rows and a
  * lock mark on each. An add of date-fns@^4 through the page shows the change, then the row of date-fns. While an add
  * runs, the controls are off, also the Remove button of date-fns. Remove takes the row of date-fns away. These changes
  * run pnpm online. The check saves settings-kit.png in the same folder.
@@ -160,6 +160,12 @@
  * watchdog-widget. A 150 MB JSON.parse in host code must not end the host. Then the watchdog widget loops in an
  * action: the host must die within 2.5 s and come back, the watchdog window must show failed with the reason, and the
  * sample page must stay live, with no safe mode and no second crash (`widget.isolation_watchdog`).
+ * With DSH_SMOKE_CANVAS=1, the check installs the seed folder deepwidgets/mcp/widget/seed/canvas over MCP (canvas.board).
+ * The render check must pass, and the window of canvas must show. With the window hidden by the Hide of main, six
+ * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
+ * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
+ * must name the user only for that edit. An image dropped on the board must show with no policy error, and the board
+ * must have no watermark.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -646,6 +652,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'watchdog') failed = await checkHostWatchdog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'mcp-port') failed = await checkMcpPortOwner(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
       }
     }
@@ -3339,6 +3346,149 @@ async function checkCreate(deadline) {
 }
 
 /**
+ * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is hidden, the
+ * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
+ */
+async function checkCanvas(deadline) {
+  const hiddenCalls = [
+    ['add', { elements: [{ type: 'rectangle', id: 'a', x: 80, y: 80, width: 160, height: 80, label: 'Start', fill: '#4263eb' }] }],
+    ['add', { elements: [{ type: 'ellipse', id: 'b', x: 460, y: 80, width: 120, height: 120 }] }],
+    ['add', { elements: [{ type: 'arrow', id: 'ab', from: 'a', to: 'b', label: 'next' }] }],
+    ['update', { changes: [{ id: 'a', x: 80, y: 260 }] }],
+    ['add', { elements: [{ type: 'text', id: 't', x: 80, y: 420, text: 'Drawn while hidden' }] }],
+    ['update', { changes: [{ id: 't', text: 'Drawn while the window was hidden' }] }],
+  ]
+  const limitMs = 500
+  const slug = 'canvas'
+  const seed = join(root, 'deepwidgets/mcp/widget/seed/canvas')
+  const call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
+  const installed = await tool('widget_install', { dir: seed })
+  const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
+  note(`canvas install=${JSON.stringify({ isError: installed.isError, application: installed.body?.application, render, warnings: installed.body?.warnings, error: installed.body?.error })}`)
+  if (installed.isError || installed.body?.slug !== slug) return `canvas: widget_install failed: ${JSON.stringify(installed.body)}`
+  if (render?.ok !== true) return `canvas: no passed render check: ${JSON.stringify(installed.body?.gates)}`
+  // The test gate notes each action whose args schema refuses {}; each other warning fails the check.
+  const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
+  if (warnings.length > 0) return `canvas: the install gave warnings: ${JSON.stringify(warnings)}`
+  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
+  const page = await findWidgetPage(slug, soon(), 'page')
+  if (page === undefined) return `canvas: no page at ${widgetUrl(slug, 'page')}`
+  const shapes = () => evaluate(page.webSocketDebuggerUrl, 'window.__dwCanvas === undefined ? null : window.__dwCanvas.shapes()', soon(5_000))
+  const waitShapes = async (want, until) => {
+    let count
+    while (Date.now() < until) {
+      count = await shapes().catch(() => null)
+      if (count === want) return count
+      await delay(100)
+    }
+    return count
+  }
+  if (await waitShapes(0, soon()) !== 0) return 'canvas: the board did not start empty'
+  const shootPage = async () => {
+    const shot = await cdpSession(page.webSocketDebuggerUrl, soon(10_000))
+    try { return await decodePng((await cdpCall(shot, 'Page.captureScreenshot', { format: 'png' })).data) } finally { shot.close() }
+  }
+  const emptyShot = await shootPage()
+  const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
+
+  const start = await tool('widget_changes', {})
+  if (await mainWindowAction('hide', slug, deadline) === undefined) return 'canvas: the Hide of main gave no result'
+  if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not hide'
+  const timings = []
+  for (const [action, args] of hiddenCalls) {
+    const at = Date.now()
+    const answer = await tool('widget_call', { slug, action, args })
+    timings.push(Date.now() - at)
+    if (answer.isError) return `canvas: ${action} failed while hidden: ${JSON.stringify(answer.body)}`
+  }
+  note(`canvas hidden call ms=${JSON.stringify(timings)}`)
+  if (timings.some((ms) => ms > limitMs)) return `canvas: a call took more than ${String(limitMs)} ms while hidden: ${JSON.stringify(timings)}`
+  const hidden = await records()
+  const ids = hidden.map((record) => record.id).sort()
+  if (JSON.stringify(ids) !== JSON.stringify(['a', 'ab', 'ab.label', 'b', 't'])) return `canvas: get does not hold the records of the hidden calls: ${JSON.stringify(ids)}`
+  if (await windowShown(slug, deadline) !== false) return 'canvas: the window showed during the hidden calls'
+
+  if (await mainWindowAction('show', slug, deadline) === undefined) return 'canvas: the Show of main gave no result'
+  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas did not show again'
+  const shown = await waitShapes(hidden.length, Math.min(deadline, Date.now() + 2_000))
+  note(`canvas after show shapes=${String(shown)} records=${String(hidden.length)}`)
+  if (shown !== hidden.length) return `canvas: the board shows ${String(shown)} shapes 2 s after the Show, not ${String(hidden.length)}`
+  // The store can hold the records while a bad record stops each frame, so the pixels must change too.
+  await delay(500)
+  const shownShot = await shootPage()
+  let changed = 0
+  if (shownShot.width === emptyShot.width && shownShot.height === emptyShot.height) {
+    for (let at = 0; at < shownShot.pixels.length; at += 4) if (shownShot.pixels[at] !== emptyShot.pixels[at] || shownShot.pixels[at + 1] !== emptyShot.pixels[at + 1] || shownShot.pixels[at + 2] !== emptyShot.pixels[at + 2]) changed += 1
+  }
+  const share = changed / Math.max(1, shownShot.width * shownShot.height)
+  note(`canvas after show pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
+  if (share < 0.01) return `canvas: the board did not draw the shapes after the Show: ${(share * 100).toFixed(2)}% of the pixels changed`
+
+  const session = await cdpSession(page.webSocketDebuggerUrl, soon())
+  try {
+    const mouse = (type, x, y, extra = {}) => cdpCall(session, 'Input.dispatchMouseEvent', { type, x, y, button: 'none', ...extra })
+    await mouse('mouseMoved', 300, 480)
+    await mouse('mousePressed', 300, 480, { button: 'left', buttons: 1, clickCount: 1 })
+    for (let step = 1; step <= 12; step += 1) {
+      await mouse('mouseMoved', 300 + step * 20, 480 + step * 4, { button: 'left', buttons: 1 })
+      await delay(16)
+    }
+    await mouse('mouseReleased', 540, 528, { button: 'left', buttons: 0, clickCount: 1 })
+  } finally {
+    session.close()
+  }
+  let drawn = []
+  for (const until = soon(5_000); Date.now() < until && drawn.length === 0; await delay(200)) drawn = (await records()).filter((record) => record.type === 'draw')
+  if (drawn.length !== 1) return `canvas: the drag of the operator did not come back through get: ${JSON.stringify(drawn.map((record) => record.id))}`
+  const feed = await tool('widget_changes', { since: start.body?.cursor })
+  const own = (feed.body?.changes ?? []).filter((change) => change.slug === slug && change.kind === 'state')
+  note(`canvas changes=${JSON.stringify(own.map((change) => [change.action, change.by]))}`)
+  const byUser = own.filter((change) => change.by === 'user')
+  if (byUser.length === 0 || byUser.some((change) => change.action !== 'sync')) return `canvas: widget_changes does not name the user for the sync only: ${JSON.stringify(own)}`
+  if (own.filter((change) => change.action !== 'sync').some((change) => change.by === 'user')) return `canvas: an agent call is named as the user: ${JSON.stringify(own)}`
+
+  const dropped = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, `(async () => {
+    const violations = []
+    document.addEventListener('securitypolicyviolation', (event) => { violations.push({ uri: event.blockedURI, directive: event.effectiveDirective }) })
+    const canvas = document.createElement('canvas')
+    canvas.width = 120
+    canvas.height = 80
+    const g = canvas.getContext('2d')
+    g.fillStyle = '#e8590c'
+    g.fillRect(0, 0, 120, 80)
+    const blob = await new Promise((done) => { canvas.toBlob(done, 'image/png') })
+    const data = new DataTransfer()
+    data.items.add(new File([blob], 'smoke.png', { type: 'image/png' }))
+    const target = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, dataTransfer: data }))
+    await new Promise((done) => { setTimeout(done, 1500) })
+    return JSON.stringify({ target: target?.tagName ?? null, violations, watermark: document.querySelector('.qd-watermark') !== null })
+  })()`, soon(), true)))
+  note(`canvas drop=${JSON.stringify(dropped)}`)
+  // zod probes eval at its start (allowsEval); that refusal is not of the board.
+  const refused = dropped.violations.filter((item) => item.uri !== 'eval')
+  if (refused.length > 0) return `canvas: the image drop gave policy errors: ${JSON.stringify(refused)}`
+  if (dropped.watermark) return 'canvas: the board shows the watermark of Quickdraw'
+  let image
+  for (const until = soon(5_000); Date.now() < until && image === undefined; await delay(200)) {
+    const all = await records({ assets: true })
+    const asset = all.find((record) => record.typeName === 'asset' && String(record.src).startsWith('data:image/'))
+    image = asset === undefined ? undefined : all.find((record) => record.type === 'image' && record.props?.assetId === asset.id)
+  }
+  if (image === undefined) return 'canvas: the dropped image did not reach the host as a data: asset and an image shape'
+
+  const removed = await tool('widget_remove', { slug })
+  if (removed.isError) return `canvas: widget_remove failed: ${JSON.stringify(removed.body)}`
+  const gone = await waitPages(widgetUrl(slug, 'page'), 0, soon(), 'after widget_remove')
+  return gone === undefined ? undefined : `canvas: ${gone}`
+}
+
+/**
  * Read the one page on the widget origin of `slug`: its URL, origin, the note of the page fixture, and the notice.
  * A load gives the window a new renderer target, so the read finds the page by its origin.
  */
@@ -4521,7 +4671,7 @@ async function checkMainKitStart(target, deadline) {
     if (/kit: (?:made kit version 1|kit version \d+ is ready)/u.test(readFileSync(logPath, 'utf8').slice(logFrom))) endedAt = Date.now()
   }
   if (endedAt === undefined) return 'main kit: the kit start did not end after the holder of the lock ended'
-  const ready = await pollKit(target, Math.min(deadline, endedAt + 5_000), (kit) => kit?.status === 'ready' && kit.core.length === 8)
+  const ready = await pollKit(target, Math.min(deadline, endedAt + 5_000), (kit) => kit?.status === 'ready' && kit.core.length === 10)
   note(`main kit ready ${String(Date.now() - endedAt)} ms after the start ended=${JSON.stringify(ready.value)}`)
   if (!ready.ok) return `main kit: the page does not show ready within 5 s after the kit start ended: ${JSON.stringify(ready.value)}`
   return undefined
@@ -4529,7 +4679,7 @@ async function checkMainKitStart(target, deadline) {
 
 /**
  * The section "Widget kit" of the Settings tab (kit.pane.view). After the start (checkMainKitStart), the section shows
- * the status ready, and 8 core rows, each with a lock mark. An add of date-fns@^4 through the page shows the status
+ * the status ready, and 10 core rows, each with a lock mark. An add of date-fns@^4 through the page shows the status
  * changing, then its row. While a change runs, each control of the section is off: an add of ms@^2 runs while date-fns
  * has its Remove button. Remove in the row of date-fns takes it away, and the remove button of left-pad empties the
  * refuse list. Each change runs pnpm online. The check saves $TMPDIR/deepwidgets-main-settings/settings-kit.png with
@@ -4539,9 +4689,9 @@ async function checkMainKit(target, deadline) {
   const start = await checkMainKitStart(target, deadline)
   if (start !== undefined) return start
   const change = () => Math.min(deadline, Date.now() + 120_000)
-  const first = await pollKit(target, change(), (kit) => kit?.status === 'ready' && kit.core.length === 8)
+  const first = await pollKit(target, change(), (kit) => kit?.status === 'ready' && kit.core.length === 10)
   note(`main kit first=${JSON.stringify(first.value)}`)
-  if (!first.ok) return `main kit: the section Widget kit does not show the status ready with 8 core rows: ${JSON.stringify(first.value)}`
+  if (!first.ok) return `main kit: the section Widget kit does not show the status ready with 10 core rows: ${JSON.stringify(first.value)}`
   if (!first.value.core.every((row) => row.lock)) return `main kit: a core row has no lock mark: ${JSON.stringify(first.value.core)}`
   if (first.value.extras.length > 0 || first.value.problems.length > 0) return `main kit: the section starts with an extra or a problem: ${JSON.stringify(first.value)}`
   if (first.value.refuseNote === null || !first.value.refuseNote.includes('whole package')) return `main kit: no note of the refuse list: ${String(first.value.refuseNote)}`
