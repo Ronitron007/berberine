@@ -147,6 +147,10 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/smoke-packaged-app.mjs` checks a built `deepWidgets.app` (`packaged_app`): `Info.plist` (`com.rohanmalik.deepwidgets`, `LSUIElement`, `deepwidgets://`), ad-hoc `codesign`, `.d.ts` retention in `app.asar.unpacked`, the default `~/.deepwidgets` home when `DSH_HOME` is unset, live menu-bar boot with no Dock icon, `w-main.widget` and `w-sample.widget`, `loginItem.settable === true`, the 8 physical `core/` links of `kit`, `kitAdd` and `kitRemove` of `date-fns@^4`, all 3 host gates and all 4 page gates with zero warnings, and `.app` relocation symlink re-anchoring.
 
+- `tools/check-desktop-release.mjs --dmg <file> --commit <full SHA>` checks the identity of a built macOS disk image. It mounts the image read-only and compares the version, the build, and the commit with `deepwidgets/release.json` at that commit. It prints one JSON line with the SHA-256 of the image. With `--release`, it also checks a stable candidate. Gatekeeper must accept the app, and the file name must have no `-unsigned` or `-unnotarized` suffix. The checkout must be clean and at the commit, and the tag `deepwidgets-v<version>` must point at the commit.
+
+- `node --test tools/check-desktop-release.test.mjs` checks the `--release` checks of `tools/check-desktop-release.mjs` in a test repository.
+
 - `tools/dsh-upstream-check.sh` lists the upstream DSH changes in the parts that deepWidgets uses, and the merge conflicts.
 
 - `tools/verify-import.sh` compares the import commit with the upstream commit in `UPSTREAM.md`.
@@ -256,6 +260,8 @@ node tools/kit-service.mjs
 node tools/kit-charts.mjs
 corepack pnpm --dir apps/desktop run package:mac:arm64:unsigned
 node tools/smoke-packaged-app.mjs
+node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)"
+node --test tools/check-desktop-release.test.mjs
 node tools/react-copies.mjs
 tools/dsh-upstream-check.sh
 tools/verify-import.sh d15b5ec5

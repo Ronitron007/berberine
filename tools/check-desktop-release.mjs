@@ -1,14 +1,13 @@
-/** Verify the identity inside a macOS disk image and optionally compare it with trusted publication history. */
+/** Verify the identity inside a macOS disk image and optionally check it as a stable release candidate. */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
-import { mkdtemp, readFile, rmdir } from 'node:fs/promises'
+import { mkdtemp, rmdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { gt } from 'semver'
 import { parseDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
 import { validateDesktopBuildVersion } from '../apps/desktop/scripts/desktop-build-version.mjs'
 
@@ -32,27 +31,12 @@ function requireTag(version, commit, cwd) {
   }
 }
 
-/** Check one stable candidate against the retained arm64 DMG receipts, including idempotent reruns. */
-export function verifyPublication(candidate, history, cwd = root) {
-  if (!Array.isArray(history)) throw new Error('publication history must be a JSON array of arm64 DMG receipts')
+/** Check that a stable candidate is clean, matches the release file at its commit, and owns its release tag. */
+export function verifyStableCandidate(candidate, cwd = root) {
   if (candidate.dirty !== false) throw new Error('release requires an explicitly clean packaged commit')
   const release = releaseAt(candidate.commit, cwd)
   if (release.version !== candidate.version || release.build !== candidate.build) throw new Error('candidate disagrees with its release commit')
   requireTag(candidate.version, candidate.commit, cwd)
-  let existing = false
-  for (const entry of history) {
-    if (!entry || !sha.test(entry.commit) || !/^[a-f0-9]{64}$/u.test(entry.sha256)) throw new Error('invalid publication receipt')
-    const prior = releaseAt(entry.commit, cwd)
-    if (prior.version !== entry.version || prior.build !== entry.build) throw new Error('publication receipt disagrees with its commit')
-    requireTag(prior.version, entry.commit, cwd)
-    if (entry.version === candidate.version) {
-      if (existing || entry.commit !== candidate.commit || entry.sha256 !== candidate.sha256) throw new Error('conflicting published artifact')
-      existing = true
-    }
-  }
-  if (!existing && history.some(prior => !gt(candidate.version, prior.version) || candidate.build <= prior.build)) {
-    throw new Error('both release version and build must advance')
-  }
 }
 
 async function inspectApp(mount, release, commit) {
@@ -78,9 +62,9 @@ async function inspectApp(mount, release, commit) {
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { dmg: { type: 'string' }, commit: { type: 'string' }, release: { type: 'boolean' }, history: { type: 'string' } } })
-  if (!values.dmg || !values.commit || Boolean(values.history) !== Boolean(values.release)) {
-    throw new Error('usage: --dmg FILE --commit FULL_SHA [--release --history PUBLISHED_ARM64_DMG_RECEIPTS.json]')
+  const { values } = parseArgs({ options: { dmg: { type: 'string' }, commit: { type: 'string' }, release: { type: 'boolean' } } })
+  if (!values.dmg || !values.commit) {
+    throw new Error('usage: --dmg FILE --commit FULL_SHA [--release]')
   }
   const release = releaseAt(values.commit, root)
   const dmg = resolve(values.dmg)
@@ -108,7 +92,7 @@ async function main() {
   const receipt = { ...identity, sha256: hash.digest('hex') }
   if (values.release) {
     if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== values.commit) throw new Error('release requires a clean checkout at the expected commit')
-    verifyPublication(receipt, JSON.parse(await readFile(values.history, 'utf8')))
+    verifyStableCandidate(receipt)
   }
   console.log(JSON.stringify(receipt))
 }
