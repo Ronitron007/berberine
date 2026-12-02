@@ -93,7 +93,7 @@ To see the identity, right-click the menu bar icon and choose **About deepWidget
 
 9. Distribute the image that the check accepted.
 
-To test the checks of `--release`, run `node --test tools/check-desktop-release.test.mjs`.
+To test three checks of `--release`, run `node --test tools/check-desktop-release.test.mjs`. The test covers the clean flag, the release file at the commit, and the tag.
 
 ## Open points `packaged_app.open`
 
