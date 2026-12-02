@@ -1275,7 +1275,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (forwarded && process.connected && process.env.DEEPWIDGETS_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
         void withKit.kit.read()
-          .then(() => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }))
+          .then(() => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), installed: async (slug) => (await seeding.source(slug)) !== undefined, profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }))
           .catch((error: unknown) => { ctx.logger.warn('mcp: seed: the seed install did not run', error) })
       })
     }

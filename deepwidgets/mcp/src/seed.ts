@@ -6,7 +6,6 @@
  * @module @deepwidgets/mcp/seed
  */
 import { randomBytes } from 'node:crypto'
-import { existsSync } from 'node:fs'
 import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { InstallOutcome } from './creation.ts'
@@ -19,6 +18,8 @@ const SEED_SLUG = /^[a-z][a-z0-9-]{0,62}$/
 export interface SeedDeps {
   /** The install of `widget_install`, for the app. */
   install(dir: string): Promise<InstallOutcome>
+  /** True when the plugin manager has an agent bundle of `slug`, as `source` of the installer gives it. */
+  installed(slug: string): Promise<boolean>
   profileDir: string
   seedRoot: string
   logger: { info(message: string): void, warn(message: string, error?: unknown): void }
@@ -67,7 +68,8 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
   for (const slug of folders) {
     if (seeded.has(slug)) { outcome.recorded.push(slug); continue }
     try {
-      if (!existsSync(join(deps.profileDir, 'deepwidgets-widgets', slug, 'deepwidgets-widget.json'))) {
+      // The bundle list, not the files of the slug folder: a host that died during an install leaves the files.
+      if (!(await deps.installed(slug))) {
         const installed = await deps.install(join(deps.seedRoot, slug))
         if (installed.slug !== slug) throw new Error(`the folder ${slug} holds the widget ${installed.slug}; a seed folder must have the name of its slug`)
         outcome.installed.push(slug)
