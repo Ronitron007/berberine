@@ -19,6 +19,9 @@
  *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `library_template` with
  *    the Select of UI SDK (`ui_sdk.select`, tools/fixtures/ui-sdk-widgets.mjs) passes the same 7 gates with 0 warnings:
  *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
+ *    A widget for the shared shell with three Selects (`writeSelectShell`) installs with 0 warnings. After a reload of
+ *    its window, the shell of the app loads the Select from its lazy chunk `select-*.js`, which is not in the start load,
+ *    and the three Selects show their values (`ui_sdk.lazy`).
  * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
  *    `KitService` re-anchors all 8 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
@@ -47,7 +50,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
-import { writeSelectPage } from './fixtures/ui-sdk-widgets.mjs'
+import { writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
@@ -245,6 +248,51 @@ async function cdpScreenshot(wsUrl, outPath) {
       reject(new Error('CDP screenshot websocket error'))
     })
   })
+}
+
+/**
+ * Reload the page of `wsUrl` with the Network domain on. Then evaluate `expression` until it gives `want`, or 30 s end.
+ * Gives the URL of each request of the reload and the last value.
+ */
+async function cdpReloadUntil(wsUrl, expression, want) {
+  const socket = new WebSocket(wsUrl)
+  const urls = []
+  const waiting = new Map()
+  let nextId = 0
+  await new Promise((resolveOpen, rejectOpen) => {
+    socket.addEventListener('open', () => { resolveOpen() })
+    socket.addEventListener('error', () => { rejectOpen(new Error('CDP websocket error')) })
+  })
+  socket.addEventListener('message', (event) => {
+    const msg = JSON.parse(String(event.data))
+    if (msg.method === 'Network.requestWillBeSent') urls.push(String(msg.params?.request?.url ?? ''))
+    const pending = waiting.get(msg.id)
+    if (pending === undefined) return
+    waiting.delete(msg.id)
+    if (msg.error) pending.reject(new Error(msg.error.message))
+    else pending.resolve(msg.result)
+  })
+  const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+    nextId += 1
+    waiting.set(nextId, { resolve: resolveSend, reject: rejectSend })
+    socket.send(JSON.stringify({ id: nextId, method, params }))
+  })
+  try {
+    await send('Network.enable')
+    await send('Page.enable')
+    await send('Page.reload', { ignoreCache: true })
+    let value = ''
+    const deadline = Date.now() + 30_000
+    while (Date.now() < deadline) {
+      await delay(300)
+      const result = await send('Runtime.evaluate', { expression, returnByValue: true }).catch(() => undefined)
+      value = String(result?.result?.value ?? '')
+      if (value === want) break
+    }
+    return { urls, value }
+  } finally {
+    socket.close()
+  }
 }
 
 async function listTargets(port) {
@@ -740,6 +788,39 @@ try {
   check('a widget_call write shows in the Select of the packaged page', !toneWrite.isError && writtenSelects === JSON.stringify(['Terse', 'One']), `${toneWrite.text.slice(0, 300)} ${writtenSelects}`)
   const removeSelectWidget = await mcp.callTool('widget_remove', { slug: 'pkg-select' })
   check('widget_remove cleaned up the Select page widget', !removeSelectWidget.isError, removeSelectWidget.text)
+
+  // ui_sdk.lazy: the shared shell of the app loads the Select from its lazy chunk. The Picker of the page imports the
+  // part at its top, so only the shell can show the lazy chunk. The reload records each request of the window.
+  const selectShellDir = writeSelectShell(join(work, 'pkg-select-shell'), 'pkg-select-shell')
+  let selectShellInstall = await mcp.callTool('widget_install', { dir: selectShellDir })
+  if (selectShellInstall.isError && selectShellInstall.parsed?.error?.gate === 'test' && (selectShellInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
+    console.log(`the test gate stalled, so the install of the Select shell widget runs one more time: ${selectShellInstall.text.slice(0, 300)}`)
+    selectShellInstall = await mcp.callTool('widget_install', { dir: selectShellDir })
+  }
+  check('Select shell widget_install succeeded', !selectShellInstall.isError && selectShellInstall.parsed?.slug === 'pkg-select-shell', selectShellInstall.text)
+  check('Select shell widget_install has 0 warnings', (selectShellInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(selectShellInstall.parsed?.warnings))
+  const selectShellTarget = await waitForTarget(
+    activeApp.rendererPort,
+    (t) => String(t.url).startsWith('dsh-app://w-pkg-select-shell.widget/widget/') && !String(t.url).startsWith('dsh-app://w-pkg-select-shell.widget/widget/pkg-select-shell/'),
+  )
+  const shellSelects = 'JSON.stringify({ triggers: document.querySelectorAll("[data-dw=select-trigger]").length, texts: [...document.querySelectorAll("[data-dw=select]")].map((root) => root.querySelector("[data-dw=select-value]")?.textContent ?? "") })'
+  const shellWant = JSON.stringify({ triggers: 3, texts: ['Neutral', 'auto', 'M'] })
+  const shellLoad = await cdpReloadUntil(selectShellTarget.webSocketDebuggerUrl, shellSelects, shellWant)
+  check('the Select shell window renders three Select triggers with their values', shellLoad.value === shellWant, shellLoad.value)
+  const lazySelect = /^dsh-app:\/\/w-pkg-select-shell\.widget\/widget\/assets\/select-[^/]+\.js$/
+  const selectChunks = shellLoad.urls.filter((url) => lazySelect.test(url))
+  check('the Select shell window loads the lazy chunk select-*.js from the packaged app', selectChunks.length > 0, JSON.stringify(shellLoad.urls))
+  // The served html gives the start load. The live DOM does not: at the lazy import, the preload helper of Vite adds a
+  // modulepreload link for the chunk.
+  const startLoad = String(await cdpEvaluate(
+    selectShellTarget.webSocketDebuggerUrl,
+    'fetch(location.href).then((res) => res.text()).then((html) => JSON.stringify([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src], link[rel=modulepreload]")].map((node) => new URL(node.getAttribute("src") ?? node.getAttribute("href"), location.href).href)))',
+  ).catch((error) => `error: ${error instanceof Error ? error.message : String(error)}`))
+  const startFiles = startLoad.startsWith('[') ? JSON.parse(startLoad) : []
+  check('the start load of the shell names its entry and no select-*.js', startFiles.some((url) => /\/widget\/assets\/index-[^/]+\.js$/.test(url)) && !startFiles.some((url) => lazySelect.test(url)), startLoad)
+  await cdpScreenshot(selectShellTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-select-shell-window.png'))
+  const removeSelectShell = await mcp.callTool('widget_remove', { slug: 'pkg-select-shell' })
+  check('widget_remove cleaned up the Select shell widget', !removeSelectShell.isError, removeSelectShell.text)
 
   await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitRemove', { name: 'date-fns' })
   const removeDeadline = Date.now() + 120_000
