@@ -119,6 +119,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/widgets-create.mjs` checks widget creation over MCP with a host, also the page gates with the fixtures of `tools/fixtures/page-widget.mjs`. Then it runs the `DSH_SMOKE_CREATE` smoke with a page bundle, unless `WIDGETS_CREATE_DESKTOP=0`.
 
+- `tools/widgets-test-gate.mjs` checks the stall rule of the test run gate (`widget_phase2.creation.stall`) with no host. It runs the real gates on the widget source of `tools/fixtures/page-widget.mjs`. A stop of 1 s or 2 s of the event loop of the check must not give a stall. A widget action or timer that spins for 1.5 s must give a stall that names its step.
+
 - `tools/widgets-main.mjs` checks the main widget with a host: its query of all widgets, Show, Hide, Turn off, Turn on, Remove, the actions of the Settings tab, and the MCP rule that hides `main`. It also checks the actions `setLayer`, `setLock`, and `resetPosition`. Each one must refuse `main` with `unknown-widget`, and a slug with no window with `no-window`. Each one must write its value and its `chosen` entry. With a stored position, `setLayer` and `setLock` must keep the position and its `chosen` entry. The shown state of a window must stay across a host start and an agent `widget_remove`. Only the Remove of `main` must clear it. For the kit section, `kitAdd` and `kitRemove` must answer at once while pnpm runs, and `setRefuseBuilds` must keep each other key of `settings.json`. While another process holds the kit lock, the query `settings` must answer in at most 2 s with the kit status `starting`. These steps need the npm registry.
 
 - `tools/widgets-windows.mjs` checks the window data with a host (spec `window_manager`). The route must set the layer, the lock, and the position of `sample`, and the `hello` frame must give them with `chosen`, also after a host start. A test widget must get its agent defaults in its first `added` frame. A reinstall, a Turn on, and an agent `widget_remove` must keep them. Only the Remove of `main` must clear them. A record with only the shown state must take the agent defaults one time. A turned-off or removed slug must get `no-window`. The route must take `shown`, the Close of the pill: the `hello` frame and the row of `main` must give hidden, and `chosen` must not change. The service method `setWindow` and the slug `main` must refuse `shown`. The route must take `minimised` as an operator choice, and it must stay through a host start, a reinstall, Turn off and Turn on, and an agent `widget_remove`. The service method `setWindow` must refuse `minimised`. The frames must give the chip of `sample` with its title and count, and a state write of minimised `sample` must give a `window` frame with the new count. A bad `window` value, also a bad `window.chip`, must fail the test gate with a next step that names the field.
@@ -238,6 +240,7 @@ DSH_SMOKE_ROWS=deepwidgets/trim DSH_SMOKE_ROWS_SNAPSHOT="${TMPDIR:-/tmp}/rows.js
 node tools/widgets-blame.mjs
 node tools/widgets-watchdog.mjs
 node tools/widgets-create.mjs
+node tools/widgets-test-gate.mjs
 node tools/widgets-main.mjs
 node tools/widgets-windows.mjs
 node tools/widgets-seed-refresh.mjs

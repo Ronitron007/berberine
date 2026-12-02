@@ -41,6 +41,12 @@ const TEST_HEAP_MB = 256
 const TEST_WINDOW_MS = 1_500
 /** The test run fails when the child prints nothing for this long after its first line: a loop holds it. */
 const TEST_STALL_MS = 750
+/**
+ * A tick of the stall timer that comes this long after the tick before it starts the stall gap again and gives no
+ * verdict (`widget_phase2.creation.stall`). After a pause this long of the host event loop, lines of the child can wait
+ * unread in the pipe, and the timer can run before the host reads them.
+ */
+const TEST_LATE_TICK_MS = 250
 /** The child must print its first line within this time. A cold start of the executable is slow. */
 const TEST_START_MS = 10_000
 /** The hard limit of one test run, also when the child keeps printing. */
@@ -444,8 +450,15 @@ async function testGate(staging: string): Promise<{ report: GateReport, widget: 
     }
   })
   child.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-4_000) })
+  let ticked = performance.now()
   const watch = setInterval(() => {
     const now = performance.now()
+    const late = now - ticked > TEST_LATE_TICK_MS
+    ticked = now
+    if (late) {
+      if (last !== undefined) last = now
+      return
+    }
     if (last === undefined) {
       if (now - started > TEST_START_MS) killed = `the test process printed nothing in ${String(TEST_START_MS)} ms after its start`
     } else if (now - last > TEST_STALL_MS) killed = `stall: the widget held the process for more than ${String(TEST_STALL_MS)} ms during ${step}. A loop or a long synchronous job blocks the host.`
