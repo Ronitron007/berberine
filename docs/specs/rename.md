@@ -16,7 +16,7 @@ The counts come from `git grep` on `origin/main` at `d171a9151d`, with no `pnpm-
 
 ## What does not change `rename.keep`
 
-- These names of DeepSeek Harness stay: `@deepseek-ai/*` and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`). `DSH_HOME` changes (`rename.decisions`), and `dsh-app://` is the open point `rename.open.scheme`.
+- These names of DeepSeek Harness stay in DSH code: `DSH_HOME`, the scheme `dsh-app://`, `@deepseek-ai/*`, and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`). The rename stops at the boundary of `rename.boundary`.
 
 - A record keeps the old name. It tells what happened, and a rewrite changes the evidence. A record can get one line at its top that names the rename.
 
@@ -32,15 +32,39 @@ The operator decided these points on 2026-12-02:
 
 - The GitHub repository becomes `Ronitron007/berberine`, and the local folder becomes `/Users/rohanmalik/berberine`.
 
-- `DSH_HOME` becomes `BERBERINE_HOME`. It is in 538 files with 1,297 hits, and many of them are in DSH packages and records.
+The operator decided these points on 2026-12-03:
+
+- The rename stops at a boundary (`rename.boundary`). DSH code keeps its DSH names. The new name is only in the names that a person or an agent sees. This replaces the decision of 2026-12-02 that `DSH_HOME` becomes `BERBERINE_HOME` in each file.
+
+- The boundary is at runtime, not in a build step. The operator chose the way with the smallest risk of errors, during a sync and in the app.
+
+- The scheme `dsh-app://` stays. This closes the open point `rename.open.scheme`.
+
+The reasons for the boundary are these:
+
+- A rename of a DSH name on an upstream line adds a conflict at each later sync (`upstream_sync.plan.names`). `DSH_HOME` is in 538 files with 1,297 hits, and many of them are in DSH packages.
+
+- A build step that renames the bundle must also rename 395 `@deepseek-ai/*` packages. The app resolves these packages at runtime. The tests check the source, not that renamed bundle.
+
+- The MIT license of DSH needs the copyright notice of DeepSeek in each copy. Thus the bundle keeps a DSH name in all cases.
 
 These decisions have a cost:
-
-- A rename in DSH code adds conflicts at each later sync with upstream (`docs/plans/upstream-sync.md`).
 
 - GitHub sends the old repository URLs to the new name. A clone keeps working, but each `--repo Ronitron007/deepWidgets` in a script or a brief must change.
 
 - Each worktree stores the absolute path of the main checkout. After the move of the local folder, `git worktree repair` must run. The memory folder of each agent session is keyed by the old path, so it does not follow the move.
+
+## The boundary `rename.boundary`
+
+- The data home has the variable `BERBERINE_HOME`. The resolver `resolveRoot` in `packages/util/home-paths/src/index.ts` reads it. The order is an explicit configured path, then `$BERBERINE_HOME`, then `$DSH_HOME`, then `~/.berberine`.
+
+- When `BERBERINE_HOME` and `DSH_HOME` name different folders, `BERBERINE_HOME` wins.
+
+- Almost each process gets its home from this resolver. Thus no start point of a process must copy the variable. The wrapper of the MCP adapter writes the resolved home into its command as `DSH_HOME` (`apps/desktop/src/deepwidgets-mcp-adapter-path.ts`). Thus an agent that starts the adapter needs no variable.
+
+- The new name is also in the app identity and the external URL scheme (`rename.places.identity`). It is also in the text of `rename.places.display`.
+
+- A fork line in a DSH file can have the new name. Examples are an import of a fork file and a trim marker. A DSH line keeps its DSH name. The name check of `upstream_sync.plan.names` fails when a DSH name goes away from a DSH file.
 
 ## The places `rename.places`
 
@@ -135,7 +159,5 @@ The name guides the colours. Berberine is a bright yellow plant alkaloid from ba
 The rename comes after the units of `ui_sdk`, because both change the same files. The master session settled this on 2026-12-03.
 
 ## Open points `rename.open`
-
-- `rename.open.scheme`: the scheme `dsh-app://`. The operator leans to a change, but is not sure where the scheme is used. It is the internal scheme of each page of the app: the DSH window, the panel of `main` (`dsh-app://w-main.widget/widget/main.html`), and each widget window (`dsh-app://w-<slug>.widget`). Two constants set it: `SCHEME` in `apps/desktop/src/ipc.ts` and in `apps/desktop/src/deepwidgets-origin.ts`. It is in 139 files with 916 hits, with 39 files in `apps/desktop` and 15 in `packages/client`. A new scheme gives each widget page a new origin. Thus the browser storage of a page, such as `localStorage`, does not follow.
 
 - `rename.open.colours`: the colour values, from `rename.colours`
