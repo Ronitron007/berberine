@@ -115,7 +115,7 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
   - **Close:** it hides the window. This is the Hide of `main_widget.window_state`. Show in the panel brings the window back.
 
-- **Chip:** a minimised window shows a small pill with the title and one live value. The chip is as wide as its text, up to a maximum width. A click opens the window again at its last size and place. A drag moves the chip, and the chip keeps that place as an operator choice. A chip with no stored place opens at the place of the window.
+- **Chip:** a minimised window shows a small pill with the title and one live value. The chip is as wide as its text, up to a maximum width. A click opens the window again at its last size and place. A drag moves the chip, and the chip keeps that place as an operator choice. A chip with no stored place opens at the place of the window. Reset position clears the stored place of the window and of the chip.
 
 - The minimised state is window data, and an operator choice. It stays through a restart, as the other fields do (`wm_design.persistence`).
 
