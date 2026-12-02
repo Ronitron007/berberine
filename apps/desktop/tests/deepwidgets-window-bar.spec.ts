@@ -1,5 +1,5 @@
 /**
- * The pill of a widget window, its more menu, and its window place (window_manager.bar, window_manager.pill,
+ * The pill of a widget window, its more menu, its chip, and its window place (window_manager.bar, window_manager.pill,
  * window_manager.move), with fakes of Electron.
  */
 import { EventEmitter } from 'node:events'
@@ -11,7 +11,7 @@ const fake = vi.hoisted(() => {
   /** Each native menu that the bars build: its template and the options of its popup. */
   type Item = { label?: string; type?: string; checked?: boolean; click?: () => void }
   const menus: { template: Item[]; popup: { mock: { calls: unknown[][] } } }[] = []
-  return { listeners, nextId: () => nextId++, views: [] as unknown[], menus }
+  return { listeners, nextId: () => nextId++, views: [] as unknown[], menus, chips: [] as unknown[] }
 })
 
 vi.mock('electron', async () => {
@@ -35,7 +35,45 @@ vi.mock('electron', async () => {
     setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
     setBackgroundColor = vi.fn()
   }
+  /** The window of a chip. */
+  class FakeChipWindow extends EventEmitter {
+    destroyed = false
+    shown = false
+    position: [number, number]
+    size: [number, number]
+    top: boolean | undefined
+    allSpaces: boolean | undefined
+    readonly webContents = Object.assign(new EventEmitter(), {
+      id: fake.nextId(),
+      mainFrame: { name: 'main' },
+      isDestroyed: () => this.destroyed,
+      loadURL: vi.fn(async (_url: string) => {}),
+      send: vi.fn(),
+      setWindowOpenHandler: vi.fn(),
+    })
+    constructor(readonly options: { x: number; y: number; width: number; height: number; webPreferences: Record<string, unknown> }) {
+      super()
+      this.position = [options.x, options.y]
+      this.size = [options.width, options.height]
+      fake.chips.push(this)
+    }
+    isDestroyed() { return this.destroyed }
+    getPosition() { return this.position }
+    setPosition(x: number, y: number) { this.position = [x, y] }
+    setBounds(bounds: { x: number; y: number; width: number; height: number }) {
+      this.position = [bounds.x, bounds.y]
+      this.size = [bounds.width, bounds.height]
+    }
+    setAlwaysOnTop(value: boolean) { this.top = value }
+    setVisibleOnAllWorkspaces(value: boolean) { this.allSpaces = value }
+    showInactive() { this.shown = true }
+    destroy() {
+      this.destroyed = true
+      this.emit('closed')
+    }
+  }
   return {
+    BrowserWindow: FakeChipWindow,
     Menu: {
       buildFromTemplate: (template: never) => {
         const menu = { template, popup: vi.fn() }
@@ -50,11 +88,13 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, barBounds, menuFits, WIDGET_BAR_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET,
-  WIDGET_PILL_WIDTH,
+  WidgetWindowBars, barBounds, chipSize, menuFits, WIDGET_BAR_HEIGHT, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH,
+  WIDGET_CHIP_URL, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET, WIDGET_PILL_WIDTH,
   HOVER_POLL_MS, DRAG_POLL_MS,
 } = await import('../src/deepwidgets-window-bar.ts')
-const { WIDGET_BAR_IPC, parseBarCommand, parseBarMessage } = await import('../src/deepwidgets-window-bar-protocol.ts')
+const {
+  WIDGET_BAR_IPC, parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage,
+} = await import('../src/deepwidgets-window-bar-protocol.ts')
 const {
   choiceBody, defaultPosition, newWindowData, parseWindowData, placeWindow, settleChoice, touchesDisplay, withPending, WIDGET_GAP,
 } = await import('../src/deepwidgets-window-place.ts')
@@ -77,7 +117,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 }) {
 }
 
 function make(size = { width: 320, height: 300 }) {
-  const owner = { toggle: vi.fn(), close: vi.fn(), movable: vi.fn(() => true), drag: vi.fn() }
+  const owner = { toggle: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn() }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
   bars.cursorPoint = () => cursor
@@ -175,13 +215,13 @@ describe('the more menu', () => {
   })
 
   it('closes on a choice, and the choice reaches the owner', () => {
-    for (const item of ['layer', 'lock', 'close'] as const) {
+    for (const item of ['layer', 'lock', 'minimise', 'close'] as const) {
       const f = make()
       f.send('more')
       f.send(item)
       expect(f.view.bounds).toEqual(PILL)
       expect(menuOf(f)?.menu).toBe(false)
-      expect(item === 'close' ? f.owner.close : f.owner.toggle).toHaveBeenCalledTimes(1)
+      expect(item === 'close' ? f.owner.close : item === 'minimise' ? f.owner.minimise : f.owner.toggle).toHaveBeenCalledTimes(1)
     }
   })
 
@@ -224,7 +264,7 @@ describe('the more menu', () => {
       expect(fake.menus.length).toBe(built + 1)
       const menu = fake.menus.at(-1)!
       expect(menu.template.map(item => [item.label ?? item.type, item.checked])).toEqual([
-        ['Keep on top', false], ['Lock position', true], ['separator', undefined], ['Close', undefined],
+        ['Keep on top', false], ['Lock position', true], ['separator', undefined], ['Minimise', undefined], ['Close', undefined],
       ])
       // The view stays the pill, and the native menu opens under it.
       const pill = barBounds(size, false)
@@ -232,9 +272,11 @@ describe('the more menu', () => {
       expect(menu.popup.mock.calls[0]?.[0]).toMatchObject({ window: f.window, x: pill.x, y: pill.y + pill.height + WIDGET_MENU_GAP })
       for (const item of menu.template) item.click?.()
       expect(f.owner.toggle.mock.calls).toEqual([['sample', 'layer'], ['sample', 'lock']])
+      expect(f.owner.minimise.mock.calls).toEqual([['sample']])
       expect(f.owner.close.mock.calls).toEqual([['sample']])
     }
-    expect(menuFits({ width: 174, height: 131 })).toBe(true)
+    expect(menuFits({ width: 174, height: 157 })).toBe(true)
+    expect(menuFits({ width: 174, height: 156 })).toBe(false)
   })
 
   it('closes the menu in the window when the window becomes too small for it', () => {
@@ -284,11 +326,132 @@ describe('a drag on the grip', () => {
   })
 })
 
+type ChipWindow = {
+  options: { x: number; y: number; width: number; height: number; webPreferences: Record<string, unknown> }
+  position: [number, number]
+  size: [number, number]
+  shown: boolean
+  destroyed: boolean
+  top: boolean | undefined
+  allSpaces: boolean | undefined
+  webContents: {
+    id: number
+    mainFrame: unknown
+    loadURL: ReturnType<typeof vi.fn>
+    send: ReturnType<typeof vi.fn>
+    emit(name: string): boolean
+  }
+}
+
+describe('the chip', () => {
+  const text = { title: 'Sample', value: '7', layer: 'top' as const }
+  const open = async (f: ReturnType<typeof make>, state: typeof text = text) => {
+    const before = fake.chips.length
+    f.bar.setChip(state)
+    expect(fake.chips.length).toBe(before + 1)
+    const chip = fake.chips.at(-1) as ChipWindow
+    await vi.waitFor(() => { expect(chip.shown).toBe(true) })
+    chip.webContents.emit('did-finish-load')
+    const sender = chip.webContents
+    const send = (value: unknown) => { fake.listeners.get(WIDGET_BAR_IPC.command)?.({ sender, senderFrame: sender.mainFrame }, value) }
+    return { chip, send }
+  }
+
+  it('opens as a separate window at the place of the window, with the bar preload, the text, and the layer', async () => {
+    const f = make()
+    const { chip } = await open(f)
+    expect(chip.options)
+      .toMatchObject({ x: 100, y: 100, ...chipSize(text), transparent: true, frame: false, acceptFirstMouse: true, show: false })
+    expect(chip.options.webPreferences).toMatchObject({ preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false })
+    expect(chip.webContents.loadURL).toHaveBeenCalledWith(WIDGET_CHIP_URL)
+    expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '7' })
+    expect([chip.top, chip.allSpaces]).toEqual([true, true])
+  })
+
+  it('takes a new text and layer, keeps its place, and closes with undefined', async () => {
+    const f = make()
+    const { chip } = await open(f)
+    chip.position = [400, 300]
+    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal' })
+    expect(fake.chips.at(-1)).toBe(chip)
+    expect(chip.position).toEqual([400, 300])
+    expect(chip.size).toEqual([chipSize({ title: 'Sample', value: '12345' }).width, WIDGET_CHIP_HEIGHT])
+    expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '12345' })
+    expect([chip.top, chip.allSpaces]).toEqual([false, false])
+    f.bar.setChip(undefined)
+    expect(chip.destroyed).toBe(true)
+  })
+
+  it('opens the window on a press with no move, and keeps its place', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const f = make()
+    const { chip, send } = await open(f)
+    f.setCursor({ x: 120, y: 110 })
+    send('chip-press')
+    f.setCursor({ x: 122, y: 108 })
+    vi.advanceTimersByTime(DRAG_POLL_MS)
+    send('chip-release')
+    expect(f.owner.restore.mock.calls).toEqual([['sample']])
+    expect(chip.position).toEqual([100, 100])
+  })
+
+  it('moves with the mouse during a press, and a moved press does not open the window', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    const f = make()
+    const { chip, send } = await open(f)
+    f.setCursor({ x: 120, y: 110 })
+    send('chip-press')
+    f.setCursor({ x: 180, y: 150 })
+    vi.advanceTimersByTime(DRAG_POLL_MS)
+    expect(chip.position).toEqual([160, 140])
+    f.setCursor({ x: 200, y: 170 })
+    send('chip-release')
+    send('chip-release')
+    expect(chip.position).toEqual([180, 160])
+    expect(f.owner.restore).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(DRAG_POLL_MS * 5)
+    expect(chip.position).toEqual([180, 160])
+  })
+
+  it('takes only its press and release, and the bar view can not send them', async () => {
+    const f = make()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { send } = await open(f)
+    send('minimise')
+    send('close')
+    f.send('chip-press')
+    f.send('chip-release')
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    expect(f.owner.close).not.toHaveBeenCalled()
+    expect(f.owner.restore).not.toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(4)
+    warn.mockRestore()
+  })
+
+  it('closes with its window', async () => {
+    const f = make()
+    const { chip } = await open(f)
+    f.window.emit('closed')
+    expect(chip.destroyed).toBe(true)
+  })
+
+  it('has a width for its text, from the smallest to the largest width', () => {
+    expect(chipSize({ title: 'S', value: '' })).toEqual({ width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT })
+    expect(chipSize({ title: 'Sample', value: '7' }).width).toBeGreaterThan(chipSize({ title: 'Sample', value: '' }).width)
+    expect(chipSize({ title: 'x'.repeat(64), value: 'y'.repeat(64) }).width).toBe(WIDGET_CHIP_MAX_WIDTH)
+  })
+})
+
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
-    const commands = ['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'close']
+    const commands = ['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close']
     expect(commands.map(parseBarCommand)).toEqual(commands)
-    expect([undefined, 'hide', 'minimise', 1, { kind: 'lock' }].map(parseBarCommand)).toEqual([undefined, undefined, undefined, undefined, undefined])
+    expect([undefined, 'hide', 'chip-press', 1, { kind: 'lock' }].map(parseBarCommand)).toEqual([undefined, undefined, undefined, undefined, undefined])
+    expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])
+    expect(['minimise', 'drag-start', undefined].map(parseChipCommand)).toEqual([undefined, undefined, undefined])
+    expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
+    expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
+    expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
     expect(parseBarMessage({ layer: 'normal', locked: false, menu: true })).toEqual({ layer: 'normal', locked: false, menu: true })
     expect(parseBarMessage({ layer: 'normal', locked: false })).toBeUndefined()
     expect(parseBarMessage({ layer: 'desktop', locked: false, menu: false })).toBeUndefined()
@@ -319,19 +482,22 @@ describe('the window place', () => {
     expect(touchesDisplay({ x: -320, y: 10, width: 320, height: 300 }, displays)).toBe(false)
   })
 
-  it('gives a new widget the layer top, no lock, no position, 320 by 300, and no resize', () => {
-    expect(newWindowData()).toEqual({ layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false })
+  it('gives a new widget the layer top, no lock, no position, 320 by 300, no resize, and no chip', () => {
+    expect(newWindowData()).toEqual({ layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false, minimised: false })
   })
 })
 
 describe('the window data of the Host', () => {
-  const host = { layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true }
+  const host = { layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true, minimised: false }
+  const noChip = { title: undefined, value: undefined }
 
   it('parses the window data of a frame, and gives the default for each missing or bad field', () => {
-    expect(parseWindowData({ shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200, resizable: true, chosen: ['x', 'y'] }, true))
-      .toEqual({ shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, width: 400, height: 200, resizable: true })
-    expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false })
-    expect(parseWindowData({ layer: 'desktop', x: 5, width: 50, height: 200, locked: 'yes' }, undefined)).toEqual({ ...newWindowData(), shown: true })
+    expect(parseWindowData({ shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200, resizable: true, minimised: true, chosen: ['x', 'y'] }, true, { title: 'Sample', value: '7' }))
+      .toEqual({ shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' } })
+    expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false, chip: noChip })
+    expect(parseWindowData({ layer: 'desktop', x: 5, width: 50, height: 200, locked: 'yes', minimised: 'yes' }, undefined, { title: 4, value: '' }))
+      .toEqual({ ...newWindowData(), shown: true, chip: noChip })
+    expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
   })
 
   it('shows each choice that waits over the data of the Host', () => {
@@ -339,12 +505,18 @@ describe('the window data of the Host', () => {
     expect(withPending(host, { layer: 'normal', position: { x: 1, y: 2 }, size: { width: 500, height: 300 } }))
       .toEqual({ ...host, layer: 'normal', position: { x: 1, y: 2 }, width: 500, height: 300 })
     expect(withPending({ ...host, resizable: false }, { locked: true })).toEqual({ ...host, resizable: false, locked: true })
+    expect(withPending(host, { minimised: true })).toEqual({ ...host, minimised: true })
+    expect(withPending({ ...host, minimised: true }, { minimised: false })).toEqual(host)
   })
 
   it('sends a choice as the body of the route, and keeps only a choice that changed during the send', () => {
     expect(choiceBody({ layer: 'normal', locked: true, position: { x: 1, y: 2 }, size: { width: 500, height: 300 } }))
       .toEqual({ layer: 'normal', locked: true, x: 1, y: 2, width: 500, height: 300 })
     expect(choiceBody({ shown: false })).toEqual({ shown: false })
+    expect(choiceBody({ minimised: true })).toEqual({ minimised: true })
+    expect(choiceBody({ minimised: false })).toEqual({ minimised: false })
+    expect(settleChoice({ minimised: false, layer: 'normal' }, { minimised: true })).toEqual({ minimised: false, layer: 'normal' })
+    expect(settleChoice({ minimised: true }, { minimised: true })).toBeUndefined()
     expect(settleChoice({ shown: false, layer: 'normal' }, { shown: false })).toEqual({ layer: 'normal' })
     expect(settleChoice({ shown: false }, { layer: 'top' })).toEqual({ shown: false })
     expect(settleChoice({ layer: 'normal', position: { x: 1, y: 2 } }, { layer: 'normal', position: { x: 1, y: 2 } })).toBeUndefined()

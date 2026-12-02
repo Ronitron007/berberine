@@ -224,8 +224,11 @@ export interface WidgetAction<S, A = unknown> {
 /** The layer of a widget window (`window_manager.terms`): `top` shows above each app window on each Space. */
 export type WindowLayer = 'top' | 'normal'
 
-/** The fields of the window data that an operator choice sets (`window_manager.data`), in the order of `chosen`. */
-export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height'] as const
+/**
+ * The fields of the window data that an operator choice sets (`window_manager.data`), in the order of `chosen`. Only the
+ * operator sets `minimised`, with Minimise and a click on the chip (`window_manager.pill`).
+ */
+export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised'] as const
 
 /** One field of the window data that an operator choice sets. */
 export type WindowChoice = typeof WINDOW_CHOICES[number]
@@ -251,10 +254,29 @@ export interface WidgetWindowDefaults {
   height?: number
   /** True: the operator can resize the window at its edges. Nobody changes it after the first record. Default false. */
   resizable?: boolean
+  /**
+   * The name of one key of the state, a non-empty string (`window_manager.provisional`). The chip of the minimised window
+   * shows the title and the live value of this key. Without it, the chip shows only the title. It is not window data:
+   * the frames read it from the live definition, so a reinstall changes it.
+   */
+  chip?: string
 }
 
+/** The agent defaults of the window data, each with its value: the definition fields except `chip`. */
+type WindowAgentDefaults = Readonly<Required<Omit<WidgetWindowDefaults, 'chip'>>>
+
 /** The window data of a slug whose definition gives no agent default (`window_manager.data`). */
-export const WINDOW_DEFAULTS: Readonly<Required<WidgetWindowDefaults>> = { layer: 'top', width: 320, height: 300, resizable: false }
+export const WINDOW_DEFAULTS: WindowAgentDefaults = { layer: 'top', width: 320, height: 300, resizable: false }
+
+/** The text of the chip of a widget window in the frames of the events route (`window_manager.pill`). */
+export interface WindowChip {
+  title: string
+  /** The value of the state key that `window.chip` names, as text. Missing without `window.chip`, or for no value. */
+  value?: string
+}
+
+/** The longest value text of a chip, in characters. */
+const CHIP_VALUE_MAX = 64
 
 /**
  * The whole window data of one slug (`window_manager.data`), as the frames `hello`, `added`, and `window` of the events
@@ -269,6 +291,8 @@ export interface WindowData {
   width: number
   height: number
   resizable: boolean
+  /** True while the window is a chip (`window_manager.pill`). Only the operator changes it. */
+  minimised: boolean
   /** The fields with an operator choice. */
   chosen: WindowChoice[]
 }
@@ -322,12 +346,14 @@ export interface WindowChange {
 
 /**
  * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
- * also `shown`. Only the route takes `shown`: the Close in the more menu of the pill sends `shown` false
- * (`window_manager.pill`). The service method `setWindow` refuses it, so the panel shows and hides a window only with
- * `setWindowShown`, and an agent (`window_set`) can not change the shown state.
+ * also `shown` and `minimised`. Only the route takes them: the Close in the more menu of the pill sends `shown` false,
+ * Minimise sends `minimised` true, and a click on the chip sends `minimised` false (`window_manager.pill`). The service
+ * method `setWindow` refuses both, so the panel shows and hides a window only with `setWindowShown`, and an agent
+ * (`window_set`) can not change the shown state or the minimised state.
  */
 interface WindowRouteChange extends WindowChange {
   shown?: boolean
+  minimised?: boolean
 }
 
 /**
@@ -459,6 +485,7 @@ const windowSchema = z.object({
   width: z.number().int().positive().optional(),
   height: z.number().int().positive().optional(),
   resizable: z.boolean().optional(),
+  minimised: z.boolean().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
 }).strict()
 const requestSchema = z.object({
@@ -495,8 +522,11 @@ interface Registration {
   title: string
   program: string
   catalog: string
-  /** The agent defaults of the window, with {@link WINDOW_DEFAULTS} for each field that the definition does not give. */
-  window: Readonly<Required<WidgetWindowDefaults>>
+  /**
+   * The agent defaults of the window, with {@link WINDOW_DEFAULTS} for each field that the definition does not give, and
+   * the state key of the chip when the definition names one.
+   */
+  window: WindowAgentDefaults & { readonly chip?: string }
   initialState: unknown
   timeoutMs: number | undefined
   actions: Map<string, WidgetAction<unknown>>
@@ -570,13 +600,16 @@ interface Runtime {
 const isWindowSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= WINDOW_SIZE_MIN && value <= WINDOW_SIZE_MAX
 
-/** Check the field `window` of a definition (`window_manager.defaults`). Throws `TypeError` on a bad value. */
-function windowDefaults(slug: string, value: unknown): Readonly<Required<WidgetWindowDefaults>> {
+/**
+ * Check the field `window` of a definition (`window_manager.defaults`, and `window.chip` of `window_manager.provisional`).
+ * Throws `TypeError` on a bad value.
+ */
+function windowDefaults(slug: string, value: unknown): Registration['window'] {
   if (value === undefined) return WINDOW_DEFAULTS
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`widgets: ${slug}: window must be an object`)
-  const { layer, width, height, resizable, ...rest } = value as Record<string, unknown>
+  const { layer, width, height, resizable, chip, ...rest } = value as Record<string, unknown>
   const unknown = Object.keys(rest)
-  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, and resizable`)
+  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, and chip`)
   if (layer !== undefined && layer !== 'top' && layer !== 'normal') throw new TypeError(`widgets: ${slug}: window.layer must be "top" or "normal"`)
   const size = (field: 'width' | 'height', given: unknown): number => {
     if (given === undefined) return WINDOW_DEFAULTS[field]
@@ -584,28 +617,47 @@ function windowDefaults(slug: string, value: unknown): Readonly<Required<WidgetW
     return given
   }
   if (resizable !== undefined && typeof resizable !== 'boolean') throw new TypeError(`widgets: ${slug}: window.resizable must be true or false`)
+  if (chip !== undefined && (typeof chip !== 'string' || chip === '')) throw new TypeError(`widgets: ${slug}: window.chip must be the name of one key of the state, a non-empty string`)
   return {
     layer: layer ?? WINDOW_DEFAULTS.layer,
     width: size('width', width),
     height: size('height', height),
     resizable: resizable ?? WINDOW_DEFAULTS.resizable,
+    ...(chip === undefined ? {} : { chip }),
   }
 }
 
 /**
+ * The text of the chip value (`window_manager.pill`): a string as it is, a number or a boolean as text, another value as
+ * JSON. No value gives undefined, so the chip shows only the title. The text is at most {@link CHIP_VALUE_MAX} characters.
+ */
+function chipText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  let text: string | undefined
+  if (typeof value === 'string') text = value
+  else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') text = String(value)
+  else {
+    try { text = JSON.stringify(value) } catch { text = undefined }
+  }
+  return text === undefined ? undefined : text.length > CHIP_VALUE_MAX ? `${text.slice(0, CHIP_VALUE_MAX - 1)}…` : text
+}
+
+/**
  * Parse the body of `POST /api/widget-windows/<slug>` (`window_manager.route`) at the boundary.
- * @param route - true for the body of the route: it can also hold `shown`, the Close of the pill.
+ * @param route - true for the body of the route: it can also hold `shown`, the Close of the pill, and `minimised`, the
+ *   Minimise of the pill and the click on the chip.
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
 function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
   const { layer, locked, x, y, width, height, reset, ...rest } = body as Record<string, unknown>
-  const { shown, ...others } = rest
+  const { shown, minimised, ...others } = rest
   const unknown = Object.keys(route ? others : rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, ' : ''}or reset`)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, ' : ''}or reset`)
   const change: WindowRouteChange = {}
   if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
+  if (route && minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
   if (x !== undefined || y !== undefined) {
@@ -1222,10 +1274,30 @@ export function apply(ctx: Context, config: Config): void {
       width: record?.width ?? defaults.width,
       height: record?.height ?? defaults.height,
       resizable: record?.resizable ?? defaults.resizable,
+      minimised: record?.minimised ?? false,
       chosen: [...(record?.chosen ?? [])],
     }
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
+  /**
+   * window_manager.pill: the text of the chip of `slug`: the title, and the live value of the state key that
+   * `window.chip` of the definition names. A state that can not be read gives the title only.
+   */
+  function chipOf(slug: string): WindowChip {
+    const registration = widgets.get(slug)?.registration
+    const title = registration?.title ?? slug
+    const key = registration?.window.chip
+    if (key === undefined) return { title }
+    let data: unknown
+    try {
+      data = stateOf(slug)?.data ?? registration?.initialState
+    } catch {
+      data = undefined
+    }
+    const value = typeof data === 'object' && data !== null && !Array.isArray(data) ? chipText((data as Record<string, unknown>)[key]) : undefined
+    return value === undefined ? { title } : { title, value }
+  }
+
   /** main_widget.window_state: whether the widget window of `slug` shows. A slug with no record shows. */
   const shownOf = (slug: string): boolean => windowRecord(slug)?.shown ?? true
   function sendEvent(message: unknown): void {
@@ -1234,7 +1306,7 @@ export function apply(ctx: Context, config: Config): void {
   }
   /**
    * One frame of the events route for `slug`. An `added` frame carries the whole window data of its window in `window`,
-   * and the shown state also in `shown`.
+   * the shown state also in `shown`, and the text of its chip in `chip` (window_manager.pill).
    */
   function pushEvent(message: { type: 'added' | 'removed', slug: string }): void {
     if (!windowed(message.slug)) return
@@ -1243,13 +1315,19 @@ export function apply(ctx: Context, config: Config): void {
       return
     }
     const window = windowOf(message.slug)
-    sendEvent({ ...message, shown: window.shown, window })
+    sendEvent({ ...message, shown: window.shown, window, chip: chipOf(message.slug) })
   }
-  /** The first frame of the events route: each slug with a widget window, its shown state, and its whole window data. */
-  function eventsHello(): { type: 'hello', slugs: string[], shown: Record<string, boolean>, windows: Record<string, WindowData> } {
+  /**
+   * The first frame of the events route: each slug with a widget window, its shown state, its whole window data, and the
+   * text of its chip.
+   */
+  function eventsHello(): {
+    type: 'hello', slugs: string[], shown: Record<string, boolean>, windows: Record<string, WindowData>, chips: Record<string, WindowChip>
+  } {
     const slugs = [...widgets.keys()].filter(windowed)
     const windows = Object.fromEntries(slugs.map((slug) => [slug, windowOf(slug)]))
-    return { type: 'hello', slugs, shown: Object.fromEntries(slugs.map((slug) => [slug, windows[slug]?.shown ?? true])), windows }
+    const chips = Object.fromEntries(slugs.map((slug) => [slug, chipOf(slug)]))
+    return { type: 'hello', slugs, shown: Object.fromEntries(slugs.map((slug) => [slug, windows[slug]?.shown ?? true])), windows, chips }
   }
   ctx.on('domain/changed', (change) => {
     if (change.domain !== 'widgets') return
@@ -1257,13 +1335,22 @@ export function apply(ctx: Context, config: Config): void {
       // main_widget.window_state: the write is durable, so Electron main can obey it. A slug that is not live has no window.
       if (!widgets.has(change.key) || !windowed(change.key)) return
       const window = windowData(change.key, change.operation === 'put' ? change.value as WindowRecord : undefined)
-      sendEvent({ type: 'window', slug: change.key, shown: window.shown, window })
+      sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
       signalMain()
       return
     }
     if (change.operation !== 'put') return
     const rev = (change.value as { rev: number }).rev
-    if (change.table === 'state') push(change.key, { type: 'data', rev })
+    if (change.table === 'state') {
+      push(change.key, { type: 'data', rev })
+      // window_manager.pill: the chip of a minimised window shows a live value of the state. Electron main gets the new
+      // text in a `window` frame. A window that is not minimised gets the text with the frame of its Minimise.
+      const record = windowed(change.key) && widgets.get(change.key)?.registration.window.chip !== undefined ? windowRecord(change.key) : undefined
+      if (record?.minimised === true) {
+        const window = windowData(change.key, record)
+        sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
+      }
+    }
     else if (change.table === 'program') push(change.key, { type: 'program', rev })
   })
 
@@ -2031,7 +2118,8 @@ export function apply(ctx: Context, config: Config): void {
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
    * `chosen`. `reset` deletes the position and its choice. `shown` is the Close of the pill (window_manager.pill): it
    * writes the shown state as the Hide of main does (main_widget.window_state), in the same record write, and `chosen`
-   * does not name it. Only the route gives `shown`, always with `by` `operator`.
+   * does not name it. `minimised` is the Minimise of the pill and the click on the chip: `chosen` names it. Only the
+   * route gives `shown` and `minimised`, always with `by` `operator`.
    *
    * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` and the lock at its
    * turn on the write chain, so an operator choice or a lock that lands just before it refuses it. A lock stops each
@@ -2062,6 +2150,7 @@ export function apply(ctx: Context, config: Config): void {
       if (change.layer !== undefined) next.layer = change.layer
       if (change.locked !== undefined) next.locked = change.locked
       if (change.shown !== undefined) next.shown = change.shown
+      if (change.minimised !== undefined) next.minimised = change.minimised
       if (change.x !== undefined && change.y !== undefined) {
         next.x = change.x
         next.y = change.y
