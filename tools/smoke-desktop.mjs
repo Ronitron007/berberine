@@ -184,6 +184,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux.mjs'
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
+import { capturePageRetry } from './smoke-capture.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -1152,6 +1153,7 @@ function wmMain(deadline, body) {
     const { window, bar } = entry
     const contents = bar.view.webContents
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
+    ${capturePageRetry.toString()}
     const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
     const chipOf = () => {
       const chip = barEntry()?.chip
@@ -1266,16 +1268,7 @@ function wmMain(deadline, body) {
     const key = (keyCode) => { contents.sendInputEvent({ type: 'keyDown', keyCode }); contents.sendInputEvent({ type: 'keyUp', keyCode }) }
     const capture = async () => {
       const raw = async (source) => {
-        // A view that just showed can give UnknownVizError before its first frame: try again a few times.
-        let image
-        for (let attempt = 1; image === undefined; attempt += 1) {
-          try {
-            image = await source.capturePage()
-          } catch (error) {
-            if (attempt >= 10) throw error
-            await sleep(200)
-          }
-        }
+        const image = await capturePageRetry(source)
         const scale = image.getScaleFactors()[0] ?? 1
         return { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }
       }
@@ -1314,15 +1307,7 @@ function wmMain(deadline, body) {
     const captureChip = async () => {
       const chip = chipOf()
       if (chip === undefined) return null
-      let image
-      for (let attempt = 1; image === undefined; attempt += 1) {
-        try {
-          image = await chip.window.webContents.capturePage()
-        } catch (error) {
-          if (attempt >= 10) throw error
-          await sleep(200)
-        }
-      }
+      const image = await capturePageRetry(chip.window.webContents)
       const scale = image.getScaleFactors()[0] ?? 1
       return { page: { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }, bar: null }
     }
@@ -1497,7 +1482,7 @@ async function checkWmScreenshot(deadline) {
   if (oneColor(clean)) return 'wm screenshot: the pixels of the image of sample are all one color'
   // The pill shows over the top-right corner of the page (window_manager.pill). The image of the page webContents must
   // not hold it.
-  const shown = await wmMain(deadline, "const hovered = await hoverWindow(); await sleep(300); const image = await contents.capturePage(); return { ok: hovered.ok, barBounds: read().barBounds, bar: image.isEmpty() ? null : image.toPNG().toString('base64') }")
+  const shown = await wmMain(deadline, "const hovered = await hoverWindow(); await sleep(300); const image = await capturePageRetry(contents); return { ok: hovered.ok, barBounds: read().barBounds, bar: image.isEmpty() ? null : image.toPNG().toString('base64') }")
   if (shown?.ok !== true || typeof shown.bar !== 'string') return `wm screenshot: the bar does not show with the hook point in the window: ${JSON.stringify({ ok: shown?.ok })}`
   const withBar = await shoot('sample')
   const still = await wmMain(deadline, 'return read().barShown')
@@ -3859,10 +3844,11 @@ async function clickMain(target, selector, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, deadline)
 }
 
-/** Save a PNG of the open panel with webContents.capturePage(). Gives the path. */
+/** Save a PNG of the open panel with webContents.capturePage(), through capturePageRetry. Gives the path. */
 async function shootMain(name, deadline, folder = MAIN_SHOTS) {
   const data = await withMenuBar(deadline, `async function () {
-    const image = await this.panel.webContents.capturePage()
+    ${capturePageRetry.toString()}
+    const image = await capturePageRetry(this.panel.webContents)
     return image.isEmpty() ? null : image.toPNG().toString('base64')
   }`)
   if (typeof data !== 'string') throw new Error(`main: the capture of ${name} is empty`)

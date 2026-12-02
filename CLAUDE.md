@@ -147,6 +147,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/in-host-pin.mjs` checks the pin wrappers of `tools/in-host.mjs` with no host.
 
+- `node --test tools/smoke-capture.test.mjs` checks the capture helper of `tools/smoke-capture.mjs` with no app. A capture that fails two times must give the image at the third try. A capture that always fails must give the error of its last try. The helper must also work when the check builds it again from its source text, as the smoke does in Electron main.
+
 - `tools/kit-service.mjs` checks the widget kit with a host and a new `DSH_HOME`: the kit versions, `add` and `remove`, `kit.refuseBuilds`, one React, the offline install at the start, and the page gates with an extra. It needs the npm registry. The host gets the pnpm of the app through `tools/fixtures/kit-host.mjs`.
 
 - `tools/smoke-packaged-app.mjs` checks a built `deepWidgets.app` (`packaged_app`): `Info.plist` (`com.rohanmalik.deepwidgets`, `LSUIElement`, `deepwidgets://`), ad-hoc `codesign`, `.d.ts` retention in `app.asar.unpacked`, the default `~/.deepwidgets` home when `DSH_HOME` is unset, live menu-bar boot with no Dock icon, `w-main.widget` and `w-sample.widget`, `loginItem.settable === true`, the 10 physical `core/` links of `kit`, `kitAdd` and `kitRemove` of `date-fns@^4`, all 3 host gates and all 4 page gates with zero warnings, and `.app` relocation symlink re-anchoring.
@@ -156,6 +158,8 @@ These scripts run with no app, unless the item says otherwise:
 - `tools/verify-import.sh` compares the import commit with the upstream commit in `UPSTREAM.md`.
 
 The file `tools/smoke-desktop-linux.mjs` is not a check. It gives the Linux helpers of `tools/smoke-desktop.mjs`.
+
+The file `tools/smoke-capture.mjs` is not a check. It gives the capture helper of `tools/smoke-desktop.mjs`.
 
 The file `tools/in-host.mjs` is not a check. It gives the pin wrappers for inspector calls that wait for a promise.
 
