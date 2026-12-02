@@ -3109,6 +3109,11 @@ async function checkCanvas(deadline) {
     return count
   }
   if (await waitShapes(0, soon()) !== 0) return 'canvas: the board did not start empty'
+  const shootPage = async () => {
+    const shot = await cdpSession(page.webSocketDebuggerUrl, soon(10_000))
+    try { return await decodePng((await cdpCall(shot, 'Page.captureScreenshot', { format: 'png' })).data) } finally { shot.close() }
+  }
+  const emptyShot = await shootPage()
   const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
 
   const start = await tool('widget_changes', {})
@@ -3133,6 +3138,16 @@ async function checkCanvas(deadline) {
   const shown = await waitShapes(hidden.length, Math.min(deadline, Date.now() + 2_000))
   note(`canvas after show shapes=${String(shown)} records=${String(hidden.length)}`)
   if (shown !== hidden.length) return `canvas: the board shows ${String(shown)} shapes 2 s after the Show, not ${String(hidden.length)}`
+  // The store can hold the records while a bad record stops each frame, so the pixels must change too.
+  await delay(500)
+  const shownShot = await shootPage()
+  let changed = 0
+  if (shownShot.width === emptyShot.width && shownShot.height === emptyShot.height) {
+    for (let at = 0; at < shownShot.pixels.length; at += 4) if (shownShot.pixels[at] !== emptyShot.pixels[at] || shownShot.pixels[at + 1] !== emptyShot.pixels[at + 1] || shownShot.pixels[at + 2] !== emptyShot.pixels[at + 2]) changed += 1
+  }
+  const share = changed / Math.max(1, shownShot.width * shownShot.height)
+  note(`canvas after show pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
+  if (share < 0.01) return `canvas: the board did not draw the shapes after the Show: ${(share * 100).toFixed(2)}% of the pixels changed`
 
   const session = await cdpSession(page.webSocketDebuggerUrl, soon())
   try {

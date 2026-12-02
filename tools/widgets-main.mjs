@@ -42,7 +42,7 @@
  *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
  *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
- *   query settings shows ready, the kit version, the 8 core packages, no extra, and an empty refuse list. kitAdd of
+ *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
  *   kit-busy, and later the status is ready, with date-fns at an exact version and a last change with no error. A core
  *   package gives in-core at once, and a spec that is not a registry name (a path, a git URL, a file: spec) gives
@@ -631,7 +631,7 @@ async function kitPart(call) {
 
   // ---- the part kit: ready, the version, the core, no extra ----
   const first = (await waitKit(kitReady, 120_000)).kit
-  check('the part kit of the query settings shows the status ready, the kit version, the 8 core packages with their versions, no extra, and an empty refuse list',
+  check('the part kit of the query settings shows the status ready, the kit version, the 10 core packages with their versions, no extra, and an empty refuse list',
     kitReady(first) && Number.isInteger(first.version) && first.version >= 1 && first.available === true && first.change === undefined && first.last === undefined
       && JSON.stringify(first.core?.map((item) => item.name)) === JSON.stringify(KIT_CORE) && first.core.every((item) => /^\d+\.\d+\.\d+/.test(item.version))
       && Array.isArray(first.extras) && first.extras.length === 0
