@@ -156,9 +156,9 @@ The light comes from the top left. The soft depth pair needs a light field, so a
 
 - The data fills are the bars and lines of a chart, the Progress fill, and the Slider fill. The track of a Switch that is on is a data fill too. Forced colours remove background images. Without the repaint, these fills show nothing.
 
-- Each variant rule uses `:where()`, so it keeps the base specificity. The fallback block comes after each variant.
+- Each variant rule inside a `@utility` class uses `:where()`, so it keeps the base specificity. The fallback block comes after each variant.
 
-- The fallbacks go in the layer `brne-core` with `!important`. That layer comes first, so its `!important` declarations win over the parts and over agent styles (`page.css`). Each fallback applies only to elements that carry a `data-brne-surface` or `data-brne-depth` attribute.
+- The fallbacks go in the layer `brne-core` with `!important`. That layer comes first, so its `!important` declarations win over the parts and over agent styles (`page.css`). Each fallback sits in the `@utility` class of its look, so it applies only to elements that carry that class.
 
 - macOS sets `prefers-reduced-transparency` from "Reduce transparency", and `prefers-contrast` from "Increase contrast" (inferred). macOS has no forced colours. Windows has them in its contrast themes (inferred).
 
@@ -196,9 +196,11 @@ For each well, the check compares the pixels of the line with the pixels of the 
 
 ## Tokens and owners `design.tokens`
 
-- A new sheet `deepwidgets/shell/src/design.css` holds the rules of this spec. `page.css` and `src/styles.css` import it. Thus an agent page and the shared shell get the same look.
+- The operator decided on 2026-12-02 that each part keeps its look in its own file, as Tailwind classes (`ui_sdk.theme`). The parts share the glass through the Tailwind theme, not through a separate style sheet.
 
-- The token map of `body` gets these groups:
+- A new file `deepwidgets/shell/src/glass.css` holds only Tailwind definitions: `@theme` tokens, `@custom-variant` variants, and `@utility` classes. `page.css` and `src/styles.css` import it. Thus an agent page and the shared shell get the same classes from one file.
+
+- The theme gets these token groups:
 
   - `--brne-glass-*` for the fill, the blur, the rim, and the radius
 
@@ -208,11 +210,13 @@ For each well, the check compares the pixels of the line with the pixels of the 
 
   - `--brne-text-muted-on-glass`, `--brne-text-muted-on-clear`, and `--brne-line-on-glass`
 
-- A part names its look with two attributes: `data-brne-surface` (`glass`, `clear`, `plate`) and `data-brne-depth` (`raised`, `accent`, `pressed`, `well`). The sheet styles these attributes. Tailwind classes on the token map still give the layout and the colours (`ui_sdk.theme`).
+- `glass.css` adds the variant `reduced-transparency:` with `@custom-variant`, as `page.css` adds `dark:` today. Tailwind 4.3.3 already has `contrast-more:` and `forced-colors:` (verified by a read of `deepwidgets/shell/package.json` and `page.css`).
 
-- This changes `ui_sdk.theme`. A multi-layer shadow, a mask rim, and a fallback order do not fit Tailwind classes, so they go in `design.css`.
+- `glass.css` defines one `@utility` class for each look. The surfaces are `brne-glass`, `brne-clear`, and `brne-plate`. The depths are `brne-raised`, `brne-accent`, `brne-pressed`, and `brne-well`. Each class holds its multi-layer shadow, its rim, and its fallbacks in one place. A part writes the class in its own file, for example `className="brne-glass p-3"`.
 
-- `page.css` does not import the DSH sheet `gradient-shadow-text.css` today (verified by a read). Thus a widget page has no DSH elevation tokens and no menu blur token. `design.css` defines its own tokens and does not need that sheet.
+- A `@utility` body can hold nested media queries (inferred from the Tailwind 4 docs, not run). The unit `design.tokens` proves it. Its check builds the shell and reads the output CSS for each fallback of each class.
+
+- `page.css` does not import the DSH sheet `gradient-shadow-text.css` today (verified by a read). Thus a widget page has no DSH elevation tokens and no menu blur token. `glass.css` defines its own tokens and does not need that sheet.
 
 The units of `ui_sdk` own the behaviour of each part. The units of this spec own the look. They do not change the same thing at the same time:
 
@@ -220,7 +224,7 @@ The units of `ui_sdk` own the behaviour of each part. The units of this spec own
 |---|---|
 | The move of the parts onto UI SDK, with no change of the look | `ui_sdk.existing` |
 | The controls of the main panel through parts, with no change of the look | `ui_sdk.main_panel` |
-| The tokens, `design.css`, and the fallbacks | `design.tokens` |
+| The tokens, the variants, and the classes of `glass.css` | `design.tokens` |
 | The look of each part | `design.parts`, after `ui_sdk.existing` and `ui_sdk.controls` |
 | The look of the main panel | `design.panel`, after `ui_sdk.main_panel` |
 | The pill, the menu, and the chip | `design.chrome` |
