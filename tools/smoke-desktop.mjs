@@ -28,7 +28,7 @@
  * The answer must be 500, and the output of the app must have the ctx.logger line of @deepwidgets/mcp (safe_host.log).
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
  * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
- * after the panel opened. The menu bar icon exists, and its menu has "Open deepWidgets" and "Quit deepWidgets". A
+ * after the panel opened. The menu bar icon exists, and its menu has "Open deepWidgets", "About deepWidgets" and "Quit deepWidgets". A
  * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
  * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
  * run: a row for sample with its state rev, and no row for main. A state write of sample over the host Loader must
@@ -4068,7 +4068,7 @@ async function checkMain(deadline) {
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
   if (atStart.tray.destroyed || !(atStart.tray.bounds.width > 0 && atStart.tray.bounds.height > 0)) return `main: no menu bar icon: ${JSON.stringify(atStart.tray)}`
-  if (JSON.stringify(atStart.items) !== '["Open deepWidgets","Quit deepWidgets"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
+  if (JSON.stringify(atStart.items) !== '["Open deepWidgets","About deepWidgets","Quit deepWidgets"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
   if (atStart.panel.visible) return 'main: the panel shows before a click'
 
   // The baseline of the writes, with no page of main: the hidden panel shows about:blank for the time of the measure.

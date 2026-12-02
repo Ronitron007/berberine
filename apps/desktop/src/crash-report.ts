@@ -21,6 +21,11 @@ export interface CrashReportApp {
   readonly name: string
   readonly version: string
   readonly platform: string
+  readonly build?: number
+  readonly commit?: string
+  readonly dirty?: boolean
+  readonly runtimeVersion?: string
+  readonly development?: boolean
   readonly arch: string
   readonly electron: string
   readonly node: string
@@ -113,6 +118,10 @@ export function renderCrashReport(input: CrashReportInput): string {
     `electron: ${input.app.electron}`,
     `node: ${input.app.node}`,
     `locale: ${input.app.locale}`,
+    `build: ${input.app.build ?? 'unavailable'}`,
+    `commit: ${input.app.commit ?? 'unavailable'}${input.app.dirty ? ' (modified)' : ''}`,
+    `runtime: ${input.app.runtimeVersion ?? 'unavailable'}`,
+    ...(input.app.development ? ['development: true'] : []),
     `shell pid: ${String(process.pid)}`,
   ]
   const consoleSection = input.rendererConsole.length === 0
