@@ -228,6 +228,11 @@ export function physicalPath(path: string): string {
   return unpacked
 }
 
+/** The folder of the widgets that the app installs by itself (`canvas.ship`): `widget/seed/` of this package. */
+export function seedRoot(): string {
+  return join(physicalPath(dirname(require.resolve('@deepwidgets/mcp/package.json'))), 'widget', 'seed')
+}
+
 /** Resolve the gate tools once. Throws when this package is not built or a tool is missing. */
 function tools(): Toolchain {
   if (toolchain !== undefined) return toolchain
@@ -944,9 +949,12 @@ export class WidgetInstaller {
     return this.waitFor(() => this.services.widgets.list().some((widget) => widget.slug === slug))
   }
 
-  /** Run the gates and install `dir`. A bundle of the same slug is replaced. */
-  install(dir: string): Promise<InstallOutcome> {
-    return this.serial(() => this.installNow(dir, undefined))
+  /**
+   * Run the gates and install `dir`. A bundle of the same slug is replaced. With `byApp`, the app installs it, not an
+   * agent (`canvas.ship`): the mode switch of `library` does not stop the page gates.
+   */
+  install(dir: string, options: { byApp?: boolean } = {}): Promise<InstallOutcome> {
+    return this.serial(() => this.installNow(dir, undefined, options.byApp === true))
   }
 
   /** Run the gates on the source folder of the installed `slug` again and replace its bundle. */
@@ -1019,9 +1027,9 @@ export class WidgetInstaller {
     if (this.folderOfName(slug, name) !== this.folderOfName(slug, keep)) await this.clearBundle(slug, name)
   }
 
-  private async installNow(dir: string, expected: string | undefined): Promise<InstallOutcome> {
+  private async installNow(dir: string, expected: string | undefined, byApp = false): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
-    const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.checkPageMode, this.services.kit)
+    const outcome = await runGates(dir, pages, this.services.renderCheck, byApp ? undefined : this.services.checkPageMode, this.services.kit)
     try {
       return await this.installGated(dir, expected, outcome)
     } catch (error) {

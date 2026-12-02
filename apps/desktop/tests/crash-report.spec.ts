@@ -1,4 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { readDesktopBuildIdentity } from '../src/deepwidgets-identity.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -30,6 +31,21 @@ const input = (overrides: Partial<CrashReportInput> = {}): CrashReportInput => (
   app: { name: 'DeepSeek Harness', version: '0.1.7', platform: 'win32', arch: 'x64', electron: '44.0.0', node: '24.18.1', locale: 'zh_CN' },
   time: new Date('2026-09-22T10:30:00.123Z'),
   ...overrides,
+})
+
+it('records the installed identity in a startup failure and tolerates a damaged legacy manifest', async () => {
+  const root = await scratch()
+  const commit = 'abcdef01'.repeat(5)
+  const path = join(root, 'package.json')
+  const report = () => renderCrashReport(input({ phase: 'startup',
+    app: { ...input().app, name: 'deepWidgets', ...readDesktopBuildIdentity(root, true, '0.2.0') } }))
+  await writeFile(path, JSON.stringify({ version: '0.3.0', deepwidgetsBuild: 1, deepwidgetsRuntimeVersion: '0.2.2-alpha.2',
+    dshBuildCommit: commit, dshBuildDirty: true }))
+  expect(report()).toContain('phase: startup\napp: deepWidgets 0.3.0')
+  expect(report()).toContain(`build: 1\ncommit: ${commit} (modified)\nruntime: 0.2.2-alpha.2`)
+  await writeFile(path, '{')
+  expect(report()).toContain('app: deepWidgets 0.2.0')
+  expect(report()).toContain('build: unavailable\ncommit: unavailable\nruntime: unavailable')
 })
 
 it('names files by sortable time and source', () => {

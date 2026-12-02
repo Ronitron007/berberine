@@ -12,6 +12,7 @@
     "src/loop-check.ts",
     "src/testrun-child.ts",
     "src/page-gate.ts",
+    "src/seed.ts",
     "src/page-build-child.ts",
     "src/adapter.ts"
   ],
