@@ -1,0 +1,17 @@
+Look Before You Build record, port-quickdraw (2026-12-01)
+
+Reused, not rewritten:
+- @quickdrawjs/react 0.3.0 + @quickdrawjs/core 0.3.0 (MIT): editor, Store, undo, export. Peer react >=17, fits 18.3.1.
+- port-excalidraw: call.mjs (MCP client), cdp.mjs (page debug), install.sh, drive.mjs/drive.sh, typecheck.sh, child.tsx + tools.ts
+  (tool provider in a React context), the shape of the agent calls and their args, the arrow edge clipping math (now in the host).
+- Repository: page fixed files from library_template, widget.d.ts + creation.ts tsconfig for a local type check,
+  tools/fixtures/kit-process.mjs for the kit extras, the host-route call of main (as tools/smoke-desktop.mjs callMain does).
+- Quickdraw source read: store.js (records, diff, source tag), editor.js (record shapes, readImage), shapes.js (props, layout), palette.js.
+
+Written new, with the reason:
+- Host-half record builder (zod only): no package builds Quickdraw records from simple input; records are plain JSON,
+  so a host build needs no Quickdraw import (the host half may import only zod).
+- Arrow binding (from/to in props, reroute in host): Quickdraw 0.3.0 has no binding.
+- Hex to color-id mapping: Quickdraw records take one of 12 color ids.
+- image-patch.ts: readImage is module-private; the patch replaces the public Editor.prototype.importImageBlobs.
+Not found: a Quickdraw MCP server or agent adapter (survey notes: none).

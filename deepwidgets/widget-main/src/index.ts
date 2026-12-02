@@ -38,7 +38,9 @@ import type { ChangeResult, PluginInfo } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@deepwidgets/kit'
 import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@deepwidgets/mcp'
 import type { WidgetActionDescription, WidgetDescription, WindowChange, WindowData } from '@deepwidgets/widgets'
+import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { z } from 'zod'
+import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, type ChatAppId, type ConnectOutcome } from './connect/index.ts'
 
 export const name = 'deepwidgets-widget-main'
 export const inject = ['widgets', 'widgetRecords']
@@ -59,14 +61,19 @@ export const CATALOG = 'deepwidgets-main@1'
  * `WidgetTable` call `show`, `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, and
  * `program` with the slug of the row, then run `refresh`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`. The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
- * second while a change of the kit runs (`kit.pane.actions`). The runtime also sends a `data` frame to the page of main
- * on each change of another widget, and the page then runs each query.
+ * second while a change of the kit runs (`kit.pane.actions`). The query `connectApps` feeds the Connect tab
+ * (`connect.wizard`), the last tab, so a second launch still opens the Widgets tab. The buttons of `ConnectApps` call
+ * `connectApp` and `disconnectApp`, then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
+ * (`connect.wizard.async`), and while the panel shows a row that waits for the first call. The runtime also sends a
+ * `data` frame to the page of main on each change of another widget, and the page then runs each query.
  */
-export const PROGRAM = `root = Panel("deepWidgets", [widgetsTab, settingsTab])
+export const PROGRAM = `root = Panel("deepWidgets", [widgetsTab, settingsTab, connectTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
 settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents(), McpPort(s.port), LaunchAtLogin(s.loginItem, Action([@Run(s)]))])
+connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
 s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null})
+c = Query("connectApps", {}, {apps: null})
 `
 
 /** The time limit of an action that changes a plugin row. A remove runs pnpm in the profile. */
@@ -142,6 +149,40 @@ const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
+const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
+
+/** An add or a removal of the entry `deepwidgets` of one chat app. */
+export type ConnectKind = 'add' | 'remove'
+
+/** The end of a change: the outcome of the writer, or `handler-error` for a defect of the writer. */
+export type ConnectResult = ConnectOutcome | { ok: false, code: 'handler-error', message: string }
+
+/**
+ * connect.wizard.async: the change of one chat app that runs now, or the end of its last change. The times are in ms
+ * since the epoch. A done change keeps `startedAt`: the page shows Connected after an add only for a request at or
+ * after that time, because the chat app can call between the write of its config and the end of the change.
+ */
+export type ConnectChange =
+  | { state: 'running', kind: ConnectKind, startedAt: number }
+  | { state: 'done', kind: ConnectKind, startedAt: number, endedAt: number, outcome: ConnectResult }
+
+/** One chat app in the answer of `connectApps` (`connect.writers.actions`). The page derives the state of the row. */
+export interface ConnectAppRow {
+  id: ChatAppId
+  name: string
+  /** The app bundle or the CLI of the chat app is on this computer. */
+  found: boolean
+  /** The config of the chat app has the entry `deepwidgets`, and the entry is not off (Codex `enabled = false`). */
+  entry: boolean
+  /** The exact entry that Connect writes, or the exact command that it runs. */
+  preview: string
+  /** What the chat app needs after the add, such as a restart. */
+  afterAdd: string
+  /** The time of the last request of this chat app at the MCP server, since the host started. */
+  lastRequestAt?: number
+  /** The change that runs now, or the end of the last change since the host started. */
+  change?: ConnectChange
+}
 
 /** The status of the login item that macOS gives (`main_widget.settings`). Same values as `apps/desktop/src/deepwidgets-login-item.ts`. */
 export type LoginItemStatus = 'enabled' | 'requires-approval' | 'not-registered' | 'not-found'
@@ -237,10 +278,11 @@ export interface MainSettings {
 
 /**
  * The code of a refusal of an action of `main`. The codes of the installer come from the remove path of `widget_remove`.
- * `kit-busy` and the codes of the kit come from `kitAdd` and `kitRemove`.
+ * `kit-busy` and the codes of the kit come from `kitAdd` and `kitRemove`. `connect-busy` comes from `connectApp` and
+ * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal
+  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy'
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -269,7 +311,7 @@ function refuse(code: MainRefusalCode, message: string, extra: { diagnostics?: s
 }
 
 /** Run the body of an action. A refusal becomes the result. Any other error is a defect and stays an error. */
-async function answer<T extends object>(body: () => Promise<T>): Promise<MainAnswer<T>> {
+async function answer<T extends object>(body: () => Promise<T> | T): Promise<MainAnswer<T>> {
   try {
     return { ok: true, ...(await body()) }
   } catch (error) {
@@ -607,6 +649,54 @@ export function apply(ctx: Context): void {
     return result.settings
   }
 
+  /** connect.writers: one writer for each chat app, with the home folder, the app roots, and the `PATH` of the host. */
+  const writers = connectWriters(hostConnectEnv())
+  /**
+   * connect.wizard.async: the change of each chat app. One change at a time for each chat app, so two clicks never race
+   * on one config file. Each chat app has its own config, so the changes of two chat apps can run together.
+   */
+  const connectChanges = new Map<ChatAppId, ConnectChange>()
+
+  /** connect.writers.actions: each chat app of the first set, with its entry, its last request, and its change. */
+  async function connectApps(): Promise<{ apps: ConnectAppRow[] }> {
+    const mcp = ctx.get('mcpSettings')
+    const last = mcp === undefined ? {} : host(() => mcp.lastRequests())
+    const path = adapterPath(resolveDshHome())
+    const apps = await Promise.all(CHAT_APP_IDS.map(async (id): Promise<ConnectAppRow> => {
+      const writer = writers[id]
+      const [isFound, entry] = await Promise.all([writer.detect(), writer.state()])
+      const at = last[id]
+      const change = connectChanges.get(id)
+      return {
+        id, name: writer.name, found: isFound, entry, preview: writer.preview(path), afterAdd: writer.afterAdd,
+        ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }),
+      }
+    }))
+    return { apps }
+  }
+
+  /**
+   * connect.wizard.async: start an add or a removal of the entry of one chat app, and answer at once with the change.
+   * The action does not wait for the writer: a CLI writer can run for 60 s, and the mutation queue of main would hold
+   * each other action of main that long (connect_blocks_main_queue). The page reads the end in `connectApps`.
+   */
+  function startConnectChange(id: ChatAppId, kind: ConnectKind): { app: ChatAppId, change: ConnectChange } {
+    const writer = writers[id]
+    if (connectChanges.get(id)?.state === 'running') refuse('connect-busy', `${writer.name} has a change that runs now; try again when it ends`)
+    const change: ConnectChange = { state: 'running', kind, startedAt: Date.now() }
+    connectChanges.set(id, change)
+    // A writer gives each expected failure as its outcome, so a throw is a defect. It must still end the change, or the
+    // row stays busy, and a rejection with no handler ends the host.
+    void Promise.resolve()
+      .then(() => kind === 'add' ? writer.add(adapterPath(resolveDshHome())) : writer.remove())
+      .catch((error: unknown): ConnectResult => {
+        ctx.logger.error(`widget-main: the ${kind} of the entry of ${id} failed with a defect`, error)
+        return { ok: false, code: 'handler-error', message: error instanceof Error ? error.message : String(error) }
+      })
+      .then((outcome) => { connectChanges.set(id, { state: 'done', kind, startedAt: change.startedAt, endedAt: Date.now(), outcome }) })
+    return { app: id, change }
+  }
+
   /** Set the login item through Electron main, which reads its status back. A dev run refuses with `dev-run`. */
   async function setLoginItem(open: boolean): Promise<LoginItemSetting> {
     const reply = await askLoginItem(loginCalls, open)
@@ -641,6 +731,9 @@ export function apply(ctx: Context): void {
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
       { name: 'kitRemove', kind: 'mutation', args: kitRemoveInput, handler: ({ name }) => answer(() => startKitChange({ kind: 'remove', name })) },
       { name: 'setRefuseBuilds', kind: 'mutation', args: refuseBuildsInput, handler: ({ names }) => answer(() => setRefuseBuilds(names)) },
+      { name: 'connectApps', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: connectApps },
+      { name: 'connectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'add')) },
+      { name: 'disconnectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'remove')) },
       {
         name: 'program',
         kind: 'query',

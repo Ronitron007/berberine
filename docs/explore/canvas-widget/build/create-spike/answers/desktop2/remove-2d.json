@@ -1,0 +1,22 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "remove",
+    "args": {
+      "ids": [
+        "l1"
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "removed": [
+        "l1"
+      ]
+    },
+    "rev": 50
+  }
+}

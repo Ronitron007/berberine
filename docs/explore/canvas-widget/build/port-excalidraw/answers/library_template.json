@@ -1,0 +1,33 @@
+{
+  "tool": "library_template",
+  "args": {
+    "slug": "board"
+  },
+  "ms": 17,
+  "isError": false,
+  "body": {
+    "files": [
+      {
+        "path": "page/index.html",
+        "text": "<!doctype html>\n<html>\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:\" />\n    <title>widget</title>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n    <script type=\"module\" src=\"/main.tsx\"></script>\n  </body>\n</html>\n"
+      },
+      {
+        "path": "page/main.tsx",
+        "text": "/**\n * A fixed file of the widget page (`agent_library.build_gate.folder`). Do not change it: the install compares it\n * with the template. It mounts the core with the child of `child.tsx` and imports `styles.css`.\n * `child.tsx` exports `CATALOG_ID`, the id of its component set, and `Child`, which renders\n * `<Renderer.Root {...root} library={...}>` and puts `children` inside it.\n */\nimport { mountWidget } from '@deepwidgets/widget-kit'\nimport { CATALOG_ID, Child } from './child.tsx'\nimport './styles.css'\n\nmountWidget({ catalog: CATALOG_ID, child: Child })\n"
+      },
+      {
+        "path": "page/styles.css",
+        "text": "/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */\n@import \"@deepwidgets/shell/page.css\";\n@source \"./\";\n\n/* dw-core:begin. Do not change this block: the install compares it with the template. */\n@layer dw-core {\n  .dw-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }\n  .dw-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }\n  .dw-state strong { color: var(--foreground) !important; font-weight: 500 !important; }\n  .dw-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }\n  .dw-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }\n  .dw-skeleton + .dw-skeleton { width: 70% !important; }\n}\n/* dw-core:end */\n\n/* Your styles go below this line. */\n"
+      },
+      {
+        "path": "page/child.tsx",
+        "text": "/**\n * The child of the widget page (`agent_library.guide.template`). `main.tsx` mounts the core with it.\n * The core gives `root`, the props of `<Renderer.Root>`, and `children`: the content, the refresh bridge, and the\n * program errors. Render `<Renderer.Root {...root} library={...}>` and put `children` inside it.\n * `CATALOG_ID` names the component set of `library.tsx`. Set `catalog` in the widget definition in `src/index.ts` to\n * this id: the page refuses a program with another catalog. Give a new id when you remove or change a component.\n */\nimport { Renderer } from '@openuidev/react-lang'\nimport type { ChildProps } from '@deepwidgets/widget-kit'\nimport { library } from './library.tsx'\n\nexport const CATALOG_ID = 'board@1'\n\nexport function Child({ root, children }: ChildProps) {\n  return <Renderer.Root {...root} library={library}>{children}</Renderer.Root>\n}\n"
+      },
+      {
+        "path": "page/library.tsx",
+        "text": "/**\n * The components of the widget page (`agent_library.guide.template`): the component set of the shell, with the\n * components of this widget added. A component has a name, a description for the program, its props as a zod\n * schema, and a React component. `slots` puts it in the children of a parent, such as \"Card.children\".\n */\nimport { defineComponent } from '@openuidev/react-lang'\nimport { z } from 'zod'\nimport { widgetLibrary } from '@deepwidgets/shell/library'\n\n/** An example component: one short line of text. Use it in the program as Note(\"text\") or Note(\"text\", \"warn\"). */\nconst Note = defineComponent({\n  name: 'Note',\n  description: 'One short line of text. tone: \"info\" | \"warn\".',\n  props: z.object({ text: z.string(), tone: z.enum(['info', 'warn']).optional() }),\n  component: ({ props }) => (\n    <p className={props.tone === 'warn' ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'} data-dw=\"note\">\n      {props.text}\n    </p>\n  ),\n})\n\n/** The library of the child: the shell set, and Note in the body of Card and in List. */\nexport const library = widgetLibrary.extend({\n  components: { add: [{ component: Note, slots: ['Card.children', 'List.children'] }] },\n})\n"
+      }
+    ],
+    "nextStep": "Write each file under the folder of the widget, next to src/. In src/index.ts, set catalog: 'board@1' in the widget definition: it is the CATALOG_ID of page/child.tsx. Do not change page/index.html, page/main.tsx, or the dw-core block of page/styles.css. Then call widget_install with the absolute folder path. Call widget_guide with mode \"library\" for the page rules."
+  }
+}

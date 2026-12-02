@@ -1,0 +1,311 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "get",
+    "args": {}
+  },
+  "ms": 6,
+  "isError": false,
+  "body": {
+    "result": {
+      "mode": "3d",
+      "three": {
+        "units": "m",
+        "parts": [
+          {
+            "id": "top",
+            "shape": "box",
+            "size": [
+              1.2,
+              0.04,
+              0.6
+            ],
+            "pos": [
+              0,
+              0.73,
+              0
+            ],
+            "color": "#b5895a"
+          },
+          {
+            "id": "leg",
+            "shape": "array",
+            "of": {
+              "shape": "box",
+              "size": [
+                0.05,
+                0.71,
+                0.05
+              ],
+              "pos": [
+                -0.55,
+                0.355,
+                -0.25
+              ],
+              "color": "#7a5a3a"
+            },
+            "count": 2,
+            "step": [
+              1.1,
+              0,
+              0
+            ]
+          },
+          {
+            "id": "stay",
+            "shape": "rod",
+            "from": [
+              -0.55,
+              0.3,
+              -0.25
+            ],
+            "to": [
+              0.55,
+              0.3,
+              -0.25
+            ],
+            "r": 0.01
+          },
+          {
+            "id": "lamp",
+            "shape": "cylinder",
+            "r": 0.05,
+            "h": 0.3,
+            "pos": [
+              0.4,
+              0.904,
+              0
+            ],
+            "color": "#eeeeee"
+          }
+        ]
+      },
+      "two": {
+        "width": 400,
+        "height": 300,
+        "items": []
+      },
+      "view": {
+        "layout": "single",
+        "labels": false,
+        "focus": [],
+        "azimuth": 107.3684,
+        "elevation": 25.8421,
+        "target": [
+          0,
+          0.527,
+          0
+        ],
+        "distance": 2.7436,
+        "ortho": {
+          "target": [
+            0,
+            0.5276,
+            0
+          ],
+          "zoom": 1
+        }
+      },
+      "selected": [],
+      "page": {
+        "report": {
+          "key": "50670f91",
+          "at": 1796111179041,
+          "report": {
+            "on_ground": [
+              "leg.0",
+              "leg.1"
+            ],
+            "below_ground": [],
+            "floating_groups": [
+              {
+                "parts": [
+                  "lamp"
+                ],
+                "nearest": {
+                  "from": "lamp",
+                  "to": "top",
+                  "gap": 0.004
+                },
+                "above_ground": 0.754
+              }
+            ],
+            "touching": {
+              "top": [
+                "leg.0",
+                "leg.1"
+              ],
+              "leg.0": [
+                "top",
+                "stay"
+              ],
+              "leg.1": [
+                "top",
+                "stay"
+              ],
+              "stay": [
+                "leg.0",
+                "leg.1"
+              ]
+            },
+            "contacts": [
+              {
+                "a": "top",
+                "b": "leg.0",
+                "kind": "contact"
+              },
+              {
+                "a": "top",
+                "b": "leg.1",
+                "kind": "contact"
+              },
+              {
+                "a": "leg.0",
+                "b": "stay",
+                "kind": "intersect"
+              },
+              {
+                "a": "leg.1",
+                "b": "stay",
+                "kind": "intersect"
+              }
+            ],
+            "parts": [
+              {
+                "id": "top",
+                "min": [
+                  -0.6,
+                  0.71,
+                  -0.3
+                ],
+                "max": [
+                  0.6,
+                  0.75,
+                  0.3
+                ]
+              },
+              {
+                "id": "leg.0",
+                "min": [
+                  -0.575,
+                  0,
+                  -0.275
+                ],
+                "max": [
+                  -0.525,
+                  0.71,
+                  -0.225
+                ]
+              },
+              {
+                "id": "leg.1",
+                "min": [
+                  0.525,
+                  0,
+                  -0.275
+                ],
+                "max": [
+                  0.575,
+                  0.71,
+                  -0.225
+                ]
+              },
+              {
+                "id": "stay",
+                "min": [
+                  -0.55,
+                  0.29,
+                  -0.26
+                ],
+                "max": [
+                  0.55,
+                  0.31,
+                  -0.24
+                ]
+              },
+              {
+                "id": "lamp",
+                "min": [
+                  0.35,
+                  0.754,
+                  -0.05
+                ],
+                "max": [
+                  0.45,
+                  1.054,
+                  0.05
+                ]
+              }
+            ],
+            "tolerance": 0.0001,
+            "method": "three-mesh-bvh intersectsGeometry + closestPointToGeometry on tessellated meshes",
+            "ms": 29,
+            "debug": {
+              "top|leg.0": {
+                "first": 0,
+                "again": 0,
+                "vertex": 0
+              },
+              "top|leg.1": {
+                "first": 0,
+                "again": 0,
+                "vertex": 0
+              },
+              "top|stay": {
+                "first": 0.4,
+                "again": 0.4,
+                "vertex": 0.4
+              },
+              "top|lamp": {
+                "first": 0.004,
+                "again": 0.004,
+                "vertex": 0.004
+              },
+              "leg.0|leg.1": {
+                "first": 1.05,
+                "again": 1.05,
+                "vertex": 1.05
+              },
+              "leg.0|stay": {
+                "first": 0,
+                "again": 0,
+                "vertex": 0.015
+              },
+              "leg.0|lamp": {
+                "first": 0.90306,
+                "again": 0.90306,
+                "vertex": 0.90306
+              },
+              "leg.1|stay": {
+                "first": 0,
+                "again": 0,
+                "vertex": 0.015
+              },
+              "leg.1|lamp": {
+                "first": 0.21202,
+                "again": 0.21202,
+                "vertex": 0.21202
+              },
+              "stay|lamp": {
+                "first": 0.48616,
+                "again": 0.48616,
+                "vertex": 0.48616
+              }
+            },
+            "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) @deepseek-ai/dsh-desktop/0.2.2-alpha.2 Chrome/152.0.7977.130 Electron/44.7.0 Safari/537.36"
+          }
+        },
+        "gl": {
+          "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+          "frames": 60,
+          "width": 616,
+          "height": 456,
+          "at": 1796111134813
+        }
+      }
+    },
+    "rev": 145
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "add",
+    "args": {
+      "parts": [
+        {
+          "id": "ball",
+          "shape": "sphere",
+          "r": 0.05,
+          "pos": [
+            0,
+            0.05,
+            0.5
+          ]
+        }
+      ]
+    }
+  },
+  "ms": 13,
+  "isError": false,
+  "body": {
+    "result": {
+      "added": [
+        "ball"
+      ]
+    },
+    "rev": 5
+  }
+}

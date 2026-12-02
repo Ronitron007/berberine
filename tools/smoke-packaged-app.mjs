@@ -46,6 +46,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 
+import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
   ROOT,
@@ -512,6 +514,9 @@ try {
   check('CFBundleName is deepWidgets', plist.CFBundleName === 'deepWidgets', plist.CFBundleName)
   check('CFBundleExecutable is deepWidgets', plist.CFBundleExecutable === 'deepWidgets', plist.CFBundleExecutable)
   check('LSUIElement is true', plist.LSUIElement === true, String(plist.LSUIElement))
+  const release = readDeepwidgetsRelease()
+  check('native product version matches the release file', plist.CFBundleShortVersionString === release.version, plist.CFBundleShortVersionString)
+  check('native build matches the release file', plist.CFBundleVersion === String(release.build), plist.CFBundleVersion)
   const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
   check('URL scheme is deepwidgets://', JSON.stringify(schemes) === JSON.stringify(['deepwidgets']), JSON.stringify(schemes))
 
@@ -554,6 +559,10 @@ try {
   mkdirSync(home, { recursive: true })
   mkdirSync(userData, { recursive: true })
   mkdirSync(logsDir, { recursive: true })
+  // connect.wizard.first_start: with no marker, the panel opens by itself on the Connect tab. These checks expect the
+  // Widgets tab.
+  mkdirSync(join(home, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(home, 'deepwidgets', 'connect-seen'), '')
 
   activeApp = await launchPackagedApp(APP_PATH, { home, userData, logsDir, logPath })
   const portFile = join(home, 'deepwidgets', 'mcp.json')
@@ -598,6 +607,12 @@ try {
   // 4. Verify loginItem.settable === true & kit reaches ready with 8 physical core symlinks
   let settings = await callMainAction(mainTarget.webSocketDebuggerUrl, 'settings')
   check('loginItem.settable is true in packaged app', settings.loginItem?.settable === true && settings.loginItem?.reason === undefined, JSON.stringify(settings.loginItem))
+  // connect.writers in the packaged app: the writers load their dependencies (jsonc-parser, smol-toml) from the app.
+  const connect = await callMainAction(mainTarget.webSocketDebuggerUrl, 'connectApps')
+  const connectIds = (connect?.apps ?? []).map((app) => app.id)
+  check('packaged app: connectApps gives the 5 chat apps with the fixed path in each preview',
+    JSON.stringify(connectIds) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex'])
+      && connect.apps.every((app) => app.preview.includes(join(home, 'bin', 'deepwidgets-mcp'))), JSON.stringify(connect))
 
   const kitDeadline = Date.now() + 90_000
   while (Date.now() < kitDeadline && settings.kit?.status === 'starting') {

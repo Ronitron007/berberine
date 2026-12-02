@@ -1,52 +1,52 @@
 {
   "darwin:en-US": {
     "menu": [
-      { "label": "About DeepSeek Harness", "role": "about" },
+      { "label": "About deepWidgets", "role": "about" },
       { "type": "separator" }
     ],
     "options": {
       "applicationName": "deepWidgets",
       "applicationVersion": "1.0.0",
-      "version": "",
+      "version": "Build — · —",
       "copyright": "",
       "iconPath": "<app icon>"
     }
   },
   "darwin:zh-CN": {
     "menu": [
-      { "label": "关于 DeepSeek Harness", "role": "about" },
+      { "label": "关于 deepWidgets", "role": "about" },
       { "type": "separator" }
     ],
     "options": {
       "applicationName": "deepWidgets",
       "applicationVersion": "1.0.0",
-      "version": "",
+      "version": "构建 — · — · 开发版",
       "copyright": "",
       "iconPath": "<app icon>"
     }
   },
   "win32:zh-CN": {
     "menu": [
-      { "label": "关于 DeepSeek Harness" },
+      { "label": "关于 deepWidgets" },
       { "type": "separator" }
     ],
     "options": {
       "applicationName": "deepWidgets",
       "applicationVersion": "1.0.0",
-      "version": "",
+      "version": "构建 — · —",
       "copyright": "",
       "iconPath": "<app icon>"
     }
   },
   "win32:en-US": {
     "menu": [
-      { "label": "About DeepSeek Harness" },
+      { "label": "About deepWidgets" },
       { "type": "separator" }
     ],
     "options": {
       "applicationName": "deepWidgets",
       "applicationVersion": "1.0.0",
-      "version": "",
+      "version": "Build — · — · development",
       "copyright": "",
       "iconPath": "<app icon>"
     }

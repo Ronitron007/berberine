@@ -1,0 +1,31 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "board",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 9,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 12,
+      "pending": 0,
+      "lines": [
+        "api rectangle at=80,80 size=180x80 \"API v2\"",
+        "db ellipse at=460,80 size=160x90 \"Database\"",
+        "a1 arrow at=268,121 size=144x2 \"SQL\" api->db",
+        "title text at=80,20 size=187x30 \"Agent drew this\"",
+        "gWT89ZReojullD-v-eEfX text at=151,108 size=38x25 \"API v2\" in=api",
+        "b9RHF7w2ohXpBQq1ZprSD text at=453,113 size=94x25 \"Database\" in=db",
+        "yQt-mxCuN2w90U_ar4LOP text at=321,110 size=39x25 \"SQL\" in=a1",
+        "cache diamond at=420,260 size=140x100 \"Cache\"",
+        "a2 arrow at=244,164 size=169x100 api->cache",
+        "CqRPv9DKPCtVVnZUsn9Xj text at=462,298 size=56x25 \"Cache\" in=cache",
+        "tmp rectangle at=700,400 size=160x80 \"temp\"",
+        "OxLf0VU5bE1g-iVVkbDCX text at=757,428 size=46x25 \"temp\" in=tmp"
+      ]
+    },
+    "rev": 24
+  }
+}

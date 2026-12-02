@@ -1,0 +1,17 @@
+{"units":"m","parts":[
+ {"id":"top","shape":"box","size":[1.2,0.04,0.6],"pos":[0,0.73,0],"color":"#b5895a"},
+ {"id":"leg1","shape":"box","size":[0.05,0.71,0.05],"pos":[-0.55,0.355,-0.25],"color":"#7a5a3a"},
+ {"id":"leg2","shape":"box","size":[0.05,0.71,0.05],"pos":[0.55,0.355,-0.25],"color":"#7a5a3a"},
+ {"id":"leg3","shape":"box","size":[0.05,0.71,0.05],"pos":[-0.55,0.355,0.25],"color":"#7a5a3a"},
+ {"id":"leg4","shape":"box","size":[0.05,0.71,0.05],"pos":[0.55,0.355,0.25],"color":"#7a5a3a"},
+ {"id":"lapbase","shape":"box","size":[0.32,0.015,0.22],"pos":[0.15,0,0.05],"sit":"top","color":"#c9ccd1"},
+ {"id":"lapscreen","shape":"box","size":[0.32,0.21,0.008],"pos":[0.15,0.864,-0.096],"rot":[-20,0,0],"color":"#30343b"},
+ {"id":"lampbase","shape":"cylinder","r":0.08,"h":0.02,"pos":[-0.4,0,-0.15],"sit":"top","color":"#2b2f36"},
+ {"id":"arm1","shape":"cylinder","r":0.01,"h":0.35,"pos":[-0.340,0.934,-0.15],"rot":[0,0,-20],"color":"#d0d3d8"},
+ {"id":"elbow","shape":"sphere","r":0.02,"pos":[-0.280,1.099,-0.15],"color":"#2b2f36"},
+ {"id":"arm2","shape":"cylinder","r":0.01,"h":0.3,"pos":[-0.150,1.174,-0.15],"rot":[0,0,-60],"color":"#d0d3d8"},
+ {"id":"head","shape":"cone","r":0.07,"h":0.1,"pos":[0.005,1.206,-0.15],"rot":[0,0,30],"color":"#2b2f36"},
+ {"id":"bulb","shape":"sphere","r":0.025,"pos":[0.020,1.180,-0.15],"color":"#ffd84d"},
+ {"id":"mug","shape":"cylinder","r":0.04,"h":0.09,"pos":[0.45,0,0.1],"sit":"top","color":"#e4572e"},
+ {"id":"handle","shape":"torus","r":0.025,"tube":0.007,"axis":"z","pos":[0.495,0.795,0.1],"color":"#e4572e"}
+]}

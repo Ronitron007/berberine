@@ -1,0 +1,30 @@
+<!doctype html>
+<meta charset="utf-8">
+<body style="margin:0">
+<canvas id="c" width="600" height="450"></canvas>
+<script>
+const mode = new URLSearchParams(location.search).get('mode')
+window.frames_ = 0
+window.ticks_ = 0
+const canvas = document.getElementById('c')
+if (mode === 'raf-webgl') {
+  const gl = canvas.getContext('webgl2')
+  const loop = (t) => {
+    gl.clearColor((Math.sin(t / 300) + 1) / 2, 0.4, 0.6, 1)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    window.frames_++
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+}
+if (mode === 'raf-idle') {
+  const loop = () => { window.frames_++; requestAnimationFrame(loop) }
+  requestAnimationFrame(loop)
+}
+if (mode === 'static-webgl') {
+  const gl = canvas.getContext('webgl2')
+  gl.clearColor(0.2, 0.4, 0.6, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+}
+if (mode === 'timer') setInterval(() => { window.ticks_++ }, 10)
+</script>

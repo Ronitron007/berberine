@@ -1,0 +1,19 @@
+{
+  "tool": "widget_install",
+  "args": {
+    "dir": "<work>/create-spike/canvas"
+  },
+  "ms": 2399,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "gate-failed",
+      "message": "the page-types gate refused the bundle; nothing was installed",
+      "nextStep": "Fix the type error at each diagnostic, then call widget_install again. A page may import only: react, react/jsx-runtime, react/jsx-dev-runtime, react-dom, react-dom/client, @openuidev/react-lang, @deepwidgets/widget-kit, @deepwidgets/shell/library, zod, @deepwidgets/shell/ui/*, @deepwidgets/shell/components/*, each extra of the widget kit with its subpaths, and files in page/. Nothing was installed.",
+      "gate": "page-types",
+      "diagnostics": [
+        "page/three3d.ts:96:67: Type '{}' is missing the following properties from type 'HitPointInfo': point, distance, faceIndex [Error/typescript(TS2739)]"
+      ]
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "gl",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "gl": null,
+      "reportKey": null
+    },
+    "rev": 15
+  }
+}

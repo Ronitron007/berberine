@@ -55,6 +55,24 @@ Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtu
   - `deepwidgets/mcp/src/creation.ts` (`tools()`): loads `esbuild` from its physical `app.asar.unpacked` entry (`require(physicalPath(require.resolve('esbuild')))`) without setting `ESBUILD_BINARY_PATH` (because `@deepwidgets/mcp` uses `esbuild@0.28.x` while `vite@6.4.x` nests `esbuild@0.25.x`, so each `esbuild` JS wrapper must spawn its own sibling binary in `app.asar.unpacked`); re-anchors `oxlint`, `tsgolint`, `zod`, `widgetTypes`, `template`, and `pageTemplate` to `app.asar.unpacked`; and intentionally keeps `child` (`lib/testrun-child.js`) on its virtual `app.asar` path so `testrun-child.js` resolves `@deepseek-ai/cordis` and `@deepwidgets/widgets` inside `app.asar`.
   - `deepwidgets/mcp/src/page-gate.ts`: `packageRoot()` returns the physical `app.asar.unpacked` folder of `@deepwidgets/mcp`, so `page-build-child.js` runs directly from `app.asar.unpacked`. Because `page-build-child.js`, `vite`, `@vitejs/plugin-react`, `@tailwindcss/vite`, `tailwindcss`, and `CORE` all reside in `app.asar.unpacked`, Vite's `vite/modulepreload-polyfill` and nested `esbuild` binary resolve natively inside `app.asar.unpacked` and produce zero false `outputFence` warnings.
 
+## Desktop release identity
+
+[The release file](../../deepwidgets/release.json) owns the deepWidgets product version and native build number for standalone packages. During 0.x, increment the patch for a compatible fix or the minor for a feature or compatibility change. Increment the positive integer build for each distributable candidate. The DSH runtime retains its workspace version. Packaging verifies its descriptor and installed CLI and host packages independently.
+
+Right-click the macOS menu bar icon and choose **About deepWidgets** to see the product version, build and abbreviated Git commit. Development and modified builds carry a label. A dash marks missing legacy fields. Local startup crash reports include the full commit and runtime version even before the host is ready.
+
+### Verify a candidate
+
+1. Edit both values in the release file, write the user-facing release notes and commit. Build once from that clean commit. The standard local command is `pnpm --dir apps/desktop run package:mac:arm64:unsigned`. Public distribution uses the signed and notarized standalone packaging path.
+2. Run `node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)"` on macOS. It mounts the image read-only, checks its filename, native and Electron metadata and bundled DSH manifests, then prints a JSON receipt with the SHA-256 of the DMG.
+3. For a release, use a clean checkout at the release commit with its `deepwidgets-v<version>` tag. Run the same command with `--release`. It also requires Gatekeeper acceptance, the signed filename, and the committed version and build of that tag.
+
+## Pull request checks
+
+The [desktop CI workflow](../../.github/workflows/desktop-ci.yml) runs on pull requests into `main`, merge groups and pushes to `main`. The check named `deepwidgets / verify` starts from a clean Linux checkout and installs the frozen lockfile with the pnpm version declared in the root manifest. Its summary records the tested SHA, runner architecture and toolchain. Each build and test command must succeed. Documentation changes also run the check.
+
+The check builds the workspace and Electron entry points, verifies types, and runs the desktop, MCP adapter, widget kit and shell tests. Two host exercises cover retrying a mutation after a crash and reconnecting an existing adapter after a restart. The workflow-definition test checks the triggers, permissions and required steps. Maintainers can require the status on `main` after its first hosted run. macOS packaging and signed candidate qualification use the artifact checks described in this document.
+
 ## Open points `packaged_app.open`
 
 - `packaged_app.open.update_feeds`: the upload and publication tools still name the artifacts `deepseek-harness-*`. These tools are `desktop-upload-plan.ts`, `retain-desktop-ci.ts`, and `installed-update-distribution.ts` in `apps/desktop/scripts/`. Thus a `test` or `production` release of the fork does not work. The fork has no update server, so no unit changes these tools. A unit that adds an update server must rename them.

@@ -1,0 +1,83 @@
+{
+  "tool": "widget_install",
+  "args": {
+    "dir": "<work>/port-excalidraw/board"
+  },
+  "ms": 16236,
+  "isError": false,
+  "body": {
+    "slug": "board",
+    "replaced": true,
+    "application": "applied",
+    "programUpdated": false,
+    "gates": [
+      {
+        "gate": "compile",
+        "ok": true,
+        "ms": 79,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "lint",
+        "ok": true,
+        "ms": 406,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "test",
+        "ok": true,
+        "ms": 1607,
+        "diagnostics": [],
+        "warnings": [
+          "action add: its args schema refuses {}, so the test run did not call it",
+          "action set: its args schema refuses {}, so the test run did not call it",
+          "action update: its args schema refuses {}, so the test run did not call it",
+          "action remove: its args schema refuses {}, so the test run did not call it",
+          "action sync: its args schema refuses {}, so the test run did not call it"
+        ]
+      },
+      {
+        "gate": "page-files",
+        "ok": true,
+        "ms": 3,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "page-types",
+        "ok": true,
+        "ms": 268,
+        "diagnostics": [],
+        "warnings": []
+      },
+      {
+        "gate": "page-build",
+        "ok": true,
+        "ms": 9572,
+        "diagnostics": [],
+        "warnings": [
+          "<work>/port-excalidraw/home/profiles/desktop/package.json: the page uses this file, outside the page folder. A page may use only files in page/ and the allowed packages."
+        ]
+      },
+      {
+        "gate": "page-render",
+        "ok": true,
+        "ms": 737,
+        "diagnostics": [],
+        "warnings": []
+      }
+    ],
+    "warnings": [
+      "action add: its args schema refuses {}, so the test run did not call it",
+      "action set: its args schema refuses {}, so the test run did not call it",
+      "action update: its args schema refuses {}, so the test run did not call it",
+      "action remove: its args schema refuses {}, so the test run did not call it",
+      "action sync: its args schema refuses {}, so the test run did not call it",
+      "<work>/port-excalidraw/home/profiles/desktop/package.json: the page uses this file, outside the page folder. A page may use only files in page/ and the allowed packages."
+    ],
+    "page": "<work>/port-excalidraw/home/profiles/desktop/deepwidgets-widgets/board/page",
+    "nextStep": "Call widget_describe with the slug, then widget_call each action to check it."
+  }
+}

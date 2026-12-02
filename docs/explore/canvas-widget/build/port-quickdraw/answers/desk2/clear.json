@@ -1,0 +1,16 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "clear",
+    "args": {}
+  },
+  "ms": 19,
+  "isError": false,
+  "body": {
+    "result": {
+      "rev": 9
+    },
+    "rev": 9
+  }
+}

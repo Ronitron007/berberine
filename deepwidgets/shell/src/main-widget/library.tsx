@@ -3,7 +3,7 @@
  * `Panel` holds the tabs Widgets and Settings. `WidgetTable` is the Widgets tab (`main_widget.widgets`). The status
  * badge, the state viewer, and the actions list are parts of each row, and a program can also use each one alone.
  * `ModeSwitches`, `WidgetKit`, `ApprovedAgents`, `McpPort`, and `LaunchAtLogin` are the sections of the Settings tab
- * (`main_widget.settings`, `kit.pane.view`).
+ * (`main_widget.settings`, `kit.pane.view`). `ConnectApps` is the Connect tab (`connect.wizard`).
  * @module @deepwidgets/shell/main-widget/library
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -11,6 +11,7 @@ import { LayoutGrid } from 'lucide-react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, useRendererQuery, useTriggerAction } from '@openuidev/react-lang'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
+import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema, type Widget } from './schema.ts'
 import { ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, WidgetKitView } from './settings.tsx'
@@ -181,7 +182,18 @@ const LaunchAtLogin = defineComponent({
   component: ({ props }) => <LaunchAtLoginPart loginItem={props.loginItem} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref]
+function ConnectAppsPart({ apps, refresh }: { apps: unknown, refresh: TriggerPlan | undefined }) {
+  return <ConnectAppsView apps={apps} refresh={useRefresh(refresh)} />
+}
+
+const ConnectApps = defineComponent({
+  name: 'ConnectApps',
+  description: 'The Connect tab: one row for each chat app, with its state, the exact entry or command that Connect writes, and Connect or Disconnect. apps is null while the query loads. refresh runs after each button, each second while a change runs, and each second while the panel shows a row that waits for the first call.',
+  props: z.object({ apps: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <ConnectAppsPart apps={props.apps} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, ConnectApps.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -196,14 +208,31 @@ const Tab = defineComponent({
  */
 const FIRST_TAB_EVENT = 'deepwidgets-panel-first-tab'
 
-/** The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT}. */
+/**
+ * The DOM event of Electron main that makes the panel show its Connect tab, at the first start of the app
+ * (`connect.wizard.first_start`). Same name as `PANEL_CONNECT_TAB_EVENT` of `apps/desktop/src/deepwidgets-menu-bar.ts`.
+ */
+const CONNECT_TAB_EVENT = 'deepwidgets-panel-connect-tab'
+/** The title of the Connect tab in the program of main. Electron main reads it in the active tab to see that the tab shows. */
+const CONNECT_TAB_TITLE = 'Connect'
+
+/**
+ * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT}. The event
+ * {@link CONNECT_TAB_EVENT} opens the Connect tab.
+ */
 function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: string, title: string, children: unknown }[], render: (children: unknown) => ReactNode }) {
   const [active, setActive] = useState('0')
+  const connectTab = tabs.find((tab) => tab.title === CONNECT_TAB_TITLE)?.value
   useEffect(() => {
     const first = (): void => { setActive('0') }
+    const connect = (): void => { if (connectTab !== undefined) setActive(connectTab) }
     window.addEventListener(FIRST_TAB_EVENT, first)
-    return () => { window.removeEventListener(FIRST_TAB_EVENT, first) }
-  }, [])
+    window.addEventListener(CONNECT_TAB_EVENT, connect)
+    return () => {
+      window.removeEventListener(FIRST_TAB_EVENT, first)
+      window.removeEventListener(CONNECT_TAB_EVENT, connect)
+    }
+  }, [connectTab])
   return (
     <Tabs value={active} onValueChange={setActive} data-dw="main-panel">
       <div className="dwm-panel-head">
@@ -223,7 +252,7 @@ function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: stri
 
 const Panel = defineComponent({
   name: 'Panel',
-  description: 'The page of the main widget: a title and the tabs. The first tab opens first.',
+  description: 'The page of the main widget: a title and the tabs. The first tab opens first. A tab with the title Connect opens at the first start of the app.',
   props: z.object({ title: z.string(), tabs: z.array(Tab.ref) }),
   component: ({ props, renderNode }) => {
     // Each tab is a Tab element node; its props hold the title and the children.
@@ -238,5 +267,5 @@ const Panel = defineComponent({
 /** The library of `deepwidgets-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, ConnectApps],
 })

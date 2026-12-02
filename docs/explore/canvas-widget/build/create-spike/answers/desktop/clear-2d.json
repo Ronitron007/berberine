@@ -1,0 +1,14 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "clear",
+    "args": {}
+  },
+  "ms": 12,
+  "isError": false,
+  "body": {
+    "result": {},
+    "rev": 33
+  }
+}

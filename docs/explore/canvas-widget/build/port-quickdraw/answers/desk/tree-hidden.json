@@ -1,0 +1,29 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "quickboard",
+    "action": "tree",
+    "args": {}
+  },
+  "ms": 4,
+  "isError": false,
+  "body": {
+    "result": {
+      "count": 11,
+      "lines": [
+        "api geo:rectangle at=80,80 size=180x80 \"API v2\" color=light-blue",
+        "db geo:ellipse at=460,80 size=160x90 \"Database\" color=light-red",
+        "a1 arrow at=268,121 size=184x2 api->db color=black",
+        "a1.label text at=344,109 size=33x26 \"SQL\" labelOf=a1 color=black",
+        "title text at=80,20 size=198x32 \"Agent drew this\" color=black",
+        "cache geo:diamond at=420,260 size=140x100 \"Cache\" color=yellow",
+        "a2 arrow at=244,164 size=169x100 api->cache color=black",
+        "cv geo:star at=720,420 size=100x100 \"cov\" color=orange",
+        "h1 geo:rectangle at=140,460 size=160x70 \"Hidden update\" color=light-violet",
+        "ha arrow at=278,362 size=136x93 cache->h1 color=black",
+        "ha.label text at=280,396 size=132x26 \"while hidden\" labelOf=ha color=black"
+      ]
+    },
+    "rev": 22
+  }
+}

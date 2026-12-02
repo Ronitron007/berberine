@@ -1,0 +1,38 @@
+{
+  "tool": "widget_install",
+  "args": {
+    "dir": "<work>/create-spike/canvas"
+  },
+  "ms": 1404,
+  "isError": true,
+  "body": {
+    "error": {
+      "code": "gate-failed",
+      "message": "the lint gate refused the bundle; nothing was installed",
+      "nextStep": "Fix the code at each diagnostic, then call widget_install again with the same folder. Nothing was installed.",
+      "gate": "lint",
+      "diagnostics": [
+        "src/index.ts:86:44: Argument of type 'PartT' is not assignable to parameter of type 'Placed'. [Error/typescript(TS2345)]",
+        "src/index.ts:87:25: 'part.count' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:91:17: Property 'axis' does not exist on type '{} | null'. [Error/typescript(TS2339)]",
+        "src/index.ts:91:27: Property 'center' does not exist on type '{} | null'. [Error/typescript(TS2339)]",
+        "src/index.ts:92:28: 'part.count' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:94:13: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:94:46: Spread types may only be created from object types. [Error/typescript(TS2698)]",
+        "src/index.ts:94:68: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:94:87: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:95:31: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:97:25: Type '{} | null' must have a '[Symbol.iterator]()' method that returns an iterator. [Error/typescript(TS2488)]",
+        "src/index.ts:99:18: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:99:44: Spread types may only be created from object types. [Error/typescript(TS2698)]",
+        "src/index.ts:99:65: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:99:79: Spread types may only be created from object types. [Error/typescript(TS2698)]",
+        "src/index.ts:99:100: 'of' is of type 'unknown'. [Error/typescript(TS18046)]",
+        "src/index.ts:102:89: Element implicitly has an 'any' type because expression of type '0' can't be used to index type '{}'. [Error/typescript(TS7053)]",
+        "src/index.ts:102:106: Element implicitly has an 'any' type because expression of type '1' can't be used to index type '{}'. [Error/typescript(TS7053)]",
+        "src/index.ts:102:123: Element implicitly has an 'any' type because expression of type '2' can't be used to index type '{}'. [Error/typescript(TS7053)]",
+        "src/index.ts:103:13: 'of' is of type 'unknown'. [Error/typescript(TS18046)]"
+      ]
+    }
+  }
+}

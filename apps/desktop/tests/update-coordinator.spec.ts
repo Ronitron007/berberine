@@ -73,6 +73,14 @@ function fixture(channel: 'nightly' | 'latest' = 'nightly', version = '1.1.0-alp
 }
 
 describe('desktop update coordinator', () => {
+  it('offers a later deepWidgets patch and ignores another build of the installed version', async () => {
+    const f = fixture('latest', '0.3.0')
+    f.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.1' } })
+    expect(await f.coordinator.check()).toEqual({ phase: 'available', version: '0.3.1' })
+    f.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.0' } })
+    expect(await f.coordinator.check()).toEqual({ phase: 'idle' })
+  })
+
   it.each(['stop-failed', 'fullscreen-timeout'] as const)('keeps safe %s diagnostics separate and clears them on an explicit retry', async (kind) => {
     const f = fixture()
     await f.coordinator.check()

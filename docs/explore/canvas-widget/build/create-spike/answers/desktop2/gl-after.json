@@ -1,0 +1,24 @@
+{
+  "tool": "widget_call",
+  "args": {
+    "slug": "canvas",
+    "action": "gl",
+    "args": {}
+  },
+  "ms": 3,
+  "isError": false,
+  "body": {
+    "result": {
+      "gl": {
+        "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1 Pro, Unspecified Version)",
+        "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+        "frames": 60,
+        "width": 616,
+        "height": 456,
+        "at": 1796110602354
+      },
+      "reportKey": "dab913b0"
+    },
+    "rev": 55
+  }
+}
