@@ -1,0 +1,160 @@
+#!/usr/bin/env node
+/**
+ * Host-free check of the stall rule of the test run gate (unit widget.gate_stall, spec widget_phase2.creation.stall).
+ * It runs the real gates, `runGates` of deepwidgets/mcp/lib/types/creation.js, on the widget source of
+ * tools/fixtures/page-widget.mjs with no page/. A wrapper of child_process.spawn sees the stdout of the test process.
+ * - With no stop, the test gate passes.
+ * - Right after the test process prints `STEP timers`, a busy wait stops the event loop of this process for 1 s: in a
+ *   process.nextTick callback of the stdout data, in a setImmediate callback, and in a setTimeout callback. Heartbeats
+ *   wait unread in the pipe, and the test gate passes.
+ * - A stop of 2 s right after `STEP timers`: the test process prints its result and ends during the stop, and the test
+ *   gate passes.
+ * - An action that spins 1.5 s, and a ctx.timeout callback that spins 1.5 s: the test gate refuses each widget with a
+ *   stall that names the action or `timers`.
+ * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
+ * Needs `corepack pnpm run build:artifacts` first.
+ */
+import childProcess from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { syncBuiltinESMExports } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { pageSource } from './fixtures/page-widget.mjs'
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const SLUG = 'gate-stall'
+/** A loop that holds its thread for 1.5 s, twice the stall limit of the test run gate. */
+const SPIN = 'const end = Date.now() + 1_500; while (Date.now() < end) { /* spin */ }'
+
+/** The stop of the current test run: the phase of the callback and the milliseconds. Undefined for no stop. */
+let stop
+/** What the wrapper saw of the current test run: how long the stop held, and the first stdout chunk after it. */
+let seen
+
+const spawn = childProcess.spawn
+childProcess.spawn = function wrappedSpawn(...args) {
+  const child = spawn.apply(this, args)
+  if (Array.isArray(args[1]) && args[1].some((arg) => String(arg).endsWith('testrun-child.js'))) observe(child)
+  return child
+}
+syncBuiltinESMExports()
+const { runGates } = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/types/creation.js')).href)
+
+const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
+const pages = { slugDir: (slug) => join(work, 'slugs', slug), stagingRoot: join(work, 'page-staging') }
+const results = []
+
+function check(name, ok, detail = '') {
+  results.push(Boolean(ok))
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
+}
+
+/** Busy-wait for `ms` milliseconds. Gives the milliseconds that passed. */
+function hold(ms) {
+  const start = performance.now()
+  while (performance.now() - start < ms) { /* the stop */ }
+  return Math.round(performance.now() - start)
+}
+
+/** Watch the stdout of the test process. At `STEP timers`, start the stop of the run in its phase. */
+function observe(child) {
+  const run = { held: 0, after: undefined }
+  seen = run
+  const plan = stop
+  let text = ''
+  let state = 'before'
+  child.stdout.on('data', (chunk) => {
+    if (plan === undefined || state === 'waiting' || state === 'done') return
+    if (state === 'held') {
+      run.after = String(chunk)
+      state = 'done'
+      return
+    }
+    text += String(chunk)
+    if (!/^STEP timers$/m.test(text)) return
+    state = 'waiting'
+    const start = () => {
+      run.held = hold(plan.ms)
+      state = 'held'
+    }
+    if (plan.phase === 'nextTick') process.nextTick(start)
+    else if (plan.phase === 'setImmediate') setImmediate(start)
+    else setTimeout(start, 0)
+  })
+}
+
+/** Write a bundle folder with `source` as src/index.ts and no page/. */
+function bundle(name, source) {
+  const dir = join(work, name)
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'index.ts'), source)
+  return dir
+}
+
+/** The fixture source with `addition` after `anchor`. */
+function insertAfter(source, anchor, addition) {
+  if (!source.includes(anchor)) throw new Error(`the fixture source has no ${JSON.stringify(anchor)}`)
+  return source.replace(anchor, `${anchor}${addition}`)
+}
+
+/** Run the gates on `dir` with the stop `plan`. Gives the gate reports, the test gate report, and what the wrapper saw. */
+async function testRun(dir, plan) {
+  stop = plan
+  seen = undefined
+  try {
+    const { gates } = await runGates(dir, pages)
+    return { gates, test: gates.find((gate) => gate.gate === 'test'), run: seen }
+  } finally {
+    stop = undefined
+  }
+}
+
+const lineCount = (text) => (text ?? '').split('\n').filter((line) => line !== '').length
+
+function describe({ gates, test, run }) {
+  const failed = gates.filter((gate) => !gate.ok).map((gate) => `${gate.gate}: ${gate.diagnostics.join(' | ')}`)
+  return `test=${String(test?.ok)} ms=${String(test?.ms)} held=${String(run?.held)} waited=${String(lineCount(run?.after))} lines${failed.length === 0 ? '' : ` failed: ${failed.join(' || ')}`}`
+}
+
+const stalledIn = (test, step) => test?.ok === false && test.diagnostics.some((line) => line.startsWith('stall:') && line.includes(`during ${step}.`))
+
+let exitCode = 1
+try {
+  const source = pageSource(SLUG)
+  const good = bundle('good', source)
+
+  const plain = await testRun(good, undefined)
+  check('with no stop, the test gate passes', plain.test?.ok === true, describe(plain))
+
+  for (const phase of ['nextTick', 'setImmediate', 'setTimeout']) {
+    const run = await testRun(good, { phase, ms: 1_000 })
+    check(`a 1 s stop of this event loop in a ${phase} callback after STEP timers: heartbeats wait in the pipe, and the test gate passes`,
+      run.test?.ok === true && run.run?.held >= 1_000 && lineCount(run.run?.after) >= 2, describe(run))
+  }
+
+  const ended = await testRun(good, { phase: 'setImmediate', ms: 2_000 })
+  check('a 2 s stop after STEP timers: the test process prints its result and ends during the stop, and the test gate passes',
+    ended.test?.ok === true && ended.run?.held >= 2_000 && /^RESULT /m.test(ended.run?.after ?? ''), describe(ended))
+
+  const action = await testRun(bundle('spin-action', insertAfter(source, 'actions: [\n', `      { name: 'spin', kind: 'query', handler: () => { ${SPIN} return 0 } },\n`)), undefined)
+  check('an action that spins 1.5 s: the test gate refuses the widget with a stall during that action',
+    stalledIn(action.test, `action ${SLUG}.spin`), describe(action))
+
+  const timer = await testRun(bundle('spin-timer', insertAfter(source, 'export function apply(ctx: WidgetContext): void {\n', `  ctx.timeout(() => { ${SPIN} }, 300)\n`)), undefined)
+  check('a ctx.timeout callback that spins 1.5 s: the test gate refuses the widget with a stall during timers',
+    stalledIn(timer.test, 'timers'), describe(timer))
+
+  const failed = results.filter((ok) => !ok).length
+  if (failed === 0 && results.length > 0) {
+    console.log('widgets-test-gate: pass')
+    exitCode = 0
+  } else {
+    console.log(`widgets-test-gate: fail: ${String(failed)} of ${String(results.length)} checks failed`)
+  }
+} catch (error) {
+  console.log(`widgets-test-gate: fail: ${error instanceof Error ? error.stack : String(error)}`)
+} finally {
+  rmSync(work, { recursive: true, force: true })
+}
+process.exit(exitCode)

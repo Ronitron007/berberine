@@ -141,7 +141,7 @@ A spike on `74de914b` read an SSE stream from a `ctx.connection.fetch` route thr
 
 ## Trace window `floating_widget.window`
 
-Electron main opens the trace window after it opens the main window. The main DSH window stays as it is.
+When Electron main starts with `DEEPWIDGETS_DEBUG=1` (debug mode), it opens the trace window after it opens the main window. Electron main reads the key one time, when it loads `apps/desktop/src/deepwidgets-trace.ts`. Without the key, or with another value, the trace window does not open. The main DSH window stays as it is.
 
 | Property | Value |
 |---|---|
@@ -158,7 +158,7 @@ In this draft, the page has no Cordis Context. It reads the stream with `EventSo
 
 ## Check `floating_widget.check`
 
-The trace test is `DSH_SMOKE_TRACE=1 node tools/smoke-desktop.mjs`.
+The trace test is `DSH_SMOKE_TRACE=1 node tools/smoke-desktop.mjs`. The run sets `DEEPWIDGETS_DEBUG=1`, because the trace window opens only in debug mode. Each other smoke run sets `DEEPWIDGETS_DEBUG=0`.
 
 - The trace test passes only when it finds messages from each of the processes `main`, `host`, and `client`.
 

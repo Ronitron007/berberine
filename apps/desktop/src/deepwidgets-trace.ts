@@ -86,13 +86,16 @@ export class DesktopTraceSteps {
 
 /** Page of the trace window (`floating_widget.window`). */
 const TRACE_WINDOW_URL = 'dsh-app://app/trace'
+/** Debug mode: `DEEPWIDGETS_DEBUG=1` in the environment of Electron main, read once at load. Off by default. */
+const debugMode = process.env.DEEPWIDGETS_DEBUG === '1'
 let traceWindow: BrowserWindow | undefined
 /**
- * Open the trace window once: no frame, always on top, on all Spaces, and shown without focus.
+ * Open the trace window once, only in debug mode: no frame, always on top, on all Spaces, and shown without focus.
  * A page that fails or does not answer 200 writes one warning and destroys the window.
  * @param onOpen - called after the page loads and the window shows.
  */
 export function openTraceWindow(onOpen: () => void): void {
+  if (!debugMode) return
   if (traceWindow !== undefined && !traceWindow.isDestroyed()) return
   const area = screen.getPrimaryDisplay().workArea
   const window = new BrowserWindow({

@@ -179,9 +179,10 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
  * window shows here when the change frame of the host runs the query again.
  */
 function WindowFields({ windowData, control }: { windowData: NonNullable<Widget['windowData']>, control: RowControl }) {
-  const { layer, locked, x, y } = windowData
+  const { layer, locked, x, y, chipX, chipY } = windowData
   const busy = control.busy !== undefined
   const position = x === undefined || y === undefined ? undefined : `${String(x)}, ${String(y)}`
+  const hasChipPosition = chipX !== undefined && chipY !== undefined
   return (
     <>
       <Field label="Layer">
@@ -203,7 +204,7 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
           <span className="tabular-nums" data-dw="position" data-position={position ?? 'default'}>
             {position ?? <Muted>Default</Muted>}
           </span>
-          <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || position === undefined}
+          <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || (position === undefined && !hasChipPosition)}
             title="Move the window to the default position" data-dw="reset-position">
             <RotateCcw />{control.busy === 'resetPosition' ? BUSY_TEXT.resetPosition : 'Reset position'}
           </Button>
@@ -215,6 +216,8 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
 
 function Details({ id, widget, control }: { id: string, widget: Widget, control: RowControl }) {
   const { status, catalog, state, program, actions, source, rows } = widget
+  const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
+  const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
   return (
     <div id={id} className="flex flex-col gap-3 px-3 pb-3" data-dw="widget-details">
       {status.kind === 'failed' ? <div className="dwm-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div> : null}
@@ -255,8 +258,8 @@ function Details({ id, widget, control }: { id: string, widget: Widget, control:
           )}
         </Field>
         <Field label="Window">
-          {widget.window === undefined ? <Muted>No window</Muted>
-            : <span data-dw="window" data-window={widget.window}>{widget.window === 'shown' ? 'Shown' : 'Hidden'}</span>}
+          {windowState === undefined ? <Muted>No window</Muted>
+            : <span data-dw="window" data-window={windowState}>{windowLabel}</span>}
         </Field>
         {widget.windowData === undefined ? null : <WindowFields windowData={widget.windowData} control={control} />}
       </dl>
