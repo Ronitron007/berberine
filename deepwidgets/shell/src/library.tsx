@@ -5,7 +5,7 @@
  * (`ui_sdk.select`). The charts and the Select render from lazy chunks. Ported from the overnight shell spike.
  * @module @deepwidgets/shell/library
  */
-import { Suspense, lazy, useId, useState } from 'react'
+import { Suspense, lazy, useEffect, useId, useState } from 'react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, reactive, useStateField, useTriggerAction } from '@openuidev/react-lang'
 import type { ChartProps } from './charts-impl.tsx'
@@ -120,6 +120,9 @@ const Select = defineComponent({
     const choice = useStateField(`select:${props.label}:choice`, props.choice)
     const [pending, setPending] = useState<{ value: string, base: unknown } | null>(null)
     const options = props.options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))
+    // The hold ends when the Query field leaves the value of the time of the choice, also with no action. Thus a later
+    // host write back to that value shows, and not the old choice.
+    useEffect(() => { setPending((current) => (current !== null && current.base !== shown.value ? null : current)) }, [shown.value])
     const value = pending !== null && pending.base === shown.value ? pending.value : (shown.value ?? null)
     return (
       <Suspense fallback={selectFallback(props.label)}>
