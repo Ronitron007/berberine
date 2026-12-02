@@ -1272,7 +1272,8 @@ async function main(): Promise<void> {
   // "Quit deepWidgets" takes the quit path of today. Added lines.
   if (darwin) {
     menuBar = new DesktopMenuBar(app, {
-      about: () => { app.showAboutPanel() },
+      // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
+      about: () => { app.focus({ steal: true }); app.showAboutPanel() },
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
       quit: () => { app.quit() },
       failed: (error) => { reportFatal(error, 'main') },

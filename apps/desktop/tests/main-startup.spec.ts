@@ -188,6 +188,7 @@ const harness = await vi.hoisted(async () => {
     exit: vi.fn(),
     relaunch: vi.fn(),
     focus: vi.fn(),
+    showAboutPanel: vi.fn(),
     quit: vi.fn(() => {
       const event = { preventDefault: vi.fn() }
       app.emit('before-quit', event)
@@ -338,7 +339,7 @@ vi.mock('../src/deepwidgets-trace.ts', () => ({ DesktopTraceSteps: class {
 }, openTraceWindow() {} }))
 // deepWidgets menu bar (main_widget.menu_bar): electron-menubar imports the real electron module, which this file mocks.
 // The fake records each menu bar, so the macOS cases check the paths of the panel.
-interface FakeMenuBarOptions { iconPath: string; quit: () => void; failed: (error: Error) => void; attention: () => void }
+interface FakeMenuBarOptions { iconPath: string; about: () => void; quit: () => void; failed: (error: Error) => void; attention: () => void }
 interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
 const menuBars = vi.hoisted(() => [] as FakeMenuBar[])
 vi.mock('../src/deepwidgets-menu-bar.ts', () => ({ DesktopMenuBar: class {
@@ -1508,6 +1509,14 @@ describe('desktop main startup', () => {
       expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
       expect(harness.windows).toHaveLength(1)
       expect(harness.windows[0]!.show).not.toHaveBeenCalled()
+    })
+
+    it('takes the front before About shows its panel', async () => {
+      await readyWorkspace()
+      menuBars[0]!.options.about()
+      expect(harness.app.focus).toHaveBeenCalledWith({ steal: true })
+      expect(harness.app.showAboutPanel).toHaveBeenCalledOnce()
+      expect(harness.app.focus.mock.invocationCallOrder.at(-1)!).toBeLessThan(harness.app.showAboutPanel.mock.invocationCallOrder[0]!)
     })
 
     it('quits through the confirmation, and the panel ends a cancelled shutdown', async () => {
