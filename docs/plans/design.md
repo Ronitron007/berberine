@@ -10,7 +10,7 @@ The units come in this order: `design.tokens`, `design.measure`, `design.materia
 
 - `design.parts` and `design.panel` change the look of files that `ui_sdk.existing`, `ui_sdk.controls`, and `ui_sdk.main_panel` move onto UI SDK. They start after those units, as `design.tokens` gives in its table of owners.
 
-- The rename and these units touch the same files (`rename.open.order`). A unit that starts before the rename writes `dw` in place of `brne`. A unit that starts after it writes `brne`.
+- The rename and these units touch the same files (`rename.order`). The rename comes after the units of `ui_sdk`. A unit of this plan that starts before the rename writes `dw` in place of `brne`, and the rename changes it.
 
 ## Units `design.plan.units`
 
@@ -32,4 +32,3 @@ The units come in this order: `design.tokens`, `design.measure`, `design.materia
 
 - `tools/design-stack.mjs` and `tools/design-contrast.mjs` start the app. Thus each run takes the machine lock of `head.commands`.
 
-- The captures of the material for the backdrop set wait for `design.open.backdrops`. When the operator gives them, a commit adds them to `tools/fixtures/design-backdrops/`. Each check of a unit that has landed then runs again.
