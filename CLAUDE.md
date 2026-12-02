@@ -153,7 +153,7 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/check-desktop-release.mjs --dmg <file> --commit <full SHA>` checks the identity of a built macOS disk image. It mounts the image read-only and compares the version, the build, and the commit with `deepwidgets/release.json` at that commit. It prints one JSON line with the SHA-256 of the image. With `--release`, it also checks a stable candidate. Gatekeeper must accept the app, and the file name must have no `-unsigned` or `-unnotarized` suffix. The checkout must be clean and at the commit, and the tag `deepwidgets-v<version>` must point at the commit.
 
-- `node --test tools/check-desktop-release.test.mjs` checks the `--release` checks of `tools/check-desktop-release.mjs` in a test repository.
+- `node --test tools/check-desktop-release.test.mjs` checks three `--release` checks of `tools/check-desktop-release.mjs` in a test repository: the clean flag, the release file at the commit, and the tag. It does not check Gatekeeper, the file name, or the state of the checkout.
 
 - `tools/dsh-upstream-check.sh` lists the upstream DSH changes in the parts that deepWidgets uses, and the merge conflicts.
 
