@@ -48,7 +48,6 @@ export const CONNECT_TAB_DEADLINE_MS = 180_000
 
 /** What Electron main gives the menu bar. */
 export interface DesktopMenuBarOptions {
-  readonly aboutLabel: string
   readonly about: () => void
   /** `trayTemplate.png`; Electron picks `trayTemplate@2x.png` next to it on a Retina display. */
   readonly iconPath: string
@@ -97,7 +96,7 @@ export class DesktopMenuBar {
     this.tray.on('click', () => { this.closingByClick = this.panel?.isVisible() === true })
     this.contextMenu = Menu.buildFromTemplate([
       { label: 'Open deepWidgets', click: () => { this.open() } },
-      { label: options.aboutLabel, click: options.about },
+      { label: 'About deepWidgets', click: options.about },
       { type: 'separator' },
       { label: 'Quit deepWidgets', click: () => { options.quit() } },
     ])

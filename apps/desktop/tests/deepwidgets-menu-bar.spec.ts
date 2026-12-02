@@ -53,7 +53,7 @@ const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FI
 type Item = { label?: string; type?: string; click?: () => void }
 
 function make(extra: { connectSeen?: string } = {}) {
-  const options = { iconPath: 'trayTemplate.png', aboutLabel: 'About deepWidgets', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
+  const options = { iconPath: 'trayTemplate.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
   const bar = new DesktopMenuBar(fake.app as never, options)
   const menubar = fake.menubars.at(-1)!
   return { bar, menubar, options }
@@ -102,7 +102,7 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
   })
 
   it('refuses an icon that does not load', () => {
-    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', aboutLabel: 'About deepWidgets', about: vi.fn(), quit: vi.fn(), failed: vi.fn(), attention: vi.fn() }))
+    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn(), attention: vi.fn() }))
       .toThrow('no icon at missing.png')
   })
 

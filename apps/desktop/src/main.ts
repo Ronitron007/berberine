@@ -1272,7 +1272,6 @@ async function main(): Promise<void> {
   // "Quit deepWidgets" takes the quit path of today. Added lines.
   if (darwin) {
     menuBar = new DesktopMenuBar(app, {
-      aboutLabel: currentDesktopLocale().messages.aboutMenu,
       about: () => { app.showAboutPanel() },
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
       quit: () => { app.quit() },
