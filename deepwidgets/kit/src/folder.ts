@@ -23,6 +23,9 @@ export const CORE = [
   'zod',
   '@deepwidgets/widget-kit',
   '@deepwidgets/shell',
+  // The 2D board of the widget `canvas` (`canvas.kit`). The app carries it, so the seed install of the canvas needs no network.
+  '@quickdrawjs/core',
+  '@quickdrawjs/react',
 ] as const
 
 export type CoreName = (typeof CORE)[number]
@@ -98,6 +101,8 @@ export function appCoreFolders(): Record<CoreName, string> {
     'zod': resolvedFolder(createRequire(join(lang, 'package.json')), 'zod'),
     '@deepwidgets/widget-kit': kit,
     '@deepwidgets/shell': physicalFolder(dirname(require.resolve('@deepwidgets/shell/package.json'))),
+    '@quickdrawjs/core': resolvedFolder(kitRequire, '@quickdrawjs/core'),
+    '@quickdrawjs/react': resolvedFolder(kitRequire, '@quickdrawjs/react'),
   }
 }
 

@@ -42,7 +42,7 @@
  *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
  *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
- *   query settings shows ready, the kit version, the 8 core packages, no extra, and an empty refuse list. kitAdd of
+ *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
  *   kit-busy, and later the status is ready, with date-fns at an exact version and a last change with no error. A core
  *   package gives in-core at once, and a spec that is not a registry name (a path, a git URL, a file: spec) gives
@@ -540,16 +540,18 @@ async function windowDataPart(call) {
       && lockData?.locked === true && lockData.layer === 'normal' && JSON.stringify(lockData.chosen) === '["layer","locked"]',
     JSON.stringify({ answer: lock.body, frame: lockFrame, row: lockRow?.windowData, records: lockData }))
 
-  const placed = await windowRoute('sample', { x: 240, y: 160 })
-  await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240)
-  const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240)).get('sample')
-  check('the route stores the position 240, 160 of sample with its choice',
-    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y"]' && placedRow?.windowData?.y === 160,
+  const placed = await windowRoute('sample', { x: 240, y: 160, chipX: 310, chipY: 210 })
+  await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240 && frame.window?.chipX === 310)
+  const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240 && rows.get('sample')?.windowData?.chipX === 310)).get('sample')
+  check('the route stores the position 240, 160 and the chip place 310, 210 of sample with their choices',
+    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y","chipX","chipY"]'
+      && placedRow?.windowData?.y === 160 && placedRow?.windowData?.chipY === 210,
     JSON.stringify({ placed: placed.body, row: placedRow?.windowData }))
 
   // layer_no_move_check_vacuous: with a stored position, a change of the layer or of the lock keeps the position and
   // its choice. setLayer top and setLock false also put sample back on the layer top and not locked.
-  const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y"]'
+  const kept = (data) => data?.x === 240 && data.y === 160 && data.chipX === 310 && data.chipY === 210
+    && JSON.stringify(data.chosen) === '["layer","locked","x","y","chipX","chipY"]'
   for (const [action, args, test] of [
     ['setLayer', { layer: 'top' }, (data) => data?.layer === 'top'],
     ['setLock', { locked: false }, (data) => data?.locked === false],
@@ -560,7 +562,7 @@ async function windowDataPart(call) {
     const frame = await stream.next((item, index) => index >= before && item.type === 'window' && item.slug === 'sample' && test(item.window))
     const row = (await waitRows((rows) => test(rows.get('sample')?.windowData))).get('sample')
     const data = await records()
-    check(`with a stored position, ${action} of main keeps the position 240, 160 and its choice: the answer, the window frame, the row, and the records give it`,
+    check(`with a stored position, ${action} of main keeps the position 240, 160, the chip place 310, 210, and their choices: the answer, the window frame, the row, and the records give them`,
       changed.body?.result?.ok === true && test(changed.body.result.windowData) && kept(changed.body.result.windowData)
         && kept(frame?.window) && test(row?.windowData) && kept(row?.windowData) && test(data) && kept(data),
       JSON.stringify({ answer: changed.body, frame, row: row?.windowData, records: data }))
@@ -569,19 +571,22 @@ async function windowDataPart(call) {
   // Only a frame after the frames of the layer and the lock can be the frame of the reset.
   const seen = stream.frames.length
   const reset = await route('main', 'resetPosition', { slug: 'sample' })
-  const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined)
-  const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined)).get('sample')
+  const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined && frame.window?.chipX === undefined && frame.window?.chipY === undefined)
+  const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined && rows.get('sample')?.windowData?.chipX === undefined)).get('sample')
   const resetData = await records()
   await stream.close()
-  check('resetPosition of main deletes the position of the route and its choice, and keeps the layer and the lock with their choices; sample stays hidden',
+  check('resetPosition of main deletes the position and the chip place of the route and their choices, and keeps the layer and the lock with their choices; sample stays hidden',
     reset.body?.result?.ok === true && reset.body.result.windowData?.x === undefined && reset.body.result.windowData?.y === undefined
-      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined && resetRow.window === 'hidden'
-      && resetData?.x === undefined && resetData?.y === undefined && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked"]',
+      && reset.body.result.windowData?.chipX === undefined && reset.body.result.windowData?.chipY === undefined
+      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined
+      && resetRow.windowData.chipX === undefined && resetRow.windowData.chipY === undefined && resetRow.window === 'hidden'
+      && resetData?.x === undefined && resetData?.y === undefined && resetData?.chipX === undefined && resetData?.chipY === undefined
+      && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked"]',
     JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, window: resetRow?.window, records: resetData }))
 }
 
 /** The core of the kit (kit.terms), in the order of read(). */
-const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell']
+const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** The time that one change of the kit may take in this check. A change runs pnpm online. */
 const KIT_CHANGE_MS = 300_000
 
@@ -631,7 +636,7 @@ async function kitPart(call) {
 
   // ---- the part kit: ready, the version, the core, no extra ----
   const first = (await waitKit(kitReady, 120_000)).kit
-  check('the part kit of the query settings shows the status ready, the kit version, the 8 core packages with their versions, no extra, and an empty refuse list',
+  check('the part kit of the query settings shows the status ready, the kit version, the 10 core packages with their versions, no extra, and an empty refuse list',
     kitReady(first) && Number.isInteger(first.version) && first.version >= 1 && first.available === true && first.change === undefined && first.last === undefined
       && JSON.stringify(first.core?.map((item) => item.name)) === JSON.stringify(KIT_CORE) && first.core.every((item) => /^\d+\.\d+\.\d+/.test(item.version))
       && Array.isArray(first.extras) && first.extras.length === 0
@@ -719,7 +724,7 @@ async function kitPart(call) {
   const brokenKit = await kitSettings()
   const brokenSet = await route('main', 'setRefuseBuilds', { names: [] })
   check('with a settings file that does not parse, only the refuse list of the part kit is a refusal, and setRefuseBuilds refuses with settings-unreadable and keeps the file',
-    kitReady(brokenKit) && brokenKit.core?.length === 8 && brokenKit.refuseBuilds?.ok === false && brokenKit.refuseBuilds.code === 'settings-unreadable'
+    kitReady(brokenKit) && brokenKit.core?.length === KIT_CORE.length && brokenKit.refuseBuilds?.ok === false && brokenKit.refuseBuilds.code === 'settings-unreadable'
       && refusedWith(brokenSet) === 'settings-unreadable' && readFileSync(settingsFile, 'utf8') === broken,
     JSON.stringify({ list: brokenKit?.refuseBuilds, status: brokenKit?.status, set: brokenSet.body }))
   writeFileSync(settingsFile, kept)

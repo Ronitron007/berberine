@@ -175,7 +175,7 @@ OpenUI programs have no Combobox, Slider, Dialog, or Popover today. This part ad
 
 ## Open points `ui_sdk.open`
 
-- `ui_sdk.open.start_load`: the parts of `ui_sdk.existing` put UI SDK in the start load of each page. The spike measured only the Select, at 56.4 KB gzip. Before `ui_sdk.existing` starts, an agent measures the cost of these parts and reports it. The operator then sets the budget of its check.
+- `ui_sdk.open.start_load`: the parts of `ui_sdk.existing` put UI SDK in the start load of each page. The spike measured only the Select, at 56.4 KB gzip. On 2026-12-03 the operator named the reference: the page of the widget `canvas` (spec `canvas`), when it lands. Before `ui_sdk.existing` starts, an agent measures the start load of the `canvas` page and the cost of these parts. The budget of the check of `ui_sdk.existing` is the start load of the `canvas` page.
 
 - `ui_sdk.open.version`: the move from `0.1.0-beta.20` to a newer beta. The operator decides when.
 

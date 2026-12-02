@@ -90,6 +90,9 @@ async function fixture(external: boolean) {
     ['zod', { name: 'zod' }],
     // react19.move: the kit links react-is to the copy of the app (kit.folder), so the closure unpacks it too.
     ['react-is', { name: 'react-is' }],
+    // canvas.kit: the board of the kit core is a closure root too.
+    ['@quickdrawjs/core', { name: '@quickdrawjs/core' }],
+    ['@quickdrawjs/react', { name: '@quickdrawjs/react', dependencies: { '@quickdrawjs/core': '0.3.0' } }],
     ['typescript', { name: 'typescript' }],
   ] as const) {
     const directory = join(source, 'node_modules', name)
@@ -300,7 +303,7 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   // }
   expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
   expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
-  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod', 'react-is']) {
+  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@deepwidgets/mcp', '@deepwidgets/widget-kit', '@deepwidgets/shell', 'zod', 'react-is', '@quickdrawjs/core', '@quickdrawjs/react']) {
     expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   }
   for (const file of files) {

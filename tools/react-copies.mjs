@@ -4,7 +4,7 @@
  * plugin that records each module with code in an output chunk:
  * - The shell build: the config deepwidgets/shell/vite.config.ts, with the pages index.html and main.html.
  * - A page build of the page template: the folder page/ of deepwidgets/mcp/widget/template in a staging folder, next
- *   to a node_modules folder with links to the 8 core packages of the app (kit.core), as the gate page-build stages
+ *   to a node_modules folder with links to the 10 core packages of the app (kit.core), as the gate page-build stages
  *   a page. buildPage of page-build-child.js builds it with the config of that gate.
  * - A page with kit extras: a CLI host with a new DSH_HOME (tools/fixtures/kit-cli.mjs) adds `recharts@^3` and
  *   `prop-types` to its kit, and the chart page of tools/fixtures/chart-page.mjs, which imports both, builds next to the
@@ -110,6 +110,8 @@ function coreFrom(kit, shell) {
     'zod': folder(lang, 'zod'),
     '@deepwidgets/widget-kit': realpathSync(kit),
     '@deepwidgets/shell': realpathSync(shell),
+    '@quickdrawjs/core': folder(kit, '@quickdrawjs/core'),
+    '@quickdrawjs/react': folder(kit, '@quickdrawjs/react'),
   }
 }
 

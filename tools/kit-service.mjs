@@ -3,7 +3,7 @@
  * Host check of the widget kit (unit kit.service, spec kit). It boots the CLI host (web profile) with a new DSH_HOME and
  * the pnpm of the app (tools/fixtures/kit-host.mjs), and calls the service `kit` over the Node inspector and the MCP
  * tools over a token handshake. It checks:
- * - kit.service.start: the first start makes kit version 1 with the 8 core links, each at the folder of the app, and
+ * - kit.service.start: the first start makes kit version 1 with the 10 core links, each at the folder of the app, and
  *   read() lists no extra. The kit config has minimumReleaseAge 1440.
  * - kit.settings: a mode switch of mcpSettings keeps the key kit of the settings file.
  * - kit.service.calls: two add calls at once give versions 2 and 3, and version 3 has both extras.
@@ -55,7 +55,7 @@ const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
-const CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell']
+const CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** An address that drops each packet, so a registry request waits and never gets an answer. */
 const DEAD_REGISTRY = 'http://10.255.255.1/'
 const PAGE_SLUG = 'kit-page'
@@ -95,6 +95,8 @@ function appCore() {
     'zod': folder(lang, 'zod'),
     '@deepwidgets/widget-kit': kit,
     '@deepwidgets/shell': realpathSync(join(ROOT, 'deepwidgets/shell')),
+    '@quickdrawjs/core': folder(kit, '@quickdrawjs/core'),
+    '@quickdrawjs/react': folder(kit, '@quickdrawjs/react'),
   }
 }
 
@@ -312,8 +314,8 @@ async function firstHost(port, core) {
     const isLink = existsSync(link) && lstatSync(link).isSymbolicLink()
     return { name, ok: isLink && realpathSync(link) === core[name] }
   })
-  check('the first start makes kit version 1 with the 8 core links at the folders of the app, and read() lists no extra',
-    first.ok && first.value.version === 1 && first.value.available === true && first.value.extras.length === 0 && first.value.core.length === 8
+  check('the first start makes kit version 1 with the 10 core links at the folders of the app, and read() lists no extra',
+    first.ok && first.value.version === 1 && first.value.available === true && first.value.extras.length === 0 && first.value.core.length === CORE.length
       && currentTarget() === 'versions/1' && links.every((link) => link.ok) && manifestOf(v1).dependencies.react === 'link:./core/react',
     brief({ first, links: links.filter((link) => !link.ok), current: currentTarget() }))
   const config = readFileSync(join(v1, 'pnpm-workspace.yaml'), 'utf8')
