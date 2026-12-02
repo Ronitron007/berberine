@@ -16,11 +16,31 @@ The counts come from `git grep` on `origin/main` at `d171a9151d`, with no `pnpm-
 
 ## What does not change `rename.keep`
 
-- The names of DeepSeek Harness stay: `DSH_HOME`, `dsh-app://`, `@deepseek-ai/*`, and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`).
+- These names of DeepSeek Harness stay: `@deepseek-ai/*` and the `dsh` CLI. deepWidgets is a fork of DSH, and these names come from upstream (`head.what`, `UPSTREAM.md`). `DSH_HOME` changes (`rename.decisions`), and `dsh-app://` is the open point `rename.open.scheme`.
 
 - A record keeps the old name. It tells what happened, and a rewrite changes the evidence. A record can get one line at its top that names the rename.
 
 - The widget origins `dsh-app://w-<slug>.widget` have no old name.
+
+## Decisions `rename.decisions`
+
+The operator decided these points on 2026-12-02:
+
+- The display name is lowercase: "berberine".
+
+- Each prefix `dw` becomes `brne`: `data-brne`, `@layer brne-core`, and the class prefix `brnem-`. Agent pages and their styles find the parts by `data-brne` (`ui_sdk.surface`).
+
+- The GitHub repository becomes `Ronitron007/berberine`, and the local folder becomes `/Users/rohanmalik/berberine`.
+
+- `DSH_HOME` becomes `BERBERINE_HOME`. It is in 538 files with 1,297 hits, and many of them are in DSH packages and records.
+
+These decisions have a cost:
+
+- A rename in DSH code adds conflicts at each later sync with upstream (`docs/plans/upstream-sync.md`).
+
+- GitHub sends the old repository URLs to the new name. A clone keeps working, but each `--repo Ronitron007/deepWidgets` in a script or a brief must change.
+
+- Each worktree stores the absolute path of the main checkout. After the move of the local folder, `git worktree repair` must run. The memory folder of each agent session is keyed by the old path, so it does not follow the move.
 
 ## The places `rename.places`
 
@@ -112,11 +132,7 @@ The name guides the colours. Berberine is a bright yellow plant alkaloid from ba
 
 ## Open points `rename.open`
 
-- `rename.open.display_case`: the display form of the name, "berberine" or "Berberine". The operator wrote "berberine".
-
-- `rename.open.prefix`: the prefix `dw` of `data-dw`, `dw-core`, and `dwm-`. Agent pages and their styles find the parts by `data-dw` (`ui_sdk.surface`). A new prefix changes that contract.
-
-- `rename.open.repo`: the name of the GitHub repository `Ronitron007/deepWidgets`, and the local folder `/Users/rohanmalik/deepWidgets`. Each worktree and each agent session uses the local path.
+- `rename.open.scheme`: the scheme `dsh-app://`. The operator leans to a change, but is not sure where the scheme is used. It is the internal scheme of each page of the app: the DSH window, the panel of `main` (`dsh-app://w-main.widget/widget/main.html`), and each widget window (`dsh-app://w-<slug>.widget`). Two constants set it: `SCHEME` in `apps/desktop/src/ipc.ts` and in `apps/desktop/src/deepwidgets-origin.ts`. It is in 139 files with 916 hits, with 39 files in `apps/desktop` and 15 in `packages/client`. A new scheme gives each widget page a new origin. Thus the browser storage of a page, such as `localStorage`, does not follow.
 
 - `rename.open.order`: the rename touches the same files as the units of `ui_sdk`. The operator decides whether the rename comes before or after those units.
 
