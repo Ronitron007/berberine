@@ -53,7 +53,7 @@ const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FI
 type Item = { label?: string; type?: string; click?: () => void }
 
 function make(extra: { connectSeen?: string } = {}) {
-  const options = { iconPath: 'trayTemplate.png', quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
+  const options = { iconPath: 'trayTemplate.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
   const bar = new DesktopMenuBar(fake.app as never, options)
   const menubar = fake.menubars.at(-1)!
   return { bar, menubar, options }
@@ -92,15 +92,17 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
       browserWindow: { width: 420, height: 600, resizable: false },
     })
     const items = (bar.contextMenu as unknown as { items: Item[] }).items.filter(item => item.type !== 'separator')
-    expect(items.map(item => item.label)).toEqual(['Open deepWidgets', 'Quit deepWidgets'])
+    expect(items.map(item => item.label)).toEqual(['Open deepWidgets', 'About deepWidgets', 'Quit deepWidgets'])
     items[0]!.click!()
     expect(menubar.showWindow).toHaveBeenCalledOnce()
     items[1]!.click!()
+    expect(options.about).toHaveBeenCalledOnce()
+    items[2]!.click!()
     expect(options.quit).toHaveBeenCalledOnce()
   })
 
   it('refuses an icon that does not load', () => {
-    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', quit: vi.fn(), failed: vi.fn(), attention: vi.fn() }))
+    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn(), attention: vi.fn() }))
       .toThrow('no icon at missing.png')
   })
 

@@ -44,7 +44,8 @@ import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
-import { CreationError, pageTemplateFiles, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
+import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
+import { seedWidgets } from './seed.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
@@ -1268,6 +1269,16 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       kit: () => ctx.get('kit'),
     })
     new WidgetInstallerService(inner, installer)
+    // canvas.ship: the desktop app installs the widgets of widget/seed/ one time for each profile. The page gates need a
+    // whole kit, so the seed waits for the start of the kit. DEEPWIDGETS_SEED=off turns it off, for the checks.
+    const seeding = installer
+    if (forwarded && process.connected && process.env.DEEPWIDGETS_SEED !== 'off') {
+      inner.inject(['kit'], (withKit) => {
+        void withKit.kit.read()
+          .then(() => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), installed: async (slug) => (await seeding.source(slug)) !== undefined, profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }))
+          .catch((error: unknown) => { ctx.logger.warn('mcp: seed: the seed install did not run', error) })
+      })
+    }
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')
   })
 

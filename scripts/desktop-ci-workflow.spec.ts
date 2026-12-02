@@ -6,7 +6,7 @@ import { expect, it } from 'vitest'
 const workflow = load(readFileSync(new URL('../.github/workflows/desktop-ci.yml', import.meta.url), 'utf8')) as {
   on: Record<string, unknown>
   permissions: Record<string, string>
-  jobs: Record<string, { name: string, 'runs-on': string, steps: Array<{ uses?: string, run?: string }> }>
+  jobs: Record<string, { name: string; 'runs-on': string; steps: Array<{ uses?: string; run?: string }> }>
 }
 const job = workflow.jobs.verify!
 

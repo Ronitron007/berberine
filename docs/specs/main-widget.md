@@ -26,7 +26,7 @@ This spec moves the app from the Dock to the macOS menu bar. It adds the main wi
 
 - A click on the icon opens the panel. A click when the panel is open closes it.
 
-- A right click on the icon opens a menu with two items: "Open deepWidgets" and "Quit deepWidgets". "Quit deepWidgets" uses the quit path of today.
+- A right click on the icon opens a menu with "Open deepWidgets", "About deepWidgets" and "Quit deepWidgets". About opens the native build information, also before the host is ready. "Quit deepWidgets" uses the quit path of today.
 
 - A second launch of the app opens the panel (`widget.relaunch`).
 

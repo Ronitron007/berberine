@@ -52,6 +52,8 @@ import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 import { writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
+import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
   ROOT,
@@ -563,6 +565,9 @@ try {
   check('CFBundleName is deepWidgets', plist.CFBundleName === 'deepWidgets', plist.CFBundleName)
   check('CFBundleExecutable is deepWidgets', plist.CFBundleExecutable === 'deepWidgets', plist.CFBundleExecutable)
   check('LSUIElement is true', plist.LSUIElement === true, String(plist.LSUIElement))
+  const release = readDeepwidgetsRelease()
+  check('native product version matches the release file', plist.CFBundleShortVersionString === release.version, plist.CFBundleShortVersionString)
+  check('native build matches the release file', plist.CFBundleVersion === String(release.build), plist.CFBundleVersion)
   const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
   check('URL scheme is deepwidgets://', JSON.stringify(schemes) === JSON.stringify(['deepwidgets']), JSON.stringify(schemes))
 
@@ -636,6 +641,9 @@ try {
   const sampleTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-sample.widget/widget/'))
   check('main panel loaded at w-main.widget', Boolean(mainTarget.url), mainTarget.url)
   check('sample floating window loaded at w-sample.widget', Boolean(sampleTarget.url), sampleTarget.url)
+  // canvas.ship: the app installs the canvas at its first start, through the gates, with no install call.
+  const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
+  check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
   // Wait until main widget UI renders sample row and capture screenshot
   const mainReadyDeadline = Date.now() + 30_000

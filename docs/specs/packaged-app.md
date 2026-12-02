@@ -61,6 +61,40 @@ The [desktop CI workflow](../../.github/workflows/desktop-ci.yml) runs on pull r
 
 The check builds the workspace and Electron entry points, verifies types, and runs the desktop, MCP adapter, widget kit and shell tests. Two host exercises cover retrying a mutation after a crash and reconnecting an existing adapter after a restart. The workflow-definition test checks the triggers, permissions and required steps. Maintainers can require the status on `main` after its first hosted run. macOS packaging and signed candidate qualification use the artifact checks described in this document.
 
+## Desktop release identity `packaged_app.release`
+
+[The release file](../../deepwidgets/release.json) gives the product version and the native build number of a standalone package. The DSH runtime keeps its workspace version. The packaging step checks the runtime descriptor and the installed CLI and host packages separately.
+
+- During 0.x, increase the patch for a compatible fix.
+
+- During 0.x, increase the minor for a feature or a compatibility change.
+
+- Increase the build, a positive integer, for each candidate that you distribute.
+
+To see the identity, right-click the menu bar icon and choose **About deepWidgets**. The panel shows the product version, the build, and the short Git commit. A development build or a modified build has a label. A dash shows a field that an old build does not have. A local crash report at startup has the full commit and the runtime version, also before the host is ready.
+
+### Verify a candidate `packaged_app.release.verify`
+
+1. Set the version and the build in the release file.
+
+2. Write the release notes.
+
+3. Commit the changes.
+
+4. Build the image one time from that clean commit with `pnpm --dir apps/desktop run package:mac:arm64:unsigned`. A public release uses the signed and notarized packaging path.
+
+5. On macOS, run `node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)"`. The check mounts the image read-only. It checks the file name, the native and Electron data, and the bundled DSH manifests. It prints one JSON line with the SHA-256 of the image.
+
+6. For a stable candidate, use a clean checkout at the release commit.
+
+7. Tag that commit `deepwidgets-v<version>`.
+
+8. Run the same command with `--release`. This mode also checks that Gatekeeper accepts the app. The file name must have no `-unsigned` or `-unnotarized` suffix. The release file at the commit must give the same version and build. The tag must point at the commit.
+
+9. Distribute the image that the check accepted.
+
+To test three checks of `--release`, run `node --test tools/check-desktop-release.test.mjs`. The test covers the clean flag, the release file at the commit, and the tag.
+
 ## Open points `packaged_app.open`
 
 - `packaged_app.open.update_feeds`: the upload and publication tools still name the artifacts `deepseek-harness-*`. These tools are `desktop-upload-plan.ts`, `retain-desktop-ci.ts`, and `installed-update-distribution.ts` in `apps/desktop/scripts/`. Thus a `test` or `production` release of the fork does not work. The fork has no update server, so no unit changes these tools. A unit that adds an update server must rename them.
