@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+/**
+ * The load check of the unit `ui_sdk.select` (spec `ui_sdk`, `ui_sdk.placement`, `ui_sdk.version`, `ui_sdk.lazy`). It
+ * runs two builds, each with its real Vite config and one more plugin that records each output chunk: its file, its
+ * imports, and each module with code in it, as tools/react-copies.mjs records them.
+ * - The shell build: the config deepwidgets/shell/vite.config.ts, with the pages index.html and main.html.
+ * - A page build of the page template: the folder page/ of deepwidgets/mcp/widget/template in a staging folder, next to
+ *   a node_modules folder with links to the 8 core packages of the app (kit.core), as the gate page-build stages a
+ *   page. buildPage of page-build-child.js builds it with the config of that gate (tools/fixtures/chart-page.mjs).
+ * In each build, the modules of @ui-sdk/core must come from exactly one package folder, and the modules of
+ * @ui-sdk/react too. Each copy must have the version that deepwidgets/shell/package.json pins. The start load of each
+ * page of a build must have no module of a package whose name starts with @ui-sdk/. The start load is each chunk that
+ * the built html names, and each chunk that such a chunk imports statically, at any depth. Thus a page that uses no
+ * Select loads no UI SDK at the start, also when its library extends the shell library.
+ * The check prints the size of the start load of each page, with gzip at level 9 (`ui_sdk.open.start_load`).
+ * Prints `ui-sdk-load: pass` and exits 0 only when each check passes. Needs `corepack pnpm run build:artifacts` first.
+ * It starts no host, and it needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the
+ * end.
+ */
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { mkdtemp } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url))
+const SHELL = join(ROOT, 'deepwidgets/shell')
+const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template')
+/** The packages of UI SDK, and the version that the shell pins for each one (`ui_sdk.version`). */
+const PINNED = JSON.parse(readFileSync(join(SHELL, 'package.json'), 'utf8')).dependencies
+const UI_SDK = ['@ui-sdk/core', '@ui-sdk/react']
+// The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-ui-sdk-load-')))
+const results = []
+
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok) })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
+}
+
+/** A plugin that adds each output chunk to `chunks`: its file, its static imports, and each module with code in it. */
+function recorder(chunks) {
+  return {
+    name: 'ui-sdk-load-recorder',
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk') continue
+        const modules = Object.entries(item.modules).filter(([, info]) => info.renderedLength > 0).map(([id]) => id)
+        chunks.push({ file: item.fileName, imports: item.imports, modules })
+      }
+    },
+  }
+}
+
+/** The name, the version, and the real folder of the package of a file: the nearest package.json with a name. */
+function packageOf(file) {
+  for (let dir = dirname(file); ; dir = dirname(dir)) {
+    const manifest = join(dir, 'package.json')
+    if (existsSync(manifest)) {
+      const json = JSON.parse(readFileSync(manifest, 'utf8'))
+      if (typeof json.name === 'string') return { name: json.name, version: String(json.version), dir: realpathSync(dir) }
+    }
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+/** The package of a module id of a chunk, or undefined for a module with no file on disk. */
+function ownerOf(raw) {
+  // A plugin marks a virtual module with \0, and a query names a part of a file, such as ?commonjs-exports.
+  const file = (raw.startsWith('\0') ? raw.slice(1) : raw).split('?')[0] ?? raw
+  if (!isAbsolute(file) || !existsSync(file)) return undefined
+  return packageOf(file)
+}
+
+/** Each folder of the package `name` that a module of `chunks` comes from, with its version. */
+function copies(chunks, name) {
+  const found = new Map()
+  for (const chunk of chunks) {
+    for (const id of chunk.modules) {
+      const owner = ownerOf(id)
+      if (owner?.name === name) found.set(owner.dir, owner.version)
+    }
+  }
+  return [...found].map(([dir, version]) => ({ version, dir }))
+}
+
+/**
+ * The files of the start load of the built page `html` in `outDir`: each chunk and stylesheet that the html names under
+ * `base`, and each chunk that a named chunk imports statically, at any depth.
+ */
+function startLoad(chunks, outDir, html, base) {
+  const text = readFileSync(join(outDir, html), 'utf8')
+  const named = [...text.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]).filter((ref) => ref.startsWith(base)).map((ref) => ref.slice(base.length))
+  const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
+  const files = new Set()
+  const walk = (file) => {
+    if (files.has(file)) return
+    files.add(file)
+    for (const next of byFile.get(file)?.imports ?? []) walk(next)
+  }
+  for (const file of named) walk(file)
+  return [...files]
+}
+
+/** The checks of one build: one pinned copy of each UI SDK package, and no UI SDK module in the start load of a page. */
+function checkBuild(build, chunks, outDir, pages, base) {
+  for (const name of UI_SDK) {
+    const found = copies(chunks, name)
+    check(`${build}: exactly one copy of ${name}, version ${String(PINNED[name])}`, found.length === 1 && found[0].version === PINNED[name], JSON.stringify(found))
+  }
+  const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
+  for (const html of pages) {
+    const files = startLoad(chunks, outDir, html, base)
+    const scripts = files.filter((file) => byFile.has(file))
+    const loaded = new Set()
+    for (const file of scripts) {
+      for (const id of byFile.get(file).modules) {
+        const owner = ownerOf(id)
+        if (owner?.name.startsWith('@ui-sdk/') === true) loaded.add(`${owner.name}@${owner.version} in ${file}`)
+      }
+    }
+    let raw = 0
+    let gzip = 0
+    for (const file of files) {
+      const bytes = readFileSync(join(outDir, file))
+      raw += bytes.length
+      gzip += gzipSync(bytes, { level: 9 }).length
+    }
+    console.log(`${build}, ${html}: start load ${String(files.length)} files, ${(raw / 1024).toFixed(1)} KB (${(gzip / 1024).toFixed(1)} KB gzip): ${files.join(', ')}`)
+    check(`${build}, ${html}: the start load has no module of @ui-sdk/*`, scripts.length > 0 && loaded.size === 0,
+      scripts.length === 0 ? `the html names no chunk under ${base}` : JSON.stringify([...loaded]))
+  }
+}
+
+/** The real folder of the package `name` that the package folder `from` resolves. */
+function folder(from, name) {
+  const found = (createRequire(join(from, 'package.json')).resolve.paths(name) ?? []).map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')))
+  if (found === undefined) throw new Error(`no ${name} from ${from}`)
+  return realpathSync(found)
+}
+
+/** The real folder of each core package, as `appCoreFolders()` of the kit resolves them (kit.core). */
+function coreFrom(kit, shell) {
+  const lang = folder(kit, '@openuidev/react-lang')
+  return {
+    'react': folder(kit, 'react'),
+    'react-dom': folder(kit, 'react-dom'),
+    '@types/react': folder(kit, '@types/react'),
+    '@types/react-dom': folder(kit, '@types/react-dom'),
+    '@openuidev/react-lang': lang,
+    'zod': folder(lang, 'zod'),
+    '@deepwidgets/widget-kit': realpathSync(kit),
+    '@deepwidgets/shell': realpathSync(shell),
+  }
+}
+
+async function shellBuild() {
+  const { build } = await import(pathToFileURL(createRequire(join(SHELL, 'package.json')).resolve('vite')).href)
+  const chunks = []
+  const outDir = join(work, 'shell')
+  await build({
+    root: SHELL,
+    configFile: join(SHELL, 'vite.config.ts'),
+    logLevel: 'warn',
+    plugins: [recorder(chunks)],
+    build: { outDir, emptyOutDir: true },
+  })
+  checkBuild('the shell build', chunks, outDir, ['index.html', 'main.html'], '/widget/')
+}
+
+async function templateBuild() {
+  const staging = join(work, 'template', 'staging')
+  mkdirSync(staging, { recursive: true })
+  stageWith(staging, TEMPLATE, { core: coreFrom(join(ROOT, 'deepwidgets/widget-kit'), SHELL), extras: {} })
+  const chunks = []
+  const outDir = join(work, 'template', 'out')
+  await buildStaged(ROOT, staging, outDir, [recorder(chunks)])
+  // buildStaged builds under the base of the chart page of tools/fixtures/chart-page.mjs.
+  checkBuild('a page build of the page template', chunks, outDir, ['index.html'], '/widget/chart-check/')
+}
+
+try {
+  for (const name of UI_SDK) check(`deepwidgets/shell/package.json pins ${name} to one exact version`, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(PINNED[name])), String(PINNED[name]))
+  await shellBuild()
+  await templateBuild()
+} catch (error) {
+  check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
+} finally {
+  rmSync(work, { recursive: true, force: true })
+}
+const failed = results.filter((result) => !result.ok)
+console.log(failed.length === 0 ? 'ui-sdk-load: pass' : `ui-sdk-load: ${String(failed.length)} of ${String(results.length)} failed`)
+process.exit(failed.length === 0 ? 0 : 1)

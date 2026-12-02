@@ -26,6 +26,10 @@
  * (agent_library.guide). The check then removes an installed case.
  * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/deepwidgets read-only and asks the MCP port for a token.
  * The answer must be 500, and the output of the app must have the ctx.logger line of @deepwidgets/mcp (safe_host.log).
+ * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
+ * Selects in the shared shell, and a page from library_template with a Select through the page gates. The keys, the
+ * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
+ * The check saves results.json and the screenshots in $TMPDIR/deepwidgets-ui-sdk-parts/.
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
  * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
  * after the panel opened. The menu bar icon exists, and its menu has "Open deepWidgets", "About deepWidgets" and "Quit deepWidgets". A
@@ -188,6 +192,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux.mjs'
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
+import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -667,6 +672,7 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
       }
     }
   }

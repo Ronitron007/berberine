@@ -3,8 +3,10 @@
    so a page that uses the shadcn pieces of this package looks like the shell page. The shell page does not use
    this file: its own sheet stays as it is.
    The layer `dw-core` comes first. For `!important` declarations, the first layer wins, so the `dw-core` block of
-   the page wins over each `!important` declaration of the other layers and of the agent styles. */
-@layer dw-core, theme, base, components, utilities;
+   the page wins over each `!important` declaration of the other layers and of the agent styles.
+   ui_sdk.theme: UI SDK adds its run-time CSS in the layer `ui-sdk`. The layer comes before the page layers, so the page
+   styles win over it, as the UI SDK docs tell. */
+@layer dw-core, ui-sdk, theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
