@@ -43,6 +43,8 @@ export function apply(ctx: Context, config: Config): void {
     slug: widgetSlugs[0],
     title: 'Sample',
     program: PROGRAM,
+    // window_manager.pill: the chip of the minimised window shows the count.
+    window: { chip: 'count' },
     initialState: { count: 0 } satisfies SampleState,
     actions: [
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },

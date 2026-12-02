@@ -101,9 +101,9 @@ const out = (line: string): void => { process.stdout.write(`${line}\n`) }
 function checkWindow(slug: string, value: unknown): void {
   if (value === undefined) return
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`widgets: ${slug}: window must be an object`)
-  const { layer, width, height, resizable, ...rest } = value as Record<string, unknown>
+  const { layer, width, height, resizable, chip, ...rest } = value as Record<string, unknown>
   const unknown = Object.keys(rest)
-  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, and resizable`)
+  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, and chip`)
   if (layer !== undefined && layer !== 'top' && layer !== 'normal') throw new TypeError(`widgets: ${slug}: window.layer must be "top" or "normal"`)
   for (const [field, size] of [['width', width], ['height', height]] as const) {
     if (size !== undefined && !(typeof size === 'number' && Number.isInteger(size) && size >= WINDOW_SIZE_MIN && size <= WINDOW_SIZE_MAX)) {
@@ -111,6 +111,7 @@ function checkWindow(slug: string, value: unknown): void {
     }
   }
   if (resizable !== undefined && typeof resizable !== 'boolean') throw new TypeError(`widgets: ${slug}: window.resizable must be true or false`)
+  if (chip !== undefined && (typeof chip !== 'string' || chip === '')) throw new TypeError(`widgets: ${slug}: window.chip must be the name of one key of the state, a non-empty string`)
 }
 
 /** Check a definition as the runtime does. Throws `TypeError` with the runtime text. */

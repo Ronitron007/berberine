@@ -1,0 +1,86 @@
+name: Desktop CI
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: deepwidgets / verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      OPENUI_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - name: Record revision and toolchain
+        run: |
+          corepack enable pnpm
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          {
+            echo "Revision: $GITHUB_SHA"
+            echo "Runner: $RUNNER_OS $RUNNER_ARCH"
+            echo "Node: $(node --version)"
+            echo "pnpm: $(pnpm --version)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace artifacts
+        run: pnpm run build:artifacts
+
+      - name: Check workspace types
+        run: pnpm run build:check
+
+      - name: Build Electron main and preloads
+        run: pnpm run build:desktop
+
+      - name: Test the desktop shell and MCP adapter
+        run: >-
+          pnpm exec vitest run
+          scripts/desktop-ci-workflow.spec.ts
+          apps/desktop/tests/desktop-build-version.spec.ts
+          apps/desktop/tests/packaged-runtime-verification.spec.ts
+          apps/desktop/tests/runtime-tree.spec.ts
+          apps/desktop/tests/crash-report.spec.ts
+          apps/desktop/tests/connect-adapter.spec.ts
+          apps/desktop/tests/deepwidgets-origin.spec.ts
+          apps/desktop/tests/deepwidgets-supervisor.spec.ts
+          apps/desktop/tests/deepwidgets-menu-bar.spec.ts
+          apps/desktop/tests/deepwidgets-windows.spec.ts
+
+      - name: Check widget kit imports and shell rendering
+        run: |
+          node tools/widget-kit-imports.mjs
+          pnpm exec vitest run --root deepwidgets/shell
+
+      - name: Replay host recovery
+        run: pnpm exec vitest run --root .agents/skills/widget-state-models/crash_lifecycle/replay
+
+      - name: Replay a widget mutation across a host crash
+        env:
+          WIDGETS_ACTION_REPLAY: crash
+        run: node tools/widgets-action-replay.mjs
+
+      - name: Reconnect the installed adapter to a restarted host
+        run: node tools/connect-adapter.mjs
