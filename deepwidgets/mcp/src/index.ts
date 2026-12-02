@@ -37,11 +37,11 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@deepwidgets/kit'
-import type { WidgetErrorCode, WindowErrorCode } from '@deepwidgets/widgets'
+import type { WidgetChange, WidgetErrorCode, WindowErrorCode } from '@deepwidgets/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
-import type { CallToolResult, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
+import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
@@ -89,6 +89,11 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
  * widgets, so an agent never sees it (`main_widget.widget`).
  */
 const MAIN_SLUG = 'main'
+
+/** turn_delivery.tool: the time limit of `widget_await` with no `timeoutMs`, below the 60 s tool limit of Codex. */
+const AWAIT_DEFAULT_MS = 25_000
+/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
+const AWAIT_MAX_MS = 45_000
 
 /** The error of the runtime for a slug that does not exist, with the same code and text. The tools give it for `main`. */
 function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
@@ -181,7 +186,7 @@ interface ModeSpec {
  * window data (`window_manager.tools`).
  */
 const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot'] },
+  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
   { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, and size', setting: 'modes.window', tools: ['window_get', 'window_set'] },
@@ -288,11 +293,28 @@ const INTERACT_GUIDE = `# Using widgets
 1. Call widget_list. It gives the live widgets and a cursor for widget_changes.
 2. Call widget_describe with a slug before you call an action of that widget. It gives the actions, their args JSON Schema, and the state.
 3. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
-4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`.
+4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`. A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
 5. A tool error gives code, message, and nextStep. Do what nextStep says.
 6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
 7. To read or change the window of a widget, use the mode window.
 8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A window that the user hid gives window-hidden.
+
+## Waiting for a change
+
+widget_await holds the call until a change after the cursor matches, or until timeoutMs (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). Filter with slugs, kinds (added, removed, state, program, call), and actions. It gives status changed with each match, timeout, or reset.
+
+1. Get a cursor from widget_list or widget_changes.
+2. Read the widget with widget_describe. If its state already satisfies your task, act now.
+3. Call widget_await from the cursor.
+4. On changed, read the widget again and act. Keep the new cursor.
+5. On timeout, call widget_await again from the cursor of the result.
+6. On reset, call widget_list and read the widget again. Then wait from the new cursor.
+
+- Get the cursor before you read the widget. A change between the two steps is then in the next wait.
+- To wait for a submission, wait for kind call with outcome ok, not for the state change of the action.
+- If you write and then wait on the same widget, set excludeSelf, or you wake on your own write.
+- removed does not mean that the widget is gone: a reload gives removed and then added. Call widget_list before you end a workflow.
+- A wait from an old cursor can give a change again. Before you write back, check your own condition, such as the expected turn.
 `
 
 /** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
@@ -977,13 +999,13 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
    * Parse the tool input with `schema`, then run the tool body through {@link guarded}. With `mode`, the call first
    * reads the settings file and does nothing when that mode is off (`modes.refusal`).
    */
-  function tool<S extends z.ZodType>(schema: S, run: (input: z.infer<S>) => Record<string, unknown> | Promise<Record<string, unknown>>, options: { mode?: GatedMode, invalidNextStep?: string } = {}): (input: unknown) => Promise<CallToolResult> {
-    return async (input) => {
+  function tool<S extends z.ZodType>(schema: S, run: (input: z.infer<S>, signal: AbortSignal | undefined) => Record<string, unknown> | Promise<Record<string, unknown>>, options: { mode?: GatedMode, invalidNextStep?: string } = {}): (input: unknown, context?: ServerContext) => Promise<CallToolResult> {
+    return async (input, context) => {
       const { mode } = options
       if (mode !== undefined && !(await readSettings(settingsFile)).on[mode]) return modeOff(mode)
       const parsed = schema.safeParse(input ?? {})
       if (!parsed.success) return toolError('invalid-args', z.prettifyError(parsed.error), { nextStep: options.invalidNextStep })
-      return guarded(() => run(parsed.data))
+      return guarded(() => run(parsed.data, context?.mcpReq.signal))
     }
   }
 
@@ -1014,6 +1036,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       requestId: z.string().min(1).max(100).optional(),
     })
     const changesInput = z.object({ since: z.string().optional() })
+    const awaitInput = z.object({
+      since: z.string().min(1),
+      slugs: z.array(z.string()).optional(),
+      kinds: z.array(z.enum(['added', 'removed', 'state', 'program', 'call'])).optional(),
+      actions: z.array(z.string()).optional(),
+      excludeSelf: z.boolean().optional(),
+      timeoutMs: z.number().int().min(1).max(AWAIT_MAX_MS).optional(),
+    })
     const templateInput = z.object({ slug: z.string().regex(SLUG).optional(), title: z.string().min(1).max(80).optional() })
     const libraryTemplateInput = z.object({ slug: z.string().regex(SLUG).optional() })
     const installInput = z.object({ dir: z.string().min(1) })
@@ -1083,6 +1113,41 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       const out = { ...all, changes: all.changes.filter((change) => change.slug !== MAIN_SLUG) }
       if (out.reset === true) return { ...out, error: { code: 'stale-cursor', message: 'the cursor is from another host process or too old', nextStep: NEXT_STEP['stale-cursor'] } }
       return out
+    }))
+
+    mcp.registerTool('widget_await', {
+      description: `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. It holds the call until a change matches slugs, kinds, and actions, or until timeoutMs (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). With excludeSelf true, your own changes do not match. It gives status changed with each match and a cursor, timeout with a cursor, or reset: then call widget_list and wait from the new cursor.`,
+      inputSchema: lenient(awaitInput),
+      annotations: { readOnlyHint: true },
+    }, tool(awaitInput, async ({ since, slugs, kinds, actions, excludeSelf, timeoutMs }, signal) => {
+      if (slugs?.includes(MAIN_SLUG) === true) throw unknownWidget(MAIN_SLUG)
+      const matches = (change: WidgetChange): boolean => change.slug !== MAIN_SLUG
+        && (slugs === undefined || slugs.includes(change.slug))
+        && (kinds === undefined || kinds.includes(change.kind))
+        && (actions === undefined || (change.kind !== 'state' && change.kind !== 'call') || (change.action !== undefined && actions.includes(change.action)))
+        && !(excludeSelf === true && change.by === agentId)
+      const answer = (): Record<string, unknown> => {
+        const read = widgets.changes(since)
+        if (read.reset === true) return { status: 'reset', cursor: read.cursor }
+        const found = read.changes.filter(matches)
+        return found.length === 0 ? { status: 'timeout', cursor: read.cursor } : { status: 'changed', cursor: read.cursor, changes: found }
+      }
+      // turn_delivery.tool: examine the log, then listen, with no await between, so no record lands between the two.
+      const first = answer()
+      if (first.status !== 'timeout' || signal?.aborted === true) return first
+      // The listener runs inside the write, so it only ends the wait. The log is read again after the write.
+      await new Promise<void>((resolve) => {
+        const end = (): void => {
+          stop()
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', end)
+          resolve()
+        }
+        const stop = widgets.listen((change) => { if (matches(change)) end() })
+        const timer = setTimeout(end, timeoutMs ?? AWAIT_DEFAULT_MS)
+        signal?.addEventListener('abort', end, { once: true })
+      })
+      return answer()
     }))
 
     mcp.registerTool('widget_screenshot', {

@@ -446,10 +446,13 @@ export interface WidgetChange {
   seq: number
   at: number
   slug: string
-  kind: 'state' | 'program' | 'added' | 'removed'
+  /** `call`: a mutation call ended (`turn_delivery.call_record`), after the `state` records of its writes. */
+  kind: 'state' | 'program' | 'added' | 'removed' | 'call'
   by: string
   action?: string
   rev?: number
+  /** For `call`: `ok`, or the error code of the call. */
+  outcome?: 'ok' | WidgetErrorCode
 }
 
 /**
@@ -603,6 +606,8 @@ interface Runtime {
   committed(slug: string): string | undefined
   changes(since: string | undefined): { cursor: string, changes: WidgetChange[], reset?: true }
   cursor(): string
+  listen(fn: (change: WidgetChange) => void): () => void
+  listening(): number
 }
 
 /** True for a width or a height of a widget window: a whole number from {@link WINDOW_SIZE_MIN} to {@link WINDOW_SIZE_MAX}. */
@@ -832,6 +837,20 @@ export class WidgetsService extends Service {
    */
   changes(since: string | undefined): { cursor: string, changes: WidgetChange[], reset?: true } {
     return runtimeOf(this).changes(since)
+  }
+
+  /**
+   * Call `fn` with each new change of the feed, in the write that makes it (`turn_delivery.tool`). `fn` must only
+   * note the change: it runs inside the write. An error of `fn` is logged and does not fail the write.
+   * @returns the disposer that removes `fn`.
+   */
+  listen(fn: (change: WidgetChange) => void): () => void {
+    return runtimeOf(this).listen(fn)
+  }
+
+  /** @returns the count of functions that {@link listen} added and that are not removed. */
+  listening(): number {
+    return runtimeOf(this).listening()
   }
 
   /** @returns a change-feed cursor for now. */
@@ -1215,11 +1234,26 @@ export function apply(ctx: Context, config: Config): void {
   const epoch = randomUUID().slice(0, 8)
   const log: WidgetChange[] = []
   let seq = 0
+  const listeners = new Set<(change: WidgetChange) => void>()
   function logChange(change: Omit<WidgetChange, 'seq' | 'at'>): void {
     seq += 1
-    log.push({ seq, at: Date.now(), ...change })
+    const entry = { seq, at: Date.now(), ...change }
+    log.push(entry)
     if (log.length > CHANGE_LOG_SIZE) log.shift()
     if (change.slug !== MAIN_SLUG) signalMain()
+    for (const fn of [...listeners]) {
+      try {
+        fn(entry)
+      } catch (error) {
+        ctx.logger.warn('widgets: a change listener threw', error)
+      }
+    }
+  }
+  function listen(fn: (change: WidgetChange) => void): () => void {
+    // A wrapper of its own, so one function that listens two times has two disposers that each remove one.
+    const own = (change: WidgetChange): void => { fn(change) }
+    listeners.add(own)
+    return () => { listeners.delete(own) }
   }
   // main_widget.widgets: the Widgets tab of main shows each change of each other widget. A `data` frame with no rev
   // makes the page of main run its queries again. The state of main does not change, so nothing is written. The frame
@@ -1565,6 +1599,11 @@ export function apply(ctx: Context, config: Config): void {
       // A handler can start a write and not await it, so wait until no new write starts.
       await settleWrites(run)
       run.settled = true
+      // turn_delivery.call_record: after the state record of each write of the call. A query changes nothing.
+      if (!run.query) {
+        const outcome = ended.ok ? 'ok' : ended.error instanceof WidgetError ? ended.error.code : 'handler-error'
+        logChange({ slug: entry.slug, kind: 'call', by: run.by, action: action.name, outcome, rev: stateOf(entry.slug)?.rev ?? 0 })
+      }
       if (!ended.ok) {
         if (ended.error instanceof WidgetError) {
           ended.error.wrote = run.wrote
@@ -2258,6 +2297,8 @@ export function apply(ctx: Context, config: Config): void {
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     changes,
     cursor,
+    listen,
+    listening: () => listeners.size,
   }
   new WidgetsService(ctx, runtime)
   new WidgetRecordsService(ctx, runtime)

@@ -17,6 +17,8 @@
  * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
+ * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on two test widgets that the
+ * check registers in the host.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -297,10 +299,10 @@ async function main() {
     const tools = listed.map((tool) => tool.name).sort()
     const callSchema = listed.find((tool) => tool.name === 'widget_call')?.inputSchema
     check('tools/list advertises the input schema of widget_call', callSchema?.properties?.slug?.type === 'string' && callSchema?.properties?.args?.type === 'object' && callSchema?.required?.includes('action'), JSON.stringify(callSchema))
-    const interact = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
+    const interact = ['widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
     const window = ['window_get', 'window_set']
-    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
+    check('tools are deepwidgets_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions are exactly "Call deepwidgets_modes first."', client.getInstructions() === 'Call deepwidgets_modes first.', JSON.stringify(client.getInstructions()))
@@ -317,7 +319,7 @@ async function main() {
     const libraryMode = byName.get('library')
     const windowMode = byName.get('window')
     check('each mode gives its goal, setting, tools, and guide',
-      typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
+      typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
         && typeof libraryMode?.goal === 'string' && libraryMode?.setting === 'modes.library' && JSON.stringify(libraryMode?.tools) === JSON.stringify(['library_template']) && libraryMode?.guide?.args?.mode === 'library'
         && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set']) && windowMode?.guide?.args?.mode === 'window',
@@ -436,6 +438,7 @@ async function main() {
       JSON.stringify(sampleShotError ?? sampleShot.content))
 
     await windowPart(client, base, settingsFile)
+    await awaitPart(client, base, token, agentId)
   } finally {
     await client.close()
   }
@@ -599,6 +602,188 @@ async function windowPart(client, base, settingsFile) {
       JSON.stringify({ modes, offErrors, afterOn }))
   } finally {
     await events.close()
+  }
+}
+
+/** The slugs of the test widgets of {@link awaitPart}. */
+const AWAIT_A = 'await-a'
+const AWAIT_B = 'await-b'
+
+/** In-host setup of {@link awaitPart}: two test widgets, each in its own fiber, and a timer of the second one. */
+const AWAIT_SETUP = `
+  const A = ${JSON.stringify(AWAIT_A)}
+  const B = ${JSON.stringify(AWAIT_B)}
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  mc.defA = {
+    slug: A, title: 'Await A', program: 'root = Card([])', initialState: { n: 0 },
+    actions: [
+      { name: 'poke', kind: 'mutation', handler: (_args, w) => w.update((s) => ({ ...s, n: s.n + 1 })) },
+      { name: 'submit', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, n: s.n + 1 })); await pause(20); return w.update((s) => ({ ...s, n: s.n + 1 })) } },
+      { name: 'fail', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, n: s.n + 1 })); throw new Error('fail on purpose') } },
+    ],
+  }
+  mc.defB = { slug: B, title: 'Await B', program: 'root = Card([])', initialState: { n: 0 }, actions: [] }
+  mc.fiberA = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-a', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets; ctx.widgets.register(mc.defA) } })
+  mc.fiberB = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-b', inject: ['widgets'], apply(ctx) {
+    ctx.widgets.register(mc.defB)
+    mc.startB = () => { mc.timerB = setInterval(() => { ctx.widgets.update(B, (s) => ({ n: s.n + 1 }), { by: 'await-timer' }).catch(() => {}) }, 50) }
+    mc.stopB = () => { clearInterval(mc.timerB) }
+    ctx.effect(() => () => { clearInterval(mc.timerB) })
+  } })
+  await mc.fiberA
+  await mc.fiberB
+  for (let i = 0; i < 100 && !mc.w.list().some((w) => w.slug === B); i += 1) await pause(50)
+  return mc.w.list().map((w) => w.slug)
+`
+
+/**
+ * turn_delivery.acceptance: widget_await on a CLI host, for each row that needs no desktop app. The page is the call
+ * route with the host cookie, so its changes have by "user".
+ */
+async function awaitPart(client, base, token, agentId) {
+  const tool = async (name, args) => {
+    const answer = await client.callTool({ name, arguments: args })
+    return { isError: answer.isError === true, body: body(answer) }
+  }
+  const timed = async (name, args) => {
+    const started = Date.now()
+    const answer = await tool(name, args)
+    return { ...answer, ms: Date.now() - started }
+  }
+  const page = async (slug, action) => {
+    const answer = await fetch(`${base}/api/widgets/${slug}/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action, args: {} }) })
+    return answer.status
+  }
+  const cursor = async () => (await tool('widget_changes', {})).body?.cursor
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const shape = (changes) => (changes ?? []).map(({ slug, kind, action, by, outcome }) => ({ slug, kind, action, by: by === agentId ? 'agent' : by, outcome }))
+  const inspector = await connectInspector(inspectPort)
+  try {
+    const slugs = await inspector.run(AWAIT_SETUP)
+    const listening = () => inspector.run('return mc.w.listening()')
+    check('the await test widgets register', Array.isArray(slugs) && slugs.includes(AWAIT_A) && slugs.includes(AWAIT_B), JSON.stringify(slugs))
+    const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
+    check('widget_await has readOnlyHint and takes since, slugs, kinds, actions, excludeSelf, and timeoutMs',
+      awaitTool?.annotations?.readOnlyHint === true && ['since', 'slugs', 'kinds', 'actions', 'excludeSelf', 'timeoutMs'].every((key) => key in (awaitTool.inputSchema?.properties ?? {})),
+      JSON.stringify(awaitTool?.inputSchema))
+
+    // A write lands before the wait starts, after the cursor.
+    const before = await cursor()
+    await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-poke-1' })
+    const early = await timed('widget_await', { since: before, slugs: [AWAIT_A], timeoutMs: 2000 })
+    check('a write before the wait gives changed at once', early.body?.status === 'changed' && early.ms < 1000 && early.body.changes.some((change) => change.kind === 'state' && change.action === 'poke'),
+      JSON.stringify({ ms: early.ms, body: early.body }))
+
+    // The submit writes two times and ends ok.
+    const submitCursor = await cursor()
+    const heldSubmit = timed('widget_await', { since: submitCursor, slugs: [AWAIT_A], kinds: ['call'], actions: ['submit'], timeoutMs: 5000 })
+    await pause(200)
+    const submitted = await tool('widget_call', { slug: AWAIT_A, action: 'submit', requestId: 'await-submit-1' })
+    const submitHeld = await heldSubmit
+    const submitAll = await tool('widget_await', { since: submitCursor, slugs: [AWAIT_A], timeoutMs: 1000 })
+    check('a submit that writes two times: a held wait for kind call wakes with one call change, outcome ok, at the rev of the answer',
+      !submitted.isError && submitHeld.body?.status === 'changed' && submitHeld.body.changes.length === 1 && submitHeld.body.changes[0].kind === 'call' && submitHeld.body.changes[0].outcome === 'ok' && submitHeld.body.changes[0].rev === submitted.body?.rev,
+      JSON.stringify({ submitted: submitted.body, held: submitHeld.body }))
+    check('a submit that writes two times: the wait from its cursor gives two state changes and one call change with outcome ok in one changed result',
+      submitAll.body?.status === 'changed' && JSON.stringify(shape(submitAll.body.changes)) === JSON.stringify([
+        { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'call', action: 'submit', by: 'agent', outcome: 'ok' }]),
+      JSON.stringify(submitAll.body))
+
+    // The submit writes and then throws.
+    const failCursor = await cursor()
+    const heldFail = tool('widget_await', { since: failCursor, slugs: [AWAIT_A], kinds: ['call'], timeoutMs: 5000 })
+    await pause(200)
+    const failed = await tool('widget_call', { slug: AWAIT_A, action: 'fail', requestId: 'await-fail-1' })
+    const failHeld = await heldFail
+    check('a submit that writes and then throws gives a call change with outcome handler-error',
+      failed.isError && failed.body?.error?.code === 'handler-error' && failHeld.body?.status === 'changed' && failHeld.body.changes.length === 1 && failHeld.body.changes[0].outcome === 'handler-error',
+      JSON.stringify({ failed: failed.body?.error?.code, held: failHeld.body }))
+
+    // The timer of a second widget writes.
+    await inspector.run('mc.stopB(); mc.startB()')
+    const timerWait = await tool('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 800 })
+    const timerAny = await tool('widget_await', { since: timerWait.body?.cursor, timeoutMs: 800 })
+    await inspector.run('mc.stopB()')
+    check('the timer of a second widget gives no match for a filter on the first widget, and a wait with no filter sees it',
+      timerWait.body?.status === 'timeout' && timerAny.body?.status === 'changed' && timerAny.body.changes.every((change) => change.slug === AWAIT_B && change.kind === 'state' && change.by === 'await-timer'),
+      JSON.stringify({ timerWait: timerWait.body, timerAny: shape(timerAny.body?.changes) }))
+
+    // An agent writes and waits with excludeSelf.
+    const selfCursor = await cursor()
+    const heldSelf = timed('widget_await', { since: selfCursor, slugs: [AWAIT_A], excludeSelf: true, timeoutMs: 5000 })
+    await pause(200)
+    await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-self-1' })
+    await pause(400)
+    const pageStatus = await page(AWAIT_A, 'poke')
+    const selfHeld = await heldSelf
+    check('with excludeSelf, the own write of the agent does not match, and a write of the page does',
+      pageStatus === 200 && selfHeld.body?.status === 'changed' && selfHeld.ms >= 550 && selfHeld.body.changes.length > 0 && selfHeld.body.changes.every((change) => change.by === 'user'),
+      JSON.stringify({ ms: selfHeld.ms, changes: shape(selfHeld.body?.changes) }))
+
+    // A reload of the widget.
+    const reloadCursor = await cursor()
+    await inspector.run(`
+      await mc.fiberA.dispose()
+      mc.fiberA = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-a', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets; ctx.widgets.register(mc.defA) } })
+      await mc.fiberA
+      for (let i = 0; i < 100 && !mc.w.list().some((w) => w.slug === ${JSON.stringify(AWAIT_A)}); i += 1) await new Promise((resolve) => setTimeout(resolve, 50))`)
+    const reloaded = await tool('widget_await', { since: reloadCursor, slugs: [AWAIT_A], timeoutMs: 1000 })
+    check('a reload of the widget gives removed and then added in one result',
+      reloaded.body?.status === 'changed' && JSON.stringify(reloaded.body.changes.map((change) => change.kind)) === '["removed","added"]',
+      JSON.stringify(reloaded.body))
+
+    // No change in the time limit.
+    const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })
+    const next = await tool('widget_await', { since: quiet.body?.cursor, slugs: [AWAIT_A], timeoutMs: 200 })
+    const tooLong = await tool('widget_await', { since: quiet.body?.cursor, timeoutMs: 45_001 })
+    check('no change in the time limit gives timeout with a cursor that a next call accepts; timeoutMs above 45000 gives invalid-args',
+      quiet.body?.status === 'timeout' && quiet.ms >= 450 && typeof quiet.body.cursor === 'string' && next.body?.status === 'timeout' && tooLong.isError && tooLong.body?.error?.code === 'invalid-args',
+      JSON.stringify({ quiet, next: next.body, tooLong: tooLong.body }))
+
+    // A cursor from before a host start: a cursor of another epoch.
+    const epoch = String(quiet.body?.cursor ?? '').split(':')[0]
+    const old = await timed('widget_await', { since: `${epoch === 'deadbeef' ? 'feedface' : 'deadbeef'}:1`, timeoutMs: 2000 })
+    check('a cursor from another host start gives reset at once with a cursor for now', old.body?.status === 'reset' && old.ms < 1000 && String(old.body.cursor).startsWith(`${epoch}:`),
+      JSON.stringify({ ms: old.ms, body: old.body }))
+
+    // The client closes during a wait.
+    const idle = await listening()
+    const closer = new Client({ name: 'widgets-mcp-await-close', version: '0.0.0' })
+    await closer.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } }))
+    const abandoned = closer.callTool({ name: 'widget_await', arguments: { since: await cursor(), slugs: [AWAIT_A], kinds: ['program'], timeoutMs: 45_000 } }).catch((error) => String(error))
+    let held = idle
+    for (let i = 0; i < 40 && held === idle; i += 1) { await pause(50); held = await listening() }
+    await closer.close()
+    let after = held
+    for (let i = 0; i < 60 && after !== idle; i += 1) { await pause(50); after = await listening() }
+    await Promise.race([abandoned, pause(1000)])
+    check('a close of the client during a wait removes the listener: the count returns to its value before the wait', held === idle + 1 && after === idle, JSON.stringify({ idle, held, after }))
+
+    // A widget_call during a held wait of the same agent.
+    const heldCall = timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], kinds: ['program'], timeoutMs: 2000 })
+    await pause(200)
+    const during = await timed('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-during-1' })
+    const heldCallEnd = await heldCall
+    check('a widget_call during a held wait of the same agent answers with no delay',
+      !during.isError && during.ms < 1000 && heldCallEnd.body?.status === 'timeout' && heldCallEnd.ms >= 1900,
+      JSON.stringify({ call: during.ms, wait: heldCallEnd.ms, status: heldCallEnd.body?.status }))
+
+    // The slug main.
+    const mainSlug = await tool('widget_await', { since: await cursor(), slugs: ['main'], timeoutMs: 200 })
+    const mainCursor = await cursor()
+    const heldMain = tool('widget_await', { since: mainCursor, timeoutMs: 800 })
+    await pause(200)
+    await inspector.run(`await mc.w.update('main', (s) => s, { by: 'await-check' })`)
+    const mainHeld = await heldMain
+    const raw = await inspector.run(`return mc.w.changes(${JSON.stringify(mainCursor)}).changes.map((change) => change.slug + ':' + change.kind)`)
+    const mainLater = await tool('widget_await', { since: mainCursor, timeoutMs: 200 })
+    check('the slug main is refused with unknown-widget, a change of main does not wake a wait, and no change of main is in a result',
+      mainSlug.isError && mainSlug.body?.error?.code === 'unknown-widget' && Array.isArray(raw) && raw.includes('main:state') && mainHeld.body?.status === 'timeout' && mainLater.body?.status === 'timeout',
+      JSON.stringify({ mainSlug: mainSlug.body, raw, mainHeld: mainHeld.body, mainLater: mainLater.body }))
+    check('after the waits, no listener is left', await listening() === idle, String(await listening()))
+  } finally {
+    await inspector.run('mc.stopB?.(); await mc.fiberA?.dispose(); await mc.fiberB?.dispose()').catch(() => {})
+    inspector.close()
   }
 }
 

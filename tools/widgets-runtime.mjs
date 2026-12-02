@@ -3,7 +3,7 @@
  * Host check of the widget runtime (unit widget.runtime_core).
  * It boots the CLI host (web profile) on free loopback ports, checks each line of
  * widget_mvp.runtime.contract and widget_mvp.runtime.routes, restarts the host once,
- * and checks that a replayed requestId runs once.
+ * and checks that a replayed requestId runs once. It also checks the call changes of turn_delivery.call_record.
  * Prints `widgets-runtime: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  * In-host calls (register, setProgram, update, the conflict) go over the host inspector,
@@ -235,6 +235,9 @@ const CHECK_WIDGET = `
       { name: 'slow', kind: 'mutation', handler: async (_args, w) => { await pause(800); return w.update((s) => ({ ...s, slow: true })) } },
       { name: 'quick', kind: 'mutation', timeoutMs: 200, handler: (_args, w) => w.update((s) => ({ ...s, quick: true })) },
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'twice', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, t: (s.t ?? 0) + 1 })); await pause(20); return w.update((s) => ({ ...s, t: s.t + 1 })) } },
+      { name: 'writeThrow', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, wt: true })); throw new Error('after a write on purpose') } },
+      { name: 'writeLate', kind: 'mutation', timeoutMs: 300, handler: async (_args, w) => { await w.update((s) => ({ ...s, wl: true })); await pause(600) } },
     ],
   }
   wc.fiber = wc.loader.ctx.plugin({ name: 'widgets-check', inject: ['widgets'], apply(ctx) { wc.ctx = ctx; ctx.widgets.register(wc.def) } })
@@ -336,6 +339,8 @@ async function firstHost(host) {
   const conflict = await host.inspector.run(`try { wc.ctx.widgets.register(wc.def); return null } catch (error) { return { code: error.code, status: error.status } }`)
   check('conflict 409 on a second live register', conflict?.code === 'conflict' && conflict.status === 409, JSON.stringify(conflict))
 
+  await callRecords(host)
+
   // update() and setProgram() from a plugin, the change feed, and the program frame.
   const cursor = await host.inspector.run(`return wc.ctx.widgets.cursor()`)
   const updated = await host.inspector.run(`return wc.ctx.widgets.update('sample', (s) => ({ count: s.count + 100 }), { by: 'check-timer' })`)
@@ -401,6 +406,47 @@ async function firstHost(host) {
 
   events.close()
   stream.close()
+}
+
+/**
+ * turn_delivery.call_record: a mutation call that ends gives one change of kind call, after the state change of each of
+ * its writes, with its outcome and the rev at its end. A query and a timer write give none.
+ */
+async function callRecords(host) {
+  const feed = await host.inspector.run(`
+    const w = wc.ctx.widgets
+    const own = (cursor) => w.changes(cursor).changes.filter((c) => c.slug === 'check').map(({ kind, action, by, outcome, rev }) => ({ kind, action, by, outcome, rev }))
+    const run = async (action, settleMs) => {
+      const cursor = w.cursor()
+      const answer = await w.call('check', action, {}, { caller: 'call-check' }).then((o) => ({ ok: true, rev: o.rev }), (error) => ({ ok: false, code: error.code, rev: error.rev }))
+      await new Promise((resolve) => setTimeout(resolve, settleMs))
+      return { answer, changes: own(cursor) }
+    }
+    const twice = await run('twice', 50)
+    const writeThrow = await run('writeThrow', 50)
+    const writeLate = await run('writeLate', 700)
+    const query = await run('get', 50)
+    const cursor = w.cursor()
+    await new Promise((resolve) => setTimeout(() => { w.update('check', (s) => ({ ...s, tick: (s.tick ?? 0) + 1 }), { by: 'call-check-timer' }).then(resolve, resolve) }, 10))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return { twice, writeThrow, writeLate, query, timer: own(cursor) }`)
+  const kinds = (changes) => (changes ?? []).map((change) => change.kind).join(',')
+  const last = (changes) => changes?.at(-1)
+  const twice = feed?.twice
+  check('call record: an action that writes two times gives two state changes and then one call change with outcome ok and the rev of its end',
+    twice?.answer?.ok === true && kinds(twice.changes) === 'state,state,call' && last(twice.changes).outcome === 'ok' && last(twice.changes).action === 'twice'
+      && last(twice.changes).by === 'call-check' && last(twice.changes).rev === twice.answer.rev && twice.changes[1].rev === twice.answer.rev,
+    JSON.stringify(twice))
+  const thrown = feed?.writeThrow
+  check('call record: an action that writes and then throws gives a state change and then a call change with outcome handler-error',
+    thrown?.answer?.code === 'handler-error' && kinds(thrown.changes) === 'state,call' && last(thrown.changes).outcome === 'handler-error' && last(thrown.changes).rev === thrown.changes[0].rev,
+    JSON.stringify(thrown))
+  const late = feed?.writeLate
+  check('call record: an action that writes and then runs past its limit gives a call change with outcome timeout-after-write',
+    late?.answer?.code === 'timeout-after-write' && kinds(late.changes) === 'state,call' && last(late.changes).outcome === 'timeout-after-write' && last(late.changes).rev === late.answer.rev,
+    JSON.stringify(late))
+  check('call record: a query gives no call change', feed?.query?.answer?.ok === true && kinds(feed.query.changes) === '', JSON.stringify(feed?.query))
+  check('call record: a timer write gives a state change and no call change', kinds(feed?.timer) === 'state' && feed.timer[0].by === 'call-check-timer', JSON.stringify(feed?.timer))
 }
 
 async function main() {
