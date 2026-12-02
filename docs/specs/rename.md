@@ -154,8 +154,10 @@ These rules are proposals. The operator can change each one.
 
 The name guides the colours. Berberine is a bright yellow plant alkaloid from barberry and goldenseal. People used it as a yellow dye. Under UV light it glows yellow-green. Barberry berries are red. This spec chooses no colour value. The theme tokens of `page.css` and of the DSH theme get the new colours in their own unit.
 
-## Open points `rename.open`
+## Order `rename.order`
 
-- `rename.open.order`: the rename touches the same files as the units of `ui_sdk`. The operator decides whether the rename comes before or after those units.
+The rename comes after the units of `ui_sdk`, because both change the same files. The master session settled this on 2026-12-03.
+
+## Open points `rename.open`
 
 - `rename.open.colours`: the colour values, from `rename.colours`
