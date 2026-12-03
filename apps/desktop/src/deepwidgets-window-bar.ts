@@ -537,7 +537,7 @@ export class WidgetWindowBars {
       acceptFirstMouse: true,
       alwaysOnTop: state.layer === 'top',
       show: false,
-      title: `deepWidgets ${entry.slug} chip`,
+      title: `berberine ${entry.slug} chip`,
       webPreferences: {
         preload: this.preload,
         sandbox: true,

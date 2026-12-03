@@ -221,7 +221,7 @@ export class DesktopRenderCheck {
       useContentSize: true,
       frame: false,
       show: false,
-      title: `deepWidgets render check ${job.slug}`,
+      title: `berberine render check ${job.slug}`,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, backgroundThrottling: false },
     })
     this.window = window

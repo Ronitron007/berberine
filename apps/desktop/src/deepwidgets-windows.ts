@@ -380,7 +380,7 @@ export class DesktopWidgetWindows {
       // A press on the bar of a window of an app that is not in front also reaches the bar, so one press starts a drag.
       acceptFirstMouse: true,
       show: false,
-      title: `deepWidgets ${slug}`,
+      title: `berberine ${slug}`,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
     })
     const stamp = this.pages?.pages.get(slug)

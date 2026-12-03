@@ -13,7 +13,7 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
   return cliWriter({
     id: 'claude-code',
     name: 'Claude Code',
-    afterAdd: 'A new Claude Code session sees deepWidgets.',
+    afterAdd: 'A new Claude Code session sees berberine.',
     bundles: [],
     cli: 'claude',
     addArgs: (adapterPath) => ['mcp', 'add', '--scope', 'user', ENTRY_NAME, '--', adapterPath, ...adapterArgs('claude-code')],

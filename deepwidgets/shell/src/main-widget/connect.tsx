@@ -164,7 +164,7 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
   if (!parsed.success) return <Section title="Chat apps" dw="connect-apps" extra={extra}><SectionProblem text={`The host gave the chat apps in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
   return (
     <Section title="Chat apps" dw="connect-apps" extra={extra}>
-      <p className="dwm-section-note">Connect adds Berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
+      <p className="dwm-section-note">Connect adds berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
       <ul className="dwm-settings-list">
         {rows.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} />)}
       </ul>

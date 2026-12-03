@@ -523,7 +523,7 @@ async function main(): Promise<void> {
   // Copy comes from the same locale as the update prompts so the dialog
   // chrome and its content never mix languages.
   const showAbout = async (): Promise<void> => {
-    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: 'deepWidgets',
+    await ordinaryMessageBox({ type: 'info', title: locale.messages.aboutMenu, message: 'berberine',
       detail: [formatDesktopMessage(locale.messages.aboutVersion, { version: identity.version }), buildDetail()].join('\n'),
       buttons: [locale.messages.updateAcknowledge], cancelId: 0 })
   }
@@ -1201,7 +1201,7 @@ async function main(): Promise<void> {
   app.setAboutPanelOptions({
     // deepwidgets-trim: packaged_app.rebrand.
     // applicationName: 'DeepSeek Harness',
-    applicationName: 'deepWidgets',
+    applicationName: 'berberine',
     applicationVersion: identity.version,
     version: buildDetail(),
     copyright: '',

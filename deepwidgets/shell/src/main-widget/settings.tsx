@@ -180,7 +180,7 @@ function KitStatusLine({ kit, now }: { kit: Kit, now: number }) {
       </div>
       {status === 'unavailable' ? (
         <div className="dwm-callout" data-tone="error" role="alert" data-dw="kit-unavailable">
-          <strong>The kit is unavailable.</strong> {kit.reason ?? 'The host log names the cause.'} To try the start again, quit Berberine and open it again. A widget with no page still installs.
+          <strong>The kit is unavailable.</strong> {kit.reason ?? 'The host log names the cause.'} To try the start again, quit berberine and open it again. A widget with no page still installs.
         </div>
       ) : null}
     </div>
@@ -416,7 +416,7 @@ export function McpPortView({ port }: { port: unknown }) {
 /** What a status of macOS means for the operator. */
 const STATUS_HINT: Record<LoginStatus, string> = {
   'enabled': 'The app opens at login.',
-  'requires-approval': 'macOS has the login item, but it waits for your approval. Approve Berberine in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
+  'requires-approval': 'macOS has the login item, but it waits for your approval. Approve berberine in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
   'not-registered': 'The app does not open at login.',
   'not-found': 'macOS can not find the app. A build with an ad-hoc signature can give this after each rebuild.',
 }
@@ -453,12 +453,12 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
     <Section title="Launch at login" dw="settings-login" extra={extra}>
       <div className="dwm-setting-row">
         <span className="flex min-w-0 flex-col">
-          <span className="font-medium text-foreground">Open Berberine at login</span>
+          <span className="font-medium text-foreground">Open berberine at login</span>
           <span className="text-[11px] text-muted-foreground">
             Status from macOS: {shown.status === undefined ? 'none' : <code className="font-mono" data-dw="login-status">{shown.status}</code>}
           </span>
         </span>
-        <Switch checked={on} disabled={!shown.settable || control.busy} aria-label="Open Berberine at login"
+        <Switch checked={on} disabled={!shown.settable || control.busy} aria-label="Open berberine at login"
           onCheckedChange={(next) => { void turn(next) }} data-dw="login-switch" />
       </div>
       {shown.blocked === 'dev-run'
