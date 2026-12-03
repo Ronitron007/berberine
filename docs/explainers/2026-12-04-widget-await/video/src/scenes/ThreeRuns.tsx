@@ -57,7 +57,7 @@ const Column: React.FC<{ run: number; k: number; x: number; opacity: number; lit
   return (
     <div style={{ opacity }}>
     <Rise p={p} style={{ position: "absolute", left: x, top: 214, width: COL_W }}>
-      <div style={{ fontSize: 24, color: COLOR.muted }}>{`run ${k + 1} · ${r.run.replace("claude-", "")}`}</div>
+      <div style={{ fontSize: 24, color: COLOR.muted }}>{`${run === 0 ? "first run" : run === 1 ? "Haiku run" : "Sonnet again"} · ${r.run.replace("claude-", "")}`}</div>
       <div style={{ fontFamily: FONT.mono, fontSize: 30, fontWeight: 600, color: COLOR.agent, borderBottom: `2px solid ${COLOR.ink}`, paddingBottom: 6, marginBottom: 6 }}>{r.model}</div>
       {rowsOf(run).map((c, i) => {
         if (c?.name === "widget_await") awaitCount += 1;

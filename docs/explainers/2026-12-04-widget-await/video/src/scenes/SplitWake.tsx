@@ -105,7 +105,7 @@ export const SplitWake: React.FC = () => {
       <Rise p={wait} style={{ position: "absolute", left: 1250, top: 214, width: 574 }}>
         <JsonPanel label={`a wait for submit, no kinds filter`} value={HAIKU_WAIT.arguments} lit={["actions"]} concept="mcp" />
         <div style={{ opacity: ours, fontSize: 26, color: COLOR.muted, marginTop: 8 }}>
-          second run ({HAIKU.model}) · request id {HAIKU_WAIT.id}
+          Haiku run ({HAIKU.model}) · request id {HAIKU_WAIT.id}
         </div>
       </Rise>
 

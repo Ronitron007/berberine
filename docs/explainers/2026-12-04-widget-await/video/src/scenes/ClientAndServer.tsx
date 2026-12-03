@@ -108,7 +108,7 @@ export const ClientAndServer: React.FC = () => {
       {/* client to server */}
       <div style={{ position: "absolute", left: 1066, top: 556, width: 180, height: 3, background: COLOR.mcp, opacity: server }} />
 
-      <SourceTag>run/agent-mcp.jsonl (initialize: clientInfo, serverInfo, protocolVersion) · summary.json (model)</SourceTag>
+      <SourceTag>run/agent-mcp.jsonl (server/discover: clientInfo, serverInfo, protocolVersion) · summary.json (model)</SourceTag>
     </Ground>
   );
 };

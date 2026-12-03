@@ -88,7 +88,7 @@ export const Reset: React.FC = () => {
         <Card title="case 1 · another start of the host" on={caseEpoch}>
           <Mono>since    &quot;{FIRST_CURSOR}&quot;</Mono>
           <Mono>epoch    &quot;{SECOND_EPOCH}&quot;</Mono>
-          <div style={{ fontSize: 24, color: COLOR.muted, marginTop: 4 }}>cursor of the first run · epoch of the second run</div>
+          <div style={{ fontSize: 24, color: COLOR.muted, marginTop: 4 }}>cursor of the first run · epoch of the Haiku run</div>
           <div style={{ opacity: memory, fontSize: 30, marginTop: 8 }}>The log lives only in memory.</div>
         </Card>
       </Rise>

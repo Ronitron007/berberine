@@ -120,7 +120,7 @@ export const TheFix: React.FC = () => {
 
       <Rise p={result} style={{ position: "absolute", left: 1090, top: 300, width: 734 }}>
         <div style={{ background: COLOR.panel, border: `3px solid ${COLOR.call}`, borderRadius: 10, padding: "14px 22px" }}>
-          <div style={{ fontSize: 24, color: COLOR.muted, marginBottom: 6 }}>second run ({HAIKU.model}) · result of request id {RESULT.id}</div>
+          <div style={{ fontSize: 24, color: COLOR.muted, marginBottom: 6 }}>Haiku run ({HAIKU.model}) · result of request id {RESULT.id}</div>
           <div style={{ fontFamily: FONT.mono, fontSize: 30, lineHeight: 1.38, whiteSpace: "pre" }}>{`"status": "${RESULT.body.status}",\n"cursor": "${RESULT.body.cursor}",\n"changes": [`}</div>
           {RESULT.body.changes.map((c) => (
             <Ticket key={c.seq} record={c} style={{ margin: "4px 0 4px 36px", display: "flex", width: "fit-content", background: tint(c.kind === "call" ? COLOR.call : COLOR.log, 0.18 * done) }} />
