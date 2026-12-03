@@ -73,7 +73,7 @@ body {
   --popover: var(--dsw-alias-bg-layer-2);
   --popover-foreground: var(--dsw-alias-label-primary);
   --primary: var(--dsw-alias-button-primary-fill);
-  --primary-foreground: var(--dsw-alias-label-primary-inverted);
+  --primary-foreground: var(--dsw-alias-button-primary-text);
   --secondary: var(--dsw-alias-interactive-bg-hover-solid);
   --secondary-foreground: var(--dsw-alias-label-primary);
   --muted: var(--dsw-alias-interactive-bg-hover-solid);
@@ -81,7 +81,7 @@ body {
   --accent: var(--dsw-alias-interactive-bg-hover);
   --accent-foreground: var(--dsw-alias-label-primary);
   --destructive: var(--dsw-alias-state-error-primary);
-  --destructive-foreground: var(--dsw-alias-label-primary-inverted);
+  --destructive-foreground: var(--bb-on-berry);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
   --ring: var(--bb-focus);

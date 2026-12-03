@@ -80,6 +80,8 @@ body {
   --dsw-alias-button-primary-fill: var(--bb-hive);
   --dsw-alias-button-primary-border: var(--bb-bark);
   --dsw-alias-button-primary-text: var(--bb-ink);
+  /* Text on Berry: Flashbang (7.86:1 on Berry, 5.74:1 on the Berry fill of charcoal). */
+  --bb-on-berry: var(--bb-flashbang);
   
   /* Interactive states */
   --dsw-alias-interactive-bg-hover: var(--bb-flashbang-well);
@@ -128,6 +130,7 @@ body[data-ds-dark-theme] {
   --dsw-alias-button-primary-fill: var(--bb-hive);
   --dsw-alias-button-primary-border: var(--bb-root);
   --dsw-alias-button-primary-text: var(--bb-ink);
+  --bb-on-berry: var(--bb-flashbang);
   
   /* Interactive states */
   --dsw-alias-interactive-bg-hover: var(--bb-charcoal-well);

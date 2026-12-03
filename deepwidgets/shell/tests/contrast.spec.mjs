@@ -1,0 +1,120 @@
+// @vitest-environment node
+/**
+ * The contrast check of the berberine tokens (PR #244; spec `design`, part `design.contrast`). It reads the token values
+ * of `src/berberine-tokens.css` and the token map of `src/styles.css` and of `page.css`, resolves each `var()` and
+ * `color-mix(in srgb, ...)` for the light theme (`body`) and the charcoal theme (`body[data-ds-dark-theme]`), and
+ * computes the WCAG 2 ratio of each pair that a part or the main panel draws. A text pair must pass 4.5:1. A control
+ * boundary, a focus outline, and a glyph must pass 3:1 (WCAG 1.4.11). It needs no build and no package.
+ * Run: corepack pnpm exec vitest run --root deepwidgets/shell
+ */
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+
+const SHELL = fileURLToPath(new URL('../', import.meta.url))
+const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+
+/** The declarations of the first rule whose selector is exactly `selector`. */
+function block(css, selector, must) {
+  const escaped = selector.replace(/[[\]]/g, '\\$&')
+  for (const match of css.matchAll(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+    if (must === undefined || match[1].includes(must)) {
+      return Object.fromEntries([...match[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+    }
+  }
+  throw new Error(`no rule ${selector}${must === undefined ? '' : ` with ${must}`}`)
+}
+
+const TOKENS = read('src/berberine-tokens.css')
+const PRIMITIVES = block(TOKENS, ':root')
+const LIGHT = { ...PRIMITIVES, ...block(TOKENS, 'body') }
+const DARK = { ...LIGHT, ...block(TOKENS, 'body[data-ds-dark-theme]') }
+const MAPS = {
+  'src/styles.css': block(read('src/styles.css'), 'body', '--background'),
+  'page.css': block(read('page.css'), 'body', '--background'),
+}
+
+/** The sRGB colour of `value` in `vars`: a hex colour, a `var()`, or a `color-mix(in srgb, a p%, b)`. */
+function resolve(value, vars, seen = []) {
+  const text = value.trim()
+  const hex = /^#([0-9a-f]{6})$/i.exec(text)
+  if (hex !== null) return [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
+  const ref = /^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(text)
+  if (ref !== null) {
+    if (seen.includes(ref[1])) throw new Error(`a var() loop: ${[...seen, ref[1]].join(' -> ')}`)
+    if (vars[ref[1]] !== undefined) return resolve(vars[ref[1]], vars, [...seen, ref[1]])
+    if (ref[2] !== undefined) return resolve(ref[2], vars, seen)
+    throw new Error(`${ref[1]} has no berberine value (${[...seen, ref[1]].join(' -> ')})`)
+  }
+  const mix = /^color-mix\(in srgb,\s*(.+?)\s+(\d+(?:\.\d+)?)%\s*,\s*(.+)\)$/.exec(text)
+  if (mix !== null) {
+    const a = resolve(mix[1], vars, seen)
+    const b = resolve(mix[3], vars, seen)
+    const p = Number(mix[2]) / 100
+    return a.map((channel, at) => channel * p + b[at] * (1 - p))
+  }
+  throw new Error(`can not read the colour ${text}`)
+}
+
+function luminance(rgb) {
+  const [r, g, b] = rgb.map((channel) => {
+    const c = channel / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+function ratio(a, b) {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+const TEXT = 4.5
+const NON_TEXT = 3
+/**
+ * Marks a pair that only the light theme must pass. No widget page sets `data-ds-dark-theme`, so charcoal does not ship
+ * (finding `dark_tokens_unreachable`), and the palette has no Berry for text on charcoal: the Berry fill gives 2.65:1
+ * on the charcoal plate. The unit that ships charcoal must choose that colour.
+ */
+const LIGHT_ONLY = 'light only'
+/** Mixes of a tone on a surface, as main.css draws its chips and notices. */
+const on = (tone, percent, surface = 'var(--card)') => `color-mix(in srgb, var(${tone}) ${String(percent)}%, ${surface})`
+
+/** Each pair: what draws it, the colour in front, the colour behind, and the least ratio. */
+const PAIRS = [
+  ['body text on the page', 'var(--foreground)', 'var(--background)', TEXT],
+  ['body text on a card', 'var(--card-foreground)', 'var(--card)', TEXT],
+  ['text in a popover', 'var(--popover-foreground)', 'var(--popover)', TEXT],
+  ['muted text on the page', 'var(--muted-foreground)', 'var(--background)', TEXT],
+  ['muted text on a card', 'var(--muted-foreground)', 'var(--card)', TEXT],
+  ['muted text on the muted fill (tab list)', 'var(--muted-foreground)', 'var(--muted)', TEXT],
+  ['text on the muted fill (status turned off)', 'var(--foreground)', 'var(--muted)', TEXT],
+  ['Button default and Badge default: text on Hive', 'var(--primary-foreground)', 'var(--primary)', TEXT],
+  ['Checkbox tick and Switch thumb on Hive (glyph)', 'var(--primary-foreground)', 'var(--primary)', NON_TEXT],
+  ['Button destructive: text on Berry', 'var(--destructive-foreground)', 'var(--destructive)', TEXT],
+  ['Button secondary', 'var(--secondary-foreground)', 'var(--secondary)', TEXT],
+  ['hover fill (ghost, outline, menu item)', 'var(--accent-foreground)', 'var(--accent)', TEXT],
+  ['Input and Select: line against the card', 'var(--input)', 'var(--card)', NON_TEXT],
+  ['Hive fill: Bark border against the page', 'var(--bb-bark)', 'var(--background)', NON_TEXT],
+  ['Hive fill: Bark border against a card', 'var(--bb-bark)', 'var(--card)', NON_TEXT],
+  ['focus outline against the page', 'var(--ring)', 'var(--background)', NON_TEXT],
+  ['focus outline against a card', 'var(--ring)', 'var(--card)', NON_TEXT],
+  ['focus outline (color-focus) against a card', 'var(--bb-focus)', 'var(--card)', NON_TEXT],
+  // The status chip of main.css has foreground text on the card, and only its dot has the tone (the brand badge).
+  ['destructive text on a card (Alert, Remove)', 'var(--destructive)', 'var(--card)', TEXT, LIGHT_ONLY],
+  ['callout error', 'var(--dsw-alias-state-error-primary)', on('--dsw-alias-state-error-primary', 9), TEXT, LIGHT_ONLY],
+  ['callout warn', 'var(--dsw-alias-state-warn-label)', on('--dsw-alias-state-warn-primary', 13), TEXT],
+]
+
+const THEMES = { light: LIGHT, charcoal: DARK }
+
+describe.each(Object.entries(MAPS))('contrast of the tokens through %s', (_file, map) => {
+  describe.each(Object.entries(THEMES))('%s', (theme, tokens) => {
+    const vars = { ...tokens, ...map }
+    const pairs = theme === 'light' ? PAIRS : PAIRS.filter((pair) => pair[4] !== LIGHT_ONLY)
+    it.each(pairs)('%s', (_name, front, back, least) => {
+      const value = ratio(resolve(front, vars), resolve(back, vars))
+      expect(Math.round(value * 100) / 100, `${front} on ${back}`).toBeGreaterThanOrEqual(least)
+    })
+  })
+})
