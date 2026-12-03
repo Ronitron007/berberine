@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Slider as SliderRoot, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/react/slider";
 
 import { clsx } from "clsx";
@@ -30,12 +30,16 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
   // The value while the thumb moves. UI SDK commits only a gesture that ends on another value than its start
   // (`slider_stuck_moving` of the review of #250). Thus the moving value also ends when it comes back to `value`, and
   // at the end of each gesture: a key up, a pointer up or cancel, or a blur. That end waits for the handlers of UI SDK,
-  // which listen on the document, so a commit comes first and the part never shows the old value in between.
+  // which listen on the document, so a commit comes first and the part never shows the old value in between. Each move
+  // counts in `moves`. A deferred end clears the moving value only when no move came after its gesture ended, so the
+  // end of one gesture never clears the moving value of the next one.
   const [moving, setMoving] = useState<number | null>(null);
+  const moves = useRef(0);
   const base = value ?? min;
   const endGesture = () => {
+    const ended = moves.current;
     setTimeout(() => {
-      setMoving(null);
+      if (moves.current === ended) setMoving(null);
     }, 0);
   };
   return (
@@ -46,6 +50,7 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
       step={step}
       disabled={disabled}
       onValueChange={(next) => {
+        moves.current += 1;
         setMoving(next === base ? null : next);
       }}
       onValueCommit={(next) => {
