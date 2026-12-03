@@ -53,7 +53,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectTrigger
           className={clsx(
             "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-input px-2.5 text-sm whitespace-nowrap shadow-[inset_0_1px_2px_var(--bb-depth-shadow)] transition-all outline-none",
-            "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-root dark:focus-visible:outline-primary",
+            "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
           )}
           data-dw="select-trigger"

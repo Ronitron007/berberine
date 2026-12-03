@@ -1,0 +1,19 @@
+/* The shared Tailwind definitions of the berberine look (spec `design`, part `design.tokens`). This file holds only
+   `@theme` tokens, `@custom-variant` variants, and `@utility` classes. `src/styles.css` imports it, and `page.css`
+   imports its copy in `dist/tokens/` (scripts/guide.ts copies it). Thus the shell page and an agent page get the same
+   classes from one file. The values come from `berberine-tokens.css`. tools/brand-classes.mjs checks that each class
+   of a part gives a CSS rule. */
+
+/* The palette of docs/brand/README.md as Tailwind colours, for example `border-bark` or `text-flashbang`. Hive is a
+   fill only: no part writes `text-hive` on a light surface. */
+@theme inline {
+  --color-hive: var(--bb-hive);
+  --color-root: var(--bb-root);
+  --color-bark: var(--bb-bark);
+  --color-ink: var(--bb-ink);
+  --color-flashbang: var(--bb-flashbang);
+  --color-berry: var(--bb-berry);
+  --color-berry-fill: var(--bb-berry-fill);
+  /* The focus outline: Bark on light (4.62:1 on Flashbang), Hive on charcoal. */
+  --color-focus: var(--bb-focus);
+}

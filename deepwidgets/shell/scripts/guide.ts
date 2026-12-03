@@ -99,6 +99,8 @@ mkdirSync(tokensOut, { recursive: true })
 for (const file of ['base.css', 'design-platform.css']) {
   copyFileSync(join(themeStyles, file), join(tokensOut, file))
 }
-// Copy Berberine theme tokens for the rebrand
-copyFileSync(join(import.meta.dirname, '..', 'src', 'berberine-tokens.css'), join(tokensOut, 'berberine-tokens.css'))
+// The berberine token sheet and the shared Tailwind definitions (design.tokens), which page.css imports.
+for (const file of ['berberine-tokens.css', 'glass.css']) {
+  copyFileSync(join(import.meta.dirname, '..', 'src', file), join(tokensOut, file))
+}
 console.log(`guide: copied token sheets and Berberine tokens into ${tokensOut}`)

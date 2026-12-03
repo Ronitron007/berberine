@@ -73,6 +73,9 @@ body {
   --dsw-alias-label-tertiary: var(--bb-flashbang-muted);
   --dsw-alias-label-primary-inverted: var(--bb-flashbang-bg);
   
+  /* The focus outline: Bark passes 3:1 on Flashbang, Root does not (2.27:1). */
+  --bb-focus: var(--bb-bark);
+
   /* Buttons - yellow requires border on light */
   --dsw-alias-button-primary-fill: var(--bb-hive);
   --dsw-alias-button-primary-border: var(--bb-bark);
@@ -118,7 +121,10 @@ body[data-ds-dark-theme] {
   --dsw-alias-label-tertiary: var(--bb-charcoal-muted);
   --dsw-alias-label-primary-inverted: var(--bb-ink);
   
-  /* Buttons - yellow on dark needs no border, uses Root for focus */
+  /* The focus outline on charcoal. */
+  --bb-focus: var(--bb-hive);
+
+  /* Buttons - yellow on dark needs no border */
   --dsw-alias-button-primary-fill: var(--bb-hive);
   --dsw-alias-button-primary-border: var(--bb-root);
   --dsw-alias-button-primary-text: var(--bb-ink);

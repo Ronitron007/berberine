@@ -14,6 +14,8 @@
 
 /* Berberine rebrand: custom theme tokens and branding */
 @import "./berberine-tokens.css" layer(theme);
+/* The shared Tailwind definitions of the look (design.tokens): palette colours, variants, and depth utilities. */
+@import "./glass.css";
 
 /* Bricolage Grotesque font for Berberine logo (OFL license in fonts/) */
 @font-face {
@@ -87,7 +89,7 @@ body {
   --destructive-foreground: var(--dsw-alias-label-primary-inverted);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
-  --ring: var(--dsw-alias-border-l3);
+  --ring: var(--bb-focus);
   --chart-1: var(--dsw-alias-brand-primary);
   --chart-2: var(--dsw-alias-state-success-primary);
   --chart-3: var(--dsw-alias-state-warn-primary);
