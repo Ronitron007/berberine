@@ -15,6 +15,9 @@
 @import "./dist/tokens/base.css" layer(theme);
 @import "./dist/tokens/design-platform.css" layer(theme);
 
+/* Berberine rebrand: custom theme tokens (inlined during build) */
+@import "./dist/tokens/berberine-tokens.css" layer(theme);
+
 /* The classes of the shadcn pieces and of the library that a page may import, and of the core state views. */
 @source "./src/ui";
 @source "./src/components";

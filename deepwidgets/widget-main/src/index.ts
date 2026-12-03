@@ -67,7 +67,7 @@ export const CATALOG = 'deepwidgets-main@1'
  * (`connect.wizard.async`), and while the panel shows a row that waits for the first call. The runtime also sends a
  * `data` frame to the page of main on each change of another widget, and the page then runs each query.
  */
-export const PROGRAM = `root = Panel("deepWidgets", [widgetsTab, settingsTab, connectTab])
+export const PROGRAM = `root = Panel("Berberine", [widgetsTab, settingsTab, connectTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
 settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents(), McpPort(s.port), LaunchAtLogin(s.loginItem, Action([@Run(s)]))])
 connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])

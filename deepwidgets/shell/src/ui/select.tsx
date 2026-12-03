@@ -49,12 +49,12 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
       disabled={disabled}
     >
       <div className={clsx("flex min-w-0 flex-col gap-1", className)} data-dw="select">
-        <SelectLabel className="text-xs text-muted-foreground data-disabled:opacity-50">{label}</SelectLabel>
+        <SelectLabel className="text-[11px] text-muted-foreground data-disabled:opacity-45">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none",
-            "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
-            "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-50 dark:bg-input/30",
+            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-input px-2.5 text-sm whitespace-nowrap shadow-[inset_0_1px_2px_var(--bb-depth-shadow)] transition-all outline-none",
+            "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-bark dark:focus-visible:outline-primary",
+            "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
           )}
           data-dw="select-trigger"
         >
@@ -66,7 +66,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         sideOffset={4}
         collisionPadding={8}
         className={clsx(
-          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md",
+          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md border border-input bg-popover p-1 text-popover-foreground shadow-[1px_1px_3px_var(--bb-depth-shadow)]",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-dw="select-content"
@@ -77,7 +77,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
             value={option.value}
             label={option.label}
             disabled={option.disabled === true}
-            className="relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+            className="relative flex w-full cursor-default items-center gap-2 rounded-sm py-1.5 pr-8 pl-2 text-xs outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-45"
           >
             <span className="min-w-0 truncate">{option.label}</span>
             <SelectItemIndicator className="absolute right-2 flex size-3.5 items-center justify-center">

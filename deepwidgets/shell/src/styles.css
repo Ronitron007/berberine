@@ -12,6 +12,17 @@
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/base.css" layer(theme);
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css" layer(theme);
 
+/* Berberine rebrand: custom theme tokens and branding */
+@import "./berberine-tokens.css" layer(theme);
+
+/* Bricolage Grotesque font for Berberine logo (OFL license in fonts/) */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/BricolageGrotesque[opsz,wdth,wght].ttf') format('truetype');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 @source "./";
 /* The core's state views use the utility classes `text-xs underline` (agent_library.main_split). */
 @source "../../widget-kit/src";
