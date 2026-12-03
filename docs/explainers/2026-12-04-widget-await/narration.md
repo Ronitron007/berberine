@@ -4,7 +4,7 @@ A person opens a review widget on the desktop. The person picks the plan Pro and
 
 But nothing tells the agent that the person pressed the button. This video shows why, how we found a design, the mistakes we made on the way, and one real run.
 
-Here is the whole path. The page of the widget sends the click to the widget host. The widget host is the deepWidgets process that runs the server code of each widget. It writes the new state, and then it adds one line to the change log. The change log is the list of each change, in order.
+Here is the whole path. The page of the widget sends the click to the widget host. The widget host is the deepWidgets process that runs the server code of each widget. It writes the new state, and then it adds lines to the change log. The change log is the list of each change, in order.
 
 The last part of the path is empty. Nothing carries the news from the change log to the agent.
 
@@ -74,7 +74,7 @@ A client can open a listen request for changes of a resource. When the resource 
 
 That notification carries only the address. It does not carry the new data. The client must read the resource again.
 
-Now look at what Claude Code really asked for in our run. Its listen request asked only for changes of the tool list. It asked for no resource. And the rule for a notification stays. The client gets it. MCP does not say that the model gets it.
+Now look at what Claude Code really asked for in our run. Our server offers no resources. Claude Code sent one listen request, and it asked only for changes of the tool list. And the rule for a notification stays. The client gets it. MCP does not say that the model gets it.
 
 ## the_rule
 
@@ -116,7 +116,7 @@ When you ask for changes after a cursor, you get each record with a higher seque
 
 Sometimes the change log can not answer from a cursor. Then it gives a reset.
 
-This occurs in two cases. The first case is a cursor from an earlier start of the widget host. Its epoch is different, and the old log is gone, because the log lives only in memory.
+This occurs mainly in two cases. The first case is a cursor from an earlier start of the widget host. Its epoch is different, and the old log is gone, because the log lives only in memory.
 
 The second case is a cursor that is too old. The log keeps one thousand records, so the oldest records fall off the end.
 
@@ -142,7 +142,7 @@ Polling has a cost. Each question is a tool request, and each tool request costs
 
 The spec adds one tool. Its name is widget await.
 
-The agent gives it a cursor, as before. First, the widget host examines the change log. If a matching record is there, it answers at once.
+The agent gives it a cursor, as before. First, the widget host examines the change log. If a matching record is there, and its call does not still run, it answers at once.
 
 If no record matches, the widget host keeps the request open. We name this a held call. A held call is a request that the server answers later, when it has news. So one held call replaces many rounds of polling.
 
@@ -152,7 +152,7 @@ The tool adds a listener. A listener is a function that the change log calls for
 
 The tool takes a few inputs. Since is the cursor. Slugs, kinds, and actions are filters. Exclude self skips the records of the agent itself. The time limit is twenty-five seconds by default and forty-five seconds at most.
 
-The tool gives one of three results. Changed gives each matching record and a new cursor. Timeout gives only a cursor, and the agent waits again from it. Reset tells the agent to read the widget again.
+The tool gives one of three results, or an error. Changed gives each matching record and a new cursor. Timeout gives only a cursor, and the agent waits again from it. Reset tells the agent to read the widget again.
 
 Exclude self matters in a game. The agent writes a move and then waits for the move of the person. Without exclude self, the agent wakes on its own move.
 
@@ -178,11 +178,11 @@ Then an independent reviewer ran the branch and tried to break it. The review ga
 
 ## split_wake
 
-The first finding was a split wake. A held wait with no kind filter woke up in the middle of a call.
+One finding was a split wake. A held wait with no kind filter woke up in the middle of a call.
 
 Look at the real records of our submit. Record six is the first write. Record seven is the second write, and record eight is the call record. Records seven and eight landed three hundred fifteen milliseconds after record six.
 
-The first commit ended the wait on the first match. So in our run, an agent with no kind filter would wake at record six. The choice is in the state, but the review is not complete.
+The first commit ended the wait on the first match. Take an agent in our run that waits for the action submit, with no kind filter. The first commit would wake it at record six. The choice is in the state, but the review is not complete.
 
 ## the_fix
 
@@ -190,13 +190,13 @@ The fix is one rule. A held wait does not end in the middle of a call.
 
 A state record with an action name comes from a mutation call that still runs. So the wait holds on. It ends when the call record of that widget lands, or at the time limit.
 
-A state record with no action name comes from a timer. No call exists, so that record ends the wait at once.
+A state record with no action name comes from host code, such as a timer. It ends the wait at once, unless the wait already saw a call that still runs.
 
-With the fix, the same submit gives one result with all three records: two state records and the call record. This ends the split wake. On the first commit, the new check fails, so that commit acts as a mutant for it.
+With the fix, the same submit gives one result with all three records: two state records and the call record. This ends the split wake. On the first commit, the new check would fail, so that commit acts as a mutant for it.
 
 ## mcp_off
 
-The second finding was a wait that stayed open after the MCP server stopped. The MCP server is a plugin of the widget host. A plugin can stop or reload while the widget host runs.
+Another finding was a wait that stayed open after the MCP server stopped. The MCP server is a plugin of the widget host. A plugin can stop or reload while the widget host runs.
 
 The fix keeps a set of the held waits. When the plugin stops, it ends each wait with the error server stopped. The error tells the agent to call again with the same cursor.
 
@@ -204,13 +204,13 @@ The check turned the plugin off during a held wait. The wait ended five hundred 
 
 ## busy
 
-The third finding was a call that ends busy. Busy means that the call did not run. For example, it waited too long behind another call of the same widget.
+A third finding was a call that ends busy. Busy means that the call did not run. For example, it waited too long behind another call of the same widget.
 
 The check found no call record for it. This was not a defect. A call that never runs changes nothing, and its caller already has the error. The spec had no rule for this case, so we added one. A call that never runs gives no call record.
 
 ## split_reload
 
-The fourth finding looked real, but it was not. The reviewer saw a held wait end with removed alone, during a reload. A reload logs removed, and then added for the new version.
+The last finding looked real, but it was not. The reviewer saw a held wait end with removed alone, during a reload. A reload logs removed, and then added for the new version.
 
 But the proof stopped the plugin of a widget by hand and added it back later. No product flow does that. A real reload logs removed and added in one step, with no await between. So one result always has both records.
 
@@ -222,17 +222,17 @@ Then we ran a real agent. The agent was Claude Code with the model Sonnet five p
 
 On the screen is the exact prompt. It asks the agent to wait for the submit, and then to tell the choice. It also says, do not change the widget.
 
-The widget review has two actions. Save draft writes one time. Submit writes the choice, waits three hundred milliseconds, and writes complete.
+The widget review has three actions. Get reads the state. Save draft writes one time. Submit writes the choice, waits three hundred milliseconds, and writes complete.
 
 Claude Code started our adapter on the standard input transport, through a small program that logs each message. A script played the person through the page route. It waited until the agent held a wait. Three seconds later, it saved a draft. Two seconds after that, it pressed submit.
 
 ## six_calls
 
-The agent made six tool calls. First, it called deepWidgets modes, as the server instructions say. A mode is a group of tools that the operator can turn on or off. Then it read the guide of the mode interact.
+The agent made six tool calls. First, it called deepWidgets modes, as the server instructions say. A mode is a group of tools. The operator can turn each mode off, except the mode interact.
 
-Next it called widget list and got the cursor, the epoch and the number three. Then it called widget describe to read the widget. It got the cursor before the read, as the guide says.
+In its next answer, the model called three tools together. They were the guide of the mode interact, widget list, and widget describe. Widget list gave the cursor, the epoch and the number three. So the agent got the cursor before the read of the widget. The guide also gives this order.
 
-Then it called widget await with the slug review, the kind call, and the action submit. It set the time limit to forty-five seconds. It set no exclude self, because it did not write. After the answer, it called widget describe again and read the choice.
+Then it called widget await with the slug review, the kind call, and the action submit. It set the time limit to forty-five seconds. It set no exclude self. It did not write, so it needed none. After the answer, it called widget describe again and read the choice.
 
 ## the_timeline
 
@@ -240,9 +240,9 @@ Now follow the clock. Second zero is the start of the held wait.
 
 At about three point two seconds, save draft landed as records four and five. Record five is a call record, but its action is save draft. The filter asked for submit, so the wait held on.
 
-At about five point two seconds, the first write of submit landed as record six. Records seven and eight landed three hundred fifteen milliseconds later. Four milliseconds after record eight, the answer reached the agent.
+At about five point two seconds, the first write of submit landed as record six. Records seven and eight landed three hundred fifteen milliseconds later. Four milliseconds after record eight, the answer reached Claude Code.
 
-The answer had one record: record eight, the call record, with the outcome ok. The agent read the widget and said the choice was Pro. The run took seven turns, and the model wrote five hundred fifty-five tokens.
+The answer had one record: record eight, the call record, with the outcome ok. The agent read the widget and said the choice was Pro. The model wrote five hundred fifty-five tokens. Claude Code counted seven turns. Its turn is a smaller step than a turn in this video.
 
 ## limits
 
@@ -260,7 +260,7 @@ And here is what the run does not prove.
 
 It is one run, with one client. The person was a fast script. So the wait never reached its time limit, and the loop on timeout never ran. The run had no failed submit.
 
-The run was not fully cut off from the machine. The widget host used a new folder, but Claude Code still loaded its built-in plugins.
+The run used a widget host with no desktop app. So it did not test the desktop path, and no real page sent the clicks. The run was also not fully cut off from the machine. The widget host used a new folder, but Claude Code still loaded its built-in plugins.
 
 We merged no code. The tool lives on the experiment branch, in the mode interact, and the spec is still a proposal. The operator decides.
 

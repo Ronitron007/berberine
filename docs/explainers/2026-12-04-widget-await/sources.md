@@ -42,7 +42,7 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | the_rule | No text in the specification lets a server start a model turn | SPEC `turn_delivery.why` (web, checked 2026-12-02) | verified (SPEC) |
 | the_rule | Claude Code channels and finished MCP tasks can reach an idle session | CC: "A channel is an MCP server that pushes events into your running Claude Code session.". "If Claude is idle when the result arrives, Claude starts on it unprompted." | verified (CC). Not in the voice as a claim of the run. |
 | time_limits | Codex `tool_timeout_sec` default 60 s | SPEC `turn_delivery.clients` (web) | verified (SPEC) |
-| time_limits | Claude Code default about 28 h. Main-chat call moves to background after 2 minutes | CC (summary of the page, not verbatim) and SPEC | verified (SPEC), CC wording not verbatim |
+| time_limits | Claude Code default about 28 h. Main-chat call moves to background after 2 minutes | CC (read verbatim by the fact-check on 2026-12-04) and SPEC | verified |
 | change_log | One list, 1000 records, in memory | W:34 `CHANGE_LOG_SIZE = 1_000`, W `const log: WidgetChange[] = []` | verified |
 | change_log | Record fields `seq, at, slug, kind, by, action?, rev?` and kinds before the work | W `WidgetChange` at `f0f0b7f3f5` | verified |
 | cursor | Cursor is `<epoch>:<seq>`. Epoch is 8 characters of a random UUID at each start | W `cursor`, W `epoch = randomUUID().slice(0, 8)` | verified |
