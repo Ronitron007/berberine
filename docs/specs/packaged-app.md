@@ -59,7 +59,7 @@ Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtu
 
 On 2026-12-02 the operator decided that GitHub Actions runs no test and no pull request check. The checks of the app are the local scripts that `CLAUDE.md` lists in `head.checks`. The operator and the agents run them on the Mac.
 
-GitHub Actions builds only a release candidate. The unit `ci.release_build` adds that build.
+GitHub Actions will build only a release candidate. No workflow exists until the unit `ci.release_build` adds one.
 
 ## Desktop release identity `packaged_app.release`
 
