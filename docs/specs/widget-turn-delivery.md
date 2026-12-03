@@ -109,9 +109,9 @@ Rules, each with its reason:
 
 - The tool gives each match, not only the first one. A wait that starts after a burst gives the whole burst in one result.
 
-- A held wait does not end in the middle of a call. A `state` record with an action name comes from a call that still runs. The wait then ends when the `call` record of that widget lands, or at the time limit. A `state` record with no action name comes from a timer and ends the wait at once.
+- A held wait does not end in the middle of a call. A `state` record with an action name comes from a call that still runs. The wait then ends when the `call` record of that widget lands, or at the time limit. A `state` record with no action name comes from a timer. It ends the wait at once, unless a call that the wait already saw still runs. In that case the wait ends with that call.
 
-- A held wait does not end in the middle of a reload. While the installer of `@deepwidgets/mcp` works on a widget, a `removed` record of that widget ends the wait only when that installer job ends. A reload then gives `removed` and `added` in one result. A Turn off gives `removed` alone, because its job ends with the widget gone.
+- A reload needs no rule. A reload, and an install over a widget that exists, log `removed` and `added` in one synchronous step (`widgets/src/index.ts`, `entry.end` and `promote`). Thus one result has both. A Turn off and a `widget_remove` log `removed` alone.
 
 - The host applies the `main` exclusion before it matches. Today `widget_changes` filters after the read, which can leave an empty result that advances no workflow.
 
@@ -126,7 +126,7 @@ Rules, each with its reason:
 | Event | What the client gets | Label |
 |---|---|---|
 | A match | `changed` | |
-| The MCP plugin stops or reloads | The wait ends, and its listener is gone. The client gets an error or a closed connection. | proposed |
+| The MCP plugin stops or reloads | The wait ends with the tool error `server-stopped`, and its listener is gone. The next step of the error is to call again with the same cursor. | ran on the experiment branch, 517 ms after the row turned off |
 | The time limit | `timeout` | |
 | The client closes the connection | Nothing. The handler gets an abort signal about 300 ms later and removes the listener. | ran, SDK 2.2.0 probe |
 | A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts:577`, `deepwidgets-mcp-port.ts:302` |
@@ -214,12 +214,12 @@ The first draft had two rows from a live install: eleven tools, and a chess widg
 
 ## What the review of the experiment changed `turn_delivery.review`
 
-On 3 December 2026 an independent reviewer ran the experiment branch `rohan/spike-widget-await`. Four findings changed this spec.
+On 3 December 2026 an independent reviewer ran the experiment branch `rohan/spike-widget-await`. Three findings changed this spec, and one did not.
 
 | Finding | Change |
 |---|---|
 | `await.split_wake`: a held wait ended after the first write of a call | The rule "a held wait does not end in the middle of a call" in `turn_delivery.tool` |
-| `await.split_reload`: a held wait ended with `removed` alone during a reload | The rule "a held wait does not end in the middle of a reload" |
+| `await.split_reload`: a held wait ended with `removed` alone during a reload | None. The proof disposed a plugin by hand and added it again, which no product flow does. A verifier ran each real path: no path logs `removed` and `added` apart. A first version of this section added a rule for it, and that rule is gone. |
 | `await.mcp_off`: a held wait stayed open after the MCP row turned off | The row for the MCP plugin in `turn_delivery.ends` |
 | `call_record.busy`: a call that ended `busy` had no `call` record | The rule "a call that never runs gives no `call` record" |
 
