@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * The load check of the unit `ui_sdk.select` (spec `ui_sdk`, `ui_sdk.placement`, `ui_sdk.version`, `ui_sdk.lazy`). It
+ * The load check of the units `ui_sdk.select` and `ui_sdk.controls` (spec `ui_sdk`, `ui_sdk.placement`, `ui_sdk.version`, `ui_sdk.lazy`). It
  * runs two builds, each with its real Vite config and one more plugin that records each output chunk: its file, its
  * imports, and each module with code in it, as tools/react-copies.mjs records them.
  * - The shell build: the config deepwidgets/shell/vite.config.ts, with the pages index.html and main.html.
@@ -12,6 +12,9 @@
  * page of a build must have no module of a package whose name starts with @ui-sdk/. The start load is each chunk that
  * the built html names, and each chunk that such a chunk imports statically, at any depth. Thus a page that uses no
  * Select loads no UI SDK at the start, also when its library extends the shell library.
+ * Each control part of the shell (`ui/select.tsx`, `ui/combobox.tsx`, `ui/slider.tsx`, `ui/dialog.tsx`, and
+ * `ui/popover.tsx`) must be in exactly one chunk of each build, that chunk must not be in the start load, and each part
+ * must have its own chunk (`ui_sdk.lazy`).
  * The check prints the size of the start load of each page, with gzip at level 9 (`ui_sdk.open.start_load`).
  * Prints `ui-sdk-load: pass` and exits 0 only when each check passes. Needs `corepack pnpm run build:artifacts` first.
  * It starts no host, and it needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the
@@ -32,6 +35,8 @@ const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template')
 /** The packages of UI SDK, and the version that the shell pins for each one (`ui_sdk.version`). */
 const PINNED = JSON.parse(readFileSync(join(SHELL, 'package.json'), 'utf8')).dependencies
 const UI_SDK = ['@ui-sdk/core', '@ui-sdk/react']
+/** The control parts that the shell library loads in lazy chunks (`ui_sdk.select`, `ui_sdk.controls`). */
+const CONTROL_PARTS = ['select', 'combobox', 'slider', 'dialog', 'popover']
 // The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
 const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-ui-sdk-load-')))
 const results = []
@@ -112,6 +117,16 @@ function checkBuild(build, chunks, outDir, pages, base) {
     check(`${build}: exactly one copy of ${name}, version ${String(PINNED[name])}`, found.length === 1 && found[0].version === PINNED[name], JSON.stringify(found))
   }
   const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
+  const starts = new Set(pages.flatMap((html) => startLoad(chunks, outDir, html, base)))
+  const partChunks = CONTROL_PARTS.map((name) => {
+    const suffix = `/deepwidgets/shell/src/ui/${name}.tsx`
+    return { name, files: chunks.filter((chunk) => chunk.modules.some((id) => id.split('?')[0].endsWith(suffix))).map((chunk) => chunk.file) }
+  })
+  for (const { name, files } of partChunks) {
+    check(`${build}: the part ui/${name}.tsx is in exactly one chunk, out of the start load`, files.length === 1 && !starts.has(files[0]), JSON.stringify(files))
+  }
+  const distinct = new Set(partChunks.map(({ files }) => files[0]))
+  check(`${build}: each control part has its own lazy chunk`, distinct.size === CONTROL_PARTS.length && !distinct.has(undefined), JSON.stringify(partChunks))
   for (const html of pages) {
     const files = startLoad(chunks, outDir, html, base)
     const scripts = files.filter((file) => byFile.has(file))

@@ -1,8 +1,9 @@
 /**
  * The component set `shadcn-widgets@1`: the widget-sized subset of the OpenUI shadcn example
  * (thesysdev/openui examples/design-systems/shadcn @ 9bc3192), plus the widget-only parts
- * Stat, Row, List, Empty, a reactive Input, a Checkbox with an action, a Button with action(), and a Select on UI SDK
- * (`ui_sdk.select`). The charts and the Select render from lazy chunks. Ported from the overnight shell spike.
+ * Stat, Row, List, Empty, a reactive Input, a Checkbox with an action, a Button with action(), and the controls on UI SDK:
+ * Select (`ui_sdk.select`), Combobox, Slider, Dialog, and Popover (`ui_sdk.controls`). The charts and the controls render
+ * from lazy chunks. Ported from the overnight shell spike.
  * @module @deepwidgets/shell/library
  */
 import { Suspense, lazy, useEffect, useId, useState } from 'react'
@@ -88,22 +89,55 @@ const Checkbox = defineComponent({
   },
 })
 
-// ui_sdk.value: `value` is what the Select shows, a $variable or a value from a Query. A $variable takes the new value at
-// once. A value from a Query changes only when the host answers, so the Select shows the choice until then, or for
+// ui_sdk.value: `value` is what a control shows, a $variable or a value from a Query. A $variable takes the new value
+// at once. A value from a Query changes only when the host answers, so the control shows the choice until then, or for
 // PENDING_MS after the action ends. `choice` is a $variable that gets the new value before `action` runs, so a Mutation
-// can read it. ui_sdk.lazy: the part ui/select.tsx, with UI SDK, renders from a lazy chunk, as the charts do, so a page
-// with no Select does not load UI SDK at the start.
+// can read it. ui_sdk.lazy: each control part, with UI SDK, renders from its own lazy chunk, as the charts do, so a
+// page with no control does not load UI SDK at the start.
 const SelectOptionSchema = z.union([z.string(), z.object({ value: z.string(), label: z.string(), disabled: z.boolean().optional() })])
+type OptionInput = z.infer<typeof SelectOptionSchema>
+const toOptions = (options: readonly OptionInput[]) => options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))
 /** How long a choice shows after its action ends while the host value stays the same, in ms. */
 const PENDING_MS = 1500
-const LazySelect = lazy(() => import('./ui/select.tsx').then((module) => ({ default: module.Select })))
-/** The label and an empty box of the height of the trigger, while the chunk of the Select loads. */
-const selectFallback = (label: string) => (
+
+/**
+ * The value rule of a control (`ui_sdk.value`): the value to show, and `commit`, which takes a choice of the person.
+ * `kind` keeps the state fields of each kind of control apart.
+ */
+function useChoice<T>(kind: string, label: string, valueProp: unknown, choiceProp: unknown, plan: unknown) {
+  const trigger = useTriggerAction()
+  const shown = useStateField(`${kind}:${label}`, valueProp)
+  const choice = useStateField(`${kind}:${label}:choice`, choiceProp)
+  const [pending, setPending] = useState<{ value: T, base: unknown } | null>(null)
+  // The hold ends when the Query field leaves the value of the time of the choice, also with no action. Thus a later
+  // host write back to that value shows, and not the old choice.
+  useEffect(() => { setPending((current) => (current !== null && current.base !== shown.value ? null : current)) }, [shown.value])
+  const value = pending !== null && pending.base === shown.value ? pending.value : ((shown.value ?? null) as T | null)
+  const commit = (next: T) => {
+    if (shown.isReactive) shown.setValue(next)
+    else setPending({ value: next, base: shown.value })
+    if (choice.isReactive) choice.setValue(next)
+    if (plan === undefined) return
+    void Promise.resolve(trigger(label, undefined, plan as TriggerPlan)).finally(() => {
+      setTimeout(() => { setPending((current) => (current?.value === next ? null : current)) }, PENDING_MS)
+    })
+  }
+  return { value, commit }
+}
+
+/** The label and an empty box of the height of the control, while the chunk of a control part loads. */
+const controlFallback = (label: string) => (
   <div className="flex min-w-0 flex-col gap-1" aria-busy="true">
     <span className="text-xs text-muted-foreground">{label}</span>
     <div className="h-8 w-full rounded-md border border-input opacity-50" />
   </div>
 )
+/** A button of the height of a trigger, off, while the chunk of the Dialog or the Popover loads. */
+const triggerFallback = (label: string) => (
+  <div aria-busy="true"><button type="button" disabled className="h-8 rounded-md border border-input px-3 text-sm opacity-50">{label}</button></div>
+)
+
+const LazySelect = lazy(() => import('./ui/select.tsx').then((module) => ({ default: module.Select })))
 const Select = defineComponent({
   name: 'Select',
   description: 'Dropdown with a label. options: strings, or {value, label} objects. value: the shown value, a $variable or a Query field. action runs after a change. choice: a $variable that gets the new value before action runs; a Mutation reads it.',
@@ -115,26 +149,57 @@ const Select = defineComponent({
     choice: reactive(z.string().nullable().optional()),
   }),
   component: ({ props }) => {
-    const trigger = useTriggerAction()
-    const shown = useStateField(`select:${props.label}`, props.value)
-    const choice = useStateField(`select:${props.label}:choice`, props.choice)
-    const [pending, setPending] = useState<{ value: string, base: unknown } | null>(null)
-    const options = props.options.map((option) => (typeof option === 'string' ? { value: option, label: option } : option))
-    // The hold ends when the Query field leaves the value of the time of the choice, also with no action. Thus a later
-    // host write back to that value shows, and not the old choice.
-    useEffect(() => { setPending((current) => (current !== null && current.base !== shown.value ? null : current)) }, [shown.value])
-    const value = pending !== null && pending.base === shown.value ? pending.value : (shown.value ?? null)
+    const { value, commit } = useChoice<string>('select', props.label, props.value, props.choice, props.action)
     return (
-      <Suspense fallback={selectFallback(props.label)}>
-        <LazySelect label={props.label} options={options} value={value} onValueChange={(next) => {
-          if (shown.isReactive) shown.setValue(next)
-          else setPending({ value: next, base: shown.value })
-          if (choice.isReactive) choice.setValue(next)
-          if (props.action === undefined) return
-          void Promise.resolve(trigger(props.label, undefined, props.action as TriggerPlan)).finally(() => {
-            setTimeout(() => { setPending((current) => (current?.value === next ? null : current)) }, PENDING_MS)
-          })
-        }} />
+      <Suspense fallback={controlFallback(props.label)}>
+        <LazySelect label={props.label} options={toOptions(props.options)} value={value} onValueChange={commit} />
+      </Suspense>
+    )
+  },
+})
+
+const LazyCombobox = lazy(() => import('./ui/combobox.tsx').then((module) => ({ default: module.Combobox })))
+const Combobox = defineComponent({
+  name: 'Combobox',
+  description: 'Select with a text field: typed text filters the options by label, and Enter chooses the first match. options, value, action, and choice as in Select. placeholder: the text of the empty field.',
+  props: z.object({
+    label: z.string(),
+    options: z.array(SelectOptionSchema),
+    value: reactive(z.string().nullable().optional()),
+    action: action().optional(),
+    choice: reactive(z.string().nullable().optional()),
+    placeholder: z.string().optional(),
+  }),
+  component: ({ props }) => {
+    const { value, commit } = useChoice<string>('combobox', props.label, props.value, props.choice, props.action)
+    return (
+      <Suspense fallback={controlFallback(props.label)}>
+        <LazyCombobox label={props.label} options={toOptions(props.options)} value={value} onValueChange={commit}
+          {...(props.placeholder === undefined ? {} : { placeholder: props.placeholder })} />
+      </Suspense>
+    )
+  },
+})
+
+const LazySlider = lazy(() => import('./ui/slider.tsx').then((module) => ({ default: module.Slider })))
+const Slider = defineComponent({
+  name: 'Slider',
+  description: 'Number in a range, with a thumb. step: the size of one step, 1 by default. value: the shown number, a $variable or a Query field. action runs one time when a drag or a key press ends, not at each move. choice: a $variable that gets the new number before action runs; a Mutation reads it.',
+  props: z.object({
+    label: z.string(),
+    min: z.number(),
+    max: z.number(),
+    step: z.number().optional(),
+    value: reactive(z.number().nullable().optional()),
+    action: action().optional(),
+    choice: reactive(z.number().nullable().optional()),
+  }),
+  component: ({ props }) => {
+    const { value, commit } = useChoice<number>('slider', props.label, props.value, props.choice, props.action)
+    return (
+      <Suspense fallback={controlFallback(props.label)}>
+        <LazySlider label={props.label} min={props.min} max={props.max} value={typeof value === 'number' ? value : null} onValueCommit={commit}
+          {...(props.step === undefined ? {} : { step: props.step })} />
       </Suspense>
     )
   },
@@ -169,7 +234,7 @@ const LineChart = defineComponent({
   component: ({ props }) => <Suspense fallback={chartFallback}><LazyLine props={props satisfies ChartProps} /></Suspense>,
 })
 
-const leafRefs = [CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Badge, Progress, Alert, Separator, Table, Empty, BarChart, LineChart]
+const leafRefs = [CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Combobox, Slider, Badge, Progress, Alert, Separator, Table, Empty, BarChart, LineChart]
   .map((component) => component.ref)
 
 const Row = defineComponent({
@@ -186,15 +251,41 @@ const List = defineComponent({
   component: ({ props, renderNode }) => <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>,
 })
 
+// ui_sdk.controls: the Dialog and the Popover hold program nodes. Their open state is page state, in the part.
+const popupChildren = () => z.array(z.union([...leafRefs, Row.ref, List.ref]))
+const LazyDialog = lazy(() => import('./ui/dialog.tsx').then((module) => ({ default: module.Dialog })))
+const Dialog = defineComponent({
+  name: 'Dialog',
+  description: 'Button that opens a modal box with a title and children. Escape, the close button, and a press on the backdrop close it. A Button inside runs its action, and the box stays open.',
+  props: z.object({ label: z.string(), title: z.string(), children: popupChildren() }),
+  component: ({ props, renderNode }) => (
+    <Suspense fallback={triggerFallback(props.label)}>
+      <LazyDialog label={props.label} title={props.title}>{renderNode(props.children)}</LazyDialog>
+    </Suspense>
+  ),
+})
+
+const LazyPopover = lazy(() => import('./ui/popover.tsx').then((module) => ({ default: module.Popover })))
+const Popover = defineComponent({
+  name: 'Popover',
+  description: 'Button that opens a small box next to it with children. Escape and a press outside close it.',
+  props: z.object({ label: z.string(), children: popupChildren() }),
+  component: ({ props, renderNode }) => (
+    <Suspense fallback={triggerFallback(props.label)}>
+      <LazyPopover label={props.label}>{renderNode(props.children)}</LazyPopover>
+    </Suspense>
+  ),
+})
+
 const Card = defineComponent({
   name: 'Card',
   description: 'The widget body. Children stack top to bottom.',
-  props: z.object({ children: z.array(z.union([...leafRefs, Row.ref, List.ref])) }),
+  props: z.object({ children: z.array(z.union([...leafRefs, Row.ref, List.ref, Dialog.ref, Popover.ref])) }),
   component: ({ props, renderNode }) => <div className="flex flex-col gap-3 min-w-0" data-dw="card">{renderNode(props.children)}</div>,
 })
 
 /** The library of `shadcn-widgets@1`. The root is `Card`. */
 export const widgetLibrary = createLibrary({
   root: 'Card',
-  components: [Card, Row, List, CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Badge, Progress, Alert, Separator, Table, Col, Empty, BarChart, LineChart, Series],
+  components: [Card, Row, List, Dialog, Popover, CardHeader, TextContent, Stat, Button, Input, Checkbox, Select, Combobox, Slider, Badge, Progress, Alert, Separator, Table, Col, Empty, BarChart, LineChart, Series],
 })

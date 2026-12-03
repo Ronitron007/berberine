@@ -1,0 +1,67 @@
+import { useId, useState } from "react";
+import { Slider as SliderRoot, SliderControl, SliderIndicator, SliderThumb, SliderTrack, SliderValue } from "@ui-sdk/react/slider";
+
+import { clsx } from "clsx";
+
+// deepWidgets `ui_sdk.controls`: one closed Slider on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), with one thumb.
+// The props are ours, and no UI SDK part, prop, or change detail goes out (`ui_sdk.surface`). The classes use the token
+// map of page.css (`ui_sdk.theme`). The keys and the pointer are those of UI SDK. While the thumb moves, the part shows
+// the moving value. `onValueCommit` runs one time for each commit of UI SDK: the end of a drag, the release of a key,
+// or an adjust of a screen reader (`ui_sdk.value`). It never runs at each move.
+
+export interface SliderProps {
+  /** The visible label. It is also the accessible name of the thumb. */
+  label: string;
+  min: number;
+  max: number;
+  /** How far one step moves, from `min`. The default is 1. */
+  step?: number;
+  /** The value. `null` shows `min`. */
+  value: number | null;
+  /** Runs one time when a person commits a new value. */
+  onValueCommit: (value: number) => void;
+  disabled?: boolean;
+  /** Layout classes of the outer element, such as a width. */
+  className?: string;
+}
+
+function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = false, className }: SliderProps) {
+  const labelId = useId();
+  // The value while the thumb moves. It ends at the commit, and then `value` shows again.
+  const [moving, setMoving] = useState<number | null>(null);
+  return (
+    <SliderRoot<number>
+      value={moving ?? value ?? min}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      onValueChange={(next) => {
+        setMoving(next);
+      }}
+      onValueCommit={(next) => {
+        setMoving(null);
+        onValueCommit(next);
+      }}
+      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-50", className)}
+      data-dw="slider"
+    >
+      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span id={labelId} className="truncate">{label}</span>
+        <SliderValue className="tabular-nums text-foreground" data-dw="slider-value" />
+      </div>
+      <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
+        <SliderTrack className="h-1.5 w-full grow rounded-full bg-muted">
+          <SliderIndicator className="rounded-full bg-primary" />
+          <SliderThumb
+            aria-labelledby={labelId}
+            className="block size-4 rounded-full border border-primary bg-background shadow-sm transition-[box-shadow] outline-none has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            data-dw="slider-thumb"
+          />
+        </SliderTrack>
+      </SliderControl>
+    </SliderRoot>
+  );
+}
+
+export { Slider };
