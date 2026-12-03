@@ -19,3 +19,48 @@
   /* The focus outline: Bark on light (4.62:1 on Flashbang), Hive on charcoal. */
   --color-focus: var(--bb-focus);
 }
+
+/* The depth looks of the parts (docs/brand/mocks/storybook.html `.raised`, `.accent`, `.pressed`, `.well`). Each class
+   holds its shadows and its fallbacks (`design.fallbacks`):
+   - `prefers-reduced-transparency: reduce`: no soft shadow; the 1 px line of the part stays.
+   - `prefers-contrast: more`: a solid 1 px ring in the text colour in place of the soft shadows.
+   - `forced-colors: active`: no shadow, and a 1 px `CanvasText` border.
+   A part writes the class in its own file, for example `brne-raised active:brne-pressed`. The state rules inside a
+   class use `:where()`, so they keep the specificity of the class. */
+@custom-variant reduced-transparency (@media (prefers-reduced-transparency: reduce));
+
+@utility brne-raised {
+  box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow);
+  @media (prefers-reduced-transparency: reduce) { box-shadow: none !important; }
+  @media (prefers-contrast: more) { box-shadow: 0 0 0 1px var(--foreground) !important; }
+  @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }
+}
+
+/* The Hive fill: Ink text, a Bark border (the brand: yellow needs a border on light), and Root when pressed. */
+@utility brne-accent {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--bb-bark);
+  box-shadow: -1px -1px 0 rgb(255 255 255 / 0.18), 1px 1px 3px var(--bb-depth-shadow);
+  &:where(:active) { background-color: var(--bb-root); box-shadow: inset 1px 1px 2px rgb(0 0 0 / 0.35); translate: 0 1px; }
+  @media (prefers-reduced-transparency: reduce) { box-shadow: none !important; }
+  @media (prefers-contrast: more) { box-shadow: 0 0 0 1px var(--foreground) !important; }
+  @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }
+}
+
+@utility brne-pressed {
+  box-shadow: inset 1px 1px 2px var(--bb-depth-shadow);
+  translate: 0 1px;
+  @media (prefers-reduced-transparency: reduce) { box-shadow: none !important; }
+  @media (prefers-contrast: more) { box-shadow: inset 0 0 0 1px var(--foreground) !important; }
+  @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }
+}
+
+/* The fill of a field, a track, or a tab list. Its line comes from the part (`border-input`), which passes 3:1. */
+@utility brne-well {
+  background-color: var(--well);
+  box-shadow: inset 0 1px 2px var(--bb-depth-shadow);
+  @media (prefers-reduced-transparency: reduce) { box-shadow: none !important; }
+  @media (prefers-contrast: more) { box-shadow: inset 0 0 0 1px var(--foreground) !important; }
+  @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }
+}

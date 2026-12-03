@@ -13,7 +13,7 @@ function Progress({
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
-      className={clsx("relative h-2 w-full overflow-hidden rounded-sm bg-muted border border-input shadow-[inset_0_1px_2px_var(--bb-depth-shadow)]", className)}
+      className={clsx("relative h-2 w-full overflow-hidden rounded-sm border border-input brne-well", className)}
       {...props}
     >
       <ProgressPrimitive.Indicator

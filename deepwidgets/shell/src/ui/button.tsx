@@ -14,12 +14,12 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border border-bark bg-primary text-primary-foreground shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_rgba(255,255,255,0.18)] active:shadow-[inset_1px_1px_2px_rgba(0,0,0,0.35)] active:translate-y-px dark:shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)]",
+        default: "border brne-accent",
         destructive:
-          "border border-berry bg-destructive text-flashbang shadow-[1px_1px_3px_var(--bb-depth-shadow)] active:shadow-[inset_1px_1px_2px_var(--bb-depth-shadow)] active:translate-y-px dark:bg-berry-fill",
+          "border border-berry bg-destructive text-destructive-foreground brne-raised active:brne-pressed dark:bg-berry-fill",
         outline:
-          "border border-input bg-card shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)] hover:bg-accent active:bg-well active:shadow-[inset_1px_1px_2px_var(--bb-depth-shadow)] active:translate-y-px",
-        secondary: "border border-input bg-secondary text-secondary-foreground shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)] hover:bg-secondary/80 active:translate-y-px",
+          "border border-input bg-card brne-raised hover:bg-accent active:bg-well active:brne-pressed",
+        secondary: "border border-input bg-secondary text-secondary-foreground brne-raised hover:bg-secondary/80 active:brne-pressed",
         ghost: "border border-transparent bg-transparent hover:bg-accent dark:hover:bg-accent/50",
         link: "text-foreground underline-offset-4 hover:underline",
       },

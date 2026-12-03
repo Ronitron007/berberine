@@ -52,7 +52,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         <SelectLabel className="text-[11px] text-muted-foreground data-disabled:opacity-45">{label}</SelectLabel>
         <SelectTrigger
           className={clsx(
-            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-well px-2.5 text-sm whitespace-nowrap shadow-[inset_0_1px_2px_var(--bb-depth-shadow)] transition-all outline-none",
+            "flex h-8 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input brne-well px-2.5 text-sm whitespace-nowrap transition-all outline-none",
             "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
             "data-placeholder:text-muted-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
           )}
@@ -66,7 +66,7 @@ function Select({ label, options, value, onValueChange, placeholder = "Select", 
         sideOffset={4}
         collisionPadding={8}
         className={clsx(
-          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md border border-input bg-popover p-1 text-popover-foreground shadow-[1px_1px_3px_var(--bb-depth-shadow)]",
+          "m-0 max-h-(--available-height) min-w-(--anchor-width) overflow-x-hidden overflow-y-auto rounded-md border border-input bg-popover p-1 text-popover-foreground brne-raised",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-dw="select-content"
