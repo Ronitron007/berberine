@@ -8,8 +8,9 @@ on:
     tags: ['deepwidgets-v*']
   workflow_dispatch:
 
+# The job makes a draft release with the disk image.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: desktop-release-${{ github.ref }}
@@ -97,16 +98,25 @@ jobs:
         if: always()
         run: rm -f apps/desktop/.env.macos "$RUNNER_TEMP"/developer-id.p12 "$RUNNER_TEMP"/AuthKey_*.p8
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: deepwidgets-mac-arm64
-          path: |
-            ${{ env.DMG }}
-            ${{ runner.temp }}/receipt.json
-          if-no-files-found: error
-          # 500 MB of storage holds one image of about 310 MB at a time.
-          retention-days: 1
-          compression-level: 0
+      # The artifact store holds 500 MB, and one image is about 310 MB. Release files do not use that store.
+      - name: Attach the disk image to a draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(node -p "require('./deepwidgets/release.json').version")"
+          build="$(node -p "require('./deepwidgets/release.json').build")"
+          commit="$(git rev-parse HEAD)"
+          title="deepWidgets $version (build $build)"
+          if [ "$HAS_SIGNING" != "true" ]; then title="$title unsigned"; fi
+          notes="Commit $commit. Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes "$notes" "$DMG" "$RUNNER_TEMP/receipt.json"
+          else
+            # A draft release makes no git tag until someone publishes it.
+            tag="deepwidgets-candidate-$version-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+            gh release create "$tag" --draft --target "$commit" --title "$title" --notes "$notes" "$DMG" "$RUNNER_TEMP/receipt.json"
+          fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && steps.build.outcome == 'failure'

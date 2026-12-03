@@ -66,8 +66,26 @@ test('workflow triggers only on a release tag or a manual run', () => {
   assert.doesNotMatch(workflowText, /pull_request|merge_group|branches:/)
 })
 
-test('workflow reads the repository only', () => {
-  assert.deepEqual(workflow.permissions, { contents: 'read' })
+test('workflow may write repository contents and nothing more', () => {
+  assert.deepEqual(workflow.permissions, { contents: 'write' })
+  for (const job of Object.values(workflow.jobs)) assert.equal(job.permissions, undefined)
+})
+
+const steps = Object.values(workflow.jobs).flatMap(job => job.steps)
+
+test('workflow attaches the image to a draft release and never replaces a release file', () => {
+  const creates = steps.filter(step => /gh release create/.test(step.run ?? ''))
+  assert.ok(creates.length > 0)
+  for (const step of creates) {
+    for (const line of step.run.split('\n').filter(line => line.includes('gh release create'))) assert.match(line, /--draft\b/)
+  }
+  assert.doesNotMatch(workflowText, /--clobber/)
+})
+
+test('no artifact upload holds the disk image', () => {
+  for (const step of steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))) {
+    assert.doesNotMatch(String(step.with?.path), /DMG|\.dmg/)
+  }
 })
 
 test('workflow pins each action to a full commit SHA', () => {
