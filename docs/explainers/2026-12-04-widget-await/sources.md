@@ -84,7 +84,7 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | the_timeline | The times of records 4 to 8, the answer, 4 ms | `run/changes.json`, `run/timing.json` | verified |
 | the_timeline | 7 turns, 555 output tokens, final text names `pro` | `run/summary.json` | verified |
 | limits | One log for all widgets. No outcome filter. No turn in an idle chat | W:34. `awaitInput`. SPEC `turn_delivery.goal`, `turn_delivery.open` | verified |
-| not_proven | Built-in plugins loaded in the run | `run/summary.json` `init.plugins` | verified |
+| not_proven | Built-in plugins loaded in each run | `init.plugins` of `run/`, `haiku/`, `sonnet2/` `summary.json` | verified |
 | not_proven | Nothing merged. Spec proposed | `git branch -r --contains 03bdb67d2d` gives no `main`. SPEC line 3 | verified |
 | three_runs | Same prompt and harness in all three runs | `diff` of the three `prompt.txt`, `command.txt` (only `--model` differs) | verified |
 | three_runs | Models `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-sonnet-5-5` | `summary.json` `init.model` of each run | verified |
@@ -97,6 +97,6 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | second_wait | The first commit would end that wait at record 6 | `7b3ceabfa4` M: listener ends on the first match | inferred |
 | second_wait | 4 ms from the submit call record to the answer in each run | `submitToAnswerMs` of each `timing.json` | verified |
 | what_the_runs_show | The guide says to wait for kind call. The description of `widget_await` does not | `run/agent-mcp.jsonl` lines 8 and 12 | verified |
-| what_the_runs_show | The description is the one text each model is sure to see | three runs: the Haiku run used no guide | inferred |
+| what_the_runs_show | Each model gets the tool descriptions with `tools/list`. A model gets the guide only when it calls `widget_guide`. So the description is a surer place for the rule. | `tools/list` in each `agent-mcp.jsonl`. The Haiku run made no `widget_guide` call | inferred |
 | what_the_runs_show | Cost about 0.3 cents (Haiku), about 5 cents (each Sonnet run) | `total_cost_usd` 0.00286, 0.04892, 0.04848 | verified |
 | not_proven | Two Sonnet runs and one Haiku run, one client, the same fast person script, no failed submit | three `summary.json`, `changes.json` (every `call` outcome `ok`) | verified |

@@ -32,7 +32,7 @@ The client and the server send small JSON messages. There are three kinds, and t
 
 A request is a message that asks for something. Each request has an id. A response is the answer to one request, and it carries the same id.
 
-On the screen is a real pair from our run. The client sends a request with id four. It asks for the list of widgets. The response also has id four. So the client always knows which answer belongs to which question.
+On the screen is a real pair from our first run. The client sends a request with id four. It asks for the list of widgets. The response also has id four. So the client always knows which answer belongs to which question.
 
 Think of a ticket at a shop counter. You get a number, and the shop calls that number when your order is ready.
 
@@ -40,7 +40,7 @@ Think of a ticket at a shop counter. You get a number, and the shop calls that n
 
 The third kind is a notification. A notification is a message with no id. The receiver must not answer it.
 
-On the screen is a real notification from our run. The server tells the client that it accepted a listen request. A listen request is a request that stays open, so the server can send notifications on it. This message has a method and some data, but no id.
+On the screen is a real notification from our first run. The server tells the client that it accepted a listen request. A listen request is a request that stays open, so the server can send notifications on it. This message has a method and some data, but no id.
 
 Think of a note on the counter. You read it, and you do not reply.
 
@@ -74,7 +74,7 @@ A client can open a listen request for changes of a resource. When the resource 
 
 That notification carries only the address. It does not carry the new data. The client must read the resource again.
 
-Now look at what Claude Code really asked for in our run. Our server offers no resources. Claude Code sent one listen request, and it asked only for changes of the tool list. And the rule for a notification stays. The client gets it. MCP does not say that the model gets it.
+Now look at what Claude Code really asked for in our runs. Our server offers no resources. In each run, Claude Code sent one listen request, and it asked only for changes of the tool list. And the rule for a notification stays. The client gets it. MCP does not say that the model gets it.
 
 ## the_rule
 
@@ -100,7 +100,7 @@ So our server must answer in less than sixty seconds, the lowest limit that we k
 
 Now look at what deepWidgets already had. The change log lives in the memory of the widget host. It is one list for all widgets, and it keeps the last one thousand records.
 
-A record is one line of the change log. On the screen is a real record from our run. It has a sequence number, a time, the slug of the widget, and the kind. It also has a field with the name by, the action, and the state revision.
+A record is one line of the change log. On the screen is a real record from our first run. It has a sequence number, a time, the slug of the widget, and the kind. It also has a field with the name by, the action, and the state revision.
 
 Before this work, the change log had four kinds: added, removed, state, and program. A state record means that a write of state landed. Each record gets the next sequence number.
 
@@ -108,7 +108,7 @@ Before this work, the change log had four kinds: added, removed, state, and prog
 
 A cursor is a mark for a place in the change log. It has two parts with a colon between them.
 
-The first part is the epoch. The epoch is a short random code that the widget host makes at each start. The second part is a sequence number. In our run, the cursor was the epoch, a colon, and the number three. It means the place after record three.
+The first part is the epoch. The epoch is a short random code that the widget host makes at each start. The second part is a sequence number. In our first run, the cursor was the epoch, a colon, and the number three. It means the place after record three.
 
 When you ask for changes after a cursor, you get each record with a higher sequence number.
 
@@ -128,7 +128,7 @@ Each record has a field with the name by. It looks like the name of a person, bu
 
 A write through the page route gives the value user. A write through MCP gives the id of the agent. A write from host code gives the word plugin and the name of that code. Host code can also name its own writer. The widget host itself writes host for added and removed.
 
-The page route is the address that the page sends its calls to. So user means only that the request came through the page route. In our run, a script played the person through that route. Its records say user too.
+The page route is the address that the page sends its calls to. So user means only that the request came through the page route. In our runs, a script played the person through that route. Its records say user too.
 
 ## polling
 
@@ -180,9 +180,9 @@ Then an independent reviewer ran the branch and tried to break it. The review ga
 
 One finding was a split wake. A held wait with no kind filter woke up in the middle of a call.
 
-Look at the real records of our submit. Record six is the first write. Record seven is the second write, and record eight is the call record. Records seven and eight landed three hundred fifteen milliseconds after record six.
+Look at the real records of the submit in our first run. Record six is the first write. Record seven is the second write, and record eight is the call record. Records seven and eight landed three hundred fifteen milliseconds after record six.
 
-The first commit ended the wait on the first match. Take an agent in our run that waits for the action submit, with no kind filter. The first commit would wake it at record six. The choice is in the state, but the review is not complete.
+The first commit ended the wait on the first match. Take an agent that waits for the action submit, with no kind filter. One of our runs had this wait, as you will see. The first commit would wake it at record six. The choice is in the state, but the review is not complete.
 
 ## the_fix
 
@@ -246,11 +246,11 @@ The answer had one record: record eight, the call record, with the outcome ok. T
 
 ## three_runs
 
-We did not stop at one run. With the same prompt, the same script, and the same limits, we ran Claude Code two more times. One run used Sonnet five point five again. The other run used Haiku five point five, a smaller and cheaper model.
+We did not stop at one run. With the same prompt, the same script, and the same limits, we ran Claude Code two more times. One run used Sonnet five point five again. The other run used Haiku five point five, a cheaper model.
 
 On the screen are the tool calls of the three runs, side by side. The two Sonnet runs made the same six calls. Each one read the guide, and then it waited for the kind call and the action submit.
 
-The Haiku run did not read the guide. Its first wait had only the slug review and the time limit. So the save of the draft ended it. The result had records four and five, the state record and the call record of save draft.
+The Haiku run did not read the guide. Its first wait had the cursor, the slug review, and the time limit. It had no kind filter and no action filter. So the save of the draft ended it. The result had records four and five, the state record and the call record of save draft.
 
 Haiku wrote that the person saved a draft but did not submit yet. Then it waited again, with the action submit. All three runs answered Pro.
 
@@ -268,7 +268,7 @@ What do the three runs show? The right use of the tool is in the guide. To wait 
 
 Each tool also has a description. A description is a short text that the server sends with the tool list. Widget await has a description too, but it does not tell the model to wait for the kind call.
 
-From three runs, we infer one more point. The description is the one text that each model is sure to see. This is an inference, not a measured rule.
+From three runs, we infer one more point. Each model gets the tool descriptions with the tool list. A model gets the guide only when it calls the guide. So the description is a surer place for the rule. This is an inference, not a measured rule.
 
 The Haiku run cost about three tenths of a cent. Each Sonnet run cost about five cents.
 
@@ -286,9 +286,9 @@ A held call works only in a turn. In an idle chat, no request is open, and deepW
 
 ## not_proven
 
-And here is what the run does not prove.
+And here is what the runs do not prove.
 
-There are three runs, with one client: two runs with Sonnet and one run with Haiku. Each time, the person was the same fast script. So no wait reached its time limit, and the loop on timeout never ran. No run had a failed submit.
+There are three runs, with one client. Two runs used Sonnet, and one run used Haiku. Each time, the person was the same fast script. So no wait reached its time limit, and the loop on timeout never ran. No run had a failed submit.
 
 Each run used a widget host with no desktop app. So the runs did not test the desktop path, and no real page sent the clicks. The runs were also not fully cut off from the machine. The widget host used a new folder, but Claude Code still loaded its built-in plugins.
 
