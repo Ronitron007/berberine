@@ -131,7 +131,6 @@ macOS ties the login item, the permissions, and the keychain items to the bundle
 | Head node | `CLAUDE.md`: `head.what`, `head.status`, `head.checks`, `head.commands`, and `head.map` |
 | Skills | `.agents/skills/cordis/`, `.agents/skills/widget-state-models/` with its TLA+ models and replays |
 | Hook | `.claude/hooks/head-node-reminder.sh` |
-| CI | `.github/workflows/desktop-ci.yml` |
 | Living docs | the specs, the plans, the canvas boards, and the READMEs. 234 files under `docs/` have the old name. Each record among them keeps it (`rename.keep`). |
 
 ## Migration `rename.migration`
