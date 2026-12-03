@@ -14,6 +14,8 @@ Abbreviations of this file:
 
 - `PLAN`: `docs/plans/widget-turn-delivery.md` at `85229acb37`.
 
+- `haiku/`: `~/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T18-57-57-863Z/`. `sonnet2/`: `~/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T18-58-28-462Z/`.
+
 - `MCP-x`: the MCP specification revision 2026-07-28, page x, read on 2026-12-04.
 
 - `CC`: https://code.claude.com/docs/en/mcp and https://code.claude.com/docs/en/channels, read on 2026-12-04 through a web-fetch agent.
@@ -84,3 +86,17 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | limits | One log for all widgets. No outcome filter. No turn in an idle chat | W:34. `awaitInput`. SPEC `turn_delivery.goal`, `turn_delivery.open` | verified |
 | not_proven | Built-in plugins loaded in the run | `run/summary.json` `init.plugins` | verified |
 | not_proven | Nothing merged. Spec proposed | `git branch -r --contains 03bdb67d2d` gives no `main`. SPEC line 3 | verified |
+| three_runs | Same prompt and harness in all three runs | `diff` of the three `prompt.txt`, `command.txt` (only `--model` differs) | verified |
+| three_runs | Models `claude-sonnet-5-5`, `claude-haiku-5-5`, `claude-sonnet-5-5` | `summary.json` `init.model` of each run | verified |
+| three_runs | Both Sonnet runs made the same six calls, with the guide, and one wait with `kinds: ["call"]`, `actions: ["submit"]` | `run/` and `sonnet2/` `summary.json` `toolCalls` | verified |
+| three_runs | Haiku did not call `widget_guide`. Its first wait had only `since`, `slugs`, `timeoutMs` | `haiku/summary.json` `toolCalls`, `haiku/agent-mcp.jsonl` | verified |
+| three_runs | The draft save ended the first Haiku wait with records 4 and 5 | `haiku/timing.json` `awaitAnswers[0]` | verified |
+| three_runs | Haiku wrote that a draft was saved and waited again with `actions: ["submit"]` | `haiku/claude-stream.jsonl` text and tool use | verified |
+| three_runs | All three runs answered `pro` | `lastText` of each `summary.json` | verified |
+| second_wait | The second Haiku wait held past record 6 and ended with records 6, 7, 8, 323 ms after record 6 | `haiku/timing.json` `awaitAnswers[1]`, `haiku/changes.json` (`1796324296521 - 1796324296198`) | verified |
+| second_wait | The first commit would end that wait at record 6 | `7b3ceabfa4` M: listener ends on the first match | inferred |
+| second_wait | 4 ms from the submit call record to the answer in each run | `submitToAnswerMs` of each `timing.json` | verified |
+| what_the_runs_show | The guide says to wait for kind call. The description of `widget_await` does not | `run/agent-mcp.jsonl` lines 8 and 12 | verified |
+| what_the_runs_show | The description is the one text each model is sure to see | three runs: the Haiku run used no guide | inferred |
+| what_the_runs_show | Cost about 0.3 cents (Haiku), about 5 cents (each Sonnet run) | `total_cost_usd` 0.00286, 0.04892, 0.04848 | verified |
+| not_proven | Two Sonnet runs and one Haiku run, one client, the same fast person script, no failed submit | three `summary.json`, `changes.json` (every `call` outcome `ok`) | verified |

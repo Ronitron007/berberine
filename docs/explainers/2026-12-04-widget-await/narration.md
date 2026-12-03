@@ -2,7 +2,7 @@
 
 A person opens a review widget on the desktop. The person picks the plan Pro and presses Submit. An agent asked for this review, and the agent must now read the choice.
 
-But nothing tells the agent that the person pressed the button. This video shows why, how we found a design, the mistakes we made on the way, and one real run.
+But nothing tells the agent that the person pressed the button. This video shows why, how we found a design, the mistakes we made on the way, and three real runs.
 
 Here is the whole path. The page of the widget sends the click to the widget host. The widget host is the deepWidgets process that runs the server code of each widget. It writes the new state, and then it adds lines to the change log. The change log is the list of each change, in order.
 
@@ -218,7 +218,7 @@ We added a rule for it, in the spec and in the code. A verifier then ran each re
 
 ## real_run_setup
 
-Then we ran a real agent. The agent was Claude Code with the model Sonnet five point five. It had only the deepWidgets tools, and a widget host in a new folder.
+Then we ran a real agent. In the first run, the agent was Claude Code with the model Sonnet five point five. It had only the deepWidgets tools, and a widget host in a new folder.
 
 On the screen is the exact prompt. It asks the agent to wait for the submit, and then to tell the choice. It also says, do not change the widget.
 
@@ -228,7 +228,7 @@ Claude Code started our adapter on the standard input transport, through a small
 
 ## six_calls
 
-The agent made six tool calls. First, it called deepWidgets modes, as the server instructions say. A mode is a group of tools. The operator can turn each mode off, except the mode interact.
+In the first run, the agent made six tool calls. First, it called deepWidgets modes, as the server instructions say. A mode is a group of tools. The operator can turn each mode off, except the mode interact.
 
 In its next answer, the model called three tools together. They were the guide of the mode interact, widget list, and widget describe. Widget list gave the cursor, the epoch and the number three. So the agent got the cursor before the read of the widget. The guide also gives this order.
 
@@ -236,13 +236,41 @@ Then it called widget await with the slug review, the kind call, and the action 
 
 ## the_timeline
 
-Now follow the clock. Second zero is the start of the held wait.
+Now follow the clock of the first run. Second zero is the start of the held wait.
 
 At about three point two seconds, save draft landed as records four and five. Record five is a call record, but its action is save draft. The filter asked for submit, so the wait held on.
 
 At about five point two seconds, the first write of submit landed as record six. Records seven and eight landed three hundred fifteen milliseconds later. Four milliseconds after record eight, the answer reached Claude Code.
 
 The answer had one record: record eight, the call record, with the outcome ok. The agent read the widget and said the choice was Pro. The model wrote five hundred fifty-five tokens. Claude Code counted seven turns. Its turn is a smaller step than a turn in this video.
+
+## three_runs
+
+We did not stop at one run. With the same prompt, the same script, and the same limits, we ran Claude Code two more times. One run used Sonnet five point five again. The other run used Haiku five point five, a smaller and cheaper model.
+
+On the screen are the tool calls of the three runs, side by side. The two Sonnet runs made the same six calls. Each one read the guide, and then it waited for the kind call and the action submit.
+
+The Haiku run did not read the guide. Its first wait had only the slug review and the time limit. So the save of the draft ended it. The result had records four and five, the state record and the call record of save draft.
+
+Haiku wrote that the person saved a draft but did not submit yet. Then it waited again, with the action submit. All three runs answered Pro.
+
+## second_wait
+
+Look at the second wait of Haiku. It had the action submit, but no kind filter. So record six, the first write of submit, matched it.
+
+This is the case of the split wake. On the first commit, the wait would end at record six. On the fixed branch, the wait held on. It ended three hundred twenty-three milliseconds later, when record eight, the call record, landed.
+
+The result had all three records of the submit. Four milliseconds after record eight, the answer reached Claude Code. Each of the three runs shows the same four milliseconds.
+
+## what_the_runs_show
+
+What do the three runs show? The right use of the tool is in the guide. To wait for a submission, the guide says, wait for the kind call. A cheaper model can skip the guide.
+
+Each tool also has a description. A description is a short text that the server sends with the tool list. Widget await has a description too, but it does not tell the model to wait for the kind call.
+
+From three runs, we infer one more point. The description is the one text that each model is sure to see. This is an inference, not a measured rule.
+
+The Haiku run cost about three tenths of a cent. Each Sonnet run cost about five cents.
 
 ## limits
 
@@ -252,15 +280,17 @@ The change log is one list for all widgets. A widget that writes often can push 
 
 There is no filter on the outcome yet. So a failed submit also wakes the agent, and the agent must check the outcome itself.
 
+The rule for a submission is in the guide. Widget await does not state it in its description. A model that skips the guide does not get it.
+
 A held call works only in a turn. In an idle chat, no request is open, and deepWidgets can not wake the agent. A long wait is a chain of held calls. After each timeout, the agent must call again.
 
 ## not_proven
 
 And here is what the run does not prove.
 
-It is one run, with one client. The person was a fast script. So the wait never reached its time limit, and the loop on timeout never ran. The run had no failed submit.
+There are three runs, with one client: two runs with Sonnet and one run with Haiku. Each time, the person was the same fast script. So no wait reached its time limit, and the loop on timeout never ran. No run had a failed submit.
 
-The run used a widget host with no desktop app. So it did not test the desktop path, and no real page sent the clicks. The run was also not fully cut off from the machine. The widget host used a new folder, but Claude Code still loaded its built-in plugins.
+Each run used a widget host with no desktop app. So the runs did not test the desktop path, and no real page sent the clicks. The runs were also not fully cut off from the machine. The widget host used a new folder, but Claude Code still loaded its built-in plugins.
 
 We merged no code. The tool lives on the experiment branch, in the mode interact, and the spec is still a proposal. The operator decides.
 
