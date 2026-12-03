@@ -18,7 +18,7 @@ const buttonVariants = cva(
         destructive:
           "border border-berry bg-destructive text-flashbang shadow-[1px_1px_3px_var(--bb-depth-shadow)] active:shadow-[inset_1px_1px_2px_var(--bb-depth-shadow)] active:translate-y-px dark:bg-berry-fill",
         outline:
-          "border border-input bg-card shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)] hover:bg-accent active:bg-input active:shadow-[inset_1px_1px_2px_var(--bb-depth-shadow)] active:translate-y-px",
+          "border border-input bg-card shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)] hover:bg-accent active:bg-well active:shadow-[inset_1px_1px_2px_var(--bb-depth-shadow)] active:translate-y-px",
         secondary: "border border-input bg-secondary text-secondary-foreground shadow-[1px_1px_3px_var(--bb-depth-shadow),-1px_-1px_0_var(--bb-depth-hilite)] hover:bg-secondary/80 active:translate-y-px",
         ghost: "border border-transparent bg-transparent hover:bg-accent dark:hover:bg-accent/50",
         link: "text-foreground underline-offset-4 hover:underline",

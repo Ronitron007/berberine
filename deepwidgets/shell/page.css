@@ -84,6 +84,8 @@ body {
   --destructive-foreground: var(--bb-on-berry);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
+  /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
+  --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
   --chart-1: var(--dsw-alias-brand-primary);
   --chart-2: var(--dsw-alias-state-success-primary);
