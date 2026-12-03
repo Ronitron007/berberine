@@ -51,7 +51,7 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | cursor | `changes(since)` gives records with `seq > sinceSeq` | W:1280 | verified |
 | reset | Reset for another epoch or a cursor older than the log | W:1277 | verified |
 | the_by_field | Page route `caller: 'user'`. MCP `caller: agentId`. Default `plugin:<fiber name>`. `host` for added and removed. Option `by` names another writer | W:1773, M:1117, W:821, W:2024, W:2040 | verified |
-| the_by_field | The person of the run was a script on the page route, and its records say `user` | `spike/run-experiment.mjs:286,292`, `run/changes.json` | verified |
+| the_by_field | The person of each run was a script on the page route. Its records say `user`. | `spike/run-experiment.mjs:286,292`, `changes.json` of `run/`, `haiku/`, `sonnet2/` | verified |
 | polling | `widget_changes` gives the changes after a cursor and a new cursor | tool description in `run/agent-mcp.jsonl` | verified |
 | held_call | The tool examines the log and adds its listener with no await between | M, `widget_await` body | verified |
 | held_call | The host runs on one thread | SPEC `turn_delivery.tool` | verified (SPEC) |
@@ -63,7 +63,7 @@ Labels: `verified` (read or ran the source), `inferred` (follows from read sourc
 | the_experiment | The plan names a mutant for each code unit, such as the listener before the read | PLAN `turn_delivery.plan.units` | verified |
 | the_experiment | An independent reviewer gave four findings | SPEC `turn_delivery.review` | verified (SPEC) |
 | split_wake | The first commit ended a wait on the first match | `7b3ceabfa4` M: `widgets.listen((change) => { if (matches(change)) end() })` | verified |
-| split_wake | In the run, records 7 and 8 landed 315 ms after record 6 | `run/changes.json` (`1796320012426 - 1796320012111`) | verified |
+| split_wake | In the first run, records 7 and 8 landed 315 ms after record 6 | `run/changes.json` (`1796320012426 - 1796320012111`) | verified |
 | split_wake | With no kind filter, the old code would wake at record 6 | old code read on the real records | inferred |
 | the_fix | A state record with an action holds the wait until a later call record of that slug | `03bdb67d2d` M `openWork` | verified |
 | the_fix | A timer write (no action) ends a wait at once | M `openWork`, check "a timer write of the same widget" | verified |
