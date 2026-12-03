@@ -86,7 +86,7 @@ jobs:
           set -o pipefail
           flag=""
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then flag="--release"; fi
-          node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$GITHUB_SHA" $flag | tee "$RUNNER_TEMP/receipt.json"
+          node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)" $flag | tee "$RUNNER_TEMP/receipt.json"
           {
             echo '```json'
             cat "$RUNNER_TEMP/receipt.json"
