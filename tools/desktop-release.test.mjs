@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { parseEnv } from 'node:util'
 import yaml from 'js-yaml'
+import { resolveMacOSSigningEnvironment } from '../apps/desktop/scripts/desktop-release-environment.mjs'
 import { signingEnvText } from './write-macos-signing-env.mjs'
 
 const workflowPath = process.env.DESKTOP_RELEASE_WORKFLOW ?? new URL('../.github/workflows/desktop-release.yml', import.meta.url)
@@ -11,7 +12,7 @@ const workflow = yaml.load(workflowText)
 
 const inputs = {
   RUNNER_TEMP: '/runner/temp',
-  SIGNING_IDENTITY: 'Developer ID Application: Fixture (TEAM123456)',
+  SIGNING_IDENTITY: 'Fixture (TEAM123456)',
   TEAM_ID: 'TEAM123456',
   CERTIFICATE_PASSWORD: 'pass\'word"with quotes',
   API_KEY_ID: 'KEYID12345',
@@ -38,6 +39,14 @@ test('signing env text parses back to the same settings', () => {
     APPLE_API_KEY_ID: inputs.API_KEY_ID,
     APPLE_API_ISSUER: inputs.API_ISSUER,
   })
+})
+
+test('an identity with the Developer ID Application prefix gives the same text', () => {
+  assert.equal(signingEnvText({ ...inputs, SIGNING_IDENTITY: `Developer ID Application: ${inputs.SIGNING_IDENTITY}` }), signingEnvText(inputs))
+})
+
+test('signing env text passes the signing check of the packaging code', () => {
+  assert.deepEqual(resolveMacOSSigningEnvironment(parseEnv(signingEnvText(inputs))), { signingIdentity: inputs.SIGNING_IDENTITY, teamId: inputs.TEAM_ID })
 })
 
 for (const [input, setting] of Object.entries(settingOf)) {

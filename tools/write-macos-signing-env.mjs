@@ -2,6 +2,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
+import { resolveMacOSSigningEnvironment } from '../apps/desktop/scripts/desktop-release-environment.mjs'
 
 /** Format the settings as dotenv text that `parseEnv` reads back unchanged. */
 export function signingEnvText(env) {
@@ -10,7 +11,8 @@ export function signingEnvText(env) {
   const settings = {
     DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
     DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
-    DSH_DESKTOP_MACOS_SIGNING_IDENTITY: env.SIGNING_IDENTITY,
+    // The packaging code adds this prefix itself and refuses a value that has it.
+    DSH_DESKTOP_MACOS_SIGNING_IDENTITY: env.SIGNING_IDENTITY?.replace(/^Developer ID Application: ?/u, ''),
     DSH_DESKTOP_MACOS_TEAM_ID: env.TEAM_ID,
     CSC_LINK: `${env.RUNNER_TEMP}/developer-id.p12`,
     CSC_KEY_PASSWORD: env.CERTIFICATE_PASSWORD ?? '',
@@ -30,6 +32,7 @@ export function signingEnvText(env) {
   for (const [name, value] of Object.entries(settings)) {
     if (parsed[name] !== value) throw new Error(`signing env: ${name} does not survive dotenv parsing`)
   }
+  resolveMacOSSigningEnvironment(parsed)
   return text
 }
 
