@@ -164,7 +164,7 @@ These scripts run with no app, unless the item says otherwise:
 
 - `node --test tools/check-desktop-release.test.mjs` checks three `--release` checks of `tools/check-desktop-release.mjs` in a test repository: the clean flag, the release file at the commit, and the tag. It does not check Gatekeeper, the file name, or the state of the checkout.
 
-- `node --test tools/desktop-release.test.mjs` checks the release workflow and `tools/write-macos-signing-env.mjs`. The text of the script must parse back to the same settings, also with a quote in a value. A missing value must give an error that names the setting and has no value. The workflow must run only for the tag `deepwidgets-v*` and `workflow_dispatch`, with `contents: read`, and each `uses:` must have a pin of 40 characters. Set `DESKTOP_RELEASE_WORKFLOW=<file>` to check another workflow file. The test does not run the workflow.
+- `node --test tools/desktop-release.test.mjs` checks the release workflow and `tools/write-macos-signing-env.mjs`. The text of the script must parse back to the same settings, also with a quote in a value. An identity with the prefix `Developer ID Application: ` must give the same text, and the text must pass `resolveMacOSSigningEnvironment` of the packaging code. A missing value must give an error that names the setting and has no value. The workflow must run only for the tag `deepwidgets-v*` and `workflow_dispatch`, with `contents: read`, and each `uses:` must have a pin of 40 characters. Set `DESKTOP_RELEASE_WORKFLOW=<file>` to check another workflow file. The test does not run the workflow.
 
 - `tools/dsh-upstream-check.sh` lists the upstream DSH changes in the parts that deepWidgets uses, and the merge conflicts.
 
