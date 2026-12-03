@@ -12,7 +12,7 @@
   --bb-bone: #E8E2D2;
   
   /* Yellow scale (FILL ONLY - never yellow text on light) */
-  --bb-cup: #D6CB3D;
+  --bb-hive: #FFC41F;
   --bb-lit: #E1D861;
   --bb-root: #9A8E22;
   --bb-bark: #7E7415;
@@ -75,7 +75,7 @@ body {
   --dsw-alias-label-primary-inverted: var(--bb-flashbang-bg);
   
   /* Buttons - yellow requires border on light */
-  --dsw-alias-button-primary-fill: var(--bb-cup);
+  --dsw-alias-button-primary-fill: var(--bb-hive);
   --dsw-alias-button-primary-border: var(--bb-bark);
   --dsw-alias-button-primary-text: var(--bb-ink);
   
@@ -86,7 +86,7 @@ body {
   /* Borders and lines */
   --dsw-alias-border-l1: var(--bb-flashbang-hair);
   --dsw-alias-border-l2: var(--bb-flashbang-line);
-  --dsw-alias-border-l3: var(--bb-bark);
+  --dsw-alias-border-l3: var(--bb-root);
   
   /* States */
   --dsw-alias-state-error-primary: var(--bb-berry);
@@ -119,9 +119,9 @@ body[data-ds-dark-theme] {
   --dsw-alias-label-tertiary: var(--bb-charcoal-muted);
   --dsw-alias-label-primary-inverted: var(--bb-ink);
   
-  /* Buttons - yellow on dark needs no border, uses Bark for focus */
-  --dsw-alias-button-primary-fill: var(--bb-cup);
-  --dsw-alias-button-primary-border: var(--bb-bark);
+  /* Buttons - yellow on dark needs no border, uses Root for focus */
+  --dsw-alias-button-primary-fill: var(--bb-hive);
+  --dsw-alias-button-primary-border: var(--bb-root);
   --dsw-alias-button-primary-text: var(--bb-ink);
   
   /* Interactive states */
@@ -131,7 +131,7 @@ body[data-ds-dark-theme] {
   /* Borders and lines */
   --dsw-alias-border-l1: var(--bb-charcoal-hair);
   --dsw-alias-border-l2: var(--bb-charcoal-line);
-  --dsw-alias-border-l3: var(--bb-cup);
+  --dsw-alias-border-l3: var(--bb-hive);
   
   /* States */
   --dsw-alias-state-error-primary: var(--bb-berry-fill);

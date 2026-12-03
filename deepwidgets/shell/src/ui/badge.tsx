@@ -5,11 +5,11 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-[15px] whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-bark dark:focus-visible:outline-primary [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border px-2 py-0.5 text-[10px] font-semibold leading-[15px] whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-root dark:focus-visible:outline-primary [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "border-bark bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        default: "border-root bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
         secondary: "border-input bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         destructive:
           "border-berry bg-destructive text-flashbang [a&]:hover:bg-destructive/90",
