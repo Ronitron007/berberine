@@ -40,8 +40,14 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           version="$(node -p "require('./deepwidgets/release.json').version")"
-          test "$GITHUB_REF_NAME" = "deepwidgets-v$version"
-          test "$HAS_SIGNING" = "true"
+          if [ "$GITHUB_REF_NAME" != "deepwidgets-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but deepwidgets/release.json expects deepwidgets-v$version."
+            exit 1
+          fi
+          if [ "$HAS_SIGNING" != "true" ]; then
+            echo "::error::The signing secrets do not exist. A run on a tag ref must be signed."
+            exit 1
+          fi
 
       - name: Install locked dependencies
         run: |
