@@ -141,7 +141,7 @@ The workflow publishes nothing. It keeps the disk image and the receipt as the a
 
 The repository is private and uses GitHub Free. On 2026-12-03, the GitHub documentation gave these limits:
 
-- Actions use costs at most 12 US dollars each month. This is about 193 minutes on a macOS runner.
+- GitHub Free includes 12 US dollars of Actions use each month. This is about 193 minutes on a macOS runner.
 
 - Artifact storage is at most 500 MB. One disk image is about 310 MB.
 
