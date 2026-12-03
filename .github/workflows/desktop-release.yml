@@ -1,6 +1,8 @@
 name: Desktop release
 
 # The only workflow of deepWidgets. It builds the macOS disk image for a release tag or a manual run.
+# A run on a tag ref is a release run, also when the operator starts it by hand.
+# A manual run on a branch is not a release run.
 on:
   push:
     tags: ['deepwidgets-v*']
@@ -22,7 +24,7 @@ jobs:
     timeout-minutes: 60
     env:
       OPENUI_TELEMETRY_DISABLED: '1'
-      # With this secret the build is signed and notarized. Without it the build is unsigned.
+      # With this secret the build is signed and notarized. Without it a run on a branch is unsigned, and a run on a tag ref stops.
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
