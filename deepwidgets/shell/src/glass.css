@@ -16,6 +16,8 @@
   --color-berry-fill: var(--bb-berry-fill);
   /* The fill of a field: Input, the Select trigger, and a Switch that is off. */
   --color-well: var(--well);
+  /* The brand face for the wordmark and the headings: `font-brand`. */
+  --font-brand: var(--bb-font-brand);
   /* The focus outline: Bark on light (4.62:1 on Flashbang), Hive on charcoal. */
   --color-focus: var(--bb-focus);
 }

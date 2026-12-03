@@ -56,6 +56,9 @@
   --bb-radius-xl: 12px;
   --bb-radius-panel: 16px;
   
+  /* The wordmark and heading face (docs/brand/README.md, Wordmark). styles.css loads it; an agent page falls back. */
+  --bb-font-brand: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+
   /* Focus ring */
   --bb-focus-width: 2px;
   --bb-focus-offset: 3px;
