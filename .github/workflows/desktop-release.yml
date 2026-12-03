@@ -1,0 +1,110 @@
+name: Desktop release
+
+# The only workflow of deepWidgets. It builds the macOS disk image for a release tag or a manual run.
+on:
+  push:
+    tags: ['deepwidgets-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: deepwidgets / release build
+    # macos-15 is an Apple Silicon runner, which the target mac-arm64 needs.
+    runs-on: macos-15
+    # A hung run must not use most of the monthly macOS minutes.
+    timeout-minutes: 60
+    env:
+      OPENUI_TELEMETRY_DISABLED: '1'
+      # With this secret the build is signed and notarized. Without it the build is unsigned.
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      - name: Check the tag against the release file
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(node -p "require('./deepwidgets/release.json').version")"
+          test "$GITHUB_REF_NAME" = "deepwidgets-v$version"
+          test "$HAS_SIGNING" = "true"
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+
+      - name: Write the signing configuration
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
+          API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          printf '%s' "$CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$API_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
+          node tools/write-macos-signing-env.mjs
+
+      - name: Build the disk image
+        id: build
+        run: |
+          set -o pipefail
+          script="package:mac:arm64"
+          if [ "$HAS_SIGNING" != "true" ]; then script="package:mac:arm64:unsigned"; fi
+          pnpm --dir apps/desktop run "$script" | tee "$RUNNER_TEMP/package.log"
+          dmg="$(sed -n 's/^DMG: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
+          test -f "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Check the disk image against its commit
+        run: |
+          set -o pipefail
+          flag=""
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then flag="--release"; fi
+          node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$GITHUB_SHA" $flag | tee "$RUNNER_TEMP/receipt.json"
+          {
+            echo '```json'
+            cat "$RUNNER_TEMP/receipt.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove the signing files
+        if: always()
+        run: rm -f apps/desktop/.env.macos "$RUNNER_TEMP"/developer-id.p12 "$RUNNER_TEMP"/AuthKey_*.p8
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: deepwidgets-mac-arm64
+          path: |
+            ${{ env.DMG }}
+            ${{ runner.temp }}/receipt.json
+          if-no-files-found: error
+          # 500 MB of storage holds one image of about 310 MB at a time.
+          retention-days: 1
+          compression-level: 0
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure() && steps.build.outcome == 'failure'
+        with:
+          name: deepwidgets-packaging-runs
+          path: apps/desktop/.desktop-build/packaging-runs
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1
