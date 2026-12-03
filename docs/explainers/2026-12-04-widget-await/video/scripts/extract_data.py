@@ -8,8 +8,10 @@ import json
 import os
 import sys
 
-RUN = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser(
-    "~/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T17-46-30-002Z")
+RUNS = os.path.expanduser("~/.deepwidgets/spikes/widget-await/runs")
+RUN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(RUNS, "claude-2026-12-03T17-46-30-002Z")
+# The three real runs of three_runs, in the order the lead made them: Sonnet, Haiku, Sonnet.
+COMPARED = ["claude-2026-12-03T17-46-30-002Z", "claude-2026-12-03T18-57-57-863Z", "claude-2026-12-03T18-58-28-462Z"]
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "data.json")
 
 
@@ -69,6 +71,37 @@ data = {
     "ack": strip_meta(ack) | {"params": {"_meta": ack["params"]["_meta"], "notifications": ack["params"]["notifications"]}},
     "listen": {"id": listen["id"], "method": listen["method"], "notifications": listen["params"]["notifications"]},
 }
+
+
+def run_facts(name):
+    """The values of one run that three_runs, second_wait, and what_the_runs_show put on the screen."""
+    base = os.path.join(RUNS, name)
+    rs = json.load(open(os.path.join(base, "summary.json")))
+    rt = json.load(open(os.path.join(base, "timing.json")))
+    texts = []
+    for line in open(os.path.join(base, "claude-stream.jsonl")):
+        event = json.loads(line)
+        if event.get("type") == "assistant":
+            texts += [c["text"] for c in event["message"]["content"] if c["type"] == "text"]
+    return {
+        "run": name,
+        "model": rs["init"]["model"],
+        "toolCalls": [{"name": c["name"].replace("mcp__deepwidgets__", ""), "input": c["input"]} for c in rs["toolCalls"]],
+        "awaitAnswers": [{"id": a["id"], "at": a["at"], "body": a["body"]} for a in rt["awaitAnswers"]],
+        "awaitRequests": [r for r in rt["requests"] if r.get("tool") == "widget_await"],
+        "records": json.load(open(os.path.join(base, "changes.json"))),
+        "submitToAnswerMs": rt["submitToAnswerMs"],
+        "costUsd": rs["result"]["total_cost_usd"],
+        "num_turns": rs["result"]["num_turns"],
+        "output_tokens": rs["result"]["usage"]["output_tokens"],
+        "texts": texts,
+    }
+
+
+data["runs"] = [run_facts(name) for name in COMPARED]
+await_tool = next(t for t in by_id[1]["response"]["message"]["result"]["tools"] if t["name"] == "widget_await")
+data["awaitDescription"] = await_tool["description"]
+
 with open(OUT, "w") as f:
     json.dump(data, f, indent=1)
 print("wrote", os.path.relpath(OUT), "with", len(changes), "records; answer at", data["relative"]["answer"], "s")

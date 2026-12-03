@@ -316,5 +316,508 @@
   "notifications": {
    "toolsListChanged": true
   }
- }
+ },
+ "runs": [
+  {
+   "run": "claude-2026-12-03T17-46-30-002Z",
+   "model": "claude-sonnet-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_guide",
+     "input": {
+      "mode": "interact"
+     }
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "de9ec3a5:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 6,
+     "at": 1796320012430,
+     "body": {
+      "status": "changed",
+      "cursor": "de9ec3a5:8",
+      "changes": [
+       {
+        "seq": 8,
+        "at": 1796320012426,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796320006880,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "de9ec3a5:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796320010076,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796320010077,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796320012111,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796320012426,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796320012426,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.04891920000000001,
+   "num_turns": 7,
+   "output_tokens": 555,
+   "texts": [
+    "The person submitted the choice **`pro`** in the \"Pick a plan\" review. The widget's status is now `complete`.\n\nThe change log shows that the `submit` call was made by the user and succeeded. I only waited and read the widget, and didn't change anything."
+   ]
+  },
+  {
+   "run": "claude-2026-12-03T18-57-57-863Z",
+   "model": "claude-haiku-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "70b2f4c9:3",
+      "slugs": [
+       "review"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "70b2f4c9:5",
+      "slugs": [
+       "review"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 5,
+     "at": 1796324294175,
+     "body": {
+      "status": "changed",
+      "cursor": "70b2f4c9:5",
+      "changes": [
+       {
+        "seq": 4,
+        "at": 1796324294171,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "saveDraft",
+        "rev": 1
+       },
+       {
+        "seq": 5,
+        "at": 1796324294172,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "saveDraft",
+        "outcome": "ok",
+        "rev": 1
+       }
+      ]
+     }
+    },
+    {
+     "id": 6,
+     "at": 1796324296525,
+     "body": {
+      "status": "changed",
+      "cursor": "70b2f4c9:8",
+      "changes": [
+       {
+        "seq": 6,
+        "at": 1796324296198,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "submit",
+        "rev": 2
+       },
+       {
+        "seq": 7,
+        "at": 1796324296521,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "submit",
+        "rev": 3
+       },
+       {
+        "seq": 8,
+        "at": 1796324296521,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796324291005,
+     "id": 5,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "70b2f4c9:3",
+      "slugs": [
+       "review"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "at": 1796324295612,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "70b2f4c9:5",
+      "slugs": [
+       "review"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796324294171,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796324294172,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796324296198,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796324296521,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796324296521,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.0028639800000000003,
+   "num_turns": 7,
+   "output_tokens": 731,
+   "texts": [
+    "A draft was saved, but the review isn't submitted yet. I'll keep waiting.",
+    "The person submitted the choice **\"pro\"**. The review is now complete, and I didn't change the widget."
+   ]
+  },
+  {
+   "run": "claude-2026-12-03T18-58-28-462Z",
+   "model": "claude-sonnet-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_guide",
+     "input": {
+      "mode": "interact"
+     }
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "943b57e0:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 6,
+     "at": 1796324324195,
+     "body": {
+      "status": "changed",
+      "cursor": "943b57e0:8",
+      "changes": [
+       {
+        "seq": 8,
+        "at": 1796324324191,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796324318712,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "943b57e0:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796324321834,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796324321835,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796324323872,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796324324190,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796324324191,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.048477799999999995,
+   "num_turns": 7,
+   "output_tokens": 535,
+   "texts": [
+    "The person submitted the choice **`pro`** in the \"Pick a plan\" review.\n\nThe user made a successful `submit` call, and the widget's status is now `complete` (state revision 3). I only read and waited on the widget, and didn't change it."
+   ]
+  }
+ ],
+ "awaitDescription": "Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. It holds the call until a change matches slugs, kinds, and actions, or until timeoutMs (default 25000, at most 45000). With excludeSelf true, your own changes do not match. It gives status changed with each match and a cursor, timeout with a cursor, or reset: then call widget_list and wait from the new cursor."
 }

@@ -20,6 +20,7 @@ Check: `python3 ~/.claude/skills/explainer-video/scripts/term_gate.py docs/expla
 | commit, branch | known | | commit, commits, branch | daily git work |
 | token | known | | tokens | `viewer.knows`: LLM agent |
 | spec | known | | spec | his own docs |
+| guide | known | | guide | a plain word: the text of `widget_guide` |
 | widget host | teach | the_gap | widget host | `viewer.new`: host vs process |
 | change log | teach | the_gap | change log | new |
 | slug | teach | the_page_route | slug, slugs | project word |
@@ -53,3 +54,4 @@ Check: `python3 ~/.claude/skills/explainer-video/scripts/term_gate.py docs/expla
 | mutant | teach | the_experiment | mutant | new |
 | split wake | teach | split_wake | split wake | the name of a finding |
 | mode | teach | six_calls | mode | project word |
+| description | teach | what_the_runs_show | description | the `description` field of an MCP tool |

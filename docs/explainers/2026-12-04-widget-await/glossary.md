@@ -36,4 +36,5 @@ Each term that the voice teaches, with its meaning in this video.
 | check | A script in `tools/` that starts a widget host, runs cases, and fails on a wrong result. |
 | mutant | A small wrong change to the code. A good check fails on it. |
 | split wake | The finding `await.split_wake`: a held wait that ended after the first write of a call. |
+| description | The `description` field of an MCP tool: a short text that the server sends with the tool list. |
 | mode | A group of MCP tools of deepWidgets, such as `interact`. A setting can turn a gated mode off. |

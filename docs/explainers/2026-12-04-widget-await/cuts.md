@@ -24,3 +24,6 @@ Facts that are true but do not pass `rules.keep_test`. The operator can move one
 | the_timeline | The answer at 5.550 s. The agent called `widget_describe` again 908 ms later. Claude Code exited 3.0 s after the answer. | `run/timing.json`, `run/events.jsonl` |
 | not_proven | Two dry runs with a scripted agent exist in `spike/runs/dry-*`. | folder listing |
 | not_proven | The plan unit `turn.client_runs` asks for a run through the Connect entry of the packaged app and a Codex run. Neither happened. | PLAN |
+| three_runs | The Haiku run wrote 731 output tokens. The Sonnet runs wrote 555 and 535. Each run counted seven turns. | `summary.json` of each run |
+| three_runs | In both Sonnet runs, the guide, `widget_list`, and `widget_describe` came in one answer of the model. | `claude-stream.jsonl` |
+| three_runs | The Haiku and second Sonnet runs loaded four built-in plugins, the first run five. | `summary.json` `init.plugins` |
