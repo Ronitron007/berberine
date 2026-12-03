@@ -1144,18 +1144,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         && !(excludeSelf === true && change.by === agentId)
       /**
        * turn_delivery.tool: what the matches in `found` still wait for. A state record with an action comes from a call
-       * that runs until the call record of its widget lands. A removed record waits for the end of the installer job of
-       * its widget, so a reload gives removed and added in one result.
+       * that runs until the call record of its widget lands.
        */
-      const openWork = (log: WidgetChange[], found: WidgetChange[]): 'call' | Promise<void> | undefined => {
+      const openWork = (log: WidgetChange[], found: WidgetChange[]): 'call' | undefined => {
         const lastCall = new Map<string, number>()
         for (const change of log) if (change.kind === 'call') lastCall.set(change.slug, change.seq)
-        if (found.some((change) => change.kind === 'state' && change.action !== undefined && (lastCall.get(change.slug) ?? 0) < change.seq)) return 'call'
-        for (const change of found) {
-          const job = change.kind === 'removed' ? installer?.working(change.slug) : undefined
-          if (job !== undefined) return job
-        }
-        return undefined
+        return found.some((change) => change.kind === 'state' && change.action !== undefined && (lastCall.get(change.slug) ?? 0) < change.seq) ? 'call' : undefined
       }
       const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
       let stopped = false
@@ -1186,7 +1180,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
           const timer = setTimeout(end, deadline - Date.now())
           signal?.addEventListener('abort', end, { once: true })
           heldWaits.add(stop)
-          if (open instanceof Promise) void open.then(end)
         })
       }
     }))

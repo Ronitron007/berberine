@@ -758,24 +758,6 @@ async function awaitPart(client, base, token, agentId) {
       reloaded.body?.status === 'changed' && JSON.stringify(reloaded.body.changes.map((change) => change.kind)) === '["removed","added"]',
       JSON.stringify(reloaded.body))
 
-    // await.split_reload: an installer job on the widget that removes it and adds it again 300 ms later. A widget_reload
-    // gives removed and added in one tick, so only a job with a gap shows that the wait waits for the end of the job.
-    const jobWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 10_000 })
-    const job = await inspector.run(`
-      const installer = mc.loader.ctx.get('widgetInstaller')
-      await installer.turn(${JSON.stringify(AWAIT_A)}, false, async () => {
-        await mc.fiberA.dispose()
-        await new Promise((resolve) => setTimeout(resolve, 300))
-        mc.fiberA = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-a', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets; ctx.widgets.register(mc.defA) } })
-        await mc.fiberA
-        for (let i = 0; i < 100 && !mc.w.list().some((w) => w.slug === ${JSON.stringify(AWAIT_A)}); i += 1) await new Promise((resolve) => setTimeout(resolve, 50))
-      })
-      return 'done'`)
-    const jobHeld = await jobWait.wait
-    check('an installer job that removes the widget and adds it again 300 ms later, during a held wait, gives removed and then added in one result',
-      jobWait.held && job === 'done' && jobHeld.body?.status === 'changed' && JSON.stringify(jobHeld.body.changes.map((change) => change.kind)) === '["removed","added"]',
-      JSON.stringify({ held: jobWait.held, job, ms: jobHeld.ms, body: jobHeld.body }))
-
     await installedAwait(tool, base, holdWait, shape)
 
     // No change in the time limit.
@@ -837,8 +819,8 @@ async function awaitPart(client, base, token, agentId) {
 const AWAIT_INSTALLED = 'await-c'
 
 /**
- * await.split_reload: a reload and a Turn off of an installed widget during a held wait. The installer runs both, so a
- * held wait sees the whole job.
+ * await.split_reload: a reload and a Turn off of an installed widget during a held wait. A reload logs removed and added
+ * in one tick, so one result gives both.
  */
 async function installedAwait(tool, base, holdWait, shape) {
   const template = await tool('widget_template', { slug: AWAIT_INSTALLED, title: 'Await C' })
