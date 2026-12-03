@@ -115,7 +115,7 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/widgets-mcp-port.mjs` checks the fixed port. It also boots the app two times, unless `WIDGETS_MCP_PORT_SKIP_DESKTOP=1`.
 
-- `tools/connect-adapter.mjs` checks the stdio adapter `deepwidgets-mcp` with a host (`connect.adapter`). The adapter must list the tools and answer the old and the new handshake. The host must record the time of the last request of the app. After a host restart with a new nonce, the same adapter must list the tools again. A fake server with a wrong proof must get no `/mcp` request. Without `--app`, the adapter must exit with code 2.
+- `tools/connect-adapter.mjs` checks the code of the stdio adapter, `deepwidgets/mcp/lib/adapter.js`, with a host (`connect.adapter`). The adapter must list the tools and answer the old and the new handshake. The host must record the time of the last request of the app. After a host restart with a new nonce, the same adapter must list the tools again. A fake server with a wrong proof must get no `/mcp` request. Without `--app`, the adapter must exit with code 2. The check does not start the launcher `$DSH_HOME/bin/deepwidgets-mcp`. Run `build:artifacts` before it.
 
 - `tools/trace-late-row.mjs` checks that the trace finds late rows.
 
