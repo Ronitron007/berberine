@@ -101,6 +101,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `corepack pnpm exec vitest run --root deepwidgets/shell` runs the specs of the shell in jsdom (spec `react19`). They use the React 19 and the `recharts` of the shell. `tests/chart-fragments.spec.mjs` renders a bar chart whose children are React 19 fragments. Each bar must have the fill of its `Cell`. With a `react-is` older than 19, a `Cell` in a fragment gives no fill, and the check fails.
 
+- `corepack pnpm run build:check` checks the types of the Host and Client aggregate programs of the workspace with `tsc` (`scripts/build.ts`). It reads the declarations that `build:artifacts` writes. Thus run it after `build:artifacts`.
+
 - `tools/react-copies.mjs` checks four builds (spec `react19`). Each build runs with its real Vite config and one more plugin that records the modules of the output. The builds are the shell build, a page build of the page template, and a page with the kit extras `recharts` and `prop-types`. The fourth build is the page template on the core in `app.asar.unpacked`. Each build must have exactly one copy of `react` and one of `react-dom`, both version 19. The page with kit extras must also have one `react-is`, the copy of the app.
 
 - `tools/react-copies.mjs` also checks that `app.asar.unpacked` holds exactly one folder of each of `react`, `react-dom`, and `react-is`, version 19. For the kit, it starts a CLI host with a new `DSH_HOME`. Thus it needs the npm registry and the machine lock. Run it after `build:artifacts` and `package:mac:arm64:unsigned`. `DEEPWIDGETS_SMOKE_APP` names another app.
@@ -112,6 +114,8 @@ These scripts run with no app, unless the item says otherwise:
 - `tools/widgets-runtime.mjs` and `tools/widgets-mcp.mjs` check the runtime and the MCP server with a host.
 
 - `tools/widgets-mcp-port.mjs` checks the fixed port. It also boots the app two times, unless `WIDGETS_MCP_PORT_SKIP_DESKTOP=1`.
+
+- `tools/connect-adapter.mjs` checks the code of the stdio adapter, `deepwidgets/mcp/lib/adapter.js`, with a host (`connect.adapter`). The adapter must list the tools and answer the old and the new handshake. The host must record the time of the last request of the app. After a host restart with a new nonce, the same adapter must list the tools again. A fake server with a wrong proof must get no `/mcp` request. Without `--app`, the adapter must exit with code 2. The check does not start the launcher `$DSH_HOME/bin/deepwidgets-mcp`. Run `build:artifacts` before it.
 
 - `tools/trace-late-row.mjs` checks that the trace finds late rows.
 
@@ -135,7 +139,7 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/host-log.mjs` checks the host log with a host: a `ctx.logger` line of `@deepwidgets/mcp` must reach the stdout of the host. Then it runs the `DSH_SMOKE_LOG` smoke, unless `HOST_LOG_DESKTOP=0`.
 
-- `tools/widgets-action-replay.mjs` replays the `action_contract` model paths of widget actions on a host.
+- `tools/widgets-action-replay.mjs` replays the `action_contract` model paths of widget actions on a host. With `WIDGETS_ACTION_REPLAY=crash`, it runs only the replay `crash`, which kills the host after a state write and checks that the retry does not write again.
 
 - `tools/widgets-install-replay.mjs` runs the `widget_install` replays of the `widget-state-models` skill on a host.
 
@@ -223,6 +227,7 @@ export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 corepack pnpm --version
 corepack pnpm install --frozen-lockfile
 corepack pnpm run build:artifacts
+corepack pnpm run build:check
 corepack pnpm --filter @deepseek-ai/dsh-desktop run build
 corepack pnpm run start:desktop
 node tools/smoke-desktop.mjs
@@ -245,6 +250,7 @@ node tools/page-rebuild.mjs
 node tools/widgets-runtime.mjs
 node tools/widgets-mcp.mjs
 node tools/widgets-mcp-port.mjs
+node tools/connect-adapter.mjs
 DSH_SMOKE_HOST_RESTART=1 node tools/smoke-desktop.mjs
 DSH_SMOKE_HOST_RESTART=boot node tools/smoke-desktop.mjs
 DSH_SMOKE_HOST_RESTART=give-up node tools/smoke-desktop.mjs
@@ -262,6 +268,7 @@ node tools/widgets-windows.mjs
 node tools/widgets-seed-refresh.mjs
 node tools/host-log.mjs
 node tools/widgets-action-replay.mjs
+WIDGETS_ACTION_REPLAY=crash node tools/widgets-action-replay.mjs
 node tools/widgets-install-replay.mjs
 node tools/widgets-hmr-guards.mjs
 node tools/widgets-row-toggle.mjs
