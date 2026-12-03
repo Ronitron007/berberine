@@ -98,6 +98,14 @@ body {
   --dsw-alias-state-warn-primary: var(--bb-root);
   --dsw-alias-state-warn-label: var(--bb-ink);
   --dsw-alias-state-idle-primary: var(--bb-flashbang-muted);
+
+  /* DSH aliases that the shell reads; without these they keep DSH blue and green. */
+  --dsw-alias-link: var(--bb-ink);
+  --dsw-alias-brand-primary: var(--bb-hive);
+  --dsw-alias-state-business-primary: var(--bb-ink);
+  --dsw-alias-state-done-primary: var(--bb-berry);
+  --dsw-alias-state-warn-bg: var(--bb-flashbang-bg2);
+  --dsw-alias-markdown-inline-code: var(--bb-flashbang-bg2);
   
   /* Radius overrides */
   --dsw-radius-xs: var(--bb-radius-xs);
@@ -147,6 +155,14 @@ body[data-ds-dark-theme] {
   --dsw-alias-state-warn-primary: var(--bb-root);
   --dsw-alias-state-warn-label: var(--bb-bone);
   --dsw-alias-state-idle-primary: var(--bb-charcoal-muted);
+
+  --dsw-alias-link: var(--bb-bone);
+  --dsw-alias-brand-primary: var(--bb-hive);
+  --dsw-alias-state-business-primary: var(--bb-bone);
+  /* Yellow text is allowed on charcoal: Root on Ink is 7.64:1. */
+  --dsw-alias-state-done-primary: var(--bb-root);
+  --dsw-alias-state-warn-bg: var(--bb-charcoal-bg2);
+  --dsw-alias-markdown-inline-code: var(--bb-charcoal-well);
   
   /* Depth tokens */
   --bb-depth-shadow: var(--bb-charcoal-shadow);

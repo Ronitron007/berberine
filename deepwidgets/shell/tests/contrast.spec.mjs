@@ -108,6 +108,16 @@ const PAIRS = [
   ['destructive text on a card (Alert, Remove)', 'var(--destructive)', 'var(--card)', TEXT, LIGHT_ONLY],
   ['callout error', 'var(--dsw-alias-state-error-primary)', on('--dsw-alias-state-error-primary', 9), TEXT, LIGHT_ONLY],
   ['callout warn', 'var(--dsw-alias-state-warn-label)', on('--dsw-alias-state-warn-primary', 13), TEXT],
+  ['link (Show text) on a card', 'var(--dsw-alias-link)', 'var(--card)', TEXT],
+  ['action kind query', 'var(--dsw-alias-state-business-primary)', on('--dsw-alias-state-business-primary', 12), TEXT],
+  ['action kind mutation', 'var(--dsw-alias-state-warn-label)', on('--dsw-alias-state-warn-primary', 15), TEXT],
+  ['shell notice', 'var(--foreground)', 'var(--dsw-alias-state-warn-bg)', TEXT],
+  ['program text and state viewer', 'var(--foreground)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
+  ['state viewer: null and punctuation', 'var(--muted-foreground)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
+  ['state viewer: string', 'var(--dsw-alias-state-success-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
+  ['state viewer: number', 'var(--dsw-alias-state-business-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
+  ['state viewer: boolean', 'var(--dsw-alias-state-done-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
+  ['state viewer: string on a card', 'var(--dsw-alias-state-success-primary)', 'var(--card)', TEXT],
 ]
 
 const THEMES = { light: LIGHT, charcoal: DARK }
