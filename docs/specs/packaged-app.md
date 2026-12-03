@@ -107,17 +107,19 @@ The workflow has two triggers:
 
 The workflow builds the Apple Silicon disk image on a macOS runner from a clean checkout with the frozen lockfile. Then it runs `tools/check-desktop-release.mjs` on the image. The check writes a receipt, a JSON line with the SHA-256 of the image.
 
-A tag run builds a stable candidate. It does these steps:
+A run on a tag ref is a release run, also when the operator starts it by hand. A rebuild of a tagged release must meet the same checks. A release run does these steps:
 
 - It stops when the tag is not `deepwidgets-v<version>`, with the version of `deepwidgets/release.json`.
 
 - It stops when the signing secrets do not exist.
 
+- It stops when a release for the tag exists. This check occurs before the install, so it costs no build.
+
 - It builds a signed and notarized image.
 
 - It runs the check with `--release`.
 
-A manual run does these steps:
+A manual run on a branch is not a release run. It does these steps:
 
 - It builds a signed image when the signing secrets exist.
 
@@ -131,19 +133,35 @@ The workflow uses seven secrets. When the secret `MACOS_CERTIFICATE_P12_BASE64` 
 |---|---|
 | `MACOS_CERTIFICATE_P12_BASE64` | The Developer ID Application certificate and its private key, as a `.p12` file in base64. |
 | `MACOS_CERTIFICATE_PASSWORD` | The password of the `.p12` file. |
-| `MACOS_SIGNING_IDENTITY` | The name of the signing identity in the certificate. |
+| `MACOS_SIGNING_IDENTITY` | The name of the signing identity in the certificate, with or without the prefix `Developer ID Application:`. The script removes the prefix. |
 | `MACOS_TEAM_ID` | The Apple developer team ID. |
 | `APPLE_API_KEY_P8_BASE64` | The App Store Connect API key for notarization, as a `.p8` file in base64. |
 | `APPLE_API_KEY_ID` | The ID of the API key. |
 | `APPLE_API_ISSUER` | The issuer ID of the API key. |
 
-The workflow publishes nothing. It keeps the disk image and the receipt as the artifact `deepwidgets-mac-arm64` for 1 day. Download the image from the run page in that day. When the build fails, the workflow keeps the folder `apps/desktop/.desktop-build/packaging-runs` as the artifact `deepwidgets-packaging-runs` for 1 day. A run stops after 60 minutes.
+The workflow publishes nothing. After the check passes, it makes a draft GitHub Release and attaches the disk image and the receipt. The tag of the draft release has one of these names:
+
+- A release run uses its tag `deepwidgets-v<version>`.
+
+- A run on a branch uses `deepwidgets-candidate-<version>-<run number>.<run attempt>`. No other run can have this name. A draft release makes no git tag until someone publishes it.
+
+The title of the draft release gives the version and the build. The title of an unsigned image also has the word "unsigned". The workflow never replaces a file of a release. Delete each draft release that you do not need.
+
+When the build fails, the workflow keeps the folder `apps/desktop/.desktop-build/packaging-runs` as the artifact `deepwidgets-packaging-runs` for 1 day. This artifact can hold the signing identity and the team ID. Both are public in each signed app. A run stops after 60 minutes.
 
 The repository is private and uses GitHub Free. On 2026-12-03, the GitHub documentation gave these limits:
 
 - GitHub Free includes 12 US dollars of Actions use each month. This is about 193 minutes on a macOS runner.
 
-- Artifact storage is at most 500 MB. One disk image is about 310 MB.
+- Artifact storage is at most 500 MB. Only the failure logs use it. One disk image is about 310 MB, so the image goes to a draft release.
+
+On 2026-12-04, the GitHub documentation gave these limits for a release:
+
+- Each file of a release must be smaller than 2 GiB.
+
+- A release has no limit on its total size.
+
+- The billing page for Actions does not count release files as storage.
 
 The signed path is not verified. The operator must add the seven secrets before a tag run can pass.
 
