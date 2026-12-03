@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 // deepWidgets `ui_sdk.controls`: one closed Slider on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), with one thumb.
 // The props are ours, and no UI SDK part, prop, or change detail goes out (`ui_sdk.surface`). The classes use the token
 // map of page.css (`ui_sdk.theme`). The keys and the pointer are those of UI SDK. While the thumb moves, the part shows
-// the moving value. `onValueCommit` runs one time for each commit of UI SDK: the end of a drag, the release of a key,
+// the moving value until the gesture ends. `onValueCommit` runs one time for each commit of UI SDK: the end of a drag, the release of a key,
 // or an adjust of a screen reader (`ui_sdk.value`). It never runs at each move.
 
 export interface SliderProps {
@@ -27,22 +27,35 @@ export interface SliderProps {
 
 function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = false, className }: SliderProps) {
   const labelId = useId();
-  // The value while the thumb moves. It ends at the commit, and then `value` shows again.
+  // The value while the thumb moves. UI SDK commits only a gesture that ends on another value than its start
+  // (`slider_stuck_moving` of the review of #250). Thus the moving value also ends when it comes back to `value`, and
+  // at the end of each gesture: a key up, a pointer up or cancel, or a blur. That end waits for the handlers of UI SDK,
+  // which listen on the document, so a commit comes first and the part never shows the old value in between.
   const [moving, setMoving] = useState<number | null>(null);
+  const base = value ?? min;
+  const endGesture = () => {
+    setTimeout(() => {
+      setMoving(null);
+    }, 0);
+  };
   return (
     <SliderRoot<number>
-      value={moving ?? value ?? min}
+      value={moving ?? base}
       min={min}
       max={max}
       step={step}
       disabled={disabled}
       onValueChange={(next) => {
-        setMoving(next);
+        setMoving(next === base ? null : next);
       }}
       onValueCommit={(next) => {
         setMoving(null);
         onValueCommit(next);
       }}
+      onKeyUp={endGesture}
+      onPointerUp={endGesture}
+      onPointerCancel={endGesture}
+      onBlur={endGesture}
       className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-50", className)}
       data-dw="slider"
     >
