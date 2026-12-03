@@ -646,6 +646,8 @@ export class WidgetInstaller {
   private readonly root: string
   /** The page state that `onPages` got last, as JSON. */
   private sentPages: string | undefined
+  /** The running job: its widget, once known, and its end. */
+  private job: { slug: string | undefined, ended: Promise<void> } | undefined
 
   constructor(private readonly services: CreationServices) {
     this.root = join(services.profileDir, 'deepwidgets-widgets')
@@ -689,13 +691,20 @@ export class WidgetInstaller {
     this.services.onPages(state)
   }
 
-  /** Run one job after the jobs before it. After each job, Electron main gets the page state when it changed. */
-  private serial<T>(work: () => Promise<T>): Promise<T> {
+  /**
+   * Run one job after the jobs before it. After each job, Electron main gets the page state when it changed. `slug` is
+   * the widget of the job, when the job knows it before it starts.
+   */
+  private serial<T>(work: () => Promise<T>, slug?: string): Promise<T> {
     const job = async (): Promise<T> => {
+      let end = (): void => {}
+      this.job = { slug, ended: new Promise((resolve) => { end = resolve }) }
       try {
         return await work()
       } finally {
         await this.notifyPages()
+        this.job = undefined
+        end()
       }
     }
     const next = this.queue.then(job, job)
@@ -893,7 +902,15 @@ export class WidgetInstaller {
       const result = await change()
       await this.writeTurnedOff(slug, off)
       return result
-    })
+    }, slug)
+  }
+
+  /**
+   * turn_delivery.tool: the end of the running job when it works on `slug`, else undefined. A reload gives `removed`
+   * and then `added` inside one job.
+   */
+  working(slug: string): Promise<void> | undefined {
+    return this.job?.slug === slug ? this.job.ended : undefined
   }
 
   /**
@@ -956,7 +973,7 @@ export class WidgetInstaller {
       const meta = await this.meta(slug, names)
       if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
       return this.installNow(meta.source, slug)
-    })
+    }, slug)
   }
 
   /**
@@ -1006,7 +1023,7 @@ export class WidgetInstaller {
         })
       }
       return { slug, application }
-    })
+    }, slug)
   }
 
   /** Remove the leftover bundle `name` of `slug` before the install. `keep` stays. When it fails, the install stops. */
@@ -1040,6 +1057,7 @@ export class WidgetInstaller {
     }
     const { widget, code } = outcome
     const { slug } = widget
+    if (this.job !== undefined) this.job.slug = slug
     if (expected !== undefined && slug !== expected) throw new CreationError('slug-changed', `the source now registers ${JSON.stringify(slug)}, not ${JSON.stringify(expected)}`)
     const warnings = outcome.gates.flatMap((gate) => gate.warnings)
     // widget_fv.install (widget.builtin_slugs): the slug of a built-in widget is reserved, also while it is off.

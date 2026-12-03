@@ -113,7 +113,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -131,6 +131,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'widget-failed': 'The widget crashed the host and is quarantined. Do not retry. Change its files to bring it back, or tell the user the message.',
   'stale-cursor': 'The change feed was reset (a host restart or a gap). Call widget_list for the current state and use its cursor.',
   'internal-error': 'The host failed. Tell the user the message. Do not retry in a loop.',
+  'server-stopped': 'The MCP server of deepWidgets stopped or reloaded during the wait. Call widget_await again with the same since cursor.',
   'bad-source': 'Pass the absolute path of a folder that holds src/index.ts. widget_template gives the files.',
   'gate-failed': 'Fix the code at each diagnostic, then call widget_install again with the same folder. Nothing was installed.',
   'slug-taken': 'A built-in widget has this slug. Change the slug in ctx.widgets.register, then call widget_install again.',
@@ -284,6 +285,14 @@ class ModeOffError extends Error {
   constructor(readonly mode: GatedMode) {
     super(`the mode ${mode} is off`)
     this.name = 'ModeOffError'
+  }
+}
+
+/** turn_delivery.ends: the MCP plugin stopped or reloaded while a `widget_await` held the call. */
+class ServerStoppedError extends Error {
+  constructor() {
+    super('the MCP server stopped or reloaded during the wait')
+    this.name = 'ServerStoppedError'
   }
 }
 
@@ -970,9 +979,16 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return row === undefined || row.epoch !== epoch ? undefined : { ...row, token }
   }
 
+  /** turn_delivery.ends: the stop of each `widget_await` that holds its call. The plugin calls each one when it stops. */
+  const heldWaits = new Set<() => void>()
+  ctx.effect(() => () => {
+    for (const stop of heldWaits) stop()
+  }, 'mcp: end the held waits')
+
   /** The answer of a failed tool call. A runtime error keeps its code; any other error is `internal-error`. */
   function failure(error: unknown): CallToolResult {
     if (error instanceof ModeOffError) return modeOff(error.mode)
+    if (error instanceof ServerStoppedError) return toolError('server-stopped', error.message)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
     if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
@@ -1126,28 +1142,53 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         && (kinds === undefined || kinds.includes(change.kind))
         && (actions === undefined || (change.kind !== 'state' && change.kind !== 'call') || (change.action !== undefined && actions.includes(change.action)))
         && !(excludeSelf === true && change.by === agentId)
-      const answer = (): Record<string, unknown> => {
+      /**
+       * turn_delivery.tool: what the matches in `found` still wait for. A state record with an action comes from a call
+       * that runs until the call record of its widget lands. A removed record waits for the end of the installer job of
+       * its widget, so a reload gives removed and added in one result.
+       */
+      const openWork = (log: WidgetChange[], found: WidgetChange[]): 'call' | Promise<void> | undefined => {
+        const lastCall = new Map<string, number>()
+        for (const change of log) if (change.kind === 'call') lastCall.set(change.slug, change.seq)
+        if (found.some((change) => change.kind === 'state' && change.action !== undefined && (lastCall.get(change.slug) ?? 0) < change.seq)) return 'call'
+        for (const change of found) {
+          const job = change.kind === 'removed' ? installer?.working(change.slug) : undefined
+          if (job !== undefined) return job
+        }
+        return undefined
+      }
+      const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
+      let stopped = false
+      for (;;) {
+        if (stopped) throw new ServerStoppedError()
+        // turn_delivery.tool: examine the log, then listen, with no await between, so no record lands between the two.
         const read = widgets.changes(since)
         if (read.reset === true) return { status: 'reset', cursor: read.cursor }
         const found = read.changes.filter(matches)
-        return found.length === 0 ? { status: 'timeout', cursor: read.cursor } : { status: 'changed', cursor: read.cursor, changes: found }
-      }
-      // turn_delivery.tool: examine the log, then listen, with no await between, so no record lands between the two.
-      const first = answer()
-      if (first.status !== 'timeout' || signal?.aborted === true) return first
-      // The listener runs inside the write, so it only ends the wait. The log is read again after the write.
-      await new Promise<void>((resolve) => {
-        const end = (): void => {
-          stop()
-          clearTimeout(timer)
-          signal?.removeEventListener('abort', end)
-          resolve()
+        const open = found.length === 0 ? 'match' : openWork(read.changes, found)
+        if (open === undefined || signal?.aborted === true || Date.now() >= deadline) {
+          return found.length === 0 ? { status: 'timeout', cursor: read.cursor } : { status: 'changed', cursor: read.cursor, changes: found }
         }
-        const stop = widgets.listen((change) => { if (matches(change)) end() })
-        const timer = setTimeout(end, timeoutMs ?? AWAIT_DEFAULT_MS)
-        signal?.addEventListener('abort', end, { once: true })
-      })
-      return answer()
+        await new Promise<void>((resolve) => {
+          const end = (): void => {
+            off()
+            clearTimeout(timer)
+            signal?.removeEventListener('abort', end)
+            heldWaits.delete(stop)
+            resolve()
+          }
+          const stop = (): void => {
+            stopped = true
+            end()
+          }
+          // The listener runs inside the write, so it only ends this round. The log is read again after the write.
+          const off = widgets.listen((change) => { if (change.kind === 'call' || matches(change)) end() })
+          const timer = setTimeout(end, deadline - Date.now())
+          signal?.addEventListener('abort', end, { once: true })
+          heldWaits.add(stop)
+          if (open instanceof Promise) void open.then(end)
+        })
+      }
     }))
 
     mcp.registerTool('widget_screenshot', {

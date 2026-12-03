@@ -429,7 +429,14 @@ async function callRecords(host) {
     const cursor = w.cursor()
     await new Promise((resolve) => setTimeout(() => { w.update('check', (s) => ({ ...s, tick: (s.tick ?? 0) + 1 }), { by: 'call-check-timer' }).then(resolve, resolve) }, 10))
     await new Promise((resolve) => setTimeout(resolve, 50))
-    return { twice, writeThrow, writeLate, query, timer: own(cursor) }`)
+    const timer = own(cursor)
+    const busyCursor = w.cursor()
+    const slow = w.call('check', 'slow', {}, { caller: 'call-check' }).then(() => 'ok', (error) => error.code)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const quick = await w.call('check', 'quick', {}, { caller: 'call-check' }).then(() => 'ok', (error) => error.code)
+    const slowEnd = await slow
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return { twice, writeThrow, writeLate, query, timer, busy: { quick, slow: slowEnd, changes: own(busyCursor) } }`)
   const kinds = (changes) => (changes ?? []).map((change) => change.kind).join(',')
   const last = (changes) => changes?.at(-1)
   const twice = feed?.twice
@@ -447,6 +454,10 @@ async function callRecords(host) {
     JSON.stringify(late))
   check('call record: a query gives no call change', feed?.query?.answer?.ok === true && kinds(feed.query.changes) === '', JSON.stringify(feed?.query))
   check('call record: a timer write gives a state change and no call change', kinds(feed?.timer) === 'state' && feed.timer[0].by === 'call-check-timer', JSON.stringify(feed?.timer))
+  const busy = feed?.busy
+  check('call record: a call that ends busy gives no call change; the call before it gives its own',
+    busy?.quick === 'busy' && busy.slow === 'ok' && JSON.stringify(busy.changes.map(({ kind, action, outcome }) => `${kind}:${action}:${outcome ?? ''}`)) === JSON.stringify(['state:slow:', 'call:slow:ok']),
+    JSON.stringify(busy))
 }
 
 async function main() {

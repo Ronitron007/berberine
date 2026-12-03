@@ -490,6 +490,8 @@ async function main() {
   check('65 tokens keep the newest 64: the first token gets 401, the others work, the file has 64 rows',
     more.every((t) => typeof t === 'string') && oldest.status === 401 && keptOldest.status !== 401 && newest.status !== 401 && rows === 64,
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
+
+  await mcpOffPart(base)
 }
 
 /**
@@ -661,6 +663,14 @@ async function awaitPart(client, base, token, agentId) {
   try {
     const slugs = await inspector.run(AWAIT_SETUP)
     const listening = () => inspector.run('return mc.w.listening()')
+    /** Start a wait and give it once its listener is in place, so the event of the case lands during a held wait. */
+    const holdWait = async (args) => {
+      const idle = await listening()
+      const wait = timed('widget_await', args)
+      let held = idle
+      for (let i = 0; i < 100 && held === idle; i += 1) { await pause(20); held = await listening() }
+      return { wait, held: held === idle + 1 }
+    }
     check('the await test widgets register', Array.isArray(slugs) && slugs.includes(AWAIT_A) && slugs.includes(AWAIT_B), JSON.stringify(slugs))
     const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
     check('widget_await has readOnlyHint and takes since, slugs, kinds, actions, excludeSelf, and timeoutMs',
@@ -689,24 +699,40 @@ async function awaitPart(client, base, token, agentId) {
         { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'call', action: 'submit', by: 'agent', outcome: 'ok' }]),
       JSON.stringify(submitAll.body))
 
-    // The submit writes and then throws.
-    const failCursor = await cursor()
-    const heldFail = tool('widget_await', { since: failCursor, slugs: [AWAIT_A], kinds: ['call'], timeoutMs: 5000 })
-    await pause(200)
+    // await.split_wake: a held wait with no kinds filter does not end in the middle of the call.
+    const splitWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 5000 })
+    const splitSubmit = await tool('widget_call', { slug: AWAIT_A, action: 'submit', requestId: 'await-submit-2' })
+    const splitHeld = await splitWait.wait
+    check('a submit that writes two times during a held wait with no kinds filter gives two state changes and one call change with outcome ok in one changed result',
+      splitWait.held && !splitSubmit.isError && splitHeld.body?.status === 'changed' && JSON.stringify(shape(splitHeld.body.changes)) === JSON.stringify([
+        { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'call', action: 'submit', by: 'agent', outcome: 'ok' }]),
+      JSON.stringify({ held: splitWait.held, ms: splitHeld.ms, body: splitHeld.body }))
+
+    // The submit writes and then throws, during a held wait.
+    const failWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 5000 })
     const failed = await tool('widget_call', { slug: AWAIT_A, action: 'fail', requestId: 'await-fail-1' })
-    const failHeld = await heldFail
-    check('a submit that writes and then throws gives a call change with outcome handler-error',
-      failed.isError && failed.body?.error?.code === 'handler-error' && failHeld.body?.status === 'changed' && failHeld.body.changes.length === 1 && failHeld.body.changes[0].outcome === 'handler-error',
-      JSON.stringify({ failed: failed.body?.error?.code, held: failHeld.body }))
+    const failHeld = await failWait.wait
+    check('a submit that writes and then throws during a held wait gives its state change and a call change with outcome handler-error in one result',
+      failWait.held && failed.isError && failed.body?.error?.code === 'handler-error' && failHeld.body?.status === 'changed' && JSON.stringify(shape(failHeld.body.changes)) === JSON.stringify([
+        { slug: AWAIT_A, kind: 'state', action: 'fail', by: 'agent' }, { slug: AWAIT_A, kind: 'call', action: 'fail', by: 'agent', outcome: 'handler-error' }]),
+      JSON.stringify({ held: failWait.held, failed: failed.body?.error?.code, result: failHeld.body }))
+
+    // A timer write of the same widget has no action, so it ends a held wait at once.
+    const timerWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 5000 })
+    await inspector.run(`await mc.w.update(${JSON.stringify(AWAIT_A)}, (s) => ({ ...s, n: s.n + 1 }), { by: 'await-timer' })`)
+    const timerHeld = await timerWait.wait
+    check('a timer write of the same widget during a held wait ends the wait at once with its state change',
+      timerWait.held && timerHeld.body?.status === 'changed' && timerHeld.ms < 1500 && JSON.stringify(shape(timerHeld.body.changes)) === JSON.stringify([{ slug: AWAIT_A, kind: 'state', by: 'await-timer' }]),
+      JSON.stringify({ held: timerWait.held, ms: timerHeld.ms, body: timerHeld.body }))
 
     // The timer of a second widget writes.
     await inspector.run('mc.stopB(); mc.startB()')
-    const timerWait = await tool('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 800 })
-    const timerAny = await tool('widget_await', { since: timerWait.body?.cursor, timeoutMs: 800 })
+    const otherWait = await tool('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 800 })
+    const timerAny = await tool('widget_await', { since: otherWait.body?.cursor, timeoutMs: 800 })
     await inspector.run('mc.stopB()')
     check('the timer of a second widget gives no match for a filter on the first widget, and a wait with no filter sees it',
-      timerWait.body?.status === 'timeout' && timerAny.body?.status === 'changed' && timerAny.body.changes.every((change) => change.slug === AWAIT_B && change.kind === 'state' && change.by === 'await-timer'),
-      JSON.stringify({ timerWait: timerWait.body, timerAny: shape(timerAny.body?.changes) }))
+      otherWait.body?.status === 'timeout' && timerAny.body?.status === 'changed' && timerAny.body.changes.every((change) => change.slug === AWAIT_B && change.kind === 'state' && change.by === 'await-timer'),
+      JSON.stringify({ otherWait: otherWait.body, timerAny: shape(timerAny.body?.changes) }))
 
     // An agent writes and waits with excludeSelf.
     const selfCursor = await cursor()
@@ -731,6 +757,26 @@ async function awaitPart(client, base, token, agentId) {
     check('a reload of the widget gives removed and then added in one result',
       reloaded.body?.status === 'changed' && JSON.stringify(reloaded.body.changes.map((change) => change.kind)) === '["removed","added"]',
       JSON.stringify(reloaded.body))
+
+    // await.split_reload: an installer job on the widget that removes it and adds it again 300 ms later. A widget_reload
+    // gives removed and added in one tick, so only a job with a gap shows that the wait waits for the end of the job.
+    const jobWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 10_000 })
+    const job = await inspector.run(`
+      const installer = mc.loader.ctx.get('widgetInstaller')
+      await installer.turn(${JSON.stringify(AWAIT_A)}, false, async () => {
+        await mc.fiberA.dispose()
+        await new Promise((resolve) => setTimeout(resolve, 300))
+        mc.fiberA = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-a', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets; ctx.widgets.register(mc.defA) } })
+        await mc.fiberA
+        for (let i = 0; i < 100 && !mc.w.list().some((w) => w.slug === ${JSON.stringify(AWAIT_A)}); i += 1) await new Promise((resolve) => setTimeout(resolve, 50))
+      })
+      return 'done'`)
+    const jobHeld = await jobWait.wait
+    check('an installer job that removes the widget and adds it again 300 ms later, during a held wait, gives removed and then added in one result',
+      jobWait.held && job === 'done' && jobHeld.body?.status === 'changed' && JSON.stringify(jobHeld.body.changes.map((change) => change.kind)) === '["removed","added"]',
+      JSON.stringify({ held: jobWait.held, job, ms: jobHeld.ms, body: jobHeld.body }))
+
+    await installedAwait(tool, base, holdWait, shape)
 
     // No change in the time limit.
     const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })
@@ -783,6 +829,91 @@ async function awaitPart(client, base, token, agentId) {
     check('after the waits, no listener is left', await listening() === idle, String(await listening()))
   } finally {
     await inspector.run('mc.stopB?.(); await mc.fiberA?.dispose(); await mc.fiberB?.dispose()').catch(() => {})
+    inspector.close()
+  }
+}
+
+/** The slug of the installed test widget of {@link installedAwait}. */
+const AWAIT_INSTALLED = 'await-c'
+
+/**
+ * await.split_reload: a reload and a Turn off of an installed widget during a held wait. The installer runs both, so a
+ * held wait sees the whole job.
+ */
+async function installedAwait(tool, base, holdWait, shape) {
+  const template = await tool('widget_template', { slug: AWAIT_INSTALLED, title: 'Await C' })
+  const dir = join(work, AWAIT_INSTALLED)
+  for (const file of template.body?.files ?? []) {
+    mkdirSync(dirname(join(dir, file.path)), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  const installed = await tool('widget_install', { dir })
+  check('the installed await test widget installs', !installed.isError && installed.body?.application === 'applied', JSON.stringify(installed.body?.error ?? installed.body?.application))
+  const cursor = async () => (await tool('widget_changes', {})).body?.cursor
+  const kinds = (answer) => JSON.stringify(shape(answer.body?.changes).map((change) => `${change.slug}:${change.kind}`))
+
+  const reloadWait = await holdWait({ since: await cursor(), slugs: [AWAIT_INSTALLED], timeoutMs: 30_000 })
+  const reloaded = await tool('widget_reload', { slug: AWAIT_INSTALLED })
+  const reloadHeld = await reloadWait.wait
+  check('a reload of the widget during a held wait gives removed and then added in one result',
+    reloadWait.held && !reloaded.isError && reloadHeld.body?.status === 'changed' && kinds(reloadHeld) === JSON.stringify([`${AWAIT_INSTALLED}:removed`, `${AWAIT_INSTALLED}:added`]),
+    JSON.stringify({ held: reloadWait.held, reloaded: reloaded.body?.error ?? reloaded.body?.application, ms: reloadHeld.ms, body: reloadHeld.body }))
+
+  const offWait = await holdWait({ since: await cursor(), slugs: [AWAIT_INSTALLED], timeoutMs: 30_000 })
+  const off = await mainRoute(base, 'turnOff', { slug: AWAIT_INSTALLED })
+  const offHeld = await offWait.wait
+  check('a Turn off of the widget during a held wait gives removed alone',
+    offWait.held && off.body?.result?.ok === true && offHeld.body?.status === 'changed' && kinds(offHeld) === JSON.stringify([`${AWAIT_INSTALLED}:removed`]),
+    JSON.stringify({ held: offWait.held, off: off.body, ms: offHeld.ms, body: offHeld.body }))
+  const on = await mainRoute(base, 'turnOn', { slug: AWAIT_INSTALLED })
+  const removed = await tool('widget_remove', { slug: AWAIT_INSTALLED })
+  check('the installed await test widget turns on and is removed', on.body?.result?.ok === true && !removed.isError, JSON.stringify({ on: on.body, removed: removed.body?.error ?? 'removed' }))
+}
+
+/**
+ * await.mcp_off: a Turn off of the row @deepwidgets/mcp during a held wait ends the wait in at most 2 s, and its
+ * listener goes. Then the row turns on again.
+ */
+async function mcpOffPart(base) {
+  const inspector = await connectInspector(inspectPort)
+  try {
+    await inspector.run(`
+      const fiber = mc.loader.ctx.plugin({ name: 'widgets-mcp-off-check', inject: ['widgets'], apply(ctx) { mc.offWidgets = ctx.widgets } })
+      await fiber
+      mc.offFiber = fiber`)
+    const listening = () => inspector.run('return mc.offWidgets.listening()')
+    const answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Off Check', challenge: challenge() }) })
+    const { token } = await answer.json()
+    const offClient = new Client({ name: 'widgets-mcp-off', version: '0.0.0' })
+    await offClient.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } }))
+    const since = body(await offClient.callTool({ name: 'widget_changes', arguments: {} }))?.cursor
+    const idle = await listening()
+    let ended
+    const wait = offClient.callTool({ name: 'widget_await', arguments: { since, slugs: ['sample'], kinds: ['program'], timeoutMs: 40_000 } })
+      .then((result) => ({ result: body(result), isError: result.isError === true }), (error) => ({ error: String(error).slice(0, 200) }))
+      .then((outcome) => { ended = Date.now(); return outcome })
+    let held = idle
+    for (let i = 0; i < 100 && held === idle; i += 1) { await new Promise((resolve) => setTimeout(resolve, 20)); held = await listening() }
+    const toggle = (enabled) => inspector.run(`
+      const manager = mc.loader.ctx.get('pluginManager')
+      const hmr = mc.loader.ctx.get('hmr')
+      const rows = (await manager.listPlugins()).filter((row) => row.moduleName === '@deepwidgets/mcp')
+      if (rows.length !== 1) return 'rows ' + rows.length
+      const run = async () => (await manager.setPluginEnabled(rows[0].entryId, ${String(enabled)})).application
+      return hmr === undefined ? await run() : await hmr.executing.exit(run)`)
+    const offAt = Date.now()
+    const offApplied = await toggle(false)
+    const outcome = await Promise.race([wait, new Promise((resolve) => setTimeout(() => resolve('still held'), 5_000))])
+    const after = await listening()
+    const endMs = ended === undefined ? undefined : ended - offAt
+    check('a Turn off of the MCP row during a held wait ends the wait in at most 2 s, and the listener count returns to its value before the wait',
+      held === idle + 1 && offApplied === 'applied' && endMs !== undefined && endMs <= 2_000 && after === idle,
+      JSON.stringify({ idle, held, offApplied, endMs, after, outcome }))
+    const onApplied = await toggle(true)
+    check('the MCP row turns on again', onApplied === 'applied', String(onApplied))
+    await offClient.close().catch(() => {})
+  } finally {
+    await inspector.run('await mc.offFiber?.dispose()').catch(() => {})
     inspector.close()
   }
 }
