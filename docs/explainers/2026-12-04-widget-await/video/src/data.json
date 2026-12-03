@@ -738,6 +738,17 @@
     "  await sleep(1_800)",
     "  const submit = await host.post(`/api/widgets/${SLUG}/call`, { action: 'submit', args: { choice: 'pro' } })"
    ]
+  },
+  "program": {
+   "file": "spikes/widget-await/widget/src/index.ts",
+   "commit": "",
+   "line": 16,
+   "lines": [
+    "const PROGRAM = `root = Card([CardHeader(\"Pick a plan\", \"Review\"), Stat(\"Status\", s.status), Row([Button(\"Save Basic draft\", Action([@Run(draft), @Run(s)]), \"outline\"), Button(\"Submit Pro\", Action([@Run(send), @Run(s)]))])])",
+    "s = Query(\"get\", {}, {title: \"Pick a plan\", status: \"pending\"})",
+    "draft = Mutation(\"saveDraft\", {choice: \"basic\"})",
+    "send = Mutation(\"submit\", {choice: \"pro\"})"
+   ]
   }
  },
  "commits": [
@@ -1432,6 +1443,19 @@
    "output_tokens": 555,
    "texts": [
     "The person submitted the choice **`pro`** in the \"Pick a plan\" review. The widget's status is now `complete`.\n\nThe change log shows that the `submit` call was made by the user and succeeded. I only waited and read the widget, and didn't change anything."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-easel"
+   ],
+   "earlyAnswers": 0,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
    ]
   },
   {
@@ -1638,6 +1662,18 @@
    "texts": [
     "A draft was saved, but the review isn't submitted yet. I'll keep waiting.",
     "The person submitted the choice **\"pro\"**. The review is now complete, and I didn't change the widget."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring"
+   ],
+   "earlyAnswers": 1,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
    ]
   },
   {
@@ -1785,6 +1821,18 @@
    "output_tokens": 535,
    "texts": [
     "The person submitted the choice **`pro`** in the \"Pick a plan\" review.\n\nThe user made a successful `submit` call, and the widget's status is now `complete` (state revision 3). I only read and waited on the widget, and didn't change it."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring"
+   ],
+   "earlyAnswers": 0,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
    ]
   }
  ],

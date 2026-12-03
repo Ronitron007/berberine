@@ -95,6 +95,9 @@ def run_facts(name):
         "num_turns": rs["result"]["num_turns"],
         "output_tokens": rs["result"]["usage"]["output_tokens"],
         "texts": texts,
+        "plugins": [x["name"] for x in rs["init"]["plugins"]],
+        "earlyAnswers": len(rt["earlyAnswers"]),
+        "listenFilters": [json.loads(l)["message"]["params"]["notifications"] for l in open(os.path.join(base, "agent-mcp.jsonl")) if json.loads(l)["message"].get("method") == "subscriptions/listen"],
     }
 
 
@@ -167,6 +170,7 @@ code = {
     "reviewActions": excerpt(review_src, "actions: [", "    ],", path="spikes/widget-await/widget/src/index.ts", commit=""),
     "personScript": excerpt(harness, "async function person(host, inspector, idle) {", "const submit = await host.post(", path="spikes/widget-await/run-experiment.mjs", commit=""),
 }
+code["program"] = excerpt(review_src, "const PROGRAM = `", "send = Mutation(", path="spikes/widget-await/widget/src/index.ts", commit="")
 data["code"] = code
 data["commits"] = [line for line in subprocess.run(["git", "-C", SPIKE, "log", "--format=%h %s", "f0f0b7f3f5..03bdb67d2d"], capture_output=True, text=True, check=True).stdout.strip().split("\n")]
 data["guide"] = json.loads(by_id[3]["response"]["message"]["result"]["content"][0]["text"])["guide"]
