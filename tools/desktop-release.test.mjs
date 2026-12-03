@@ -82,6 +82,13 @@ test('workflow attaches the image to a draft release and never replaces a releas
   assert.doesNotMatch(workflowText, /--clobber/)
 })
 
+test('a run on a tag ref looks for an existing release before the install', () => {
+  const view = steps.findIndex(step => /gh release view/.test(step.run ?? ''))
+  const install = steps.findIndex(step => /pnpm install/.test(step.run ?? ''))
+  assert.ok(view >= 0 && view < install)
+  assert.equal(steps[view].if, "github.ref_type == 'tag'")
+})
+
 test('no artifact upload holds the disk image', () => {
   for (const step of steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))) {
     assert.doesNotMatch(String(step.with?.path), /DMG|\.dmg/)

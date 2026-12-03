@@ -39,6 +39,9 @@ jobs:
 
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           version="$(node -p "require('./deepwidgets/release.json').version")"
           if [ "$GITHUB_REF_NAME" != "deepwidgets-v$version" ]; then
@@ -47,6 +50,11 @@ jobs:
           fi
           if [ "$HAS_SIGNING" != "true" ]; then
             echo "::error::The signing secrets do not exist. A run on a tag ref must be signed."
+            exit 1
+          fi
+          # The workflow never replaces a release file, so it stops here before the paid build.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            echo "::error::A release for $GITHUB_REF_NAME exists. Delete that draft release first, then run again."
             exit 1
           fi
 
