@@ -1,0 +1,148 @@
+name: macOS Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    name: Build and Release macOS arm64
+    runs-on: macos-14
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      
+      - name: Enable Corepack
+        run: corepack enable
+      
+      - name: Install dependencies
+        run: |
+          export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+          corepack pnpm install --frozen-lockfile
+      
+      - name: Create temporary keychain
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PWD: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          # Decode and import certificate
+          echo "$MACOS_CERTIFICATE" | base64 --decode > certificate.p12
+          
+          # Create temporary keychain
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          
+          # Import certificate
+          security import certificate.p12 -P "$MACOS_CERTIFICATE_PWD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          
+          # Allow codesign to use the certificate
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          
+          # Clean up certificate file
+          rm certificate.p12
+      
+      - name: Build, sign, notarize, and upload
+        env:
+          # Signing identity (e.g., "Developer ID Application: Your Name (TEAMID)")
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          
+          # App Store Connect API credentials for notarization
+          APPLE_CONNECT_KEY_ID: ${{ secrets.APPLE_CONNECT_KEY_ID }}
+          APPLE_CONNECT_ISSUER_ID: ${{ secrets.APPLE_CONNECT_ISSUER_ID }}
+          APPLE_CONNECT_KEY_P8: ${{ secrets.APPLE_CONNECT_KEY_P8 }}
+          
+          # Apple Team ID (DO NOT ECHO - keep private)
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          
+          # Cloudflare R2 credentials
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          
+          # AWS CLI configuration (for R2)
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          # Ensure aws CLI is available
+          if ! command -v aws &> /dev/null; then
+            echo "Installing AWS CLI..."
+            brew install awscli
+          fi
+          
+          # Run release script
+          ./scripts/release-mac.sh
+      
+      - name: Clean up keychain
+        if: always()
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+          if [ -f "$KEYCHAIN_PATH" ]; then
+            security delete-keychain "$KEYCHAIN_PATH"
+          fi
+      
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Berberine-macOS-arm64
+          path: apps/desktop/out/Berberine-*.dmg
+          retention-days: 30
+
+# Required repository secrets (Settings → Secrets and variables → Actions → Repository secrets):
+#
+# MACOS_CERTIFICATE:
+#   Base64-encoded .p12 certificate file containing your Developer ID Application certificate.
+#   Generate: `base64 -i DeveloperID_Application.p12 | pbcopy`
+#
+# MACOS_CERTIFICATE_PWD:
+#   Password for the .p12 certificate file.
+#
+# KEYCHAIN_PASSWORD:
+#   Temporary password for the build keychain (can be any secure random string).
+#
+# APPLE_SIGNING_IDENTITY:
+#   Full signing identity string, e.g., "Developer ID Application: Your Name (TEAM123456)".
+#   Find with: `security find-identity -v -p codesigning`
+#
+# APPLE_TEAM_ID:
+#   10-character Apple Developer Team ID (e.g., "TEAM123456").
+#   CRITICAL: Never echo or log this value. It's used internally by codesign.
+#
+# APPLE_CONNECT_KEY_ID:
+#   App Store Connect API Key ID (e.g., "ABCD1234EF").
+#   Create at: https://appstoreconnect.apple.com/access/api (Keys tab).
+#
+# APPLE_CONNECT_ISSUER_ID:
+#   App Store Connect API Issuer ID (UUID format).
+#   Found on the same Keys page as the Key ID.
+#
+# APPLE_CONNECT_KEY_P8:
+#   Base64-encoded App Store Connect API private key (.p8 file).
+#   Generate: `base64 -i AuthKey_ABCD1234EF.p8 | pbcopy`
+#   NOTE: You can only download the .p8 file once when creating the key. Store it securely.
+#
+# R2_ENDPOINT:
+#   Cloudflare R2 S3-compatible endpoint (e.g., "https://abc123.r2.cloudflarestorage.com").
+#   Format: https://<account-id>.r2.cloudflarestorage.com
+#
+# R2_ACCESS_KEY_ID:
+#   Cloudflare R2 Access Key ID (create in Cloudflare dashboard → R2 → Manage R2 API Tokens).
+#
+# R2_SECRET_ACCESS_KEY:
+#   Cloudflare R2 Secret Access Key (shown only once when creating the token).
+#
+# R2_BUCKET:
+#   Name of your R2 bucket (e.g., "berberine-releases").
