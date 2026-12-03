@@ -79,6 +79,8 @@ Rules:
 
 - A query gives no `call` record, because it changes nothing.
 
+- A call that never runs gives no `call` record. A call that ends `busy`, or that the host refuses for bad input or an unknown action, changes nothing. Its caller already has the error.
+
 - A timer write gives no `call` record, because no call exists.
 
 - A consumer that waits for a submission waits for `kind: call` with `outcome: ok`. It does not use the `state` record of the action.
@@ -105,7 +107,11 @@ Rules:
 
 Rules, each with its reason:
 
-- The tool gives each match, not only the first one. A burst of five writes then costs one model turn, not five.
+- The tool gives each match, not only the first one. A wait that starts after a burst gives the whole burst in one result.
+
+- A held wait does not end in the middle of a call. A `state` record with an action name comes from a call that still runs. The wait then ends when the `call` record of that widget lands, or at the time limit. A `state` record with no action name comes from a timer and ends the wait at once.
+
+- A held wait does not end in the middle of a reload. While the installer of `@deepwidgets/mcp` works on a widget, a `removed` record of that widget ends the wait only when that installer job ends. A reload then gives `removed` and `added` in one result. A Turn off gives `removed` alone, because its job ends with the widget gone.
 
 - The host applies the `main` exclusion before it matches. Today `widget_changes` filters after the read, which can leave an empty result that advances no workflow.
 
@@ -120,6 +126,7 @@ Rules, each with its reason:
 | Event | What the client gets | Label |
 |---|---|---|
 | A match | `changed` | |
+| The MCP plugin stops or reloads | The wait ends, and its listener is gone. The client gets an error or a closed connection. | proposed |
 | The time limit | `timeout` | |
 | The client closes the connection | Nothing. The handler gets an abort signal about 300 ms later and removes the listener. | ran, SDK 2.2.0 probe |
 | A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts:577`, `deepwidgets-mcp-port.ts:302` |
@@ -156,6 +163,8 @@ Rules:
 
 - A match costs one model turn. A filter that is too wide costs many turns.
 
+- Each mutation call adds one `call` record to the log. A widget whose calls write one time each fills the log two times as fast (inferred).
+
 - 32 held calls of 1 s ended in 1036 ms in one process (ran). The host needs no limit on the count for a first release. Each wait ends at its time limit.
 
 ## Not in this spec `turn_delivery.deferred`
@@ -176,11 +185,14 @@ Rules:
 | Case | Result |
 |---|---|
 | A write lands before the wait starts, after the cursor | `changed` at once |
-| A submit action writes two times and ends `ok` | Two `state` records and one `call` record with `outcome: ok`, in one `changed` result |
+| A submit action writes two times and ends `ok`, during a held wait with no `kinds` filter | Two `state` records and one `call` record with `outcome: ok`, in one `changed` result |
 | A submit action writes and then throws | A `call` record with `outcome: handler-error` |
 | A timer of a second widget writes | No match for a filter on the first widget |
 | An agent writes and waits with `excludeSelf` | Its own records do not match. A write of the page matches. |
-| A reload of the widget | `removed` and then `added` in one result |
+| A reload of the widget during a held wait | `removed` and then `added` in one result |
+| A Turn off of the widget during a held wait | `removed` alone |
+| The MCP row turns off during a held wait | The wait ends in at most 2 s, and the count of listeners returns to its value before the wait |
+| A call ends `busy` | No `call` record |
 | No change in the time limit | `timeout` with a cursor that a next call accepts |
 | A cursor from before a host start | `reset` |
 | A wait of 30 s through the stdio adapter and the forwarder | The result arrives. The 10 s send budget of the adapter does not end it. |
@@ -199,3 +211,16 @@ Rules:
 ## Evidence that this spec does not use `turn_delivery.evidence`
 
 The first draft had two rows from a live install: eleven tools, and a chess widget. The build at `94a4cc59aa` registers 14 tools, and the repository has no chess widget. Those rows describe an older install and are not in this spec.
+
+## What the review of the experiment changed `turn_delivery.review`
+
+On 3 December 2026 an independent reviewer ran the experiment branch `rohan/spike-widget-await`. Four findings changed this spec.
+
+| Finding | Change |
+|---|---|
+| `await.split_wake`: a held wait ended after the first write of a call | The rule "a held wait does not end in the middle of a call" in `turn_delivery.tool` |
+| `await.split_reload`: a held wait ended with `removed` alone during a reload | The rule "a held wait does not end in the middle of a reload" |
+| `await.mcp_off`: a held wait stayed open after the MCP row turned off | The row for the MCP plugin in `turn_delivery.ends` |
+| `call_record.busy`: a call that ended `busy` had no `call` record | The rule "a call that never runs gives no `call` record" |
+
+The first draft of this spec said that a burst of five writes costs one model turn. That holds only for a wait that starts after the burst.
