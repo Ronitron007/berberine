@@ -2,7 +2,9 @@
  * The hold check of the catalog entries Combobox and Slider (spec ui_sdk, parts ui_sdk.value and ui_sdk.controls). They
  * use the hold of the Select: a value from a Query changes only when the host answers, so the control shows the choice
  * of the person until the Query field changes, or for 1.5 s after the action ends. After the Query field changes, the
- * control must show the Query field again, also when a host write sets the value of before the choice.
+ * control must show the Query field again, also when a host write sets the value of before the choice. When the Query
+ * field stays at the value of before the choice, the control shows the Query field again 1.5 s after the action ends
+ * (`hold_timer_unchecked` of the review of #250). That case runs on the fake timers of vitest.
  * The check replaces the state hooks of OpenUI and the parts ui/combobox.tsx and ui/slider.tsx with stubs, so the props
  * of each entry are the Query field. Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
@@ -92,6 +94,22 @@ for (const { name, props, values } of cases) {
       // A widget_call write sets the old value within 1.5 s of the end of the action.
       await render(base)
       expect(shown()).toBe(String(base))
+    })
+
+    it('shows the Query field again 1.5 s after the action ends, when the host keeps the old value', async () => {
+      vi.useFakeTimers()
+      try {
+        const { render, shown } = mount(entry, { ...props, action: { steps: [] } })
+        await render(base)
+        await choose(picked)
+        expect(shown()).toBe(String(picked))
+        await act(async () => { await vi.advanceTimersByTimeAsync(1499) })
+        expect(shown()).toBe(String(picked))
+        await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+        expect(shown()).toBe(String(base))
+      } finally {
+        vi.useRealTimers()
+      }
     })
 
     it('keeps no stale choice after the Query field changes, with no action', async () => {
