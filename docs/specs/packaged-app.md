@@ -59,7 +59,7 @@ Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtu
 
 On 2026-12-02 the operator decided that GitHub Actions runs no test and no pull request check. The checks of the app are the local scripts that `CLAUDE.md` lists in `head.checks`. The operator and the agents run them on the Mac.
 
-GitHub Actions builds only a release candidate (`packaged_app.release_build`).
+GitHub Actions builds only a release candidate, and only when the operator starts a run. The build runs on the Mac of the operator through a self-hosted runner (`packaged_app.release_build`).
 
 ## Desktop release identity `packaged_app.release`
 
@@ -97,27 +97,51 @@ To test three checks of `--release`, run `node --test tools/check-desktop-releas
 
 ## Release build `packaged_app.release_build`
 
-The unit `ci.release_build` adds the workflow `.github/workflows/desktop-release.yml`. It is the only workflow of deepWidgets. No workflow runs on a pull request or on a push to a branch. Run the checks of `head.checks` on a Mac before a merge.
+The unit `ci.release_build` adds the workflow `.github/workflows/desktop-release.yml`. It is the only workflow of deepWidgets. No workflow runs on a pull request, on a push, or on a tag. Run the checks of `head.checks` on a Mac before a merge.
 
-The workflow has two triggers:
+### Where the build runs `packaged_app.release_build.runner`
 
-- A push of a tag `deepwidgets-v*`.
+On 2026-12-04 the operator decided that the build runs on his own Mac. A self-hosted GitHub Actions runner on that Mac runs the job. The job has `runs-on: [self-hosted, macOS, ARM64]`. The operator chose this for these reasons:
 
-- A manual run (`workflow_dispatch`).
+- A self-hosted runner uses no paid Actions minutes.
 
-The workflow builds the Apple Silicon disk image on a macOS runner from a clean checkout with the frozen lockfile. Then it runs `tools/check-desktop-release.mjs` on the image. The check writes a receipt, a JSON line with the SHA-256 of the image.
+- The Mac has the tools and the caches of the build.
 
-A tag run builds a stable candidate. It does these steps:
+- The operator builds a release candidate only when he decides to.
+
+The operator uses this Mac each day. Thus a run must leave the Mac as it found it (`packaged_app.release_build.clean`).
+
+### Start a run `packaged_app.release_build.start`
+
+The workflow has one trigger, a manual run (`workflow_dispatch`). A tag push starts no run. Thus a tag push cannot start code on the Mac.
+
+To start a run, use this command:
+
+```bash
+gh workflow run desktop-release.yml --ref <tag or branch>
+```
+
+A run on a tag ref is a release run. A run on a branch is a candidate run.
+
+### Release run `packaged_app.release_build.release_run`
+
+A release run does these steps:
 
 - It stops when the tag is not `deepwidgets-v<version>`, with the version of `deepwidgets/release.json`.
 
-- It stops when the signing secrets do not exist.
+- It stops when the signing secrets or the R2 secrets do not exist.
 
 - It builds a signed and notarized image.
 
-- It runs the check with `--release`.
+- It runs `tools/check-desktop-release.mjs` with `--release`.
 
-A manual run does these steps:
+- It puts the image and the receipt in R2 under the key prefix `releases/<version>/b<build>/`.
+
+The version and the build come from `deepwidgets/release.json`. The receipt is the output of the check, a JSON line with the SHA-256 of the image.
+
+### Candidate run `packaged_app.release_build.candidate_run`
+
+A candidate run does these steps:
 
 - It builds a signed image when the signing secrets exist.
 
@@ -125,7 +149,15 @@ A manual run does these steps:
 
 - It runs the check without `--release`, so an unsigned image passes.
 
-The workflow uses seven secrets. When the secret `MACOS_CERTIFICATE_P12_BASE64` exists, `tools/write-macos-signing-env.mjs` writes `apps/desktop/.env.macos`. The workflow writes no secret value into a log.
+- When the four R2 secrets exist, it puts the image and the receipt in R2 under the key prefix `candidates/<version>/b<build>/<run number>.<run attempt>/`.
+
+- When the R2 secrets do not exist, it uploads nothing. The image stays in the work folder of the runner, and the job summary shows its path.
+
+The next run deletes the work folder of the build. Thus copy an image that you need before the next run starts.
+
+### Secrets `packaged_app.release_build.secrets`
+
+The workflow uses eleven secrets. `tools/write-macos-signing-env.mjs` writes `apps/desktop/.env.macos` from the seven signing secrets. An `always()` step removes that file and the key files after the build. The workflow and the scripts write no secret value into a log.
 
 | Secret | Content |
 |---|---|
@@ -136,17 +168,131 @@ The workflow uses seven secrets. When the secret `MACOS_CERTIFICATE_P12_BASE64` 
 | `APPLE_API_KEY_P8_BASE64` | The App Store Connect API key for notarization, as a `.p8` file in base64. |
 | `APPLE_API_KEY_ID` | The ID of the API key. |
 | `APPLE_API_ISSUER` | The issuer ID of the API key. |
+| `R2_ACCOUNT_ID` | The Cloudflare account ID. The upload uses the endpoint `https://<account ID>.r2.cloudflarestorage.com`. |
+| `R2_ACCESS_KEY_ID` | The access key ID of the R2 API token. |
+| `R2_SECRET_ACCESS_KEY` | The secret access key of the R2 API token. |
+| `R2_BUCKET` | The name of the R2 bucket. |
 
-The workflow publishes nothing. It keeps the disk image and the receipt as the artifact `deepwidgets-mac-arm64` for 1 day. Download the image from the run page in that day. When the build fails, the workflow keeps the folder `apps/desktop/.desktop-build/packaging-runs` as the artifact `deepwidgets-packaging-runs` for 1 day. A run stops after 60 minutes.
+### R2 keys and the create-only rule `packaged_app.release_build.r2`
 
-The repository is private and uses GitHub Free. On 2026-12-03, the GitHub documentation gave these limits:
+`tools/upload-release-r2.mjs` puts the files in R2. It puts the image first and the receipt last. The key of a file is the key prefix and the file name.
 
-- GitHub Free includes 12 US dollars of Actions use each month. This is about 193 minutes on a macOS runner.
+The workflow never replaces an object in R2. Each put sends `If-None-Match: *`. R2 refuses a put on a key that exists, with status 412. Then the script reads the hash that R2 stores for that object:
 
-- Artifact storage is at most 500 MB. One disk image is about 310 MB.
+- When the stored hash is equal to the hash of the file, the file is already in R2. The run continues.
 
-The signed path is not verified. The operator must add the seven secrets before a tag run can pass.
+- When the stored hash is different, the run stops.
+
+Each put stores the SHA-256 of the file in the metadata `x-amz-meta-sha256`. Each put also sends `Content-MD5`, so R2 refuses a changed body. After each put, the script reads the object with `HeadObject`. The size and the stored hash must be equal to the values of the file.
+
+The script does not send a put two times. It sends no ACL. An error message gives the key and the status, and no secret value.
+
+A second build of the same commit can give an image with a different hash. When a release run stops after the upload of the image, increase the build in `deepwidgets/release.json`. Then start a new run.
+
+### Clean the Mac `packaged_app.release_build.clean`
+
+The package scripts make app bundles with the bundle ID `com.rohanmalik.deepwidgets`. This is the bundle ID of the app that the operator uses. LaunchServices of macOS registers an app bundle that it finds on the disk. On 2026-12-03 macOS started a test build as the login item of the operator. The newest registered build replaced his own app. Thus the job removes its app bundles with an `always()` step:
+
+1. Find each `.app` bundle in `apps/desktop/.desktop-build` of the work folder.
+
+2. Run `lsregister -u` on each bundle.
+
+3. Remove each bundle.
+
+4. Count the LaunchServices records of the bundle ID with a path in the work folder.
+
+5. If the count is more than 0, fail the job.
+
+The error line tells the operator that his login item can start that build. The count also includes a record of a bundle that is not on the disk.
+
+### Machine lock `packaged_app.release_build.lock`
+
+The package scripts start a host with a temporary `DSH_HOME` for their runtime checks. Only one app or smoke run can occur on the Mac at a time (`head.commands` in `CLAUDE.md`). Thus the build step waits for the lock `/tmp/deepwidgets-smoke.lock` before it starts. An `always()` step after the build removes the lock, but only when this job took it.
+
+All runs share one concurrency group, so only one run occurs at a time. A new run does not cancel a run in progress. The wait for the lock counts toward the time limit of the job. Thus a run stops after 120 minutes.
+
+### Failure artifact `packaged_app.release_build.failure_artifact`
+
+When the build fails, the workflow keeps `apps/desktop/.desktop-build/packaging-runs` as the artifact `deepwidgets-packaging-runs` for 1 day. No artifact holds the disk image.
+
+### Limits `packaged_app.release_build.limits`
+
+The repository is private and uses GitHub Free. On 2026-12-04, the GitHub documentation and the Cloudflare documentation gave these limits:
+
+- A self-hosted runner uses no paid Actions minutes.
+
+- Artifact storage is at most 500 MB. Only the failure logs use that storage. One disk image is about 310 MB, and it goes to R2.
+
+- One R2 put holds at most 5 GiB.
+
+### Trust `packaged_app.release_build.trust`
+
+Each person or agent that can write to the repository can start code on the Mac through the runner. That person or agent can start a run on any branch. That branch can change the workflow and the build scripts. A workflow file on a pushed branch can also name the runner and start with no manual run. The code runs as the user of the runner, with access to the secrets of the job and the files of that user. Give write access only to people and agents that the operator trusts.
+
+### Set up the Mac and R2 `packaged_app.release_build.setup`
+
+Only the operator can do these steps. Each value in angle brackets is a placeholder. Use the value that the GitHub page or the Cloudflare page shows.
+
+Add the runner:
+
+1. On GitHub, open the settings of the repository.
+
+2. Go to **Actions**, then **Runners**, then **New self-hosted runner**.
+
+3. Select **macOS** and **ARM64**.
+
+4. On the Mac, make a new folder for the runner, for example `~/actions-runner`.
+
+5. In that folder, run the download commands that the page shows.
+
+6. Run `./config.sh --url https://github.com/<owner>/<repository> --token <registration token>`. The token expires after one hour.
+
+7. Keep the default labels `self-hosted`, `macOS`, and `ARM64`.
+
+8. Run `./svc.sh install` in the runner folder.
+
+9. Run `./svc.sh start` in the runner folder.
+
+10. Make sure that the **Runners** page shows the runner as idle.
+
+The GitHub documentation does not say whether the service runs after the operator logs out.
+
+Make the R2 bucket:
+
+1. In the Cloudflare dashboard, open **R2 Object Storage**.
+
+2. Create the bucket `<bucket name>`. Keep public access off.
+
+3. Open **Manage API tokens**.
+
+4. Create an API token with the permission **Object Read & Write**.
+
+5. Apply the token to the bucket `<bucket name>` only.
+
+6. Copy the access key ID and the secret access key. The page shows the secret access key only one time.
+
+7. Copy the account ID from the R2 overview page.
+
+Add the secrets:
+
+1. For each secret with a text value, run `gh secret set <secret name> --repo <owner>/<repository>`. Paste the value when `gh` asks for it.
+
+2. For each secret with a file value, run `base64 -i <file> | gh secret set <secret name> --repo <owner>/<repository>`.
+
+3. Run `gh secret list --repo <owner>/<repository>`.
+
+4. Make sure that the list shows the eleven names.
 
 ## Open points `packaged_app.open`
 
 - `packaged_app.open.update_feeds`: the upload and publication tools still name the artifacts `deepseek-harness-*`. These tools are `desktop-upload-plan.ts`, `retain-desktop-ci.ts`, and `installed-update-distribution.ts` in `apps/desktop/scripts/`. Thus a `test` or `production` release of the fork does not work. The fork has no update server, so no unit changes these tools. A unit that adds an update server must rename them.
+
+- `packaged_app.open.r2_update_feed`: the workflow writes no update feed. A later unit can write the feed files under the key prefix `updates/` in R2.
+
+- `packaged_app.open.r2_bucket_lock`: the bucket has no bucket lock. A bucket lock can keep each object under `releases/` for a fixed time. A put on a locked key can give status 409.
+
+- `packaged_app.open.r2_custom_domain`: the bucket has no custom domain. Nobody can download an image without an R2 API token.
+
+- `packaged_app.open.download_worker`: no Worker gives a download link to the newest image.
+
+[`docs/distribution/plan.md`](../distribution/plan.md), from [Ronitron007/deepWidgets#244](https://github.com/Ronitron007/deepWidgets/pull/244), is a source of parts for these four open points. It is not the authority.
