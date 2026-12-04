@@ -8,7 +8,7 @@
  * Each part runs also when another part fails. The exit code is 1 when a part fails.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,9 @@ import { parseArgs } from 'node:util'
 const SECURITY = '/usr/bin/security'
 const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister'
 const BUNDLE_ID = 'com.rohanmalik.deepwidgets'
+const PS = '/bin/ps'
+// The machine lock of CLAUDE.md. The build step writes the owner file next to it and keeps the lock folder empty.
+const LOCK_DIR = '/tmp/deepwidgets-smoke.lock'
 // `withMacOSSigningKeychain` of apps/desktop/scripts/macos-signing-keychain.mjs makes this keychain.
 const SIGNING_DIR_PREFIX = 'dsh-macos-signing-'
 const SIGNING_KEYCHAIN_NAME = 'signing.keychain-db'
@@ -44,7 +47,54 @@ function parseKeychainList(output) {
   return output.split('\n').map(line => line.trim().replace(/^"|"$/gu, '')).filter(path => path !== '')
 }
 
+/** Read `run_id=<id>` and `pid=<pid>` from the owner file, or undefined when no owner file exists. */
+function readOwner(ctx) {
+  let text
+  try {
+    text = readFileSync(ctx.ownerFile, 'utf8')
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined
+    throw error
+  }
+  const fields = Object.fromEntries(text.split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+  if (!/^\d+$/u.test(fields.run_id ?? '') || !/^[1-9]\d*$/u.test(fields.pid ?? '')) {
+    throw new Error(`${ctx.ownerFile} does not have the lines run_id=<id> and pid=<pid>. Check the lock by hand.`)
+  }
+  return { runId: fields.run_id, pid: fields.pid }
+}
+
+function ownedByThisRun(ctx, owner) {
+  return owner !== undefined && Boolean(ctx.runId) && owner.runId === ctx.runId
+}
+
+function removeLock(ctx, owner) {
+  if (existsSync(ctx.lockDir)) rmdirSync(ctx.lockDir)
+  rmSync(ctx.ownerFile, { force: true })
+  ctx.log(`release cleanup: removed the machine lock of run ${owner.runId}, process ${owner.pid}`)
+}
+
+/** Preflight: remove the lock only when its owner file names a process that is not alive. */
+function removeDeadLock(ctx) {
+  const owner = readOwner(ctx)
+  if (owner === undefined) return
+  const { status } = ctx.run(PS, ['-p', owner.pid, '-o', 'pid='])
+  if (status === 0) return
+  if (status !== 1) throw new Error(`${PS} -p exited with ${status}`)
+  removeLock(ctx, owner)
+}
+
+/** After: remove the lock only when its owner file names this run. */
+function releaseOwnLock(ctx) {
+  const owner = readOwner(ctx)
+  if (ownedByThisRun(ctx, owner)) removeLock(ctx, owner)
+}
+
 function removeSigningKeychains(ctx) {
+  // A holder of the lock can be in the middle of a signed packaging run, with its keychain in use.
+  if (existsSync(ctx.lockDir) && !ownedByThisRun(ctx, readOwner(ctx))) {
+    ctx.log('release cleanup: another process holds the machine lock, so the signing keychains stay until the next cleanup')
+    return
+  }
   const listed = parseKeychainList(mustRun(ctx, SECURITY, ['list-keychains', '-d', 'user']))
   const kept = listed.filter(path => !isSigningKeychain(path))
   // `delete-keychain` also takes a keychain off the search list, so an empty kept list needs no `-s`.
@@ -109,8 +159,10 @@ const PARTS = {
     ['signing files', removeSigningFiles],
     ['app bundles', removeAppBundles],
     ['LaunchServices records', checkRecords],
+    ['machine lock', releaseOwnLock],
   ],
   preflight: [
+    ['machine lock', removeDeadLock],
     ['signing keychains', removeSigningKeychains],
     ['signing files', removeSigningFiles],
     ['app bundles', removeAppBundles],
@@ -120,13 +172,16 @@ const PARTS = {
 
 /**
  * Run each part of one mode and return the exit code.
- * @param {{ mode: 'after' | 'preflight', run?: typeof runCommand, env?: NodeJS.ProcessEnv, workspace?: string, tmpDir?: string, log?: (line: string) => void }} options
+ * @param {{ mode: 'after' | 'preflight', run?: typeof runCommand, env?: NodeJS.ProcessEnv, workspace?: string, tmpDir?: string, lockDir?: string, log?: (line: string) => void }} options
  */
-export function cleanup({ mode, run = runCommand, env = process.env, workspace, tmpDir = tmpdir(), log = line => console.log(line) }) {
+export function cleanup({ mode, run = runCommand, env = process.env, workspace, tmpDir = tmpdir(), lockDir = LOCK_DIR, log = line => console.log(line) }) {
   const ctx = {
     run,
     log,
     tmpDir,
+    lockDir,
+    ownerFile: `${lockDir}.owner`,
+    runId: env.GITHUB_RUN_ID,
     workspace: resolve(workspace ?? env.GITHUB_WORKSPACE ?? fileURLToPath(new URL('..', import.meta.url))),
     runnerTemp: env.RUNNER_TEMP,
   }

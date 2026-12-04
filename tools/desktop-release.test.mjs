@@ -85,11 +85,12 @@ test('no step makes a GitHub release', () => {
   assert.doesNotMatch(workflowText, /gh release|action-gh-release|create-release/)
 })
 
-test('the lock release runs always', () => {
-  const release = stepNamed('Release the machine lock')
-  assert.equal(release.if, 'always()')
-  assert.match(release.run, /LOCK_TAKEN/)
-  assert.match(stepNamed('Build the disk image').run, /until mkdir "\$LOCK_DIR"/)
+test('the build takes the lock and names its owner, and only the cleanup tool removes it', () => {
+  const build = stepNamed('Build the disk image').run
+  assert.match(build, /until mkdir "\$LOCK_DIR"/)
+  assert.match(build, /printf 'run_id=%s\\npid=%s\\n' "\$GITHUB_RUN_ID" "\$PPID" > "\$LOCK_DIR\.owner"/)
+  assert.ok(build.indexOf('mkdir') < build.indexOf('.owner'), 'the owner file comes before the lock')
+  assert.doesNotMatch(workflowText, /rmdir|LOCK_TAKEN/)
 })
 
 test('the cleanup tool repairs before the tag checks and cleans up always', () => {

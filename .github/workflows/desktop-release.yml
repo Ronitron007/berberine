@@ -83,18 +83,14 @@ jobs:
         run: |
           set -o pipefail
           until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 15; done
-          echo "LOCK_TAKEN=true" >> "$GITHUB_ENV"
+          # The parent of this shell is the runner worker of the job. A later preflight removes the lock when it is dead.
+          printf 'run_id=%s\npid=%s\n' "$GITHUB_RUN_ID" "$PPID" > "$LOCK_DIR.owner"
           script="package:mac:arm64"
           if [ "$HAS_SIGNING" != "true" ]; then script="package:mac:arm64:unsigned"; fi
           pnpm --dir apps/desktop run "$script" | tee "$RUNNER_TEMP/package.log"
           dmg="$(sed -n 's/^DMG: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
           test -f "$dmg"
           echo "DMG=$dmg" >> "$GITHUB_ENV"
-
-      - name: Release the machine lock
-        if: always()
-        run: |
-          if [ "$LOCK_TAKEN" = "true" ]; then rmdir "$LOCK_DIR"; fi
 
       - name: Check the disk image against its commit
         run: |
