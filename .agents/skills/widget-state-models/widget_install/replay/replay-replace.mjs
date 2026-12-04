@@ -33,7 +33,7 @@ try {
   check('install v1 applies under the first name', !r1.isError && r1.body?.replaced === false && JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify([A]), short(r1.body?.error ?? agentDeps(host.home, 'a')))
   await host.call('widget_call', { slug: 'a', action: 'add', args: { by: 5 }, requestId: 'r1' })
   ins = await host.inspector()
-  await outside(ins, `await wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'user' })`)
+  await outside(ins, `await wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'page' })`)
   const edited = await recordOf(ins, 'a')
   check('the user edit is stored', edited?.text.includes('EDITED BY USER') === true && typeof edited?.seed === 'string', short(edited))
   await failedReplace('v1', A, 5, edited)

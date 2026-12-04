@@ -18,7 +18,7 @@ const toggle = (on) => `const m = wc.ctx.get('pluginManager'); const hmr = wc.ct
 try {
   await host.start()
   const ins = await host.inspector()
-  await ins.run(`return wc.ctx.get('widgets').setProgram('sample', 'root = Card([CardHeader("BUILTIN EDIT", "x")])', { by: 'user' })`)
+  await ins.run(`return wc.ctx.get('widgets').setProgram('sample', 'root = Card([CardHeader("BUILTIN EDIT", "x")])', { by: 'page' })`)
   const before = await recordOf(ins, 'sample')
   check('the user edit of sample is stored', before?.text?.includes('BUILTIN EDIT') === true, short(before))
   const off = await ins.run(toggle(false))
