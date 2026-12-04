@@ -107,7 +107,7 @@ export function openTraceWindow(onOpen: () => void): void {
     frame: false,
     alwaysOnTop: true,
     show: false,
-    title: 'deepWidgets trace',
+    title: 'berberine trace',
     backgroundColor: '#18181b',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   })

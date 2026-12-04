@@ -26,27 +26,27 @@ function Dialog({ label, title, children, className }: DialogProps) {
       <div className={clsx("flex min-w-0", className)} data-dw="dialog">
         <DialogTrigger
           className={clsx(
-            "inline-flex h-8 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium whitespace-nowrap shadow-xs outline-none",
-            "hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
+            "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
           )}
           data-dw="dialog-trigger"
         >
           {label}
         </DialogTrigger>
       </div>
-      <DialogBackdrop className="fixed inset-0 bg-black/40 transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+      <DialogBackdrop className="fixed inset-0 bg-ink/40 transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         className={clsx(
-          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-lg outline-none",
+          "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-input bg-popover p-4 text-popover-foreground brne-raised outline-none",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-dw="dialog-content"
       >
         <div className="flex items-start justify-between gap-2">
-          <DialogTitle className="m-0 text-sm font-semibold">{title}</DialogTitle>
+          <DialogTitle className="m-0 font-brand text-sm font-semibold">{title}</DialogTitle>
           <DialogClose
             aria-label="Close"
-            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
             data-dw="dialog-close"
           >
             <XIcon className="size-4" aria-hidden="true" />

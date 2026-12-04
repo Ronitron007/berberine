@@ -61,19 +61,19 @@ function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = fa
       onPointerUp={endGesture}
       onPointerCancel={endGesture}
       onBlur={endGesture}
-      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-50", className)}
+      className={clsx("flex min-w-0 flex-col gap-1 data-disabled:opacity-45", className)}
       data-dw="slider"
     >
-      <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
         <span id={labelId} className="truncate">{label}</span>
         <SliderValue className="tabular-nums text-foreground" data-dw="slider-value" />
       </div>
       <SliderControl className="flex h-6 w-full cursor-pointer items-center data-disabled:cursor-not-allowed">
-        <SliderTrack className="h-1.5 w-full grow rounded-full bg-muted">
-          <SliderIndicator className="rounded-full bg-primary" />
+        <SliderTrack className="h-2 w-full grow rounded-sm border border-input brne-well">
+          <SliderIndicator className="rounded-sm bg-primary" />
           <SliderThumb
             aria-labelledby={labelId}
-            className="block size-4 rounded-full border border-primary bg-background shadow-sm transition-[box-shadow] outline-none has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            className="block size-4 rounded-full border border-ink bg-foreground brne-raised transition-all outline-none has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus"
             data-dw="slider-thumb"
           />
         </SliderTrack>
