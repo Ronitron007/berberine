@@ -33,6 +33,18 @@ function fakeRun(answer = () => undefined) {
   return { calls, run }
 }
 
+const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister'
+const SEPARATOR = '-'.repeat(80)
+
+/** One `lsregister -dump Bundle` record, in the layout of macOS. */
+const record = (id, path) => `${SEPARATOR}\nbundle id:                  deepWidgets (0x6c5c)\npath:                       ${path} (0x89d8)\nidentifier:                 ${id}\nversion:                    0.3.0\n`
+
+/** Answer the keychain list with the login keychain and the dump with `dump`. */
+const macWith = dump => (command, args) => {
+  if (command === LSREGISTER && args[0] === '-dump') return { status: 0, stdout: `${dump}${SEPARATOR}\n` }
+  if (command === '/usr/bin/security') return keychainList([LOGIN])
+}
+
 const keychainList = paths => ({ status: 0, stdout: paths.map(path => `    "${path}"\n`).join('') })
 
 function runCleanup(machine, mode, run, env = {}) {
@@ -65,7 +77,7 @@ test('a search list with no signing keychain is not set again', () => {
     if (command === '/usr/bin/security' && args.length === 3) return keychainList([LOGIN, SYSTEM])
   })
   assert.equal(runCleanup(machine, 'after', fake.run).code, 0)
-  assert.deepEqual(fake.calls, [['/usr/bin/security', 'list-keychains', '-d', 'user']])
+  assert.deepEqual(fake.calls.filter(([command]) => command === '/usr/bin/security'), [['/usr/bin/security', 'list-keychains', '-d', 'user']])
 })
 
 test('the signing files go, and other runner temp files stay', () => {
@@ -92,4 +104,42 @@ test('when one part throws, the other parts still run and the exit code is not 0
   assert.notEqual(code, 0)
   assert.ok(lines.some(line => /signing keychains failed: security is missing/u.test(line)), lines.join('\n'))
   assert.ok(!existsSync(env), 'the signing files part did not run')
+})
+
+test('a record of a bundle that is not on the disk does not fail', () => {
+  const machine = fixture()
+  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets', join(machine.workspace, 'apps/desktop/.desktop-build/gone/deepWidgets.app'))))
+  const { code, lines } = runCleanup(machine, 'after', fake.run)
+  assert.equal(code, 0, lines.join('\n'))
+})
+
+test('a record of a bundle that exists in the work folder fails', () => {
+  const machine = fixture()
+  const app = join(machine.workspace, 'elsewhere/deepWidgets.app')
+  mkdirSync(app, { recursive: true })
+  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets.dev.abc', app) + record('com.rohanmalik.deepwidgets', app)))
+  for (const mode of ['after', 'preflight']) {
+    const { code, lines } = runCleanup(machine, mode, fake.run)
+    assert.equal(code, 1)
+    assert.ok(lines.some(line => /has 1 record\(s\) of com\.rohanmalik\.deepwidgets/u.test(line)), lines.join('\n'))
+  }
+})
+
+test('a record of a bundle outside the work folder does not count', () => {
+  const machine = fixture()
+  const app = join(machine.root, 'outside/deepWidgets.app')
+  mkdirSync(app, { recursive: true })
+  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets', app)))
+  assert.equal(runCleanup(machine, 'after', fake.run).code, 0)
+})
+
+test('each app bundle of the build folder is unregistered and removed, and a failed unregister does not fail', () => {
+  const machine = fixture()
+  const apps = ['mac-arm64/deepWidgets.app', 'mac-arm64/notarization-1/zip/deepWidgets.app'].map(path => join(machine.workspace, 'apps/desktop/.desktop-build', path))
+  for (const app of apps) mkdirSync(join(app, 'Contents'), { recursive: true })
+  const answer = macWith('')
+  const fake = fakeRun((command, args) => command === LSREGISTER && args[0] === '-u' ? { status: 1, stdout: '' } : answer(command, args))
+  assert.equal(runCleanup(machine, 'after', fake.run).code, 0)
+  assert.deepEqual(fake.calls.filter(([command, flag]) => command === LSREGISTER && flag === '-u').map(call => call[2]).sort(), [...apps].sort())
+  for (const app of apps) assert.ok(!existsSync(app), `${app} stays`)
 })

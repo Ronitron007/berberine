@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const SECURITY = '/usr/bin/security'
+const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister'
+const BUNDLE_ID = 'com.rohanmalik.deepwidgets'
 // `withMacOSSigningKeychain` of apps/desktop/scripts/macos-signing-keychain.mjs makes this keychain.
 const SIGNING_DIR_PREFIX = 'dsh-macos-signing-'
 const SIGNING_KEYCHAIN_NAME = 'signing.keychain-db'
@@ -65,14 +67,54 @@ function removeSigningFiles(ctx) {
   }
 }
 
+function findAppBundles(dir) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .flatMap(entry => entry.name.endsWith('.app') ? [join(dir, entry.name)] : findAppBundles(join(dir, entry.name)))
+}
+
+function removeAppBundles(ctx) {
+  for (const app of findAppBundles(join(ctx.workspace, 'apps/desktop/.desktop-build'))) {
+    // A failed unregister must not fail the run. The record count below decides.
+    try { ctx.run(LSREGISTER, ['-u', app]) } catch {}
+    rmSync(app, { recursive: true, force: true })
+  }
+}
+
+/**
+ * Count the LaunchServices records of the bundle ID whose bundle is inside `workspace` and exists on the disk.
+ * A record of a bundle that is not on the disk cannot start an app, so it does not count.
+ * @param {string} dump Output of `lsregister -dump Bundle`.
+ */
+export function countLiveRecords(dump, workspace, exists = existsSync) {
+  const root = `${resolve(workspace)}/`
+  let count = 0
+  for (const record of dump.split(/^-{80}$/mu)) {
+    const id = /^identifier:\s+(\S+)\s*$/mu.exec(record)?.[1]
+    const path = /^path:\s+(.+?)(?: \(0x[0-9a-f]+\))?\s*$/mu.exec(record)?.[1]
+    if (id === BUNDLE_ID && path?.startsWith(root) && exists(path)) count++
+  }
+  return count
+}
+
+function checkRecords(ctx) {
+  const count = countLiveRecords(mustRun(ctx, LSREGISTER, ['-dump', 'Bundle']), ctx.workspace)
+  if (count > 0) throw new Error(`LaunchServices has ${count} record(s) of ${BUNDLE_ID} for a bundle in ${ctx.workspace}. The login item of the operator can start that build.`)
+}
+
 const PARTS = {
   after: [
     ['signing keychains', removeSigningKeychains],
     ['signing files', removeSigningFiles],
+    ['app bundles', removeAppBundles],
+    ['LaunchServices records', checkRecords],
   ],
   preflight: [
     ['signing keychains', removeSigningKeychains],
     ['signing files', removeSigningFiles],
+    ['app bundles', removeAppBundles],
+    ['LaunchServices records', checkRecords],
   ],
 }
 

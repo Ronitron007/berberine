@@ -22,7 +22,6 @@ jobs:
     timeout-minutes: 120
     env:
       OPENUI_TELEMETRY_DISABLED: '1'
-      BUNDLE_ID: com.rohanmalik.deepwidgets
       LOCK_DIR: /tmp/deepwidgets-smoke.lock
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
       HAS_R2: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
@@ -109,6 +108,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # A build with the real bundle ID can become the login item of the operator (spec packaged_app.release_build.clean).
       - name: Clean up the run
         if: always()
         run: node tools/release-run-cleanup.mjs --after
@@ -150,26 +150,3 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 1
-
-      # A build with the real bundle ID can become the login item of the operator (spec packaged_app.release_build.clean).
-      - name: Remove the app bundles of this run
-        if: always()
-        run: |
-          set -o pipefail
-          lsregister=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister
-          if [ -d apps/desktop/.desktop-build ]; then
-            find apps/desktop/.desktop-build -type d -name '*.app' -prune -print0 |
-              while IFS= read -r -d '' app; do
-                "$lsregister" -u "$PWD/$app" || true
-                rm -rf "$app"
-              done
-          fi
-          count="$("$lsregister" -dump Bundle | awk -v id="$BUNDLE_ID" -v root="$GITHUB_WORKSPACE/" '
-            /^-{80}$/ { if (match_id && match_path) n++; match_id = 0; match_path = 0; next }
-            $1 == "identifier:" && $2 == id { match_id = 1 }
-            $1 == "path:" { p = $0; sub(/^path: +/, "", p); if (index(p, root) == 1) match_path = 1 }
-            END { if (match_id && match_path) n++; print n + 0 }')"
-          if [ "$count" -gt 0 ]; then
-            echo "::error::LaunchServices still has $count record(s) of $BUNDLE_ID in $GITHUB_WORKSPACE. The login item of the operator can start that build."
-            exit 1
-          fi

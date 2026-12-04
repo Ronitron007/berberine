@@ -85,11 +85,7 @@ test('no step makes a GitHub release', () => {
   assert.doesNotMatch(workflowText, /gh release|action-gh-release|create-release/)
 })
 
-test('the app bundle cleanup and the lock release run always', () => {
-  const cleanup = stepNamed('Remove the app bundles of this run')
-  assert.equal(cleanup.if, 'always()')
-  assert.match(cleanup.run, /lsregister" -u/)
-  assert.match(cleanup.run, /-dump Bundle/)
+test('the lock release runs always', () => {
   const release = stepNamed('Release the machine lock')
   assert.equal(release.if, 'always()')
   assert.match(release.run, /LOCK_TAKEN/)
