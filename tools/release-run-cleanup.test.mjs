@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmdirSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -144,10 +144,16 @@ test('each app bundle of the build folder is unregistered and removed, and a fai
   for (const app of apps) assert.ok(!existsSync(app), `${app} stays`)
 })
 
-/** Take the lock as the build step does. `owner` is the text of the owner file, or undefined for an agent lock. */
+/** Take the lock as the build step does. `owner` gives run_id, run_attempt, and pid, or is undefined for an agent lock. */
 function takeLock(machine, owner) {
   mkdirSync(machine.lockDir)
-  if (owner !== undefined) writeFileSync(`${machine.lockDir}.owner`, owner)
+  if (owner !== undefined) writeOwner(machine, owner)
+}
+
+/** Write the owner file with the identity of the lock folder on the disk, as `stat -f '%i %B'` gives it. */
+function writeOwner(machine, { run = '41', attempt = '1', pid = '4242' }) {
+  const stat = statSync(machine.lockDir, { bigint: true })
+  writeFileSync(`${machine.lockDir}.owner`, `run_id=${run}\nrun_attempt=${attempt}\npid=${pid}\nlock_inode=${stat.ino}\nlock_birth=${stat.birthtimeNs / 1_000_000_000n}\n`)
 }
 
 /** A Mac where `ps -p` finds only the processes in `alive`. */
@@ -156,13 +162,15 @@ const macWithProcesses = (alive, dump = '') => {
   return (command, args) => command === '/bin/ps' ? { status: alive.includes(args[1]) ? 0 : 1, stdout: '' } : answer(command, args)
 }
 
+const THIS_RUN = { GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '1' }
+
 const lockStays = machine => existsSync(machine.lockDir)
 const ownerStays = machine => existsSync(`${machine.lockDir}.owner`)
 
 test('preflight keeps a lock with a live owner', () => {
   const machine = fixture()
-  takeLock(machine, 'run_id=41\npid=4242\n')
-  assert.equal(runCleanup(machine, 'preflight', fakeRun(macWithProcesses(['4242'])).run, { GITHUB_RUN_ID: '42' }).code, 0)
+  takeLock(machine, { run: '41' })
+  assert.equal(runCleanup(machine, 'preflight', fakeRun(macWithProcesses(['4242'])).run, THIS_RUN).code, 0)
   assert.ok(lockStays(machine) && ownerStays(machine))
 })
 
@@ -170,15 +178,15 @@ test('preflight keeps a lock with no owner file, because another agent holds it'
   const machine = fixture()
   takeLock(machine)
   const fake = fakeRun(macWithProcesses([]))
-  assert.equal(runCleanup(machine, 'preflight', fake.run, { GITHUB_RUN_ID: '42' }).code, 0)
+  assert.equal(runCleanup(machine, 'preflight', fake.run, THIS_RUN).code, 0)
   assert.ok(lockStays(machine))
   assert.ok(!fake.calls.some(([command]) => command === '/bin/ps'), 'checked a process with no owner file')
 })
 
 test('preflight removes a lock with a dead owner, and then its owner file', () => {
   const machine = fixture()
-  takeLock(machine, 'run_id=41\npid=4242\n')
-  const { code, lines } = runCleanup(machine, 'preflight', fakeRun(macWithProcesses([])).run, { GITHUB_RUN_ID: '42' })
+  takeLock(machine, { run: '41' })
+  const { code, lines } = runCleanup(machine, 'preflight', fakeRun(macWithProcesses([])).run, THIS_RUN)
   assert.equal(code, 0, lines.join('\n'))
   assert.ok(!lockStays(machine) && !ownerStays(machine))
 })
@@ -195,10 +203,11 @@ test('a lock held by another process keeps the signing keychains', () => {
 
 test('after removes only a lock that this run owns', () => {
   const cases = [
-    { name: 'this run', owner: 'run_id=42\npid=4242\n', env: { GITHUB_RUN_ID: '42' }, removed: true },
-    { name: 'another run', owner: 'run_id=41\npid=4242\n', env: { GITHUB_RUN_ID: '42' }, removed: false },
-    { name: 'an agent', owner: undefined, env: { GITHUB_RUN_ID: '42' }, removed: false },
-    { name: 'no run id', owner: 'run_id=42\npid=4242\n', env: {}, removed: false },
+    { name: 'this run', owner: { run: '42' }, env: THIS_RUN, removed: true },
+    { name: 'another run', owner: { run: '41' }, env: THIS_RUN, removed: false },
+    { name: 'a second attempt of this run', owner: { run: '42', attempt: '1' }, env: { GITHUB_RUN_ID: '42', GITHUB_RUN_ATTEMPT: '2' }, removed: false },
+    { name: 'an agent', owner: undefined, env: THIS_RUN, removed: false },
+    { name: 'no run id', owner: { run: '42' }, env: {}, removed: false },
   ]
   for (const { name, owner, env, removed } of cases) {
     const machine = fixture()
@@ -213,15 +222,37 @@ test('after removes only a lock that this run owns', () => {
 test('after with this run as owner removes the signing keychains before the lock', () => {
   const machine = fixture()
   const keychain = signingKeychain(machine, 'dddddd')
-  takeLock(machine, 'run_id=42\npid=4242\n')
-  assert.equal(runCleanup(machine, 'after', fakeRun(macWithProcesses(['4242'])).run, { GITHUB_RUN_ID: '42' }).code, 0)
+  takeLock(machine, { run: '42' })
+  assert.equal(runCleanup(machine, 'after', fakeRun(macWithProcesses(['4242'])).run, THIS_RUN).code, 0)
   assert.ok(!existsSync(keychain) && !lockStays(machine))
 })
 
 test('a malformed owner file keeps the lock and fails', () => {
   const machine = fixture()
-  takeLock(machine, 'pid=\n')
+  takeLock(machine)
+  writeFileSync(`${machine.lockDir}.owner`, 'pid=\n')
   const { code } = runCleanup(machine, 'preflight', fakeRun(macWithProcesses([])).run)
   assert.equal(code, 1)
   assert.ok(lockStays(machine))
 })
+
+for (const mode of ['after', 'preflight']) {
+  test(`${mode}: an owner file of an older lock keeps a newer lock and goes`, () => {
+    const machine = fixture()
+    takeLock(machine, { run: '42', pid: '4242' })
+    rmdirSync(machine.lockDir)
+    mkdirSync(machine.lockDir)
+    const { code, lines } = runCleanup(machine, mode, fakeRun(macWithProcesses([])).run, THIS_RUN)
+    assert.equal(code, 0, lines.join('\n'))
+    assert.ok(lockStays(machine), 'keeps the newer lock of an agent')
+    assert.ok(!ownerStays(machine), 'removes the stale owner file')
+  })
+
+  test(`${mode}: an owner file with no lock goes`, () => {
+    const machine = fixture()
+    takeLock(machine, { run: '42' })
+    rmdirSync(machine.lockDir)
+    assert.equal(runCleanup(machine, mode, fakeRun(macWithProcesses([])).run, THIS_RUN).code, 0)
+    assert.ok(!ownerStays(machine), 'removes the owner file')
+  })
+}

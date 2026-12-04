@@ -84,7 +84,9 @@ jobs:
           set -o pipefail
           until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 15; done
           # The parent of this shell is the runner worker of the job. A later preflight removes the lock when it is dead.
-          printf 'run_id=%s\npid=%s\n' "$GITHUB_RUN_ID" "$PPID" > "$LOCK_DIR.owner"
+          # The inode and the birth time bind the owner file to this lock folder.
+          printf 'run_id=%s\nrun_attempt=%s\npid=%s\nlock_inode=%s\nlock_birth=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PPID" \
+            "$(stat -f %i "$LOCK_DIR")" "$(stat -f %B "$LOCK_DIR")" > "$LOCK_DIR.owner"
           script="package:mac:arm64"
           if [ "$HAS_SIGNING" != "true" ]; then script="package:mac:arm64:unsigned"; fi
           pnpm --dir apps/desktop run "$script" | tee "$RUNNER_TEMP/package.log"

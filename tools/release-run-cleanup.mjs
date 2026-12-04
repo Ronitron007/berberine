@@ -8,7 +8,7 @@
  * Each part runs also when another part fails. The exit code is 1 when a part fails.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -47,7 +47,9 @@ function parseKeychainList(output) {
   return output.split('\n').map(line => line.trim().replace(/^"|"$/gu, '')).filter(path => path !== '')
 }
 
-/** Read `run_id=<id>` and `pid=<pid>` from the owner file, or undefined when no owner file exists. */
+const OWNER_FIELDS = ['run_id', 'run_attempt', 'pid', 'lock_inode', 'lock_birth']
+
+/** Read the owner file of the build step, or undefined when no owner file exists. */
 function readOwner(ctx) {
   let text
   try {
@@ -57,41 +59,66 @@ function readOwner(ctx) {
     throw error
   }
   const fields = Object.fromEntries(text.split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
-  if (!/^\d+$/u.test(fields.run_id ?? '') || !/^[1-9]\d*$/u.test(fields.pid ?? '')) {
-    throw new Error(`${ctx.ownerFile} does not have the lines run_id=<id> and pid=<pid>. Check the lock by hand.`)
+  if (OWNER_FIELDS.some(name => !/^\d+$/u.test(fields[name] ?? '')) || fields.pid === '0') {
+    throw new Error(`${ctx.ownerFile} does not have the lines ${OWNER_FIELDS.map(name => `${name}=<number>`).join(', ')}. Check the lock by hand.`)
   }
-  return { runId: fields.run_id, pid: fields.pid }
+  return { runId: fields.run_id, runAttempt: fields.run_attempt, pid: fields.pid, inode: fields.lock_inode, birth: fields.lock_birth }
 }
 
-function ownedByThisRun(ctx, owner) {
-  return owner !== undefined && Boolean(ctx.runId) && owner.runId === ctx.runId
+/** The identity of the lock folder on the disk, as `stat -f '%i %B'` gives it, or undefined when no lock exists. */
+function lockIdentity(ctx) {
+  const stat = statSync(ctx.lockDir, { bigint: true, throwIfNoEntry: false })
+  return stat && { inode: String(stat.ino), birth: String(stat.birthtimeNs / 1_000_000_000n) }
+}
+
+/** An owner file binds to one lock folder. A lock that someone removed and an agent took again is another folder. */
+function ownsLock(owner, identity) {
+  return owner !== undefined && identity !== undefined && owner.inode === identity.inode && owner.birth === identity.birth
+}
+
+function ownedByThisRun(ctx, owner, identity) {
+  return ownsLock(owner, identity) && Boolean(ctx.runId) && Boolean(ctx.runAttempt) && owner.runId === ctx.runId && owner.runAttempt === ctx.runAttempt
 }
 
 function removeLock(ctx, owner) {
-  if (existsSync(ctx.lockDir)) rmdirSync(ctx.lockDir)
+  rmdirSync(ctx.lockDir)
   rmSync(ctx.ownerFile, { force: true })
-  ctx.log(`release cleanup: removed the machine lock of run ${owner.runId}, process ${owner.pid}`)
+  ctx.log(`release cleanup: removed the machine lock of run ${owner.runId} attempt ${owner.runAttempt}, process ${owner.pid}`)
 }
 
-/** Preflight: remove the lock only when its owner file names a process that is not alive. */
+/** An owner file of another lock folder, or of no lock, is stale. Remove only the owner file. */
+function removeStaleOwner(ctx, owner, identity) {
+  if (ownsLock(owner, identity)) return false
+  rmSync(ctx.ownerFile, { force: true })
+  ctx.log(`release cleanup: removed the stale owner file of run ${owner.runId} attempt ${owner.runAttempt}`)
+  return true
+}
+
+/** Preflight: remove the lock only when its owner file names this lock folder and a process that is not alive. */
 function removeDeadLock(ctx) {
   const owner = readOwner(ctx)
   if (owner === undefined) return
+  const identity = lockIdentity(ctx)
+  if (removeStaleOwner(ctx, owner, identity)) return
   const { status } = ctx.run(PS, ['-p', owner.pid, '-o', 'pid='])
   if (status === 0) return
   if (status !== 1) throw new Error(`${PS} -p exited with ${status}`)
   removeLock(ctx, owner)
 }
 
-/** After: remove the lock only when its owner file names this run. */
+/** After: remove the lock only when its owner file names this lock folder, this run, and this attempt. */
 function releaseOwnLock(ctx) {
   const owner = readOwner(ctx)
-  if (ownedByThisRun(ctx, owner)) removeLock(ctx, owner)
+  if (owner === undefined) return
+  const identity = lockIdentity(ctx)
+  if (removeStaleOwner(ctx, owner, identity)) return
+  if (ownedByThisRun(ctx, owner, identity)) removeLock(ctx, owner)
 }
 
 function removeSigningKeychains(ctx) {
   // A holder of the lock can be in the middle of a signed packaging run, with its keychain in use.
-  if (existsSync(ctx.lockDir) && !ownedByThisRun(ctx, readOwner(ctx))) {
+  const identity = lockIdentity(ctx)
+  if (identity !== undefined && !ownedByThisRun(ctx, readOwner(ctx), identity)) {
     ctx.log('release cleanup: another process holds the machine lock, so the signing keychains stay until the next cleanup')
     return
   }
@@ -182,6 +209,7 @@ export function cleanup({ mode, run = runCommand, env = process.env, workspace, 
     lockDir,
     ownerFile: `${lockDir}.owner`,
     runId: env.GITHUB_RUN_ID,
+    runAttempt: env.GITHUB_RUN_ATTEMPT,
     workspace: resolve(workspace ?? env.GITHUB_WORKSPACE ?? fileURLToPath(new URL('..', import.meta.url))),
     runnerTemp: env.RUNNER_TEMP,
   }

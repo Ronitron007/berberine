@@ -88,7 +88,7 @@ test('no step makes a GitHub release', () => {
 test('the build takes the lock and names its owner, and only the cleanup tool removes it', () => {
   const build = stepNamed('Build the disk image').run
   assert.match(build, /until mkdir "\$LOCK_DIR"/)
-  assert.match(build, /printf 'run_id=%s\\npid=%s\\n' "\$GITHUB_RUN_ID" "\$PPID" > "\$LOCK_DIR\.owner"/)
+  assert.match(build, /printf 'run_id=%s\\nrun_attempt=%s\\npid=%s\\nlock_inode=%s\\nlock_birth=%s\\n' "\$GITHUB_RUN_ID" "\$GITHUB_RUN_ATTEMPT" "\$PPID" \\\n\s+"\$\(stat -f %i "\$LOCK_DIR"\)" "\$\(stat -f %B "\$LOCK_DIR"\)" > "\$LOCK_DIR\.owner"/)
   assert.ok(build.indexOf('mkdir') < build.indexOf('.owner'), 'the owner file comes before the lock')
   assert.doesNotMatch(workflowText, /rmdir|LOCK_TAKEN/)
 })
