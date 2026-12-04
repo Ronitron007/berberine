@@ -64,8 +64,8 @@ function fixtureFiles() {
   return { dir, dmg, receipt }
 }
 
-async function run(endpoint, args) {
-  const env = { ...process.env, R2_ENDPOINT: endpoint, R2_ACCESS_KEY_ID: ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY, R2_BUCKET: BUCKET }
+async function run(endpoint, args, extraEnv = {}) {
+  const env = { ...process.env, ...extraEnv, R2_ENDPOINT: endpoint, R2_ACCESS_KEY_ID: ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY: SECRET_ACCESS_KEY, R2_BUCKET: BUCKET }
   delete env.R2_ACCOUNT_ID
   try {
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [script, ...args], { env })
@@ -159,5 +159,18 @@ test('another put status fails with the key and the status, and no credential', 
   const result = await run(`http://127.0.0.1:${server.address().port}`, ['--prefix', PREFIX, files.dmg])
   assert.notEqual(result.code, 0)
   assert.equal(result.stderr.trim(), `r2 PUT ${PREFIX}deepwidgets-0.3.0-mac-arm64.dmg: status 403 AccessDenied`)
+  assertNoSecret(result)
+})
+
+test('a stalled connection stops the script with an error that names the key', async t => {
+  const server = createServer(req => req.resume())
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  const files = fixtureFiles()
+  t.after(() => { server.closeAllConnections(); server.close(); rmSync(files.dir, { recursive: true }) })
+  const started = Date.now()
+  const result = await run(`http://127.0.0.1:${server.address().port}`, ['--prefix', PREFIX, files.dmg], { R2_IDLE_TIMEOUT_MS: '300' })
+  assert.notEqual(result.code, 0)
+  assert.equal(result.stderr.trim(), `r2 PUT ${PREFIX}deepwidgets-0.3.0-mac-arm64.dmg: no data for 300 ms`)
+  assert.ok(Date.now() - started < 10_000, 'the script waited past the idle time limit')
   assertNoSecret(result)
 })

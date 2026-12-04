@@ -3,10 +3,12 @@
  *
  * Usage: node tools/upload-release-r2.mjs --prefix <prefix/> <file>...
  * Environment: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET. R2_ENDPOINT replaces the account endpoint.
+ * R2_IDLE_TIMEOUT_MS sets the idle time limit of each request (default 120000).
  *
  * The files go in the given order. Each put sends `If-None-Match: *`, so R2 never replaces an object.
  * On 412 the stored `x-amz-meta-sha256` decides: the same hash continues, another hash stops.
  * After each put, a HeadObject must give the same size and hash. No put is sent two times.
+ * A request with no data in either direction for the idle time limit stops the script with an error that names the key.
  * Error messages name the key and the status, never the endpoint or a credential.
  */
 import { createHash } from 'node:crypto'
@@ -18,6 +20,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import aws4 from 'aws4'
 
+const IDLE_TIMEOUT_MS = 120_000
 const CONTENT_TYPES = { '.dmg': 'application/x-apple-diskimage', '.json': 'application/json' }
 
 class UploadError extends Error {}
@@ -42,6 +45,7 @@ function readConfig(env) {
     endpoint: new URL(env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`),
     bucket: env.R2_BUCKET,
     credentials: { accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY },
+    idleMs: Number(env.R2_IDLE_TIMEOUT_MS) || IDLE_TIMEOUT_MS,
   }
 }
 
@@ -59,6 +63,10 @@ function send(config, method, key, headers, body) {
       response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, code: /<Code>(\w+)<\/Code>/u.exec(text)?.[1] }))
     })
     request.on('error', fail)
+    request.setTimeout(config.idleMs, () => {
+      reject(new UploadError(`r2 ${method} ${key}: no data for ${config.idleMs} ms`))
+      request.destroy()
+    })
     if (body === undefined) return request.end()
     const stream = createReadStream(body)
     stream.on('error', fail)
