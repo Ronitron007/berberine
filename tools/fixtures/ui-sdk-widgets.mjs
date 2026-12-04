@@ -1,7 +1,8 @@
 /**
- * The test widgets of the Select of UI SDK (`ui_sdk.select`), for tools/ui-sdk-parts.mjs and tools/smoke-packaged-app.mjs.
- * Each widget has the host state `{tone, mode, changes}`, the query `get`, and the mutations `setTone` and `setMode`.
- * Each argument has a default, so the test gate calls each action and the install gives no warning.
+ * The test widgets of the controls of UI SDK (`ui_sdk.select`, `ui_sdk.controls`), for tools/ui-sdk-parts.mjs and
+ * tools/smoke-packaged-app.mjs. Each widget has the host state `{tone, mode, level, bumps, changes}`, the query `get`,
+ * and the mutations `setTone`, `setMode`, `setLevel`, and `bump`. Each argument has a default, so the test gate calls
+ * each action and the install gives no warning.
  * - `SHELL_PROGRAM` renders in the shared shell (catalog `shadcn-widgets@1`) with three Selects:
  *   Tone has `value` from the Query (`s.tone`), `choice` `$tone`, and the action `setTone`: the host state is the truth
  *   (`ui_sdk.value`). Mode has `value` `$mode` and the action `setMode`: the store of the page is the truth. Size has
@@ -10,6 +11,13 @@
  *   (`PAGE_LIBRARY`) extends the shell library, keeps the example `Note`, and adds `Picker`, which imports the part
  *   `@deepwidgets/shell/ui/select.tsx` directly. Its program (`PAGE_PROGRAM`) uses the Tone Select of the catalog,
  *   `Picker`, and `Note`.
+ * - `CONTROLS_PROGRAM` uses the Combobox, the Slider, the Dialog, and the Popover of the catalog. Tone is a Combobox of
+ *   host state (`s.tone`, choice `$tone`, action `setTone`). Level is a Slider of host state (`s.level`, choice `$level`,
+ *   action `setLevel`). The Dialog Details holds the saved tone and a Button that runs `bump`. Size is a Combobox filter
+ *   of the page (`$size`), and the Popover More holds the level and a Button. Size and More are at the end of the page,
+ *   so after a scroll they are near the bottom of the window. `writeControlsShell(dir, slug)` writes the widget for the
+ *   shared shell, and `writeControlsPage(dir, slug, files)` writes it with the page of `library_template` as it is: its
+ *   library extends the shell library and imports no part, so each control loads from its lazy chunk.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -19,7 +27,7 @@ export const TONES = [['neutral', 'Neutral'], ['warm', 'Warm'], ['formal', 'Form
 const tonesText = `[${TONES.map(([value, label]) => `{value: "${value}", label: "${label}"}`).join(', ')}]`
 
 /** The first state of each test widget. */
-export const INITIAL_STATE = { tone: 'neutral', mode: 'auto', changes: 0 }
+export const INITIAL_STATE = { tone: 'neutral', mode: 'auto', level: 2, bumps: 0, changes: 0 }
 
 /** The source `src/index.ts` of a test widget. `catalog` is the catalog id of its page, or undefined for the shell. */
 export function widgetSource(slug, program, catalog) {
@@ -36,7 +44,7 @@ export function apply(ctx: WidgetContext): void {
     slug: '${slug}',
     title: 'UI SDK ${slug}',${catalog === undefined ? '' : `\n    catalog: '${catalog}',`}
     program: PROGRAM,
-    initialState: { tone: '${INITIAL_STATE.tone}', mode: '${INITIAL_STATE.mode}', changes: ${String(INITIAL_STATE.changes)} },
+    initialState: { tone: '${INITIAL_STATE.tone}', mode: '${INITIAL_STATE.mode}', level: ${String(INITIAL_STATE.level)}, bumps: ${String(INITIAL_STATE.bumps)}, changes: ${String(INITIAL_STATE.changes)} },
     actions: [
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },
       {
@@ -50,6 +58,18 @@ export function apply(ctx: WidgetContext): void {
         kind: 'mutation',
         args: z.object({ mode: z.enum(['auto', 'manual', 'off']).default('${INITIAL_STATE.mode}') }),
         handler: ({ mode }, w) => w.update((state) => ({ ...state, mode, changes: state.changes + 1 })),
+      },
+      {
+        name: 'setLevel',
+        kind: 'mutation',
+        args: z.object({ level: z.number().int().min(0).max(10).default(${String(INITIAL_STATE.level)}) }),
+        handler: ({ level }, w) => w.update((state) => ({ ...state, level, changes: state.changes + 1 })),
+      },
+      {
+        name: 'bump',
+        kind: 'mutation',
+        args: z.object({}),
+        handler: (_args, w) => w.update((state) => ({ ...state, bumps: state.bumps + 1 })),
       },
     ],
   })
@@ -65,6 +85,18 @@ $size = "M"
 s = Query("get", {}, {tone: "neutral", mode: "auto", changes: 0})
 setTone = Mutation("setTone", {tone: $tone})
 setMode = Mutation("setMode", {mode: $mode})
+tones = ${tonesText}
+`
+
+/** The program of the controls widget: the Combobox, the Slider, the Dialog, and the Popover of the catalog. */
+export const CONTROLS_PROGRAM = `root = Card([CardHeader("UI SDK controls", "Combobox, slider, dialog, popover"), Combobox("Tone", tones, s.tone, Action([@Run(setTone), @Run(s)]), $tone, "Search tones"), Slider("Level", 0, 10, 1, s.level, Action([@Run(setLevel), @Run(s)]), $level), Row([Stat("Saved", s.tone), Stat("Level", s.level), Stat("Changes", s.changes), Stat("Bumps", s.bumps)]), Dialog("Details", "Tone details", [TextContent("Saved tone " + s.tone), Button("Bump", Action([@Run(bump), @Run(s)]))]), Combobox("Size", ["XS", "S", "M", "L", "XL", "XXL"], $size), TextContent("Size " + $size), Popover("More", [TextContent("Level is " + s.level), Button("Bump here", Action([@Run(bump), @Run(s)]))])])
+$tone = null
+$level = null
+$size = "M"
+s = Query("get", {}, {tone: "neutral", mode: "auto", level: ${String(INITIAL_STATE.level)}, bumps: 0, changes: 0})
+setTone = Mutation("setTone", {tone: $tone})
+setLevel = Mutation("setLevel", {level: $level})
+bump = Mutation("bump", {})
 tones = ${tonesText}
 `
 
@@ -133,5 +165,27 @@ export function writeSelectPage(dir, slug, files) {
 export function writeSelectShell(dir, slug) {
   mkdirSync(join(dir, 'src'), { recursive: true })
   writeFileSync(join(dir, 'src', 'index.ts'), widgetSource(slug, SHELL_PROGRAM))
+  return dir
+}
+
+/** Write the controls widget `slug` for the shared shell in `dir`. */
+export function writeControlsShell(dir, slug) {
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'index.ts'), widgetSource(slug, CONTROLS_PROGRAM))
+  return dir
+}
+
+/**
+ * Write the controls widget `slug` with a page in `dir`: each file of `files`, the answer of `library_template` for
+ * `slug`, as it is, and `src/index.ts` with the catalog `<slug>@1` of `page/child.tsx`.
+ */
+export function writeControlsPage(dir, slug, files) {
+  for (const file of files) {
+    const path = join(dir, file.path)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, file.text)
+  }
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'index.ts'), widgetSource(slug, CONTROLS_PROGRAM, `${slug}@1`))
   return dir
 }
