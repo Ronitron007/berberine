@@ -89,19 +89,19 @@ test('the build takes the lock and names its owner, and only the cleanup tool re
   const build = stepNamed('Build the disk image').run
   assert.match(build, /until mkdir "\$LOCK_DIR"/)
   assert.match(build, /printf 'run_id=%s\\nrun_attempt=%s\\npid=%s\\nlock_inode=%s\\nlock_birth=%s\\n' "\$GITHUB_RUN_ID" "\$GITHUB_RUN_ATTEMPT" "\$PPID" \\\n\s+"\$\(stat -f %i "\$LOCK_DIR"\)" "\$\(stat -f %B "\$LOCK_DIR"\)" > "\$LOCK_DIR\.owner"/)
-  assert.ok(build.indexOf('mkdir') < build.indexOf('.owner'), 'the owner file comes before the lock')
+  assert.ok(build.indexOf('mkdir') < build.indexOf('.owner'), 'the build writes the owner file after it takes the lock')
   assert.doesNotMatch(workflowText, /rmdir|LOCK_TAKEN/)
 })
 
 test('the cleanup tool repairs before the tag checks and cleans up always', () => {
   const index = name => steps.indexOf(stepNamed(name))
   assert.match(stepNamed('Repair what an earlier run left').run, /^node tools\/release-run-cleanup\.mjs --preflight --work-folder "\$GITHUB_WORKSPACE" --temp-folder "\$RUNNER_TEMP"$/m)
-  assert.ok(index('Repair what an earlier run left') < index('Check the tag against the release file'), 'the preflight runs after the tag checks')
-  assert.ok(index('Repair what an earlier run left') < index('Build the disk image'), 'the preflight runs after the build')
+  assert.ok(index('Repair what an earlier run left') < index('Check the tag against the release file'), 'the preflight runs before the tag check')
+  assert.ok(index('Repair what an earlier run left') < index('Build the disk image'), 'the preflight runs before the build')
   const after = stepNamed('Clean up the run')
   assert.equal(after.if, 'always()')
   assert.match(after.run, /^node tools\/release-run-cleanup\.mjs --after --work-folder "\$GITHUB_WORKSPACE" --temp-folder "\$RUNNER_TEMP"$/m)
-  assert.ok(index('Clean up the run') < index('Store the disk image in R2'), 'the signing files stay during the upload')
+  assert.ok(index('Clean up the run') < index('Store the disk image in R2'), 'the cleanup runs before the upload')
 })
 
 test('a checked image goes to R2 also when the cleanup fails, and never after a cancel', () => {

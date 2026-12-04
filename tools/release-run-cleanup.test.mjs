@@ -66,8 +66,8 @@ for (const mode of ['after', 'preflight']) {
     const security = fake.calls.filter(([command]) => command === '/usr/bin/security').map(([, ...args]) => args)
     assert.deepEqual(security.filter(args => args.includes('-s')), [['list-keychains', '-d', 'user', '-s', LOGIN, SYSTEM]])
     assert.deepEqual(security.filter(args => args[0] === 'delete-keychain').map(args => args[1]).sort(), [listed, unlisted].sort())
-    for (const args of security) assert.ok(!(args[0] === 'delete-keychain' && (args[1] === LOGIN || args[1] === SYSTEM)), 'deleted a protected keychain')
-    assert.ok(!existsSync(listed) && !existsSync(unlisted), 'a signing keychain folder stays')
+    for (const args of security) assert.ok(!(args[0] === 'delete-keychain' && (args[1] === LOGIN || args[1] === SYSTEM)), 'keeps the login and System keychains')
+    assert.ok(!existsSync(listed) && !existsSync(unlisted), 'removes each signing keychain folder')
   })
 }
 
@@ -103,7 +103,7 @@ test('when one part throws, the other parts still run and the exit code is not 0
   const { code, lines } = runCleanup(machine, 'after', fake.run)
   assert.notEqual(code, 0)
   assert.ok(lines.some(line => /signing keychains failed: security is missing/u.test(line)), lines.join('\n'))
-  assert.ok(!existsSync(env), 'the signing files part did not run')
+  assert.ok(!existsSync(env), 'runs the signing files part after the keychain part throws')
 })
 
 test('a record of a bundle that is not on the disk does not fail', () => {
@@ -141,7 +141,7 @@ test('each app bundle of the build folder is unregistered and removed, and a fai
   const fake = fakeRun((command, args) => command === LSREGISTER && args[0] === '-u' ? { status: 1, stdout: '' } : answer(command, args))
   assert.equal(runCleanup(machine, 'after', fake.run).code, 0)
   assert.deepEqual(fake.calls.filter(([command, flag]) => command === LSREGISTER && flag === '-u').map(call => call[2]).sort(), [...apps].sort())
-  for (const app of apps) assert.ok(!existsSync(app), `${app} stays`)
+  for (const app of apps) assert.ok(!existsSync(app), `removes ${app}`)
 })
 
 /** Take the lock as the build step does. `owner` gives run_id, run_attempt, and pid, or is undefined for an agent lock. */
@@ -180,7 +180,7 @@ test('preflight keeps a lock with no owner file, because another agent holds it'
   const fake = fakeRun(macWithProcesses([]))
   assert.equal(runCleanup(machine, 'preflight', fake.run, THIS_RUN).code, 0)
   assert.ok(lockStays(machine))
-  assert.ok(!fake.calls.some(([command]) => command === '/bin/ps'), 'checked a process with no owner file')
+  assert.ok(!fake.calls.some(([command]) => command === '/bin/ps'), 'checks no process when no owner file exists')
 })
 
 test('preflight removes a lock with a dead owner, and then its owner file', () => {
@@ -215,7 +215,7 @@ test('after removes only a lock that this run owns', () => {
     const { code, lines } = runCleanup(machine, 'after', fakeRun(macWithProcesses([])).run, env)
     assert.equal(code, 0, `${name}: ${lines.join('\n')}`)
     assert.equal(!lockStays(machine), removed, name)
-    if (removed) assert.ok(!ownerStays(machine), `${name}: the owner file stays`)
+    if (removed) assert.ok(!ownerStays(machine), `${name}: removes the owner file`)
   }
 })
 
