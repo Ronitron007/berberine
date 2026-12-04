@@ -1142,15 +1142,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         && (kinds === undefined || kinds.includes(change.kind))
         && (actions === undefined || (change.kind !== 'state' && change.kind !== 'call') || (change.action !== undefined && actions.includes(change.action)))
         && !(excludeSelf === true && change.by === agentId)
-      /**
-       * turn_delivery.tool: what the matches in `found` still wait for. A state record with an action comes from a call
-       * that runs until the call record of its widget lands.
-       */
-      const openWork = (log: WidgetChange[], found: WidgetChange[]): 'call' | undefined => {
-        const lastCall = new Map<string, number>()
-        for (const change of log) if (change.kind === 'call') lastCall.set(change.slug, change.seq)
-        return found.some((change) => change.kind === 'state' && change.action !== undefined && (lastCall.get(change.slug) ?? 0) < change.seq) ? 'call' : undefined
-      }
       const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
       let stopped = false
       for (;;) {
@@ -1159,8 +1150,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         const read = widgets.changes(since)
         if (read.reset === true) return { status: 'reset', cursor: read.cursor }
         const found = read.changes.filter(matches)
-        const open = found.length === 0 ? 'match' : openWork(read.changes, found)
-        if (open === undefined || signal?.aborted === true || Date.now() >= deadline) {
+        // spike.commit_at_end: a call stores its state in one commit at its end, so a match never waits for a call record.
+        if (found.length > 0 || signal?.aborted === true || Date.now() >= deadline) {
           return found.length === 0 ? { status: 'timeout', cursor: read.cursor } : { status: 'changed', cursor: read.cursor, changes: found }
         }
         await new Promise<void>((resolve) => {
@@ -1176,7 +1167,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
             end()
           }
           // The listener runs inside the write, so it only ends this round. The log is read again after the write.
-          const off = widgets.listen((change) => { if (change.kind === 'call' || matches(change)) end() })
+          const off = widgets.listen((change) => { if (matches(change)) end() })
           const timer = setTimeout(end, deadline - Date.now())
           signal?.addEventListener('abort', end, { once: true })
           heldWaits.add(stop)

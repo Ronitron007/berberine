@@ -1067,6 +1067,13 @@ interface Run {
   readonly request?: { readonly key: string, readonly hash: string }
   /** True after the job left its queue slot. */
   settled: boolean
+  /**
+   * spike.commit_at_end: the draft state of a mutation call. Each `w.update` of the call applies to it and
+   * commits nothing. `commitDraft()` stores it in one write when the handler ends with success.
+   */
+  draft?: { data: unknown }
+  /** spike.commit_at_end: true after the handler of a mutation call ended. A later staged write is refused. */
+  ended?: boolean
 }
 
 /** The async context of a job: the slug and the run that holds its queue slot. */
@@ -1476,7 +1483,38 @@ export function apply(ctx: Context, config: Config): void {
   function write(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
     if (run.signal?.aborted === true) return Promise.reject(new WidgetError('timeout', 'a write after the timeout was refused'))
     if (run.settled) return Promise.reject(new WidgetError('handler-error', 'a write after the call ended was refused'))
+    // spike.commit_at_end: a write of a mutation call goes to the draft of the call.
+    if (run.action !== undefined) return stage(entry, fn, run)
     const pending = writeNow(entry, fn, run)
+    run.writes.add(pending)
+    return pending
+  }
+
+  /**
+   * spike.commit_at_end: apply `fn` to the draft of the call. Nothing is stored and nothing is logged.
+   * The queue holds the slot of the call, so the stored state does not change under the draft.
+   */
+  function stage(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
+    if (run.ended === true) return Promise.reject(new WidgetError('handler-error', 'a write after the call ended was refused'))
+    try {
+      const data = fn(run.draft === undefined ? stateOf(entry.slug)?.data : run.draft.data)
+      if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      run.draft = { data }
+      return Promise.resolve(data)
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
+  /**
+   * spike.commit_at_end: the one commit of a mutation call: one rev step, the request mark, one state record.
+   * It goes through `writeNow`, so the commit point and `timeout-after-write` stay as in widget_fv.action.
+   * A call that staged no write commits nothing.
+   */
+  function commitDraft(entry: Entry, run: Run): Promise<unknown> {
+    const draft = run.draft
+    if (draft === undefined) return Promise.resolve(undefined)
+    const pending = writeNow(entry, () => draft.data, run)
     run.writes.add(pending)
     return pending
   }
@@ -1518,7 +1556,8 @@ export function apply(ctx: Context, config: Config): void {
     const entry = liveEntry(slug)
     const current = slot.getStore()
     if (current?.run.signal?.aborted === true) return Promise.reject(new WidgetError('timeout', 'a write after the timeout was refused'))
-    if (current?.slug === slug && !current.run.settled) {
+    // spike.commit_at_end: after the handler ended, a write from its async context is a new write in the queue.
+    if (current?.slug === slug && !current.run.settled && current.run.ended !== true) {
       if (current.run.query) return Promise.reject(new WidgetError('handler-error', `the query ${String(current.run.action)} cannot write`))
       return write(entry, fn, current.run)
     }
@@ -1536,7 +1575,8 @@ export function apply(ctx: Context, config: Config): void {
   async function execute(entry: Entry, action: WidgetAction<unknown>, args: unknown, run: Run & { signal: AbortSignal }, abort: () => void): Promise<unknown> {
     const timeoutMs = timeoutOf(entry, action)
     const scope: WidgetScope<unknown> = {
-      get state() { return stateOf(entry.slug)?.data },
+      // spike.commit_at_end: a handler reads its own staged writes.
+      get state() { return run.draft === undefined ? stateOf(entry.slug)?.data : run.draft.data },
       update: (fn) => {
         if (action.kind !== 'mutation') return Promise.reject(new WidgetError('handler-error', `the query ${action.name} cannot write`))
         return write(entry, fn, run)
@@ -1562,8 +1602,21 @@ export function apply(ctx: Context, config: Config): void {
     // widget_phase2.isolation.blame: the handler runs in the blame store of its widget row.
     // After the timeout fired, the handler outcome does not count: the timeout answer wins.
     const handled = Promise.resolve().then(() => runAs(entry.registration.row, () => action.handler(args, scope))).then(
-      (value) => (run.signal.aborted ? timeout : value),
+      async (value) => {
+        run.ended = true
+        if (run.signal.aborted) return timeout
+        // spike.commit_at_end: the commit step. It runs inside the timer window: a timeout before its storage slot
+        // refuses it (`timeout`), and a timeout after that slot gives `timeout-after-write`.
+        try {
+          await commitDraft(entry, run)
+        } catch (error) {
+          if (run.signal.aborted) return timeout
+          throw error
+        }
+        return run.signal.aborted ? timeout : value
+      },
       (error: unknown) => {
+        run.ended = true
         if (run.signal.aborted) return timeout
         // widget_fv.action: a WidgetError from the handler, such as the error of a nested
         // ctx.widgets.call, is not an answer of this call. Its code and rev do not pass through.
