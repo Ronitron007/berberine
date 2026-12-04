@@ -32,4 +32,8 @@ These parts are not in the branch yet:
 
 ## Open points `react19.open`
 
-- `react19.upstream_sync`: the upstream React 19 move and Electron 44.11.5. The operator decides when to sync.
+- `react19.upstream_sync`: Electron 44.11.5 of upstream. The operator decides it in its own unit (`upstream_sync.plan.bumps`).
+
+## Decision of the upstream sync `react19.upstream_sync.react`
+
+On 2026-12-04 the operator decided this for the sync to DSH `841f76d3`. The DSH packages take the upstream move to React 19. With React 18, the DSH UI packages of that commit do not build. A build gave 41 type errors. The overrides that keep the DSH packages on React 18.3.1 go away in that sync. Electron stays at 44.7.0.
