@@ -1,6 +1,6 @@
 /**
- * The window check of the unit `ui_sdk.select` (spec `ui_sdk`, `ui_sdk.select`, `ui_sdk.value`, `ui_sdk.surface`): the
- * Select of UI SDK in real widget windows of the dev app. tools/smoke-desktop.mjs runs it with DSH_SMOKE_UISDK=1 and
+ * The window check of the units `ui_sdk.select` and `ui_sdk.controls` (spec `ui_sdk`, `ui_sdk.select`,
+ * `ui_sdk.controls`, `ui_sdk.value`, `ui_sdk.surface`): the controls of UI SDK in real widget windows of the dev app. tools/smoke-desktop.mjs runs it with DSH_SMOKE_UISDK=1 and
  * gives it its helpers. An MCP client installs the test widgets of tools/fixtures/ui-sdk-widgets.mjs with
  * widget_install, and the check drives each window with the DevTools protocol: Input.dispatchKeyEvent,
  * Input.dispatchMouseEvent with the button down for 80 ms, and Runtime.evaluate for each read. It finds each part by
@@ -19,6 +19,15 @@
  *   which imports @deepwidgets/shell/ui/select.tsx. The install must pass the page gates with 0 warnings. A choice
  *   with the keys must write the host state, a widget_call write must show within 1 s, and a click must choose in
  *   Picker.
+ * - The widgets uisdk-controls (shared shell) and uisdk-controls-page (a page from library_template, as it is) render the
+ *   Combobox, the Slider, the Dialog, and the Popover of the catalog. In each window: typed text must filter the options
+ *   of the Tone Combobox, and Enter must choose the match and write the host state. ArrowRight and ArrowLeft must change
+ *   the Slider, one run of the action for each key. A drag of the thumb over 5 steps must show the moving value and run
+ *   the action one time. A widget_call write must show in the Combobox and in the Slider within 1 s. A click must open
+ *   the Dialog in the window, a Button in it must run its action with the Dialog still open, and Escape, the close
+ *   button, and a press on the backdrop must close it. After a scroll to the bottom, the list of the Size Combobox and
+ *   the Popover must stay in the window, and the Popover must open above its trigger. Escape must close the Dialog and
+ *   the Popover with the focus back on the trigger, and a press outside must close the Popover.
  * - Each page must have 0 console errors and 0 program errors. Each securitypolicyviolation event must be the eval
  *   probe of zod 4: the blocked URI eval, at the line and column of a script of the start load where zod runs
  *   `new Function("")`.
@@ -32,12 +41,14 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { INITIAL_STATE, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
+import { INITIAL_STATE, writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
 /** The folder of results.json and the screenshots. */
 const OUT = join(tmpdir(), 'deepwidgets-ui-sdk-parts')
 const SHELL_SLUG = 'uisdk-shell'
 const PAGE_SLUG = 'uisdk-page'
+const CONTROLS_SLUG = 'uisdk-controls'
+const CONTROLS_PAGE_SLUG = 'uisdk-controls-page'
 /** The size of a widget window in points (`WINDOW_DEFAULTS` of deepwidgets/widgets). */
 const WINDOW = { w: 320, h: 300 }
 /** The time limit of a host write: from the start of widget_call to the new text in the trigger. */
@@ -92,8 +103,42 @@ const CSP_READ = `(async () => {
   }))
 })()`
 
+/** The read of the controls of `ui_sdk.controls`: each Combobox, the Slider, the Dialog, the Popover, and the stats. */
+const CONTROLS_READ = `JSON.stringify((() => {
+  const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } }
+  const shown = (el) => el !== null && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0
+  const active = document.activeElement
+  const combos = [...document.querySelectorAll('[data-dw=combobox]')].map((root) => {
+    const input = root.querySelector('[data-dw=combobox-input]')
+    return { label: root.firstElementChild?.textContent ?? null, value: input?.value ?? null, role: input?.getAttribute('role') ?? null, expanded: input?.getAttribute('aria-expanded') ?? null,
+      focused: input !== null && active === input, box: box(input), trigger: box(root.querySelector('[data-dw=combobox-trigger]')) }
+  })
+  const highlighted = active?.getAttribute('aria-activedescendant') ? document.getElementById(active.getAttribute('aria-activedescendant')) : null
+  const lists = [...document.querySelectorAll('[data-dw=combobox-content]')].filter(shown).map((el) => ({ box: box(el),
+    items: [...el.querySelectorAll('[role=option]')].filter((item) => item.getBoundingClientRect().height > 0).map((item) => ({ text: item.textContent, highlighted: item === highlighted || item.hasAttribute('data-highlighted'), box: box(item) })) }))
+  const sliderRoot = document.querySelector('[data-dw=slider]')
+  const thumbInput = sliderRoot?.querySelector('[role=slider]') ?? null
+  const thumb = sliderRoot?.querySelector('[data-dw=slider-thumb]') ?? null
+  const slider = sliderRoot ? { value: thumbInput?.getAttribute('aria-valuetext') ?? null, shown: sliderRoot.querySelector('[data-dw=slider-value]')?.textContent ?? null,
+    focused: thumbInput !== null && active === thumbInput, thumb: box(thumb), track: box(thumb?.parentElement ?? null), name: thumbInput?.getAttribute('aria-labelledby') ? document.getElementById(thumbInput.getAttribute('aria-labelledby'))?.textContent ?? null : null } : null
+  const popup = (name) => {
+    const trigger = document.querySelector('[data-dw=' + name + '-trigger]')
+    const content = [...document.querySelectorAll('[data-dw=' + name + '-content]')].find(shown) ?? null
+    return { trigger: box(trigger), triggerText: trigger?.textContent ?? null, triggerFocused: trigger !== null && active === trigger, open: content !== null, box: box(content),
+      role: content?.getAttribute('role') ?? null, text: content?.innerText ?? '', focusInside: content !== null && content.contains(active),
+      buttons: content === null ? [] : [...content.querySelectorAll('[data-dw=button]')].map((el) => ({ text: el.textContent, box: box(el) })) }
+  }
+  const stats = Object.fromEntries([...document.querySelectorAll('[data-dw=stat]')].map((el) => [el.firstElementChild?.textContent ?? '', el.querySelector('[data-dw=stat-value]')?.textContent ?? '']))
+  return { combos, lists, slider, dialog: popup('dialog'), popover: popup('popover'), stats,
+    active: active === document.body ? 'body' : (active?.getAttribute('data-dw') ?? active?.getAttribute('role') ?? active?.tagName ?? null),
+    text: document.body.innerText, vw: innerWidth, vh: innerHeight, scrollY: Math.round(scrollY),
+    dw: window.__dw ? { state: window.__dw.state, errors: window.__dw.errors } : null, errors: window.__uisdkErrors ?? null }
+})())`
+
 const KEYS = {
   Enter: { code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  ArrowRight: { code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  ArrowLeft: { code: 'ArrowLeft', windowsVirtualKeyCode: 37 },
   Tab: { code: 'Tab', windowsVirtualKeyCode: 9 },
   Escape: { code: 'Escape', windowsVirtualKeyCode: 27 },
   ArrowDown: { code: 'ArrowDown', windowsVirtualKeyCode: 40 },
@@ -186,12 +231,12 @@ export async function checkUiSdkParts(h) {
     const evalValue = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }))?.result?.value
     const read = async () => JSON.parse(String(await evalValue(READ)))
     /** Read the page until `accept` takes the value, or `ms` ends. */
-    const until = async (accept, ms = 8000, every = 20) => {
+    const until = async (accept, ms = 8000, every = 20, readWith = read) => {
       const end = soon(ms)
       let last
       while (Date.now() < end) {
         try {
-          last = await read()
+          last = await readWith()
           if (accept(last)) return { ok: true, value: last, at: Date.now() }
         } catch (error) {
           last = { error: error instanceof Error ? error.message : String(error) }
@@ -223,13 +268,40 @@ export async function checkUiSdkParts(h) {
      * Load the page again with the listeners of PRELOAD, and wait until the program shows `count` Selects. The reload
      * waits for the first load of the window: a reload during that load aborts it, and the window counts a failed load.
      */
-    const load = async (count) => {
+    const loadUntil = async (accept, readWith = read) => {
       const end = soon(15000)
       while (Date.now() < end && await evalValue("document.readyState === 'complete' && window.__dw?.state === 'ready'").catch(() => false) !== true) await delay(100)
       await delay(300)
       await send('Page.reload', { ignoreCache: false })
       // Only the new document has the listeners of PRELOAD, so a read of the old document does not pass.
-      return until((value) => value.errors !== null && value.dw?.state === 'ready' && value.selects.length === count && value.selects.every((select) => (select.text ?? '') !== ''), 15000, 100)
+      const stop = soon(15000)
+      let last
+      while (Date.now() < stop) {
+        try {
+          last = await readWith()
+          if (last.errors !== null && last.dw?.state === 'ready' && accept(last)) return { ok: true, value: last, at: Date.now() }
+        } catch (error) {
+          last = { error: error instanceof Error ? error.message : String(error) }
+        }
+        await delay(100)
+      }
+      return { ok: false, value: last }
+    }
+    const load = (count) => loadUntil((value) => value.selects.length === count && value.selects.every((select) => (select.text ?? '') !== ''))
+    /** Text as a person types it, into the element with the focus. */
+    const type = async (text) => { await send('Input.insertText', { text }) }
+    /** A drag with the left button from `from` along `points`, with a pause after each move, and a release at the end. */
+    const drag = async (from, points, between) => {
+      await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: from.x, y: from.y })
+      await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: from.x, y: from.y, button: 'left', buttons: 1, clickCount: 1 })
+      for (const [index, point] of points.entries()) {
+        await delay(60)
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y, button: 'left', buttons: 1 })
+        await between?.(index)
+      }
+      await delay(60)
+      const last = points.at(-1) ?? from
+      await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: last.x, y: last.y, button: 'left', buttons: 0, clickCount: 1 })
     }
     /** The console errors, the program errors, and each securitypolicyviolation event that is not the zod probe. */
     const problems = async () => {
@@ -238,7 +310,173 @@ export async function checkUiSdkParts(h) {
       const zod = (event) => event.blockedURI === 'eval' && /^script-src/.test(String(event.directive)) && event.script !== null
       return { errors: value.errors ?? ['no error listener'], programErrors: value.dw?.errors ?? ['no diagnostics'], csp: csp.filter((event) => !zod(event)), zodProbes: csp.filter(zod).length }
     }
-    return { session, send, evalValue, read, until, key, click, shot, load, problems }
+    return { session, send, evalValue, read, until, key, click, shot, load, loadUntil, type, drag, problems }
+  }
+
+  /**
+   * The check of the four controls of `ui_sdk.controls` in the window of `slug`, with the program CONTROLS_PROGRAM.
+   * `tag` names the window in the steps: shell or page.
+   */
+  async function checkControls(slug, mode, tag) {
+    const c = await driver(await page(slug, mode), tag)
+    const read = async () => JSON.parse(String(await c.evalValue(CONTROLS_READ)))
+    const until = (accept, ms = 8000, every = 20) => c.until(accept, ms, every, read)
+    const ready = await c.loadUntil((value) => value.combos.length === 2 && value.combos.every((combo) => (combo.value ?? '') !== '') && value.slider !== null && value.slider.value !== null
+      && value.dialog.trigger !== null && value.popover.trigger !== null, read)
+    expect(`${tag}: the program renders two Comboboxes, the Slider, the Dialog, and the Popover from their lazy chunks`, ready.ok, { value: ready.value })
+    const rest = ready.value
+    expect(`${tag}: each control shows its value and its label`, rest.combos.map((combo) => combo.value).join() === 'Neutral,M' && rest.combos.every((combo) => combo.role === 'combobox')
+      && rest.combos.map((combo) => combo.label).join() === 'Tone,Size' && rest.slider.value === String(INITIAL_STATE.level) && rest.slider.name === 'Level'
+      && rest.dialog.triggerText === 'Details' && rest.popover.triggerText === 'More' && !rest.dialog.open && !rest.popover.open,
+    { combos: rest.combos, slider: rest.slider, dialog: rest.dialog.triggerText, popover: rest.popover.triggerText })
+    expect(`${tag}: the window is 320 by 300`, rest.vw === WINDOW.w && rest.vh === WINDOW.h, { vw: rest.vw, vh: rest.vh })
+    await c.shot('controls-rest')
+    await c.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    const start = await describe(slug)
+
+    // The Combobox: typed text filters the options by label, and Enter chooses the first match.
+    await c.evalValue("window.scrollTo(0, 0); const input = document.querySelector('[data-dw=combobox-input]'); input.focus(); input.select(); true")
+    await c.type('fo')
+    const filtered = await until((value) => value.lists.length === 1 && value.lists[0].items.map((item) => item.text).join() === 'Formal', 3000)
+    expect(`${tag}: typed text filters the options of the Tone Combobox, and its list stays in the window`,
+      filtered.ok && filtered.value.combos[0].expanded === 'true' && filtered.value.lists[0].items[0].highlighted && inWindow(filtered.value.lists[0].box, filtered.value),
+      { list: filtered.value?.lists, input: filtered.value?.combos?.[0] })
+    await c.shot('combobox-filtered')
+    await c.key('Enter')
+    const chosen = await until((value) => value.lists.length === 0 && value.combos[0].value === 'Formal' && value.stats.Saved === 'formal', 8000)
+    const afterCombo = await describe(slug)
+    expect(`${tag}: Enter chooses the match, the action writes the host state, and the focus stays in the field`,
+      chosen.ok && chosen.value.combos[0].focused && afterCombo?.tone === 'formal' && afterCombo?.changes === start.changes + 1,
+      { input: chosen.value?.combos?.[0], active: chosen.value?.active, state: afterCombo })
+    let started = Date.now()
+    const toneWrite = await tool('widget_call', { slug, action: 'setTone', args: { tone: 'terse' }, requestId: `uisdk-${tag}-tone-${String(started)}` })
+    const toneShown = await until((value) => value.combos[0].value === 'Terse', 8000, 10)
+    expect(`${tag}: a widget_call write shows in the Tone Combobox within ${String(HOST_WRITE_MS)} ms`, !toneWrite.isError && toneShown.ok && toneShown.at - started <= HOST_WRITE_MS,
+      { ms: toneShown.ok ? toneShown.at - started : null, value: toneShown.value?.combos?.[0]?.value, error: toneWrite.body?.error })
+
+    // The Slider: each arrow key is one commit and one run of the action.
+    await c.evalValue("document.querySelector('[data-dw=slider] [role=slider]').focus(); true")
+    let before = await describe(slug)
+    await c.key('ArrowRight')
+    const right = await until((value) => value.slider.value === String(before.level + 1) && value.stats.Level === String(before.level + 1), 8000)
+    await c.key('ArrowLeft')
+    const left = await until((value) => value.slider.value === String(before.level) && value.stats.Level === String(before.level), 8000)
+    const afterKeys = await describe(slug)
+    expect(`${tag}: ArrowRight and ArrowLeft change the Slider, and each key runs the action one time`,
+      right.ok && left.ok && left.value.slider.focused && afterKeys?.level === before.level && afterKeys?.changes === before.changes + 2,
+      { right: right.value?.slider, left: left.value?.slider, state: afterKeys })
+
+    // A drag of the thumb over 5 steps: the thumb shows each step while it moves, and the action runs one time.
+    before = await describe(slug)
+    const placed = await read()
+    const track = placed.slider.track
+    const thumb = placed.slider.thumb
+    const stepPx = track.w / 10
+    const from = { x: Math.round(thumb.x + thumb.w / 2), y: Math.round(track.y + track.h / 2) }
+    const points = [1, 2, 3, 4, 5].map((steps) => ({ x: Math.round(from.x + steps * stepPx), y: from.y }))
+    const during = []
+    await c.drag(from, points, async (index) => {
+      if (index !== 2) return
+      const value = await read()
+      during.push({ shown: value.slider.value, changes: (await describe(slug))?.changes })
+    })
+    const dropped = await until((value) => value.slider.value === String(before.level + 5) && value.stats.Level === String(before.level + 5), 8000)
+    // A run at each move would arrive within this time too.
+    await delay(1000)
+    const afterDrag = await describe(slug)
+    expect(`${tag}: a drag of the thumb over 5 steps shows each step while it moves and runs the action one time`,
+      dropped.ok && during[0]?.shown === String(before.level + 3) && during[0]?.changes === before.changes && afterDrag?.level === before.level + 5 && afterDrag?.changes === before.changes + 1,
+      { during, slider: dropped.value?.slider, before, after: afterDrag, from, stepPx })
+    started = Date.now()
+    const levelWrite = await tool('widget_call', { slug, action: 'setLevel', args: { level: 9 }, requestId: `uisdk-${tag}-level-${String(started)}` })
+    const levelShown = await until((value) => value.slider.value === '9', 8000, 10)
+    expect(`${tag}: a widget_call write shows in the Slider within ${String(HOST_WRITE_MS)} ms`, !levelWrite.isError && levelShown.ok && levelShown.at - started <= HOST_WRITE_MS,
+      { ms: levelShown.ok ? levelShown.at - started : null, value: levelShown.value?.slider?.value, error: levelWrite.body?.error })
+
+    // The Dialog: a click opens it in the window. A Button inside runs its action, and the box stays open. Escape, the
+    // close button, and a press on the backdrop close it. After Escape, the focus goes back to the trigger.
+    await c.evalValue('window.scrollTo(0, 0); true')
+    await delay(100)
+    let state = await read()
+    await c.click(state.dialog.trigger)
+    const dialogOpen = await until((value) => value.dialog.open && value.dialog.buttons.length === 1, 3000)
+    await delay(200)
+    const dialogShown = await read()
+    expect(`${tag}: a click opens the Dialog in the window, with its title, its children, and the focus inside`,
+      dialogOpen.ok && dialogShown.dialog.role === 'dialog' && dialogShown.dialog.text.includes('Tone details') && dialogShown.dialog.text.includes('Saved tone terse')
+      && dialogShown.dialog.focusInside && inWindow(dialogShown.dialog.box, dialogShown), { dialog: dialogShown.dialog, vw: dialogShown.vw, vh: dialogShown.vh })
+    await c.shot('dialog-open')
+    before = await describe(slug)
+    await c.click(dialogShown.dialog.buttons[0].box)
+    const bumped = await until((value) => value.stats.Bumps === String(before.bumps + 1), 8000)
+    await delay(300)
+    const stillOpen = await read()
+    const afterBump = await describe(slug)
+    expect(`${tag}: a Button in the Dialog runs its action, and the Dialog stays open`, bumped.ok && stillOpen.dialog.open && afterBump?.bumps === before.bumps + 1,
+      { open: stillOpen.dialog.open, state: afterBump })
+    await c.key('Escape')
+    const dialogEscaped = await until((value) => !value.dialog.open && value.dialog.triggerFocused, 3000)
+    expect(`${tag}: Escape closes the Dialog, and the focus goes back to its trigger`, dialogEscaped.ok, { dialog: dialogEscaped.value?.dialog, active: dialogEscaped.value?.active })
+    state = await read()
+    await c.click(state.dialog.trigger)
+    await until((value) => value.dialog.open, 3000)
+    await delay(200)
+    await c.evalValue("document.querySelector('[data-dw=dialog-close]').focus(); true")
+    await c.key('Enter')
+    const dialogClosed = await until((value) => !value.dialog.open, 3000)
+    state = await read()
+    await c.click(state.dialog.trigger)
+    await until((value) => value.dialog.open, 3000)
+    await delay(200)
+    await c.click({ x: 2, y: WINDOW.h - 6, w: 4, h: 4 })
+    const dialogOutside = await until((value) => !value.dialog.open, 3000)
+    expect(`${tag}: the close button and a press on the backdrop close the Dialog`, dialogClosed.ok && dialogOutside.ok,
+      { closeButton: dialogClosed.ok, backdrop: dialogOutside.ok, dialog: dialogOutside.value?.dialog })
+
+    // Near the bottom of the window: the list of the Size Combobox and the Popover stay in the window.
+    await c.evalValue('window.scrollTo(0, document.scrollingElement.scrollHeight); true')
+    await delay(200)
+    state = await read()
+    const sizeTrigger = state.combos[1].box
+    await c.click(state.combos[1].trigger)
+    const sizeOpen = await until((value) => value.lists.length === 1 && value.lists[0].items.length === 6, 3000)
+    await delay(200)
+    const sizeShown = await read()
+    expect(`${tag}: the list of the Size Combobox near the bottom stays in the window`,
+      sizeOpen.ok && sizeTrigger.y + sizeTrigger.h > WINDOW.h / 2 && inWindow(sizeShown.lists[0]?.box ?? null, sizeShown),
+      { trigger: sizeTrigger, list: sizeShown.lists[0]?.box, scrollY: state.scrollY })
+    await c.shot('combobox-bottom')
+    await c.key('Escape')
+    const sizeEscaped = await until((value) => value.lists.length === 0 && value.combos[1].value === 'M', 3000)
+    expect(`${tag}: Escape closes the list of the Size Combobox and keeps its value`, sizeEscaped.ok, { combos: sizeEscaped.value?.combos })
+
+    state = await read()
+    const moreTrigger = state.popover.trigger
+    await c.click(moreTrigger)
+    const popoverOpen = await until((value) => value.popover.open, 3000)
+    await delay(200)
+    const popoverShown = await read()
+    expect(`${tag}: a click opens the Popover near the bottom above its trigger, in the window, with its children`,
+      popoverOpen.ok && moreTrigger.y + moreTrigger.h > WINDOW.h / 2 && popoverShown.popover.box !== null && popoverShown.popover.box.y + popoverShown.popover.box.h <= moreTrigger.y + 1
+      && inWindow(popoverShown.popover.box, popoverShown) && popoverShown.popover.text.includes('Level is 9'),
+      { trigger: moreTrigger, popover: popoverShown.popover })
+    await c.shot('popover-bottom')
+    await c.key('Escape')
+    const popoverEscaped = await until((value) => !value.popover.open && value.popover.triggerFocused, 3000)
+    expect(`${tag}: Escape closes the Popover, and the focus goes back to its trigger`, popoverEscaped.ok, { popover: popoverEscaped.value?.popover, active: popoverEscaped.value?.active })
+    state = await read()
+    await c.click(state.popover.trigger)
+    await until((value) => value.popover.open, 3000)
+    await delay(200)
+    await c.click({ x: 2, y: 2, w: 4, h: 4 })
+    const popoverOutside = await until((value) => !value.popover.open, 3000)
+    expect(`${tag}: a press outside closes the Popover`, popoverOutside.ok, { popover: popoverOutside.value?.popover })
+
+    const found = await c.problems()
+    expect(`${tag}: the controls give no console error, no program error, and no securitypolicyviolation event other than the eval probe of zod 4`,
+      found.errors.length === 0 && found.programErrors.length === 0 && found.csp.length === 0, found)
+    await c.shot('controls-final')
+    c.session.close()
   }
 
   const work = await mkdtemp(join(tmpdir(), 'deepwidgets-ui-sdk-parts-'))
@@ -427,7 +665,23 @@ export async function checkUiSdkParts(h) {
     await b.shot('final')
     b.session.close()
 
-    for (const slug of [PAGE_SLUG, SHELL_SLUG]) {
+    // The four controls of ui_sdk.controls, in the shared shell and on a page from library_template.
+    started = Date.now()
+    const controlsInstall = await install(writeControlsShell(join(work, CONTROLS_SLUG), CONTROLS_SLUG), 'controls shell')
+    expect('controls shell: widget_install passes with 0 warnings', !controlsInstall.isError && (controlsInstall.body?.warnings ?? ['no warnings field']).length === 0,
+      { ms: Date.now() - started, error: controlsInstall.body?.error, warnings: controlsInstall.body?.warnings })
+    await checkControls(CONTROLS_SLUG, 'shell', 'controls shell')
+    const controlsTemplate = await tool('library_template', { slug: CONTROLS_PAGE_SLUG })
+    expect('controls page: library_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
+    started = Date.now()
+    const controlsPageInstall = await install(writeControlsPage(join(work, CONTROLS_PAGE_SLUG), CONTROLS_PAGE_SLUG, controlsTemplate.body.files), 'controls page')
+    const controlsGates = (controlsPageInstall.body?.gates ?? []).map((gate) => `${String(gate.gate)}:${String(gate.ok)}`)
+    expect('controls page: widget_install passes each gate with the render check and 0 warnings',
+      !controlsPageInstall.isError && controlsGates.includes('page-render:true') && controlsGates.every((gate) => gate.endsWith(':true')) && (controlsPageInstall.body?.warnings ?? ['no warnings field']).length === 0,
+      { ms: Date.now() - started, gates: controlsGates, warnings: controlsPageInstall.body?.warnings, error: controlsPageInstall.body?.error })
+    await checkControls(CONTROLS_PAGE_SLUG, 'page', 'controls page')
+
+    for (const slug of [CONTROLS_PAGE_SLUG, CONTROLS_SLUG, PAGE_SLUG, SHELL_SLUG]) {
       const removed = await tool('widget_remove', { slug })
       expect(`widget_remove of ${slug} passes`, !removed.isError, { error: removed.body?.error })
     }
