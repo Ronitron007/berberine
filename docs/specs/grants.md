@@ -117,6 +117,8 @@ The tools are in the modes `plugin` and `kit`. The spec `modes` already names bo
 | `plugin_request` | `plugin` | `{ plugin, slug, reason, waitMs? }` | Asks for one plugin for one widget |
 | `kit_request` | `kit` | `{ spec, reason, slug?, waitMs? }` | Asks for one package |
 
+`plugin_list` gives the full catalog in one answer. That answer grows with the catalog, and the operator pays for each token of it. The to-do `grants.todo.plugin_search` puts a search in its place.
+
 ### The wait `grants.tools.wait`
 
 - A request tool waits for the answer of the operator. `waitMs` is 25000 by default and at most 45000, as the wait of `widget_await` (`docs/specs/widget-turn-delivery.md`). With `waitMs` 0, the tool answers at once.
@@ -342,7 +344,7 @@ A grant is for a slug, not for the code of the widget:
 | Unit | What it builds | What it needs first |
 |---|---|---|
 | `grants.packages` | The request store and its states. The section "Requests", the card, the menu bar mark, and the notification. The mode `kit` with `kit_request`. The preview and the package card. | The spike `grants.spikes.preview` |
-| `grants.plugins` | The catalog entry with `needs` and `sends`. The mode `plugin` with `plugin_list` and `plugin_request`. The plugin card with its secrets. The grants, the check in the bridge, and the section "Plugins". | `grants.packages`, and the bridge of the control-plane brief |
+| `grants.plugins` | The catalog entry with `needs` and `sends`. The mode `plugin` with `plugin_list` and `plugin_request`. The plugin card with its secrets. The grants, the check in the bridge, and the section "Plugins". | `grants.packages`, the bridge of the control-plane brief, and the to-do `grants.todo.plugin_search` |
 
 `grants.packages` comes first, because the kit exists and the bridge does not. The plan of each unit goes in `docs/plans/`.
 
@@ -387,6 +389,16 @@ The operator has not decided these items. A later decision can change each one.
 |---|---|---|
 | `grants.spikes.preview` | Which pnpm commands make the preview, and then add exactly its packages? The candidates are the commands and options of `grants.checked`. | `grants.packages` |
 | `grants.spikes.notification` | Does a notification of Electron main show for a menu bar app with `LSUIElement`, in the dev run and in the packaged app? | Only the notification of `grants.card` |
+
+## To do `grants.todo`
+
+| Name | Weight | What | Blocks |
+|---|---|---|---|
+| `grants.todo.plugin_search` | Important | Let an agent search the catalog, so that the answer has only the plugins that fit its need. | The plan of `grants.plugins` |
+
+On 2026-12-04, the operator said this about a search of the catalog: "this is rather the better thing to do if we want to save some tokens for the user". The operator marked it as a to-do and as important.
+
+No design of the search exists. The design must give the input of the search, the fields of its answer, and whether `plugin_list` stays.
 
 ## Open points `grants.open`
 
