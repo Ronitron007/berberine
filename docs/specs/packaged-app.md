@@ -59,7 +59,7 @@ Inside the Host (`ELECTRON_RUN_AS_NODE=1`), `require.resolve(...)` returns virtu
 
 On 2026-12-02 the operator decided that GitHub Actions runs no test and no pull request check. The checks of the app are the local scripts that `CLAUDE.md` lists in `head.checks`. The operator and the agents run them on the Mac.
 
-GitHub Actions will build only a release candidate. No workflow exists until the unit `ci.release_build` adds one.
+GitHub Actions builds only a release candidate (`packaged_app.release_build`).
 
 ## Desktop release identity `packaged_app.release`
 
@@ -94,6 +94,58 @@ To see the identity, right-click the menu bar icon and choose **About deepWidget
 9. Distribute the image that the check accepted.
 
 To test three checks of `--release`, run `node --test tools/check-desktop-release.test.mjs`. The test covers the clean flag, the release file at the commit, and the tag.
+
+## Release build `packaged_app.release_build`
+
+The unit `ci.release_build` adds the workflow `.github/workflows/desktop-release.yml`. It is the only workflow of deepWidgets. No workflow runs on a pull request or on a push to a branch. Run the checks of `head.checks` on a Mac before a merge.
+
+The workflow has two triggers:
+
+- A push of a tag `deepwidgets-v*`.
+
+- A manual run (`workflow_dispatch`).
+
+The workflow builds the Apple Silicon disk image on a macOS runner from a clean checkout with the frozen lockfile. Then it runs `tools/check-desktop-release.mjs` on the image. The check writes a receipt, a JSON line with the SHA-256 of the image.
+
+A tag run builds a stable candidate. It does these steps:
+
+- It stops when the tag is not `deepwidgets-v<version>`, with the version of `deepwidgets/release.json`.
+
+- It stops when the signing secrets do not exist.
+
+- It builds a signed and notarized image.
+
+- It runs the check with `--release`.
+
+A manual run does these steps:
+
+- It builds a signed image when the signing secrets exist.
+
+- It builds an unsigned image when the signing secrets do not exist.
+
+- It runs the check without `--release`, so an unsigned image passes.
+
+The workflow uses seven secrets. When the secret `MACOS_CERTIFICATE_P12_BASE64` exists, `tools/write-macos-signing-env.mjs` writes `apps/desktop/.env.macos`. The workflow writes no secret value into a log.
+
+| Secret | Content |
+|---|---|
+| `MACOS_CERTIFICATE_P12_BASE64` | The Developer ID Application certificate and its private key, as a `.p12` file in base64. |
+| `MACOS_CERTIFICATE_PASSWORD` | The password of the `.p12` file. |
+| `MACOS_SIGNING_IDENTITY` | The name of the signing identity in the certificate. |
+| `MACOS_TEAM_ID` | The Apple developer team ID. |
+| `APPLE_API_KEY_P8_BASE64` | The App Store Connect API key for notarization, as a `.p8` file in base64. |
+| `APPLE_API_KEY_ID` | The ID of the API key. |
+| `APPLE_API_ISSUER` | The issuer ID of the API key. |
+
+The workflow publishes nothing. It keeps the disk image and the receipt as the artifact `deepwidgets-mac-arm64` for 1 day. Download the image from the run page in that day. When the build fails, the workflow keeps the folder `apps/desktop/.desktop-build/packaging-runs` as the artifact `deepwidgets-packaging-runs` for 1 day. A run stops after 60 minutes.
+
+The repository is private and uses GitHub Free. On 2026-12-03, the GitHub documentation gave these limits:
+
+- GitHub Free includes 12 US dollars of Actions use each month. This is about 193 minutes on a macOS runner.
+
+- Artifact storage is at most 500 MB. One disk image is about 310 MB.
+
+The signed path is not verified. The operator must add the seven secrets before a tag run can pass.
 
 ## Open points `packaged_app.open`
 

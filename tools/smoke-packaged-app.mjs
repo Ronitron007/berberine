@@ -21,7 +21,10 @@
  *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
  *    A widget for the shared shell with three Selects (`writeSelectShell`) installs with 0 warnings. After a reload of
  *    its window, the shell of the app loads the Select from its lazy chunk `select-*.js`, which is not in the start load,
- *    and the three Selects show their values (`ui_sdk.lazy`).
+ *    and the three Selects show their values (`ui_sdk.lazy`). The widgets of `writeControlsShell` and
+ *    `writeControlsPage` (`ui_sdk.controls`) install with 0 warnings, the page through the 7 gates. After a reload, each
+ *    window loads the Combobox, the Slider, the Dialog, and the Popover from their lazy chunks, which the start load does
+ *    not name, and shows their values. A `widget_call` write shows in the Combobox and in the Slider.
  * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
  *    `KitService` re-anchors all 10 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
@@ -50,7 +53,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
-import { writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
+import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
 import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
 
@@ -829,6 +832,64 @@ try {
   await cdpScreenshot(selectShellTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-select-shell-window.png'))
   const removeSelectShell = await mcp.callTool('widget_remove', { slug: 'pkg-select-shell' })
   check('widget_remove cleaned up the Select shell widget', !removeSelectShell.isError, removeSelectShell.text)
+
+  // ui_sdk.controls: the Combobox, the Slider, the Dialog, and the Popover of the catalog, in the shared shell and on a
+  // page from library_template as it is. Each window loads each control part from its own lazy chunk, which is not in
+  // the start load of the served html, and shows the values of the host state. A widget_call write shows.
+  const controlsWant = (tone, level) => JSON.stringify({ combos: [tone, 'M'], level, dialog: 'Details', popover: 'More' })
+  const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-dw=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-dw=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-dw=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-dw=popover-trigger]")?.textContent ?? null })'
+  for (const { slug, kind } of [{ slug: 'pkg-controls-shell', kind: 'shell' }, { slug: 'pkg-controls-page', kind: 'page' }]) {
+    let controlsDir
+    if (kind === 'shell') {
+      controlsDir = writeControlsShell(join(work, slug), slug)
+    } else {
+      const controlsTemplate = await mcp.callTool('library_template', { slug })
+      check('library_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
+      controlsDir = writeControlsPage(join(work, slug), slug, controlsTemplate.parsed.files)
+    }
+    let controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
+    if (controlsInstall.isError && controlsInstall.parsed?.error?.gate === 'test' && (controlsInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
+      console.log(`the test gate stalled, so the install of the controls ${kind} widget runs one more time: ${controlsInstall.text.slice(0, 300)}`)
+      controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
+    }
+    const controlsGates = (controlsInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
+    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 7 gates' : ''}`,
+      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 7),
+      controlsInstall.text)
+    check(`controls ${kind} widget_install has 0 warnings`, (controlsInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(controlsInstall.parsed?.warnings))
+    const origin = `dsh-app://w-${slug}.widget/widget/`
+    const controlsTarget = await waitForTarget(
+      activeApp.rendererPort,
+      (t) => kind === 'page' ? String(t.url).startsWith(`${origin}${slug}/`) : String(t.url).startsWith(origin) && !String(t.url).startsWith(`${origin}${slug}/`),
+    )
+    const controlsLoad = await cdpReloadUntil(controlsTarget.webSocketDebuggerUrl, controlsRead, controlsWant('Neutral', '2'))
+    check(`the controls ${kind} window shows the Combobox, the Slider, the Dialog, and the Popover with their values`, controlsLoad.value === controlsWant('Neutral', '2'), controlsLoad.value)
+    const assets = kind === 'page' ? `${origin}${slug}/assets/` : `${origin}assets/`
+    const controlsStart = String(await cdpEvaluate(
+      controlsTarget.webSocketDebuggerUrl,
+      'fetch(location.href).then((res) => res.text()).then((html) => JSON.stringify([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src], link[rel=modulepreload]")].map((node) => new URL(node.getAttribute("src") ?? node.getAttribute("href"), location.href).href)))',
+    ).catch((error) => `error: ${error instanceof Error ? error.message : String(error)}`))
+    const controlsStartFiles = controlsStart.startsWith('[') ? JSON.parse(controlsStart) : []
+    for (const part of ['combobox', 'slider', 'dialog', 'popover']) {
+      const chunk = (url) => url.startsWith(assets) && new RegExp(`^${part}-[^/]+\\.js$`).test(url.slice(assets.length))
+      check(`the controls ${kind} window loads the lazy chunk ${part}-*.js, and the start load does not name it`,
+        controlsLoad.urls.some(chunk) && controlsStartFiles.length > 0 && !controlsStartFiles.some(chunk), JSON.stringify({ urls: controlsLoad.urls, start: controlsStartFiles }))
+    }
+    await cdpScreenshot(controlsTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, `packaged-controls-${kind}-window.png`))
+    const toneWrite = await mcp.callTool('widget_call', { slug, action: 'setTone', args: { tone: 'warm' } })
+    const levelWrite = await mcp.callTool('widget_call', { slug, action: 'setLevel', args: { level: 6 } })
+    let written = ''
+    const writeDeadline = Date.now() + 10_000
+    while (Date.now() < writeDeadline) {
+      written = String(await cdpEvaluate(controlsTarget.webSocketDebuggerUrl, controlsRead).catch(() => ''))
+      if (written === controlsWant('Warm', '6')) break
+      await delay(200)
+    }
+    check(`widget_call writes show in the Combobox and the Slider of the controls ${kind} window`, !toneWrite.isError && !levelWrite.isError && written === controlsWant('Warm', '6'),
+      `${toneWrite.text.slice(0, 200)} ${levelWrite.text.slice(0, 200)} ${written}`)
+    const removeControls = await mcp.callTool('widget_remove', { slug })
+    check(`widget_remove cleaned up the controls ${kind} widget`, !removeControls.isError, removeControls.text)
+  }
 
   await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitRemove', { name: 'date-fns' })
   const removeDeadline = Date.now() + 120_000

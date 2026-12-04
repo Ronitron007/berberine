@@ -92,7 +92,7 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
       browserWindow: { width: 420, height: 600, resizable: false },
     })
     const items = (bar.contextMenu as unknown as { items: Item[] }).items.filter(item => item.type !== 'separator')
-    expect(items.map(item => item.label)).toEqual(['Open deepWidgets', 'About deepWidgets', 'Quit deepWidgets'])
+    expect(items.map(item => item.label)).toEqual(['Open berberine', 'About berberine', 'Quit berberine'])
     items[0]!.click!()
     expect(menubar.showWindow).toHaveBeenCalledOnce()
     items[1]!.click!()

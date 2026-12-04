@@ -1,0 +1,173 @@
+/**
+ * Berberine Design System Tokens
+ * Color palette: Ink (charcoal), Flashbang (light), Cup (lead yellow), Berry (danger)
+ * Design: flat fills only (no gradients), glass depth from #230, functional and severe
+ */
+
+/* Berberine palette primitives */
+:root {
+  /* Base colors */
+  --bb-ink: #0A0A0B;
+  --bb-flashbang: #F3F0E6;
+  --bb-bone: #E8E2D2;
+  
+  /* Yellow scale (FILL ONLY - never yellow text on light) */
+  --bb-hive: #FFC41F;
+  --bb-root: #C99A0E;
+  --bb-bark: #8A6608;
+  
+  /* Danger/berry scale */
+  --bb-berry: #8E1D1D;
+  --bb-berry-fill: #A33A32;
+  
+  /* Success/OK scale */
+  --bb-ok-dark: #7A8A32;
+  --bb-ok-light: #5C6B24;
+  
+  /* Structural primitives for charcoal theme */
+  --bb-charcoal-bg: #0A0A0B;
+  --bb-charcoal-bg2: #121214;
+  --bb-charcoal-plate: #1A1A1D;
+  --bb-charcoal-well: #141416;
+  --bb-charcoal-muted: #8A8578;
+  --bb-charcoal-line: #7A766C;
+  --bb-charcoal-hair: #2A2A2E;
+  --bb-charcoal-panel-mist: #161618;
+  --bb-charcoal-shadow: rgba(0, 0, 0, 0.55);
+  --bb-charcoal-hilite: rgba(255, 255, 255, 0.05);
+  
+  /* Structural primitives for flashbang (light) theme */
+  --bb-flashbang-bg: #F3F0E6;
+  --bb-flashbang-bg2: #E8E2D2;
+  --bb-flashbang-plate: #EDE8DC;
+  --bb-flashbang-well: #F7F4EC;
+  --bb-flashbang-muted: #5A574E;
+  --bb-flashbang-line: #7A766C;
+  --bb-flashbang-hair: #D4CFC0;
+  --bb-flashbang-panel-mist: #F6F3EA;
+  --bb-flashbang-shadow: rgba(40, 32, 16, 0.18);
+  --bb-flashbang-hilite: rgba(255, 255, 255, 0.7);
+  
+  /* Radius scale - functional, not playful */
+  --bb-radius: 6px;
+  --bb-radius-sm: 4px;
+  --bb-radius-xs: 3px;
+  --bb-radius-lg: 8px;
+  --bb-radius-xl: 12px;
+  --bb-radius-panel: 16px;
+  
+  /* The wordmark and heading face (docs/brand/README.md, Wordmark). styles.css loads it; an agent page falls back. */
+  --bb-font-brand: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+
+  /* Focus ring */
+  --bb-focus-width: 2px;
+  --bb-focus-offset: 3px;
+}
+
+/* Light theme (Flashbang) token mappings */
+body {
+  /* Override DSH tokens with Berberine values */
+  --dsw-alias-bg-base: var(--bb-flashbang-bg);
+  --dsw-alias-bg-layer-1: var(--bb-flashbang-plate);
+  --dsw-alias-bg-layer-2: var(--bb-flashbang-bg2);
+  --dsw-alias-bg-skeleton: var(--bb-flashbang-well);
+  --dsw-alias-label-primary: var(--bb-ink);
+  --dsw-alias-label-secondary: var(--bb-flashbang-muted);
+  --dsw-alias-label-tertiary: var(--bb-flashbang-muted);
+  --dsw-alias-label-primary-inverted: var(--bb-flashbang-bg);
+  
+  /* The focus outline: Bark passes 3:1 on Flashbang, Root does not (2.27:1). */
+  --bb-focus: var(--bb-bark);
+
+  /* Buttons - yellow requires border on light */
+  --dsw-alias-button-primary-fill: var(--bb-hive);
+  --dsw-alias-button-primary-border: var(--bb-bark);
+  --dsw-alias-button-primary-text: var(--bb-ink);
+  /* Text on Berry: Flashbang (7.86:1 on Berry, 5.74:1 on the Berry fill of charcoal). */
+  --bb-on-berry: var(--bb-flashbang);
+  
+  /* Interactive states */
+  --dsw-alias-interactive-bg-hover: var(--bb-flashbang-well);
+  --dsw-alias-interactive-bg-hover-solid: var(--bb-flashbang-bg2);
+  
+  /* Borders and lines */
+  --dsw-alias-border-l1: var(--bb-flashbang-hair);
+  --dsw-alias-border-l2: var(--bb-flashbang-line);
+  --dsw-alias-border-l3: var(--bb-root);
+  
+  /* States */
+  --dsw-alias-state-error-primary: var(--bb-berry);
+  --dsw-alias-state-success-primary: var(--bb-ok-light);
+  --dsw-alias-state-warn-primary: var(--bb-root);
+  --dsw-alias-state-warn-label: var(--bb-ink);
+  --dsw-alias-state-idle-primary: var(--bb-flashbang-muted);
+
+  /* DSH aliases that the shell reads; without these they keep DSH blue and green. */
+  --dsw-alias-link: var(--bb-ink);
+  --dsw-alias-brand-primary: var(--bb-hive);
+  --dsw-alias-state-business-primary: var(--bb-ink);
+  --dsw-alias-state-done-primary: var(--bb-berry);
+  --dsw-alias-state-warn-bg: var(--bb-flashbang-bg2);
+  --dsw-alias-markdown-inline-code: var(--bb-flashbang-bg2);
+  
+  /* Radius overrides */
+  --dsw-radius-xs: var(--bb-radius-xs);
+  --dsw-radius-sm: var(--bb-radius-sm);
+  --dsw-radius-md: var(--bb-radius);
+  --dsw-radius-lg: var(--bb-radius-lg);
+  --dsw-radius-xl: var(--bb-radius-xl);
+  --dsw-radius-panel: var(--bb-radius-panel);
+  
+  /* Depth tokens from #230 (glass tokens, solid fallback) */
+  --bb-depth-shadow: var(--bb-flashbang-shadow);
+  --bb-depth-hilite: var(--bb-flashbang-hilite);
+}
+
+/* Dark theme (Charcoal) token mappings */
+body[data-ds-dark-theme] {
+  --dsw-alias-bg-base: var(--bb-charcoal-bg);
+  --dsw-alias-bg-layer-1: var(--bb-charcoal-plate);
+  --dsw-alias-bg-layer-2: var(--bb-charcoal-bg2);
+  --dsw-alias-bg-skeleton: var(--bb-charcoal-well);
+  --dsw-alias-label-primary: var(--bb-bone);
+  --dsw-alias-label-secondary: var(--bb-charcoal-muted);
+  --dsw-alias-label-tertiary: var(--bb-charcoal-muted);
+  --dsw-alias-label-primary-inverted: var(--bb-ink);
+  
+  /* The focus outline on charcoal. */
+  --bb-focus: var(--bb-hive);
+
+  /* Buttons - yellow on dark needs no border */
+  --dsw-alias-button-primary-fill: var(--bb-hive);
+  --dsw-alias-button-primary-border: var(--bb-root);
+  --dsw-alias-button-primary-text: var(--bb-ink);
+  --bb-on-berry: var(--bb-flashbang);
+  
+  /* Interactive states */
+  --dsw-alias-interactive-bg-hover: var(--bb-charcoal-well);
+  --dsw-alias-interactive-bg-hover-solid: var(--bb-charcoal-bg2);
+  
+  /* Borders and lines */
+  --dsw-alias-border-l1: var(--bb-charcoal-hair);
+  --dsw-alias-border-l2: var(--bb-charcoal-line);
+  --dsw-alias-border-l3: var(--bb-hive);
+  
+  /* States */
+  --dsw-alias-state-error-primary: var(--bb-berry-fill);
+  --dsw-alias-state-success-primary: var(--bb-ok-dark);
+  --dsw-alias-state-warn-primary: var(--bb-root);
+  --dsw-alias-state-warn-label: var(--bb-bone);
+  --dsw-alias-state-idle-primary: var(--bb-charcoal-muted);
+
+  --dsw-alias-link: var(--bb-bone);
+  --dsw-alias-brand-primary: var(--bb-hive);
+  --dsw-alias-state-business-primary: var(--bb-bone);
+  /* Yellow text is allowed on charcoal: Root on Ink is 7.64:1. */
+  --dsw-alias-state-done-primary: var(--bb-root);
+  --dsw-alias-state-warn-bg: var(--bb-charcoal-bg2);
+  --dsw-alias-markdown-inline-code: var(--bb-charcoal-well);
+  
+  /* Depth tokens */
+  --bb-depth-shadow: var(--bb-charcoal-shadow);
+  --bb-depth-hilite: var(--bb-charcoal-hilite);
+}

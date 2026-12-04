@@ -95,10 +95,10 @@ export class DesktopMenuBar {
     // This listener runs before the click listener of menubar, which menubar adds once it starts.
     this.tray.on('click', () => { this.closingByClick = this.panel?.isVisible() === true })
     this.contextMenu = Menu.buildFromTemplate([
-      { label: 'Open deepWidgets', click: () => { this.open() } },
-      { label: 'About deepWidgets', click: options.about },
+      { label: 'Open berberine', click: () => { this.open() } },
+      { label: 'About berberine', click: options.about },
       { type: 'separator' },
-      { label: 'Quit deepWidgets', click: () => { options.quit() } },
+      { label: 'Quit berberine', click: () => { options.quit() } },
     ])
     this.menubar = new Menubar(app, {
       tray: this.tray,
@@ -106,7 +106,7 @@ export class DesktopMenuBar {
       // not an existing file, and __dirname does not exist in ESM. The image skips that read.
       icon: image,
       index: PANEL_URL,
-      tooltip: 'deepWidgets',
+      tooltip: 'berberine',
       // A right click opens the menu; a left click toggles the panel.
       contextMenu: this.contextMenu,
       preloadWindow: true,
@@ -123,7 +123,7 @@ export class DesktopMenuBar {
         fullscreenable: false,
         skipTaskbar: true,
         hiddenInMissionControl: true,
-        title: 'deepWidgets',
+        title: 'berberine',
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
       },
     })

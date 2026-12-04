@@ -1,0 +1,49 @@
+import type { ReactNode } from "react";
+import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+
+import { clsx } from "clsx";
+
+// deepWidgets `ui_sdk.controls`: one closed Popover on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). A button opens a
+// small box next to it with the children. The open state is in the part. The props are ours, and no UI SDK part or
+// prop goes out (`ui_sdk.surface`). The classes use the token map of page.css (`ui_sdk.theme`). The keys and the focus
+// are those of UI SDK: Escape and a press outside close the box, and Escape sends the focus back to the button.
+
+export interface PopoverProps {
+  /** The text of the button that opens the box. It is also the accessible name of the box. */
+  label: string;
+  children?: ReactNode;
+  /** Layout classes of the outer element. */
+  className?: string;
+}
+
+function Popover({ label, children, className }: PopoverProps) {
+  return (
+    <PopoverRoot>
+      <div className={clsx("flex min-w-0", className)} data-dw="popover">
+        <PopoverTrigger
+          className={clsx(
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
+            "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
+          )}
+          data-dw="popover-trigger"
+        >
+          {label}
+        </PopoverTrigger>
+      </div>
+      <PopoverContent
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label={label}
+        className={clsx(
+          "m-0 flex max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-input bg-popover p-3 text-sm text-popover-foreground brne-raised outline-none",
+          "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
+        )}
+        data-dw="popover-content"
+      >
+        {children}
+      </PopoverContent>
+    </PopoverRoot>
+  );
+}
+
+export { Popover };

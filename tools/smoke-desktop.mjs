@@ -32,7 +32,7 @@
  * The check saves results.json and the screenshots in $TMPDIR/deepwidgets-ui-sdk-parts/.
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
  * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
- * after the panel opened. The menu bar icon exists, and its menu has "Open deepWidgets", "About deepWidgets" and "Quit deepWidgets". A
+ * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
  * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
  * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
  * run: a row for sample with its state rev, and no row for main. A state write of sample over the host Loader must
@@ -50,7 +50,7 @@
  * widgets have no position. Each click of the lock button on the bar shows in the row. The check saves
  * $TMPDIR/deepwidgets-wm-panel/row.png.
  * Then a second click closes the panel, another app comes in front (lsappinfo front), and the window of sample still
- * shows. "Open deepWidgets" opens it, a new window that takes the focus closes it, and a
+ * shows. "Open berberine" opens it, a new window that takes the focus closes it, and a
  * second launch of the dev app (its launcher HarnessDev) exits by itself and opens it. The check saves screenshots with
  * webContents.capturePage(): $TMPDIR/deepwidgets-main-page/main-page.png, main-page-state.png with the state of sample
  * open, and $TMPDIR/deepwidgets-app-menu-bar/panel.png.
@@ -4122,7 +4122,7 @@ async function checkMain(deadline) {
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
   if (atStart.tray.destroyed || !(atStart.tray.bounds.width > 0 && atStart.tray.bounds.height > 0)) return `main: no menu bar icon: ${JSON.stringify(atStart.tray)}`
-  if (JSON.stringify(atStart.items) !== '["Open deepWidgets","About deepWidgets","Quit deepWidgets"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
+  if (JSON.stringify(atStart.items) !== '["Open berberine","About berberine","Quit berberine"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
   if (atStart.panel.visible) return 'main: the panel shows before a click'
 
   // The baseline of the writes, with no page of main: the hidden panel shows about:blank for the time of the measure.
@@ -4181,11 +4181,11 @@ async function checkMain(deadline) {
   if (front === undefined || front === String(atStart.pid)) return `main: after a click closed the panel, the app is still in front (pid ${String(front)})`
   if (sampleShown !== true) return `main: after a click closed the panel, the window of sample does not show (${String(sampleShown)})`
 
-  // "Open deepWidgets" in the menu of the icon opens the panel.
-  await withMenuBar(deadline, "function () { this.contextMenu.items.find((item) => item.label === 'Open deepWidgets').click(); return true }")
+  // "Open berberine" in the menu of the icon opens the panel.
+  await withMenuBar(deadline, "function () { this.contextMenu.items.find((item) => item.label === 'Open berberine').click(); return true }")
   const menuOpened = await pollMenuBar(soon(), (value) => value.panel?.visible === true && value.panel.focused === true)
-  note(`main panel after Open deepWidgets=${JSON.stringify(menuOpened.value?.panel)}`)
-  if (!menuOpened.ok) return `main: Open deepWidgets did not open the panel with focus: ${JSON.stringify(menuOpened.value)}`
+  note(`main panel after Open berberine=${JSON.stringify(menuOpened.value?.panel)}`)
+  if (!menuOpened.ok) return `main: Open berberine did not open the panel with focus: ${JSON.stringify(menuOpened.value)}`
 
   // A loss of focus closes it: another window takes the focus.
   try {
