@@ -220,15 +220,16 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
 
 /**
  * main_widget.refresh.prefetch: the answer of the query `widget` for one row. `at` is the change count of the core when
- * the read started: an answer of an older count is stale, and the row reads again before it shows it.
+ * the read started: an answer of an older count is stale, and the row shows the loading state until a new read answers.
  */
 type DetailRead =
   | { at: number, detail: WidgetDetail }
   | { at: number, error: string }
 
 interface DetailCache {
-  read: DetailRead | undefined
-  /** Read `widget` of the row, unless a read of the current count ran or runs. */
+  /** The answer of the current change count. Undefined while no read of the current count has answered. */
+  current: DetailRead | undefined
+  /** Read `widget` of the row, unless a read of the current count runs or gave the details. After an error, it reads again. */
   fetch: () => void
   /** Mark the answer as stale, after a control of the row changed the widget. */
   invalidate: () => void
@@ -241,19 +242,27 @@ function useDetail(slug: string): DetailCache {
   const [own, setOwn] = useState(0)
   const at = changes + own
   const [read, setRead] = useState<DetailRead | undefined>(undefined)
+  // The count of the last read that started, and the count of the last read that gave an error.
   const started = useRef(-1)
+  const failed = useRef(-1)
   const fetch = useCallback(() => {
-    if (started.current === at) return
+    if (started.current === at && failed.current !== at) return
     started.current = at
+    failed.current = -1
     void call('widget', { slug }).then((answer) => {
       // A later read started: its answer wins.
       if (started.current !== at) return
-      if (!answer.ok) { setRead({ at, error: answer.message }); return }
+      if (!answer.ok) {
+        failed.current = at
+        setRead({ at, error: answer.message })
+        return
+      }
       const parsed = WidgetDetailSchema.safeParse(answer.result)
+      if (!parsed.success) failed.current = at
       setRead(parsed.success ? { at, detail: parsed.data } : { at, error: `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}` })
     })
   }, [call, slug, at])
-  return { read, fetch, invalidate: () => { setOwn((value) => value + 1) } }
+  return { current: read?.at === at ? read : undefined, fetch, invalidate: () => { setOwn((value) => value + 1) } }
 }
 
 /** The fields of the query `widget`: the catalog, the state, the program, the actions, the source, and the rows. */
@@ -297,8 +306,9 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
 
 function Details({ id, widget, detail, control }: { id: string, widget: Widget, detail: DetailCache, control: RowControl }) {
   const { status } = widget
-  const { read, fetch } = detail
-  // An open row reads `widget` at the open, and again at each change frame and after each control.
+  const { current: read, fetch } = detail
+  // An open row reads `widget` at the open, and again at each change frame and after each control. It never shows an
+  // answer of an older change count.
   useEffect(() => { fetch() }, [fetch])
   const loaded = read !== undefined && 'detail' in read ? read.detail : undefined
   const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
