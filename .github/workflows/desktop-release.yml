@@ -95,6 +95,7 @@ jobs:
           echo "DMG=$dmg" >> "$GITHUB_ENV"
 
       - name: Check the disk image against its commit
+        id: check
         run: |
           set -o pipefail
           flag=""
@@ -111,8 +112,9 @@ jobs:
         if: always()
         run: node tools/release-run-cleanup.mjs --after --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
 
+      # A good image goes to R2 also when the cleanup failed. The failed cleanup step still fails the job.
       - name: Store the disk image in R2
-        if: env.HAS_R2 == 'true'
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 == 'true' }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -136,7 +138,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the disk image on the Mac
-        if: env.HAS_R2 != 'true'
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 != 'true' }}
         run: |
           echo "No R2 secret exists, so the run uploads nothing. The disk image is at \`$DMG\`. The next run deletes it." >> "$GITHUB_STEP_SUMMARY"
 

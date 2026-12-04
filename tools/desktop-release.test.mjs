@@ -104,6 +104,12 @@ test('the cleanup tool repairs before the tag checks and cleans up always', () =
   assert.ok(index('Clean up the run') < index('Store the disk image in R2'), 'the signing files stay during the upload')
 })
 
+test('a checked image goes to R2 also when the cleanup fails, and never after a cancel', () => {
+  assert.equal(stepNamed('Check the disk image against its commit').id, 'check')
+  assert.equal(stepNamed('Store the disk image in R2').if, "${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 == 'true' }}")
+  assert.equal(stepNamed('Keep the disk image on the Mac').if, "${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 != 'true' }}")
+})
+
 test('the image goes to R2 under the release or the candidate prefix', () => {
   const upload = stepNamed('Store the disk image in R2')
   assert.match(upload.run, /prefix="releases\/\$version\/b\$build\/"/)
