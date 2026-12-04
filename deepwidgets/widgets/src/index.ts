@@ -218,6 +218,10 @@ export interface WidgetAction<S, A = unknown> {
   kind: 'query' | 'mutation'
   args?: z.ZodType<A>
   timeoutMs?: number
+  /**
+   * spike.generator: a mutation handler can be a generator or an async generator function. `yield state` (or a bare
+   * `yield` after `w.update`) sends progress to the page and commits nothing. `return state` commits once.
+   */
   handler(args: A, w: WidgetScope<S>): unknown
 }
 
@@ -1074,7 +1078,22 @@ interface Run {
   draft?: { data: unknown }
   /** spike.commit_at_end: true after the handler of a mutation call ended. A later staged write is refused. */
   ended?: boolean
+  /** spike.generator: true after the call sent a `progress` frame. A call that then commits nothing sends the drop frame. */
+  progressed?: boolean
 }
+
+/** spike.generator: the iterator that a generator handler returns. */
+type HandlerIterator = Iterator<unknown, unknown, undefined> | AsyncIterator<unknown, unknown, undefined>
+
+/** spike.generator: true for the object that a call of a generator or async generator function returns. */
+function isHandlerIterator(value: unknown): value is HandlerIterator {
+  if (typeof value !== 'object' || value === null) return false
+  const it = value as Partial<Record<'next' | typeof Symbol.iterator | typeof Symbol.asyncIterator, unknown>>
+  return typeof it.next === 'function' && (typeof it[Symbol.asyncIterator] === 'function' || typeof it[Symbol.iterator] === 'function')
+}
+
+/** spike.generator: how long the runtime waits for `return()` of a stopped generator, so its `finally` blocks can run. */
+const GENERATOR_RETURN_MS = 1000
 
 /** The async context of a job: the slug and the run that holds its queue slot. */
 interface Slot {
@@ -1519,6 +1538,49 @@ export function apply(ctx: Context, config: Config): void {
     return pending
   }
 
+  /**
+   * spike.generator: drive the iterator of a generator handler. A yield with a value makes the value the draft. Each
+   * yield sends the draft to the page streams as a `progress` frame: no commit, no change record, no rev step. The
+   * return value, when it is not undefined, becomes the draft, and the caller gets it. The commit stays in `execute`.
+   * A throw of the generator passes through. At the timeout, the loop stops and calls `return()` with a bound.
+   */
+  async function drive(entry: Entry, it: HandlerIterator, run: Run & { signal: AbortSignal }): Promise<unknown> {
+    const row = entry.registration.row
+    const aborted = new Promise<'aborted'>((resolve) => {
+      if (run.signal.aborted) resolve('aborted')
+      else run.signal.addEventListener('abort', () => { resolve('aborted') }, { once: true })
+    })
+    for (;;) {
+      const step = await Promise.race([Promise.resolve(runAs(row, () => it.next())), aborted])
+      if (step === 'aborted') {
+        await stopIterator(it, row)
+        // The timeout answer of `execute` wins the race; this value is not used.
+        return undefined
+      }
+      if (step.done === true) {
+        if (step.value !== undefined) run.draft = { data: step.value }
+        return step.value
+      }
+      if (run.signal.aborted) continue
+      if (step.value !== undefined) run.draft = { data: step.value }
+      const stored = stateOf(entry.slug)
+      run.progressed = true
+      push(entry.slug, { type: 'progress', rev: stored?.rev ?? 0, draft: true, state: run.draft === undefined ? stored?.data : run.draft.data })
+    }
+  }
+
+  /** spike.generator: call `return()` of a stopped generator, so its `finally` blocks run. Wait at most GENERATOR_RETURN_MS. */
+  async function stopIterator(it: HandlerIterator, row: string | undefined): Promise<void> {
+    if (typeof it.return !== 'function') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const bound = new Promise<void>((resolve) => { timer = setTimeout(resolve, GENERATOR_RETURN_MS) })
+    try {
+      await Promise.race([Promise.resolve().then(() => runAs(row, () => it.return?.(undefined))).catch(() => undefined), bound])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   async function writeNow(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
     await entry.seeded
     const table = (await ready).table('state')
@@ -1601,7 +1663,10 @@ export function apply(ctx: Context, config: Config): void {
     })
     // widget_phase2.isolation.blame: the handler runs in the blame store of its widget row.
     // After the timeout fired, the handler outcome does not count: the timeout answer wins.
-    const handled = Promise.resolve().then(() => runAs(entry.registration.row, () => action.handler(args, scope))).then(
+    // spike.generator: a mutation handler that returns a generator object runs through `drive`.
+    let landed = false
+    const handled = Promise.resolve().then(() => runAs(entry.registration.row, () => action.handler(args, scope)))
+      .then((value) => (action.kind === 'mutation' && isHandlerIterator(value) ? drive(entry, value, run) : value)).then(
       async (value) => {
         run.ended = true
         if (run.signal.aborted) return timeout
@@ -1609,6 +1674,7 @@ export function apply(ctx: Context, config: Config): void {
         // refuses it (`timeout`), and a timeout after that slot gives `timeout-after-write`.
         try {
           await commitDraft(entry, run)
+          landed = run.draft !== undefined
         } catch (error) {
           if (run.signal.aborted) return timeout
           throw error
@@ -1632,6 +1698,11 @@ export function apply(ctx: Context, config: Config): void {
       throw new WidgetError('handler-error', errorText(error))
     } finally {
       clearTimeout(timer)
+      // spike.generator: a call that sent progress and stored nothing puts the page back on the stored state.
+      if (run.progressed === true && !landed) {
+        const stored = stateOf(entry.slug)
+        push(entry.slug, { type: 'progress', rev: stored?.rev ?? 0, draft: false, state: stored?.data })
+      }
     }
   }
 

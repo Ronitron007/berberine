@@ -25,6 +25,11 @@ declare module 'deepwidgets:widget' {
     args?: z.ZodType<A>
     /** The call limit in ms. The default is 5000. */
     timeoutMs?: number
+    /**
+     * A mutation handler can be an async generator function (spike.generator). `yield { ...w.state, x }` shows that
+     * state on the stream as progress and stores nothing. `return { ...w.state, done: true }` stores the state one
+     * time, and the caller gets it. A throw or a timeout stores nothing.
+     */
     handler(args: A, w: WidgetScope<S>): unknown
   }
 
