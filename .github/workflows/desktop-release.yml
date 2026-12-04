@@ -36,6 +36,10 @@ jobs:
           node-version: 24.21.0
           package-manager-cache: false
 
+      # An earlier run that ended abruptly can leave a signing keychain, signing files, app bundles, or the machine lock.
+      - name: Repair what an earlier run left
+        run: node tools/release-run-cleanup.mjs --preflight
+
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
         run: |
@@ -105,9 +109,9 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Remove the signing files
+      - name: Clean up the run
         if: always()
-        run: rm -f apps/desktop/.env.macos "$RUNNER_TEMP"/developer-id.p12 "$RUNNER_TEMP"/AuthKey_*.p8
+        run: node tools/release-run-cleanup.mjs --after
 
       - name: Store the disk image in R2
         if: env.HAS_R2 == 'true'

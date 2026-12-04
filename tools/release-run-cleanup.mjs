@@ -1,0 +1,111 @@
+/**
+ * Remove what a release run leaves on the Mac of the operator (spec `packaged_app.release_build.clean`).
+ *
+ * Usage: node tools/release-run-cleanup.mjs --after | --preflight
+ *
+ * `--after` runs in the `always()` step of the job. `--preflight` runs before the tag checks and repairs what an
+ * earlier run left when it ended abruptly. After a runner death, run `--preflight` by hand in the work folder.
+ * Each part runs also when another part fails. The exit code is 1 when a part fails.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+
+const SECURITY = '/usr/bin/security'
+// `withMacOSSigningKeychain` of apps/desktop/scripts/macos-signing-keychain.mjs makes this keychain.
+const SIGNING_DIR_PREFIX = 'dsh-macos-signing-'
+const SIGNING_KEYCHAIN_NAME = 'signing.keychain-db'
+const SIGNING_KEYCHAIN = /\/dsh-macos-signing-[^/]+\/signing\.keychain-db$/u
+
+/** Run one system command. The tests replace this function. */
+export function runCommand(command, args) {
+  const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, timeout: 120_000 })
+  if (result.error) throw new Error(`${command} ${args[0]} did not run: ${result.error.code ?? result.error.message}`)
+  return { status: result.status, stdout: result.stdout }
+}
+
+function mustRun(ctx, command, args) {
+  const result = ctx.run(command, args)
+  if (result.status !== 0) throw new Error(`${command} ${args[0]} exited with ${result.status}`)
+  return result.stdout
+}
+
+/** The login and System keychains live under a Library/Keychains folder and never match. */
+export function isSigningKeychain(path) {
+  return SIGNING_KEYCHAIN.test(path) && !path.includes('/Library/Keychains/')
+}
+
+function parseKeychainList(output) {
+  return output.split('\n').map(line => line.trim().replace(/^"|"$/gu, '')).filter(path => path !== '')
+}
+
+function removeSigningKeychains(ctx) {
+  const listed = parseKeychainList(mustRun(ctx, SECURITY, ['list-keychains', '-d', 'user']))
+  const kept = listed.filter(path => !isSigningKeychain(path))
+  // `delete-keychain` also takes a keychain off the search list, so an empty kept list needs no `-s`.
+  if (kept.length < listed.length && kept.length > 0) mustRun(ctx, SECURITY, ['list-keychains', '-d', 'user', '-s', ...kept])
+  const onDisk = readdirSync(ctx.tmpDir)
+    .filter(name => name.startsWith(SIGNING_DIR_PREFIX))
+    .map(name => join(ctx.tmpDir, name, SIGNING_KEYCHAIN_NAME))
+  for (const keychain of new Set([...listed.filter(isSigningKeychain), ...onDisk])) {
+    if (existsSync(keychain)) mustRun(ctx, SECURITY, ['delete-keychain', keychain])
+    rmSync(dirname(keychain), { recursive: true, force: true })
+    ctx.log(`release cleanup: removed the signing keychain ${keychain}`)
+  }
+}
+
+function removeSigningFiles(ctx) {
+  rmSync(join(ctx.workspace, 'apps/desktop/.env.macos'), { force: true })
+  if (!ctx.runnerTemp) return
+  for (const name of readdirSync(ctx.runnerTemp)) {
+    if (name === 'developer-id.p12' || /^AuthKey_.*\.p8$/u.test(name)) rmSync(join(ctx.runnerTemp, name), { force: true })
+  }
+}
+
+const PARTS = {
+  after: [
+    ['signing keychains', removeSigningKeychains],
+    ['signing files', removeSigningFiles],
+  ],
+  preflight: [
+    ['signing keychains', removeSigningKeychains],
+    ['signing files', removeSigningFiles],
+  ],
+}
+
+/**
+ * Run each part of one mode and return the exit code.
+ * @param {{ mode: 'after' | 'preflight', run?: typeof runCommand, env?: NodeJS.ProcessEnv, workspace?: string, tmpDir?: string, log?: (line: string) => void }} options
+ */
+export function cleanup({ mode, run = runCommand, env = process.env, workspace, tmpDir = tmpdir(), log = line => console.log(line) }) {
+  const ctx = {
+    run,
+    log,
+    tmpDir,
+    workspace: resolve(workspace ?? env.GITHUB_WORKSPACE ?? fileURLToPath(new URL('..', import.meta.url))),
+    runnerTemp: env.RUNNER_TEMP,
+  }
+  let failed = false
+  for (const [name, part] of PARTS[mode]) {
+    try {
+      part(ctx)
+    } catch (error) {
+      failed = true
+      log(`release cleanup: ${name} failed: ${error.message}`)
+    }
+  }
+  return failed ? 1 : 0
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values } = parseArgs({ options: { after: { type: 'boolean' }, preflight: { type: 'boolean' } } })
+  if (Boolean(values.after) === Boolean(values.preflight)) {
+    console.error('release cleanup: give --after or --preflight')
+    process.exitCode = 2
+  } else {
+    process.exitCode = cleanup({ mode: values.after ? 'after' : 'preflight' })
+  }
+}

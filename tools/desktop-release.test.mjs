@@ -96,6 +96,17 @@ test('the app bundle cleanup and the lock release run always', () => {
   assert.match(stepNamed('Build the disk image').run, /until mkdir "\$LOCK_DIR"/)
 })
 
+test('the cleanup tool repairs before the tag checks and cleans up always', () => {
+  const index = name => steps.indexOf(stepNamed(name))
+  assert.match(stepNamed('Repair what an earlier run left').run, /^node tools\/release-run-cleanup\.mjs --preflight$/m)
+  assert.ok(index('Repair what an earlier run left') < index('Check the tag against the release file'), 'the preflight runs after the tag checks')
+  assert.ok(index('Repair what an earlier run left') < index('Build the disk image'), 'the preflight runs after the build')
+  const after = stepNamed('Clean up the run')
+  assert.equal(after.if, 'always()')
+  assert.match(after.run, /^node tools\/release-run-cleanup\.mjs --after$/m)
+  assert.ok(index('Clean up the run') < index('Store the disk image in R2'), 'the signing files stay during the upload')
+})
+
 test('the image goes to R2 under the release or the candidate prefix', () => {
   const upload = stepNamed('Store the disk image in R2')
   assert.match(upload.run, /prefix="releases\/\$version\/b\$build\/"/)
