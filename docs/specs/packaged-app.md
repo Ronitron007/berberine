@@ -101,13 +101,11 @@ The unit `ci.release_build` adds the workflow `.github/workflows/desktop-release
 
 ### Where the build runs `packaged_app.release_build.runner`
 
-On 2026-12-04 the operator decided that the build runs on his own Mac. A self-hosted GitHub Actions runner on that Mac runs the job. The job has `runs-on: [self-hosted, macOS, ARM64]`. The operator chose this for these reasons:
+On 2026-12-04 the operator decided that the build runs on his own Mac. A self-hosted GitHub Actions runner on that Mac runs the job. The job has `runs-on: [self-hosted, macOS, ARM64]`. This has these effects:
 
 - A self-hosted runner uses no paid Actions minutes.
 
-- The Mac has the tools and the caches of the build.
-
-- The operator builds a release candidate only when he decides to.
+- The job uses the Xcode tools and the pnpm store of the Mac.
 
 The operator uses this Mac each day. Thus a run must leave the Mac as it found it (`packaged_app.release_build.clean`).
 
@@ -129,7 +127,7 @@ A release run does these steps:
 
 - It stops when the tag is not `deepwidgets-v<version>`, with the version of `deepwidgets/release.json`.
 
-- It stops when the signing secrets or the R2 secrets do not exist.
+- It stops when the certificate secret `MACOS_CERTIFICATE_P12_BASE64` or one of the four R2 secrets does not exist.
 
 - It builds a signed and notarized image.
 
@@ -157,7 +155,7 @@ The next run deletes the work folder of the build. Thus copy an image that you n
 
 ### Secrets `packaged_app.release_build.secrets`
 
-The workflow uses eleven secrets. `tools/write-macos-signing-env.mjs` writes `apps/desktop/.env.macos` from the seven signing secrets. An `always()` step removes that file and the key files after the build. The workflow and the scripts write no secret value into a log.
+The workflow uses eleven secrets. `tools/write-macos-signing-env.mjs` writes `apps/desktop/.env.macos` from the signing secrets. The tag check of a release run tests only the certificate secret `MACOS_CERTIFICATE_P12_BASE64`. When another signing setting does not exist, the script names that setting. The cleanup tool removes `.env.macos` and the key files (`packaged_app.release_build.clean`). The workflow and the scripts write no secret value into a log.
 
 | Secret | Content |
 |---|---|
@@ -183,7 +181,7 @@ The workflow never replaces an object in R2. Each put sends `If-None-Match: *`. 
 
 - When the stored hash is different, the run stops.
 
-Each put stores the SHA-256 of the file in the metadata `x-amz-meta-sha256`. Each put also sends `Content-MD5`, so R2 refuses a changed body. After each put, the script reads the object with `HeadObject`. The size and the stored hash must be equal to the values of the file.
+Each put stores the SHA-256 of the file in the metadata `x-amz-meta-sha256`. Each put also sends `Content-MD5`, so R2 refuses a changed body. After each put, the script reads the object with `HeadObject`. The size must be equal to the size of the file. The script also compares the stored hash. After a put with status 200, R2 gives back the hash that the put sent. Thus this comparison cannot find a changed body. `Content-MD5` protects the bytes. When a request has no data for 120 seconds, the script stops with an error that names the key.
 
 The script does not send a put two times. It sends no ACL. An error message gives the key and the status, and no secret value.
 
@@ -191,25 +189,83 @@ A second build of the same commit can give an image with a different hash. When 
 
 ### Clean the Mac `packaged_app.release_build.clean`
 
-The package scripts make app bundles with the bundle ID `com.rohanmalik.deepwidgets`. This is the bundle ID of the app that the operator uses. LaunchServices of macOS registers an app bundle that it finds on the disk. On 2026-12-03 macOS started a test build as the login item of the operator. The newest registered build replaced his own app. Thus the job removes its app bundles with an `always()` step:
+The package scripts make app bundles with the bundle ID `com.rohanmalik.deepwidgets`. This is the bundle ID of the app that the operator uses. LaunchServices of macOS registers an app bundle that it finds on the disk. On 2026-12-03 macOS started a test build as the login item of the operator. The newest registered build replaced his own app.
+
+A run can also end abruptly. A cancel, the time limit, or a dead runner stops the processes of the job. Then the cleanup code of these processes does not run. Thus the tool `tools/release-run-cleanup.mjs` repairs the Mac. The tool has two modes.
+
+The job runs `--preflight` after the checkout and before the tag check. This mode repairs what an earlier run left. It does these steps:
+
+- It removes the machine lock when the owner process is dead (`packaged_app.release_build.lock`).
+
+- It removes the temporary signing keychains (`packaged_app.release_build.keychain`).
+
+- It removes the signing files.
+
+- It removes the app bundles.
+
+- It counts the LaunchServices records.
+
+The job runs `--after` in an `always()` step after the image check. This mode does the same steps for this run. It removes the machine lock last, and only when the owner file names this run.
+
+The signing files are `apps/desktop/.env.macos`, `developer-id.p12`, and each `AuthKey_*.p8` file in the temporary folder of the runner.
+
+The tool removes the app bundles in these steps:
 
 1. Find each `.app` bundle in `apps/desktop/.desktop-build` of the work folder.
 
-2. Run `lsregister -u` on each bundle.
+2. Run `lsregister -u` on each bundle. A failure of this command does not fail the job.
 
 3. Remove each bundle.
 
-4. Count the LaunchServices records of the bundle ID with a path in the work folder.
+4. Count each LaunchServices record of the bundle ID with a bundle in the work folder that exists on the disk.
 
 5. If the count is more than 0, fail the job.
 
-The error line tells the operator that his login item can start that build. The count also includes a record of a bundle that is not on the disk.
+A record of a bundle that is not on the disk does not count. Such a record cannot start an app (inferred). Thus it does not fail the job.
+
+Each part of the tool runs also when another part fails. When a part fails, the exit code is 1. A second run of the tool gives the same result as the first run.
+
+When the runner dies, run this command in the work folder of the runner:
+
+```bash
+node tools/release-run-cleanup.mjs --preflight
+```
+
+### Signing keychain `packaged_app.release_build.keychain`
+
+A signed build makes a temporary keychain for the Developer ID key. The packaging code `apps/desktop/scripts/macos-signing-keychain.mjs` makes the keychain `<temporary folder>/dsh-macos-signing-<random>/signing.keychain-db`. The code unlocks the keychain and puts it first in the keychain search list of the user. `codesign` finds the identity only in a keychain on that list. When the packaging ends, the code puts back the old list and deletes the keychain.
+
+An abrupt end skips that cleanup. Then the keychain stays on the disk with the private key. It stays unlocked until the user logs out. It also stays first in the search list.
+
+The cleanup tool repairs this in these steps:
+
+1. Read the search list with `security list-keychains -d user`.
+
+2. Set the list again without each temporary signing keychain.
+
+3. Delete each temporary signing keychain with `security delete-keychain`.
+
+4. Remove the folder of each temporary signing keychain.
+
+The tool never removes the login keychain or the System keychain from the list. It never deletes them.
+
+A process that holds the machine lock can be in a signed build. Thus the tool does not touch the keychains while another process holds the lock. The next cleanup removes them.
 
 ### Machine lock `packaged_app.release_build.lock`
 
-The package scripts start a host with a temporary `DSH_HOME` for their runtime checks. Only one app or smoke run can occur on the Mac at a time (`head.commands` in `CLAUDE.md`). Thus the build step waits for the lock `/tmp/deepwidgets-smoke.lock` before it starts. An `always()` step after the build removes the lock, but only when this job took it.
+The package scripts start a host with a temporary `DSH_HOME` for their runtime checks. Only one app or smoke run can occur on the Mac at a time (`head.commands` in `CLAUDE.md`). Thus the build step waits for the lock `/tmp/deepwidgets-smoke.lock` before it starts. The lock is an empty folder.
 
-All runs share one concurrency group, so only one run occurs at a time. A new run does not cancel a run in progress. The wait for the lock counts toward the time limit of the job. Thus a run stops after 120 minutes.
+After the build step takes the lock, it writes the owner file `/tmp/deepwidgets-smoke.lock.owner`. The file has the lines `run_id=<run ID>` and `pid=<process ID>`. The process is the runner worker of the job. The lock folder stays empty, so the other agents use the lock as before.
+
+The cleanup tool uses the owner file in these ways:
+
+- `--after` removes the lock and then the owner file, but only when the owner file names this run.
+
+- `--preflight` removes the lock and the owner file only when the owner process is not alive.
+
+- `--preflight` never removes a lock with no owner file, because an agent holds that lock.
+
+All runs share one concurrency group, so only one run occurs at a time. A new run does not cancel a run in progress. GitHub keeps one waiting run for each group. When a third run starts while one run runs and one run waits, the third run replaces the run that waits. The wait for the lock counts toward the time limit of the job. Thus a run stops after 120 minutes.
 
 ### Failure artifact `packaged_app.release_build.failure_artifact`
 
