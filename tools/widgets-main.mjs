@@ -20,7 +20,9 @@
  *   tab does not list with unknown-widget. The first query `widgets` after a plugin change reads the package metadata of
  *   at most the widget rows (a counter on metaOf of the service pluginPackages; listPlugins() of the plugin manager
  *   reads it for each of about 230 rows), calls listPlugins() and listBundles() of the plugin manager zero times, and
- *   calls sources() of the installer, so the answer is a new read.
+ *   calls sources() of the installer, so the answer is a new read. The bundles that the installer reads from the
+ *   manifests are the same as the bundles of listBundles() for a legacy package with another name and a shipped
+ *   dependency.
  * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
  *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
  *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
@@ -308,6 +310,72 @@ async function mainRows() {
 const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData'])
 /** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows'])
+
+/** The slug of the older agent bundle name in profileDependenciesMatch(). It has no widget and no row. */
+const LEGACY_SLUG = 'main-legacy'
+
+/**
+ * main_widget.refresh.rows: the installer reads the bundles of the profile from the manifests, not with listBundles().
+ * The check compares both answers for the fields that the installer reads, in this host, with two more dependencies in
+ * the profile manifest: `deepwidgets-widget-main-legacy`, a link to the agent folder of main-legacy with a bundle patch
+ * and the widget record, a dependency of the installation that listBundles() lists (a shipped bundle), and one that it
+ * does not list (a shipped package with no bundle patch), each with a link to the same folder. With the package name other-name, listBundles() gives the legacy dependency the source `<name>@link:<path>`,
+ * so it is not an agent bundle. With the package name of the dependency, the source has no prefix, and it is an agent
+ * bundle. The shipped dependency has no source. Then the manifest, the folder, and the link go back.
+ */
+async function profileDependenciesMatch() {
+  const result = await inHost(`
+    const { mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } = process.getBuiltinModule('node:fs')
+    const { join } = process.getBuiltinModule('node:path')
+    const manager = loader.ctx.get('pluginManager')
+    const service = loader.ctx.get('widgetInstaller')
+    const dir = manager.profile.dir
+    const manifestPath = join(dir, 'package.json')
+    const original = readFileSync(manifestPath, 'utf8')
+    // A shipped bundle, which listBundles() lists, and a shipped package with no bundle patch, which it does not list.
+    const listedBefore = new Set((await manager.listBundles()).map((bundle) => bundle.name))
+    const installation = Object.keys(JSON.parse(readFileSync(manager.profile.installAnchor, 'utf8')).dependencies ?? {})
+    const shipped = installation.find((name) => listedBefore.has(name))
+    const plain = installation.find((name) => !listedBefore.has(name))
+    const legacy = 'deepwidgets-widget-' + arg
+    const folder = join(dir, 'deepwidgets-widgets', arg)
+    const link = join(dir, 'node_modules', legacy)
+    const names = new Set([legacy, shipped, plain])
+    const fields = (bundle) => ({ name: bundle.name, installed: bundle.installed, source: bundle.source ?? null })
+    const byName = (a, b) => a.name.localeCompare(b.name)
+    const out = { shipped, plain, cases: {} }
+    try {
+      mkdirSync(folder, { recursive: true })
+      writeFileSync(join(folder, 'cordis.patch.yml'), '- insert:\\n    - id: ' + legacy + '\\n      name: ' + legacy + '\\n')
+      writeFileSync(join(folder, 'deepwidgets-widget.json'), JSON.stringify({ slug: arg, source: '/no/such/folder', installedAt: new Date(0).toISOString() }))
+      symlinkSync(folder, link, 'dir')
+      const manifest = JSON.parse(original)
+      manifest.dependencies = { ...manifest.dependencies, [legacy]: 'link:' + folder, [shipped]: 'link:' + folder, [plain]: 'link:' + folder }
+      writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\\n')
+      for (const packageName of ['other-name', legacy]) {
+        writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: packageName, version: '0.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+        const listed = (await manager.listBundles()).filter((bundle) => names.has(bundle.name)).map(fields).sort(byName)
+        const read = (await service.installer.profileDependencies(names)).map(fields).sort(byName)
+        out.cases[packageName] = { listed, read, agent: (await service.sources([arg])).has(arg) }
+      }
+    } finally {
+      writeFileSync(manifestPath, original)
+      try { unlinkSync(link) } catch {}
+      rmSync(folder, { recursive: true, force: true })
+    }
+    return out`, LEGACY_SLUG)
+  const other = result.cases['other-name']
+  const same = result.cases[`deepwidgets-widget-${LEGACY_SLUG}`]
+  const legacySource = (rows) => rows?.find((row) => row.name === `deepwidgets-widget-${LEGACY_SLUG}`)?.source
+  check('main_widget.refresh.rows: the installer reads the same bundles as listBundles() for a renamed legacy package and a shipped dependency',
+    typeof result.shipped === 'string' && typeof result.plain === 'string' && other !== undefined && same !== undefined && other.listed.length === 2 && same.listed.length === 2
+      && JSON.stringify(other.read) === JSON.stringify(other.listed) && JSON.stringify(same.read) === JSON.stringify(same.listed)
+      && /^deepwidgets-widget-main-legacy@link:/.test(legacySource(other.listed) ?? '') && /^link:/.test(legacySource(same.listed) ?? '')
+      && other.listed.find((row) => row.name === result.shipped)?.source === null,
+    JSON.stringify(result))
+  check('main_widget.refresh.rows: a legacy package with another name is not an agent bundle, and one with its own name is',
+    other?.agent === false && same?.agent === true, JSON.stringify({ other: other?.agent, same: same?.agent }))
+}
 
 /**
  * main_widget.refresh.rows: after a plugin change (Turn off of sample through main), count the reads of the first query
@@ -1071,6 +1139,7 @@ async function hostPart() {
   // ---- Turn off and Turn on ----
   await offAndOn('sample', 'deepwidgets-widget-sample')
   await refreshReads()
+  await profileDependenciesMatch()
   await offAndOn(SLUG, `deepwidgets-agent-${SLUG}`)
   await reloadKeepsTurnOff(call)
   await turnedOffReloadRunsNoCode(call)

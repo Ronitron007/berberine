@@ -1250,6 +1250,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     installer = new WidgetInstaller({
       pluginManager: inner.pluginManager,
       profileDir: inner.profileContext.dir,
+      installAnchor: inner.profileContext.installAnchor,
       widgets: ctx.widgets,
       records: ctx.widgetRecords,
       // agent_library.build_gate.render: only the desktop host has Electron main. A CLI host skips the check.
