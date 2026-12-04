@@ -273,8 +273,11 @@ function useDetail(slug: string): DetailCache {
         message = `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}`
       }
       if (started.current === at) failed.current = at
-      // An error that is older than the details on screen is dropped. Else it shows beside the details, which stay.
-      setRead((previous) => previous.good !== undefined && previous.good.at >= at ? previous : { good: previous.good, error: { at, message } })
+      // An error that is older than the details or the error on screen is dropped. Else it shows beside the details, which
+      // stay.
+      setRead((previous) => (previous.good !== undefined && previous.good.at >= at) || (previous.error !== undefined && previous.error.at > at)
+        ? previous
+        : { good: previous.good, error: { at, message } })
     })
   }, [call, slug, at])
   return { read, at, fetch, invalidate: () => { setOwn((value) => value + 1) } }

@@ -5,7 +5,8 @@
  * the review of #257). An open row that shows an answer keeps it on screen while it reads again after a frame, and each
  * answer of a newer read replaces it, also under a burst of frames that come faster than a read answers. Only an answer
  * older than the one on screen is dropped (finding open_row_flicker of the verify of 47632b06). A failed read again keeps
- * the details on screen and shows its error beside them (finding failed_reread_wipes of the review of b3e095c7). After an error, a new
+ * the details on screen and shows its error beside them (finding failed_reread_wipes of the review of b3e095c7). An error
+ * of an older read than the error on screen is dropped (finding older_error_wins of the review of c71d2c6c). After an error, a new
  * pointer enter or open reads again (finding error_blocks_retry). The check replaces useChangeCount of the widget kit with a stub, and gives
  * the row a tool provider whose answers the check settles. Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
@@ -156,6 +157,23 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     await settle(calls[3], detail(6))
     expect(rev(node)).toBe('6')
     expect(error()).toBeNull()
+  })
+
+  it('drops an error of an older read than the error on screen', async () => {
+    const { tools, calls } = provider()
+    const { node, draw } = render(tools)
+    const failure = (text) => ({ isError: true, content: [{ type: 'text', text }] })
+    stub.count = 2
+    draw()
+    enter(node)
+    stub.count = 3
+    draw()
+    act(() => { head(node).click() })
+    expect(calls).toHaveLength(2)
+    // The read of the open fails first, and then the read of the pointer enter, which started at an older count.
+    await settle(calls[1], failure('read of count 3 failed'))
+    await settle(calls[0], failure('read of count 2 failed'))
+    expect(node.querySelector('[data-dw=detail-error]')?.textContent).toBe('read of count 3 failed')
   })
 
   it('reads again after an error, at a new pointer enter and at a new open', async () => {
