@@ -714,7 +714,7 @@ export class WidgetInstallerService extends Service {
     return this.installer.source(slug)
   }
 
-  /** The source folder of each agent widget of `slugs`, with one read of the bundle list. A slug that is not an agent widget has no item. */
+  /** The source folder of each agent widget of `slugs`, with one read of the profile manifest. A slug that is not an agent widget has no item. */
   sources(slugs: readonly string[]): Promise<Map<string, string>> {
     return this.installer.sources(slugs)
   }
@@ -1250,6 +1250,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     installer = new WidgetInstaller({
       pluginManager: inner.pluginManager,
       profileDir: inner.profileContext.dir,
+      installAnchor: inner.profileContext.installAnchor,
       widgets: ctx.widgets,
       records: ctx.widgetRecords,
       // agent_library.build_gate.render: only the desktop host has Electron main. A CLI host skips the check.

@@ -14,7 +14,7 @@ export function codexWriter(env: ConnectEnv): ChatAppWriter {
   return cliWriter({
     id: 'codex',
     name: 'Codex and ChatGPT desktop',
-    afterAdd: 'A new Codex or ChatGPT session sees deepWidgets.',
+    afterAdd: 'A new Codex or ChatGPT session sees berberine.',
     bundles: ['ChatGPT.app', 'Codex.app'],
     cli: 'codex',
     addArgs: (adapterPath) => ['mcp', 'add', ENTRY_NAME, '--', adapterPath, ...adapterArgs('codex')],

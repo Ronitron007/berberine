@@ -1,0 +1,1840 @@
+{
+ "prompt": "A person is reviewing a plan in the deepWidgets widget with the slug `review`. Wait until the person submits the review. Then tell me which choice the person submitted. Use the deepwidgets tools. Do not change the widget yourself.",
+ "model": "claude-sonnet-5-5",
+ "toolCalls": [
+  {
+   "name": "deepwidgets_modes",
+   "input": {}
+  },
+  {
+   "name": "widget_guide",
+   "input": {
+    "mode": "interact"
+   }
+  },
+  {
+   "name": "widget_list",
+   "input": {}
+  },
+  {
+   "name": "widget_describe",
+   "input": {
+    "slug": "review"
+   }
+  },
+  {
+   "name": "widget_await",
+   "input": {
+    "since": "de9ec3a5:3",
+    "slugs": [
+     "review"
+    ],
+    "kinds": [
+     "call"
+    ],
+    "actions": [
+     "submit"
+    ],
+    "timeoutMs": 45000
+   }
+  },
+  {
+   "name": "widget_describe",
+   "input": {
+    "slug": "review"
+   }
+  }
+ ],
+ "records": [
+  {
+   "at": 1796320010076,
+   "seq": 4,
+   "slug": "review",
+   "kind": "state",
+   "by": "user",
+   "action": "saveDraft",
+   "rev": 1
+  },
+  {
+   "at": 1796320010077,
+   "seq": 5,
+   "slug": "review",
+   "kind": "call",
+   "by": "user",
+   "action": "saveDraft",
+   "outcome": "ok",
+   "rev": 1
+  },
+  {
+   "at": 1796320012111,
+   "seq": 6,
+   "slug": "review",
+   "kind": "state",
+   "by": "user",
+   "action": "submit",
+   "rev": 2
+  },
+  {
+   "at": 1796320012426,
+   "seq": 7,
+   "slug": "review",
+   "kind": "state",
+   "by": "user",
+   "action": "submit",
+   "rev": 3
+  },
+  {
+   "at": 1796320012426,
+   "seq": 8,
+   "slug": "review",
+   "kind": "call",
+   "by": "user",
+   "action": "submit",
+   "outcome": "ok",
+   "rev": 3
+  }
+ ],
+ "awaitStartAt": 1796320006880,
+ "awaitRequest": {
+  "at": 1796320006880,
+  "id": 6,
+  "method": "tools/call",
+  "tool": "widget_await",
+  "arguments": {
+   "since": "de9ec3a5:3",
+   "slugs": [
+    "review"
+   ],
+   "kinds": [
+    "call"
+   ],
+   "actions": [
+    "submit"
+   ],
+   "timeoutMs": 45000
+  }
+ },
+ "answer": {
+  "at": 1796320012430,
+  "id": 6,
+  "isError": false,
+  "body": {
+   "status": "changed",
+   "cursor": "de9ec3a5:8",
+   "changes": [
+    {
+     "seq": 8,
+     "at": 1796320012426,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ]
+  }
+ },
+ "submitToAnswerMs": 4,
+ "relative": {
+  "records": [
+   {
+    "seq": 4,
+    "s": 3.196
+   },
+   {
+    "seq": 5,
+    "s": 3.197
+   },
+   {
+    "seq": 6,
+    "s": 5.231
+   },
+   {
+    "seq": 7,
+    "s": 5.546
+   },
+   {
+    "seq": 8,
+    "s": 5.546
+   }
+  ],
+  "answer": 5.55
+ },
+ "totals": {
+  "num_turns": 7,
+  "duration_ms": 16730,
+  "input_tokens": 10,
+  "cache_creation_input_tokens": 10002,
+  "cache_read_input_tokens": 33412,
+  "output_tokens": 555
+ },
+ "lastText": "The person submitted the choice **`pro`** in the \"Pick a plan\" review. The widget's status is now `complete`.\n\nThe change log shows that the `submit` call was made by the user and succeeded. I only waited and read the widget, and didn't change anything.",
+ "listWidgets": {
+  "request": {
+   "method": "tools/call",
+   "params": {
+    "name": "widget_list",
+    "arguments": {}
+   },
+   "jsonrpc": "2.0",
+   "id": 4
+  },
+  "response": {
+   "jsonrpc": "2.0",
+   "id": 4,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"cursor\":\"de9ec3a5:3\",\"widgets\":[{\"slug\":\"sample\",\"title\":\"Sample\",\"rev\":0,\"programRev\":1},{\"slug\":\"review\",\"title\":\"Review\",\"rev\":0,\"programRev\":1}]}"
+     }
+    ],
+    "structuredContent": {
+     "cursor": "de9ec3a5:3",
+     "widgets": [
+      {
+       "slug": "sample",
+       "title": "Sample",
+       "rev": 0,
+       "programRev": 1
+      },
+      {
+       "slug": "review",
+       "title": "Review",
+       "rev": 0,
+       "programRev": 1
+      }
+     ]
+    },
+    "resultType": "complete"
+   }
+  }
+ },
+ "describe": {
+  "request": {
+   "method": "tools/call",
+   "params": {
+    "name": "widget_describe",
+    "arguments": {
+     "slug": "review"
+    }
+   },
+   "jsonrpc": "2.0",
+   "id": 5
+  },
+  "response": {
+   "jsonrpc": "2.0",
+   "id": 5,
+   "result": {
+    "content": [
+     {
+      "type": "text",
+      "text": "{\"slug\":\"review\",\"title\":\"Review\",\"rev\":0,\"programRev\":1,\"catalog\":\"shadcn-widgets@1\",\"actions\":[{\"name\":\"get\",\"kind\":\"query\",\"args\":null,\"timeoutMs\":5000},{\"name\":\"saveDraft\",\"kind\":\"mutation\",\"args\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"choice\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40}},\"required\":[\"choice\"],\"additionalProperties\":false},\"timeoutMs\":5000},{\"name\":\"submit\",\"kind\":\"mutation\",\"args\":{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"type\":\"object\",\"properties\":{\"choice\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":40}},\"required\":[\"choice\"],\"additionalProperties\":false},\"timeoutMs\":5000}],\"source\":\"/Users/rohanmalik/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T17-46-30-002Z/bundle\",\"state\":{\"title\":\"Pick a plan\",\"choice\":null,\"status\":\"pending\"}}"
+     }
+    ],
+    "structuredContent": {
+     "slug": "review",
+     "title": "Review",
+     "rev": 0,
+     "programRev": 1,
+     "catalog": "shadcn-widgets@1",
+     "actions": [
+      {
+       "name": "get",
+       "kind": "query",
+       "args": null,
+       "timeoutMs": 5000
+      },
+      {
+       "name": "saveDraft",
+       "kind": "mutation",
+       "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "choice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+         }
+        },
+        "required": [
+         "choice"
+        ],
+        "additionalProperties": false
+       },
+       "timeoutMs": 5000
+      },
+      {
+       "name": "submit",
+       "kind": "mutation",
+       "args": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+         "choice": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+         }
+        },
+        "required": [
+         "choice"
+        ],
+        "additionalProperties": false
+       },
+       "timeoutMs": 5000
+      }
+     ],
+     "source": "/Users/rohanmalik/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T17-46-30-002Z/bundle",
+     "state": {
+      "title": "Pick a plan",
+      "choice": null,
+      "status": "pending"
+     }
+    },
+    "resultType": "complete"
+   }
+  }
+ },
+ "ack": {
+  "jsonrpc": "2.0",
+  "method": "notifications/subscriptions/acknowledged",
+  "params": {
+   "_meta": {
+    "io.modelcontextprotocol/subscriptionId": "listen:0"
+   },
+   "notifications": {
+    "toolsListChanged": true
+   }
+  }
+ },
+ "listen": {
+  "id": "listen:0",
+  "method": "subscriptions/listen",
+  "notifications": {
+   "toolsListChanged": true
+  }
+ },
+ "code": {
+  "changeLogSize": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 34,
+   "lines": [
+    "const CHANGE_LOG_SIZE = 1_000"
+   ]
+  },
+  "widgetChangeBase": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "f0f0b7f3f5",
+   "line": 445,
+   "lines": [
+    "export interface WidgetChange {",
+    "  seq: number",
+    "  at: number",
+    "  slug: string",
+    "  kind: 'state' | 'program' | 'added' | 'removed'",
+    "  by: string",
+    "  action?: string",
+    "  rev?: number"
+   ]
+  },
+  "widgetChange": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 445,
+   "lines": [
+    "export interface WidgetChange {",
+    "  seq: number",
+    "  at: number",
+    "  slug: string",
+    "  /** `call`: a mutation call ended (`turn_delivery.call_record`), after the `state` records of its writes. */",
+    "  kind: 'state' | 'program' | 'added' | 'removed' | 'call'",
+    "  by: string",
+    "  action?: string",
+    "  rev?: number",
+    "  /** For `call`: `ok`, or the error code of the call. */",
+    "  outcome?: 'ok' | WidgetErrorCode"
+   ]
+  },
+  "logChange": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1238,
+   "lines": [
+    "function logChange(change: Omit<WidgetChange, 'seq' | 'at'>): void {",
+    "  seq += 1",
+    "  const entry = { seq, at: Date.now(), ...change }",
+    "  log.push(entry)",
+    "  if (log.length > CHANGE_LOG_SIZE) log.shift()",
+    "  if (change.slug !== MAIN_SLUG) signalMain()"
+   ]
+  },
+  "listen": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1252,
+   "lines": [
+    "function listen(fn: (change: WidgetChange) => void): () => void {",
+    "  // A wrapper of its own, so one function that listens two times has two disposers that each remove one.",
+    "  const own = (change: WidgetChange): void => { fn(change) }",
+    "  listeners.add(own)",
+    "  return () => { listeners.delete(own) }"
+   ]
+  },
+  "epoch": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1234,
+   "lines": [
+    "const epoch = randomUUID().slice(0, 8)"
+   ]
+  },
+  "cursor": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1270,
+   "lines": [
+    "const cursor = (): string => `${epoch}:${String(seq)}`"
+   ]
+  },
+  "changes": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1271,
+   "lines": [
+    "function changes(since: string | undefined): { cursor: string, changes: WidgetChange[], reset?: true } {",
+    "  const now = cursor()",
+    "  if (since === undefined || since === '') return { cursor: now, changes: [] }",
+    "  const [sinceEpoch, sinceText] = since.split(':')",
+    "  const sinceSeq = Number(sinceText)",
+    "  const oldest = log[0]?.seq ?? seq + 1",
+    "  if (sinceEpoch !== epoch || !Number.isInteger(sinceSeq) || sinceSeq > seq || sinceSeq + 1 < oldest) {",
+    "    return { cursor: now, changes: [], reset: true }",
+    "  }",
+    "  return { cursor: now, changes: log.filter((change) => change.seq > sinceSeq) }"
+   ]
+  },
+  "stateRecord": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1505,
+   "lines": [
+    "logChange({ slug: entry.slug, kind: 'state', by: run.by, ...(run.action === undefined ? {} : { action: run.action }), rev: stored.rev })"
+   ]
+  },
+  "callRecord": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1602,
+   "lines": [
+    "// turn_delivery.call_record: after the state record of each write of the call. A query changes nothing.",
+    "if (!run.query) {",
+    "  const outcome = ended.ok ? 'ok' : ended.error instanceof WidgetError ? ended.error.code : 'handler-error'",
+    "  logChange({ slug: entry.slug, kind: 'call', by: run.by, action: action.name, outcome, rev: stateOf(entry.slug)?.rev ?? 0 })"
+   ]
+  },
+  "pageRouteCaller": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1773,
+   "lines": [
+    "const out = await call(slug, action, args, { caller: 'user', ...(requestId === undefined ? {} : { requestId }) })"
+   ]
+  },
+  "pluginBy": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 821,
+   "lines": [
+    "const by = options.by ?? `plugin:${this.ctx.fiber.name}`"
+   ]
+  },
+  "hostAdded": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 2024,
+   "lines": [
+    "logChange({ slug, kind: 'added', by: 'host' })"
+   ]
+  },
+  "busyError": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1434,
+   "lines": [
+    "reject(new WidgetError('busy', `${entry.slug}: waited ${String(waitMs)} ms behind other writes; it did not run`))"
+   ]
+  },
+  "entryEnd": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 2027,
+   "lines": [
+    "entry.end = async () => {",
+    "  if (widgets.get(slug) !== entry) return",
+    "  widgets.delete(slug)",
+    "  // safe_host.cleanup: the dispose at a crash does not remove the widget. Its pages and windows see the stream",
+    "  // end, as at a kill, and they come back with the next host. No standby takes the slug.",
+    "  const crashed = hostCrashing()",
+    "  const frame = sseFrame({ type: 'removed' })",
+    "  for (const open of [...entry.streams]) {",
+    "    if (!crashed) open.send(frame)",
+    "    open.close()",
+    "  }",
+    "  for (const dispose of entry.routes) await dispose()",
+    "  if (crashed) return",
+    "  logChange({ slug, kind: 'removed', by: 'host' })",
+    "  pushEvent({ type: 'removed', slug })",
+    "  promote(slug, entry.tail)"
+   ]
+  },
+  "promote": {
+   "file": "deepwidgets/widgets/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1991,
+   "lines": [
+    "function promote(slug: string, after: Promise<unknown>): void {",
+    "  const item = standby.get(slug)",
+    "  if (item === undefined || widgets.has(slug)) return",
+    "  standby.delete(slug)",
+    "  item.dispose = start(item.registration, after)"
+   ]
+  },
+  "mcpCaller": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1117,
+   "lines": [
+    "const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })"
+   ]
+  },
+  "awaitConsts": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 94,
+   "lines": [
+    "const AWAIT_DEFAULT_MS = 25_000",
+    "/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */",
+    "const AWAIT_MAX_MS = 45_000"
+   ]
+  },
+  "awaitMatches": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1140,
+   "lines": [
+    "const matches = (change: WidgetChange): boolean => change.slug !== MAIN_SLUG",
+    "  && (slugs === undefined || slugs.includes(change.slug))",
+    "  && (kinds === undefined || kinds.includes(change.kind))",
+    "  && (actions === undefined || (change.kind !== 'state' && change.kind !== 'call') || (change.action !== undefined && actions.includes(change.action)))",
+    "  && !(excludeSelf === true && change.by === agentId)"
+   ]
+  },
+  "openWork": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1149,
+   "lines": [
+    "const openWork = (log: WidgetChange[], found: WidgetChange[]): 'call' | undefined => {",
+    "  const lastCall = new Map<string, number>()",
+    "  for (const change of log) if (change.kind === 'call') lastCall.set(change.slug, change.seq)",
+    "  return found.some((change) => change.kind === 'state' && change.action !== undefined && (lastCall.get(change.slug) ?? 0) < change.seq) ? 'call' : undefined"
+   ]
+  },
+  "awaitLoop": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1159,
+   "lines": [
+    "const read = widgets.changes(since)",
+    "if (read.reset === true) return { status: 'reset', cursor: read.cursor }",
+    "const found = read.changes.filter(matches)",
+    "const open = found.length === 0 ? 'match' : openWork(read.changes, found)",
+    "if (open === undefined || signal?.aborted === true || Date.now() >= deadline) {",
+    "  return found.length === 0 ? { status: 'timeout', cursor: read.cursor } : { status: 'changed', cursor: read.cursor, changes: found }",
+    "}",
+    "await new Promise<void>((resolve) => {",
+    "  const end = (): void => {",
+    "    off()",
+    "    clearTimeout(timer)",
+    "    signal?.removeEventListener('abort', end)",
+    "    heldWaits.delete(stop)",
+    "    resolve()",
+    "  }",
+    "  const stop = (): void => {",
+    "    stopped = true",
+    "    end()",
+    "  }",
+    "  // The listener runs inside the write, so it only ends this round. The log is read again after the write.",
+    "  const off = widgets.listen((change) => { if (change.kind === 'call' || matches(change)) end() })",
+    "  const timer = setTimeout(end, deadline - Date.now())",
+    "  signal?.addEventListener('abort', end, { once: true })",
+    "  heldWaits.add(stop)"
+   ]
+  },
+  "examineThenListen": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1158,
+   "lines": [
+    "// turn_delivery.tool: examine the log, then listen, with no await between, so no record lands between the two.",
+    "const read = widgets.changes(since)",
+    "if (read.reset === true) return { status: 'reset', cursor: read.cursor }",
+    "const found = read.changes.filter(matches)"
+   ]
+  },
+  "listenerLine": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 1179,
+   "lines": [
+    "const off = widgets.listen((change) => { if (change.kind === 'call' || matches(change)) end() })"
+   ]
+  },
+  "heldWaits": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 983,
+   "lines": [
+    "const heldWaits = new Set<() => void>()",
+    "ctx.effect(() => () => {",
+    "  for (const stop of heldWaits) stop()",
+    "}, 'mcp: end the held waits')"
+   ]
+  },
+  "serverStoppedNext": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "03bdb67d2d",
+   "line": 134,
+   "lines": [
+    "'server-stopped': 'The MCP server of deepWidgets stopped or reloaded during the wait. Call widget_await again with the same since cursor.',"
+   ]
+  },
+  "oldAwaitListen": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "7b3ceabfa4",
+   "line": 1146,
+   "lines": [
+    "const stop = widgets.listen((change) => { if (matches(change)) end() })"
+   ]
+  },
+  "oldAwaitBody": {
+   "file": "deepwidgets/mcp/src/index.ts",
+   "commit": "7b3ceabfa4",
+   "line": 1135,
+   "lines": [
+    "// turn_delivery.tool: examine the log, then listen, with no await between, so no record lands between the two.",
+    "const first = answer()",
+    "if (first.status !== 'timeout' || signal?.aborted === true) return first",
+    "// The listener runs inside the write, so it only ends the wait. The log is read again after the write.",
+    "await new Promise<void>((resolve) => {",
+    "  const end = (): void => {",
+    "    stop()",
+    "    clearTimeout(timer)",
+    "    signal?.removeEventListener('abort', end)",
+    "    resolve()",
+    "  }",
+    "  const stop = widgets.listen((change) => { if (matches(change)) end() })",
+    "  const timer = setTimeout(end, timeoutMs ?? AWAIT_DEFAULT_MS)",
+    "  signal?.addEventListener('abort', end, { once: true })",
+    "})",
+    "return answer()"
+   ]
+  },
+  "checkSplitWake": {
+   "file": "tools/widgets-mcp.mjs",
+   "commit": "03bdb67d2d",
+   "line": 706,
+   "lines": [
+    "check('a submit that writes two times during a held wait with no kinds filter gives two state changes and one call change with outcome ok in one changed result',",
+    "  splitWait.held && !splitSubmit.isError && splitHeld.body?.status === 'changed' && JSON.stringify(shape(splitHeld.body.changes)) === JSON.stringify([",
+    "    { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'state', action: 'submit', by: 'agent' }, { slug: AWAIT_A, kind: 'call', action: 'submit', by: 'agent', outcome: 'ok' }]),"
+   ]
+  },
+  "checkWriteBefore": {
+   "file": "tools/widgets-mcp.mjs",
+   "commit": "03bdb67d2d",
+   "line": 684,
+   "lines": [
+    "check('a write before the wait gives changed at once', early.body?.status === 'changed' && early.ms < 1000 && early.body.changes.some((change) => change.kind === 'state' && change.action === 'poke'),"
+   ]
+  },
+  "checkReloadByHand": {
+   "file": "tools/widgets-mcp.mjs",
+   "commit": "03bdb67d2d",
+   "line": 752,
+   "lines": [
+    "await mc.fiberA.dispose()",
+    "mc.fiberA = mc.loader.ctx.plugin({ name: 'widgets-mcp-await-a', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets; ctx.widgets.register(mc.defA) } })",
+    "await mc.fiberA"
+   ]
+  },
+  "checkMcpOff": {
+   "file": "tools/widgets-mcp.mjs",
+   "commit": "03bdb67d2d",
+   "line": 891,
+   "lines": [
+    "check('a Turn off of the MCP row during a held wait ends the wait in at most 2 s, and the listener count returns to its value before the wait',"
+   ]
+  },
+  "checkBusy": {
+   "file": "tools/widgets-runtime.mjs",
+   "commit": "03bdb67d2d",
+   "line": 458,
+   "lines": [
+    "check('call record: a call that ends busy gives no call change; the call before it gives its own',",
+    "  busy?.quick === 'busy' && busy.slow === 'ok' && JSON.stringify(busy.changes.map(({ kind, action, outcome }) => `${kind}:${action}:${outcome ?? ''}`)) === JSON.stringify(['state:slow:', 'call:slow:ok']),"
+   ]
+  },
+  "reviewActions": {
+   "file": "spikes/widget-await/widget/src/index.ts",
+   "commit": "",
+   "line": 33,
+   "lines": [
+    "actions: [",
+    "  { name: 'get', kind: 'query', handler: (_args, w) => w.state },",
+    "  {",
+    "    name: 'saveDraft',",
+    "    kind: 'mutation',",
+    "    args: choiceArgs,",
+    "    handler: ({ choice }, w) => w.update((state) => ({ ...state, choice, status: 'pending' })),",
+    "  },",
+    "  {",
+    "    name: 'submit',",
+    "    kind: 'mutation',",
+    "    args: choiceArgs,",
+    "    handler: async ({ choice }, w) => {",
+    "      await w.update((state) => ({ ...state, choice }))",
+    "      await new Promise<void>((resolve) => { ctx.timeout(resolve, 300) })",
+    "      return w.update((state) => ({ ...state, status: 'complete' }))",
+    "    },",
+    "  },",
+    "],"
+   ]
+  },
+  "personScript": {
+   "file": "spikes/widget-await/run-experiment.mjs",
+   "commit": "",
+   "line": 276,
+   "lines": [
+    "async function person(host, inspector, idle) {",
+    "  const start = Date.now()",
+    "  let held = false",
+    "  while (Date.now() - start < NO_HELD_WAIT_MS) {",
+    "    const listening = await inspector.run('return mc.w.listening()')",
+    "    if (listening > idle) { held = true; note('person: a held wait shows', { listening, idle, afterMs: Date.now() - start }); break }",
+    "    await sleep(200)",
+    "  }",
+    "  if (!held) note('person: the agent never held a wait in 90 s')",
+    "  await sleep(3_000)",
+    "  const draft = await host.post(`/api/widgets/${SLUG}/call`, { action: 'saveDraft', args: { choice: 'basic' } })",
+    "  note('person: saveDraft basic', draft)",
+    "  await sleep(200)",
+    "  const heldAfterDraft = (await inspector.run('return mc.w.listening()')) > idle",
+    "  note('person: wait still held 200 ms after saveDraft', { heldAfterDraft })",
+    "  await sleep(1_800)",
+    "  const submit = await host.post(`/api/widgets/${SLUG}/call`, { action: 'submit', args: { choice: 'pro' } })"
+   ]
+  },
+  "program": {
+   "file": "spikes/widget-await/widget/src/index.ts",
+   "commit": "",
+   "line": 16,
+   "lines": [
+    "const PROGRAM = `root = Card([CardHeader(\"Pick a plan\", \"Review\"), Stat(\"Status\", s.status), Row([Button(\"Save Basic draft\", Action([@Run(draft), @Run(s)]), \"outline\"), Button(\"Submit Pro\", Action([@Run(send), @Run(s)]))])])",
+    "s = Query(\"get\", {}, {title: \"Pick a plan\", status: \"pending\"})",
+    "draft = Mutation(\"saveDraft\", {choice: \"basic\"})",
+    "send = Mutation(\"submit\", {choice: \"pro\"})"
+   ]
+  }
+ },
+ "commits": [
+  "03bdb67d2d spike turn.await: drop reload job rule (dead weight)",
+  "c24c3dc7a0 spike turn.await fixes: split_wake, split_reload, mcp_off",
+  "7b3ceabfa4 spike turn.call_record + turn.await: call change kind, widget_await tool"
+ ],
+ "guide": "# Using widgets\n\n1. Call widget_list. It gives the live widgets and a cursor for widget_changes.\n2. Call widget_describe with a slug before you call an action of that widget. It gives the actions, their args JSON Schema, and the state.\n3. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.\n4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in `by`. A change of kind `call` means that a mutation call ended: `outcome` is `ok` or the error code of the call, and `rev` is the state revision at its end.\n5. A tool error gives code, message, and nextStep. Do what nextStep says.\n6. widget_describe gives `source` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.\n7. To read or change the window of a widget, use the mode window.\n8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A window that the user hid gives window-hidden.\n\n## Waiting for a change\n\nwidget_await holds the call until a change after the cursor matches, or until timeoutMs (default 25000, at most 45000). Filter with slugs, kinds (added, removed, state, program, call), and actions. It gives status changed with each match, timeout, or reset.\n\n1. Get a cursor from widget_list or widget_changes.\n2. Read the widget with widget_describe. If its state already satisfies your task, act now.\n3. Call widget_await from the cursor.\n4. On changed, read the widget again and act. Keep the new cursor.\n5. On timeout, call widget_await again from the cursor of the result.\n6. On reset, call widget_list and read the widget again. Then wait from the new cursor.\n\n- Get the cursor before you read the widget. A change between the two steps is then in the next wait.\n- To wait for a submission, wait for kind call with outcome ok, not for the state change of the action.\n- If you write and then wait on the same widget, set excludeSelf, or you wake on your own write.\n- removed does not mean that the widget is gone: a reload gives removed and then added. Call widget_list before you end a workflow.\n- A wait from an old cursor can give a change again. Before you write back, check your own condition, such as the expected turn.\n",
+ "modes": [
+  {
+   "name": "interact",
+   "goal": "Use widgets that exist",
+   "on": true,
+   "setting": null,
+   "tools": [
+    "widget_describe",
+    "widget_call",
+    "widget_changes",
+    "widget_await",
+    "widget_screenshot"
+   ],
+   "guide": {
+    "tool": "widget_guide",
+    "args": {
+     "mode": "interact"
+    }
+   }
+  },
+  {
+   "name": "create",
+   "goal": "Write, change, or remove a widget",
+   "on": true,
+   "setting": "modes.create",
+   "tools": [
+    "widget_template",
+    "widget_install",
+    "widget_reload",
+    "widget_remove"
+   ],
+   "guide": {
+    "tool": "widget_guide",
+    "args": {
+     "mode": "create"
+    }
+   }
+  },
+  {
+   "name": "library",
+   "goal": "Write the page of a widget with components of the agent",
+   "on": true,
+   "setting": "modes.library",
+   "tools": [
+    "library_template"
+   ],
+   "guide": {
+    "tool": "widget_guide",
+    "args": {
+     "mode": "library"
+    }
+   }
+  },
+  {
+   "name": "window",
+   "goal": "Read and change the window of a widget: its layer, lock, position, and size",
+   "on": true,
+   "setting": "modes.window",
+   "tools": [
+    "window_get",
+    "window_set"
+   ],
+   "guide": {
+    "tool": "widget_guide",
+    "args": {
+     "mode": "window"
+    }
+   }
+  }
+ ],
+ "tools": {
+  "deepwidgets_modes": {
+   "description": "List the modes of this server: for each mode its goal, whether it is on, the setting that turns it off, its tools, and its guide. Also gives the path of the settings file. Call it first.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {}
+   }
+  },
+  "widget_list": {
+   "description": "List the live widgets: slug, title, state revision, program revision. Also gives a cursor for widget_changes.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {}
+   }
+  },
+  "widget_describe": {
+   "description": "Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs) and its current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ]
+   }
+  },
+  "widget_call": {
+   "description": "Run one widget action. For a mutation, pass a new requestId. After a timeout, retry with the same requestId.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string"
+     },
+     "args": {
+      "type": "object",
+      "propertyNames": {
+       "type": "string"
+      },
+      "additionalProperties": {}
+     },
+     "requestId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     }
+    },
+    "required": [
+     "slug",
+     "action"
+    ]
+   }
+  },
+  "widget_changes": {
+   "description": "The changes after a cursor from widget_list or an earlier widget_changes. Each change names who made it in `by`. With no cursor, it gives a cursor for now.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "since": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "widget_await": {
+   "description": "Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. It holds the call until a change matches slugs, kinds, and actions, or until timeoutMs (default 25000, at most 45000). With excludeSelf true, your own changes do not match. It gives status changed with each match and a cursor, timeout with a cursor, or reset: then call widget_list and wait from the new cursor.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "since": {
+      "type": "string",
+      "minLength": 1
+     },
+     "slugs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kinds": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "added",
+        "removed",
+        "state",
+        "program",
+        "call"
+       ]
+      }
+     },
+     "actions": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "excludeSelf": {
+      "type": "boolean"
+     },
+     "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 45000
+     }
+    },
+    "required": [
+     "since"
+    ]
+   }
+  },
+  "widget_screenshot": {
+   "description": "Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A window that the user hid gives window-hidden.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ]
+   }
+  },
+  "widget_template": {
+   "description": "Give the files of the TypeScript widget template, with the slug and title filled in. Write them into an empty folder, change them, then call widget_install with the absolute folder path.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     }
+    }
+   }
+  },
+  "widget_guide": {
+   "description": "Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, and the fields that only the user can change.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "mode": {
+      "type": "string",
+      "enum": [
+       "interact",
+       "create",
+       "library",
+       "window"
+      ]
+     }
+    },
+    "required": [
+     "mode"
+    ]
+   }
+  },
+  "widget_install": {
+   "description": "Install the widget in a folder (absolute path, with src/index.ts). The gates compile, lint, type-check, and test-run the code first; code that fails a gate is not installed. A folder with page/ also runs the page gates: the fixed files, the type check, the build, and the render check. A page that imports or uses a file outside page/ installs with a warning. A second install of the same slug replaces the bundle; the state stays.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "dir": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "dir"
+    ]
+   }
+  },
+  "widget_reload": {
+   "description": "Run the gates again on the folder that the widget was installed from, and replace the bundle. Use it after you edit the files. The state stays.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+     }
+    },
+    "required": [
+     "slug"
+    ]
+   }
+  },
+  "widget_remove": {
+   "description": "Remove the bundle of a widget that widget_install installed. Its window closes. The state stays, so a later install of the slug gets it back.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+     }
+    },
+    "required": [
+     "slug"
+    ]
+   }
+  },
+  "library_template": {
+   "description": "Give the files of the page folder of a widget, with the slug filled in: the fixed index.html, main.tsx, and styles.css, an example child.tsx, and an example library.tsx that adds one component to the component set of the shell. Write them under page/ in the folder of the widget. Call widget_guide with mode \"library\" first.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+     }
+    }
+   }
+  },
+  "window_get": {
+   "description": "Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, and chosen. chosen names the fields that the user set; window_set can not change them.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug"
+    ]
+   }
+  },
+  "window_set": {
+   "description": "Change the window of one widget. Send only the fields to change: layer (\"top\" or \"normal\"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user.",
+   "inputSchema": {
+    "type": "object",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "properties": {
+     "slug": {
+      "type": "string"
+     },
+     "layer": {
+      "type": "string",
+      "enum": [
+       "top",
+       "normal"
+      ]
+     },
+     "locked": {
+      "type": "boolean"
+     },
+     "x": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "y": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "width": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     },
+     "height": {
+      "type": "integer",
+      "minimum": -9007199254740991,
+      "maximum": 9007199254740991
+     }
+    },
+    "required": [
+     "slug"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ "serverInfo": {
+  "name": "deepwidgets",
+  "version": "0.0.0"
+ },
+ "discover": {
+  "jsonrpc": "2.0",
+  "id": 0,
+  "result": {
+   "supportedVersions": [
+    "2026-07-28"
+   ],
+   "capabilities": {
+    "tools": {
+     "listChanged": true
+    }
+   },
+   "instructions": "Call deepwidgets_modes first.",
+   "resultType": "complete",
+   "ttlMs": 0,
+   "cacheScope": "private"
+  }
+ },
+ "clientInfo": {
+  "name": "claude-code",
+  "version": "2.1.330"
+ },
+ "protocolVersion": "2026-07-28",
+ "mcpConfig": {
+  "type": "stdio",
+  "command": "node",
+  "args": [
+   "tee.mjs",
+   "agent-mcp.jsonl",
+   "node",
+   "adapter.js",
+   "--app",
+   "claude-code-experiment"
+  ]
+ },
+ "command": "claude -p 'A person is reviewing a plan in the deepWidgets widget with the slug `review`. Wait until the person submits the review. Then tell me which choice the person submitted. Use the deepwidgets tools. Do not change the widget yourself.' --model=sonnet --max-turns=12 --max-budget-usd=1.00 --output-format=stream-json --verbose --mcp-config=/Users/rohanmalik/.deepwidgets/spikes/widget-await/runs/claude-2026-12-03T17-46-30-002Z/mcp-config.json --strict-mcp-config --tools= --allowedTools=mcp__deepwidgets --permission-mode=dontAsk --permission-prompts=none --setting-sources=project --disable-slash-commands --no-session-persistence --no-chrome",
+ "pageCall": {
+  "method": "POST",
+  "path": "/api/widgets/review/call",
+  "body": {
+   "action": "submit",
+   "args": {
+    "choice": "pro"
+   }
+  },
+  "answer": {
+   "ok": true,
+   "result": {
+    "title": "Pick a plan",
+    "choice": "pro",
+    "status": "complete"
+   },
+   "rev": 3
+  },
+  "status": 200
+ },
+ "draftCall": {
+  "body": {
+   "action": "saveDraft",
+   "args": {
+    "choice": "basic"
+   }
+  },
+  "answer": {
+   "ok": true,
+   "result": {
+    "title": "Pick a plan",
+    "choice": "basic",
+    "status": "pending"
+   },
+   "rev": 1
+  }
+ },
+ "initPlugins": [
+  "cc-plugin-agents-md",
+  "cc-plugin-telemetry",
+  "cc-plugin-privacy",
+  "cc-plugin-plugin-authoring",
+  "cc-plugin-easel"
+ ],
+ "initTools": [
+  "deepwidgets_modes",
+  "library_template",
+  "widget_await",
+  "widget_call",
+  "widget_changes",
+  "widget_describe",
+  "widget_guide",
+  "widget_install",
+  "widget_list",
+  "widget_reload",
+  "widget_remove",
+  "widget_screenshot",
+  "widget_template",
+  "window_get",
+  "window_set"
+ ],
+ "spec": {
+  "status": "**Proposed. 2 December 2026.** This spec is not a decision. The operator decides.",
+  "clientCodex": [
+   "Codex",
+   "`tool_timeout_sec`, default 60 s (web)",
+   "None in the documents. An App Server client can call `turn/start` for a thread. The documents do not say who can call it."
+  ],
+  "clientClaude": [
+   "Claude Code",
+   "`MCP_TOOL_TIMEOUT`, default about 28 h. In the main conversation, a call that runs 2 minutes moves to the background (web).",
+   "Channels: a research preview, stdio only, with an opt-in flag at each launch. Claude Code registers no channel for a server that negotiates revision 2026-07-28 (web). Our adapter passes that revision through (inferred, not run). MCP tasks: when a task result arrives and Claude is idle, \"Claude starts on it unprompted\" (web, version 2.1.304 or later)."
+  ],
+  "endsMcp": [
+   "The MCP plugin stops or reloads",
+   "The wait ends with the tool error `server-stopped`, and its listener is gone. The next step of the error is to call again with the same cursor.",
+   "ran on the experiment branch, 517 ms after the row turned off"
+  ],
+  "review": [
+   [
+    "`await.split_wake`: a held wait ended after the first write of a call",
+    "The rule \"a held wait does not end in the middle of a call\" in `turn_delivery.tool`"
+   ],
+   [
+    "`await.split_reload`: a held wait ended with `removed` alone during a reload",
+    "None. The proof disposed a plugin by hand and added it again, which no product flow does. A verifier ran each real path: no path logs `removed` and `added` apart. A first version of this section added a rule for it, and that rule is gone."
+   ],
+   [
+    "`await.mcp_off`: a held wait stayed open after the MCP row turned off",
+    "The row for the MCP plugin in `turn_delivery.ends`"
+   ],
+   [
+    "`call_record.busy`: a call that ended `busy` had no `call` record",
+    "The rule \"a call that never runs gives no `call` record\""
+   ]
+  ],
+  "ruleNoSplit": "- A held wait does not end in the middle of a call. A `state` record with an action name comes from a call that still runs. The wait then ends when the `call` record of that widget lands, or at the time limit. A `state` record with no action name comes from a timer. It ends the wait at once, unless a call that the wait already saw still runs. In that case the wait ends with that call.",
+  "ruleReload": "- A reload needs no rule. A reload, and an install over a widget that exists, log `removed` and `added` in one synchronous step (`widgets/src/index.ts`, `entry.end` and `promote`). Thus one result has both. A Turn off and a `widget_remove` log `removed` alone.",
+  "ruleNeverRuns": "- A call that never runs gives no `call` record. A call that ends `busy`, or that the host refuses for bad input or an unknown action, changes nothing. Its caller already has the error."
+ },
+ "planAwait": [
+  "`turn.await`",
+  "The service `widgets` gets `listen(fn)`, which calls `fn` for each new change and gives a disposer. The MCP server gets the tool `widget_await` in the mode `interact` (`turn_delivery.tool`). The wrapper `tool()` passes `ctx.mcpReq.signal` to a handler. The tool list of the mode, the interact guide, and the README name the tool. The guide gets the consumer steps of `turn_delivery.consumer`.",
+  "`node tools/widgets-mcp.mjs` runs each case of `turn_delivery.acceptance` that needs no desktop app: a write before the wait, the two-write submit, the failed submit, the timer of a second widget, `excludeSelf`, a reload, the time limit, an old cursor, a close of the client, a `widget_call` during a held wait, and the slug `main`. For the close case, the check reads the count of listeners in the host through `tools/in-host.mjs`.",
+  "The tool adds its listener and does not examine the log first. Then the case \"a write lands before the wait starts\" gives `timeout`, and the check fails.",
+  "`turn.call_record`"
+ ],
+ "prs": {
+  "242": {
+   "mergedAt": "2026-12-03T07:59:43Z",
+   "number": 242,
+   "title": "docs: turn_delivery rules from the review of the experiment [skip ci]"
+  },
+  "243": {
+   "mergedAt": "2026-12-03T08:34:42Z",
+   "number": 243,
+   "title": "docs: turn_delivery drops the reload rule, names server-stopped [skip ci]"
+  }
+ },
+ "mcpSpecExamples": {
+  "label": "example from the MCP specification 2026-07-28, server/resources",
+  "updated": {
+   "jsonrpc": "2.0",
+   "method": "notifications/resources/updated",
+   "params": {
+    "uri": "file:///project/src/main.rs"
+   }
+  }
+ },
+ "runs": [
+  {
+   "run": "claude-2026-12-03T17-46-30-002Z",
+   "model": "claude-sonnet-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_guide",
+     "input": {
+      "mode": "interact"
+     }
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "de9ec3a5:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 6,
+     "at": 1796320012430,
+     "body": {
+      "status": "changed",
+      "cursor": "de9ec3a5:8",
+      "changes": [
+       {
+        "seq": 8,
+        "at": 1796320012426,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796320006880,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "de9ec3a5:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796320010076,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796320010077,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796320012111,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796320012426,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796320012426,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.04891920000000001,
+   "num_turns": 7,
+   "output_tokens": 555,
+   "texts": [
+    "The person submitted the choice **`pro`** in the \"Pick a plan\" review. The widget's status is now `complete`.\n\nThe change log shows that the `submit` call was made by the user and succeeded. I only waited and read the widget, and didn't change anything."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring",
+    "cc-plugin-easel"
+   ],
+   "earlyAnswers": 0,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
+   ]
+  },
+  {
+   "run": "claude-2026-12-03T18-57-57-863Z",
+   "model": "claude-haiku-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "70b2f4c9:3",
+      "slugs": [
+       "review"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "70b2f4c9:5",
+      "slugs": [
+       "review"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 5,
+     "at": 1796324294175,
+     "body": {
+      "status": "changed",
+      "cursor": "70b2f4c9:5",
+      "changes": [
+       {
+        "seq": 4,
+        "at": 1796324294171,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "saveDraft",
+        "rev": 1
+       },
+       {
+        "seq": 5,
+        "at": 1796324294172,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "saveDraft",
+        "outcome": "ok",
+        "rev": 1
+       }
+      ]
+     }
+    },
+    {
+     "id": 6,
+     "at": 1796324296525,
+     "body": {
+      "status": "changed",
+      "cursor": "70b2f4c9:8",
+      "changes": [
+       {
+        "seq": 6,
+        "at": 1796324296198,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "submit",
+        "rev": 2
+       },
+       {
+        "seq": 7,
+        "at": 1796324296521,
+        "slug": "review",
+        "kind": "state",
+        "by": "user",
+        "action": "submit",
+        "rev": 3
+       },
+       {
+        "seq": 8,
+        "at": 1796324296521,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796324291005,
+     "id": 5,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "70b2f4c9:3",
+      "slugs": [
+       "review"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "at": 1796324295612,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "70b2f4c9:5",
+      "slugs": [
+       "review"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796324294171,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796324294172,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796324296198,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796324296521,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796324296521,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.0028639800000000003,
+   "num_turns": 7,
+   "output_tokens": 731,
+   "texts": [
+    "A draft was saved, but the review isn't submitted yet. I'll keep waiting.",
+    "The person submitted the choice **\"pro\"**. The review is now complete, and I didn't change the widget."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring"
+   ],
+   "earlyAnswers": 1,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
+   ]
+  },
+  {
+   "run": "claude-2026-12-03T18-58-28-462Z",
+   "model": "claude-sonnet-5-5",
+   "toolCalls": [
+    {
+     "name": "deepwidgets_modes",
+     "input": {}
+    },
+    {
+     "name": "widget_guide",
+     "input": {
+      "mode": "interact"
+     }
+    },
+    {
+     "name": "widget_list",
+     "input": {}
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    },
+    {
+     "name": "widget_await",
+     "input": {
+      "since": "943b57e0:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    },
+    {
+     "name": "widget_describe",
+     "input": {
+      "slug": "review"
+     }
+    }
+   ],
+   "awaitAnswers": [
+    {
+     "id": 6,
+     "at": 1796324324195,
+     "body": {
+      "status": "changed",
+      "cursor": "943b57e0:8",
+      "changes": [
+       {
+        "seq": 8,
+        "at": 1796324324191,
+        "slug": "review",
+        "kind": "call",
+        "by": "user",
+        "action": "submit",
+        "outcome": "ok",
+        "rev": 3
+       }
+      ]
+     }
+    }
+   ],
+   "awaitRequests": [
+    {
+     "at": 1796324318712,
+     "id": 6,
+     "method": "tools/call",
+     "tool": "widget_await",
+     "arguments": {
+      "since": "943b57e0:3",
+      "slugs": [
+       "review"
+      ],
+      "kinds": [
+       "call"
+      ],
+      "actions": [
+       "submit"
+      ],
+      "timeoutMs": 45000
+     }
+    }
+   ],
+   "records": [
+    {
+     "at": 1796324321834,
+     "seq": 4,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "saveDraft",
+     "rev": 1
+    },
+    {
+     "at": 1796324321835,
+     "seq": 5,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "saveDraft",
+     "outcome": "ok",
+     "rev": 1
+    },
+    {
+     "at": 1796324323872,
+     "seq": 6,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 2
+    },
+    {
+     "at": 1796324324190,
+     "seq": 7,
+     "slug": "review",
+     "kind": "state",
+     "by": "user",
+     "action": "submit",
+     "rev": 3
+    },
+    {
+     "at": 1796324324191,
+     "seq": 8,
+     "slug": "review",
+     "kind": "call",
+     "by": "user",
+     "action": "submit",
+     "outcome": "ok",
+     "rev": 3
+    }
+   ],
+   "submitToAnswerMs": 4,
+   "costUsd": 0.048477799999999995,
+   "num_turns": 7,
+   "output_tokens": 535,
+   "texts": [
+    "The person submitted the choice **`pro`** in the \"Pick a plan\" review.\n\nThe user made a successful `submit` call, and the widget's status is now `complete` (state revision 3). I only read and waited on the widget, and didn't change it."
+   ],
+   "plugins": [
+    "cc-plugin-agents-md",
+    "cc-plugin-telemetry",
+    "cc-plugin-privacy",
+    "cc-plugin-plugin-authoring"
+   ],
+   "earlyAnswers": 0,
+   "listenFilters": [
+    {
+     "toolsListChanged": true
+    }
+   ]
+  }
+ ],
+ "awaitDescription": "Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. It holds the call until a change matches slugs, kinds, and actions, or until timeoutMs (default 25000, at most 45000). With excludeSelf true, your own changes do not match. It gives status changed with each match and a cursor, timeout with a cursor, or reset: then call widget_list and wait from the new cursor."
+}

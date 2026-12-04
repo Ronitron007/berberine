@@ -148,7 +148,7 @@ function answer(res: ServerResponse, status: number, body: Record<string, unknow
 }
 
 function unavailable(res: ServerResponse): void {
-  answer(res, 503, { error: 'the deepWidgets host is not ready; retry after the Retry-After seconds' }, { 'retry-after': String(RETRY_AFTER_SECONDS) })
+  answer(res, 503, { error: 'the berberine host is not ready; retry after the Retry-After seconds' }, { 'retry-after': String(RETRY_AFTER_SECONDS) })
 }
 
 /** The answer to a WebSocket upgrade: this port serves only plain HTTP. */
@@ -296,7 +296,7 @@ export class McpPortOwner {
       if (!connected) { unavailable(res); return }
       // The Host may have run the request. A safe method may run again; a client must not retry another one blindly.
       if (req.method === 'GET' || req.method === 'HEAD') { unavailable(res); return }
-      answer(res, 502, { error: `the deepWidgets host did not answer; the request may have run: ${error.message}` })
+      answer(res, 502, { error: `the berberine host did not answer; the request may have run: ${error.message}` })
     })
     // A client that leaves ends the Host request too, so a long stream of the Host does not stay open.
     res.on('close', () => { if (!res.writableFinished) upstream.destroy() })

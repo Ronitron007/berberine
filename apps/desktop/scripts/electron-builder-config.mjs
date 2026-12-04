@@ -195,7 +195,7 @@ export function createElectronBuilderConfig(
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
         // deepwidgets-trim: packaged_app.rebrand.
         // NSMicrophoneUsageDescription: 'DeepSeek Harness uses your microphone to transcribe speech into message drafts.',
-        NSMicrophoneUsageDescription: 'deepWidgets uses your microphone when a widget requests audio input.',
+        NSMicrophoneUsageDescription: 'berberine uses your microphone when a widget requests audio input.',
         // deepwidgets-trim: main_widget.menu_bar. An accessory app: no Dock icon from launch on, also not for a short time.
         // app.dock.hide() at run time shows the Dock icon for a moment first. Added line.
         LSUIElement: true,

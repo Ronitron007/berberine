@@ -1,7 +1,8 @@
 /**
  * The data of the Widgets tab (`main_widget.widgets`): the answer of the query `widgets` of the host half of main
- * (`@deepwidgets/widget-main`, type `MainWidget`). The page parses each row at this boundary, because a query result
- * reaches a component without a check of its props.
+ * (`@deepwidgets/widget-main`, type `MainWidget`), and the answer of the query `widget` (type `MainWidgetDetail`,
+ * `main_widget.refresh.tiles`). The page parses each answer at this boundary, because a query result reaches a component
+ * without a check of its props.
  * @module @deepwidgets/shell/main-widget/schema
  */
 import { z } from 'zod'
@@ -30,18 +31,12 @@ export type Action = z.infer<typeof ActionSchema>
 export const StateSchema = z.object({ rev: z.number(), data: z.unknown() })
 export type State = z.infer<typeof StateSchema>
 
-/** One row of the Widgets tab. A field that needs a live widget is absent when it is not live. */
+/** One row of the Widgets tab, with only the fields of the list (`main_widget.refresh.tiles`). */
 export const WidgetSchema = z.object({
   slug: z.string(),
   title: z.string().optional(),
   status: StatusSchema,
   agent: z.boolean(),
-  catalog: z.string().optional(),
-  state: StateSchema.optional(),
-  program: z.object({ rev: z.number() }).optional(),
-  actions: z.array(ActionSchema).optional(),
-  source: z.string().optional(),
-  rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
   /** Each plugin row is off. In safe mode the status stays `safe-mode`, and this field shows the Turn off. */
   turnedOff: z.literal(true).optional(),
   /** The shown state of the widget window (`main_widget.window_state`). Absent for a widget with no window. */
@@ -61,6 +56,18 @@ export const WidgetSchema = z.object({
   }).optional(),
 })
 export type Widget = z.infer<typeof WidgetSchema>
+
+/** The detail view of one widget: the answer of the query `widget`. A field that needs a live widget is absent when it is not live. */
+export const WidgetDetailSchema = z.object({
+  slug: z.string(),
+  catalog: z.string().optional(),
+  state: StateSchema.optional(),
+  program: z.object({ rev: z.number() }).optional(),
+  actions: z.array(ActionSchema).optional(),
+  source: z.string().optional(),
+  rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
+})
+export type WidgetDetail = z.infer<typeof WidgetDetailSchema>
 
 /** The answer of the query `program` of main. */
 export const ProgramTextSchema = z.object({ slug: z.string(), rev: z.number(), text: z.string() })

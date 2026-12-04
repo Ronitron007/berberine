@@ -124,7 +124,23 @@ Each row has these controls:
 
 - **Remove:** removes an agent widget. It uses the same path as `widget_remove`, so the state stays. The page asks the operator to confirm first. A built-in widget has no Remove control.
 
-The tab shows each change at once. A change can be a new widget, a removal, a state write, a program write, or a window change.
+While the panel is open, the tab shows each change at once. A change can be a new widget, a removal, a state write, a program write, or a window change. `main_widget.refresh` tells when the page reads which fields.
+
+## Refresh of the panel `main_widget.refresh`
+
+The operator decided these rules on 2026-12-04. The rules keep the host free for agent calls. A read of the panel runs on the host thread, and an agent call waits behind it.
+
+The query `widgets` reads too much in its first read after a plugin change. It reads the metadata of each plugin row, about 230 rows, but it needs only the widget rows. It also reads the whole bundle list. A host CPU profile showed the block. It took about 450 ms on `main`, and about 600 ms after the sync with DSH `841f76d3`. The panel also keeps its page while it is hidden (`preloadWindow: true`). Thus each change frame makes the closed panel run each query again.
+
+- `main_widget.refresh.rows`: the query `widgets` reads only the plugin rows of widgets. It reads no metadata of another row. It reads the source folders of the listed slugs only.
+
+- `main_widget.refresh.open`: the page reads data only while the panel is open. While the panel is hidden, the page drops each change frame. The timers of the Widget kit section and of the Connect tab also stop. When the panel opens, the page reads its queries one time.
+
+- `main_widget.refresh.tiles`: the query `widgets` gives only the fields of the list. These are the slug, title, status, turned off, agent, and the window data. The window data is the shown state, the layer, the lock, the position, the chip, and `chosen`. The host reads the window data from memory, so it costs no file read. A new query `widget` gives the fields of the detail view of one widget. These are the state, program rev, catalog, actions, source, and rows.
+
+- `main_widget.refresh.prefetch`: the page reads the query `widget` of a row one step before the operator needs it. This is when the pointer enters the row, or when the row gets keyboard focus. On a change frame, the page reads `widget` again only while the detail view of that row is open.
+
+The UX overhaul of the panel (draft [Ronitron007/deepWidgets#209](https://github.com/Ronitron007/deepWidgets/pull/209)) builds on these rules. Its tiles use the query `widgets`, and its detail view uses the query `widget`.
 
 ## The shown state of a window `main_widget.window_state`
 

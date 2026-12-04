@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, Copy, Lock, Plus, Trash2, X } from 'lucide-react'
+import { usePageVisible } from '@deepwidgets/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
@@ -180,7 +181,7 @@ function KitStatusLine({ kit, now }: { kit: Kit, now: number }) {
       </div>
       {status === 'unavailable' ? (
         <div className="dwm-callout" data-tone="error" role="alert" data-dw="kit-unavailable">
-          <strong>The kit is unavailable.</strong> {kit.reason ?? 'The host log names the cause.'} To try the start again, quit deepWidgets and open it again. A widget with no page still installs.
+          <strong>The kit is unavailable.</strong> {kit.reason ?? 'The host log names the cause.'} To try the start again, quit berberine and open it again. A widget with no page still installs.
         </div>
       ) : null}
     </div>
@@ -245,7 +246,9 @@ export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => v
   const [now, setNow] = useState(() => Date.now())
   const parsed = kit === null || kit === undefined ? undefined : KitAnswerSchema.safeParse(kit)
   const status = parsed?.success === true && parsed.data.ok ? parsed.data.status : undefined
-  const polling = status === 'starting' || status === 'changing'
+  // main_widget.refresh.open: the timer runs only while the panel shows. The core reads the query one time at the show.
+  const visible = usePageVisible()
+  const polling = (status === 'starting' || status === 'changing') && visible
   const latestRefresh = useRef(refresh)
   useEffect(() => { latestRefresh.current = refresh })
   useEffect(() => {
@@ -416,7 +419,7 @@ export function McpPortView({ port }: { port: unknown }) {
 /** What a status of macOS means for the operator. */
 const STATUS_HINT: Record<LoginStatus, string> = {
   'enabled': 'The app opens at login.',
-  'requires-approval': 'macOS has the login item, but it waits for your approval. Approve deepWidgets in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
+  'requires-approval': 'macOS has the login item, but it waits for your approval. Approve berberine in System Settings, under General, Login Items. Until then, the app does not open at login. Turn the switch off to remove the login item.',
   'not-registered': 'The app does not open at login.',
   'not-found': 'macOS can not find the app. A build with an ad-hoc signature can give this after each rebuild.',
 }
@@ -453,12 +456,12 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
     <Section title="Launch at login" dw="settings-login" extra={extra}>
       <div className="dwm-setting-row">
         <span className="flex min-w-0 flex-col">
-          <span className="font-medium text-foreground">Open deepWidgets at login</span>
+          <span className="font-medium text-foreground">Open berberine at login</span>
           <span className="text-[11px] text-muted-foreground">
             Status from macOS: {shown.status === undefined ? 'none' : <code className="font-mono" data-dw="login-status">{shown.status}</code>}
           </span>
         </span>
-        <Switch checked={on} disabled={!shown.settable || control.busy} aria-label="Open deepWidgets at login"
+        <Switch checked={on} disabled={!shown.settable || control.busy} aria-label="Open berberine at login"
           onCheckedChange={(next) => { void turn(next) }} data-dw="login-switch" />
       </div>
       {shown.blocked === 'dev-run'

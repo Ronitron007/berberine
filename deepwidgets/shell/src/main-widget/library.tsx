@@ -7,7 +7,6 @@
  * @module @deepwidgets/shell/main-widget/library
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { LayoutGrid } from 'lucide-react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, useRendererQuery, useTriggerAction } from '@openuidev/react-lang'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
@@ -124,7 +123,7 @@ function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: Trig
 
 const WidgetTable = defineComponent({
   name: 'WidgetTable',
-  description: 'The Widgets tab: one row for each widget, with its status, state, program, actions, source, rows, and window, and the controls Turn off, Turn on, and Remove. widgets is null while the query loads. refresh runs after a control changes a widget.',
+  description: 'The Widgets tab: one row for each widget, with its status and window, and the controls Turn off, Turn on, and Remove. Each row reads the query widget for its state, program, actions, source, and rows. widgets is null while the query loads. refresh runs after a control changes a widget.',
   props: z.object({ widgets: z.array(WidgetSchema).nullable(), refresh: action().optional() }),
   component: ({ props }) => <WidgetTableView widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
 })
@@ -216,6 +215,17 @@ const CONNECT_TAB_EVENT = 'deepwidgets-panel-connect-tab'
 /** The title of the Connect tab in the program of main. Electron main reads it in the active tab to see that the tab shows. */
 const CONNECT_TAB_TITLE = 'Connect'
 
+/** The Dose mark of the brand for a light surface (docs/brand/logos/logo-dose-scored.svg): an Ink tablet on Hive. */
+function DoseMark() {
+  return (
+    <svg viewBox="0 0 256 256" className="size-[18px] shrink-0" aria-hidden="true" data-dw="dose-mark">
+      <rect width="256" height="256" rx="36" className="fill-hive" />
+      <rect x="56" y="72" width="144" height="112" rx="22" className="fill-ink" />
+      <rect x="126" y="88" width="4" height="80" rx="1" className="fill-hive" />
+    </svg>
+  )
+}
+
 /**
  * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT}. The event
  * {@link CONNECT_TAB_EVENT} opens the Connect tab.
@@ -237,8 +247,8 @@ function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: stri
     <Tabs value={active} onValueChange={setActive} data-dw="main-panel">
       <div className="dwm-panel-head">
         <span className="flex items-center gap-2">
-          <LayoutGrid className="size-4 text-muted-foreground" aria-hidden="true" />
-          <strong className="text-sm font-semibold text-foreground">{title}</strong>
+          <DoseMark />
+          <strong className="font-brand text-[15px] leading-5 font-bold tracking-[-0.01em] text-foreground" data-dw="wordmark">{title}</strong>
         </span>
         <TabsList className="dwm-tabs-list" aria-label={title}>
           {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} data-dw="tab">{tab.title}</TabsTrigger>)}

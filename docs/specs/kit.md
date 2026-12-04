@@ -238,7 +238,7 @@ These units follow. Each one waits for the operator's direction. The operator mo
 
 - `kit.host_extras`: the host half of a widget can import an extra.
 
-- `kit.tools`: the MCP mode `kit` with `kit_read`, `kit_describe`, `kit_add`, and `kit_remove`, and the setting that lets agents add packages.
+- `kit.tools`: the MCP mode `kit` with `kit_read`, `kit_describe`, `kit_add`, and `kit_remove`, and the setting that lets agents add packages. The spec `grants` (proposed on 2026-12-04) replaces `kit_add` and that setting with `kit_request`, which asks the operator (`grants.fit`).
 
 - `kit.pins`: each widget records its kit version, and a rebuild happens only on request.
 

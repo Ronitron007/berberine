@@ -12,6 +12,19 @@
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/base.css" layer(theme);
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css" layer(theme);
 
+/* Berberine rebrand: custom theme tokens and branding */
+@import "./berberine-tokens.css" layer(theme);
+/* The shared Tailwind definitions of the look (design.tokens): palette colours, variants, and depth utilities. */
+@import "./glass.css";
+
+/* Bricolage Grotesque font for Berberine logo (OFL license in fonts/) */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./fonts/BricolageGrotesque[opsz,wdth,wght].ttf') format('truetype');
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 @source "./";
 /* The core's state views use the utility classes `text-xs underline` (agent_library.main_split). */
 @source "../../widget-kit/src";
@@ -65,7 +78,7 @@ body {
   --popover: var(--dsw-alias-bg-layer-2);
   --popover-foreground: var(--dsw-alias-label-primary);
   --primary: var(--dsw-alias-button-primary-fill);
-  --primary-foreground: var(--dsw-alias-label-primary-inverted);
+  --primary-foreground: var(--dsw-alias-button-primary-text);
   --secondary: var(--dsw-alias-interactive-bg-hover-solid);
   --secondary-foreground: var(--dsw-alias-label-primary);
   --muted: var(--dsw-alias-interactive-bg-hover-solid);
@@ -73,10 +86,12 @@ body {
   --accent: var(--dsw-alias-interactive-bg-hover);
   --accent-foreground: var(--dsw-alias-label-primary);
   --destructive: var(--dsw-alias-state-error-primary);
-  --destructive-foreground: var(--dsw-alias-label-primary-inverted);
+  --destructive-foreground: var(--bb-on-berry);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
-  --ring: var(--dsw-alias-border-l3);
+  /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
+  --well: var(--dsw-alias-bg-skeleton);
+  --ring: var(--bb-focus);
   --chart-1: var(--dsw-alias-brand-primary);
   --chart-2: var(--dsw-alias-state-success-primary);
   --chart-3: var(--dsw-alias-state-warn-primary);

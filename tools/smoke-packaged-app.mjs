@@ -21,7 +21,10 @@
  *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
  *    A widget for the shared shell with three Selects (`writeSelectShell`) installs with 0 warnings. After a reload of
  *    its window, the shell of the app loads the Select from its lazy chunk `select-*.js`, which is not in the start load,
- *    and the three Selects show their values (`ui_sdk.lazy`).
+ *    and the three Selects show their values (`ui_sdk.lazy`). The widgets of `writeControlsShell` and
+ *    `writeControlsPage` (`ui_sdk.controls`) install with 0 warnings, the page through the 7 gates. After a reload, each
+ *    window loads the Combobox, the Slider, the Dialog, and the Popover from their lazy chunks, which the start load does
+ *    not name, and shows their values. A `widget_call` write shows in the Combobox and in the Slider.
  * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
  *    `KitService` re-anchors all 10 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
@@ -50,7 +53,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
-import { writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
+import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
 import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
 
@@ -296,6 +299,58 @@ async function cdpReloadUntil(wsUrl, expression, want) {
     socket.close()
   }
 }
+
+/**
+ * Run `declaration` with `this` set to the one DesktopMenuBar of Electron main, over the main inspector, as
+ * withMenuBar of tools/smoke-desktop.mjs does. Gives the value that the declaration returns.
+ */
+async function withMenuBar(mainInspectPort, declaration) {
+  const targets = await listTargets(mainInspectPort)
+  if (typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('main inspector: no target')
+  const socket = new WebSocket(targets[0].webSocketDebuggerUrl)
+  const waiting = new Map()
+  let nextId = 0
+  await new Promise((resolveOpen, rejectOpen) => {
+    socket.addEventListener('open', () => { resolveOpen() })
+    socket.addEventListener('error', () => { rejectOpen(new Error('main inspector websocket error')) })
+  })
+  socket.addEventListener('message', (event) => {
+    const msg = JSON.parse(String(event.data))
+    const pending = waiting.get(msg.id)
+    if (pending === undefined) return
+    waiting.delete(msg.id)
+    if (msg.error) pending.reject(new Error(msg.error.message))
+    else pending.resolve(msg.result)
+  })
+  const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+    nextId += 1
+    waiting.set(nextId, { resolve: resolveSend, reject: rejectSend })
+    socket.send(JSON.stringify({ id: nextId, method, params }))
+  })
+  try {
+    const proto = await send('Runtime.evaluate', { expression: 'Function.prototype' })
+    const functions = await send('Runtime.queryObjects', { prototypeObjectId: proto?.result?.objectId })
+    const classProto = await send('Runtime.callFunctionOn', {
+      objectId: functions?.objects?.objectId,
+      functionDeclaration: 'function () { const found = this.filter((fn) => fn.name === "DesktopMenuBar" && typeof fn.prototype?.open === "function"); if (found.length !== 1) throw new Error("DesktopMenuBar classes " + found.length); return found[0].prototype }',
+    })
+    if (typeof classProto?.result?.objectId !== 'string') throw new Error('main: no DesktopMenuBar prototype')
+    const instances = await send('Runtime.queryObjects', { prototypeObjectId: classProto.result.objectId })
+    const call = await send('Runtime.callFunctionOn', {
+      objectId: instances?.objects?.objectId,
+      returnByValue: true,
+      functionDeclaration: `function () { if (this.length !== 1) throw new Error("DesktopMenuBar instances " + this.length); return (${declaration}).call(this[0]) }`,
+    })
+    if (call?.exceptionDetails) throw new Error(String(call.exceptionDetails.exception?.description ?? call.exceptionDetails.text ?? 'main call failed'))
+    return call?.result?.value
+  } finally {
+    socket.close()
+  }
+}
+
+/** A click on the menu bar icon: the click event of the Tray, with the bounds of the icon. Gives the panel state. */
+const CLICK_ICON = "function () { this.tray.emit('click', { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, triggeredByAccessibility: false }, this.tray.getBounds()); return true }"
+const PANEL_SHOWN = 'function () { return this.menubar.window?.isVisible() === true }'
 
 async function listTargets(port) {
   const res = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(3_000) })
@@ -645,17 +700,35 @@ try {
   const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
   check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
-  // Wait until main widget UI renders sample row and capture screenshot
+  // main_widget.refresh.open: the closed panel reads and paints nothing. Open it with a click on the menu bar icon, as
+  // DSH_SMOKE_MAIN does, wait until the page renders the sample row, and close it again. hideOnBlur is off while the
+  // panel is open, so another app in front does not close it.
+  const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
+  await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
   const mainReadyDeadline = Date.now() + 30_000
   let mainText = ''
+  let sampleRow = false
   while (Date.now() < mainReadyDeadline) {
-    mainText = String(await cdpEvaluate(mainTarget.webSocketDebuggerUrl, 'document.body?.innerText ?? ""').catch(() => ''))
-    if (mainText.includes('sample')) break
+    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, '({ text: document.body?.innerText ?? "", row: document.querySelector(\'[data-dw=widget-row][data-slug="sample"]\') !== null })').catch(() => undefined)
+    mainText = String(page?.text ?? '')
+    sampleRow = page?.row === true
+    if (sampleRow && mainText.includes('sample')) break
     await delay(300)
   }
-  check('main panel renders sample widget row', mainText.includes('sample'), mainText.slice(0, 200))
+  check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
+  check('main panel renders sample widget row', sampleRow && mainText.includes('sample'), mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
+  await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
+  await withMenuBar(activeApp.mainInspectPort, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+  const closedDeadline = Date.now() + 10_000
+  let panelShown = true
+  while (Date.now() < closedDeadline) {
+    panelShown = await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN)
+    if (!panelShown) break
+    await delay(200)
+  }
+  check('main panel closes from a second click on the menu bar icon', !panelShown)
   await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
 
   // 4. Verify loginItem.settable === true & kit reaches ready with 10 physical core symlinks
@@ -829,6 +902,64 @@ try {
   await cdpScreenshot(selectShellTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-select-shell-window.png'))
   const removeSelectShell = await mcp.callTool('widget_remove', { slug: 'pkg-select-shell' })
   check('widget_remove cleaned up the Select shell widget', !removeSelectShell.isError, removeSelectShell.text)
+
+  // ui_sdk.controls: the Combobox, the Slider, the Dialog, and the Popover of the catalog, in the shared shell and on a
+  // page from library_template as it is. Each window loads each control part from its own lazy chunk, which is not in
+  // the start load of the served html, and shows the values of the host state. A widget_call write shows.
+  const controlsWant = (tone, level) => JSON.stringify({ combos: [tone, 'M'], level, dialog: 'Details', popover: 'More' })
+  const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-dw=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-dw=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-dw=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-dw=popover-trigger]")?.textContent ?? null })'
+  for (const { slug, kind } of [{ slug: 'pkg-controls-shell', kind: 'shell' }, { slug: 'pkg-controls-page', kind: 'page' }]) {
+    let controlsDir
+    if (kind === 'shell') {
+      controlsDir = writeControlsShell(join(work, slug), slug)
+    } else {
+      const controlsTemplate = await mcp.callTool('library_template', { slug })
+      check('library_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
+      controlsDir = writeControlsPage(join(work, slug), slug, controlsTemplate.parsed.files)
+    }
+    let controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
+    if (controlsInstall.isError && controlsInstall.parsed?.error?.gate === 'test' && (controlsInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
+      console.log(`the test gate stalled, so the install of the controls ${kind} widget runs one more time: ${controlsInstall.text.slice(0, 300)}`)
+      controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })
+    }
+    const controlsGates = (controlsInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
+    check(`controls ${kind} widget_install succeeded${kind === 'page' ? ' through all 7 gates' : ''}`,
+      !controlsInstall.isError && controlsInstall.parsed?.slug === slug && controlsGates.every((gate) => gate.endsWith(':true')) && (kind === 'shell' || controlsGates.length === 7),
+      controlsInstall.text)
+    check(`controls ${kind} widget_install has 0 warnings`, (controlsInstall.parsed?.warnings ?? []).length === 0, JSON.stringify(controlsInstall.parsed?.warnings))
+    const origin = `dsh-app://w-${slug}.widget/widget/`
+    const controlsTarget = await waitForTarget(
+      activeApp.rendererPort,
+      (t) => kind === 'page' ? String(t.url).startsWith(`${origin}${slug}/`) : String(t.url).startsWith(origin) && !String(t.url).startsWith(`${origin}${slug}/`),
+    )
+    const controlsLoad = await cdpReloadUntil(controlsTarget.webSocketDebuggerUrl, controlsRead, controlsWant('Neutral', '2'))
+    check(`the controls ${kind} window shows the Combobox, the Slider, the Dialog, and the Popover with their values`, controlsLoad.value === controlsWant('Neutral', '2'), controlsLoad.value)
+    const assets = kind === 'page' ? `${origin}${slug}/assets/` : `${origin}assets/`
+    const controlsStart = String(await cdpEvaluate(
+      controlsTarget.webSocketDebuggerUrl,
+      'fetch(location.href).then((res) => res.text()).then((html) => JSON.stringify([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src], link[rel=modulepreload]")].map((node) => new URL(node.getAttribute("src") ?? node.getAttribute("href"), location.href).href)))',
+    ).catch((error) => `error: ${error instanceof Error ? error.message : String(error)}`))
+    const controlsStartFiles = controlsStart.startsWith('[') ? JSON.parse(controlsStart) : []
+    for (const part of ['combobox', 'slider', 'dialog', 'popover']) {
+      const chunk = (url) => url.startsWith(assets) && new RegExp(`^${part}-[^/]+\\.js$`).test(url.slice(assets.length))
+      check(`the controls ${kind} window loads the lazy chunk ${part}-*.js, and the start load does not name it`,
+        controlsLoad.urls.some(chunk) && controlsStartFiles.length > 0 && !controlsStartFiles.some(chunk), JSON.stringify({ urls: controlsLoad.urls, start: controlsStartFiles }))
+    }
+    await cdpScreenshot(controlsTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, `packaged-controls-${kind}-window.png`))
+    const toneWrite = await mcp.callTool('widget_call', { slug, action: 'setTone', args: { tone: 'warm' } })
+    const levelWrite = await mcp.callTool('widget_call', { slug, action: 'setLevel', args: { level: 6 } })
+    let written = ''
+    const writeDeadline = Date.now() + 10_000
+    while (Date.now() < writeDeadline) {
+      written = String(await cdpEvaluate(controlsTarget.webSocketDebuggerUrl, controlsRead).catch(() => ''))
+      if (written === controlsWant('Warm', '6')) break
+      await delay(200)
+    }
+    check(`widget_call writes show in the Combobox and the Slider of the controls ${kind} window`, !toneWrite.isError && !levelWrite.isError && written === controlsWant('Warm', '6'),
+      `${toneWrite.text.slice(0, 200)} ${levelWrite.text.slice(0, 200)} ${written}`)
+    const removeControls = await mcp.callTool('widget_remove', { slug })
+    check(`widget_remove cleaned up the controls ${kind} widget`, !removeControls.isError, removeControls.text)
+  }
 
   await callMainAction(mainTarget.webSocketDebuggerUrl, 'kitRemove', { name: 'date-fns' })
   const removeDeadline = Date.now() + 120_000

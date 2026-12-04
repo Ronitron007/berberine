@@ -32,12 +32,14 @@
  * The check saves results.json and the screenshots in $TMPDIR/deepwidgets-ui-sdk-parts/.
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
  * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
- * after the panel opened. The menu bar icon exists, and its menu has "Open deepWidgets", "About deepWidgets" and "Quit deepWidgets". A
+ * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
  * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
  * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
- * run: a row for sample with its state rev, and no row for main. A state write of sample over the host Loader must
- * change the rev in that row: the stream of main carries each change of another widget (main_widget.widgets). The row
- * of sample opens with its state viewer, Turn off, and no Remove. Turn off and Turn on in the page change its status.
+ * run: a row for sample, and no row for main. A pointer on the head of the row of sample reads the query widget before a
+ * click opens the row (main_widget.refresh.prefetch), and the open row shows the state rev. A state write of sample over
+ * the host Loader must change the rev in that open row: the stream of main carries each change of another widget
+ * (main_widget.widgets), and the open row reads widget again. The row of sample shows its state viewer, Turn off, and
+ * no Remove. Turn off and Turn on in the page change its status.
  * Hide in the row hides the window of sample, and the row shows Hidden. Show shows the window again (main_widget.window_state).
  * After each click of the layer switch and of the lock switch of the row, the menu of the pill shows the new check mark.
  * Close in the more menu of the pill of sample hides the window, and the row shows Hidden. Show in the row shows it again
@@ -50,7 +52,9 @@
  * widgets have no position. Each click of the lock button on the bar shows in the row. The check saves
  * $TMPDIR/deepwidgets-wm-panel/row.png.
  * Then a second click closes the panel, another app comes in front (lsappinfo front), and the window of sample still
- * shows. "Open deepWidgets" opens it, a new window that takes the focus closes it, and a
+ * shows. The page of the hidden panel has document.visibilityState hidden. Ten state writes of sample, 300 ms apart,
+ * give the page no query call (main_widget.refresh.open): a wrapper of fetch counts each call. "Open berberine" opens it,
+ * and the open row of sample shows the rev of the last write, a new window that takes the focus closes it, and a
  * second launch of the dev app (its launcher HarnessDev) exits by itself and opens it. The check saves screenshots with
  * webContents.capturePage(): $TMPDIR/deepwidgets-main-page/main-page.png, main-page-state.png with the state of sample
  * open, and $TMPDIR/deepwidgets-app-menu-bar/panel.png.
@@ -58,7 +62,7 @@
  * about:blank for that baseline), a burst of 100 parallel writes gives no failure, and the page refreshes at most once
  * for each 250 ms of writes (fanout_query_blocks_writes). A switch to Settings and back keeps the row of sample open.
  * Then the page loads again with a wrapper of EventSource: the check cuts the stream of main, writes sample while it is
- * down, and opens it again. The row must show the new rev from the `data` frame after the `hello` of main.
+ * down, and opens it again. The open row must show the new rev from the `data` frame after the `hello` of main.
  * Then the Settings tab (main_widget.settings) shows the MCP modes with interact always on, the note of the approved
  * agents, the port and the path of mcp.json with copy buttons, and the launch-at-login switch off and disabled with its
  * note. A set of the login item through main refuses with dev-run, Electron main calls no setLoginItemSettings, and
@@ -3898,6 +3902,89 @@ async function clickMain(target, selector, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, deadline)
 }
 
+/**
+ * main_widget.refresh: a wrapper of fetch in the page of main that counts each call of an action of main by its name, in
+ * window.__dwSmokeCalls. A second run of it keeps the wrapper and sets the counts to zero.
+ */
+function countCallsSource() {
+  return `(() => {
+  if (window.__dwSmokeCalls === undefined) {
+    const native = window.fetch
+    window.fetch = (input, init) => {
+      if (String(input).includes('/call')) {
+        let action = '?'
+        try { action = JSON.parse(String(init?.body ?? '{}')).action ?? '?' } catch {}
+        window.__dwSmokeCalls[action] = (window.__dwSmokeCalls[action] ?? 0) + 1
+      }
+      return native(input, init)
+    }
+  }
+  window.__dwSmokeCalls = {}
+  return true
+})()`
+}
+
+/** The counts of countCallsSource() in the page of main. */
+async function countedCalls(target, deadline) {
+  return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, 'JSON.stringify(window.__dwSmokeCalls ?? null)', deadline)))
+}
+
+/**
+ * main_widget.refresh.prefetch: a pointer on the head of the row of `slug` reads the query widget before a click opens
+ * the row. React makes onPointerEnter from a pointerover that comes from outside the row. Then a click opens the row,
+ * and the open row shows its state rev. Gives the failure text, or undefined.
+ */
+async function openRowWithPrefetch(target, slug, deadline) {
+  const head = `[data-dw=widget-row][data-slug=${slug}] [data-dw=row-toggle]`
+  await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
+  const entered = await evaluate(target.webSocketDebuggerUrl, `(() => {
+    const node = document.querySelector(${JSON.stringify(head)})
+    if (node === null) return false
+    node.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body, pointerType: 'mouse' }))
+    return true
+  })()`, deadline)
+  if (entered !== true) return `main: no head of the row of ${slug}`
+  let calls
+  for (const until = Math.min(deadline, Date.now() + 5000); Date.now() < until; await delay(100)) {
+    calls = await countedCalls(target, deadline)
+    if ((calls?.widget ?? 0) > 0) break
+  }
+  const closedRow = (await pollMain(target, Date.now() + 1000, () => true)).value?.rows?.find((row) => row.slug === slug)
+  note(`main prefetch ${slug} calls=${JSON.stringify(calls)} row=${JSON.stringify(closedRow)}`)
+  if ((calls?.widget ?? 0) === 0) return `main: a pointer on the row of ${slug} did not read the query widget: ${JSON.stringify(calls)}`
+  if (closedRow?.open !== 'false') return `main: the row of ${slug} opened before the click: ${JSON.stringify(closedRow)}`
+  if (await clickMain(target, head, deadline) !== true) return `main: no toggle in the row of ${slug}`
+  const opened = await pollMain(target, Math.min(deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === slug)?.open === 'true' && /^\d+$/u.test(value.rows.find((row) => row.slug === slug).rev ?? ''))
+  if (!opened.ok) return `main: the open row of ${slug} shows no state rev: ${JSON.stringify(opened.value?.rows?.find((row) => row.slug === slug) ?? opened.value)}`
+  return undefined
+}
+
+/**
+ * main_widget.refresh.open: with the panel closed, ten state writes of sample, 300 ms apart so that each one gets its own
+ * frame, give the page of main no query call. Gives the failure text and the rev of the last write.
+ */
+async function checkClosedPanelReads(target, deadline) {
+  await delay(500)
+  await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
+  const visibility = await evaluate(target.webSocketDebuggerUrl, 'document.visibilityState', deadline)
+  let written
+  for (let i = 0; i < 10; i += 1) {
+    written = await hostWidgets(deadline, `async (widgets) => {
+      await widgets.update('sample', (state) => ({ count: state.count + 1 }), { by: 'smoke-main-closed' })
+      return widgets.get('sample').rev
+    }`, [])
+    await delay(300)
+  }
+  await delay(1000)
+  const calls = await countedCalls(target, deadline)
+  const dropped = await evaluate(target.webSocketDebuggerUrl, "(window.__dw?.events ?? []).filter((event) => event === 'drop:data').length", deadline)
+  note(`main closed panel visibility=${String(visibility)} written=${String(written)} calls=${JSON.stringify(calls)} dropped=${String(dropped)}`)
+  if (visibility !== 'hidden') return { failed: `main: the page of the closed panel has document.visibilityState ${String(visibility)}` }
+  if (calls === null || Object.keys(calls).length > 0) return { failed: `main: while the panel was closed, the page called ${JSON.stringify(calls)}` }
+  if (!(dropped > 0)) return { failed: 'main: while the panel was closed, the page got no change frame to drop, so the check proves nothing' }
+  return { written }
+}
+
 /** Save a PNG of the open panel with webContents.capturePage(), through capturePageRetry. Gives the path. */
 async function shootMain(name, deadline, folder = MAIN_SHOTS) {
   const data = await withMenuBar(deadline, `async function () {
@@ -3987,9 +4074,14 @@ async function checkMainCatchUp(target, deadline) {
     await cdpCall(session, 'Page.addScriptToEvaluateOnNewDocument', { source: streamCutSource() })
     await cdpCall(session, 'Page.reload', {})
     // The session stays open until the new document runs the script.
-    ready = await pollMain(target, soon(), (value) => value.dw?.stream === 'open' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
+    ready = await pollMain(target, soon(), (value) => value.dw?.stream === 'open' && sampleRow(value) !== undefined)
   } finally {
     session.close()
+  }
+  // The new page has the row closed: the open row reads the query widget, and shows the rev.
+  if (ready.ok) {
+    if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=row-toggle]', deadline) !== true) return 'main catch-up: no toggle in the row of sample'
+    ready = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
   }
   const wrapped = await evaluate(target.webSocketDebuggerUrl, "typeof window.__dwSmokeStream?.cut === 'function'", deadline)
   note(`main catch-up ready=${JSON.stringify(sampleRow(ready.value ?? {}))} wrapped=${String(wrapped)}`)
@@ -4108,7 +4200,7 @@ async function checkMain(deadline) {
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
   if (atStart.tray.destroyed || !(atStart.tray.bounds.width > 0 && atStart.tray.bounds.height > 0)) return `main: no menu bar icon: ${JSON.stringify(atStart.tray)}`
-  if (JSON.stringify(atStart.items) !== '["Open deepWidgets","About deepWidgets","Quit deepWidgets"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
+  if (JSON.stringify(atStart.items) !== '["Open berberine","About berberine","Quit berberine"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
   if (atStart.panel.visible) return 'main: the panel shows before a click'
 
   // The baseline of the writes, with no page of main: the hidden panel shows about:blank for the time of the measure.
@@ -4166,12 +4258,19 @@ async function checkMain(deadline) {
   note(`main after the close: front pid=${String(front)} app pid=${String(atStart.pid)} sample window shown=${String(sampleShown)}`)
   if (front === undefined || front === String(atStart.pid)) return `main: after a click closed the panel, the app is still in front (pid ${String(front)})`
   if (sampleShown !== true) return `main: after a click closed the panel, the window of sample does not show (${String(sampleShown)})`
+  const closedReads = await checkClosedPanelReads(target, deadline)
+  if (closedReads.failed !== undefined) return closedReads.failed
 
-  // "Open deepWidgets" in the menu of the icon opens the panel.
-  await withMenuBar(deadline, "function () { this.contextMenu.items.find((item) => item.label === 'Open deepWidgets').click(); return true }")
+  // "Open berberine" in the menu of the icon opens the panel.
+  await withMenuBar(deadline, "function () { this.contextMenu.items.find((item) => item.label === 'Open berberine').click(); return true }")
   const menuOpened = await pollMenuBar(soon(), (value) => value.panel?.visible === true && value.panel.focused === true)
-  note(`main panel after Open deepWidgets=${JSON.stringify(menuOpened.value?.panel)}`)
-  if (!menuOpened.ok) return `main: Open deepWidgets did not open the panel with focus: ${JSON.stringify(menuOpened.value)}`
+  note(`main panel after Open berberine=${JSON.stringify(menuOpened.value?.panel)}`)
+  if (!menuOpened.ok) return `main: Open berberine did not open the panel with focus: ${JSON.stringify(menuOpened.value)}`
+  // main_widget.refresh.open: the open reads the queries one time, and the open row of sample shows the last write.
+  const caughtUp = await pollMain(target, soon(), (value) => value.rows?.find((row) => row.slug === 'sample')?.rev === String(closedReads.written))
+  const openCalls = await countedCalls(target, deadline)
+  note(`main after the open=${JSON.stringify({ row: caughtUp.value?.rows?.find((row) => row.slug === 'sample'), calls: openCalls })}`)
+  if (!caughtUp.ok) return `main: after the panel opened, the row of sample does not show rev ${String(closedReads.written)}: ${JSON.stringify(caughtUp.value?.rows?.find((row) => row.slug === 'sample') ?? caughtUp.value)}`
 
   // A loss of focus closes it: another window takes the focus.
   try {
@@ -4797,9 +4896,9 @@ function checkOldProfile() {
 async function checkMainPage(target, closed, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const sampleRow = (value) => value.rows?.find((row) => row.slug === 'sample')
-  const first = await pollMain(target, soon(), (value) => value.dw?.stream === 'open' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
+  const first = await pollMain(target, soon(), (value) => value.dw?.stream === 'open' && sampleRow(value) !== undefined)
   note(`main first=${JSON.stringify(first.value)}`)
-  if (!first.ok) return `main: no row of sample with a state rev: ${JSON.stringify(first.value)}`
+  if (!first.ok) return `main: no row of sample: ${JSON.stringify(first.value)}`
   const read = first.value
   if (read.dw.catalog !== 'deepwidgets-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
@@ -4807,9 +4906,11 @@ async function checkMainPage(target, closed, deadline) {
   if (JSON.stringify(read.tabs) !== '["Widgets","Settings","Connect"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
+  const prefetch = await openRowWithPrefetch(target, 'sample', deadline)
+  if (prefetch !== undefined) return prefetch
 
   // A state write of sample that does not come from the page: only the stream of main can tell the page.
-  const before = Number(sampleRow(read).rev)
+  const before = Number(sampleRow((await pollMain(target, soon(), () => true)).value).rev)
   const written = await hostWidgets(deadline, `async (widgets) => {
     await widgets.update('sample', (state) => ({ count: state.count + 1 }), { by: 'smoke-main' })
     return widgets.get('sample').rev
@@ -4821,7 +4922,6 @@ async function checkMainPage(target, closed, deadline) {
   if (!shown.ok) return `main: the row of sample did not show rev ${String(written)}: ${JSON.stringify(sampleRow(shown.value) ?? shown.value)}`
 
   // The state viewer of sample, and its controls: a built-in widget has Turn off and no Remove.
-  if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=row-toggle]', deadline) !== true) return 'main: no toggle in the row of sample'
   const opened = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && sampleRow(value)?.viewer === true)
   note(`main opened=${JSON.stringify(sampleRow(opened.value))}`)
   if (!opened.ok) return `main: the state of sample did not open: ${JSON.stringify(sampleRow(opened.value) ?? opened.value)}`

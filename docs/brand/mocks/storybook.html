@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Berberine parts — storybook mock</title>
+<style>
+@font-face{font-family:SG;src:url("fonts/SpaceGrotesk%5Bwght%5D.ttf") format("truetype");font-weight:400 700;font-display:block}
+@font-face{font-family:JB;src:url("fonts/JetBrainsMono%5Bwght%5D.ttf") format("truetype");font-weight:400 600;font-display:block}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#0A0A0B;color:#E8E2D2;font-family:SG,ui-sans-serif,system-ui,sans-serif;font-weight:500;-webkit-font-smoothing:antialiased}
+button,input{font:inherit}
+code,.mono{font-family:JB,ui-monospace,monospace}
+
+:root{
+  --accent:#FFC41F; --accent-ink:#0A0A0B; --root:#C99A0E; --bark:#8A6608;
+  --berry:#8E1D1D; --berryf:#A33A32; --r:6px;
+  --focus-off:3px; --focus-w:2px;
+}
+[data-theme=dark]{
+  --bg:#0A0A0B; --bg2:#121214; --plate:#1A1A1D; --well:#141416;
+  --ink:#E8E2D2; --muted:#8A8578; --line:#7A766C;
+  --ok:#7A8A32; --shadow:rgba(0,0,0,.55); --hilite:rgba(255,255,255,.05);
+  --panel-mist:#161618; --hair:#2A2A2E;
+}
+[data-theme]{color:var(--ink)}
+[data-theme=light]{
+  --bg:#F3F0E6; --bg2:#E8E2D2; --plate:#EDE8DC; --well:#F7F4EC;
+  --ink:#121214; --muted:#5A574E; --line:#7A766C;
+  --ok:#5C6B24; --shadow:rgba(40,32,16,.18); --hilite:rgba(255,255,255,.7);
+  --panel-mist:#F6F3EA; --hair:#D4CFC0;
+  --berryf:#8E1D1D;
+}
+
+.page{width:1280px;padding:32px 36px 48px;background:var(--bg);color:var(--ink)}
+.h{font-size:22px;font-weight:600;letter-spacing:-.02em;margin:0 0 4px}
+.sub{font-size:13px;color:var(--muted);margin:0 0 28px;max-width:820px;line-height:1.45;font-weight:500}
+.row{display:grid;grid-template-columns:160px 1fr;gap:16px 20px;align-items:start;padding:16px 0;border-top:1px solid var(--hair)}
+.row .lab{font-size:11px;color:var(--muted);padding-top:6px;line-height:1.35}
+.row .lab b{display:block;color:var(--ink);font-size:12px;font-weight:600;margin-bottom:2px}
+.cluster{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.cap{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* depth from #230: raised, pressed, well with 1px line. No background gradients. */
+.raised{
+  background:var(--plate);
+  border:1px solid var(--line);
+  box-shadow:-1px -1px 0 var(--hilite), 1px 1px 3px var(--shadow);
+}
+.pressed{
+  background:var(--well);
+  border:1px solid var(--line);
+  box-shadow:inset 1px 1px 2px var(--shadow);
+  transform:translateY(1px);
+}
+.well{
+  background:var(--well);
+  border:1px solid var(--line);
+  box-shadow:inset 0 1px 2px var(--shadow);
+}
+.accent{
+  background:var(--accent);
+  color:var(--accent-ink);
+  border:1px solid var(--bark);
+  box-shadow:-1px -1px 0 rgba(255,255,255,.18), 1px 1px 3px var(--shadow);
+}
+.accent.pressed{background:var(--root);color:var(--accent-ink);box-shadow:inset 1px 1px 2px rgba(0,0,0,.35)}
+.focus{outline:var(--focus-w) solid var(--bark);outline-offset:var(--focus-off)}
+[data-theme=dark] .focus{outline-color:var(--accent)}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:32px;padding:0 12px;border-radius:var(--r);font-size:13px;font-weight:600;
+  cursor:default;white-space:nowrap;
+}
+.btn.sm{height:24px;padding:0 8px;font-size:12px}
+.btn.lg{height:36px;padding:0 16px}
+.btn.ghost{background:transparent;border:1px solid transparent;box-shadow:none;color:var(--ink)}
+.btn.danger{background:var(--berryf);color:#F3F0E6;border:1px solid var(--berry);box-shadow:1px 1px 3px var(--shadow)}
+.btn[aria-disabled]{opacity:.45}
+
+.input{
+  height:32px;min-width:200px;padding:0 10px;border-radius:var(--r);font-size:13px;
+  color:var(--ink);background:var(--well);
+}
+.input.sm{height:28px;font-size:12px;font-family:JB,ui-monospace,monospace}
+.input::placeholder{color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;color:var(--muted)}
+
+.sw{display:inline-flex;width:32px;height:18px;border-radius:9px;padding:1px;align-items:center;border:1px solid var(--line);background:var(--well);box-shadow:inset 0 1px 2px var(--shadow);position:relative}
+.sw .knob{width:14px;height:14px;border-radius:50%;background:var(--ink);border:1px solid #0A0A0B;box-shadow:0 1px 2px var(--shadow)}
+.sw.on{background:var(--accent);border-color:var(--bark)}
+.sw.on .knob{margin-left:auto;background:var(--accent-ink);border-color:var(--bark)}
+.sw.compact{width:26px;height:14px;border-radius:7px}
+.sw.compact .knob{width:10px;height:10px}
+.sw[aria-disabled]{opacity:.45}
+
+.chk{width:16px;height:16px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center}
+.chk.on{background:var(--accent);border:1px solid var(--bark);color:var(--accent-ink)}
+.chk svg{display:block}
+
+.tabs{display:inline-flex;padding:2px;border-radius:8px;gap:2px}
+.tab{height:26px;padding:0 10px;border-radius:6px;font-size:12px;font-weight:600;border:0;background:transparent;color:var(--muted);box-shadow:none}
+.tab.on{color:var(--ink)}
+
+.sel{min-width:200px}
+.sel .trig{height:32px;padding:0 8px 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:var(--r);font-size:13px;width:100%}
+.sel .trig .ph{color:var(--muted)}
+svg.chev,svg.tick{width:16px;height:16px;flex:none;display:block;color:var(--muted)} svg.tick{width:14px;height:14px;color:var(--ink)}
+.sel-wrap{position:relative;min-width:200px}
+.menu{
+  margin-top:4px;padding:4px;border-radius:var(--r);background:var(--panel-mist);
+  border:1px solid var(--line);box-shadow:0 8px 24px var(--shadow);
+  min-width:200px;
+}
+.mi{height:28px;padding:0 8px 0 8px;border-radius:4px;font-size:13px;display:flex;align-items:center;justify-content:space-between}
+.mi:hover,.mi.hi{background:var(--plate)}
+.mi.chosen{box-shadow:inset 1px 1px 2px var(--shadow);background:var(--well)}
+.mi .tick{width:14px;opacity:.9}
+
+.prog{width:180px;height:8px;border-radius:4px;overflow:hidden}
+.prog > i{display:block;height:100%;background:var(--accent);width:62%}
+
+.slider{width:180px;height:18px;position:relative;display:flex;align-items:center}
+.slider .track{position:absolute;left:0;right:0;height:8px;border-radius:4px}
+.slider .fill{position:absolute;left:0;width:46%;height:8px;border-radius:4px;background:var(--accent)}
+.slider .thumb{position:absolute;left:46%;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:var(--ink);border:1px solid #0A0A0B;box-shadow:0 1px 2px var(--shadow)}
+
+.badge{display:inline-flex;align-items:center;gap:6px;height:20px;padding:0 8px;border-radius:4px;font-size:11px;font-weight:600;border:1px solid var(--hair);background:var(--plate)}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.badge.warn .dot{background:var(--root)}
+.badge.bad .dot{background:var(--berryf)}
+.badge.off .dot{background:var(--muted)}
+
+.alert{padding:10px 12px;border-radius:var(--r);border:1px solid var(--berry);background:transparent;font-size:12px;line-height:1.4;max-width:420px}
+.alert strong{display:block;margin-bottom:2px}
+
+.plate{padding:12px;border-radius:8px;background:var(--plate);border:1px solid var(--hair);min-width:200px;max-width:280px}
+.plate h4{font-size:13px;font-weight:600;margin-bottom:4px}
+.plate p{font-size:12px;color:var(--muted);line-height:1.4}
+
+.sep{height:1px;background:var(--hair);width:100%;border:0}
+
+/* widget chrome 320x300 */
+.widget{width:320px;height:220px;border-radius:10px;background:var(--panel-mist);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.widget .bar{height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid var(--hair);font-size:12px;font-weight:600}
+.widget .body{padding:12px;flex:1}
+.big{font-size:36px;font-weight:600;letter-spacing:-.03em;line-height:1}
+
+/* tiles compact (menu bar direction C) */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:360px}
+.tile{padding:10px;border-radius:8px;background:var(--plate);border:1px solid var(--hair);min-height:72px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.tile .name{font-size:12px;font-weight:600}
+.tile .meta{font-size:10px;color:var(--muted);font-family:JB,ui-monospace,monospace}
+.tile.on{border-color:var(--bark)}
+.tile .val{font-size:18px;font-weight:600;letter-spacing:-.03em}
+
+/* settings panel 420x600 */
+.panel-wrap{width:420px}
+.panel{width:420px;min-height:600px;height:auto;border-radius:10px;background:var(--panel-mist);border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}
+.ph{height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--hair)}
+.mark{width:18px;height:18px;border-radius:4px;background:var(--accent);display:flex;align-items:center;justify-content:center}
+.mark i{display:block;width:10px;height:8px;border:1.5px solid var(--accent-ink);border-radius:1.5px;border-right:0;position:relative}
+.ptabs{display:flex;padding:0 8px;gap:0;border-bottom:1px solid var(--hair)}
+.ptab{height:32px;padding:0 10px;font-size:12px;font-weight:600;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted)}
+.ptab.on{color:var(--ink);border-bottom-color:var(--accent)}
+.pbody{flex:1;overflow:auto;padding:12px 14px 20px}
+.sec{margin:0 0 18px}
+.sec h3{font-size:12px;font-weight:600;margin:0 0 6px}
+.note{font-size:11px;color:var(--muted);line-height:1.4;margin:0 0 8px}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.srow:last-child{border-bottom:0}
+.srow .t{font-size:12px;font-weight:600}
+.srow .d{font-size:11px;color:var(--muted);margin-top:1px}
+.always{font-size:10px;color:var(--muted);font-family:JB,ui-monospace,monospace}
+.path{font-size:10px;color:var(--muted);margin-top:8px}
+.path code{font-size:10px;color:var(--ink)}
+.fields{display:grid;grid-template-columns:48px 1fr;gap:6px 10px;align-items:center;font-size:12px}
+.fields dt{color:var(--muted);font-size:11px}
+.kit-extra{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;font-size:12px}
+.add{display:flex;gap:6px;margin-top:6px;align-items:center}
+
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.kicker{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:32px 0 8px;font-weight:600}
+</style>
+</head>
+<body>
+<!-- DARK STORYBOOK -->
+<section class="page" data-theme="dark" id="story-dark">
+  <div class="kicker" style="margin-top:0">Storybook · charcoal</div>
+  <h1 class="h">Berberine parts</h1>
+  <p class="sub">Static mock of the parts library, built on the #220 surface (Select first, then the existing parts and the #220 follow-on controls). Look follows #230: raised, pressed, well with a 1 px line, 2 px focus ring offset 3 px. Flat fills, no background gradients. Mist is the no-material fallback at solid charcoal, so the bitter palette can be judged on its own.</p>
+
+  <div class="row"><div class="lab"><b>Button</b>raised · accent · pressed · focus · disabled · xs · danger</div>
+    <div>
+      <div class="cluster">
+        <button class="btn raised">Continue</button>
+        <button class="btn accent">Add extra</button>
+        <button class="btn accent pressed">Pressed</button>
+        <button class="btn raised focus">Focus</button>
+        <button class="btn raised" aria-disabled="true">Disabled</button>
+        <button class="btn raised sm">Copy</button>
+        <button class="btn danger sm">Remove</button>
+        <button class="btn ghost sm">Ghost</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Switch</b>well track, raised knob, 1 px ring. On takes the accent fill. Compact keeps the switch, as in menu bar direction C.</div>
+    <div class="cluster">
+      <span class="sw" title="off"><i class="knob"></i></span>
+      <span class="sw on" title="on"><i class="knob"></i></span>
+      <span class="sw" aria-disabled="true" title="disabled"><i class="knob"></i></span>
+      <span class="sw compact" title="compact off"><i class="knob"></i></span>
+      <span class="sw compact on" title="compact on"><i class="knob"></i></span>
+      <span style="font-size:11px;color:var(--muted)">off · on · disabled · compact off · compact on</span>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Checkbox</b>well, then accent when on</div>
+    <div class="cluster">
+      <span class="chk well"></span>
+      <span class="chk on"><svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 5.2l2 2.2 4-5" fill="none" stroke="#0A0A0B" stroke-width="1.6"/></svg></span>
+      <span class="chk well" style="opacity:.45"></span>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Input</b>well with line. Placeholder is text and must pass 4.5:1. Size xs is the kit field (h-7, mono).</div>
+    <div class="cluster">
+      <div class="field"><label>Package</label><input class="input well" placeholder="name or spec"></div>
+      <div class="field"><label>Filled</label><input class="input well" value="date-fns@^4"></div>
+      <div class="field"><label>Focus</label><input class="input well focus" value="zod"></div>
+      <div class="field"><label>Disabled</label><input class="input well" value="core" disabled style="opacity:.45"></div>
+      <div class="field"><label>Kit field</label><input class="input well sm" placeholder="name or spec"></div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Select</b>#220 part. Trigger is raised, h-8. List is a popup with one blur. Items are flat until hover; the chosen item is pressed. Loading shows an empty box of trigger height.</div>
+    <div class="cluster" style="align-items:flex-start">
+      <div class="field sel"><label>Tone</label>
+        <div class="trig raised"><span>Terse</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+      </div>
+      <div class="field sel"><label>Tone</label>
+        <div class="trig raised"><span class="ph">Select</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+      </div>
+      <div class="field sel"><label>Tone</label>
+        <div class="trig raised focus"><span>Terse</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+      </div>
+      <div>
+        <div class="field"><label>Open, chosen pressed</label></div>
+        <div class="sel-wrap">
+          <div class="trig raised"><span>Terse</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+          <div class="menu">
+            <div class="mi">Neutral</div>
+            <div class="mi chosen">Terse <svg class="tick" viewBox="0 0 14 14"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+            <div class="mi hi">Warm</div>
+            <div class="mi" style="opacity:.45">Retired</div>
+          </div>
+        </div>
+      </div>
+      <div class="field"><label>Loading chunk</label><div class="trig well" style="min-width:200px"></div></div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Tabs</b>segmented well; the chosen tab is raised</div>
+    <div class="tabs well">
+      <span class="tab">Widgets</span>
+      <span class="tab on raised">Settings</span>
+      <span class="tab">Connect</span>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Progress · Slider</b>well track, accent data fill, raised thumb</div>
+    <div class="cluster">
+      <div class="prog well"><i></i></div>
+      <div class="slider">
+        <div class="track well"></div>
+        <div class="fill"></div>
+        <div class="thumb"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Badge · Alert · Separator</b>tint only, no soft depth</div>
+    <div>
+      <div class="cluster">
+        <span class="badge"><i class="dot"></i>Ready</span>
+        <span class="badge warn"><i class="dot"></i>Changing</span>
+        <span class="badge bad"><i class="dot"></i>Failed</span>
+        <span class="badge off"><i class="dot"></i>Turned off</span>
+      </div>
+      <div class="sep" style="margin:12px 0;max-width:420px"></div>
+      <div class="alert">
+        <strong>The kit is unavailable.</strong>
+        The host log names the cause. To try the start again, quit Berberine and open it again.
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Card · Combobox</b>Card is a plate, no second blur. Combobox is a Select with a filter field, from <code>ui_sdk.controls</code>.</div>
+    <div class="cluster" style="align-items:flex-start">
+      <div class="plate">
+        <h4>Build status</h4>
+        <p>A plate holds a widget. It gets tint and a hairline, not a second glass layer.</p>
+      </div>
+      <div class="field"><label>Package</label>
+        <input class="input well" value="zod" style="border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:0;width:220px">
+        <div class="menu" style="margin-top:0;border-top-left-radius:0;border-top-right-radius:0;width:220px">
+          <div class="mi chosen">zod</div>
+          <div class="mi hi">zod-openapi</div>
+          <div class="mi">zod-validation-error</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Dialog · Popover</b>frosted popup on a child layer. Escape returns focus to the trigger.</div>
+    <div class="cluster" style="align-items:flex-start">
+      <div class="plate" style="max-width:260px">
+        <h4>Remove extra?</h4>
+        <p style="margin-bottom:10px">date-fns will leave the kit. Widgets that import it will fail to build.</p>
+        <div class="cluster">
+          <button class="btn raised sm">Cancel</button>
+          <button class="btn danger sm">Remove</button>
+        </div>
+      </div>
+      <div>
+        <button class="btn raised sm">More</button>
+        <div class="menu" style="margin-top:6px;min-width:160px">
+          <div class="mi">Show window</div>
+          <div class="mi">Lock position</div>
+          <div class="mi">Remove</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Widget chrome</b>320 × 220 of the default 320 × 300 window. Clear glass is not used here: the number is large, the labels are not.</div>
+    <div class="widget">
+      <div class="bar">
+        <span class="mark" style="width:14px;height:14px;border-radius:3px"></span>
+        Build
+      </div>
+      <div class="body">
+        <div class="big">48<span style="font-size:16px;color:var(--muted);font-weight:500"> s</span></div>
+        <p style="font-size:12px;color:var(--muted);margin:6px 0 12px">main · passing</p>
+        <div class="prog well"><i style="width:100%"></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row"><div class="lab"><b>Tiles</b>menu bar direction C. The on/off switch stays in compact mode.</div>
+    <div class="tiles">
+      <div class="tile on">
+        <div class="top"><div><div class="name">Build</div><div class="meta">rev 12 · agent</div></div><span class="sw compact on"><i class="knob"></i></span></div>
+        <div class="val">48 s</div>
+      </div>
+      <div class="tile on">
+        <div class="top"><div><div class="name">Inbox</div><div class="meta">rev 4 · agent</div></div><span class="sw compact on"><i class="knob"></i></span></div>
+        <div class="val">3</div>
+      </div>
+      <div class="tile">
+        <div class="top"><div><div class="name">Tokens</div><div class="meta">rev 9 · agent</div></div><span class="sw compact"><i class="knob"></i></span></div>
+        <div class="val" style="color:var(--muted)">off</div>
+      </div>
+      <div class="tile on">
+        <div class="top"><div><div class="name">Clock</div><div class="meta">rev 1 · built in</div></div><span class="sw compact on"><i class="knob"></i></span></div>
+        <div class="val">14:08</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LIGHT STORYBOOK -->
+<section class="page" data-theme="light" id="story-light">
+  <div class="kicker" style="margin-top:0">Storybook · flashbang</div>
+  <h1 class="h">Berberine parts</h1>
+  <p class="sub">The same parts on a flat flashbang field (#F3F0E6). Hive yellow is never text here (1.40:1). Accent fills still take ink. The focus ring uses Bark so the outline holds 3:1 on paper.</p>
+
+  <div class="row"><div class="lab"><b>Button</b></div>
+    <div class="cluster">
+      <button class="btn raised">Continue</button>
+      <button class="btn accent">Add extra</button>
+      <button class="btn accent pressed">Pressed</button>
+      <button class="btn raised focus">Focus</button>
+      <button class="btn raised" aria-disabled="true">Disabled</button>
+      <button class="btn raised sm">Copy</button>
+      <button class="btn danger sm">Remove</button>
+      <button class="btn ghost sm">Ghost</button>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Switch</b></div>
+    <div class="cluster">
+      <span class="sw"><i class="knob"></i></span>
+      <span class="sw on"><i class="knob"></i></span>
+      <span class="sw" aria-disabled="true"><i class="knob"></i></span>
+      <span class="sw compact"><i class="knob"></i></span>
+      <span class="sw compact on"><i class="knob"></i></span>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Input</b></div>
+    <div class="cluster">
+      <div class="field"><label>Package</label><input class="input well" placeholder="name or spec"></div>
+      <div class="field"><label>Filled</label><input class="input well" value="date-fns@^4"></div>
+      <div class="field"><label>Focus</label><input class="input well focus" value="zod"></div>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Select</b>#220</div>
+    <div class="cluster" style="align-items:flex-start">
+      <div class="field sel"><label>Tone</label>
+        <div class="trig raised"><span>Terse</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+      </div>
+      <div>
+        <div class="field"><label>Open</label></div>
+        <div class="sel-wrap">
+          <div class="trig raised"><span>Terse</span><svg class="chev" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+          <div class="menu">
+            <div class="mi">Neutral</div>
+            <div class="mi chosen">Terse <svg class="tick" viewBox="0 0 14 14"><path d="M2 7.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></div>
+            <div class="mi hi">Warm</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Tabs · Progress · Slider</b></div>
+    <div class="cluster">
+      <div class="tabs well">
+        <span class="tab">Widgets</span>
+        <span class="tab on raised">Settings</span>
+        <span class="tab">Connect</span>
+      </div>
+      <div class="prog well"><i></i></div>
+      <div class="slider"><div class="track well"></div><div class="fill"></div><div class="thumb"></div></div>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Badge · Alert · Card</b></div>
+    <div>
+      <div class="cluster">
+        <span class="badge"><i class="dot"></i>Ready</span>
+        <span class="badge warn"><i class="dot"></i>Changing</span>
+        <span class="badge bad"><i class="dot"></i>Failed</span>
+      </div>
+      <div class="sep" style="margin:12px 0;max-width:420px"></div>
+      <div class="cluster" style="align-items:flex-start">
+        <div class="alert"><strong>The kit is unavailable.</strong> The host log names the cause.</div>
+        <div class="plate"><h4>Build status</h4><p>A plate holds a widget. No second glass layer.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="row"><div class="lab"><b>Tiles</b>direction C, switch stays</div>
+    <div class="tiles">
+      <div class="tile on">
+        <div class="top"><div><div class="name">Build</div><div class="meta">rev 12 · agent</div></div><span class="sw compact on"><i class="knob"></i></span></div>
+        <div class="val">48 s</div>
+      </div>
+      <div class="tile">
+        <div class="top"><div><div class="name">Tokens</div><div class="meta">rev 9 · agent</div></div><span class="sw compact"><i class="knob"></i></span></div>
+        <div class="val" style="color:var(--muted)">off</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- SETTINGS PANES -->
+<section id="settings-dark" data-theme="dark" style="padding:40px;background:#0A0A0B;width:500px">
+  <div class="panel">
+    <div class="ph">
+      <span class="mark"><i></i></span>
+      <strong style="font-size:13px">Berberine</strong>
+    </div>
+    <div class="ptabs">
+      <button class="ptab">Widgets</button>
+      <button class="ptab on">Settings</button>
+      <button class="ptab">Connect</button>
+    </div>
+    <div class="pbody">
+      <div class="sec">
+        <h3>MCP modes</h3>
+        <p class="note">A mode that is off refuses its tools to agents. The next tool call reads the change.</p>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">interact</div><div class="d">Talk to a running widget</div></div><span class="always">Always on</span></div>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">create</div><div class="d">Build a new widget</div></div><span class="sw on"><i class="knob"></i></span></div>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">library</div><div class="d">Save and recall widgets</div></div><span class="sw on"><i class="knob"></i></span></div>
+        <p class="path">File <code>~/Library/Application Support/Berberine/settings.json</code></p>
+      </div>
+      <div class="sec">
+        <h3>Widget kit</h3>
+        <div class="srow">
+          <div><div class="t">Status</div><div class="d">Add and Remove change the kit with pnpm and the network.</div></div>
+          <span class="badge"><i class="dot"></i>Ready</span>
+        </div>
+        <div class="srow"><div class="t">Version</div><span class="mono" style="font-size:12px">34</span></div>
+        <div class="kit-extra"><span><span class="mono">core</span></span><span class="always">Locked</span></div>
+        <div class="kit-extra"><span class="mono">date-fns</span><button class="btn ghost sm">Remove</button></div>
+        <div class="add">
+          <input class="input well sm" placeholder="name or spec" style="flex:1;min-width:0">
+          <button class="btn raised sm">Add</button>
+        </div>
+        <p class="note" style="margin-top:8px">Last change: <code>add date-fns@^4</code> at 13:41:02 · made kit version 34</p>
+      </div>
+      <div class="sec">
+        <h3>Approved agents</h3>
+        <p class="note">The list of approved agents comes with the consent server. The consent server is not built yet.</p>
+      </div>
+      <div class="sec">
+        <h3>MCP port</h3>
+        <p class="note">Agents read the port from this file. The port can not change here.</p>
+        <dl class="fields">
+          <dt>Port</dt><dd style="display:flex;gap:8px;align-items:center"><code class="mono" style="font-size:12px">47615</code><button class="btn ghost sm">Copy</button></dd>
+          <dt>File</dt><dd style="display:flex;gap:8px;align-items:center;min-width:0"><code class="mono" style="font-size:10px;word-break:break-all">~/Library/Application Support/Berberine/mcp.json</code><button class="btn ghost sm">Copy</button></dd>
+        </dl>
+      </div>
+      <div class="sec" style="margin-bottom:0">
+        <h3>Launch at login</h3>
+        <div class="srow">
+          <div><div class="t">Open Berberine at login</div><div class="d">Status from macOS: <code>enabled</code></div></div>
+          <span class="sw on"><i class="knob"></i></span>
+        </div>
+        <p class="note">The app opens at login.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="settings-light" data-theme="light" style="padding:40px;background:#F3F0E6;width:500px">
+  <div class="panel">
+    <div class="ph">
+      <span class="mark"><i></i></span>
+      <strong style="font-size:13px">Berberine</strong>
+    </div>
+    <div class="ptabs">
+      <button class="ptab">Widgets</button>
+      <button class="ptab on">Settings</button>
+      <button class="ptab">Connect</button>
+    </div>
+    <div class="pbody">
+      <div class="sec">
+        <h3>MCP modes</h3>
+        <p class="note">A mode that is off refuses its tools to agents. The next tool call reads the change.</p>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">interact</div><div class="d">Talk to a running widget</div></div><span class="always">Always on</span></div>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">create</div><div class="d">Build a new widget</div></div><span class="sw on"><i class="knob"></i></span></div>
+        <div class="srow"><div><div class="t mono" style="font-family:JB,monospace;font-size:12px">library</div><div class="d">Save and recall widgets</div></div><span class="sw on"><i class="knob"></i></span></div>
+        <p class="path">File <code>~/Library/Application Support/Berberine/settings.json</code></p>
+      </div>
+      <div class="sec">
+        <h3>Widget kit</h3>
+        <div class="srow">
+          <div><div class="t">Status</div><div class="d">Add and Remove change the kit with pnpm and the network.</div></div>
+          <span class="badge"><i class="dot"></i>Ready</span>
+        </div>
+        <div class="srow"><div class="t">Version</div><span class="mono" style="font-size:12px">34</span></div>
+        <div class="kit-extra"><span class="mono">core</span><span class="always">Locked</span></div>
+        <div class="kit-extra"><span class="mono">date-fns</span><button class="btn ghost sm">Remove</button></div>
+        <div class="add">
+          <input class="input well sm" placeholder="name or spec" style="flex:1;min-width:0">
+          <button class="btn raised sm">Add</button>
+        </div>
+        <p class="note" style="margin-top:8px">Last change: <code>add date-fns@^4</code> at 13:41:02 · made kit version 34</p>
+      </div>
+      <div class="sec">
+        <h3>Approved agents</h3>
+        <p class="note">The list of approved agents comes with the consent server. The consent server is not built yet.</p>
+      </div>
+      <div class="sec">
+        <h3>MCP port</h3>
+        <p class="note">Agents read the port from this file. The port can not change here.</p>
+        <dl class="fields">
+          <dt>Port</dt><dd style="display:flex;gap:8px;align-items:center"><code class="mono" style="font-size:12px">47615</code><button class="btn ghost sm">Copy</button></dd>
+          <dt>File</dt><dd style="display:flex;gap:8px;align-items:center;min-width:0"><code class="mono" style="font-size:10px;word-break:break-all">~/Library/Application Support/Berberine/mcp.json</code><button class="btn ghost sm">Copy</button></dd>
+        </dl>
+      </div>
+      <div class="sec" style="margin-bottom:0">
+        <h3>Launch at login</h3>
+        <div class="srow">
+          <div><div class="t">Open Berberine at login</div><div class="d">Status from macOS: <code>enabled</code></div></div>
+          <span class="sw on"><i class="knob"></i></span>
+        </div>
+        <p class="note">The app opens at login.</p>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>
