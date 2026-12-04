@@ -118,6 +118,23 @@ const PAIRS = [
   ['state viewer: number', 'var(--dsw-alias-state-business-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
   ['state viewer: boolean', 'var(--dsw-alias-state-done-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
   ['state viewer: string on a card', 'var(--dsw-alias-state-success-primary)', 'var(--card)', TEXT],
+  // The controls of #250 (ui_sdk.controls): Combobox, Slider, Dialog, and Popover.
+  ['Combobox: value text on the well', 'var(--foreground)', 'var(--well)', TEXT],
+  ['Combobox: placeholder on the well', 'var(--muted-foreground)', 'var(--well)', TEXT],
+  ['Combobox: chevron glyph on the well', 'var(--muted-foreground)', 'var(--well)', NON_TEXT],
+  ['Combobox, Popover, Dialog: popup line against the popover', 'var(--input)', 'var(--popover)', NON_TEXT],
+  ['Combobox: highlighted item', 'var(--accent-foreground)', 'var(--accent)', TEXT],
+  ['Combobox: no match text in the popover', 'var(--muted-foreground)', 'var(--popover)', TEXT],
+  ['Slider: track line against a card', 'var(--input)', 'var(--card)', NON_TEXT],
+  ['Slider: track line against the page', 'var(--input)', 'var(--background)', NON_TEXT],
+  ['Slider: thumb against the well', 'var(--foreground)', 'var(--well)', NON_TEXT],
+  ['Slider: Ink rim of the thumb against the Hive fill (the fill is Bone on charcoal)', 'var(--bb-ink)', 'var(--primary)', NON_TEXT],
+  ['Slider: label on a card', 'var(--muted-foreground)', 'var(--card)', TEXT],
+  ['Popover and Dialog trigger: text on a card', 'var(--card-foreground)', 'var(--card)', TEXT],
+  ['Popover and Dialog trigger: line against the page', 'var(--input)', 'var(--background)', NON_TEXT],
+  ['Popover and Dialog: text in the popup', 'var(--popover-foreground)', 'var(--popover)', TEXT],
+  ['Dialog: close glyph in the popup', 'var(--muted-foreground)', 'var(--popover)', NON_TEXT],
+  ['Popover and Dialog: focus outline in the popup', 'var(--ring)', 'var(--popover)', NON_TEXT],
 ]
 
 const THEMES = { light: LIGHT, charcoal: DARK }

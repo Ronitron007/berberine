@@ -22,8 +22,8 @@ function Popover({ label, children, className }: PopoverProps) {
       <div className={clsx("flex min-w-0", className)} data-dw="popover">
         <PopoverTrigger
           className={clsx(
-            "inline-flex h-8 items-center justify-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium whitespace-nowrap shadow-xs outline-none",
-            "hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
+            "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
           )}
           data-dw="popover-trigger"
         >
@@ -35,7 +35,7 @@ function Popover({ label, children, className }: PopoverProps) {
         collisionPadding={8}
         aria-label={label}
         className={clsx(
-          "m-0 flex max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-border bg-popover p-3 text-sm text-popover-foreground shadow-md outline-none",
+          "m-0 flex max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-input bg-popover p-3 text-sm text-popover-foreground brne-raised outline-none",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-dw="popover-content"
