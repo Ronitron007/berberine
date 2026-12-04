@@ -1,0 +1,1169 @@
+{
+  "label": "commit_at_end",
+  "head": "86f3632d800562008268fc527706f9c2f4a2c90b",
+  "at": "2026-12-04T22:34:53.192Z",
+  "runs": 5,
+  "host": {
+    "kind": "cli",
+    "node": "24.8.0",
+    "electron": null,
+    "note": "CLI host: no Electron"
+  },
+  "harness_node": "24.8.0",
+  "planted_delays_ms": {
+    "SLOW_WORK_MS": 300,
+    "HANG_MS": 1000,
+    "hangs_timeoutMs": 300
+  },
+  "scenarios": {
+    "one_write": {
+      "rev_delta": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "state_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "call_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "caller_got": {
+        "type": "value",
+        "values": [
+          {
+            "result": "done",
+            "rev": 2
+          },
+          {
+            "result": "done",
+            "rev": 4
+          },
+          {
+            "result": "done",
+            "rev": 6
+          },
+          {
+            "result": "done",
+            "rev": 8
+          },
+          {
+            "result": "done",
+            "rev": 10
+          }
+        ],
+        "varies": true
+      },
+      "records": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "state",
+              "action": "one",
+              "rev": 2
+            },
+            {
+              "kind": "call",
+              "action": "one",
+              "outcome": "ok",
+              "rev": 2
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "one",
+              "rev": 4
+            },
+            {
+              "kind": "call",
+              "action": "one",
+              "outcome": "ok",
+              "rev": 4
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "one",
+              "rev": 6
+            },
+            {
+              "kind": "call",
+              "action": "one",
+              "outcome": "ok",
+              "rev": 6
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "one",
+              "rev": 8
+            },
+            {
+              "kind": "call",
+              "action": "one",
+              "outcome": "ok",
+              "rev": 8
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "one",
+              "rev": 10
+            },
+            {
+              "kind": "call",
+              "action": "one",
+              "outcome": "ok",
+              "rev": 10
+            }
+          ]
+        ],
+        "varies": true
+      }
+    },
+    "two_write": {
+      "half_done_seen": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "describe_samples": {
+        "type": "count",
+        "values": [
+          10,
+          9,
+          11,
+          11,
+          10
+        ],
+        "varies": true
+      },
+      "stored_half_done_seen": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "stored_samples": {
+        "type": "count",
+        "values": [
+          29,
+          15,
+          23,
+          17,
+          16
+        ],
+        "varies": true
+      },
+      "rev_delta": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "state_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "call_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "page_frames": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "page_frame_types": {
+        "type": "value",
+        "values": [
+          [
+            "data"
+          ],
+          [
+            "data"
+          ],
+          [
+            "data"
+          ],
+          [
+            "data"
+          ],
+          [
+            "data"
+          ]
+        ],
+        "value": [
+          "data"
+        ]
+      },
+      "page_half_done_seen": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "call_wall_with_readers": {
+        "type": "time",
+        "unit": "ms",
+        "median": 1823.3,
+        "min": 1421.5,
+        "max": 1915.4,
+        "runs": [
+          1915.4,
+          1421.5,
+          1825.6,
+          1823.3,
+          1666.6
+        ]
+      },
+      "call_wall_no_readers": {
+        "type": "time",
+        "unit": "ms",
+        "median": 323,
+        "min": 322.3,
+        "max": 324,
+        "runs": [
+          324,
+          323,
+          322.9,
+          323,
+          322.3
+        ]
+      },
+      "describe_ms_during_call": {
+        "type": "time",
+        "unit": "ms",
+        "median": 181.7,
+        "min": 178.5,
+        "max": 205.9,
+        "runs": [
+          205.9,
+          178.5,
+          181.2,
+          182.3,
+          181.7
+        ]
+      },
+      "caller_got": {
+        "type": "value",
+        "values": [
+          {
+            "result": "done",
+            "rev": 12
+          },
+          {
+            "result": "done",
+            "rev": 14
+          },
+          {
+            "result": "done",
+            "rev": 16
+          },
+          {
+            "result": "done",
+            "rev": 18
+          },
+          {
+            "result": "done",
+            "rev": 20
+          }
+        ],
+        "varies": true
+      },
+      "final_state": {
+        "type": "value",
+        "values": [
+          "complete",
+          "complete",
+          "complete",
+          "complete",
+          "complete"
+        ],
+        "value": "complete"
+      },
+      "records": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 12
+            },
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 12
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 14
+            },
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 14
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 16
+            },
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 16
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 18
+            },
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 18
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 20
+            },
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 20
+            }
+          ]
+        ],
+        "varies": true
+      }
+    },
+    "write_then_throw": {
+      "error_code": {
+        "type": "value",
+        "values": [
+          "handler-error",
+          "handler-error",
+          "handler-error",
+          "handler-error",
+          "handler-error"
+        ],
+        "value": "handler-error"
+      },
+      "choice_kept": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "state_after": {
+        "type": "value",
+        "values": [
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          }
+        ],
+        "value": {
+          "choice": null,
+          "status": "pending"
+        }
+      },
+      "rev_delta": {
+        "type": "count",
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "value": 0
+      },
+      "state_records": {
+        "type": "count",
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "value": 0
+      },
+      "call_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "records": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "call",
+              "action": "throws",
+              "outcome": "handler-error",
+              "rev": 31
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "throws",
+              "outcome": "handler-error",
+              "rev": 32
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "throws",
+              "outcome": "handler-error",
+              "rev": 33
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "throws",
+              "outcome": "handler-error",
+              "rev": 34
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "throws",
+              "outcome": "handler-error",
+              "rev": 35
+            }
+          ]
+        ],
+        "varies": true
+      }
+    },
+    "write_then_timeout": {
+      "error_code": {
+        "type": "value",
+        "values": [
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout",
+          "timeout"
+        ],
+        "value": "timeout"
+      },
+      "caller_got": {
+        "type": "value",
+        "values": [
+          {
+            "error": "timeout"
+          },
+          {
+            "error": "timeout"
+          },
+          {
+            "error": "timeout"
+          },
+          {
+            "error": "timeout"
+          },
+          {
+            "error": "timeout"
+          }
+        ],
+        "value": {
+          "error": "timeout"
+        }
+      },
+      "choice_kept_at_answer": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "state_at_answer": {
+        "type": "value",
+        "values": [
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          }
+        ],
+        "value": {
+          "choice": null,
+          "status": "pending"
+        }
+      },
+      "handler_end_signal_seen": {
+        "type": "bool",
+        "values": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "any": true,
+        "all": true
+      },
+      "state_1s_after_answer": {
+        "type": "value",
+        "values": [
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          },
+          {
+            "choice": null,
+            "status": "pending"
+          }
+        ],
+        "value": {
+          "choice": null,
+          "status": "pending"
+        }
+      },
+      "choice_kept_1s_after": {
+        "type": "bool",
+        "values": [
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "any": false,
+        "all": false
+      },
+      "rev_delta": {
+        "type": "count",
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "value": 0
+      },
+      "state_records": {
+        "type": "count",
+        "values": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "value": 0
+      },
+      "call_records": {
+        "type": "count",
+        "values": [
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "value": 1
+      },
+      "records": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "call",
+              "action": "hangs",
+              "outcome": "timeout",
+              "rev": 36
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "hangs",
+              "outcome": "timeout",
+              "rev": 37
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "hangs",
+              "outcome": "timeout",
+              "rev": 38
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "hangs",
+              "outcome": "timeout",
+              "rev": 39
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "hangs",
+              "outcome": "timeout",
+              "rev": 40
+            }
+          ]
+        ],
+        "varies": true
+      }
+    },
+    "await_on_state": {
+      "wait_status": {
+        "type": "value",
+        "values": [
+          "changed",
+          "changed",
+          "changed",
+          "changed",
+          "changed"
+        ],
+        "value": "changed"
+      },
+      "call_start_to_wait_answer": {
+        "type": "time",
+        "unit": "ms",
+        "median": 317.7,
+        "min": 316.9,
+        "max": 318.4,
+        "runs": [
+          316.9,
+          318.4,
+          316.9,
+          317.7,
+          317.7
+        ]
+      },
+      "call_end_to_wait_answer": {
+        "type": "time",
+        "unit": "ms",
+        "median": -176.2,
+        "min": -205.9,
+        "max": -170.5,
+        "runs": [
+          -171.3,
+          -205.9,
+          -185,
+          -170.5,
+          -176.2
+        ]
+      },
+      "records_in_answer": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 42
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 44
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 46
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 48
+            }
+          ],
+          [
+            {
+              "kind": "state",
+              "action": "two",
+              "rev": 50
+            }
+          ]
+        ],
+        "varies": true
+      },
+      "describe_after_wait": {
+        "type": "value",
+        "values": [
+          "complete",
+          "complete",
+          "complete",
+          "complete",
+          "complete"
+        ],
+        "value": "complete"
+      }
+    },
+    "await_on_call": {
+      "wait_status": {
+        "type": "value",
+        "values": [
+          "changed",
+          "changed",
+          "changed",
+          "changed",
+          "changed"
+        ],
+        "value": "changed"
+      },
+      "call_start_to_wait_answer": {
+        "type": "time",
+        "unit": "ms",
+        "median": 316.8,
+        "min": 314.1,
+        "max": 344,
+        "runs": [
+          315.9,
+          314.1,
+          321.1,
+          344,
+          316.8
+        ]
+      },
+      "call_end_to_wait_answer": {
+        "type": "time",
+        "unit": "ms",
+        "median": -187.1,
+        "min": -244.1,
+        "max": -178.7,
+        "runs": [
+          -178.7,
+          -178.7,
+          -187.1,
+          -244.1,
+          -223.8
+        ]
+      },
+      "records_in_answer": {
+        "type": "value",
+        "values": [
+          [
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 52
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 54
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 56
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 58
+            }
+          ],
+          [
+            {
+              "kind": "call",
+              "action": "two",
+              "outcome": "ok",
+              "rev": 60
+            }
+          ]
+        ],
+        "varies": true
+      },
+      "describe_after_wait": {
+        "type": "value",
+        "values": [
+          "complete",
+          "complete",
+          "complete",
+          "complete",
+          "complete"
+        ],
+        "value": "complete"
+      }
+    },
+    "throughput": {
+      "twoFast": {
+        "calls": {
+          "type": "count",
+          "value": 100
+        },
+        "wall": {
+          "type": "time",
+          "unit": "ms",
+          "median": 2099.8,
+          "min": 1979.7,
+          "max": 2954.4,
+          "runs": [
+            1979.7,
+            2099.8,
+            2183.3,
+            2002.2,
+            2954.4
+          ]
+        },
+        "rev_delta": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "records": {
+          "type": "count",
+          "values": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ],
+          "value": 200
+        },
+        "state_records": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "call_records": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "failed_calls": {
+          "type": "count",
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "value": 0
+        }
+      },
+      "one": {
+        "calls": {
+          "type": "count",
+          "value": 100
+        },
+        "wall": {
+          "type": "time",
+          "unit": "ms",
+          "median": 3195.1,
+          "min": 2627.3,
+          "max": 6551.9,
+          "runs": [
+            2627.3,
+            3195.1,
+            3118.4,
+            6551.9,
+            3732
+          ]
+        },
+        "rev_delta": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "records": {
+          "type": "count",
+          "values": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ],
+          "value": 200
+        },
+        "state_records": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "call_records": {
+          "type": "count",
+          "values": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ],
+          "value": 100
+        },
+        "failed_calls": {
+          "type": "count",
+          "values": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "value": 0
+        }
+      }
+    },
+    "generator_progress": {
+      "supported": false,
+      "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]",
+      "page_saw_yield": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "describe_saw_yield": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "rev_delta": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "state_records": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "call_records": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "half_done_seen": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "records": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      },
+      "caller_got": {
+        "type": "unsupported",
+        "reason": "the call did not end with the returned state: answer {\"result\":{},\"rev\":1}, state {\"choice\":null,\"status\":\"pending\"}, rev delta 0, records [{\"kind\":\"call\",\"action\":\"gen\",\"outcome\":\"ok\",\"rev\":1}]"
+      }
+    },
+    "existing_handlers": {
+      "sample_add_works": {
+        "type": "bool",
+        "value": true
+      },
+      "caller_got": {
+        "type": "value",
+        "value": {
+          "result": {
+            "count": 1
+          },
+          "rev": 1
+        }
+      },
+      "rev_delta": {
+        "type": "count",
+        "value": 1
+      }
+    }
+  }
+}
