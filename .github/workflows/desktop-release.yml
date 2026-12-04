@@ -9,7 +9,8 @@ on:
 permissions:
   contents: read
 
-# One run at a time on the Mac. A new run waits and never cancels a run in progress.
+# One run at a time on the Mac. A new run never cancels a run in progress.
+# GitHub keeps one waiting run for the group, so a third run replaces the run that waits.
 concurrency:
   group: desktop-release
   cancel-in-progress: false
