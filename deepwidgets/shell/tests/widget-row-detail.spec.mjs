@@ -4,7 +4,8 @@
  * while it was closed, shows the loading state at the open until the new read answers (finding stale_detail_on_open of
  * the review of #257). An open row that shows an answer keeps it on screen while it reads again after a frame, and each
  * answer of a newer read replaces it, also under a burst of frames that come faster than a read answers. Only an answer
- * older than the one on screen is dropped (finding open_row_flicker of the verify of 47632b06). After an error, a new
+ * older than the one on screen is dropped (finding open_row_flicker of the verify of 47632b06). A failed read again keeps
+ * the details on screen and shows its error beside them (finding failed_reread_wipes of the review of b3e095c7). After an error, a new
  * pointer enter or open reads again (finding error_blocks_retry). The check replaces useChangeCount of the widget kit with a stub, and gives
  * the row a tool provider whose answers the check settles. Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
@@ -124,6 +125,37 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     expect(rev(node)).toBe('2')
     await settle(calls[2], detail(3))
     expect(rev(node)).toBe('3')
+  })
+
+  it('keeps the details of an open row on screen when a read again fails, and shows the error beside them', async () => {
+    const { tools, calls } = provider()
+    const { node, draw } = render(tools)
+    const failure = { isError: true, content: [{ type: 'text', text: 'the host did not answer' }] }
+    const error = () => node.querySelector('[data-dw=detail-error]')?.textContent ?? null
+    const loading = () => node.querySelector('[data-dw=detail-loading]') !== null
+    act(() => { head(node).click() })
+    // An error with no answer before it: the row shows the error and the loading state.
+    await settle(calls[0], failure)
+    expect(error()).toBe('the host did not answer')
+    expect(loading()).toBe(true)
+    stub.count = 1
+    draw()
+    await settle(calls[1], detail(5))
+    expect(rev(node)).toBe('5')
+    expect(error()).toBeNull()
+    // The read of the next frame fails: the row keeps rev 5 on screen, with the error beside it and no loading state.
+    stub.count = 2
+    draw()
+    await settle(calls[2], failure)
+    expect(rev(node)).toBe('5')
+    expect(loading()).toBe(false)
+    expect(error()).toBe('the host did not answer')
+    // The read of the next frame answers: its details replace rev 5, and the error goes.
+    stub.count = 3
+    draw()
+    await settle(calls[3], detail(6))
+    expect(rev(node)).toBe('6')
+    expect(error()).toBeNull()
   })
 
   it('reads again after an error, at a new pointer enter and at a new open', async () => {

@@ -222,16 +222,18 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
  * main_widget.refresh.prefetch: the answer of the query `widget` for one row. `at` is the change count of the core when
  * the read started. An answer of an older count than the current one is stale.
  */
-type DetailRead =
-  | { at: number, detail: WidgetDetail }
-  | { at: number, error: string }
+interface DetailRead {
+  /**
+   * The newest details. Details replace them only when their read started at the same or a newer count, also while a
+   * later read runs, so frames that come faster than a read answers still bring each new answer. An error keeps them.
+   */
+  good: { at: number, detail: WidgetDetail } | undefined
+  /** The error of a read newer than `good`. The next details of the same or a newer count clear it. */
+  error: { at: number, message: string } | undefined
+}
 
 interface DetailCache {
-  /**
-   * The newest answer. An answer replaces it only when its read started at a newer count, also while a later read runs,
-   * so frames that come faster than a read answers still bring each new answer.
-   */
-  read: DetailRead | undefined
+  read: DetailRead
   /** The current change count. */
   at: number
   /** Read `widget` of the row, unless a read of the current count runs or gave the details. After an error, it reads again. */
@@ -246,7 +248,7 @@ function useDetail(slug: string): DetailCache {
   // A control of the row changes the widget with no change frame for the row. A local count makes the answer stale.
   const [own, setOwn] = useState(0)
   const at = changes + own
-  const [read, setRead] = useState<DetailRead | undefined>(undefined)
+  const [read, setRead] = useState<DetailRead>({ good: undefined, error: undefined })
   // The count of the last read that started, and the count of the last read that gave an error.
   const started = useRef(-1)
   const failed = useRef(-1)
@@ -255,17 +257,24 @@ function useDetail(slug: string): DetailCache {
     started.current = at
     failed.current = -1
     void call('widget', { slug }).then((answer) => {
-      let next: DetailRead
+      let message = answer.ok ? '' : answer.message
       if (answer.ok) {
         const parsed = WidgetDetailSchema.safeParse(answer.result)
-        next = parsed.success ? { at, detail: parsed.data } : { at, error: `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}` }
-      } else {
-        next = { at, error: answer.message }
+        if (parsed.success) {
+          const detail = parsed.data
+          // Details of an older read than the details on screen are dropped. A read again after an error has the same
+          // count, and its details replace the error.
+          setRead((previous) => {
+            if (previous.good !== undefined && previous.good.at > at) return previous
+            return { good: { at, detail }, error: previous.error !== undefined && previous.error.at > at ? previous.error : undefined }
+          })
+          return
+        }
+        message = `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}`
       }
-      if ('error' in next && started.current === at) failed.current = at
-      // Only an answer of an older read than the one that the row has is dropped. A read again after an error has the
-      // same count, and its answer replaces the error.
-      setRead((previous) => previous !== undefined && (previous.at > at || (previous.at === at && 'detail' in previous)) ? previous : next)
+      if (started.current === at) failed.current = at
+      // An error that is older than the details on screen is dropped. Else it shows beside the details, which stay.
+      setRead((previous) => previous.good !== undefined && previous.good.at >= at ? previous : { good: previous.good, error: { at, message } })
     })
   }, [call, slug, at])
   return { read, at, fetch, invalidate: () => { setOwn((value) => value + 1) } }
@@ -316,10 +325,12 @@ function Details({ id, widget, detail, control }: { id: string, widget: Widget, 
   // An open row reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
   // At the open, an answer of a count before the open is stale: the row shows the loading state until a newer answer
-  // lands. After that, the row keeps its answer on screen while it reads again, and each newer answer replaces it.
+  // lands. After that, the row keeps its details on screen while it reads again, and each newer answer replaces them. A
+  // failed read again keeps the details, and its error shows beside them.
   const [openAt] = useState(detail.at)
-  const read = detail.read !== undefined && detail.read.at >= openAt ? detail.read : undefined
-  const loaded = read !== undefined && 'detail' in read ? read.detail : undefined
+  const { good, error } = detail.read
+  const loaded = good !== undefined && good.at >= openAt ? good.detail : undefined
+  const failure = error !== undefined && error.at >= openAt ? error.message : undefined
   const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
   const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
   return (
@@ -330,7 +341,7 @@ function Details({ id, widget, detail, control }: { id: string, widget: Widget, 
           <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
         </div>
       ) : null}
-      {read !== undefined && 'error' in read ? <span className="text-destructive" role="alert" data-dw="detail-error">{read.error}</span> : null}
+      {failure === undefined ? null : <span className="text-destructive" role="alert" data-dw="detail-error">{failure}</span>}
       <dl className="dwm-fields">
         {loaded === undefined ? <><dt className="sr-only">Details</dt><dd className="m-0"><div className="dw-skeleton" aria-busy="true" data-dw="detail-loading" /></dd></>
           : <DetailFields slug={widget.slug} agent={widget.agent} detail={loaded} />}
