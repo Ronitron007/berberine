@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, Copy, Lock, Plus, Trash2, X } from 'lucide-react'
+import { usePageVisible } from '@deepwidgets/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
@@ -245,7 +246,9 @@ export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => v
   const [now, setNow] = useState(() => Date.now())
   const parsed = kit === null || kit === undefined ? undefined : KitAnswerSchema.safeParse(kit)
   const status = parsed?.success === true && parsed.data.ok ? parsed.data.status : undefined
-  const polling = status === 'starting' || status === 'changing'
+  // main_widget.refresh.open: the timer runs only while the panel shows. The core reads the query one time at the show.
+  const visible = usePageVisible()
+  const polling = (status === 'starting' || status === 'changing') && visible
   const latestRefresh = useRef(refresh)
   useEffect(() => { latestRefresh.current = refresh })
   useEffect(() => {

@@ -6,11 +6,13 @@
  * that the page of the widget failed.
  * Flow: GET program, check the catalog, give the child the props of `<Renderer.Root>` with the
  * toolProvider (POST /call), read the stream, run the queries again on `data`, load the program
- * again on `program`. All requests and the stream go through `channel.ts`.
+ * again on `program`. All requests and the stream go through `channel.ts`. A page with `openGate`, the panel of main,
+ * reads data only while `document.visibilityState` is visible (`main_widget.refresh.open`): it mounts the child at its
+ * first show, drops each frame while hidden, and runs its queries one time at each show.
  * The core imports no component library: the child brings its own (`agent_library.rules`).
  * @module @deepwidgets/widget-kit
  */
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ACTION_STEPS, Renderer, useRendererQuery, useTriggerAction, type OpenUIError, type RendererProps } from '@openuidev/react-lang'
 import { NoAnswerError, openChannel, type StreamState, type WidgetChannel } from './channel.ts'
@@ -34,7 +36,56 @@ export interface WidgetPage {
   catalog: string
   /** The child: one component that holds `<Renderer.Root>` and a component library. */
   child: ComponentType<ChildProps>
+  /**
+   * main_widget.refresh.open: true for a page that reads data only while the document is visible. The page mounts the
+   * child at its first show, drops each frame while it is hidden, and runs its queries one time at each show. Electron
+   * main keeps the panel of main loaded while it is hidden.
+   */
+  openGate?: boolean
 }
+
+/** Whether the document shows now. It follows the hide and the show of the window in Electron. */
+function subscribeVisible(change: () => void): () => void {
+  document.addEventListener('visibilitychange', change)
+  return () => { document.removeEventListener('visibilitychange', change) }
+}
+const readVisible = (): boolean => document.visibilityState === 'visible'
+
+/** main_widget.refresh.open: true while the document shows. A timer of the page runs only while it is true. */
+export function usePageVisible(): boolean {
+  return useSyncExternalStore(subscribeVisible, readVisible, () => true)
+}
+
+/** A count that a component can follow with {@link useChangeCount}, with no render of the core. */
+interface ChangeCounter {
+  get: () => number
+  subscribe: (listener: () => void) => () => void
+  bump: () => void
+}
+
+function changeCounter(): ChangeCounter {
+  let count = 0
+  const listeners = new Set<() => void>()
+  return {
+    get: () => count,
+    subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    bump: () => { count++; for (const listener of listeners) listener() },
+  }
+}
+
+const ChangeContext = createContext<ChangeCounter | undefined>(undefined)
+
+/**
+ * main_widget.refresh.prefetch: the number of times that the core ran the queries again for a change frame, a `hello`
+ * with a new rev, or a show of an `openGate` page. A component that reads with a call of its own, such as the detail
+ * view of a row of main, reads again when it grows.
+ */
+export function useChangeCount(): number {
+  const counter = useContext(ChangeContext)
+  return useSyncExternalStore(counter?.subscribe ?? noSubscribe, counter?.get ?? zero, zero)
+}
+const noSubscribe = (): (() => void) => () => {}
+const zero = (): number => 0
 
 /** Diagnostics for the smoke check and for DevTools. The page never reads them. */
 interface ShellDiagnostics {
@@ -61,6 +112,8 @@ interface Env {
   Child: ComponentType<ChildProps>
   /** True when Electron main loaded the shared shell after failures of the page of the widget. */
   pageFailed: boolean
+  /** See {@link WidgetPage.openGate}. */
+  openGate: boolean
 }
 
 /** Lives inside Renderer.Root to reach the OpenUI context. `refreshRef` runs each query again. */
@@ -110,7 +163,7 @@ type Load =
   | { status: 'ready', text: string }
 
 function Core({ env }: { env: Env }) {
-  const { dw, record, channel, catalog: shellCatalog, Child, pageFailed } = env
+  const { dw, record, channel, catalog: shellCatalog, Child, pageFailed, openGate } = env
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [programErrors, setProgramErrors] = useState<OpenUIError[]>([])
   const queryIdsRef = useRef<string[]>([])
@@ -122,6 +175,21 @@ function Core({ env }: { env: Env }) {
   const helloRef = useRef(false)
   // main_widget.panel: true while the page waits for the Host: the program got no answer before the first `hello`.
   const waitingRef = useRef(false)
+  const changes = useMemo(changeCounter, [])
+  // main_widget.refresh.open: a page with openGate mounts its child, and so runs its queries, at its first show.
+  const visible = usePageVisible()
+  const [shown, setShown] = useState(!openGate || readVisible())
+  // A program frame that came while the page was hidden: the page loads the program at the next show.
+  const programDroppedRef = useRef(false)
+  const hidden = useCallback((frame: string): boolean => {
+    if (!openGate || readVisible()) return false
+    record(`drop:${frame}`)
+    return true
+  }, [openGate, record])
+  const refresh = useCallback(() => {
+    changes.bump()
+    refreshRef.current()
+  }, [changes])
 
   const loadProgram = useCallback(async () => {
     if (channel === undefined) {
@@ -188,28 +256,49 @@ function Core({ env }: { env: Env }) {
           if (waitingRef.current) { waitingRef.current = false; void loadProgram() }
           return
         }
-        if (previous.programRev !== programRev) void loadProgram()
-        else if (previous.rev !== rev) refreshRef.current()
+        if (previous.programRev !== programRev) {
+          if (hidden('program')) programDroppedRef.current = true
+          else void loadProgram()
+        } else if (previous.rev !== rev && !hidden('data')) refresh()
       },
       data(rev) {
         record('data')
         if (seen !== undefined && rev !== undefined) seen.rev = rev
-        refreshRef.current()
+        if (!hidden('data')) refresh()
       },
       program(rev) {
         record('program')
         if (seen !== undefined && rev !== undefined) seen.programRev = rev
-        void loadProgram()
+        if (hidden('program')) programDroppedRef.current = true
+        else void loadProgram()
       },
       removed() {
         dw.state = 'removed'
         setLoad({ status: 'removed' })
       },
     })
-  }, [dw, record, channel, loadProgram])
+  }, [dw, record, channel, loadProgram, hidden, refresh])
+
+  // main_widget.refresh.open: at each show, the page reads its queries one time. The first show mounts the child, and
+  // the mount runs them.
+  const shownRef = useRef(shown)
+  useEffect(() => {
+    if (!openGate || !visible) return
+    record('show')
+    if (programDroppedRef.current) {
+      programDroppedRef.current = false
+      void loadProgram()
+    }
+    if (!shownRef.current) {
+      shownRef.current = true
+      setShown(true)
+      return
+    }
+    refresh()
+  }, [openGate, visible, record, loadProgram, refresh])
 
   let body
-  if (load.status === 'loading') body = <div className="dw-state" aria-busy="true"><div className="dw-skeleton" /><div className="dw-skeleton" /></div>
+  if (load.status === 'loading' || (load.status === 'ready' && !shown)) body = <div className="dw-state" aria-busy="true"><div className="dw-skeleton" /><div className="dw-skeleton" /></div>
   else if (load.status === 'error') body = <StateView kind="error" title={load.title} detail={load.detail} {...(load.retry ? { onRetry: () => { void loadProgram() } } : {})} />
   else if (load.status === 'empty') body = <StateView kind="empty" title="This widget is empty" detail="Ask an agent to build it." />
   else if (load.status === 'removed') body = <StateView kind="removed" title="This widget was removed" />
@@ -226,11 +315,13 @@ function Core({ env }: { env: Env }) {
       onAction: (event) => { record(`action:${event.type}`) },
     }
     body = (
-      <Child root={root}>
-        <Renderer.Content />
-        <RefreshBridge dw={dw} queryIdsRef={queryIdsRef} refreshRef={refreshRef} />
-        {programErrors.length === 0 ? null : <StateView kind="error" title="The program has errors" detail={programErrors.map((error) => error.message).join(', ')} />}
-      </Child>
+      <ChangeContext.Provider value={changes}>
+        <Child root={root}>
+          <Renderer.Content />
+          <RefreshBridge dw={dw} queryIdsRef={queryIdsRef} refreshRef={refreshRef} />
+          {programErrors.length === 0 ? null : <StateView kind="error" title="The program has errors" detail={programErrors.map((error) => error.message).join(', ')} />}
+        </Child>
+      </ChangeContext.Provider>
     )
   }
   return (
@@ -254,5 +345,5 @@ export function mountWidget(page: WidgetPage): void {
   const channel = slug === null ? undefined : openChannel(slug)
   const root = document.getElementById('root')
   if (root === null) throw new Error('widget shell: the page has no #root')
-  createRoot(root).render(<Core env={{ dw, record, channel, catalog: page.catalog, Child: page.child, pageFailed: query.get('page') === 'failed' }} />)
+  createRoot(root).render(<Core env={{ dw, record, channel, catalog: page.catalog, Child: page.child, pageFailed: query.get('page') === 'failed', openGate: page.openGate === true }} />)
 }
