@@ -193,6 +193,8 @@ The package scripts make app bundles with the bundle ID `com.rohanmalik.deepwidg
 
 A run can also end abruptly. A cancel, the time limit, or a dead runner stops the processes of the job. Then the cleanup code of these processes does not run. Thus the tool `tools/release-run-cleanup.mjs` repairs the Mac. The tool has two modes.
 
+The tool needs two options, `--work-folder <path>` and `--temp-folder <path>`. The job gives `$GITHUB_WORKSPACE` and `$RUNNER_TEMP`. The tool never guesses a folder. When an option does not exist or is empty, the tool changes nothing. It exits with a usage error.
+
 The job runs `--preflight` after the checkout and before the tag check. This mode repairs what an earlier run left. It does these steps:
 
 - It removes the machine lock when the owner process is dead (`packaged_app.release_build.lock`).
@@ -205,9 +207,11 @@ The job runs `--preflight` after the checkout and before the tag check. This mod
 
 - It counts the LaunchServices records.
 
-The job runs `--after` in an `always()` step after the image check. This mode does the same steps for this run. It removes the machine lock last, and only when the owner file names this run.
+The job runs `--after` in an `always()` step after the image check. This mode does the same steps for this run. It removes the machine lock last, and only when the lock belongs to this run (`packaged_app.release_build.lock`).
 
-The signing files are `apps/desktop/.env.macos`, `developer-id.p12`, and each `AuthKey_*.p8` file in the temporary folder of the runner.
+The upload to R2 runs when the image check passed and the run is not cancelled. It also runs when the cleanup step failed. Then the job ends as failed.
+
+The signing files are `apps/desktop/.env.macos` in the work folder, and `developer-id.p12` and each `AuthKey_*.p8` file in the temp folder. The tool removes no file outside these two folders.
 
 The tool removes the app bundles in these steps:
 
@@ -225,10 +229,10 @@ A record of a bundle that is not on the disk does not count. Such a record canno
 
 Each part of the tool runs also when another part fails. When a part fails, the exit code is 1. A second run of the tool gives the same result as the first run.
 
-When the runner dies, run this command in the work folder of the runner:
+When the runner dies, run this command. Replace the two placeholders with the work folder and the temp folder of the runner, for example `~/actions-runner/_work/deepWidgets/deepWidgets` and `~/actions-runner/_work/_temp`.
 
 ```bash
-node tools/release-run-cleanup.mjs --preflight
+node tools/release-run-cleanup.mjs --preflight --work-folder <work folder of the runner> --temp-folder <temp folder of the runner>
 ```
 
 ### Signing keychain `packaged_app.release_build.keychain`
@@ -249,21 +253,43 @@ The cleanup tool repairs this in these steps:
 
 The tool never removes the login keychain or the System keychain from the list. It never deletes them.
 
+The tool never sets an empty search list. When the list has only temporary signing keychains, and their files are not on the disk, the list stays as it is.
+
 A process that holds the machine lock can be in a signed build. Thus the tool does not touch the keychains while another process holds the lock. The next cleanup removes them.
+
+When no process holds the lock, the tool removes each temporary signing keychain. Thus a signed build by hand must hold the machine lock. Else a release run can delete the keychain of that build.
 
 ### Machine lock `packaged_app.release_build.lock`
 
 The package scripts start a host with a temporary `DSH_HOME` for their runtime checks. Only one app or smoke run can occur on the Mac at a time (`head.commands` in `CLAUDE.md`). Thus the build step waits for the lock `/tmp/deepwidgets-smoke.lock` before it starts. The lock is an empty folder.
 
-After the build step takes the lock, it writes the owner file `/tmp/deepwidgets-smoke.lock.owner`. The file has the lines `run_id=<run ID>` and `pid=<process ID>`. The process is the runner worker of the job. The lock folder stays empty, so the other agents use the lock as before.
+After the build step takes the lock, it writes the owner file `/tmp/deepwidgets-smoke.lock.owner`. The file has these lines:
+
+- `run_id=<run ID>`
+
+- `run_attempt=<run attempt>`
+
+- `pid=<process ID>`, the process ID of the runner worker of the job
+
+- `lock_inode=<inode>` and `lock_birth=<birth time>`, the identity of the lock folder from `stat -f %i` and `stat -f %B`
+
+The lock folder stays empty, so the other agents use the lock as before.
+
+An owner file can stay after its lock goes. Then an agent can take a new lock. The new lock folder has a different identity. Thus the identity binds the owner file to one lock folder.
 
 The cleanup tool uses the owner file in these ways:
 
-- `--after` removes the lock and then the owner file, but only when the owner file names this run.
+- When no lock exists, the tool removes only the owner file.
 
-- `--preflight` removes the lock and the owner file only when the owner process is not alive.
+- When the lock folder on the disk has a different identity, the tool removes only the owner file.
+
+- `--after` removes the lock and then the owner file only when the identity is equal. The run ID and the run attempt must also be those of this run.
+
+- `--preflight` removes the lock and the owner file only when the identity is equal and the owner process is not alive.
 
 - `--preflight` never removes a lock with no owner file, because an agent holds that lock.
+
+A second attempt of a run has the same run ID and a different run attempt. Thus it keeps a lock that it did not take.
 
 All runs share one concurrency group, so only one run occurs at a time. A new run does not cancel a run in progress. GitHub keeps one waiting run for each group. When a third run starts while one run runs and one run waits, the third run replaces the run that waits. The wait for the lock counts toward the time limit of the job. Thus a run stops after 120 minutes.
 
