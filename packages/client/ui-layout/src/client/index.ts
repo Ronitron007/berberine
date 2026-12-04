@@ -12,14 +12,14 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
-import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
+import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PanelInfo } from './service.ts'
 // deepwidgets-trim: trim.startup shows only hello and the shell.overlay seat.
 // AppFrame needs ui-session, a part of the DSH workspace screen.
 // import { AppFrame } from './AppFrame.tsx'
 // import type { AppFrameInjected } from './AppFrame.tsx'
 import { createElement } from 'react'
-import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import css from './AppFrame.module.css'
 import { createLayoutStore } from './stores.ts'
 import { LayoutController } from './service.ts'
@@ -45,7 +45,7 @@ declare module '@deepseek-ai/cordis' {
   }
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Layout keyboard command labels. */
     'shortcuts.layout': keyof typeof zh
@@ -140,6 +140,11 @@ export interface SidebarOwnerProps {
   width: number
   /** Present the retained sidebar content as an overlay drawer. */
   drawer: boolean
+  /**
+   * True while the frame eases its column tracks after a collapse, expand, or fold change, and false during a
+   * resize drag or a viewport change; a sidebar that sets its own width eases it on the same curve meanwhile.
+   */
+  animating: boolean
 }
 
 /** Right column owner share: resolved normal geometry and opening eligibility. */
@@ -253,6 +258,7 @@ export function apply(ctx: ClientContext): void {
   // state through the getter once, then event-driven only; no React path.
   ctx.effect(() => {
     const presenter = new ThemePresenter()
+    presenter.start()
     presenter.apply(ctx.theme.getTheme())
     const off = ctx.on('theme/change', (snapshot) => { presenter.apply(snapshot) })
     return () => {

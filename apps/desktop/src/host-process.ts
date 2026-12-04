@@ -1,6 +1,7 @@
 /** Electron Node-mode child lifecycle for the shared Web application. */
 
-import { spawn, type ChildProcess } from 'node:child_process'
+import { spawn, type ChildProcess, type Serializable } from 'node:child_process'
+import { DesktopParentAuthentication } from './parent-authentication.ts'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { PlatformSession } from '@deepseek-ai/dsh-deepseek-account'
@@ -17,6 +18,27 @@ import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from 
 // deepwidgets-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './deepwidgets-screenshot.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
+
+/** The parts of a spawned Host process a {@link DesktopHostChannel} uses; a `ChildProcess` satisfies it. */
+export interface DesktopHostChild {
+  readonly pid?: number | undefined
+  readonly connected: boolean
+  send(message: Serializable, callback?: (error: Error | null) => void): boolean
+  kill(signal?: NodeJS.Signals): boolean
+}
+
+/**
+ * An additional message exchange over one Host process's IPC channel, owned by a Main feature.
+ * `attach` runs once per spawned Host before any message arrives.
+ */
+export interface DesktopHostChannel {
+  /**
+   * @param child - The spawned Host process; the channel sends on it only while it is connected.
+   * @param host - `fail` reports an unexpected Host failure; `stopping` is true once Main requested teardown.
+   * @returns Receiver offered every Host message first; true claims the message, false leaves it to the shell events.
+   */
+  attach(child: DesktopHostChild, host: { fail(error: Error): void; stopping(): boolean }): (message: unknown) => boolean
+}
 
 interface ReadyEvent {
   readonly type: 'ready'
@@ -99,6 +121,18 @@ export const QUIT_INSPECTION_DEADLINE_MS = 2_000
 const MAX_HOST_DIAGNOSTIC_CHARS = 64 * 1024
 const runIdSchema = z.uuid()
 
+function isOwnedHostUrl(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:')
+      && url.hostname === '127.0.0.1' && url.username === '' && url.password === ''
+      && url.pathname === '/' && url.search === '' && url.hash === ''
+  } catch (_invalidUrl) {
+    return false
+  }
+}
+
 function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
   if (typeof message !== 'object' || message === null || !('type' in message)) return false
   const candidate = message as Record<string, unknown>
@@ -123,7 +157,7 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     case SCREENSHOT_MESSAGE:
       return parseScreenshotRequest(candidate) !== undefined
     case 'ready':
-      return typeof candidate.url === 'string'
+      return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
       const session = candidate.session
       if (session === null) return true
@@ -176,10 +210,12 @@ async function exitsWithin(exit: Promise<void>, milliseconds: number): Promise<b
   }
 }
 
-/** Browser authentication URL reported by the running Web application. */
+/** Host readiness plus the parent-owned credential used only by the main process. */
 export interface DesktopHostReady {
   readonly url: string
   readonly injections?: readonly unknown[] | undefined
+  /** Cookie header for the owned Host; synthesized locally and never received from the renderer. */
+  readonly authenticationCookie: string
 }
 
 /** The child has exited, but task teardown did not finish successfully. */
@@ -207,8 +243,41 @@ export class DesktopHostFatalError extends Error {
   get diagnostic(): string | undefined { return this.#diagnostic }
 }
 
+/** Launch configuration and Main-process listeners for one Desktop Host. */
+export interface DesktopHostProcessOptions {
+  /** Loopback inspector port for workspace development. */
+  readonly inspectPort?: number | undefined
+  /** Environment inherited by the Host and its plugin subprocesses. Defaults to the current process environment. */
+  readonly environment?: NodeJS.ProcessEnv
+  /** Dependency payload exposed to the profile as `DSH_PRIMARY_RUNTIME`. */
+  readonly primaryRuntime?: string
+  /** Bundled pnpm entry and Node launcher directory, scoped to package operations. */
+  readonly packageManager?: { readonly pnpm: string; readonly nodeBin: string }
+  /** Absolute path of the receiver preinstalled by Desktop. */
+  readonly frameReceiverPath?: string
+  /** Receives the first unexpected child failure, including after readiness. */
+  readonly onFailure?: ((error: Error) => void) | undefined
+  /** Private credential updates for embedded Platform views. */
+  readonly onPlatformSession?: (session: PlatformSession | null) => void
+  /** Diagnostic sink; malformed records are ignored without failing the Host. */
+  readonly onPluginOperation?: (record: PluginOperationRecord) => void
+  /** Feature exchanges attached before the spawned Host sends its first message. */
+  readonly channels?: readonly DesktopHostChannel[]
+  // deepwidgets-trim: added option; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
+  readonly onMcp?: (mcp: HostMcp | null) => void
+  // deepwidgets-trim: added option; agent_library.build_gate.render. Runs the render check that the Host asks for.
+  readonly onRenderCheck?: (check: RenderCheckJob) => Promise<RenderCheckResult>
+  // deepwidgets-trim: added option; agent_library.serving. Receives the page state of the widgets.
+  readonly onPages?: (pages: WidgetPages) => void
+  // deepwidgets-trim: added option; main_widget.settings. Reads or sets the login item that the Host asks for.
+  readonly onLoginItem?: (open: boolean | null) => LoginItemAnswer
+  // deepwidgets-trim: added option; window_manager.tools. Captures the page of the widget window that the Host asks for.
+  readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>
+}
+
 /** One Web backend running under the Electron executable in Node mode. */
 export class DesktopHostProcess {
+  readonly #authentication = new DesktopParentAuthentication()
   private runId: PluginOperationRunId | undefined
   private child: ChildProcess | undefined
   private readyResolve!: (ready: DesktopHostReady) => void
@@ -232,42 +301,13 @@ export class DesktopHostProcess {
    * @param node - Absolute Electron executable in Node mode.
    * @param runtimeDir - Immutable packages carried by the current application.
    * @param projectDir - Desktop plugin profile and child working directory.
-   * @param inspectPort - Optional loopback inspector port for workspace development.
-   * @param environment - Environment inherited by the Host and its plugin subprocesses.
-   * @param onFailure - Receives the first unexpected child failure, including after readiness.
-   * @param primaryRuntime - Optional bundled dependency payload; when supplied, missing sibling
-   *   `office-skills` resources fail Host startup.
-   * @param packageManager - Bundled pnpm entry and Node launcher directory, scoped to package operations.
-   * @param onPlatformSession - Private credential updates for embedded Platform views.
-   * @param onPluginOperation - Optional diagnostic sink; malformed records are ignored without failing the Host.
-   * @param onMcp - deepWidgets `safe_host.port`: the MCP row state of this Host, and null when the Host exits.
-   * @param onRenderCheck - deepWidgets `agent_library.build_gate.render`: runs the render check of a built page.
-   * @param onPages - deepWidgets `agent_library.serving.changes`: the page state of the widgets, at each change.
-   * @param onLoginItem - deepWidgets `main_widget.settings`: reads or sets the login item that the Host asks for.
-   * @param onScreenshot - deepWidgets `window_manager.tools`: captures the page of the widget window of a slug.
+   * @param options - Launch configuration and listeners for this child.
    */
   constructor(
     private readonly node: string,
     private readonly runtimeDir: string,
     private readonly projectDir: string,
-    private readonly inspectPort?: number,
-    private readonly environment: NodeJS.ProcessEnv = process.env,
-    private readonly onFailure?: (error: Error) => void,
-    private readonly primaryRuntime?: string,
-    private readonly packageManager?: { readonly pnpm: string; readonly nodeBin: string },
-
-    private readonly onPlatformSession?: (session: PlatformSession | null) => void,
-    private readonly onPluginOperation?: (record: PluginOperationRecord) => void,
-    // deepwidgets-trim: added parameter; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
-    private readonly onMcp?: (mcp: HostMcp | null) => void,
-    // deepwidgets-trim: added parameter; agent_library.build_gate.render. Runs the render check that the Host asks for.
-    private readonly onRenderCheck?: (check: RenderCheckJob) => Promise<RenderCheckResult>,
-    // deepwidgets-trim: added parameter; agent_library.serving. Receives the page state of the widgets.
-    private readonly onPages?: (pages: WidgetPages) => void,
-    // deepwidgets-trim: added parameter; main_widget.settings. Reads or sets the login item that the Host asks for.
-    private readonly onLoginItem?: (open: boolean | null) => LoginItemAnswer,
-    // deepwidgets-trim: added parameter; window_manager.tools. Captures the page of the widget window that the Host asks for.
-    private readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>,
+    private readonly options: DesktopHostProcessOptions = {},
   ) {}
 
   /**
@@ -277,28 +317,35 @@ export class DesktopHostProcess {
   async start(): Promise<DesktopHostReady> {
     if (this.child !== undefined) return this.readyPromise
     const entry = join(this.runtimeDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js')
+    const { inspectPort, primaryRuntime, packageManager, frameReceiverPath, environment = process.env, channels = [] } = this.options
     const child = spawn(this.node, [
       '--expose-internals',
-      ...(this.inspectPort === undefined ? [] : [`--inspect=127.0.0.1:${String(this.inspectPort)}`]),
+      ...(inspectPort === undefined ? [] : [`--inspect=127.0.0.1:${String(inspectPort)}`]),
       entry,
       this.runtimeDir,
       this.projectDir,
-      this.primaryRuntime ?? join(this.runtimeDir, '..', 'runtime', 'primary-runtime'),
-      ...this.packageManager === undefined ? [] : [this.packageManager.pnpm, this.packageManager.nodeBin],
+      // Empty asks the Host for the payload beside its runtime directory, so that layout has one owner.
+      primaryRuntime ?? '',
+      ...packageManager === undefined ? [] : [packageManager.pnpm, packageManager.nodeBin],
+      ...(frameReceiverPath === undefined ? [] : ['--frame-receiver-path', frameReceiverPath]),
     ], {
       cwd: this.projectDir,
-      env: desktopNodeEnvironment(this.node, undefined, this.environment),
+      env: desktopNodeEnvironment(this.node, undefined, environment),
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     })
     this.child = child
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-MAX_HOST_DIAGNOSTIC_CHARS) })
     child.stdout?.pipe(process.stdout)
+    const receivers = channels.map(channel => channel.attach(child, {
+      fail: (error) => { this.fail(error) },
+      stopping: () => this.stopping,
+    }))
     child.on('message', (message: unknown) => {
       if (typeof message === 'object' && message !== null && 'type' in message && message.type === 'plugin-operation') {
         const record = 'record' in message ? parsePluginOperationRecord(message.record) : undefined
         if (record !== undefined && record.runId === this.runId) {
-          try { this.onPluginOperation?.(record) }
+          try { this.options.onPluginOperation?.(record) }
           catch (_error) {
             // Diagnostic persistence cannot invalidate the Host's business IPC channel.
             console.error('desktop plugin operation diagnostic sink failed')
@@ -306,16 +353,33 @@ export class DesktopHostProcess {
         }
         return
       }
+      if (receivers.some(receive => receive(message))) return
       if (!isDesktopHostEvent(message)) {
         this.fail(new Error('dsh desktop host sent an invalid IPC event'))
         child.kill('SIGTERM')
         return
       }
-      if (message.type === 'starting') this.runId = message.runId
-      else if (message.type === 'ready') this.readyResolve({ url: message.url, injections: message.injections })
-      else if (message.type === 'platform-session') this.onPlatformSession?.(message.session)
+      if (message.type === 'starting') {
+        if (this.runId === undefined && !this.failureReported && !this.stopping) {
+          this.runId = message.runId
+          void this.#authentication.deliver(child).catch((error: unknown) => {
+            this.fail(error instanceof Error ? error : new Error(String(error)))
+            child.kill('SIGTERM')
+          })
+        }
+      }
+      else if (message.type === 'ready') {
+        void this.#authentication.readyCookie().then((authenticationCookie) => {
+          if (this.failureReported || this.stopping) return
+          this.readyResolve({ url: message.url, injections: message.injections, authenticationCookie })
+        }, (error: unknown) => {
+          this.fail(error instanceof Error ? error : new Error(String(error)))
+          child.kill('SIGTERM')
+        })
+      }
+      else if (message.type === 'platform-session') this.options.onPlatformSession?.(message.session)
       // deepwidgets-trim: added branch; safe_host.port.
-      else if (message.type === 'deepwidgets-mcp') this.onMcp?.(message.mcp)
+      else if (message.type === 'deepwidgets-mcp') this.options.onMcp?.(message.mcp)
       // deepwidgets-trim: added branch; agent_library.build_gate.render.
       else if (message.type === 'deepwidgets-render-check') {
         const check = parseRenderCheckJob(message.check)
@@ -324,7 +388,7 @@ export class DesktopHostProcess {
       // deepwidgets-trim: added branch; agent_library.serving.
       else if (message.type === 'deepwidgets-pages') {
         const pages = parseWidgetPages(message)
-        if (pages !== undefined) this.onPages?.(pages)
+        if (pages !== undefined) this.options.onPages?.(pages)
       }
       // deepwidgets-trim: added branch; main_widget.settings.
       else if (message.type === 'deepwidgets-login-item') this.loginItem(child, message.callId, message.open)
@@ -349,7 +413,7 @@ export class DesktopHostProcess {
       child.once('close', (code, signal) => {
         // deepwidgets-trim: safe_host.port. Electron main keeps the port file across a Host restart; the gap answers 503.
         // removeDeadMcpPortFile(child.pid, this.environment)
-        this.onMcp?.(null)
+        this.options.onMcp?.(null)
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
         // deepwidgets-trim: widget_phase2.isolation.blame. The exit failure carries the child pid, so the supervisor
         // matches only the crash record of this Host.
@@ -371,7 +435,7 @@ export class DesktopHostProcess {
    * @param check - the parsed check.
    */
   private renderCheck(child: ChildProcess, checkId: number, check: RenderCheckJob): void {
-    const run = this.onRenderCheck ?? ((): Promise<RenderCheckResult> => Promise.resolve({ ok: false, diagnostics: ['load-failed: Electron main has no render check'], warnings: [] }))
+    const run = this.options.onRenderCheck ?? ((): Promise<RenderCheckResult> => Promise.resolve({ ok: false, diagnostics: ['load-failed: Electron main has no render check'], warnings: [] }))
     void run(check).catch((error: unknown): RenderCheckResult => ({
       ok: false, diagnostics: [`load-failed: ${error instanceof Error ? error.message : String(error)}`], warnings: [],
     })).then((result) => {
@@ -388,7 +452,7 @@ export class DesktopHostProcess {
    * @param open - null to read, or the value to set.
    */
   private loginItem(child: ChildProcess, callId: number, open: boolean | null): void {
-    const answer: LoginItemAnswer = this.onLoginItem?.(open) ?? { ok: false, code: 'login-item-failed', message: 'Electron main has no login item' }
+    const answer: LoginItemAnswer = this.options.onLoginItem?.(open) ?? { ok: false, code: 'login-item-failed', message: 'Electron main has no login item' }
     // A Host that exited during the call gets no answer.
     if (child.connected) child.send({ type: LOGIN_ITEM_MESSAGE, callId, answer }, (_error) => {})
   }
@@ -401,7 +465,7 @@ export class DesktopHostProcess {
    * @param slug - the slug of the widget window.
    */
   private screenshot(child: ChildProcess, callId: number, slug: string): void {
-    const run = this.onScreenshot ?? ((): Promise<ScreenshotAnswer> => Promise.resolve({ ok: false, code: 'no-window', message: 'Electron main has no widget windows' }))
+    const run = this.options.onScreenshot ?? ((): Promise<ScreenshotAnswer> => Promise.resolve({ ok: false, code: 'no-window', message: 'Electron main has no widget windows' }))
     void run(slug).catch((error: unknown): ScreenshotAnswer => ({
       ok: false, code: 'capture-failed', message: error instanceof Error ? error.message : String(error),
     })).then((answer) => {
@@ -489,7 +553,7 @@ export class DesktopHostProcess {
     const child = this.child
     if (child === undefined) return
     this.stopping = true
-    this.onPlatformSession?.(null)
+    this.options.onPlatformSession?.(null)
     if (child.connected) child.send({ type: 'shutdown' }, (error) => { if (error !== null) this.fail(error) })
     const exited = this.exitPromise ?? Promise.resolve()
     const graceful = await exitsWithin(exited, 10_000)
@@ -513,13 +577,13 @@ export class DesktopHostProcess {
     // event that comes before the exit, so the supervisor matches the records of this Host and discards its provisional record.
     const hostPid = this.child?.pid
     if (hostPid !== undefined && !('hostPid' in error)) Object.assign(error, { hostPid })
-    this.onPlatformSession?.(null)
+    this.options.onPlatformSession?.(null)
     this.readyReject(error)
     for (const request of this.controlRequests.values()) request.reject(error)
     this.controlRequests.clear()
     if (!this.failureReported && !this.stopping) {
       this.failureReported = true
-      try { this.onFailure?.(error) } catch (listenerError) {
+      try { this.options.onFailure?.(error) } catch (listenerError) {
         console.error('desktop host failure listener failed', listenerError)
       }
     }
