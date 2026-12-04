@@ -89,7 +89,10 @@ minimumReleaseAgeExclude:
   # point of bumping it; waiting out the release age would defeat that.
   - '@earendil-works/pi-ai@1.3.0'
   - '@earendil-works/pi-telemetry@1.3.0'
-  # This addon release recognizes the Electron 44.11.5 Node/V8 fingerprint used by Desktop.
+  # deepwidgets-trim: upstream_sync.plan.bumps. The fork runs these addons with Electron 44.7.0 (head.rules). Release
+  # 0.1.10 loads under it: with ELECTRON_RUN_AS_NODE=1 it resolves internal/modules/esm/loader and cjs/loader. The packaged
+  # app is not checked yet. Old line:
+  # # This addon release recognizes the Electron 44.11.5 Node/V8 fingerprint used by Desktop.
   - node-addon-native-custom-loader@0.1.10
   - node-addon-require-builtin-darwin-arm64@0.1.10
   - node-addon-require-builtin-darwin-x64@0.1.10
@@ -126,8 +129,9 @@ minimumReleaseAgeExclude:
   # The package manager is a workspace devDependency, so its own exact pin
   # must be exempt from the release-age window that guards other packages.
   - pnpm@11.28.5
-  # Desktop packaging requires this Electron fingerprint with node-addon-require-builtin 0.1.10.
-  # deepwidgets-trim: upstream_sync.plan.bumps. The fork keeps Electron 44.7.0 (head.rules). Old line:
+  # deepwidgets-trim: upstream_sync.plan.bumps. The fork keeps Electron 44.7.0 (head.rules), and desktop packaging uses
+  # it with node-addon-require-builtin 0.1.10. Upstream packages Electron 44.11.5 with that addon. Old lines:
+  # # Desktop packaging requires this Electron fingerprint with node-addon-require-builtin 0.1.10.
   # - electron@44.11.5
   - electron@44.7.0
   # Stagehand 4.4.0 carries the reviewed zod 4.6.6 pin; install it without the release-age wait.
