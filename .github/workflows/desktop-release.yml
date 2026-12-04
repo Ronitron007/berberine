@@ -1,0 +1,153 @@
+name: Desktop release
+
+# The only workflow of deepWidgets (spec packaged_app.release_build). Only a manual run starts it.
+# It runs on the self-hosted runner on the Mac of the operator.
+# A run on a tag ref is a release run. A run on a branch is a candidate run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time on the Mac. A new run never cancels a run in progress.
+# GitHub keeps one waiting run for the group, so a third run replaces the run that waits.
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: deepwidgets / release build
+    runs-on: [self-hosted, macOS, ARM64]
+    # The wait for the machine lock counts toward this limit.
+    timeout-minutes: 120
+    env:
+      OPENUI_TELEMETRY_DISABLED: '1'
+      LOCK_DIR: /tmp/deepwidgets-smoke.lock
+      HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
+      HAS_R2: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24.21.0
+          package-manager-cache: false
+
+      # An earlier run that ended abruptly can leave a signing keychain, signing files, app bundles, or the machine lock.
+      - name: Repair what an earlier run left
+        run: node tools/release-run-cleanup.mjs --preflight --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
+
+      - name: Check the tag against the release file
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(node -p "require('./deepwidgets/release.json').version")"
+          if [ "$GITHUB_REF_NAME" != "deepwidgets-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but deepwidgets/release.json expects deepwidgets-v$version."
+            exit 1
+          fi
+          if [ "$HAS_SIGNING" != "true" ]; then
+            echo "::error::The signing secrets do not exist. A release run must be signed."
+            exit 1
+          fi
+          if [ "$HAS_R2" != "true" ]; then
+            echo "::error::The R2 secrets do not exist. A release run must store the image in R2."
+            exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: |
+          corepack enable pnpm
+          pnpm install --frozen-lockfile
+
+      - name: Write the signing configuration
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          TEAM_ID: ${{ secrets.MACOS_TEAM_ID }}
+          API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          printf '%s' "$CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          printf '%s' "$API_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
+          node tools/write-macos-signing-env.mjs
+
+      # The package scripts start a host for their runtime checks, so the build takes the machine lock of CLAUDE.md.
+      - name: Build the disk image
+        id: build
+        run: |
+          set -o pipefail
+          until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 15; done
+          # The parent of this shell is the runner worker of the job. A later preflight removes the lock when it is dead.
+          # The inode and the birth time bind the owner file to this lock folder.
+          printf 'run_id=%s\nrun_attempt=%s\npid=%s\nlock_inode=%s\nlock_birth=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$PPID" \
+            "$(stat -f %i "$LOCK_DIR")" "$(stat -f %B "$LOCK_DIR")" > "$LOCK_DIR.owner"
+          script="package:mac:arm64"
+          if [ "$HAS_SIGNING" != "true" ]; then script="package:mac:arm64:unsigned"; fi
+          pnpm --dir apps/desktop run "$script" | tee "$RUNNER_TEMP/package.log"
+          dmg="$(sed -n 's/^DMG: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
+          test -f "$dmg"
+          echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Check the disk image against its commit
+        id: check
+        run: |
+          set -o pipefail
+          flag=""
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then flag="--release"; fi
+          node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)" $flag | tee "$RUNNER_TEMP/receipt.json"
+          {
+            echo '```json'
+            cat "$RUNNER_TEMP/receipt.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A build with the real bundle ID can become the login item of the operator (spec packaged_app.release_build.clean).
+      - name: Clean up the run
+        if: always()
+        run: node tools/release-run-cleanup.mjs --after --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
+
+      # A good image goes to R2 also when the cleanup failed. The failed cleanup step still fails the job.
+      - name: Store the disk image in R2
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 == 'true' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -o pipefail
+          version="$(node -p "require('./deepwidgets/release.json').version")"
+          build="$(node -p "require('./deepwidgets/release.json').build")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            prefix="releases/$version/b$build/"
+          else
+            prefix="candidates/$version/b$build/$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT/"
+          fi
+          node tools/upload-release-r2.mjs --prefix "$prefix" "$DMG" "$RUNNER_TEMP/receipt.json" | tee "$RUNNER_TEMP/r2.jsonl"
+          {
+            echo "R2 objects under \`$prefix\`:"
+            echo '```json'
+            cat "$RUNNER_TEMP/r2.jsonl"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the disk image on the Mac
+        if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 != 'true' }}
+        run: |
+          echo "No R2 secret exists, so the run uploads nothing. The disk image is at \`$DMG\`. The next run deletes it." >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: failure() && steps.build.outcome == 'failure'
+        with:
+          name: deepwidgets-packaging-runs
+          path: apps/desktop/.desktop-build/packaging-runs
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 1
