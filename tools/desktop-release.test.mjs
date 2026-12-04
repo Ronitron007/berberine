@@ -60,33 +60,47 @@ for (const [input, setting] of Object.entries(settingOf)) {
   })
 }
 
-test('workflow triggers only on a release tag or a manual run', () => {
-  assert.deepEqual(Object.keys(workflow.on).sort(), ['push', 'workflow_dispatch'])
-  assert.deepEqual(workflow.on.push, { tags: ['deepwidgets-v*'] })
-  assert.doesNotMatch(workflowText, /pull_request|merge_group|branches:/)
+test('workflow starts only from a manual run', () => {
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch'])
+  assert.doesNotMatch(workflowText, /pull_request|merge_group|branches:|tags:/)
 })
 
-test('workflow may write repository contents and nothing more', () => {
-  assert.deepEqual(workflow.permissions, { contents: 'write' })
+test('workflow runs on the self-hosted runner of the Mac', () => {
+  for (const job of Object.values(workflow.jobs)) assert.deepEqual(job['runs-on'], ['self-hosted', 'macOS', 'ARM64'])
+})
+
+test('workflow may read repository contents and nothing more', () => {
+  assert.deepEqual(workflow.permissions, { contents: 'read' })
   for (const job of Object.values(workflow.jobs)) assert.equal(job.permissions, undefined)
 })
 
 const steps = Object.values(workflow.jobs).flatMap(job => job.steps)
+const stepNamed = name => {
+  const step = steps.find(candidate => candidate.name === name)
+  assert.ok(step, `no step named ${name}`)
+  return step
+}
 
-test('workflow attaches the image to a draft release and never replaces a release file', () => {
-  const creates = steps.filter(step => /gh release create/.test(step.run ?? ''))
-  assert.ok(creates.length > 0)
-  for (const step of creates) {
-    for (const line of step.run.split('\n').filter(line => line.includes('gh release create'))) assert.match(line, /--draft\b/)
-  }
-  assert.doesNotMatch(workflowText, /--clobber/)
+test('no step makes a GitHub release', () => {
+  assert.doesNotMatch(workflowText, /gh release|action-gh-release|create-release/)
 })
 
-test('a run on a tag ref looks for an existing release before the install', () => {
-  const view = steps.findIndex(step => /gh release view/.test(step.run ?? ''))
-  const install = steps.findIndex(step => /pnpm install/.test(step.run ?? ''))
-  assert.ok(view >= 0 && view < install)
-  assert.equal(steps[view].if, "github.ref_type == 'tag'")
+test('the app bundle cleanup and the lock release run always', () => {
+  const cleanup = stepNamed('Remove the app bundles of this run')
+  assert.equal(cleanup.if, 'always()')
+  assert.match(cleanup.run, /lsregister" -u/)
+  assert.match(cleanup.run, /-dump Bundle/)
+  const release = stepNamed('Release the machine lock')
+  assert.equal(release.if, 'always()')
+  assert.match(release.run, /LOCK_TAKEN/)
+  assert.match(stepNamed('Build the disk image').run, /until mkdir "\$LOCK_DIR"/)
+})
+
+test('the image goes to R2 under the release or the candidate prefix', () => {
+  const upload = stepNamed('Store the disk image in R2')
+  assert.match(upload.run, /prefix="releases\/\$version\/b\$build\/"/)
+  assert.match(upload.run, /prefix="candidates\/\$version\/b\$build\/\$GITHUB_RUN_NUMBER\.\$GITHUB_RUN_ATTEMPT\/"/)
+  assert.match(upload.run, /upload-release-r2\.mjs --prefix "\$prefix" "\$DMG" "\$RUNNER_TEMP\/receipt\.json"/)
 })
 
 test('no artifact upload holds the disk image', () => {
@@ -101,10 +115,11 @@ test('workflow pins each action to a full commit SHA', () => {
   for (const action of uses) assert.match(action, /^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/, action)
 })
 
-test('workflow names exactly the seven signing secrets', () => {
+test('workflow names exactly the seven signing secrets and the four R2 secrets', () => {
   const secrets = new Set([...workflowText.matchAll(/secrets\.(\w+)/g)].map(match => match[1]))
   assert.deepEqual([...secrets].sort(), [
     'APPLE_API_ISSUER', 'APPLE_API_KEY_ID', 'APPLE_API_KEY_P8_BASE64',
     'MACOS_CERTIFICATE_P12_BASE64', 'MACOS_CERTIFICATE_PASSWORD', 'MACOS_SIGNING_IDENTITY', 'MACOS_TEAM_ID',
+    'R2_ACCESS_KEY_ID', 'R2_ACCOUNT_ID', 'R2_BUCKET', 'R2_SECRET_ACCESS_KEY',
   ])
 })

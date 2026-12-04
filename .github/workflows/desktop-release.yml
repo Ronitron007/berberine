@@ -1,32 +1,31 @@
 name: Desktop release
 
-# The only workflow of deepWidgets. It builds the macOS disk image for a release tag or a manual run.
-# A run on a tag ref is a release run, also when the operator starts it by hand.
-# A manual run on a branch is not a release run.
+# The only workflow of deepWidgets (spec packaged_app.release_build). Only a manual run starts it.
+# It runs on the self-hosted runner on the Mac of the operator.
+# A run on a tag ref is a release run. A run on a branch is a candidate run.
 on:
-  push:
-    tags: ['deepwidgets-v*']
   workflow_dispatch:
 
-# The job makes a draft release with the disk image.
 permissions:
-  contents: write
+  contents: read
 
+# One run at a time on the Mac. A new run waits and never cancels a run in progress.
 concurrency:
-  group: desktop-release-${{ github.ref }}
+  group: desktop-release
   cancel-in-progress: false
 
 jobs:
   build:
     name: deepwidgets / release build
-    # macos-15 is an Apple Silicon runner, which the target mac-arm64 needs.
-    runs-on: macos-15
-    # A hung run must not use most of the monthly macOS minutes.
-    timeout-minutes: 60
+    runs-on: [self-hosted, macOS, ARM64]
+    # The wait for the machine lock counts toward this limit.
+    timeout-minutes: 120
     env:
       OPENUI_TELEMETRY_DISABLED: '1'
-      # With this secret the build is signed and notarized. Without it a run on a branch is unsigned, and a run on a tag ref stops.
+      BUNDLE_ID: com.rohanmalik.deepwidgets
+      LOCK_DIR: /tmp/deepwidgets-smoke.lock
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
+      HAS_R2: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -39,9 +38,6 @@ jobs:
 
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           version="$(node -p "require('./deepwidgets/release.json').version")"
           if [ "$GITHUB_REF_NAME" != "deepwidgets-v$version" ]; then
@@ -49,12 +45,11 @@ jobs:
             exit 1
           fi
           if [ "$HAS_SIGNING" != "true" ]; then
-            echo "::error::The signing secrets do not exist. A run on a tag ref must be signed."
+            echo "::error::The signing secrets do not exist. A release run must be signed."
             exit 1
           fi
-          # The workflow never replaces a release file, so it stops here before the paid build.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            echo "::error::A release for $GITHUB_REF_NAME exists. Delete that draft release first, then run again."
+          if [ "$HAS_R2" != "true" ]; then
+            echo "::error::The R2 secrets do not exist. A release run must store the image in R2."
             exit 1
           fi
 
@@ -79,16 +74,24 @@ jobs:
           printf '%s' "$API_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
           node tools/write-macos-signing-env.mjs
 
+      # The package scripts start a host for their runtime checks, so the build takes the machine lock of CLAUDE.md.
       - name: Build the disk image
         id: build
         run: |
           set -o pipefail
+          until mkdir "$LOCK_DIR" 2>/dev/null; do sleep 15; done
+          echo "LOCK_TAKEN=true" >> "$GITHUB_ENV"
           script="package:mac:arm64"
           if [ "$HAS_SIGNING" != "true" ]; then script="package:mac:arm64:unsigned"; fi
           pnpm --dir apps/desktop run "$script" | tee "$RUNNER_TEMP/package.log"
           dmg="$(sed -n 's/^DMG: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
           test -f "$dmg"
           echo "DMG=$dmg" >> "$GITHUB_ENV"
+
+      - name: Release the machine lock
+        if: always()
+        run: |
+          if [ "$LOCK_TAKEN" = "true" ]; then rmdir "$LOCK_DIR"; fi
 
       - name: Check the disk image against its commit
         run: |
@@ -106,25 +109,34 @@ jobs:
         if: always()
         run: rm -f apps/desktop/.env.macos "$RUNNER_TEMP"/developer-id.p12 "$RUNNER_TEMP"/AuthKey_*.p8
 
-      # The artifact store holds 500 MB, and one image is about 310 MB. Release files do not use that store.
-      - name: Attach the disk image to a draft release
+      - name: Store the disk image in R2
+        if: env.HAS_R2 == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
+          set -o pipefail
           version="$(node -p "require('./deepwidgets/release.json').version")"
           build="$(node -p "require('./deepwidgets/release.json').build")"
-          commit="$(git rev-parse HEAD)"
-          title="deepWidgets $version (build $build)"
-          if [ "$HAS_SIGNING" != "true" ]; then title="$title unsigned"; fi
-          notes="Commit $commit. Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "$title" --notes "$notes" "$DMG" "$RUNNER_TEMP/receipt.json"
+            prefix="releases/$version/b$build/"
           else
-            # A draft release makes no git tag until someone publishes it.
-            tag="deepwidgets-candidate-$version-$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
-            gh release create "$tag" --draft --target "$commit" --title "$title" --notes "$notes" "$DMG" "$RUNNER_TEMP/receipt.json"
+            prefix="candidates/$version/b$build/$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT/"
           fi
+          node tools/upload-release-r2.mjs --prefix "$prefix" "$DMG" "$RUNNER_TEMP/receipt.json" | tee "$RUNNER_TEMP/r2.jsonl"
+          {
+            echo "R2 objects under \`$prefix\`:"
+            echo '```json'
+            cat "$RUNNER_TEMP/r2.jsonl"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the disk image on the Mac
+        if: env.HAS_R2 != 'true'
+        run: |
+          echo "No R2 secret exists, so the run uploads nothing. The disk image is at \`$DMG\`. The next run deletes it." >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && steps.build.outcome == 'failure'
@@ -134,3 +146,26 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 1
+
+      # A build with the real bundle ID can become the login item of the operator (spec packaged_app.release_build.clean).
+      - name: Remove the app bundles of this run
+        if: always()
+        run: |
+          set -o pipefail
+          lsregister=/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister
+          if [ -d apps/desktop/.desktop-build ]; then
+            find apps/desktop/.desktop-build -type d -name '*.app' -prune -print0 |
+              while IFS= read -r -d '' app; do
+                "$lsregister" -u "$PWD/$app" || true
+                rm -rf "$app"
+              done
+          fi
+          count="$("$lsregister" -dump Bundle | awk -v id="$BUNDLE_ID" -v root="$GITHUB_WORKSPACE/" '
+            /^-{80}$/ { if (match_id && match_path) n++; match_id = 0; match_path = 0; next }
+            $1 == "identifier:" && $2 == id { match_id = 1 }
+            $1 == "path:" { p = $0; sub(/^path: +/, "", p); if (index(p, root) == 1) match_path = 1 }
+            END { if (match_id && match_path) n++; print n + 0 }')"
+          if [ "$count" -gt 0 ]; then
+            echo "::error::LaunchServices still has $count record(s) of $BUNDLE_ID in $GITHUB_WORKSPACE. The login item of the operator can start that build."
+            exit 1
+          fi
