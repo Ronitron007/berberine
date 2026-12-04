@@ -22,7 +22,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
@@ -150,6 +150,9 @@ export interface InstallOutcome {
    */
   turnedOff?: { code: 'turned-off', message: string }
 }
+
+/** The fields of a bundle that {@link WidgetInstaller.installedNames} reads: a `BundleInfo` of the plugin manager, or a profile dependency. */
+type InstalledBundle = Pick<BundleInfo, 'name' | 'installed' | 'source'>
 
 /** The record that a profile-owned widget folder keeps. */
 interface WidgetMeta {
@@ -773,12 +776,29 @@ export class WidgetInstaller {
    * when the profile dependency of that name is the agent folder of the slug. Another bundle with the older name is not
    * an agent bundle and stays. A built-in widget is not installed in the profile, so its row never shows here.
    */
-  private async installedNames(slug: string, bundles?: BundleInfo[]): Promise<string[]> {
+  private async installedNames(slug: string, bundles?: readonly InstalledBundle[]): Promise<string[]> {
     const installed = new Map((bundles ?? await this.services.pluginManager.listBundles()).filter((bundle) => bundle.installed).map((bundle) => [bundle.name, bundle]))
     const names = [bundleName(slug), secondBundleName(slug)].filter((name) => installed.has(name))
     const legacy = installed.get(legacyBundleName(slug))
     if (legacy !== undefined && await this.isAgentFolder(legacy.source, slug)) names.push(legacyBundleName(slug))
     return names
+  }
+
+  /**
+   * main_widget.refresh.rows: the installed bundles of the profile, read from the profile manifest only. `listBundles` of
+   * the plugin manager also reads the manifest and the metadata of each bundle, about 250 ms, and {@link installedNames}
+   * needs none of it. A bundle is installed when the profile manifest has it as a dependency, as `listBundles` decides.
+   * A local spec gets its path resolved against the profile, as `dependencySpec` of DSH does, for {@link isAgentFolder}.
+   */
+  private async profileDependencies(): Promise<InstalledBundle[]> {
+    const profileDir = this.services.profileDir
+    const manifest = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')) as { dependencies?: Record<string, unknown> } | null
+    return Object.entries(manifest?.dependencies ?? {}).flatMap(([name, spec]): InstalledBundle[] => {
+      if (typeof spec !== 'string') return []
+      const local = /^(file|link):(.*)$/s.exec(spec)
+      const path = local?.[2]?.replace(/^~(?=$|[\\/])/, () => homedir())
+      return [{ name, installed: true, source: local === null || path === undefined ? spec : `${String(local[1])}:${resolve(profileDir, path)}` }]
+    })
   }
 
   /** Whether the dependency spec `source` (`link:<path>` or `file:<path>`) is the agent folder of `slug`. */
@@ -1200,17 +1220,17 @@ export class WidgetInstaller {
    * Undefined for a slug with no agent bundle, such as a built-in widget. It only reads, so it does not wait in the queue.
    */
   async source(slug: string): Promise<string | undefined> {
-    const names = await this.installedNames(slug)
+    const names = await this.installedNames(slug, await this.profileDependencies())
     if (names.length === 0) return undefined
     return (await this.meta(slug, names))?.source
   }
 
   /**
    * main_widget.widgets: the source folder of each agent widget of `slugs`, as {@link source} gives it, with one read of
-   * the bundle list for all of them. A slug with no agent bundle has no item.
+   * the profile manifest for all of them. A slug with no agent bundle has no item.
    */
   async sources(slugs: readonly string[]): Promise<Map<string, string>> {
-    const bundles = await this.services.pluginManager.listBundles()
+    const bundles = await this.profileDependencies()
     const out = new Map<string, string>()
     for (const slug of slugs) {
       const names = await this.installedNames(slug, bundles)

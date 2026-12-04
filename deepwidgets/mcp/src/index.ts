@@ -714,7 +714,7 @@ export class WidgetInstallerService extends Service {
     return this.installer.source(slug)
   }
 
-  /** The source folder of each agent widget of `slugs`, with one read of the bundle list. A slug that is not an agent widget has no item. */
+  /** The source folder of each agent widget of `slugs`, with one read of the profile manifest. A slug that is not an agent widget has no item. */
   sources(slugs: readonly string[]): Promise<Map<string, string>> {
     return this.installer.sources(slugs)
   }

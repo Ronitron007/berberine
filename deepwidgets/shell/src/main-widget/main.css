@@ -35,15 +35,6 @@
 .dwm-row-head:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .dwm-chevron { flex: none; width: 14px; height: 14px; color: var(--muted-foreground); transition: transform 120ms ease; }
 .dwm-row[data-open='true'] .dwm-chevron { transform: rotate(90deg); }
-.dwm-rev {
-  flex: none;
-  min-width: 46px;
-  text-align: right;
-  font-family: var(--ds-font-family-code), monospace;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
-}
 .dwm-fields {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);

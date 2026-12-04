@@ -7,14 +7,20 @@
  *   slug that does not exist; widget_changes gives no change of main; widget_install of the slug main gives slug-taken;
  *   the hello frame of GET /api/widgets/events does not name main;
  * - main_widget.catalog: GET program of sample gives the catalog shadcn-widgets@1, and of main deepwidgets-main@1;
- * - main_widget.widgets: the query `widgets` of main lists sample and the test widget with each field of the table,
- *   and no row for main; Turn off keeps the row with the status turned-off and the state; Turn on brings back the
+ * - main_widget.widgets: the query `widgets` of main lists sample and the test widget, and the query `widget` gives the
+ *   other fields of the table, and no row for main; Turn off keeps the row with the status turned-off and the state; Turn on brings back the
  *   same state, for the built-in sample and for the test widget; Remove refuses sample; Remove removes the test
  *   widget, and its state stays in storage. A refusal of an action of main is its result, with a code.
  * - main_widget.widgets and widget_reload: a reload of a widget that the operator turned off keeps it off, with the
  *   warning turned-off, and keeps its state; Turn on brings it back, and a reload after it gives a live widget. A later
  *   reload of the widget while it is off starts no code (the change feed of the runtime has no `added`). A Turn off
  *   that refuses stores nothing. An agent widget_remove keeps a Turn off: a later widget_install comes up off.
+ * - main_widget.refresh: the query `widgets` gives only the fields of the list (slug, title, status, agent, turnedOff,
+ *   window, windowData), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
+ *   tab does not list with unknown-widget. The first query `widgets` after a plugin change reads the package metadata of
+ *   at most the widget rows (a counter on metaOf of the service pluginPackages; listPlugins() of the plugin manager
+ *   reads it for each of about 230 rows), calls listPlugins() and listBundles() of the plugin manager zero times, and
+ *   calls sources() of the installer, so the answer is a new read.
  * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
  *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
  *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
@@ -273,11 +279,85 @@ async function openEvents() {
   }
 }
 
-/** The rows of the query `widgets` of main, by slug. */
-async function mainRows() {
+/** The rows of the query `widgets` of main, by slug: only the fields of the list (main_widget.refresh.tiles). */
+async function listRows() {
   const answer = await route('main', 'widgets')
   if (answer.body?.ok !== true) throw new Error(`the query widgets of main failed: ${JSON.stringify(answer)}`)
   return new Map(answer.body.result.widgets.map((row) => [row.slug, row]))
+}
+
+/** The answer of the query `widget` of main for `slug`: the fields of the detail view, or a refusal. */
+async function detailOf(slug) {
+  const answer = await route('main', 'widget', { slug })
+  if (answer.body?.ok !== true) throw new Error(`the query widget of main failed for ${slug}: ${JSON.stringify(answer)}`)
+  return answer.body.result
+}
+
+/** Each row of the Widgets tab, by slug: the fields of the query `widgets` and of the query `widget` of its slug. */
+async function mainRows() {
+  const rows = await listRows()
+  for (const [slug, row] of rows) {
+    const { ok, slug: same, ...detail } = await detailOf(slug)
+    if (ok !== true || same !== slug) throw new Error(`the query widget of main gave no details for ${slug}: ${JSON.stringify({ ok, slug: same, ...detail })}`)
+    rows.set(slug, { ...row, ...detail })
+  }
+  return rows
+}
+
+/** The fields of a row of the query `widgets` (main_widget.refresh.tiles). */
+const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData'])
+/** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
+const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows'])
+
+/**
+ * main_widget.refresh.rows: after a plugin change (Turn off of sample through main), count the reads of the first query
+ * `widgets`. A counter wraps metaOf of the service pluginPackages, which readPluginInventory calls for each Loader entry
+ * that listPlugins() lists, listPlugins() and listBundles() of the plugin manager, and sources() of the installer. Then
+ * Turn on brings sample back.
+ */
+async function refreshReads() {
+  const wrap = await inHost(`
+    const ctx = loader.ctx
+    const targets = { meta: ctx.get('pluginPackages'), plugins: ctx.get('pluginManager'), bundles: ctx.get('pluginManager'), sources: ctx.get('widgetInstaller') }
+    const methods = { meta: 'metaOf', plugins: 'listPlugins', bundles: 'listBundles', sources: 'sources' }
+    const missing = Object.keys(targets).filter((key) => targets[key] === undefined)
+    if (missing.length > 0) return { missing }
+    const counts = { meta: 0, plugins: 0, bundles: 0, sources: 0 }
+    const restore = []
+    for (const key of Object.keys(methods)) {
+      const proto = Object.getPrototypeOf(targets[key])
+      const original = proto[methods[key]]
+      proto[methods[key]] = function (...args) { counts[key] += 1; return original.apply(this, args) }
+      restore.push(() => { proto[methods[key]] = original })
+    }
+    globalThis.__widgetsMainReads = { counts, restore: () => { for (const undo of restore) undo() } }
+    return { missing: [] }`)
+  if (wrap.missing.length > 0) {
+    check('main_widget.refresh.rows: the host has the services that the counter wraps', false, JSON.stringify(wrap))
+    return
+  }
+  let counted
+  let row
+  let widgetRows
+  try {
+    const off = await route('main', 'turnOff', { slug: 'sample' })
+    await inHost('const counts = globalThis.__widgetsMainReads.counts; for (const key of Object.keys(counts)) counts[key] = 0; return true')
+    const started = performance.now()
+    const rows = await listRows()
+    const ms = Math.round(performance.now() - started)
+    counted = await inHost('return { ...globalThis.__widgetsMainReads.counts }')
+    row = rows.get('sample')
+    widgetRows = await inHost("return [...loader.entries()].filter((entry) => !entry.options.group && /^deepwidgets-(?:agent|widget)-/.test(entry.id.slice(entry.id.lastIndexOf(':') + 1))).length")
+    console.log(`INFO the first query widgets after a plugin change took ${String(ms)} ms: ${JSON.stringify(counted)}, ${String(widgetRows)} widget rows`)
+    check('main_widget.refresh.rows: the first query widgets after a plugin change is a new read with the Turn off',
+      off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.sources >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
+    check('main_widget.refresh.rows: it reads the package metadata of at most the widget rows, and no plugin list or bundle list',
+      counted.meta <= widgetRows && counted.plugins === 0 && counted.bundles === 0, JSON.stringify({ counted, widgetRows }))
+  } finally {
+    await inHost('globalThis.__widgetsMainReads?.restore(); delete globalThis.__widgetsMainReads; return true')
+    await route('main', 'turnOn', { slug: 'sample' })
+    await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')
+  }
 }
 
 /** Wait until `test` holds for the rows of main, for at most 10 s. */
@@ -960,9 +1040,24 @@ async function hostPart() {
   const times = []
   for (let i = 0; i < 5; i += 1) {
     const started = performance.now()
-    await mainRows()
+    await listRows()
     times.push(Math.round(performance.now() - started))
   }
+  // ---- main_widget.refresh.tiles ----
+  const tiles = await listRows()
+  const extra = [...tiles.values()].flatMap((row) => Object.keys(row).filter((key) => !LIST_FIELDS.has(key)).map((key) => `${row.slug}.${key}`))
+  check('main_widget.refresh.tiles: the query widgets gives only the fields of the list, and no state', extra.length === 0 && [...tiles.values()].every((row) => row.state === undefined),
+    JSON.stringify({ extra, sample: tiles.get('sample') }))
+  const sampleDetail = await detailOf('sample')
+  const detailKeys = Object.keys(sampleDetail).filter((key) => key !== 'ok' && key !== 'slug')
+  check('main_widget.refresh.tiles: the query widget gives the fields of the detail view of sample',
+    sampleDetail.ok === true && sampleDetail.slug === 'sample' && detailKeys.every((key) => DETAIL_FIELDS.has(key)) && ['catalog', 'state', 'program', 'actions', 'rows'].every((key) => detailKeys.includes(key)),
+    JSON.stringify(sampleDetail).slice(0, 600))
+  const detailMain = await route('main', 'widget', { slug: 'main' })
+  const detailNone = await route('main', 'widget', { slug: 'no-such-widget' })
+  check('main_widget.refresh.tiles: the query widget refuses main and a slug that the tab does not list with unknown-widget',
+    detailMain.body?.result?.ok === false && detailMain.body.result.code === 'unknown-widget' && detailNone.body?.result?.ok === false && detailNone.body.result.code === 'unknown-widget',
+    JSON.stringify({ main: detailMain.body, none: detailNone.body }))
   console.log(`INFO the query widgets took ${JSON.stringify(times)} ms with ${String(rows.size)} rows`)
   check('the query of main has no row for main', !rows.has('main'), JSON.stringify([...rows.keys()]))
   const sampleProblems = liveFields(rows.get('sample'), { title: 'Sample', agent: false, rowId: 'deepwidgets-widget-sample', packageName: '@deepwidgets/widget-sample', source: undefined })
@@ -975,6 +1070,7 @@ async function hostPart() {
 
   // ---- Turn off and Turn on ----
   await offAndOn('sample', 'deepwidgets-widget-sample')
+  await refreshReads()
   await offAndOn(SLUG, `deepwidgets-agent-${SLUG}`)
   await reloadKeepsTurnOff(call)
   await turnedOffReloadRunsNoCode(call)

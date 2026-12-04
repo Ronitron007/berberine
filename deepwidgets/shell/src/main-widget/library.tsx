@@ -123,7 +123,7 @@ function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: Trig
 
 const WidgetTable = defineComponent({
   name: 'WidgetTable',
-  description: 'The Widgets tab: one row for each widget, with its status, state, program, actions, source, rows, and window, and the controls Turn off, Turn on, and Remove. widgets is null while the query loads. refresh runs after a control changes a widget.',
+  description: 'The Widgets tab: one row for each widget, with its status and window, and the controls Turn off, Turn on, and Remove. Each row reads the query widget for its state, program, actions, source, and rows. widgets is null while the query loads. refresh runs after a control changes a widget.',
   props: z.object({ widgets: z.array(WidgetSchema).nullable(), refresh: action().optional() }),
   component: ({ props }) => <WidgetTableView widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
 })

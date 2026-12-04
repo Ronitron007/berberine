@@ -124,6 +124,10 @@ export class DesktopMenuBar {
         skipTaskbar: true,
         hiddenInMissionControl: true,
         title: 'berberine',
+        // main_widget.refresh.open: the page reads data only while `document.visibilityState` is visible. Electron 44
+        // follows hide() and show() of the panel, but a window that starts with show false reports visible until its
+        // first show, unless this is false.
+        paintWhenInitiallyHidden: false,
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
       },
     })
