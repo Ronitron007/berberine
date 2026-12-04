@@ -49,7 +49,7 @@ const keychainList = paths => ({ status: 0, stdout: paths.map(path => `    "${pa
 
 function runCleanup(machine, mode, run, env = {}) {
   const lines = []
-  const code = cleanup({ mode, run, env: { RUNNER_TEMP: machine.runnerTemp, ...env }, workspace: machine.workspace, tmpDir: machine.tmpDir, lockDir: machine.lockDir, log: line => lines.push(line) })
+  const code = cleanup({ mode, run, env, workFolder: machine.workspace, tempFolder: machine.runnerTemp, tmpDir: machine.tmpDir, lockDir: machine.lockDir, log: line => lines.push(line) })
   return { code, lines }
 }
 
@@ -256,3 +256,44 @@ for (const mode of ['after', 'preflight']) {
     assert.ok(!ownerStays(machine), 'removes the owner file')
   })
 }
+
+/** Put a signing file, a key file, and an app bundle in each place that the tool cleans. */
+function seedRunFiles(machine, workspace = machine.workspace, temp = machine.runnerTemp) {
+  const files = [join(workspace, 'apps/desktop/.env.macos'), join(temp, 'developer-id.p12'), join(temp, 'AuthKey_KEYID12345.p8')]
+  mkdirSync(join(workspace, 'apps/desktop'), { recursive: true })
+  mkdirSync(temp, { recursive: true })
+  for (const file of files) writeFileSync(file, 'fixture')
+  const app = join(workspace, 'apps/desktop/.desktop-build/mac-arm64/deepWidgets.app')
+  mkdirSync(app, { recursive: true })
+  return [...files, app]
+}
+
+for (const missing of ['workFolder', 'tempFolder']) {
+  for (const value of [undefined, '', '  ']) {
+    test(`a ${missing} of ${JSON.stringify(value)} changes nothing and gives a usage error`, () => {
+      const machine = fixture()
+      const paths = seedRunFiles(machine)
+      const keychain = signingKeychain(machine, 'eeeeee')
+      takeLock(machine, { run: '42', pid: '4242' })
+      const fake = fakeRun(macWithProcesses([]))
+      const lines = []
+      const options = { mode: 'preflight', run: fake.run, env: THIS_RUN, workFolder: machine.workspace, tempFolder: machine.runnerTemp, tmpDir: machine.tmpDir, lockDir: machine.lockDir, log: line => lines.push(line) }
+      options[missing] = value
+      assert.equal(cleanup(options), 2)
+      assert.match(lines.join('\n'), /usage: .*--work-folder <path> --temp-folder <path>/u)
+      assert.deepEqual(fake.calls, [], 'runs no command')
+      for (const path of [...paths, keychain, machine.lockDir, `${machine.lockDir}.owner`]) assert.ok(existsSync(path), `keeps ${path}`)
+    })
+  }
+}
+
+test('a run for one work folder does not touch another clone', () => {
+  const machine = fixture()
+  const own = seedRunFiles(machine)
+  const otherClone = seedRunFiles(machine, join(machine.root, 'other-clone'), join(machine.root, 'other-clone-temp'))
+  const fake = fakeRun(macWithProcesses([]))
+  assert.equal(runCleanup(machine, 'preflight', fake.run).code, 0)
+  for (const path of own) assert.ok(!existsSync(path), `removes ${path}`)
+  for (const path of otherClone) assert.ok(existsSync(path), `keeps ${path}`)
+  assert.ok(!fake.calls.some(call => call.some(arg => String(arg).includes('other-clone'))), 'runs no command on the other clone')
+})

@@ -37,7 +37,7 @@ jobs:
 
       # An earlier run that ended abruptly can leave a signing keychain, signing files, app bundles, or the machine lock.
       - name: Repair what an earlier run left
-        run: node tools/release-run-cleanup.mjs --preflight
+        run: node tools/release-run-cleanup.mjs --preflight --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
 
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
@@ -109,7 +109,7 @@ jobs:
       # A build with the real bundle ID can become the login item of the operator (spec packaged_app.release_build.clean).
       - name: Clean up the run
         if: always()
-        run: node tools/release-run-cleanup.mjs --after
+        run: node tools/release-run-cleanup.mjs --after --work-folder "$GITHUB_WORKSPACE" --temp-folder "$RUNNER_TEMP"
 
       - name: Store the disk image in R2
         if: env.HAS_R2 == 'true'

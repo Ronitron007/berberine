@@ -1,10 +1,12 @@
 /**
  * Remove what a release run leaves on the Mac of the operator (spec `packaged_app.release_build.clean`).
  *
- * Usage: node tools/release-run-cleanup.mjs --after | --preflight
+ * Usage: node tools/release-run-cleanup.mjs --after | --preflight --work-folder <path> --temp-folder <path>
  *
  * `--after` runs in the `always()` step of the job. `--preflight` runs before the tag checks and repairs what an
- * earlier run left when it ended abruptly. After a runner death, run `--preflight` by hand in the work folder.
+ * earlier run left when it ended abruptly. The job passes `$GITHUB_WORKSPACE` and `$RUNNER_TEMP`. After a runner
+ * death, run `--preflight` by hand with the two folders of the runner. The tool never guesses a folder: with a folder
+ * missing or empty, it changes nothing and exits with 2.
  * Each part runs also when another part fails. The exit code is 1 when a part fails.
  */
 import { spawnSync } from 'node:child_process'
@@ -138,9 +140,8 @@ function removeSigningKeychains(ctx) {
 
 function removeSigningFiles(ctx) {
   rmSync(join(ctx.workspace, 'apps/desktop/.env.macos'), { force: true })
-  if (!ctx.runnerTemp) return
-  for (const name of readdirSync(ctx.runnerTemp)) {
-    if (name === 'developer-id.p12' || /^AuthKey_.*\.p8$/u.test(name)) rmSync(join(ctx.runnerTemp, name), { force: true })
+  for (const name of readdirSync(ctx.tempFolder)) {
+    if (name === 'developer-id.p12' || /^AuthKey_.*\.p8$/u.test(name)) rmSync(join(ctx.tempFolder, name), { force: true })
   }
 }
 
@@ -197,11 +198,17 @@ const PARTS = {
   ],
 }
 
+const USAGE = 'release cleanup: usage: node tools/release-run-cleanup.mjs --after | --preflight --work-folder <path> --temp-folder <path>'
+
 /**
- * Run each part of one mode and return the exit code.
- * @param {{ mode: 'after' | 'preflight', run?: typeof runCommand, env?: NodeJS.ProcessEnv, workspace?: string, tmpDir?: string, lockDir?: string, log?: (line: string) => void }} options
+ * Run each part of one mode and return the exit code. A missing mode or folder changes nothing and gives 2.
+ * @param {{ mode: 'after' | 'preflight', workFolder: string, tempFolder: string, run?: typeof runCommand, env?: NodeJS.ProcessEnv, tmpDir?: string, lockDir?: string, log?: (line: string) => void }} options
  */
-export function cleanup({ mode, run = runCommand, env = process.env, workspace, tmpDir = tmpdir(), lockDir = LOCK_DIR, log = line => console.log(line) }) {
+export function cleanup({ mode, workFolder, tempFolder, run = runCommand, env = process.env, tmpDir = tmpdir(), lockDir = LOCK_DIR, log = line => console.log(line) }) {
+  if (!Object.hasOwn(PARTS, mode ?? '') || !workFolder?.trim() || !tempFolder?.trim()) {
+    log(USAGE)
+    return 2
+  }
   const ctx = {
     run,
     log,
@@ -210,8 +217,8 @@ export function cleanup({ mode, run = runCommand, env = process.env, workspace, 
     ownerFile: `${lockDir}.owner`,
     runId: env.GITHUB_RUN_ID,
     runAttempt: env.GITHUB_RUN_ATTEMPT,
-    workspace: resolve(workspace ?? env.GITHUB_WORKSPACE ?? fileURLToPath(new URL('..', import.meta.url))),
-    runnerTemp: env.RUNNER_TEMP,
+    workspace: resolve(workFolder),
+    tempFolder: resolve(tempFolder),
   }
   let failed = false
   for (const [name, part] of PARTS[mode]) {
@@ -226,11 +233,12 @@ export function cleanup({ mode, run = runCommand, env = process.env, workspace, 
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values } = parseArgs({ options: { after: { type: 'boolean' }, preflight: { type: 'boolean' } } })
-  if (Boolean(values.after) === Boolean(values.preflight)) {
-    console.error('release cleanup: give --after or --preflight')
-    process.exitCode = 2
-  } else {
-    process.exitCode = cleanup({ mode: values.after ? 'after' : 'preflight' })
-  }
+  const { values } = parseArgs({ options: {
+    'after': { type: 'boolean' },
+    'preflight': { type: 'boolean' },
+    'work-folder': { type: 'string' },
+    'temp-folder': { type: 'string' },
+  } })
+  const mode = Boolean(values.after) === Boolean(values.preflight) ? undefined : values.after ? 'after' : 'preflight'
+  process.exitCode = cleanup({ mode, workFolder: values['work-folder'], tempFolder: values['temp-folder'], log: line => (line === USAGE ? console.error : console.log)(line) })
 }

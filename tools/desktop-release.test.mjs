@@ -95,12 +95,12 @@ test('the build takes the lock and names its owner, and only the cleanup tool re
 
 test('the cleanup tool repairs before the tag checks and cleans up always', () => {
   const index = name => steps.indexOf(stepNamed(name))
-  assert.match(stepNamed('Repair what an earlier run left').run, /^node tools\/release-run-cleanup\.mjs --preflight$/m)
+  assert.match(stepNamed('Repair what an earlier run left').run, /^node tools\/release-run-cleanup\.mjs --preflight --work-folder "\$GITHUB_WORKSPACE" --temp-folder "\$RUNNER_TEMP"$/m)
   assert.ok(index('Repair what an earlier run left') < index('Check the tag against the release file'), 'the preflight runs after the tag checks')
   assert.ok(index('Repair what an earlier run left') < index('Build the disk image'), 'the preflight runs after the build')
   const after = stepNamed('Clean up the run')
   assert.equal(after.if, 'always()')
-  assert.match(after.run, /^node tools\/release-run-cleanup\.mjs --after$/m)
+  assert.match(after.run, /^node tools\/release-run-cleanup\.mjs --after --work-folder "\$GITHUB_WORKSPACE" --temp-folder "\$RUNNER_TEMP"$/m)
   assert.ok(index('Clean up the run') < index('Store the disk image in R2'), 'the signing files stay during the upload')
 })
 
