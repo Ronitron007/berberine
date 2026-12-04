@@ -1,18 +1,22 @@
 /**
- * One row of the Widgets tab (`main_widget.widgets`). The head shows the title, the slug, the status, and the state
- * rev. A click opens the details: each other field of the row, and the controls Show or Hide for a widget with a
- * window (`main_widget.window_state`), Turn off or Turn on, and Remove. A widget with a window also shows its layer,
+ * One row of the Widgets tab (`main_widget.widgets`). The head shows the title, the slug, and the status. A click opens
+ * the details: the fields of the query `widget` of main, the window, and the controls Show or Hide for a widget with a
+ * window (`main_widget.window_state`), Turn off or Turn on, and Remove. The row reads `widget` when the pointer enters
+ * its head or the head gets focus, so the details usually show at once. On a change frame, only a row with open details
+ * reads `widget` again; another row reads it again at the next pointer enter, focus, or open (`main_widget.refresh.prefetch`). A widget with a window also shows its layer,
  * its lock, and its position, with a switch for the layer, a switch for the lock, and Reset position
  * (`window_manager.panel`).
  * @module @deepwidgets/shell/main-widget/widget-row
  */
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
+import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
 import { useCall } from './call.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
-import { ProgramTextSchema, type Widget } from './schema.ts'
+import { useChangeCount } from '@deepwidgets/widget-kit'
+import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
 
 function Field({ label, children }: { label: string, children: ReactNode }) {
   return (
@@ -214,8 +218,122 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
   )
 }
 
-function Details({ id, widget, control }: { id: string, widget: Widget, control: RowControl }) {
-  const { status, catalog, state, program, actions, source, rows } = widget
+/**
+ * main_widget.refresh.prefetch: the answer of the query `widget` for one row. `at` is the change count of the core when
+ * the read started. An answer of an older count than the current one is stale.
+ */
+interface DetailRead {
+  /**
+   * The newest details. Details replace them only when their read started at the same or a newer count, also while a
+   * later read runs, so frames that come faster than a read answers still bring each new answer. An error keeps them.
+   */
+  good: { at: number, detail: WidgetDetail } | undefined
+  /** The error of a read newer than `good`. The next details of the same or a newer count clear it. */
+  error: { at: number, message: string } | undefined
+}
+
+interface DetailCache {
+  read: DetailRead
+  /** The current change count. */
+  at: number
+  /** Read `widget` of the row, unless a read of the current count runs or gave the details. After an error, it reads again. */
+  fetch: () => void
+  /** Mark the answer as stale, after a control of the row changed the widget. */
+  invalidate: () => void
+}
+
+function useDetail(slug: string): DetailCache {
+  const call = useCall()
+  const changes = useChangeCount()
+  // A control of the row changes the widget with no change frame for the row. A local count makes the answer stale.
+  const [own, setOwn] = useState(0)
+  const at = changes + own
+  const [read, setRead] = useState<DetailRead>({ good: undefined, error: undefined })
+  // The count of the last read that started, and the count of the last read that gave an error.
+  const started = useRef(-1)
+  const failed = useRef(-1)
+  const fetch = useCallback(() => {
+    if (started.current === at && failed.current !== at) return
+    started.current = at
+    failed.current = -1
+    void call('widget', { slug }).then((answer) => {
+      let message = answer.ok ? '' : answer.message
+      if (answer.ok) {
+        const parsed = WidgetDetailSchema.safeParse(answer.result)
+        if (parsed.success) {
+          const detail = parsed.data
+          // Details of an older read than the details on screen are dropped. A read again after an error has the same
+          // count, and its details replace the error.
+          setRead((previous) => {
+            if (previous.good !== undefined && previous.good.at > at) return previous
+            return { good: { at, detail }, error: previous.error !== undefined && previous.error.at > at ? previous.error : undefined }
+          })
+          return
+        }
+        message = `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}`
+      }
+      if (started.current === at) failed.current = at
+      // An error that is older than the details or the error on screen is dropped. Else it shows beside the details, which
+      // stay.
+      setRead((previous) => (previous.good !== undefined && previous.good.at >= at) || (previous.error !== undefined && previous.error.at > at)
+        ? previous
+        : { good: previous.good, error: { at, message } })
+    })
+  }, [call, slug, at])
+  return { read, at, fetch, invalidate: () => { setOwn((value) => value + 1) } }
+}
+
+/** The fields of the query `widget`: the catalog, the state, the program, the actions, the source, and the rows. */
+function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, detail: WidgetDetail }) {
+  const { catalog, state, program, actions, source, rows } = detail
+  return (
+    <>
+      <Field label="Catalog">{catalog === undefined ? <Muted>Only a live widget has one</Muted> : <code className="font-mono text-[12px]">{catalog}</code>}</Field>
+      <Field label="State">
+        {state === undefined ? <Muted><span data-dw="state-rev" data-rev="">No stored state</span></Muted> : (
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="tabular-nums" data-dw="state-rev" data-rev={String(state.rev)}>rev {state.rev}</span>
+            <StateView data={state.data} />
+          </div>
+        )}
+      </Field>
+      <Field label="Program">{program === undefined ? <Muted>No stored program</Muted> : <ProgramField slug={slug} rev={program.rev} />}</Field>
+      <Field label="Actions">{actions === undefined ? <Muted>Only a live widget lists them</Muted> : <ActionListView actions={actions} />}</Field>
+      <Field label="Source">
+        {source !== undefined ? <code className="block break-all font-mono text-[12px]" title={source}>{source}</code>
+          : <Muted>{agent ? 'Unknown' : 'Built in'}</Muted>}
+      </Field>
+      <Field label="Row">
+        {rows.length === 0 ? <Muted>No plugin row</Muted> : (
+          <ul className="flex flex-col gap-1">
+            {rows.map((row) => (
+              <li key={row.entryId} className="flex min-w-0 flex-col">
+                <span className="flex items-center gap-1.5">
+                  <code className="truncate font-mono text-[12px]" title={row.entryId}>{row.id}</code>
+                  {row.enabled ? null : <span className="dwm-kind">off</span>}
+                </span>
+                <code className="truncate font-mono text-[11px] text-muted-foreground">{row.name}</code>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Field>
+    </>
+  )
+}
+
+function Details({ id, widget, detail, control }: { id: string, widget: Widget, detail: DetailCache, control: RowControl }) {
+  const { status } = widget
+  const { fetch } = detail
+  // An open row reads `widget` at the open, and again at each change frame and after each control.
+  useEffect(() => { fetch() }, [fetch])
+  // At the open, an answer of a count before the open is stale: the row shows the loading state until a newer answer
+  // lands. After that, the row keeps its details on screen while it reads again, and each newer answer replaces them. A
+  // failed read again keeps the details, and its error shows beside them.
+  const [openAt] = useState(detail.at)
+  const { good, error } = detail.read
+  const loaded = good !== undefined && good.at >= openAt ? good.detail : undefined
+  const failure = error !== undefined && error.at >= openAt ? error.message : undefined
   const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
   const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
   return (
@@ -226,37 +344,10 @@ function Details({ id, widget, control }: { id: string, widget: Widget, control:
           <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
         </div>
       ) : null}
+      {failure === undefined ? null : <span className="text-destructive" role="alert" data-dw="detail-error">{failure}</span>}
       <dl className="dwm-fields">
-        <Field label="Catalog">{catalog === undefined ? <Muted>Only a live widget has one</Muted> : <code className="font-mono text-[12px]">{catalog}</code>}</Field>
-        <Field label="State">
-          {state === undefined ? <Muted>No stored state</Muted> : (
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="tabular-nums">rev {state.rev}</span>
-              <StateView data={state.data} />
-            </div>
-          )}
-        </Field>
-        <Field label="Program">{program === undefined ? <Muted>No stored program</Muted> : <ProgramField slug={widget.slug} rev={program.rev} />}</Field>
-        <Field label="Actions">{actions === undefined ? <Muted>Only a live widget lists them</Muted> : <ActionListView actions={actions} />}</Field>
-        <Field label="Source">
-          {source !== undefined ? <code className="block break-all font-mono text-[12px]" title={source}>{source}</code>
-            : <Muted>{widget.agent ? 'Unknown' : 'Built in'}</Muted>}
-        </Field>
-        <Field label="Row">
-          {rows.length === 0 ? <Muted>No plugin row</Muted> : (
-            <ul className="flex flex-col gap-1">
-              {rows.map((row) => (
-                <li key={row.entryId} className="flex min-w-0 flex-col">
-                  <span className="flex items-center gap-1.5">
-                    <code className="truncate font-mono text-[12px]" title={row.entryId}>{row.id}</code>
-                    {row.enabled ? null : <span className="dwm-kind">off</span>}
-                  </span>
-                  <code className="truncate font-mono text-[11px] text-muted-foreground">{row.name}</code>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Field>
+        {loaded === undefined ? <><dt className="sr-only">Details</dt><dd className="m-0"><div className="dw-skeleton" aria-busy="true" data-dw="detail-loading" /></dd></>
+          : <DetailFields slug={widget.slug} agent={widget.agent} detail={loaded} />}
         <Field label="Window">
           {windowState === undefined ? <Muted>No window</Muted>
             : <span data-dw="window" data-window={windowState}>{windowLabel}</span>}
@@ -272,11 +363,13 @@ function Details({ id, widget, control }: { id: string, widget: Widget, control:
 export function WidgetRow({ widget, onChanged }: { widget: Widget, onChanged: () => void }) {
   const [open, setOpen] = useState(false)
   const detailsId = useId()
-  const { slug, title, status, state, agent } = widget
-  const control = useRowControl(slug, onChanged)
+  const { slug, title, status, agent } = widget
+  const detail = useDetail(slug)
+  const control = useRowControl(slug, () => { detail.invalidate(); onChanged() })
   return (
     <li className="dwm-row" data-dw="widget-row" data-slug={slug} data-open={open ? 'true' : 'false'}>
-      <button type="button" className="dwm-row-head" aria-expanded={open} aria-controls={detailsId} onClick={() => { setOpen(!open) }} data-dw="row-toggle">
+      <button type="button" className="dwm-row-head" aria-expanded={open} aria-controls={detailsId} onClick={() => { setOpen(!open) }}
+        onPointerEnter={detail.fetch} onFocus={detail.fetch} data-dw="row-toggle">
         <ChevronRight className="dwm-chevron" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium text-foreground">{title ?? slug}</span>
@@ -288,11 +381,8 @@ export function WidgetRow({ widget, onChanged }: { widget: Widget, onChanged: ()
           </span>
         </span>
         <StatusPill status={status} />
-        <span className="dwm-rev" data-dw="state-rev" data-rev={state === undefined ? '' : String(state.rev)} title="The rev of the stored state">
-          {state === undefined ? 'no state' : `rev ${String(state.rev)}`}
-        </span>
       </button>
-      {open ? <Details id={detailsId} widget={widget} control={control} /> : null}
+      {open ? <Details id={detailsId} widget={widget} detail={detail} control={control} /> : null}
     </li>
   )
 }

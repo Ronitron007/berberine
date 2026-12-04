@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Plug, Unplug } from 'lucide-react'
+import { usePageVisible } from '@deepwidgets/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { useCall } from './call.tsx'
@@ -133,23 +134,19 @@ function ConnectRow({ app, base, refresh }: { app: ConnectApp, base: unknown, re
 }
 
 /**
- * connect.wizard.async: read the query again each second while a change runs. While a row waits for the first call, read
- * it each second only while the panel shows, and once when the panel shows again, so that the row shows Connected soon
- * after the first call of its chat app.
+ * connect.wizard.async: read the query again each second while a change runs, or while a row waits for the first call,
+ * so that the row shows Connected soon after the first call of its chat app. The timer runs only while the panel shows
+ * (`main_widget.refresh.open`). The core reads the query one time when the panel shows again.
  */
-function usePoll(mode: 'always' | 'visible' | 'off', refresh: () => void): void {
+function usePoll(on: boolean, refresh: () => void): void {
   const latest = useRef(refresh)
+  const visible = usePageVisible()
   useEffect(() => { latest.current = refresh })
   useEffect(() => {
-    if (mode === 'off') return
-    const tick = (): void => { if (mode === 'always' || document.visibilityState === 'visible') latest.current() }
-    const timer = setInterval(tick, 1000)
-    document.addEventListener('visibilitychange', tick)
-    return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', tick)
-    }
-  }, [mode])
+    if (!on || !visible) return
+    const timer = setInterval(() => { latest.current() }, 1000)
+    return () => { clearInterval(timer) }
+  }, [on, visible])
 }
 
 /** The Connect tab: one row for each chat app. `apps` is null while the query loads. */
@@ -158,7 +155,7 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
   const rows = parsed?.success === true ? parsed.data : []
   const running = rows.some((app) => app.change?.state === 'running')
   const waiting = rows.some((app) => connectState(app) === 'waiting')
-  usePoll(running ? 'always' : waiting ? 'visible' : 'off', refresh)
+  usePoll(running || waiting, refresh)
   const extra = { 'data-busy': running ? 'true' : 'false' }
   if (parsed === undefined) return <Section title="Chat apps" dw="connect-apps" extra={extra}><Loading /></Section>
   if (!parsed.success) return <Section title="Chat apps" dw="connect-apps" extra={extra}><SectionProblem text={`The host gave the chat apps in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>

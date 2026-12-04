@@ -300,6 +300,58 @@ async function cdpReloadUntil(wsUrl, expression, want) {
   }
 }
 
+/**
+ * Run `declaration` with `this` set to the one DesktopMenuBar of Electron main, over the main inspector, as
+ * withMenuBar of tools/smoke-desktop.mjs does. Gives the value that the declaration returns.
+ */
+async function withMenuBar(mainInspectPort, declaration) {
+  const targets = await listTargets(mainInspectPort)
+  if (typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('main inspector: no target')
+  const socket = new WebSocket(targets[0].webSocketDebuggerUrl)
+  const waiting = new Map()
+  let nextId = 0
+  await new Promise((resolveOpen, rejectOpen) => {
+    socket.addEventListener('open', () => { resolveOpen() })
+    socket.addEventListener('error', () => { rejectOpen(new Error('main inspector websocket error')) })
+  })
+  socket.addEventListener('message', (event) => {
+    const msg = JSON.parse(String(event.data))
+    const pending = waiting.get(msg.id)
+    if (pending === undefined) return
+    waiting.delete(msg.id)
+    if (msg.error) pending.reject(new Error(msg.error.message))
+    else pending.resolve(msg.result)
+  })
+  const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+    nextId += 1
+    waiting.set(nextId, { resolve: resolveSend, reject: rejectSend })
+    socket.send(JSON.stringify({ id: nextId, method, params }))
+  })
+  try {
+    const proto = await send('Runtime.evaluate', { expression: 'Function.prototype' })
+    const functions = await send('Runtime.queryObjects', { prototypeObjectId: proto?.result?.objectId })
+    const classProto = await send('Runtime.callFunctionOn', {
+      objectId: functions?.objects?.objectId,
+      functionDeclaration: 'function () { const found = this.filter((fn) => fn.name === "DesktopMenuBar" && typeof fn.prototype?.open === "function"); if (found.length !== 1) throw new Error("DesktopMenuBar classes " + found.length); return found[0].prototype }',
+    })
+    if (typeof classProto?.result?.objectId !== 'string') throw new Error('main: no DesktopMenuBar prototype')
+    const instances = await send('Runtime.queryObjects', { prototypeObjectId: classProto.result.objectId })
+    const call = await send('Runtime.callFunctionOn', {
+      objectId: instances?.objects?.objectId,
+      returnByValue: true,
+      functionDeclaration: `function () { if (this.length !== 1) throw new Error("DesktopMenuBar instances " + this.length); return (${declaration}).call(this[0]) }`,
+    })
+    if (call?.exceptionDetails) throw new Error(String(call.exceptionDetails.exception?.description ?? call.exceptionDetails.text ?? 'main call failed'))
+    return call?.result?.value
+  } finally {
+    socket.close()
+  }
+}
+
+/** A click on the menu bar icon: the click event of the Tray, with the bounds of the icon. Gives the panel state. */
+const CLICK_ICON = "function () { this.tray.emit('click', { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, triggeredByAccessibility: false }, this.tray.getBounds()); return true }"
+const PANEL_SHOWN = 'function () { return this.menubar.window?.isVisible() === true }'
+
 async function listTargets(port) {
   const res = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(3_000) })
   if (!res.ok) return []
@@ -648,17 +700,35 @@ try {
   const canvasTarget = await waitForTarget(activeApp.rendererPort, (t) => String(t.url).startsWith('dsh-app://w-canvas.widget/widget/canvas/'), 180_000).catch((error) => ({ url: '', error: String(error) }))
   check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
-  // Wait until main widget UI renders sample row and capture screenshot
+  // main_widget.refresh.open: the closed panel reads and paints nothing. Open it with a click on the menu bar icon, as
+  // DSH_SMOKE_MAIN does, wait until the page renders the sample row, and close it again. hideOnBlur is off while the
+  // panel is open, so another app in front does not close it.
+  const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
+  await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
   const mainReadyDeadline = Date.now() + 30_000
   let mainText = ''
+  let sampleRow = false
   while (Date.now() < mainReadyDeadline) {
-    mainText = String(await cdpEvaluate(mainTarget.webSocketDebuggerUrl, 'document.body?.innerText ?? ""').catch(() => ''))
-    if (mainText.includes('sample')) break
+    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, '({ text: document.body?.innerText ?? "", row: document.querySelector(\'[data-dw=widget-row][data-slug="sample"]\') !== null })').catch(() => undefined)
+    mainText = String(page?.text ?? '')
+    sampleRow = page?.row === true
+    if (sampleRow && mainText.includes('sample')) break
     await delay(300)
   }
-  check('main panel renders sample widget row', mainText.includes('sample'), mainText.slice(0, 200))
+  check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
+  check('main panel renders sample widget row', sampleRow && mainText.includes('sample'), mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
+  await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
+  await withMenuBar(activeApp.mainInspectPort, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
+  const closedDeadline = Date.now() + 10_000
+  let panelShown = true
+  while (Date.now() < closedDeadline) {
+    panelShown = await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN)
+    if (!panelShown) break
+    await delay(200)
+  }
+  check('main panel closes from a second click on the menu bar icon', !panelShown)
   await cdpScreenshot(sampleTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-sample-window.png'))
 
   // 4. Verify loginItem.settable === true & kit reaches ready with 10 physical core symlinks

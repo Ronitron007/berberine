@@ -254,6 +254,8 @@ These spec rules hold only at the MCP server. Agent code can break each one unti
 
 - `main_widget.reviews`: only a built-in row can call `asHost`.
 
+- `grants.card`: a plugin turns on, and the kit adds a package for an agent, only after the Allow of the operator (`docs/specs/grants.md`, proposed on 2026-12-04).
+
 The decisions `widget.agent_code_v1` and `standing.hard.agent_code` accept full Node rights for agent code in v1. The permission layer is the later iteration that these decisions name.
 
 ## Hard problems that stay open `standing.hard`
