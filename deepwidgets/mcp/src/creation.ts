@@ -815,7 +815,7 @@ export class WidgetInstaller {
     for (const [name, spec] of Object.entries(manifest?.dependencies ?? {})) {
       if (!names.has(name) || typeof spec !== 'string') continue
       const packageManifest = await this.packageManifestOf(name, anchor)
-      if (packageManifest !== undefined && packageManifest.patch === false && !selected.includes(name)) continue
+      if (packageManifest !== undefined && !packageManifest.patch && !selected.includes(name)) continue
       if (Object.hasOwn(shipped, name)) {
         out.push({ name, installed: true })
         continue

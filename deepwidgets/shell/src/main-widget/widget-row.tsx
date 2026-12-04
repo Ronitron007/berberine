@@ -220,15 +220,20 @@ function WindowFields({ windowData, control }: { windowData: NonNullable<Widget[
 
 /**
  * main_widget.refresh.prefetch: the answer of the query `widget` for one row. `at` is the change count of the core when
- * the read started: an answer of an older count is stale, and the row shows the loading state until a new read answers.
+ * the read started. An answer of an older count than the current one is stale.
  */
 type DetailRead =
   | { at: number, detail: WidgetDetail }
   | { at: number, error: string }
 
 interface DetailCache {
-  /** The answer of the current change count. Undefined while no read of the current count has answered. */
-  current: DetailRead | undefined
+  /**
+   * The newest answer. An answer replaces it only when its read started at a newer count, also while a later read runs,
+   * so frames that come faster than a read answers still bring each new answer.
+   */
+  read: DetailRead | undefined
+  /** The current change count. */
+  at: number
   /** Read `widget` of the row, unless a read of the current count runs or gave the details. After an error, it reads again. */
   fetch: () => void
   /** Mark the answer as stale, after a control of the row changed the widget. */
@@ -250,19 +255,20 @@ function useDetail(slug: string): DetailCache {
     started.current = at
     failed.current = -1
     void call('widget', { slug }).then((answer) => {
-      // A later read started: its answer wins.
-      if (started.current !== at) return
-      if (!answer.ok) {
-        failed.current = at
-        setRead({ at, error: answer.message })
-        return
+      let next: DetailRead
+      if (answer.ok) {
+        const parsed = WidgetDetailSchema.safeParse(answer.result)
+        next = parsed.success ? { at, detail: parsed.data } : { at, error: `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}` }
+      } else {
+        next = { at, error: answer.message }
       }
-      const parsed = WidgetDetailSchema.safeParse(answer.result)
-      if (!parsed.success) failed.current = at
-      setRead(parsed.success ? { at, detail: parsed.data } : { at, error: `The host gave the details in a shape that the page can not read: ${z.prettifyError(parsed.error)}` })
+      if ('error' in next && started.current === at) failed.current = at
+      // Only an answer of an older read than the one that the row has is dropped. A read again after an error has the
+      // same count, and its answer replaces the error.
+      setRead((previous) => previous !== undefined && (previous.at > at || (previous.at === at && 'detail' in previous)) ? previous : next)
     })
   }, [call, slug, at])
-  return { current: read?.at === at ? read : undefined, fetch, invalidate: () => { setOwn((value) => value + 1) } }
+  return { read, at, fetch, invalidate: () => { setOwn((value) => value + 1) } }
 }
 
 /** The fields of the query `widget`: the catalog, the state, the program, the actions, the source, and the rows. */
@@ -306,10 +312,13 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
 
 function Details({ id, widget, detail, control }: { id: string, widget: Widget, detail: DetailCache, control: RowControl }) {
   const { status } = widget
-  const { current: read, fetch } = detail
-  // An open row reads `widget` at the open, and again at each change frame and after each control. It never shows an
-  // answer of an older change count.
+  const { fetch } = detail
+  // An open row reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
+  // At the open, an answer of a count before the open is stale: the row shows the loading state until a newer answer
+  // lands. After that, the row keeps its answer on screen while it reads again, and each newer answer replaces it.
+  const [openAt] = useState(detail.at)
+  const read = detail.read !== undefined && detail.read.at >= openAt ? detail.read : undefined
   const loaded = read !== undefined && 'detail' in read ? read.detail : undefined
   const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
   const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'

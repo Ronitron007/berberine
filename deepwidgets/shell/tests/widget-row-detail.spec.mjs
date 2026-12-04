@@ -1,9 +1,11 @@
 /**
  * The detail read of a row of the Widgets tab of main (spec main_widget, part main_widget.refresh.prefetch). A row reads
- * the query `widget` when the pointer enters its head. An answer of an older change count must never show: a row that
- * the pointer entered, and that then got a change frame while it was closed, shows the loading state at the open until
- * the new read answers (finding stale_detail_on_open of the review of #257). After an error, a new pointer enter or open
- * reads again (finding error_blocks_retry). The check replaces useChangeCount of the widget kit with a stub, and gives
+ * the query `widget` when the pointer enters its head. A row that the pointer entered, and that then got a change frame
+ * while it was closed, shows the loading state at the open until the new read answers (finding stale_detail_on_open of
+ * the review of #257). An open row that shows an answer keeps it on screen while it reads again after a frame, and each
+ * answer of a newer read replaces it, also under a burst of frames that come faster than a read answers. Only an answer
+ * older than the one on screen is dropped (finding open_row_flicker of the verify of 47632b06). After an error, a new
+ * pointer enter or open reads again (finding error_blocks_retry). The check replaces useChangeCount of the widget kit with a stub, and gives
  * the row a tool provider whose answers the check settles. Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
 import { act, createElement as h } from 'react'
@@ -81,11 +83,45 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     expect(node.querySelector('[data-dw=detail-loading]')).not.toBeNull()
     await settle(calls[1], detail(2))
     expect(rev(node)).toBe('2')
-    // A change frame while the row is open: the row reads again, and shows rev 2 only until the new answer.
-    stub.count = 2
-    draw()
+  })
+
+  it('keeps the answer of an open row on screen under a burst of frames, and takes each newer answer', async () => {
+    const { tools, calls } = provider()
+    const { node, draw } = render(tools)
+    act(() => { head(node).click() })
+    await settle(calls[0], detail(1))
+    expect(rev(node)).toBe('1')
+    // Three frames before any read answers: each frame starts a read, and the row keeps rev 1, with no loading state.
+    for (const count of [1, 2, 3]) {
+      stub.count = count
+      draw()
+      expect(rev(node)).toBe('1')
+      expect(node.querySelector('[data-dw=detail-loading]')).toBeNull()
+    }
+    expect(calls).toHaveLength(4)
+    // The read of frame 1 answers after the read of frame 3 started: its answer is newer than rev 1, so it shows.
+    await settle(calls[1], detail(2))
+    expect(rev(node)).toBe('2')
+    await settle(calls[3], detail(4))
+    expect(rev(node)).toBe('4')
+    // The read of frame 2 answers last: it is older than the answer on screen, so it is dropped.
+    await settle(calls[2], detail(3))
+    expect(rev(node)).toBe('4')
+  })
+
+  it('takes an answer that is newer than the one on screen, also when a later read has started', async () => {
+    const { tools, calls } = provider()
+    const { node, draw } = render(tools)
+    act(() => { head(node).click() })
+    await settle(calls[0], detail(1))
+    for (const count of [1, 2]) {
+      stub.count = count
+      draw()
+    }
     expect(calls).toHaveLength(3)
-    expect(rev(node)).toBeNull()
+    // The read of frame 1 answers while the read of frame 2 still runs.
+    await settle(calls[1], detail(2))
+    expect(rev(node)).toBe('2')
     await settle(calls[2], detail(3))
     expect(rev(node)).toBe('3')
   })
