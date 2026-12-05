@@ -33,7 +33,7 @@ try {
   const listed = (await host.list()).map((w) => w.slug)
   check('after the restart, widget a is live', listed.includes('a'), short(listed))
   const ins2 = await host.inspector()
-  await ins2.run(`return wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'user' })`)
+  await ins2.run(`return wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'page' })`)
   check('the user edit is stored', (await host.programText('a')).text?.includes('EDITED BY USER') === true)
   const r3 = await host.call('widget_install', { dir: v2 })
   const p = await host.programText('a')

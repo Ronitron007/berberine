@@ -175,7 +175,7 @@
  * The render check must pass, and the window of canvas must show. With the window hidden by the Hide of main, six
  * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
- * must name the user only for that edit. An image dropped on the board must show with no policy error, and the board
+ * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
  * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
  * must not install it again. Each other run sets DEEPWIDGETS_SEED=off, so the app installs no seed widget.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
@@ -3493,9 +3493,9 @@ async function checkCanvas(deadline) {
   const feed = await tool('widget_changes', { since: start.body?.cursor })
   const own = (feed.body?.changes ?? []).filter((change) => change.slug === slug && change.kind === 'state')
   note(`canvas changes=${JSON.stringify(own.map((change) => [change.action, change.by]))}`)
-  const byUser = own.filter((change) => change.by === 'user')
-  if (byUser.length === 0 || byUser.some((change) => change.action !== 'sync')) return `canvas: widget_changes does not name the user for the sync only: ${JSON.stringify(own)}`
-  if (own.filter((change) => change.action !== 'sync').some((change) => change.by === 'user')) return `canvas: an agent call is named as the user: ${JSON.stringify(own)}`
+  const byPage = own.filter((change) => change.by === 'page')
+  if (byPage.length === 0 || byPage.some((change) => change.action !== 'sync')) return `canvas: widget_changes does not name the page for the sync only: ${JSON.stringify(own)}`
+  if (own.filter((change) => change.action !== 'sync').some((change) => change.by === 'page')) return `canvas: an agent call is named as the page: ${JSON.stringify(own)}`
 
   const dropped = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, `(async () => {
     const violations = []

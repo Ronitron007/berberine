@@ -435,7 +435,7 @@ export interface CallOutcome {
 
 /** Options of `call()`. */
 export interface CallOptions {
-  /** Who calls, for example `user` or an agent name. */
+  /** Who calls, for example `page` (a call through the page of the widget, usually the person) or an agent name. */
   caller: string
   /** With a request id, a retried mutation runs once (also after a host restart). */
   requestId?: string
@@ -1731,7 +1731,7 @@ export function apply(ctx: Context, config: Config): void {
             }
             const { action, args, requestId } = body as { action: string, args?: unknown, requestId?: unknown }
             if (requestId !== undefined && typeof requestId !== 'string') throw new WidgetError('bad-request', 'requestId must be a string')
-            const out = await call(slug, action, args, { caller: 'user', ...(requestId === undefined ? {} : { requestId }) })
+            const out = await call(slug, action, args, { caller: 'page', ...(requestId === undefined ? {} : { requestId }) })
             return json(200, { ok: true, result: out.result, rev: out.rev, ...(out.replayed ? { replayed: true } : {}), ...(out.resultLost ? { resultLost: true } : {}) })
           } catch (error) {
             return failure(error)
