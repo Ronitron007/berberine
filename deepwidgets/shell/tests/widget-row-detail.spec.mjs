@@ -1,13 +1,15 @@
 /**
- * The detail read of a row of the Widgets tab of main (spec main_widget, part main_widget.refresh.prefetch). A row reads
- * the query `widget` when the pointer enters its head. A row that the pointer entered, and that then got a change frame
+ * The detail read of a tile of the Widgets tab of main (spec main_widget, part main_widget.refresh.prefetch). A tile
+ * reads the query `widget` when the pointer enters its body (the head), and a click on the body opens the detail view
+ * (main_widget.widgets, unit main.tiles). Below, a row is the tile and its detail. A row that the pointer entered, and that then got a change frame
  * while it was closed, shows the loading state at the open until the new read answers (finding stale_detail_on_open of
  * the review of #257). An open row that shows an answer keeps it on screen while it reads again after a frame, and each
  * answer of a newer read replaces it, also under a burst of frames that come faster than a read answers. Only an answer
  * older than the one on screen is dropped (finding open_row_flicker of the verify of 47632b06). A failed read again keeps
  * the details on screen and shows its error beside them (finding failed_reread_wipes of the review of b3e095c7). An error
  * of an older read than the error on screen is dropped (finding older_error_wins of the review of c71d2c6c). After an error, a new
- * pointer enter or open reads again (finding error_blocks_retry). The check replaces useChangeCount of the widget kit with a stub, and gives
+ * pointer enter or open reads again (finding error_blocks_retry). The check renders the board of the tab with one widget,
+ * and replaces useChangeCount of the widget kit with a stub, and gives
  * the row a tool provider whose answers the check settles. Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
 import { act, createElement as h } from 'react'
@@ -18,11 +20,11 @@ const stub = vi.hoisted(() => ({ count: 0 }))
 
 vi.mock('@deepwidgets/widget-kit', () => ({ useChangeCount: () => stub.count, usePageVisible: () => true }))
 
-let WidgetRow
+let WidgetBoard
 let CallProvider
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
-  ;({ WidgetRow } = await import('../src/main-widget/widget-row.tsx'))
+  ;({ WidgetBoard } = await import('../src/main-widget/widget-board.tsx'))
   ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
 })
 
@@ -50,7 +52,7 @@ function render(tools) {
   const node = document.createElement('div')
   document.body.append(node)
   const root = createRoot(node)
-  const draw = () => { act(() => { root.render(h(CallProvider, { tools }, h(WidgetRow, { widget, onChanged: () => {} }))) }) }
+  const draw = () => { act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets: [widget], onChanged: () => {} }))) }) }
   draw()
   mounted = { root, node }
   return { node, draw }
@@ -189,7 +191,8 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     expect(calls).toHaveLength(3)
     await settle(calls[2], detail(4))
     expect(rev(node)).toBe('4')
-    // With the details of this count, a new pointer enter reads nothing.
+    // With the details of this count, a new pointer enter on the tile reads nothing.
+    act(() => { node.querySelector('[data-dw=detail-back]').click() })
     leave(node)
     enter(node)
     expect(calls).toHaveLength(3)

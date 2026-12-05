@@ -410,9 +410,12 @@ export function DetailView({ widget, detail, control, onBack }: { widget: Widget
       <details className="dwm-facts" data-dw="facts">
         <summary>
           <span>Details</span>
-          <span data-dw="state-rev" data-rev={rev === undefined ? '' : String(rev)}>
-            <code className="font-mono">{widget.slug}</code> · {loaded === undefined ? 'loading' : rev === undefined ? 'no state' : `rev ${String(rev)}`}
-          </span>
+          {/* The rev mark shows only with the fields of the query widget: no mark while they load. */}
+          {loaded === undefined ? <span><code className="font-mono">{widget.slug}</code> · loading</span> : (
+            <span data-dw="state-rev" data-rev={rev === undefined ? '' : String(rev)}>
+              <code className="font-mono">{widget.slug}</code> · {rev === undefined ? 'no state' : `rev ${String(rev)}`}
+            </span>
+          )}
         </summary>
         <dl className="dwm-fields">
           {loaded === undefined ? <><dt className="sr-only">Details</dt><dd className="m-0"><div className="dw-skeleton" aria-busy="true" data-dw="detail-loading" /></dd></>
