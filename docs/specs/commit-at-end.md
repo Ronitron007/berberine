@@ -302,4 +302,4 @@ The operator did not decide these details. The author settled each one, and the 
 
 - The deep copy costs time for a large state. The unit `commit.runtime` measures one copy of the state of `canvas` after 200 shapes, and records the result in its pull request.
 
-- At `0cca016d07`, `turn_delivery.acceptance` and the row `turn.call_record` of `docs/plans/widget-turn-delivery.md` expect two `state` records for a two-write call. The `turn_delivery` spec owns that text.
+- At `d0aa378462`, the check of the row `turn.call_record` in `docs/plans/widget-turn-delivery.md` expects two `state` records for a two-write call. `turn_delivery.acceptance` at that commit expects one, as this spec does. The `turn_delivery` plan owns that text.
