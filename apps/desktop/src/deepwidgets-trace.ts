@@ -65,7 +65,7 @@ export class DesktopTraceSteps {
   /**
    * Record `host-ready`, then post every kept step to this Host.
    * @param url - Host URL from the ready event.
-   * @param cookie - Host cookie from `authenticateWebHost`.
+   * @param cookie - Host cookie from `ready.authenticationCookie` of the ready event.
    */
   hostReady(url: string, cookie: string): void {
     this.target = undefined

@@ -53,9 +53,10 @@
 - id: jobs
   disabled: true
 
-# deepwidgets-trim: cordis boot row that the probe does not use
-- id: office-to-pdf
-  disabled: true
+# deepwidgets-trim: upstream removed the row office-to-pdf after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: cordis boot row that the probe does not use
+# - id: office-to-pdf
+#   disabled: true
 
 # deepwidgets-trim: cordis boot row that the probe does not use
 - id: open-in-app
@@ -230,13 +231,15 @@
 - id: ui-settings-models
   disabled: true
 
-# deepwidgets-trim: DSH workspace screen
-- id: ui-settings-plugin-inventory
-  disabled: true
+# deepwidgets-trim: upstream removed the row ui-settings-plugin-inventory after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: DSH workspace screen
+# - id: ui-settings-plugin-inventory
+#   disabled: true
 
-# deepwidgets-trim: DSH workspace screen
-- id: ui-settings-plugins
-  disabled: true
+# deepwidgets-trim: upstream removed the row ui-settings-plugins after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: DSH workspace screen
+# - id: ui-settings-plugins
+#   disabled: true
 
 # deepwidgets-trim: DSH workspace screen
 - id: ui-settings-web-search
@@ -276,6 +279,38 @@
 
 # deepwidgets-trim: DSH workspace screen
 - id: ui-workflow-run
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-dockkit
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-responsive
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-session-panel
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-session-status
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: remote-connection
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: script-realm
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: script-realm-iframe
+  disabled: true
+
+# deepwidgets-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: shared-texture
   disabled: true
 
 # area: api-controllers
@@ -438,9 +473,10 @@
 
 # area: telemetry-account-credentials
 
-# deepwidgets-trim: telemetry or account, not needed for boot
-- id: account-controller
-  disabled: true
+# deepwidgets-trim: upstream removed the row account-controller after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: telemetry or account, not needed for boot
+# - id: account-controller
+#   disabled: true
 
 # deepwidgets-trim: telemetry or account, not needed for boot
 - id: deepseek-account
@@ -460,6 +496,26 @@
 
 # deepwidgets-trim: telemetry or account, not needed for boot
 - id: ui-settings-account
+  disabled: true
+
+# deepwidgets-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: cli-account
+  disabled: true
+
+# deepwidgets-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: deepseek-auth
+  disabled: true
+
+# deepwidgets-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: mcp-account
+  disabled: true
+
+# deepwidgets-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-account-notifications
+  disabled: true
+
+# deepwidgets-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-connector-account
   disabled: true
 
 # area: agent-llm-tools
@@ -568,13 +624,15 @@
 - id: tool-bash
   disabled: true
 
-# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
-- id: tool-executor-native
-  disabled: true
+# deepwidgets-trim: upstream removed the row tool-executor-native after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-executor-native
+#   disabled: true
 
-# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
-- id: tool-executor-ptc
-  disabled: true
+# deepwidgets-trim: upstream removed the row tool-executor-ptc after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-executor-ptc
+#   disabled: true
 
 # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
 - id: tool-fs
@@ -632,9 +690,10 @@
 - id: tool-workflow
   disabled: true
 
-# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
-- id: tool-working-directory
-  disabled: true
+# deepwidgets-trim: upstream removed the row tool-working-directory after ce7073d5 (upstream_sync.plan). Old lines:
+# # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-working-directory
+#   disabled: true
 
 # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
 - id: ui-agent-preset
@@ -662,6 +721,66 @@
 
 # deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope)
 - id: workflow-ptc
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: agent-team
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: tool-agent-team
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-agent-team
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: tool-registry-native
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: upstream-skills
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: skill-office
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: office-kit
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: workspace-dependencies
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: action-cards
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-action-cards
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: creation-recommendations
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-creation-recommendations
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: plugin-recommendations
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-plugin-recommendations
+  disabled: true
+
+# deepwidgets-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: mcp-manager
   disabled: true
 
 # area: settle

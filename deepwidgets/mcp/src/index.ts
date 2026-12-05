@@ -1403,6 +1403,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: '/mcp',
+    // The route checks the loopback source, the forward secret, and the MCP tokens itself. The web server requires a
+    // Connection session for a route by default (upstream 71753fdf91), and an agent has no session.
+    auth: 'anonymous',
     handler: (req, res) => handle(req, res).catch((error: unknown) => {
       ctx.logger.warn('mcp: a request failed', error)
       if (!res.headersSent) send(res, 500, { error: error instanceof Error ? error.message : String(error) })

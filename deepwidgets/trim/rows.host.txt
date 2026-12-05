@@ -23,7 +23,6 @@ storage   # start keep set
 storage-json   # start keep set
 storage-domain   # start keep set
 cordis-host-runner pending tools   # creation row. tools: row tools, off
-cordis-inspect-providers pending cordisInspect,tools   # creation row. cordisInspect: cordis-host-runner, pending on tools
 cordis-client-runner   # start keep set
 preset-cordis pending agentPresets   # creation row. agentPresets: row agent-preset-registry, off
 preset-standard pending agentPresets   # creation row. agentPresets: row agent-preset-registry, off
@@ -31,6 +30,7 @@ preset-ptc pending agentPresets   # creation row. agentPresets: row agent-preset
 webserver   # start keep set
 modules   # start keep set
 connection   # start keep set
+authentication-token   # auth provider of connection; upstream moved token auth out of connection (upstream_sync.plan)
 ui-layout   # start keep set
 session-controller pending agentDefaultModel,agents,attachments,fileUploads,fs,llm,sessionProjections,sessionQuery,sessions,workspaceRegistry   # agent rows off. fileUploads: file-upload, pending
 ui-session   # start keep set
@@ -38,6 +38,8 @@ remote-access   # start keep set
 typert-gateway   # start keep set
 api-remotes   # start keep set
 ui-renderer   # start keep set
+ui-slots   # library row; ui-renderer, ui-layout, and ui-theme import its exports (upstream_sync.plan)
+ui-primitives   # library row; ui-theme and ui-settings import its exports (upstream_sync.plan)
 ui-theme   # start keep set
 locale   # start keep set
 shortcuts   # start keep set
