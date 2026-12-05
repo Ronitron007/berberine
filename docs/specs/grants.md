@@ -2,7 +2,7 @@
 
 **Proposed on 2026-12-04. Written again on 2026-12-06 for the plugins of DSH.** This spec adds one flow. An agent asks for a plugin of DSH or for an npm package. The operator answers in the app. After an Allow, the host lets one widget use the plugin, or the kit adds the package. The host half of that widget then gets data from the plugin.
 
-The operator gave the direction on 2026-12-04 and on 2026-12-05 (`grants.direction`). The planning session made each other call, with no review of the operator. The operator can change each one (`grants.provisional`).
+The operator gave the direction from 2026-12-04 to 2026-12-06 (`grants.direction`). The planning session made each other call, with no review of the operator. The operator can change each one (`grants.provisional`).
 
 The first text of this spec was wrong on one point, and `grants.history` gives that point.
 
@@ -18,6 +18,8 @@ The operator said these things. They are the only decided parts of this spec.
 | 2026-12-04 | "the consent flow should also have things for npm packages" | The same flow adds a package to the kit. |
 | 2026-12-05 | "we only have the plugins that exist in the DSH's repo" | A plugin is a host row of DSH. This spec adds no new plugin. |
 | 2026-12-05 | "DSH in its harness gives an ability for you to go into create mode and create a new plugin but this is not something we have given access to" | In this spec, an agent can not write a plugin (`grants.later`). |
+| 2026-12-05 | "that is independence we want to give the common user" | These words are about a plugin that an agent writes, as Creator mode of DSH permits. |
+| 2026-12-06 | "Later goal", as the answer to the question "Is Creator mode for a common user a later goal of the app?" | Creator mode for a common user is a goal of the app for later. It is not in this spec. |
 
 ## How this spec fits the earlier decisions `grants.fit`
 
@@ -474,13 +476,9 @@ On 2026-12-04, the operator said this about a search of the plugins: "this is ra
 
 ## Open points `grants.open`
 
-One point waits for the operator.
+None waits for the operator.
 
-| Point | Words of the operator | The two readings |
-|---|---|---|
-| Creator mode for a common user | On 2026-12-05, about a plugin that an agent writes: "that is independence we want to give the common user" | In one reading, the app gives this later, and the item of `grants.later` is a goal. In the other reading, the plugins of DSH are that independence, and the app does not give Creator mode. |
-
-Each reading gives the same text for this spec. The point changes only `grants.later`.
+On 2026-12-06, the operator closed the point about Creator mode for a common user (`grants.direction`).
 
 ## History `grants.history`
 
@@ -492,7 +490,7 @@ Each reading gives the same text for this spec. The point changes only `grants.l
 
 ## Not in this spec `grants.later`
 
-- A plugin that an agent writes, as Creator mode of DSH lets an agent do (`grants.open`)
+- A plugin that an agent writes, as Creator mode of DSH permits. The operator made this a goal for later (`grants.direction`).
 
 - A plugin that is not a host row of the app, such as a DSH package with no row
 
