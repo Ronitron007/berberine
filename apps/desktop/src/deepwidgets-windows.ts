@@ -243,7 +243,7 @@ export class DesktopWidgetWindows {
   /**
    * Read the events of this Host. A stream of an earlier Host stops.
    * @param url - Host URL from the ready event.
-   * @param cookie - Host cookie from `authenticateWebHost`.
+   * @param cookie - Host cookie from `ready.authenticationCookie` of the ready event.
    */
   hostReady(url: string, cookie: string): void {
     if (this.stopped) return

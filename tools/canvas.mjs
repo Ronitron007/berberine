@@ -12,7 +12,7 @@
  * - an update that moves a shape routes its arrow again and moves the label of the arrow;
  * - remove of a bound shape unbinds the arrow, an arrow to an unknown id is refused, and mode 3d is refused;
  * - set replaces the board, and clear empties it;
- * - widget_changes names the agent, not the user, for each call.
+ * - widget_changes names the agent, not the page, for each call.
  * Each call must answer in at most 500 ms.
  * Prints `canvas: pass` and exits 0 only when every check passes. Needs `corepack pnpm run build:artifacts` first.
  */

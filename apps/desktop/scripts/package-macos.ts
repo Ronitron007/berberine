@@ -15,7 +15,7 @@ import {
   resolveDesktopAutoUpdateConfig,
   // deepwidgets-trim: packaged_app.rebrand. Added name.
   desktopAutoUpdateDisabled,
-} from './desktop-auto-update-environment.mjs'
+} from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { verifyMacOSAppUpdateConfig } from './macos-app-update-config.mjs'
 import { verifyMacOSNotarizedApplication, verifyMacOSSignature } from './verify-macos-signature.mjs'
 

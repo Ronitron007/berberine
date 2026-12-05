@@ -17,7 +17,7 @@ try {
   const ins = await host.inspector()
   const first = await recordOf(ins, 'a')
   check('the record of v1 has a seed hash', typeof first?.seed === 'string', short(first))
-  await ins.run(`return wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'user' })`)
+  await ins.run(`return wc.ctx.get('widgets').setProgram('a', 'root = Card([CardHeader("EDITED BY USER", "x")])', { by: 'page' })`)
   const edited = await recordOf(ins, 'a')
   check('the user edit is stored with the hash of v1', edited?.text.includes('EDITED BY USER') && edited?.seed === first?.seed, short(edited))
   const bad = writeWidget(work, 'a-bad', tpl, compose(program('SEED-P2'), afterRegister("if ('setProgram' in ctx.widgets) throw new Error('host only failure after register')")))
