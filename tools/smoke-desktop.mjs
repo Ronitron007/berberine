@@ -35,7 +35,7 @@
  * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
  * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
  * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
- * run: a row for sample, and no row for main. A pointer on the head of the row of sample reads the query widget before a
+ * run: a row for sample, and no row for main. A row is the tile of a widget and its detail view (main.tiles). A pointer on the head of the row of sample reads the query widget before a
  * click opens the row (main_widget.refresh.prefetch), and the open row shows the state rev. A state write of sample over
  * the host Loader must change the rev in that open row: the stream of main carries each change of another widget
  * (main_widget.widgets), and the open row reads widget again. The row of sample shows its state viewer, Turn off, and
@@ -76,6 +76,12 @@
  * run pnpm online. The check saves settings-kit.png in the same folder.
  * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
  * tab.
+ * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
+ * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
+ * the eye and the switch of a tile, the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
+ * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
+ * failed.png in $TMPDIR/deepwidgets-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
+ * unless a later check of the run needs the app (main_widget.panel).
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
  * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
  * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
