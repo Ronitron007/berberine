@@ -1,19 +1,19 @@
 /**
- * The Settings tab of the main widget (`main_widget.settings`). Each section is one view: the MCP modes, the widget kit,
- * the approved agents, the MCP port, and launch at login. The data comes from the query `settings` of main. A switch
+ * The Settings tab of the main widget (`main_widget.settings`). Each section is one view: the MCP modes, launch at login,
+ * the MCP port, the widget kit and the approved agents under the closed line Advanced, and Quit as the last row. The data comes from the query `settings` of main. A switch
  * calls one action of main (`setMode`, `setLoginItem`), shows the answer at once, and then runs `refresh`, so the query
  * reads the files and Electron main again. The controls of the widget kit (`kit.pane.view`) call `kitAdd`, `kitRemove`,
  * and `setRefuseBuilds` the same way. The page talks only to the host (`widget.page_channel`).
  * @module @deepwidgets/shell/main-widget/settings
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
-import { Check, Copy, Lock, Plus, Trash2, X } from 'lucide-react'
+import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
 import { usePageVisible } from '@deepwidgets/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { useCall } from './call.tsx'
+import { useAppQuit, useCall } from './call.tsx'
 import {
   KitAnswerSchema,
   LoginItemAnswerSchema,
@@ -471,5 +471,35 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
           : shown.status === undefined ? null : <p className="dwm-section-note" data-dw="login-hint">{STATUS_HINT[shown.status]}</p>}
       <CallError message={control.error} />
     </Section>
+  )
+}
+
+/**
+ * The widget kit and the approved agents under one closed line, Advanced (`main_widget.settings`). The sections stay
+ * mounted while the line is closed, so a change of the kit that runs keeps its state.
+ */
+export function AdvancedView({ children }: { children: ReactNode }) {
+  return (
+    <details className="dwm-advanced" data-dw="settings-advanced">
+      <summary className="dwm-advanced-summary">
+        <ChevronRight className="dwm-advanced-chevron" aria-hidden="true" />
+        <span className="font-medium text-foreground">Advanced</span>
+        <span className="ml-auto text-[11px] text-muted-foreground">Widget kit · Approved agents</span>
+      </summary>
+      <div className="dwm-advanced-body">{children}</div>
+    </details>
+  )
+}
+
+/** The last row of the tab: Quit, with the quit path of the menu item of the menu bar icon (`main_widget.panel`). */
+export function QuitAppView() {
+  const appQuit = useAppQuit()
+  return (
+    <div className="dwm-quit-row" data-dw="settings-quit">
+      <Button variant="outline" size="sm" onClick={appQuit.quit} disabled={appQuit.busy} data-dw="quit-app">
+        <Power aria-hidden="true" />{appQuit.busy ? 'Quitting…' : 'Quit berberine'}
+      </Button>
+      {appQuit.error === undefined ? null : <span className="text-xs text-destructive" role="alert" data-dw="control-error">{appQuit.error}</span>}
+    </div>
   )
 }

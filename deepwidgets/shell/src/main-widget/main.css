@@ -17,24 +17,135 @@
 /* The panels have forceMount: the panel of the tab that is not active stays mounted and hidden. */
 .dwm-tab-panel[data-state='inactive'] { display: none; }
 
-/* ---- one widget row ---- */
-.dwm-row { list-style: none; border: 1px solid var(--border); border-radius: var(--dsw-radius-md); background: var(--card); }
-.dwm-row[data-open='true'] { border-color: var(--dsw-alias-border-l3); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
-.dwm-row-head {
+/* ---- the tab bar: the tabs, and Quit at its end (main_widget.panel) ---- */
+.dwm-tabbar { display: flex; align-items: center; gap: 8px; }
+.dwm-tabbar .dwm-tabs-list { flex: 1; min-width: 0; }
+.dwm-quit { flex: none; }
+.dwm-quit-error { margin: 0; font-size: 12px; line-height: 16px; color: var(--destructive); }
+
+/* ---- the Widgets tab: the head, the tiles, the cards, and the detail (main_widget.widgets) ---- */
+.dwm-board-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 8px; }
+.dwm-kicker { font-size: 11px; font-weight: 600; line-height: 16px; letter-spacing: 0.04em; color: var(--muted-foreground); }
+.dwm-batch-error { margin: 0 0 8px; font-size: 12px; color: var(--destructive); }
+.dwm-filter { height: 30px; margin: 0 0 8px; font-size: 12px; }
+.dwm-cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.dwm-cards:empty { display: none; }
+.dwm-grid { display: grid; gap: 8px; }
+.dwm-grid[data-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dwm-grid[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dwm-face[hidden] { display: none; }
+/* The detail takes the place of the grid: the head of the tab and each other face hide. */
+.dwm-board[data-open='true'] .dwm-chrome,
+.dwm-board[data-open='true'] .dwm-face[data-open='false'] { display: none; }
+.dwm-board[data-open='true'] .dwm-grid,
+.dwm-board[data-open='true'] .dwm-cards { display: block; margin: 0; }
+
+.dwm-tile {
+  position: relative;
+  display: flex;
+  min-height: 92px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--dsw-radius-md);
+  background: var(--card);
+  color: var(--foreground);
+}
+.dwm-tile[data-lead='true'] { grid-column: 1 / -1; min-height: 104px; }
+.dwm-tile[data-face='hidden'] { background: var(--muted); color: var(--muted-foreground); }
+.dwm-tile[data-face='off'] { background: var(--muted); color: var(--muted-foreground); opacity: 0.6; }
+/* The Hive strip of a tile on screen (docs/brand/README.md): a fill, never text. */
+.dwm-tile-strip { position: absolute; top: 0; right: 0; left: 0; height: 4px; background: var(--bb-hive); border-bottom: 1px solid var(--bb-bark); }
+.dwm-tile-body {
   all: unset;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
   width: 100%;
-  padding: 8px 10px 8px 8px;
-  border-radius: var(--dsw-radius-md);
+  min-width: 0;
+  padding: 40px 12px 12px;
   cursor: pointer;
 }
-.dwm-row-head:hover { background: var(--accent); }
-.dwm-row-head:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.dwm-chevron { flex: none; width: 14px; height: 14px; color: var(--muted-foreground); transition: transform 120ms ease; }
-.dwm-row[data-open='true'] .dwm-chevron { transform: rotate(90deg); }
+.dwm-tile-body:hover { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
+.dwm-tile-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+.dwm-tile-title { overflow: hidden; font-family: var(--bb-font-brand); font-size: 14px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
+.dwm-tile-sub { overflow: hidden; font-size: 11px; line-height: 14px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+.dwm-tile-tools { position: absolute; top: 10px; right: 8px; left: 8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
+.dwm-tile-tools > * { pointer-events: auto; }
+.dwm-eye {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: var(--dsw-radius-sm);
+  background: var(--card);
+  color: var(--foreground);
+  cursor: pointer;
+}
+.dwm-eye svg { width: 14px; height: 14px; }
+.dwm-eye:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
+.dwm-eye:disabled,
+.dwm-eye[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.dwm-grid[data-compact='true'] .dwm-tile { min-height: 76px; }
+.dwm-grid[data-compact='true'] .dwm-tile-body { padding: 38px 8px 8px; }
+.dwm-grid[data-compact='true'] .dwm-tile-title { font-size: 12px; line-height: 16px; }
+.dwm-grid[data-compact='true'] .dwm-tile-tools { top: 8px; right: 6px; left: 6px; }
+
+.dwm-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid color-mix(in srgb, var(--destructive) 40%, var(--border));
+  border-radius: var(--dsw-radius-md);
+  background: color-mix(in srgb, var(--destructive) 7%, var(--card));
+}
+.dwm-card-body {
+  all: unset;
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.dwm-card-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
+.dwm-card-body strong { font-size: 13px; font-weight: 600; }
+.dwm-card-body svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--destructive); }
+.dwm-card-error { flex: 1 0 100%; }
+.dwm-card-error:empty { display: none; }
+
+.dwm-detail { display: flex; flex-direction: column; gap: 12px; }
+.dwm-back { all: unset; align-self: flex-start; cursor: pointer; font-size: 12px; font-weight: 500; color: var(--foreground); }
+.dwm-back:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dwm-back:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
+.dwm-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.dwm-detail-title { margin: 0; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
+.dwm-detail-section { padding-top: 4px; border-top: 1px solid var(--border); font-size: 12px; line-height: 17px; }
+.dwm-window .dwm-setting-row + .dwm-setting-row { border-top: 1px solid var(--border); }
+.dwm-facts { border-top: 1px solid var(--border); }
+.dwm-facts summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  list-style: none;
+}
+.dwm-facts summary::-webkit-details-marker { display: none; }
+.dwm-facts summary:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
+.dwm-facts summary span:last-child { font-size: 11px; font-weight: 400; color: var(--muted-foreground); }
 .dwm-fields {
   display: grid;
   grid-template-columns: 60px minmax(0, 1fr);
@@ -178,3 +289,14 @@
   color: var(--foreground);
   overflow-wrap: anywhere;
 }
+
+/* ---- the Settings tab: Advanced, and Quit as the last row (main_widget.settings) ---- */
+.dwm-advanced { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--dsw-radius-md); background: var(--card); }
+.dwm-advanced-summary { display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; cursor: pointer; list-style: none; font-size: 13px; }
+.dwm-advanced-summary::-webkit-details-marker { display: none; }
+.dwm-advanced-summary:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+.dwm-advanced-chevron { width: 14px; height: 14px; color: var(--muted-foreground); transition: transform 120ms ease; }
+.dwm-advanced[open] .dwm-advanced-chevron { transform: rotate(90deg); }
+.dwm-advanced-body { padding: 0 8px 8px; }
+.dwm-advanced-body .dwm-section { border: 0; background: transparent; }
+.dwm-quit-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
