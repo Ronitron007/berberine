@@ -161,15 +161,15 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 ## The panel `window_manager.panel`
 
-- The row of each widget in the Widgets tab shows the layer, the lock, and the position. The field Window shows Minimised for a minimised widget.
+- The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows Minimised for a minimised widget.
 
-- The row gets three controls: the layer, the lock, and Reset position.
+- The detail gets three controls: the layer, the lock, and Reset position.
 
 - Each control is an action of `main`, as Show and Hide are. The MCP server hides these actions, as each action of `main`.
 
 - An action of `main` puts only its host call in `host(...)` (`main_widget.reviews`).
 
-- Each change on the bar shows in the row at once, and each change in the row shows on the window at once.
+- Each change on the bar shows in the detail at once, and each change in the detail shows on the window at once.
 
 ## The agent tools `window_manager.tools`
 
