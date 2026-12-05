@@ -3,7 +3,8 @@
  * Host check of the event-loop stall of the MCP tool widget_describe.
  * Each widget, each page stream, and the MCP server run on the one event loop of the host. Thus a describe must not
  * hold that loop. Before Ronitron007/deepWidgets#257, each describe read each bundle of the profile with sync file
- * calls (`listBundles()` of the plugin manager) and held the loop for 166 to 405 ms. Now the installer reads the
+ * calls (`listBundles()` of the plugin manager) and held the loop at each call: with that read back in `source()`,
+ * this check measured a median of 283 to 1368 ms. Now the installer reads the
  * manifests of the profile with async file calls (`profileDependencies` in `deepwidgets/mcp/src/creation.ts`).
  * The check boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget.
  * `monitorEventLoopDelay` runs in the host, over the host inspector. The check reads the longest delay of each call,
@@ -11,10 +12,12 @@
  * - widget_list, the control: an MCP call that reads no file;
  * - widget_describe of the built-in widget sample, with the first call;
  * - widget_describe of the installed agent widget, with the first call.
- * For each batch, the median of the 20 delays must be at most `TYPICAL_LIMIT_MS`: a describe that holds the loop at
- * each call fails here, and the load of the machine, which hits some calls only, does not. The longest of the 20
- * delays must be at most `LONGEST_LIMIT_MS`: a describe that holds the loop at some calls only, such as a first call
- * that fills a cache, fails here. First the check holds the loop of the host for 100 ms, and the monitor must see it.
+ * For each batch, the median of the 20 delays must be at most `LIMIT_MS`. A describe that holds the loop at each call
+ * fails here. The load of the machine, which hits some calls only, does not: one long delay does not decide the result
+ * (on 2026-11-02 the loop of a healthy host stalled for 2061 ms, `widget_fv.open`). Thus the check does not see a
+ * describe that holds the loop at some calls only, such as a first call that fills a cache. The report gives the
+ * longest delay of each batch for the reader.
+ * First the check holds the loop of the host for 100 ms, and the monitor must see it.
  * It also checks the `source` of describe: none for sample, the install folder for the agent widget, the same folder
  * after widget_reload, the new folder after a widget_install from another folder, and unknown-widget after
  * widget_remove.
@@ -37,11 +40,21 @@ const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 /**
- * The limits of a batch of 20 calls, in milliseconds: of the median of the delays, and of the longest delay.
- * LIMITS_MEASURED
+ * The limit of the median of the event-loop delays of a batch of 20 calls, in milliseconds.
+ * Measured on 2026-12-06 on the Mac of the operator, with `source()` of the built `deepwidgets/mcp/lib/index.js`
+ * changed for each bad case. The values are the medians of the two describe batches.
+ * - Good host, 3 runs: 1.9 to 2.3 ms, and the control 2.2 to 2.7 ms.
+ * - Good host with a busy loop on each of the 8 CPU cores, 3 runs: 3.2 to 5.2 ms, and the control 4.2 to 5.8 ms.
+ *   One control call had a delay of 63.5 ms, and the run passed.
+ * - Good host on 2026-12-05, while other checks used the machine, 5 runs: 5.3 to 7.2 ms, and the control up to 7.5 ms.
+ * - A busy wait of 20 ms in `source()`, 1 run: 25.0 and 26.3 ms.
+ * - A busy wait of 50 ms in `source()`, 3 runs: 52.0 to 52.2 ms.
+ * - The `listBundles()` read in `source()`, 3 runs: 283 to 1368 ms.
+ * - One busy wait of 170 ms at the first describe only, 1 run: 1.8 ms. The run passed, as the limit does not judge
+ *   one long delay.
+ * The limit is more than 2 times the highest good median and less than the median of the 20 ms case.
  */
-const TYPICAL_LIMIT_MS = 20
-const LONGEST_LIMIT_MS = 60
+const LIMIT_MS = 20
 /** The check stops the host and fails after this time, so a call that never answers does not keep the machine lock. */
 const RUN_LIMIT_MS = 240_000
 const CALLS = 20
@@ -212,8 +225,8 @@ async function hostPart() {
     return { typicalMs: sorted[CALLS / 2], longestMs: sorted[CALLS - 1], longestCallMs, last }
   }
   const report = (label, measured) => `${label}: event-loop delay of a call, median ${measured.typicalMs.toFixed(1)} ms, longest ${measured.longestMs.toFixed(1)} ms; longest call ${measured.longestCallMs.toFixed(1)} ms`
-  const withinLimits = (measured) => measured.typicalMs <= TYPICAL_LIMIT_MS && measured.longestMs <= LONGEST_LIMIT_MS
-  const limits = `a median of at most ${String(TYPICAL_LIMIT_MS)} ms and a longest of at most ${String(LONGEST_LIMIT_MS)} ms`
+  const withinLimit = (measured) => measured.typicalMs <= LIMIT_MS
+  const limit = `a median delay of at most ${String(LIMIT_MS)} ms`
 
   await inspector.evaluate(START_MONITOR)
   await arm()
@@ -223,14 +236,14 @@ async function hostPart() {
   check('the monitor sees a hold of the event loop for 100 ms', held >= 90, `${held.toFixed(1)} ms`)
 
   const control = await batch('widget_list', {})
-  check(`control: ${String(CALLS)} widget_list give ${limits} (else the load of the machine hides the result)`, withinLimits(control), report('control', control))
+  check(`control: ${String(CALLS)} widget_list give ${limit} (else the load of the machine hides the result)`, withinLimit(control), report('control', control))
 
   const sample = await batch('widget_describe', { slug: 'sample' })
-  check(`${String(CALLS)} widget_describe of sample give ${limits}`, withinLimits(sample), report('sample', sample))
+  check(`${String(CALLS)} widget_describe of sample give ${limit}`, withinLimit(sample), report('sample', sample))
   check('widget_describe gives no source for the built-in widget sample', sample.last.body !== null && !Object.hasOwn(sample.last.body, 'source'), JSON.stringify(sample.last.body?.source))
 
   const agent = await batch('widget_describe', { slug: SLUG })
-  check(`${String(CALLS)} widget_describe of an agent widget give ${limits}`, withinLimits(agent), report('agent widget', agent))
+  check(`${String(CALLS)} widget_describe of an agent widget give ${limit}`, withinLimit(agent), report('agent widget', agent))
   inspector.close()
   check('widget_describe gives the install folder as the source of the agent widget', agent.last.body?.source === dir, JSON.stringify(agent.last.body?.source))
 
