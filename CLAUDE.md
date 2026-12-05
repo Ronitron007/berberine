@@ -148,6 +148,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/widgets-row-toggle.mjs` turns the row of an agent widget off and on with `setPluginEnabled` on a host. The widget must come back with its state, and a call must work.
 
+- `tools/widgets-describe-stall.mjs` checks the event-loop delay of `widget_describe` with a host. `monitorEventLoopDelay` runs in the host, over the inspector. The check calls `widget_describe` 20 times for `sample` and 20 times for an installed agent widget. Each batch must give a longest delay of at most 60 ms. 20 calls of `widget_list` give the control value. A describe that reads each bundle with `listBundles()` gives 166 to 405 ms and fails. The check also reads `source` of the answer. `sample` must have none, and the agent widget must have its install folder. It must have the same folder after `widget_reload`, and the new folder after a `widget_install` from another folder. After `widget_remove`, `widget_describe` must give `unknown-widget`.
+
 - `tools/widgets-crash-replay.mjs` checks the crash records of `widget_fv.crash` and `safe_host`, and the cleanup at a crash. First it runs the replays and the specs with vitest and no host. Then it runs the crash cases with a host.
 
 - `tools/widget-kit-imports.mjs` checks the import boundary of the widget page. The core imports no component library, and the shell reaches the core only through `@deepwidgets/widget-kit`.
@@ -276,6 +278,7 @@ WIDGETS_ACTION_REPLAY=crash node tools/widgets-action-replay.mjs
 node tools/widgets-install-replay.mjs
 node tools/widgets-hmr-guards.mjs
 node tools/widgets-row-toggle.mjs
+node tools/widgets-describe-stall.mjs
 node tools/widgets-crash-replay.mjs
 node tools/widget-kit-imports.mjs
 node tools/ui-sdk-load.mjs
