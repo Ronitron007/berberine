@@ -4325,9 +4325,6 @@ async function checkMain(deadline) {
   return await checkMainQuit(target, deadline)
 }
 
-/** The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app. */
-const AFTER_MAIN_FLAGS = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK']
-
 /**
  * main_widget.panel: Quit at the end of the tab bar ends the dev app. The page calls the action quit of main, the host
  * sends deepwidgets-quit to Electron main, and Electron main calls the quit function of the menu item, app.quit(). A
@@ -4336,7 +4333,9 @@ const AFTER_MAIN_FLAGS = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_H
  * only when no later check of the run needs the app.
  */
 async function checkMainQuit(target, deadline) {
-  const later = AFTER_MAIN_FLAGS.filter((flag) => (process.env[flag] ?? '') !== '')
+  // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
+  const after = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK']
+  const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
   if (later.length > 0) {
     note(`main quit: skipped, the run also has ${later.join(', ')}`)
     return undefined

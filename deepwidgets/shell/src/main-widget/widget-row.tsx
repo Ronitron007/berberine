@@ -223,7 +223,7 @@ export function WindowFields({ widget, control }: { widget: Widget, control: Row
   const hasChipPosition = chipX !== undefined && chipY !== undefined
   return (
     <div className="dwm-window">
-      <WindowRow dw="window-state" label="Window" note="Show or hide it with the eye of the tile">
+      <WindowRow dw="window-state" label="Window" note="The floating window of the widget">
         <span className="tabular-nums" data-dw="window" data-window={windowState}>{windowLabel}</span>
       </WindowRow>
       <WindowRow dw="window-layer" label="On top" note={<span data-dw="layer" data-layer={layer}>{layer === 'top' ? 'On top' : 'Normal'}</span>}>
