@@ -148,6 +148,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/widgets-row-toggle.mjs` turns the row of an agent widget off and on with `setPluginEnabled` on a host. The widget must come back with its state, and a call must work.
 
+- `tools/widgets-change-calls.mjs` checks the widget calls after a widget change with a host (fix `hmr.reconcile_once`). The plugin manager installs a widget, installs changed sources of it, turns it off, turns it on, and removes it. After each change, the check times one `widget_call` of another widget every 100 ms for 4 s. No call may take more than 60 ms. An outside edit of the profile patch file must still turn the widget off and on again. It needs the machine lock.
+
 - `tools/widgets-crash-replay.mjs` checks the crash records of `widget_fv.crash` and `safe_host`, and the cleanup at a crash. First it runs the replays and the specs with vitest and no host. Then it runs the crash cases with a host.
 
 - `tools/widget-kit-imports.mjs` checks the import boundary of the widget page. The core imports no component library, and the shell reaches the core only through `@deepwidgets/widget-kit`.
@@ -280,6 +282,7 @@ WIDGETS_ACTION_REPLAY=crash node tools/widgets-action-replay.mjs
 node tools/widgets-install-replay.mjs
 node tools/widgets-hmr-guards.mjs
 node tools/widgets-row-toggle.mjs
+node tools/widgets-change-calls.mjs
 node tools/widgets-crash-replay.mjs
 node tools/widget-kit-imports.mjs
 node tools/ui-sdk-load.mjs

@@ -146,6 +146,40 @@ it('ignores dependency-only manifest changes and reloads a changed bundle list',
   expect([...f.ctx.loader.entries()].some(entry => entry.id === 'include:bundled')).toBe(true)
 })
 
+it('skips watcher reports of files a direct reconciliation applied and applies a later outside edit', async () => {
+  const f = await fixture()
+  f.commit()
+  const include = [...f.ctx.loader.entries()].find(entry => entry.id === 'include')!
+  const update = vi.spyOn(include, 'update')
+  onTestFinished(() => { update.mockRestore() })
+  const packageDir = join(f.dir, 'node_modules', 'added')
+  mkdirSync(packageDir, { recursive: true })
+  writeFileSync(join(packageDir, 'package.json'), JSON.stringify({ name: 'added', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(packageDir, 'cordis.patch.yml'), '- insert:\n    - id: bundled\n      name: cordis:probe\n      disabled: true\n')
+  const manifestPath = join(f.dir, 'package.json')
+  const manifest = readProfileManifest('test', f.dir)
+  manifest.dsh!.profile!.bundles = ['added']
+  const original = readFileSync(f.profile.patchPath, 'utf8')
+  // A profile writer such as the plugin manager writes both files and reconciles in the same transaction.
+  await f.ctx.hmr.runExclusive(async () => {
+    writeFileSync(manifestPath, JSON.stringify(manifest))
+    writeFileSync(f.profile.patchPath, original.replace('initial', 'direct'))
+    await f.ctx.hmr.reconcileProfile()
+  })
+  expect(f.ctx.get('profileProbe')).toBe('direct')
+  expect([...f.ctx.loader.entries()].some(entry => entry.id === 'include:bundled')).toBe(true)
+  expect(update).toHaveBeenCalledOnce()
+  f.emit(2, manifestPath)
+  f.emit(0, f.profile.patchPath)
+  await f.drain()
+  expect(update).toHaveBeenCalledOnce()
+  writeFileSync(f.profile.patchPath, original.replace('initial', 'outside'))
+  f.emit(0, f.profile.patchPath)
+  await f.drain()
+  expect(f.ctx.get('profileProbe')).toBe('outside')
+  expect(update).toHaveBeenCalledTimes(2)
+})
+
 it('cancels queued reloads when the application exits before readiness', async () => {
   const f = await fixture()
   f.emit(0, f.profile.patchPath)
