@@ -6,11 +6,15 @@
  * calls (`listBundles()` of the plugin manager) and held the loop for 166 to 405 ms. Now the installer reads the
  * manifests of the profile with async file calls (`profileDependencies` in `deepwidgets/mcp/src/creation.ts`).
  * The check boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget.
- * `monitorEventLoopDelay` runs in the host, over the host inspector. The check reads its longest delay for:
- * - 20 calls of widget_list, the control: the delay of an MCP call that reads no file;
- * - 20 calls of widget_describe of the built-in widget sample, with the first call;
- * - 20 calls of widget_describe of the installed agent widget, with the first call.
- * Each describe batch must have a longest delay of at most `LIMIT_MS`.
+ * `monitorEventLoopDelay` runs in the host, over the host inspector. The check reads the longest delay of each call,
+ * for three batches of 20 calls:
+ * - widget_list, the control: an MCP call that reads no file;
+ * - widget_describe of the built-in widget sample, with the first call;
+ * - widget_describe of the installed agent widget, with the first call.
+ * For each batch, the median of the 20 delays must be at most `TYPICAL_LIMIT_MS`: a describe that holds the loop at
+ * each call fails here, and the load of the machine, which hits some calls only, does not. The longest of the 20
+ * delays must be at most `LONGEST_LIMIT_MS`: a describe that holds the loop at some calls only, such as a first call
+ * that fills a cache, fails here. First the check holds the loop of the host for 100 ms, and the monitor must see it.
  * It also checks the `source` of describe: none for sample, the install folder for the agent widget, the same folder
  * after widget_reload, the new folder after a widget_install from another folder, and unknown-widget after
  * widget_remove.
@@ -33,13 +37,13 @@ const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 /**
- * The longest event-loop delay that a batch of 20 describes can have, in milliseconds.
- * Measured on 2026-12-05 on the Mac of the operator, 3 runs each. With the `listBundles()` read in `source()`, the
- * describe batches gave 166 to 405 ms. Without it they gave 3.3 to 4.9 ms, and the control gave 2.7 to 4.0 ms. The
- * limit is 12 times the longest good value and about a third of the shortest bad value, so machine load does not
- * fail a good host.
+ * The limits of a batch of 20 calls, in milliseconds: of the median of the delays, and of the longest delay.
+ * LIMITS_MEASURED
  */
-const LIMIT_MS = 60
+const TYPICAL_LIMIT_MS = 20
+const LONGEST_LIMIT_MS = 60
+/** The check stops the host and fails after this time, so a call that never answers does not keep the machine lock. */
+const RUN_LIMIT_MS = 240_000
 const CALLS = 20
 const SLUG = 'describe-stall'
 
@@ -88,41 +92,52 @@ async function startHost(port) {
   })
 }
 
-/** Evaluate `expression` in the host, over the inspector, and give its value. */
-async function inHost(expression) {
+/** Open one inspector connection to the host. `evaluate` gives the value of an expression in the host. */
+async function openInspector() {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
   if (typeof url !== 'string') throw new Error('the inspector has no target')
   const socket = new WebSocket(url)
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', () => reject(new Error('inspector connection failed'))) })
-  try {
-    return await new Promise((resolve, reject) => {
-      socket.addEventListener('message', (event) => {
-        const message = JSON.parse(String(event.data))
-        if (message.id !== 1) return
-        if (message.error) reject(new Error(message.error.message))
-        else if (message.result?.exceptionDetails) reject(new Error(message.result.exceptionDetails.exception?.description ?? 'evaluate failed'))
-        else resolve(message.result.result.value)
-      })
-      socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
-    })
-  } finally {
-    socket.close()
+  let next = 0
+  const waiting = new Map()
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data))
+    const item = waiting.get(message.id)
+    if (item === undefined) return
+    waiting.delete(message.id)
+    if (message.error) item.reject(new Error(message.error.message))
+    else if (message.result?.exceptionDetails) item.reject(new Error(message.result.exceptionDetails.exception?.description ?? 'evaluate failed'))
+    else item.resolve(message.result.result.value)
+  })
+  socket.addEventListener('close', () => {
+    for (const item of waiting.values()) item.reject(new Error('the inspector connection closed with no answer'))
+    waiting.clear()
+  })
+  return {
+    evaluate: (expression) => new Promise((resolve, reject) => {
+      next += 1
+      waiting.set(next, { resolve, reject })
+      socket.send(JSON.stringify({ id: next, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }))
+    }),
+    close: () => socket.close(),
   }
 }
 
 /** Start the delay histogram of the host, with a sample each millisecond. */
-const startMonitor = () => inHost(`(() => {
+const START_MONITOR = `(() => {
   const monitor = (globalThis.__dwDescribeStall ??= process.getBuiltinModule('node:perf_hooks').monitorEventLoopDelay({ resolution: 1 }))
   monitor.enable()
   return true
-})()`)
-
-/** Drop the samples of the histogram. The inspector connection of this call closes before the next batch starts. */
-const resetMonitor = () => inHost('(globalThis.__dwDescribeStall.reset(), true)')
-
-/** The longest delay since the last reset, in milliseconds, and the count of samples. */
-const readMonitor = () => inHost('({ maxMs: globalThis.__dwDescribeStall.max / 1e6, samples: globalThis.__dwDescribeStall.count })')
+})()`
+/** Drop the samples of the histogram. */
+const RESET_MONITOR = '(globalThis.__dwDescribeStall.reset(), true)'
+/** The count of samples since the last reset. */
+const COUNT_MONITOR = 'globalThis.__dwDescribeStall.count'
+/** The longest delay since the last reset, in milliseconds. A histogram with no sample gives 0. */
+const READ_MONITOR = '(globalThis.__dwDescribeStall.count === 0 ? 0 : globalThis.__dwDescribeStall.max / 1e6)'
+/** Hold the event loop of the host for 100 ms. */
+const HOLD_LOOP = '(() => { for (const end = Date.now() + 100; Date.now() < end;) {} return true })()'
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
@@ -170,32 +185,53 @@ async function hostPart() {
   const installed = await call('widget_install', { dir })
   check('widget_install of the template applies', !installed.isError && installed.body?.application === 'applied', JSON.stringify(installed.body))
 
-  /** Run `CALLS` calls of `name` in a row. Gives the longest host delay, the sample count, the longest call time, and the last answer. */
+  const inspector = await openInspector()
+  /**
+   * Drop the samples of the histogram, then wait for one new sample. The histogram measures from its last timer tick,
+   * and a reset drops that tick too (`prev_ = 0` in `Histogram::Reset` of Node). Thus it does not record a hold of the
+   * loop that starts before the first tick after a reset: in a test, it gave 3 to 30 ms for a hold of 100 ms.
+   */
+  const arm = async () => {
+    await inspector.evaluate(RESET_MONITOR)
+    while (await inspector.evaluate(COUNT_MONITOR) === 0) await new Promise((resolve) => setTimeout(resolve, 1))
+  }
+  /** Run `CALLS` calls of `name` in a row. Gives the median and the longest of the host delays of the calls, the longest call time, and the last answer. */
   const batch = async (name, args) => {
-    await resetMonitor()
+    const delays = []
     let last
     let longestCallMs = 0
     for (let i = 0; i < CALLS; i += 1) {
+      await arm()
       const start = performance.now()
       last = await call(name, args)
       longestCallMs = Math.max(longestCallMs, performance.now() - start)
       if (last.isError) throw new Error(`${name} ${JSON.stringify(args)} failed: ${JSON.stringify(last.body)}`)
+      delays.push(await inspector.evaluate(READ_MONITOR))
     }
-    return { ...await readMonitor(), longestCallMs, last }
+    const sorted = delays.toSorted((a, b) => a - b)
+    return { typicalMs: sorted[CALLS / 2], longestMs: sorted[CALLS - 1], longestCallMs, last }
   }
-  const report = (label, measured) => `${label}: longest event-loop delay ${measured.maxMs.toFixed(1)} ms in ${String(measured.samples)} samples, longest call ${measured.longestCallMs.toFixed(1)} ms`
+  const report = (label, measured) => `${label}: event-loop delay of a call, median ${measured.typicalMs.toFixed(1)} ms, longest ${measured.longestMs.toFixed(1)} ms; longest call ${measured.longestCallMs.toFixed(1)} ms`
+  const withinLimits = (measured) => measured.typicalMs <= TYPICAL_LIMIT_MS && measured.longestMs <= LONGEST_LIMIT_MS
+  const limits = `a median of at most ${String(TYPICAL_LIMIT_MS)} ms and a longest of at most ${String(LONGEST_LIMIT_MS)} ms`
 
-  await startMonitor()
+  await inspector.evaluate(START_MONITOR)
+  await arm()
+  await inspector.evaluate(HOLD_LOOP)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  const held = await inspector.evaluate(READ_MONITOR)
+  check('the monitor sees a hold of the event loop for 100 ms', held >= 90, `${held.toFixed(1)} ms`)
+
   const control = await batch('widget_list', {})
-  console.log(report(`control, ${String(CALLS)} widget_list`, control))
-  check('the delay histogram of the host has samples', control.samples > 0, String(control.samples))
+  check(`control: ${String(CALLS)} widget_list give ${limits} (else the load of the machine hides the result)`, withinLimits(control), report('control', control))
 
   const sample = await batch('widget_describe', { slug: 'sample' })
-  check(`${String(CALLS)} widget_describe of sample hold the event loop for at most ${String(LIMIT_MS)} ms`, sample.maxMs <= LIMIT_MS, report('sample', sample))
+  check(`${String(CALLS)} widget_describe of sample give ${limits}`, withinLimits(sample), report('sample', sample))
   check('widget_describe gives no source for the built-in widget sample', sample.last.body !== null && !Object.hasOwn(sample.last.body, 'source'), JSON.stringify(sample.last.body?.source))
 
   const agent = await batch('widget_describe', { slug: SLUG })
-  check(`${String(CALLS)} widget_describe of an agent widget hold the event loop for at most ${String(LIMIT_MS)} ms`, agent.maxMs <= LIMIT_MS, report('agent widget', agent))
+  check(`${String(CALLS)} widget_describe of an agent widget give ${limits}`, withinLimits(agent), report('agent widget', agent))
+  inspector.close()
   check('widget_describe gives the install folder as the source of the agent widget', agent.last.body?.source === dir, JSON.stringify(agent.last.body?.source))
 
   const reloaded = await call('widget_reload', { slug: SLUG })
@@ -214,6 +250,11 @@ async function hostPart() {
 }
 
 let exitCode = 1
+setTimeout(() => {
+  console.log(`widgets-describe-stall: fail: the check did not end in ${String(RUN_LIMIT_MS / 1000)} s (host log ${logPath})`)
+  child?.kill('SIGKILL')
+  process.exit(1)
+}, RUN_LIMIT_MS).unref()
 try {
   await hostPart()
   const failed = results.filter((r) => !r.ok).length
