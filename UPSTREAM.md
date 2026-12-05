@@ -21,5 +21,6 @@ Each sync merges a newer upstream commit into deepWidgets. The plan `docs/plans/
 | Upstream commit | Merge date | PR | Vendor branch |
 |---|---|---|---|
 | `ce7073d51254c26cd63b22a60835b8f948deb447` | 2026-11-02 | [Ronitron007/deepWidgets#73](https://github.com/Ronitron007/deepWidgets/pull/73) | `rohan/dsh-upstream` at `721f22bb` |
+| `841f76d3c51966375ebed9b25512ebce4ac02079` | 2026-12-05 | [Ronitron007/deepWidgets#253](https://github.com/Ronitron007/deepWidgets/pull/253) | `rohan/dsh-upstream` at `011fbb59` |
 
-When upstream has a new release, run `tools/dsh-upstream-check.sh` before the next sync. The script lists the upstream changes in the parts that deepWidgets uses, and the merge conflicts.
+Before each sync, run `tools/dsh-upstream-check.sh`. The script lists the upstream changes in the parts that deepWidgets uses, and the merge conflicts.
