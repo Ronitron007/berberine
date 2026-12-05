@@ -2,17 +2,24 @@
  * The layout rules of the Widgets tab (main_widget.widgets): the columns by count, the filter, the cards of failed
  * widgets, the eye of a tile, and Show all and Hide all.
  */
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import {
-  eyeAction,
-  hideAllSlugs,
-  matchesQuery,
-  partitionWidgets,
-  showAllSlugs,
-  showsFilter,
-  tileFace,
-  tileLayout,
-} from '../../../deepwidgets/shell/src/main-widget/grid.ts'
+
+/** The rules of `deepwidgets/shell/src/main-widget/grid.ts` that this spec calls. */
+interface Grid {
+  eyeAction: (widget: { status: { kind: string }, turnedOff?: boolean, window?: string }) => 'show' | 'hide' | undefined
+  hideAllSlugs: (widgets: readonly { slug: string, window?: string }[]) => string[]
+  matchesQuery: (widget: { slug: string, title?: string }, query: string) => boolean
+  partitionWidgets: <T extends { status: { kind: string } }>(widgets: readonly T[]) => { cards: T[], tiles: T[] }
+  showAllSlugs: (widgets: readonly { slug: string, window?: string }[]) => string[]
+  showsFilter: (count: number) => boolean
+  tileFace: (widget: { status: { kind: string }, turnedOff?: boolean, window?: string }) => 'shown' | 'hidden' | 'off'
+  tileLayout: (count: number) => { columns: number, lead: boolean, compact: boolean }
+}
+
+// The shell is a client project, so the host type check does not see its files. The spec loads the rules at run time.
+const gridFile = fileURLToPath(new URL('../../../deepwidgets/shell/src/main-widget/grid.ts', import.meta.url))
+const { eyeAction, hideAllSlugs, matchesQuery, partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout } = await import(gridFile) as Grid
 
 const row = (slug: string, kind: string, window?: 'shown' | 'hidden', turnedOff?: true) => ({
   slug,
