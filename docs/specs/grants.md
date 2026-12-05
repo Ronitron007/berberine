@@ -1,20 +1,23 @@
 # Requests and grants `grants`
 
-**Proposed on 2026-12-04.** This spec adds one flow. An agent asks for a plugin or for an npm package. The operator answers in the app. After an Allow, the host turns the plugin on, or the kit adds the package. A plugin then sends data to the widget that uses it.
+**Proposed on 2026-12-04. Written again on 2026-12-06 for the plugins of DSH.** This spec adds one flow. An agent asks for a plugin of DSH or for an npm package. The operator answers in the app. After an Allow, the host lets one widget use the plugin, or the kit adds the package. The host half of that widget then gets data from the plugin.
 
-The operator gave the direction on 2026-12-04 (`grants.direction`). The planning session made each other call, with no review of the operator. The operator can change each one (`grants.provisional`).
+The operator gave the direction on 2026-12-04 and on 2026-12-05 (`grants.direction`). The planning session made each other call, with no review of the operator. The operator can change each one (`grants.provisional`).
+
+The first text of this spec was wrong on one point, and `grants.history` gives that point.
 
 ## The direction `grants.direction`
 
-The operator said these things on 2026-12-04. They are the only decided parts of this spec.
+The operator said these things. They are the only decided parts of this spec.
 
-| The operator said | What this spec takes from it |
-|---|---|
-| "a agent can request any relevant plugin to be used in the host" | An agent asks through an MCP tool, and the agent names the plugin. |
-| "once the user consents for it" | Nothing changes before the operator selects Allow. |
-| "the plugin pushes data to the widget that it may need" | The plugin sends data to the widget through the bridge (`grants.send`). |
-| "the ecosystem of dedicated plugins and widgets that berberine provides" | An agent can ask only for a plugin of the catalog, which comes with the app. |
-| "the consent flow should also have things for npm packages" | The same flow adds a package to the kit. |
+| Date | The operator said | What this spec takes from it |
+|---|---|---|
+| 2026-12-04 | "a agent can request any relevant plugin to be used in the host" | An agent asks through an MCP tool, and the agent names the plugin. |
+| 2026-12-04 | "once the user consents for it" | Nothing changes before the operator selects Allow. |
+| 2026-12-04 | "the plugin pushes data to the widget that it may need" | The host half of the widget gets data from the plugin and writes it to the widget state (`grants.data`). |
+| 2026-12-04 | "the consent flow should also have things for npm packages" | The same flow adds a package to the kit. |
+| 2026-12-05 | "we only have the plugins that exist in the DSH's repo" | A plugin is a host row of DSH. This spec adds no new plugin. |
+| 2026-12-05 | "DSH in its harness gives an ability for you to go into create mode and create a new plugin but this is not something we have given access to" | In this spec, an agent can not write a plugin (`grants.later`). |
 
 ## How this spec fits the earlier decisions `grants.fit`
 
@@ -28,13 +31,28 @@ The operator said these things on 2026-12-04. They are the only decided parts of
 
 - `deferred.permission_layer` stays open. This flow is not a guard against agent code (`grants.limits`).
 
+- The control-plane brief (`docs/explore/reviews/control-plane-plugins-and-worker-widgets.md`) plans new plugins, the bridge `PluginBridge`, and one worker for each widget. This spec needs none of them. Today the host half of a widget runs in the host. Thus it uses the service of a plugin directly. When widgets move to workers, the bridge can carry the same calls, and the grant is then the check of the bridge.
+
+- DSH has this flow for its own agents. This spec uses the parts of DSH that run without the agent rows (`grants.dsh`).
+
+## What DSH already has `grants.dsh`
+
+| Part of DSH | What it does | State in the app | Use in this spec |
+|---|---|---|---|
+| The tool `cordis_inspect` | An agent of DSH reads the list of services, and then the exact methods and types of one service. | The row `cordis-host-runner` waits for the service `tools`, which is off. | The tools of `grants.tools.find` give the same data to an MCP agent. |
+| The generated catalog `SERVICE_API` | It has 127 services. Each one has its `ctx` key, a summary, a description, and its methods. `EVENT_API` and `TYPE_API` have the events and the types. | The data is a file in the repository. | The source of the service data (`grants.spikes.catalog`) |
+| The plugin inventory | It lists each host row: its id, its module name, its title, its description, and whether it is on. | The plugin manager is on. | The source of the search and of the card |
+| The tool `plugin_manager` | An agent of DSH turns a row on or installs a bundle. Each call needs an approval of the user. | The service is on. The tool row is off, and the approval needs the agent rows. | The host calls `setPluginEnabled` of the service. The card replaces the approval. |
+| `inspect(spec)`, `pendingBuilds`, and `approvedBuilds` of the plugin manager | They read a package before the install, and they name each build script that pnpm blocks. | The kit does not use them. | Candidates for the spike `grants.spikes.preview` |
+| Creator mode | An agent of DSH writes a plugin bundle, and the plugin manager installs it. | The preset rows are pending. `widget_install` uses the same install call, behind the gates. | Not in this spec (`grants.later`) |
+
 ## Terms `grants.terms`
 
-- **Plugin:** a Control-Plane plugin of the control-plane brief (`docs/explore/reviews/control-plane-plugins-and-worker-widgets.md`). It is a Cordis row in the host, and it gives one service to widgets.
+- **Plugin:** one host row of the DSH composition. Its id is the id of the row, such as `subprocess`. The desktop app composes 230 host rows.
 
-- **Bridge:** the service `PluginBridge` of that brief. A widget reaches a plugin only through the bridge.
+- **Service:** the object that a plugin gives to other plugins at one `ctx` key, such as `ctx.subprocess`.
 
-- **Catalog:** the plugins that come with the app. The row of each one stays off until a grant needs it.
+- **Host half:** the code of a widget that runs in the host. An agent writes it. For Cordis it is a plugin too, but this spec does not call it a plugin.
 
 - **Package:** an npm package that the kit holds as an extra (`kit.terms`).
 
@@ -48,12 +66,14 @@ The operator said these things on 2026-12-04. They are the only decided parts of
 
 | Kind | The request names | The Allow is for | After the Allow |
 |---|---|---|---|
-| `plugin` | One plugin of the catalog, and the slug of one widget | That widget only | The host stores a grant and turns the row of the plugin on. The bridge then serves that widget. |
+| `plugin` | One plugin, and the slug of one widget | That widget only | The host stores a grant. If the row of the plugin is off, the host turns it on. The host half of that widget can then use each service of the plugin. |
 | `package` | One package spec, such as `date-fns@^4` | The whole kit. Each page can import the package. | The kit adds the package as an extra. |
 
 An agent can not ask for these things:
 
-- a plugin that is not in the catalog, or a plugin that the agent wrote
+- a plugin that is not a host row of the app. Examples are a DSH package with no row, a bundle from the npm registry, and a plugin that the agent wrote.
+
+- a row of deepWidgets (`deepwidgets-*`), the row of a widget, or a row that the plugin manager does not let a caller change
 
 - a package from a path, a git URL, or a `file:` spec (`kit.pane.actions`)
 
@@ -70,6 +90,7 @@ For a package, the kit is the record. A package that the kit holds needs no gran
 | `id` | `req-` and 8 hex characters |
 | `kind` | `plugin` or `package` |
 | `plugin` | For the kind `plugin`: the id of the plugin |
+| `secrets` | For the plugin `credentials` only: the names of the credentials that the widget reads |
 | `spec` | For the kind `package`: the package spec |
 | `slug` | The slug of the widget. The kind `plugin` needs it. For the kind `package`, it only tells the operator which widget needs the package. |
 | `by` | The agent id of the MCP token. Until `mcp_consent` ships, the agent gives this name itself (`gap.token`). |
@@ -113,11 +134,26 @@ The tools are in the modes `plugin` and `kit`. The spec `modes` already names bo
 
 | Tool | Mode | Input | What it does |
 |---|---|---|---|
-| `plugin_list` | `plugin` | None | Gives each plugin of the catalog: its id, its summary, its `needs`, the data that it sends, and whether its row is on. It also gives each slug that has a grant. |
-| `plugin_request` | `plugin` | `{ plugin, slug, reason, waitMs? }` | Asks for one plugin for one widget |
+| `plugin_find` | `plugin` | `{ query, limit? }` | Gives the plugins that match some words |
+| `plugin_describe` | `plugin` | `{ plugin, service? }` | Gives one plugin, or the methods of one of its services |
+| `plugin_request` | `plugin` | `{ plugin, slug, reason, secrets?, waitMs? }` | Asks for one plugin for one widget |
 | `kit_request` | `kit` | `{ spec, reason, slug?, waitMs? }` | Asks for one package |
 
-`plugin_list` gives the full catalog in one answer. That answer grows with the catalog, and the operator pays for each token of it. The to-do `grants.todo.plugin_search` puts a search in its place.
+### How an agent finds a plugin `grants.tools.find`
+
+No tool gives the full list of plugins. The app has 230 host rows, and the operator pays for each token of an answer. The two tools work as `cordis_inspect` of DSH does. The first tool gives a short list, and the second tool gives one exact entry.
+
+- `plugin_find` compares the words of `query` with the texts of each plugin. The texts are its id, its module name, its title, and its description. The key and the summary of each of its services are also texts.
+
+- `plugin_find` gives at most `limit` plugins, with the best match first. `limit` is 5 by default and at most 20. The answer also has the number of all matches.
+
+- Each plugin of the answer has its id, its title, and one sentence of its description. It also has the keys of its services, and it says whether the row is on.
+
+- `plugin_describe` with no `service` gives one plugin. The answer has its id, its module name, its full description, each service with its summary, and each slug that has a grant.
+
+- `plugin_describe` with a `service` gives the methods of that service. Each method has its signature, its description, and the types that it names. The data comes from the catalog of DSH (`grants.dsh`).
+
+- Neither tool gives a plugin that an agent can not ask for (`grants.kinds`).
 
 ### The wait `grants.tools.wait`
 
@@ -135,7 +171,7 @@ Each answer has the request id and the state.
 |---|---|---|
 | `waiting` | Nothing | Tell the user that a request waits in the panel of the app. Call the tool again to wait. |
 | `applying` | Nothing | Call the tool again. |
-| `done` | For a plugin, the name of its service. For a package, the exact version and the kit version. | Use the service, or import the package. |
+| `done` | For a plugin, the key of each of its services. For a package, the exact version and the kit version. | Use the service, or import the package. |
 | `denied` | The time of the Deny | Do not ask again. Do the task without the target, or tell the user. |
 | `failed` | A code and a message | Read the code. Correct the input, or tell the user. |
 | `expired` | Nothing | Ask again only if the user asks for it. |
@@ -147,8 +183,11 @@ A refusal makes no request.
 | Code | Cause |
 |---|---|
 | `mode-off` | The mode is off (`modes.refusal`). |
-| `unknown-plugin` | The catalog has no plugin with that id. |
+| `bad-query` | The query has no word of 2 or more characters. |
+| `unknown-plugin` | No plugin that an agent can ask for has that id (`grants.kinds`). |
+| `unknown-service` | The plugin has no service with that key. |
 | `unknown-widget` | No widget has that slug. The slug `main` also gets this code. |
+| `bad-secrets` | The request has `secrets`, and the plugin is not `credentials`. A name that is not a credential name also gets this code. |
 | `not-found` | The spec is not a registry name with an optional version or range (`kit.pane.actions`). |
 | `in-core` | The package is a core package. |
 | `bad-reason` | The reason is empty, or it is longer than 280 characters. |
@@ -157,9 +196,11 @@ A refusal makes no request.
 
 ### The install `grants.tools.install`
 
-- A widget names each plugin that it uses in the `inject` list of its bundle, as the brief says. Today the test gate accepts only `widgets` and `timer` (`deepwidgets/mcp/src/testrun-child.ts`). The unit `grants.plugins` makes the gate accept the service of each catalog plugin.
+- A host half names each service that it uses in the `inject` list of its bundle. Today the gates accept only `widgets` and `timer` (`deepwidgets/mcp/src/testrun-child.ts`). The unit `grants.plugins` makes the gates accept each service of a DSH plugin (`grants.spikes.gates`).
 
-- `widget_install` accepts a bundle that names a plugin with no grant. The widget then waits in the state `waiting-plugin` of the brief. The answer of the install names each plugin with no grant, and the tool `plugin_request`.
+- `widget_install` accepts a bundle that names a service with no grant. The host installs the bundle with its row off. The widget then has the state `waiting-plugin`, and the main widget shows that state.
+
+- The answer of that install names each plugin with no grant, and the tool `plugin_request`.
 
 - When a page imports a package that the kit does not hold, the page gates refuse the install. The refusal names the tool `kit_request` as the next step.
 
@@ -182,23 +223,25 @@ A refusal makes no request.
 | Reason | The reason, with the label "Text of the agent" | The agent |
 | Allow and Deny | The two buttons | The app |
 
-- Only the agent id and the reason come from the agent. The card shows both as plain text, with no link and no markup.
+- Only the agent id, the reason, and the names of the secrets come from the agent. The card shows them as plain text, with no link and no markup.
 
-- Each other part comes from the catalog, from the npm registry, or from the kit.
+- Each other part comes from DSH, from the npm registry, or from the kit.
 
 ### The plugin card `grants.card.plugin`
 
 | Part | Content |
 |---|---|
-| Plugin | The name and the summary of the catalog entry |
-| Reach | The `needs` of the catalog entry (`grants.catalog`). They name the network hosts, the secrets, the commands, and the files that the plugin reads or writes. |
-| Sends | One line for each kind of data that the plugin sends to the widget |
-| Row | "Off. Allow turns it on.", or the number of widgets that use the plugin now |
-| Secrets | One field for each needed secret that the service `credentials` does not have |
+| Plugin | The title, the id, and the description of the plugin, as DSH gives them |
+| Services | Each service of the plugin, with the summary that DSH gives |
+| Use | The fixed sentence "After the Allow, the code of this widget can call each method of these services." |
+| Row | "On now. Allow does not change it.", or "Off now. Allow turns it on for the whole app." |
+| Secrets | For the plugin `credentials`: one field for each name of the request that the service does not have |
 
-- Allow is off until each needed secret has a value.
+- Allow is off until each field has a value.
 
 - A secret goes from the card to the service `credentials` through a mutation of `main`. The mutation does not write the secret to a widget state, to the change feed, or to a log.
+
+- A name that the service already has shows as "Set", with no field and no value.
 
 ### The package card `grants.card.package`
 
@@ -232,11 +275,17 @@ For a plugin, the host does these steps:
 
 2. Store the grant for the plugin and the slug.
 
-3. If the row of the plugin is off, turn it on with `setPluginEnabled` of the plugin manager.
+3. If the row of the plugin is off, turn it on with `setPluginEnabled` of the plugin manager. Then wait at most 10 s for the row to run.
 
-4. Set the request to `done`.
+4. If the widget of the slug waits for no other plugin, turn its row on.
 
-When the plugin registers with the bridge, the bridge serves the slug, and the widget leaves `waiting-plugin`. If a step fails, the host removes the grant, and the request becomes `failed`. If no other grant needs the row, the host turns it off again.
+5. Set the request to `done`.
+
+A widget in `waiting-plugin` runs only when each plugin that it names has a grant.
+
+A row that needs a service that no running row gives does not run. It stays pending. Most rows of DSH need the agent rows, which are off (`grants.rows`). When the row of the plugin does not run in 10 s, the host turns it off again and removes the grant. The request becomes `failed` with the code `cannot-start`, and the message names each service that the row waits for.
+
+If another step fails, the host removes the grant, and the request becomes `failed`. If the grant turned the row on, and no other grant needs it, the host turns it off again.
 
 For a package, the host does these steps:
 
@@ -248,56 +297,44 @@ If the add fails, the kit does not change, and the request becomes `failed` with
 
 Each step gives the same result when it runs a second time. Thus the check at a host start is safe (`grants.request.states`).
 
-## The data that a plugin sends `grants.send`
+## How the data gets to the widget `grants.data`
 
-- A plugin sends data to a widget through a topic or the mirror of the bridge. The brief gives the types `BridgedTopicSpec` and `mirror`.
+A plugin of DSH does not know widgets. Thus the host half of the widget does this work.
 
-- A topic sends its current value when a widget subscribes. Thus a widget that starts late, or starts again, gets the data.
+- The host half names the service in its `inject` list and uses it as `ctx.<key>`.
 
-- The host half of the widget gets each value and writes it to the widget state with `update`. The page and each agent then see it.
+- The host half gets data in one of three ways. It calls a method of the service on a timer. It listens to an event of the plugin. Or it gives a callback to a method of the service that watches something.
+
+- Only an event and a watch method are a push of the plugin. For each other service, the host half must ask.
+
+- The host half writes each value to the widget state with `update`. The page and each agent then see it.
 
 - The page does no part of this work. Thus the data arrives when the window is hidden, covered, or on another Space.
 
-- The bridge checks the grant at each call and at each subscribe. With no grant, the answer is `no-grant`.
+- Each agent can read each widget state with `widget_describe`. Thus the host half must not write a secret to the state.
 
-- Each agent can read each widget state with `widget_describe`. Thus a plugin must not send a secret to a widget.
+Two examples show the form. They are not part of a unit.
 
-## The catalog entry `grants.catalog`
+| Widget | Plugin of the grant | What the host half does |
+|---|---|---|
+| The subscriber count of a YouTube channel | `credentials`, with the secret `YOUTUBE_API_KEY` | It reads the key from `ctx.credentials`, calls the YouTube API with `fetch` on a timer, and writes the count to the state. |
+| The CI state of a pull request | `subprocess` | It runs `gh` through `ctx.subprocess` on a timer and writes the state of each check to the state. |
 
-The brief puts the manifest of a plugin in the key `deepwidgets` of its `package.json`. This spec adds the keys `needs` and `sends`. The example shows only the form. This spec names no first plugin.
+## What the rows of DSH give today `grants.rows`
 
-```json
-{
-  "deepwidgets": {
-    "kind": "plugin",
-    "service": "youtube",
-    "types": "./dist/bridge.d.ts",
-    "summary": "View counts and subscriber counts from YouTube",
-    "inject": ["pluginBridge", "credentials", "timer"],
-    "needs": {
-      "network": ["www.googleapis.com"],
-      "secrets": ["YOUTUBE_API_KEY"],
-      "commands": [],
-      "reads": [],
-      "writes": []
-    },
-    "sends": {
-      "channel": "The subscriber count and the view count of one channel",
-      "video": "The view count of one video"
-    }
-  }
-}
-```
+- The desktop app composes 230 host rows. 184 of them are off. The trim turns off 182, and DSH turns off 2 (`CLAUDE.md`, `head.status`).
 
-- `needs` has five lists: `network`, `secrets`, `commands`, `reads`, and `writes`. An empty list means that the plugin does not need that kind of reach.
+- The comments of the trim patch give the reasons. The largest groups are the agent plane, the screens of the DSH workspace, and the sessions with their storage.
 
-- `sends` has one line for each topic or mirror of the plugin.
+- These rows with data are on today: `credentials`, `storage`, and `settings`. A grant for one of them changes no row.
 
-- The host shows `needs` on the card. The host does not enforce them. The code review of each catalog plugin makes sure that the code agrees with `needs`.
+- The row `subprocess` is off. The trim patch calls it a boot row, not a row of the agent plane. A grant for it lets a host half run a command, such as `gh`. The spike `grants.spikes.row_on` tests that the row runs.
 
-- Each catalog plugin has a row that is off at the first start. Only a grant, or the switch of `grants.settings`, turns it on.
+- DSH has no plugin for an outside service, such as YouTube or GitHub Actions. The host half reaches such a service with `fetch` or with a command.
 
-- An app update can change the `needs` of a plugin that is on. The host then turns the row off, and one card shows the new `needs`. Allow turns the row on again for the same widgets.
+- No plugin of DSH gives data to one agent only. Thus the hidden cards of a card game stay outside this spec (`grants.later`).
+
+- The spike `grants.spikes.catalog` finds which other rows can run without the agent rows.
 
 ## Grants in the Settings tab `grants.settings`
 
@@ -305,15 +342,17 @@ The Settings tab of the main widget gets the section "Plugins", after "Widget ki
 
 | Part | What it shows | What the operator can do |
 |---|---|---|
-| Catalog | One row for each plugin: its name, its summary, its `needs`, and on or off | Turn a plugin off or on |
+| Plugins in use | One row for each plugin that has a grant: its title, and on or off | Turn a plugin off or on |
 | Grants | Under each plugin, each widget with a grant, and the time of the Allow | Revoke one grant |
 | Denied | Each denied target, with the agent id and the time | Clear one deny |
 
-- Revoke removes the grant. The bridge stops each topic of that widget. The widget goes to `waiting-plugin` and keeps its state.
+- The section does not list the 230 host rows. A plugin shows only after its first grant.
+
+- Revoke removes the grant. The host turns the row of that widget off. The widget goes to `waiting-plugin` and keeps its state.
 
 - When the operator turns a plugin off, its grants stay. Each widget of the plugin waits in `waiting-plugin`, and it runs again when the plugin is on.
 
-- When the last grant of a plugin goes away, the host turns the row off.
+- When the last grant of a plugin goes away, the host turns its row off. This is only for a row that a grant turned on.
 
 - The operator removes a package in the section "Widget kit" (`kit.pane`). An Add of the operator in that section needs no card.
 
@@ -325,17 +364,23 @@ A grant is for a slug, not for the code of the widget:
 
 ## Limits `grants.limits`
 
-- The rules of this spec hold at the MCP server and at the bridge. Until each widget runs in its own worker, agent code runs in the host with full rights (`standing.permission_gaps`).
+- The rules of this spec hold only at the MCP server. Until each widget runs in its own worker, agent code runs in the host with full rights (`standing.permission_gaps`).
+
+- Agent code gets each running service through `ctx.get(name)`, with no grant (`gap.services`). The check of `grants.tools.install` reads only the `inject` list.
+
+- A row that a grant turns on runs for the whole host. Each host half can then reach its service.
 
 - Agent code can add a package (`gap.kit`) and turn a row on (`gap.host_parts`). It can also call the actions of `main`, and thus the Allow (`gap.main_actions`).
 
-- Thus the card is the supported path for an agent that follows the rules. It is not a guard against agent code. `deferred.permission_layer` stays open, and `standing.permission_gaps` gets a line for this spec.
+- Thus the card is the supported path for an agent that follows the rules. It is not a guard against agent code. `deferred.permission_layer` stays open, and `standing.permission_gaps` has a line for this spec.
 
 - Until `mcp_consent` ships, the agent id on the card is a name that the agent gave itself.
 
-- The host does not enforce the `needs` of a plugin.
+- DSH has no list of the hosts, the files, or the commands that a plugin reaches. Thus the card can not show them.
 
-- The service `credentials` keeps each secret in the file `$DSH_HOME/.credentials.yaml`, as plain text with the mode 0600. It does not use the macOS Keychain.
+- DSH wrote the title, the description, and each summary for developers. The card shows them as they are. An operator who is not a developer gets little from some of them.
+
+- The service `credentials` keeps each secret in the file `$DSH_HOME/.credentials.yaml`, as plain text with the mode 0600. It does not use the macOS Keychain. A host half that has the service can read each credential, not only the names of its request.
 
 - A grant can not hide data from an agent. Data for one agent only is not in this spec (`grants.later`).
 
@@ -344,25 +389,40 @@ A grant is for a slug, not for the code of the widget:
 | Unit | What it builds | What it needs first |
 |---|---|---|
 | `grants.packages` | The request store and its states. The section "Requests", the card, the menu bar mark, and the notification. The mode `kit` with `kit_request`. The preview and the package card. | The spike `grants.spikes.preview` |
-| `grants.plugins` | The catalog entry with `needs` and `sends`. The mode `plugin` with `plugin_list` and `plugin_request`. The plugin card with its secrets. The grants, the check in the bridge, and the section "Plugins". | `grants.packages`, the bridge of the control-plane brief, and the to-do `grants.todo.plugin_search` |
+| `grants.plugins` | The mode `plugin` with `plugin_find`, `plugin_describe`, and `plugin_request`. The plugin card with its secrets. The grants, the check at the install, the state `waiting-plugin`, and the section "Plugins". | `grants.packages`, and the spikes `grants.spikes.row_on`, `grants.spikes.gates`, and `grants.spikes.catalog` |
 
-`grants.packages` comes first, because the kit exists and the bridge does not. The plan of each unit goes in `docs/plans/`.
+`grants.packages` comes first, because the kit exists and each spike of `grants.plugins` is open. The plan of each unit goes in `docs/plans/`.
 
 ## Checked facts `grants.checked`
 
-The planning session read or ran each of these on 2026-12-04, at `origin/main` `7ff01815c4`.
+The planning session read or ran each of these on 2026-12-06, at `origin/main` `2f1ce407f4`.
 
 | Fact | How |
 |---|---|
 | `POST /mcp/token` gives a token to each loopback caller, and the caller names its own agent label. | Read `deepwidgets/mcp/src/index.ts` |
-| The repository has no code for the bridge and none for widget workers. | `git grep PluginBridge` in `deepwidgets` and `apps/desktop/src` found nothing |
-| The plugin manager has `setPluginEnabled(id, enabled)`. | Read `packages/boot/plugin-manager/src/index.ts` |
+| The plugin manager has `setPluginEnabled(id, enabled)`, `listPlugins()`, and `inspect(spec)`. | Read `packages/boot/plugin-manager/src/index.ts` |
+| One entry of the plugin inventory has `entryId`, `moduleName`, `meta` with a title and a description, `enabled`, and `fiberPhase`. | Read `packages/host/plugin-inventory/src/types.ts` and `packages/util/package-manifest/src/types.ts` |
+| `listPlugins()` marks a row that a caller can not change with `management-required` or `unaddressable`. | Read `packages/boot/plugin-manager/src/index.ts` |
+| A toggle of a row writes only `disabled` in the patch of the profile. An install can leave a new bundle off. | Read `packages/boot/plugin-manager/README.md` |
+| The tool `plugin_manager` of DSH needs an approval for each call. A failed install names each blocked build script under `pendingBuilds`. | Read `packages/boot/plugin-manager/README.md` |
+| DSH has one inspect tool, `cordis_inspect`. Its providers are `Service`, `Event`, `Config`, `Runtime`, and `Tool`. | Read `packages/extensions/tool-cordis/src/index.ts` and `packages/extensions/cordis-host-runner/README.md` |
+| The generated catalog `SERVICE_API` has 127 services. The package does not export the file of the catalog. | Counted the keys in `packages/extensions/cordis-host-runner/src/api-catalog.ts`. Read its `package.json`. |
+| The service `credentials` has `resolve`, `describe`, `set`, and `unset`. `resolve` gives the value to its caller. | Read the entry `credentials` of `SERVICE_API` |
+| The class of the row `cordis-host-runner` injects `tools`. | Read `packages/extensions/cordis-host-runner/src/index.ts` |
+| These host rows are on: `plugin-manager`, `credentials`, `storage`, `settings`, `timer`, and `hmr`. The rows `subprocess` and `tool-plugin-manager` are off. | Read `deepwidgets/trim/rows.host.txt` and `deepwidgets/trim/cordis.patch.yml` |
+| `widget_install` installs a bundle with `installBundle` of the plugin manager. | Read `deepwidgets/mcp/src/creation.ts` |
 | The test gate accepts a bundle only when it injects `widgets` and `timer`. | Read `deepwidgets/mcp/src/testrun-child.ts` |
+| The type of a host half, `WidgetContext`, has `widgets`, `logger`, `timeout`, `interval`, and `effect`. It has no `on`. | Read `deepwidgets/mcp/widget/widget.d.ts` |
 | The code of the modes says that `kit` and `plugin` join the list later. | Read `deepwidgets/mcp/src/index.ts` |
-| The settings controller has the calls `credentials.describe`, `credentials.set`, and `credentials.unset`. | Read `packages/api/settings-controller/src/credentials.ts` |
 | The credentials file is `.credentials.yaml`. | Read `packages/credentials/credentials-local/src/index.ts` |
 | The kit writes `dangerouslyAllowAllBuilds: true` and `minimumReleaseAge: 1440`. | Read `deepwidgets/kit/src/folder.ts` |
+
+The planning session ran these on 2026-12-04, and did not run them again:
+
+| Fact | How |
+|---|---|
 | pnpm 11.28.5 has the commands `ignored-builds` and `approve-builds`. Its `add` has the options `--allow-build` and `--ignore-scripts`. | Ran `pnpm help` for each command |
+| The global `fetch` works in a host half. | Read the widget runtime, at `origin/main` `7ff01815c4` |
 
 ## Provisional choices `grants.provisional`
 
@@ -372,8 +432,17 @@ The operator has not decided these items. A later decision can change each one.
 |---|---|
 | Consent place | A card in the Widgets tab of the main widget |
 | Signal of a new request | A mark on the menu bar icon and one notification. The panel does not open by itself. |
+| Which plugins an agent can ask for | Each host row of the app, except the rows of `grants.kinds` |
+| What the agent names | A plugin. The grant is for each service of that plugin. |
+| How an agent finds a plugin | `plugin_find` and `plugin_describe`, with no full list |
+| Size of a `plugin_find` answer | 5 plugins by default, 20 at most |
 | Scope of a plugin Allow | One widget |
 | Scope of a package Allow | The whole kit |
+| A plugin that needs another plugin | One request for each plugin. The host turns on only the row of the request. |
+| Wait for a row to run | 10 s |
+| Secrets | Only with the plugin `credentials`. The agent gives the names, and the operator gives the values on the card. |
+| A widget with no grant | The host installs it with its row off, in the state `waiting-plugin` |
+| Text of the plugin card | The text of DSH, as it is |
 | Wait of a request tool | 25 s by default, 45 s at most |
 | Life of a waiting request | 7 days |
 | Limit of waiting requests | 8 |
@@ -381,36 +450,57 @@ The operator has not decided these items. A later decision can change each one.
 | After a Deny | No new card for that target until the operator clears the deny |
 | Cancel by the agent | None |
 | `kit_add` and the agent setting of `kit.tools` | `kit_request` replaces them |
-| Last grant of a plugin goes away | The host turns the row off |
+| Last grant of a plugin goes away | The host turns the row off, if a grant turned it on |
 
 ## Spikes `grants.spikes`
 
 | Name | Question | Blocks |
 |---|---|---|
-| `grants.spikes.preview` | Which pnpm commands make the preview, and then add exactly its packages? The candidates are the commands and options of `grants.checked`. | `grants.packages` |
+| `grants.spikes.preview` | Which pnpm commands make the preview, and then add exactly its packages? The candidates are the commands and options of `grants.checked`, and `inspect(spec)` with `pendingBuilds` of the plugin manager. | `grants.packages` |
 | `grants.spikes.notification` | Does a notification of Electron main show for a menu bar app with `LSUIElement`, in the dev run and in the packaged app? | Only the notification of `grants.card` |
+| `grants.spikes.row_on` | Does `setPluginEnabled` turn on a row that the trim patch turns off, with no restart? Does the row `subprocess` then run, and does a host half get `ctx.subprocess`? | `grants.plugins` |
+| `grants.spikes.gates` | How do the compile gate and the test gate accept a host half that injects a service of DSH, or that listens to an event? The test gate has only a stand-in for `widgets`, and the real `timer`. | `grants.plugins` |
+| `grants.spikes.catalog` | Which data gives, for a row that is off, the services that it gives and the services that it needs? Can the MCP server read `SERVICE_API` when the row `cordis-host-runner` does not run? Which off rows run without the agent rows? | `grants.plugins` |
 
 ## To do `grants.todo`
 
 | Name | Weight | What | Blocks |
 |---|---|---|---|
-| `grants.todo.plugin_search` | Important | Let an agent search the catalog, so that the answer has only the plugins that fit its need. | The plan of `grants.plugins` |
+| `grants.todo.plugin_search` | Important | Let an agent search the plugins, so that the answer has only the plugins that fit its need. | The plan of `grants.plugins` |
 
-On 2026-12-04, the operator said this about a search of the catalog: "this is rather the better thing to do if we want to save some tokens for the user". The operator marked it as a to-do and as important.
+On 2026-12-04, the operator said this about a search of the plugins: "this is rather the better thing to do if we want to save some tokens for the user". The operator marked it as a to-do and as important.
 
-No design of the search exists. The design must give the input of the search, the fields of its answer, and whether `plugin_list` stays.
+`grants.tools.find` is the first design of the search. The operator has not seen it. The to-do stays open until the operator accepts a design.
 
 ## Open points `grants.open`
 
-None waits for the operator.
+One point waits for the operator.
+
+| Point | Words of the operator | The two readings |
+|---|---|---|
+| Creator mode for a common user | On 2026-12-05, about a plugin that an agent writes: "that is independence we want to give the common user" | In one reading, the app gives this later, and the item of `grants.later` is a goal. In the other reading, the plugins of DSH are that independence, and the app does not give Creator mode. |
+
+Each reading gives the same text for this spec. The point changes only `grants.later`.
+
+## History `grants.history`
+
+- On 2026-12-04, the planning session wrote the first text ([Ronitron007/deepWidgets#256](https://github.com/Ronitron007/deepWidgets/pull/256)). It took "the ecosystem of dedicated plugins and widgets that berberine provides" as a new catalog of plugins that come with the app. Each plugin had a manifest with `needs` and `sends`, and it sent data through the bridge `PluginBridge`.
+
+- On 2026-12-05, the operator said that this was wrong. The plugins are the plugins of DSH, and nobody writes a new one.
+
+- On 2026-12-06, the planning session wrote this text. It has no new catalog, no manifest, and no bridge. The parts `grants.dsh`, `grants.tools.find`, `grants.data`, and `grants.rows` are new. The request, the card, the package half, and the Settings section stay.
 
 ## Not in this spec `grants.later`
 
-- A plugin from outside the catalog, which the operator installs in `main` (the control-plane brief)
+- A plugin that an agent writes, as Creator mode of DSH lets an agent do (`grants.open`)
 
-- A plugin that an agent writes
+- A plugin that is not a host row of the app, such as a DSH package with no row
+
+- One request that turns on a plugin and each plugin that it needs
 
 - Data for one agent only, such as the cards of one player in a game
+
+- A text for each plugin card that an operator who is not a developer can use
 
 - A sign-in with OAuth for a plugin
 
@@ -418,8 +508,10 @@ None waits for the operator.
 
 - A grant that the operator gives with no request
 
-- A fence that enforces the `needs` of a plugin
+- A fence that stops a host half with no grant (`deferred.permission_layer`)
 
-- A request to remove a package (`kit_remove` of `kit.tools`)
+- A grant for some names of `credentials` only
 
-- An import of an extra in the host half of a widget (`kit.host_extras`)
+- A request to remove a package (`kit_remove` stays with `kit.tools`)
+
+- Packages for the host half of a widget (`kit.host_extras`)
