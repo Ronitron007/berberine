@@ -517,6 +517,9 @@ async function main(): Promise<void> {
   let menuBar: DesktopMenuBar | undefined
   // deepwidgets-trim: main_widget.settings. The login item of the Settings tab; a dev run sets none. Added line.
   const loginItem = new DesktopLoginItem(app, process.platform)
+  // deepwidgets-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
+  // calls it too, so both reach the confirmation of before-quit. Added line.
+  const requestQuit = (): void => { app.quit() }
   /**
    * The operating system is ending the session: the quit skips its confirmation. Windows sets it
    * on the definitive session-end message. macOS sets it on the power-off notification, which
@@ -644,11 +647,13 @@ async function main(): Promise<void> {
       // agent_library.serving: the Host sends the page state of the widgets.
       // main_widget.settings: the Host asks for the login item of the Settings tab.
       // window_manager.tools: the Host asks for the screenshot of the page of a widget window.
+      // main_widget.panel: the Quit control of the panel asks Electron main to quit.
       onMcp: (mcp) => { mcpLink?.update(mcp) },
       onRenderCheck: check => renderChecks.run(check),
       onPages: (pages) => { widgetWindows.setPages(pages) },
       onLoginItem: open => loginItem.answer(open),
       onScreenshot: slug => captureWidget(slug, widgetWindows.captureTarget(slug)),
+      onQuit: requestQuit,
     })
     return {
       start: async () => {
@@ -1497,7 +1502,9 @@ async function main(): Promise<void> {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
-      quit: () => { app.quit() },
+      // deepwidgets-trim: main_widget.panel. The quit function is shared with Quit in the panel.
+      // quit: () => { app.quit() },
+      quit: requestQuit,
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },

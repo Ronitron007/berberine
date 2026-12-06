@@ -1,20 +1,25 @@
 /**
  * The component set `deepwidgets-main@1` (`main_widget.catalog`): the parts of the page of the main widget. The root
- * `Panel` holds the tabs Widgets and Settings. `WidgetTable` is the Widgets tab (`main_widget.widgets`). The status
- * badge, the state viewer, and the actions list are parts of each row, and a program can also use each one alone.
- * `ModeSwitches`, `WidgetKit`, `ApprovedAgents`, `McpPort`, and `LaunchAtLogin` are the sections of the Settings tab
- * (`main_widget.settings`, `kit.pane.view`). `ConnectApps` is the Connect tab (`connect.wizard`).
+ * `Panel` holds the tabs Widgets, Connect, and Settings, and Quit at the end of the tab bar (`main_widget.panel`).
+ * `WidgetTable` is the Widgets tab (`main_widget.widgets`): the tiles, the cards, and the detail view. The status badge,
+ * the state viewer, and the actions list are parts of the detail, and a program can also use each one alone.
+ * `ModeSwitches`, `LaunchAtLogin`, `McpPort`, `Advanced` (with `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the
+ * sections of the Settings tab (`main_widget.settings`, `kit.pane.view`). `ConnectApps` is the Connect tab
+ * (`connect.wizard`).
  * @module @deepwidgets/shell/main-widget/library
  */
 import { useEffect, useState, type ReactNode } from 'react'
+import { Power } from 'lucide-react'
 import { z } from 'zod'
 import { action, createLibrary, defineComponent, useRendererQuery, useTriggerAction } from '@openuidev/react-lang'
+import { Button } from '../ui/button.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
+import { useAppQuit } from './call.tsx'
 import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
-import { ActionSchema, StateSchema, StatusSchema, WidgetSchema, type Widget } from './schema.ts'
-import { ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, WidgetKitView } from './settings.tsx'
-import { WidgetRow } from './widget-row.tsx'
+import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
+import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { WidgetBoard } from './widget-board.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -75,15 +80,6 @@ const ActionList = defineComponent({
   },
 })
 
-/** Count the rows by status, for the line above the list. */
-function summary(widgets: Widget[]): string {
-  const counts = new Map<string, number>()
-  const label = { 'live': 'live', 'failed': 'failed', 'safe-mode': 'off in safe mode', 'turned-off': 'off' } as const
-  for (const widget of widgets) counts.set(label[widget.status.kind], (counts.get(label[widget.status.kind]) ?? 0) + 1)
-  const parts = [...counts].map(([text, count]) => `${String(count)} ${text}`)
-  return `${String(widgets.length)} ${widgets.length === 1 ? 'widget' : 'widgets'}${parts.length === 0 ? '' : ` · ${parts.join(' · ')}`}`
-}
-
 function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: TriggerPlan | undefined }) {
   const trigger = useTriggerAction()
   const query = useRendererQuery()
@@ -97,33 +93,15 @@ function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: Trig
   const rows = widgets.map((item: unknown) => ({ item, parsed: WidgetSchema.safeParse(item) }))
   const good = rows.flatMap((row) => (row.parsed.success ? [row.parsed.data] : []))
   const onChanged = (): void => { if (refresh !== undefined) void trigger('', undefined, refresh) }
-  if (rows.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-1 py-8 text-center" data-dw="widget-table-empty">
-        <span className="font-medium">No widgets yet</span>
-        <span className="text-muted-foreground">An agent adds one with widget_install.</span>
-      </div>
-    )
-  }
-  return (
-    <div className="flex flex-col gap-2" data-dw="widget-table">
-      <span className="px-0.5 text-xs text-muted-foreground" data-dw="widget-summary">{summary(good)}</span>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-        {rows.map(({ item, parsed }, index) => parsed.success
-          ? <WidgetRow key={parsed.data.slug} widget={parsed.data} onChanged={onChanged} />
-          : (
-            <li key={`bad-${String(index)}`}>
-              <Problem title={`Could not read the row ${JSON.stringify((item as { slug?: unknown } | null)?.slug ?? index)}`} detail={z.prettifyError(parsed.error)} />
-            </li>
-          ))}
-      </ul>
-    </div>
-  )
+  const notices = rows.flatMap(({ item, parsed }, index) => parsed.success ? [] : [(
+    <Problem key={`bad-${String(index)}`} title={`Could not read the row ${JSON.stringify((item as { slug?: unknown } | null)?.slug ?? index)}`} detail={z.prettifyError(parsed.error)} />
+  )])
+  return <WidgetBoard widgets={good} notices={notices.length === 0 ? undefined : notices} onChanged={onChanged} />
 }
 
 const WidgetTable = defineComponent({
   name: 'WidgetTable',
-  description: 'The Widgets tab: one row for each widget, with its status and window, and the controls Turn off, Turn on, and Remove. Each row reads the query widget for its state, program, actions, source, and rows. widgets is null while the query loads. refresh runs after a control changes a widget.',
+  description: 'The Widgets tab: one tile for each widget, with an eye for Show or Hide and a switch for Turn on or Turn off. A failed widget is a card with Reload. The body of a tile opens the detail, which reads the query widget for its state, program, actions, source, and rows. widgets is null while the query loads. refresh runs after a control changes a widget.',
   props: z.object({ widgets: z.array(WidgetSchema).nullable(), refresh: action().optional() }),
   component: ({ props }) => <WidgetTableView widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
 })
@@ -192,7 +170,21 @@ const ConnectApps = defineComponent({
   component: ({ props }) => <ConnectAppsPart apps={props.apps} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, ConnectApps.ref]
+const Advanced = defineComponent({
+  name: 'Advanced',
+  description: 'The widget kit and the approved agents of the Settings tab, under one closed line, Advanced.',
+  props: z.object({ children: z.array(z.union([WidgetKit.ref, ApprovedAgents.ref])) }),
+  component: ({ props, renderNode }) => <AdvancedView>{renderNode(props.children)}</AdvancedView>,
+})
+
+const QuitApp = defineComponent({
+  name: 'QuitApp',
+  description: 'The last row of the Settings tab: Quit, with the quit path of the menu item of the menu bar icon.',
+  props: z.object({}),
+  component: () => <QuitAppView />,
+})
+
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -228,10 +220,12 @@ function DoseMark() {
 
 /**
  * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT}. The event
- * {@link CONNECT_TAB_EVENT} opens the Connect tab.
+ * {@link CONNECT_TAB_EVENT} opens the Connect tab. Quit sits at the end of the tab bar, and it is not a tab
+ * (`main_widget.panel`).
  */
 function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: string, title: string, children: unknown }[], render: (children: unknown) => ReactNode }) {
   const [active, setActive] = useState('0')
+  const appQuit = useAppQuit()
   const connectTab = tabs.find((tab) => tab.title === CONNECT_TAB_TITLE)?.value
   useEffect(() => {
     const first = (): void => { setActive('0') }
@@ -250,9 +244,15 @@ function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: stri
           <DoseMark />
           <strong className="font-brand text-[15px] leading-5 font-bold tracking-[-0.01em] text-foreground" data-dw="wordmark">{title}</strong>
         </span>
-        <TabsList className="dwm-tabs-list" aria-label={title}>
-          {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} data-dw="tab">{tab.title}</TabsTrigger>)}
-        </TabsList>
+        <div className="dwm-tabbar">
+          <TabsList className="dwm-tabs-list" aria-label={title}>
+            {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} data-dw="tab">{tab.title}</TabsTrigger>)}
+          </TabsList>
+          <Button variant="outline" size="sm" className="dwm-quit" onClick={appQuit.quit} disabled={appQuit.busy} title="Quit berberine" data-dw="quit">
+            <Power aria-hidden="true" />{appQuit.busy ? 'Quitting…' : 'Quit'}
+          </Button>
+        </div>
+        {appQuit.error === undefined ? null : <p className="dwm-quit-error" role="alert" data-dw="control-error">{appQuit.error}</p>}
       </div>
       {/* Each tab stays mounted, so a switch of the tab keeps the open rows and a call that waits (main.css hides it). */}
       {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} forceMount className="dwm-tab-panel" data-dw="tab-panel">{render(tab.children)}</TabsContent>)}
@@ -262,7 +262,7 @@ function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: stri
 
 const Panel = defineComponent({
   name: 'Panel',
-  description: 'The page of the main widget: a title and the tabs. The first tab opens first. A tab with the title Connect opens at the first start of the app.',
+  description: 'The page of the main widget: a title, the tabs, and Quit at the end of the tab bar. The first tab opens first. A tab with the title Connect opens at the first start of the app.',
   props: z.object({ title: z.string(), tabs: z.array(Tab.ref) }),
   component: ({ props, renderNode }) => {
     // Each tab is a Tab element node; its props hold the title and the children.
@@ -277,5 +277,5 @@ const Panel = defineComponent({
 /** The library of `deepwidgets-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, ConnectApps],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, ConnectApps, Advanced, QuitApp],
 })

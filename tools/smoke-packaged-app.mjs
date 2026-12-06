@@ -701,7 +701,7 @@ try {
   check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
   // main_widget.refresh.open: the closed panel reads and paints nothing. Open it with a click on the menu bar icon, as
-  // DSH_SMOKE_MAIN does, wait until the page renders the sample row, and close it again. hideOnBlur is off while the
+  // DSH_SMOKE_MAIN does, wait until the page renders the tile of sample (main.tiles), and close it again. hideOnBlur is off while the
   // panel is open, so another app in front does not close it.
   const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
@@ -709,14 +709,19 @@ try {
   let mainText = ''
   let sampleRow = false
   while (Date.now() < mainReadyDeadline) {
-    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, '({ text: document.body?.innerText ?? "", row: document.querySelector(\'[data-dw=widget-row][data-slug="sample"]\') !== null })').catch(() => undefined)
+    // The tile of sample: its article in the grid, with a face, and a body that shows the title Sample.
+    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, `(() => {
+      const tile = document.querySelector('[data-dw=grid] > [data-dw=widget-row][data-slug="sample"]')
+      const body = tile?.querySelector('[data-dw=row-toggle]')
+      return { text: document.body?.innerText ?? '', face: tile?.dataset.face ?? null, title: body?.innerText ?? '', label: body?.getAttribute('aria-label') ?? '' }
+    })()`).catch(() => undefined)
     mainText = String(page?.text ?? '')
-    sampleRow = page?.row === true
-    if (sampleRow && mainText.includes('sample')) break
+    sampleRow = ['shown', 'hidden', 'off'].includes(page?.face) && String(page?.title).includes('Sample') && page?.label === 'Open Sample'
+    if (sampleRow) break
     await delay(300)
   }
   check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
-  check('main panel renders sample widget row', sampleRow && mainText.includes('sample'), mainText.slice(0, 200))
+  check('main panel renders the tile of sample', sampleRow, mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)

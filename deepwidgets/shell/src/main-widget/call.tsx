@@ -4,7 +4,7 @@
  * row, and shows its own wait and its own refusal. A Mutation statement of the program keeps one result for all rows.
  * @module @deepwidgets/shell/main-widget/call
  */
-import { createContext, useContext, useMemo, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import type { McpClientLike } from '@openuidev/react-lang'
 import type { RootProps } from '@deepwidgets/widget-kit'
@@ -67,4 +67,24 @@ export function useCall(): CallAction {
   const call = useContext(CallContext)
   if (call === undefined) throw new Error('main widget: a row control is outside CallProvider')
   return call
+}
+
+/**
+ * main_widget.panel: quit the app through the action `quit` of main. The host asks Electron main, which calls the same
+ * function as the menu item Quit of the menu bar icon, so the confirmation is the one of that item. A refusal stays
+ * until the next press.
+ */
+export function useAppQuit(): { busy: boolean, error: string | undefined, quit: () => void } {
+  const call = useCall()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | undefined>(undefined)
+  function quit(): void {
+    setBusy(true)
+    setError(undefined)
+    void call('quit', {}).then((answer) => {
+      setBusy(false)
+      if (!answer.ok) setError(answer.message)
+    })
+  }
+  return { busy, error, quit }
 }
