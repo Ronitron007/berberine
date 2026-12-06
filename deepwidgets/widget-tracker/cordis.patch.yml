@@ -1,0 +1,3 @@
+- insert:
+    - id: deepwidgets-widget-tracker
+      name: '@deepwidgets/widget-tracker'

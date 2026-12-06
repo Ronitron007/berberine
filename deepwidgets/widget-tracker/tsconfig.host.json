@@ -1,0 +1,34 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib/types",
+    "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
+  },
+  "files": [
+    "src/index.ts",
+    "src/model.ts",
+    "src/docs.ts",
+    "src/github.ts",
+    "src/events.ts",
+    "src/tree.ts",
+    "src/run.ts"
+  ],
+  "references": [
+    {
+      "path": "../../vendor/cordis"
+    },
+    {
+      "path": "../../vendor/timer"
+    },
+    {
+      "path": "../widgets/tsconfig.host.json"
+    },
+    {
+      "path": "../mcp/tsconfig.host.json"
+    },
+    {
+      "path": "../../packages/util/home-paths"
+    }
+  ]
+}

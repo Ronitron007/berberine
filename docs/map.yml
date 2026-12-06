@@ -1,0 +1,55 @@
+# The map file of the tracker (spec `tracker.map`): the facets of berberine, their order, and the specs in each one.
+# An agent or the operator edits it. A spec that this file does not name shows in Loose ends.
+- facet: Widget runtime
+  icon: cpu
+  about: How a widget runs in the host, keeps its state, and survives a crash.
+  parts:
+    - spec: floating_widget
+    - spec: widget_rows
+      state: done
+    - spec: widget_mvp
+    - spec: widget_phase2
+    - spec: widget_fv
+    - spec: safe_host
+    - spec: turn_delivery
+    - spec: commit_at_end
+    - spec: handoff
+    - spec: handoff_evidence
+- facet: Agent surface
+  icon: plug
+  about: How an agent finds, calls, and makes widgets over MCP.
+  parts:
+    - spec: mcp_consent
+    - spec: modes
+    - spec: agent_library
+    - spec: grants
+    - spec: connect
+- facet: Interface
+  icon: layout-dashboard
+  about: What the operator sees and touches.
+  parts:
+    - spec: ui_sdk
+    - spec: design
+    - spec: main_widget
+    - spec: window_manager
+    - spec: kit
+    - spec: canvas
+    - spec: react19
+- facet: Shipping
+  icon: package
+  about: How berberine gets to a Mac as an app.
+  parts:
+    - spec: packaged_app
+    - spec: rename
+      waits: ui_sdk
+- facet: Fork upkeep
+  icon: git-fork
+  about: Staying close to DeepSeek Harness.
+  parts:
+    - spec: fork_trim
+    - spec: ts_move
+- facet: Tracker
+  icon: network
+  about: Where the work on berberine stands, in one window.
+  parts:
+    - spec: tracker
