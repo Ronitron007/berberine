@@ -2,7 +2,7 @@
  * The Widgets tab (`main_widget.widgets`): a grid of tiles, the failed widgets as cards above it, and a detail view.
  * The grid follows the count of tiles (`grid.ts`). Each tile has an eye (Show or Hide) and an on/off switch (Turn on or
  * Turn off), and its body opens the detail. A card has the failure text and Reload. Show all and Hide all call `show`
- * or `hide` one time for each widget with a window. The tiles read only the query `widgets`; the detail reads the query
+ * or `hide` one time for each widget with a window, and show each refusal. The tiles read only the query `widgets`; the detail reads the query
  * `widget` (`widget-row.tsx`).
  * @module @deepwidgets/shell/main-widget/widget-board
  */
@@ -134,7 +134,7 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
   const [openSlug, setOpenSlug] = useState<string | undefined>(undefined)
   const [query, setQuery] = useState('')
   const [batch, setBatch] = useState<'show' | 'hide' | undefined>(undefined)
-  const [batchError, setBatchError] = useState<string | undefined>(undefined)
+  const [batchErrors, setBatchErrors] = useState<string[]>([])
   const batching = useRef(false)
   const slugs = widgets.map((widget) => widget.slug).join('\n')
   // A widget that goes away closes its detail.
@@ -158,15 +158,16 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
     if (targets.length === 0 || batching.current) return
     batching.current = true
     setBatch(kind)
-    setBatchError(undefined)
-    let failure: string | undefined
+    setBatchErrors([])
+    // Each widget gets its call: a refusal of one does not stop the others, and each refusal shows.
+    const failures: string[] = []
     for (const slug of targets) {
       const answer = await call(kind, { slug })
-      if (!answer.ok) { failure = `${slug}: ${answer.message}`; break }
+      if (!answer.ok) failures.push(`${slug}: ${answer.message}${answer.nextStep === undefined ? '' : ` ${answer.nextStep}`}`)
     }
     batching.current = false
     setBatch(undefined)
-    if (failure !== undefined) setBatchError(failure)
+    setBatchErrors(failures)
     onChanged()
   }
 
@@ -196,7 +197,11 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
                 </Button>
               </span>
             </div>
-            {batchError === undefined ? null : <p className="dwm-batch-error" role="alert" data-dw="control-error">{batchError}</p>}
+            {batchErrors.length === 0 ? null : (
+              <ul className="dwm-batch-error" role="alert" data-dw="control-error">
+                {batchErrors.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            )}
             {filtering ? (
               <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder={`Filter ${String(widgets.length)} widgets`}
                 aria-label="Filter widgets" spellCheck={false} autoComplete="off" className="dwm-filter" data-dw="widget-filter" />
