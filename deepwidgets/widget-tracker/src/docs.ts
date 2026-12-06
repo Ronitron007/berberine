@@ -154,7 +154,8 @@ export interface DocsRead {
 export async function readDocs(repo: string): Promise<DocsRead> {
   const problems: string[] = []
   try {
-    await run('git', ['fetch', '--quiet', 'origin'], repo)
+    // A fetch that needs a password fails at once: git asks no question, and a credential helper shows no window.
+    await run('git', ['fetch', '--quiet', 'origin'], repo, { ...process.env, GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never' })
   } catch (error) {
     // The last fetched origin/main still gives a tree; the error shows with the source.
     problems.push(error instanceof Error ? error.message : String(error))
