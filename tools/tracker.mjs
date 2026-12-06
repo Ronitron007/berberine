@@ -160,6 +160,18 @@ async function checkHook(repo) {
   ].map((line) => JSON.stringify(line)).join('\n') + '\n')
   const env = { DSH_HOME: hookHome }
   const lines = () => { try { return readFileSync(file, 'utf8').split('\n').filter((line) => line !== '') } catch { return [] } }
+  // The hook is in the user settings, so it runs in each project. With no tracker.repo, and in a folder outside it, it
+  // does nothing and prints nothing.
+  const outside = join(work, 'other-project')
+  mkdirSync(outside, { recursive: true })
+  const noRepo = await runHook({ session_id: 'hook-0', hook_event_name: 'SessionStart', cwd: repo }, env)
+  check('hook: with no tracker.repo, no line and no output', noRepo.code === 0 && noRepo.stdout === '' && lines().length === 0, JSON.stringify({ code: noRepo.code, stdout: noRepo.stdout, lines: lines().length }))
+  mkdirSync(join(hookHome, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(hookHome, 'deepwidgets', 'settings.json'), `${JSON.stringify({ tracker: { repo } })}\n`)
+  for (const event of ['SessionStart', 'Stop']) {
+    const other = await runHook({ session_id: 'hook-0', hook_event_name: event, cwd: outside, transcript_path: transcript }, env)
+    check(`hook ${event}: in a folder outside tracker.repo, no line and no output`, other.code === 0 && other.stdout === '' && lines().length === 0, JSON.stringify({ code: other.code, stdout: other.stdout, lines: lines().length }))
+  }
   const events = ['SessionStart', 'UserPromptSubmit', 'Notification', 'Stop', 'SessionEnd']
   for (const [at, event] of events.entries()) {
     const input = { session_id: 'hook-1', hook_event_name: event, cwd: repo, transcript_path: transcript, ...(event === 'Notification' ? { message: 'SECRET notification' } : {}), ...(event === 'UserPromptSubmit' ? { prompt: 'SECRET PROMPT' } : {}) }

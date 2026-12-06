@@ -8,12 +8,15 @@
  * last message) and the needs-you line (a line that starts with `NEEDS YOU:`) from the transcript. The line has no
  * other text of the chat. At SessionStart, it also prints the rules of `tracker.rules`, so they go into the context.
  *
+ * The hook is in the user settings, so it runs in each project. It does nothing and prints nothing unless the folder of
+ * the chat is in the folder `tracker.repo` of `$DSH_HOME/deepwidgets/settings.json`, or in a folder below it.
+ *
  * It must never stop or slow a chat: it ends within 1 s and exits with code 0, also when the write fails. It uses only
  * the built-in modules of Node, so it runs with no install.
  */
-import { appendFile, mkdir, open, readFile, stat } from 'node:fs/promises'
+import { appendFile, mkdir, open, readFile, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 
 /** The hook ends by this time in any case. */
 const LIMIT_MS = 900
@@ -37,6 +40,24 @@ timer.unref()
 function dshHome() {
   const value = process.env.DSH_HOME?.trim()
   return value === undefined || value === '' ? join(homedir(), '.deepwidgets') : resolve(value)
+}
+
+/** The real path of `path`, else the path as it is. */
+async function real(path) {
+  try { return await realpath(path) } catch { return resolve(path) }
+}
+
+/** Whether the folder `cwd` is in the folder `tracker.repo` of the settings file, or in a folder below it. */
+async function inTrackerRepo(cwd) {
+  let repo
+  try {
+    repo = JSON.parse(await readFile(join(dshHome(), 'deepwidgets', 'settings.json'), 'utf8'))?.tracker?.repo
+  } catch {
+    return false
+  }
+  if (typeof repo !== 'string' || !isAbsolute(repo)) return false
+  const path = relative(await real(repo), await real(cwd))
+  return path === '' || (!path.startsWith('..') && !isAbsolute(path))
 }
 
 async function readStdin() {
@@ -110,9 +131,10 @@ async function main() {
   let input = {}
   try { input = JSON.parse(await readStdin()) } catch { /* no input: the line has only the event */ }
   const event = typeof input.hook_event_name === 'string' ? input.hook_event_name : process.argv[2]
+  const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd()
+  if (!await inTrackerRepo(cwd)) return
   if (event === 'SessionStart') process.stdout.write(`${RULES}\n`)
   if (!EVENTS.has(event) || typeof input.session_id !== 'string') return
-  const cwd = typeof input.cwd === 'string' ? input.cwd : process.cwd()
   const line = { session: input.session_id, event, at: Date.now(), cwd }
   try {
     const branch = await branchOf(cwd)

@@ -36,6 +36,8 @@ For each event, the hook adds one line to `$DSH_HOME/deepwidgets/tracker/events.
 
 At `SessionStart`, the hook prints the four rules of `tracker.rules`, and Claude Code adds them to the context of the chat.
 
+The hook runs in each project, but it does nothing in most of them. It writes a line and prints the rules only when the folder of the chat is in the folder `tracker.repo`, or in a folder below it. With no `tracker.repo`, it does nothing.
+
 The hook ends within 1 s and always exits with code 0. Thus it never stops a chat, also when it cannot write the file.
 
 ## Check
