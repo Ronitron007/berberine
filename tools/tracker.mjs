@@ -351,10 +351,22 @@ try {
   const kept = JSON.parse(readFileSync(join(home, 'deepwidgets', 'settings.json'), 'utf8'))
   check('main settings: a refusal keeps the file', kept.tracker?.repo === fixture.repo, JSON.stringify(kept))
 
-  // unset_repo_stale_tree: the host stored a tree. A new host with tracker.repo unset must publish a state with no tree,
-  // so the page shows the line that says where to set the folder.
+  // transient_null_wipes: the host stored a tree with the merged PR #1. A new host whose settings file does not parse
+  // can not read tracker.repo. It must keep the stored state, with its merged PRs, and write nothing.
   const storedRev = await trackerRev()
   await stopHost()
+  writeFileSync(join(home, 'deepwidgets', 'settings.json'), '{ "tracker": \n')
+  const portBroken = await freePort()
+  base = `http://127.0.0.1:${String(portBroken)}`
+  await startHost(portBroken, { PATH: `${fixture.bin}:${process.env.PATH ?? ''}` })
+  await delay(8000)
+  const brokenStart = await view()
+  const brokenRev = await trackerRev()
+  check('unreadable settings at host start: the stored tree and its merged PRs stay, and no state is written', brokenStart?.repo === fixture.repo && brokenStart.root !== null && brokenStart.prs.some((pr) => pr.number === 1 && pr.state === 'merged') && brokenRev === storedRev, JSON.stringify({ repo: brokenStart?.repo, root: brokenStart?.root === null ? null : 'a tree', prs: brokenStart?.prs?.map((pr) => pr.number), rev: [storedRev, brokenRev] }))
+  await stopHost()
+
+  // unset_repo_stale_tree: the host stored a tree. A new host with tracker.repo unset must publish a state with no tree,
+  // so the page shows the line that says where to set the folder.
   writeFileSync(join(home, 'deepwidgets', 'settings.json'), '{}\n')
   const port2 = await freePort()
   base = `http://127.0.0.1:${String(port2)}`

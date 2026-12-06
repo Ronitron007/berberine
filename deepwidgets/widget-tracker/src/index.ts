@@ -204,12 +204,15 @@ export function apply(ctx: Context): void {
     if (stamp !== undefined && repo === folder) readAt[source] = stamp
   }
 
-  /** The setting `tracker.repo`, through `mcpSettings`. A host with no MCP row has no setting. */
-  async function readSetting(): Promise<string | null> {
+  /**
+   * The setting `tracker.repo`, through `mcpSettings`, or undefined when it can not be read now: the row of the MCP
+   * server has not started yet (it comes after the row of the tracker), or the settings file does not parse.
+   */
+  async function readSetting(): Promise<string | null | undefined> {
     const settings = ctx.get('mcpSettings')
-    if (settings === undefined) return null
+    if (settings === undefined) return undefined
     const answer = await settings.trackerRepo()
-    return answer.ok ? answer.repo ?? null : repo
+    return answer.ok ? answer.repo ?? null : undefined
   }
 
   /** The first tick publishes in any case, so a tree that an earlier host stored goes when tracker.repo is unset. */
@@ -221,7 +224,11 @@ export function apply(ctx: Context): void {
       // Before the runtime loads the stored state, `ctx.widgets.get` gives the initial state. A query call waits until
       // the state is loaded, so the first compare and the restore of the merged PRs read the stored state.
       if (!settled) await ctx.widgets.call(slug, 'view', {}, { caller: 'tracker' })
-      const setting = await readSetting()
+      const read = await readSetting()
+      // A setting that can not be read now changes nothing: before the first read, the stored state stays, with its
+      // merged PRs older than the 30 days of the query. The next tick tries again.
+      if (read === undefined && !settled) return
+      const setting = read === undefined ? repo : read
       if (setting !== repo || !settled) {
         // A new folder: the data of the old one does not belong to it.
         repo = setting
