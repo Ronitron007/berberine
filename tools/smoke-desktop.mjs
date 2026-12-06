@@ -4342,6 +4342,9 @@ async function checkMainQuit(target, deadline) {
   }
   const mark = `deepwidgets-smoke before-quit ${String(Date.now())}`
   await withMenuBar(deadline, `function () { this.menubar.app.once('before-quit', () => { console.log(${JSON.stringify(mark)}) }); return true }`)
+  // The quit confirmation of before-quit shows a native box. The check logs the box and answers Quit in place of the operator.
+  const box = `deepwidgets-smoke quit-confirmation ${String(Date.now())}`
+  await withMainInstance('DesktopQuitConfirmation', 'confirm', deadline, `function () { this.options.show = async (options) => { console.log(${JSON.stringify(box)} + ' ' + JSON.stringify(options.detail ?? '')); return { response: 0, checkboxChecked: false } }; return true }`)
   await withMenuBar(deadline, clickIconDeclaration())
   const opened = await pollMenuBar(Math.min(deadline, Date.now() + 15_000), (value) => value.panel?.visible === true)
   if (!opened.ok) return `main quit: the panel did not open: ${JSON.stringify(opened.value)}`
@@ -4354,7 +4357,7 @@ async function checkMainQuit(target, deadline) {
     if (electron.length === 0) break
   }
   const log = readFileSync(logPath, 'utf8')
-  note(`main quit: ${String(Date.now() - quitAt)} ms, left=${electron.join(',')} before-quit=${String(log.includes(mark))}`)
+  note(`main quit: ${String(Date.now() - quitAt)} ms, left=${electron.join(',')} before-quit=${String(log.includes(mark))} box=${log.split('\n').find((line) => line.startsWith(box)) ?? 'none'}`)
   if (electron.length > 0) return `main quit: Quit in the tab bar did not end the app in 30 s: ${electron.join(',')}`
   if (!log.includes(mark)) return 'main quit: the app ended, but not through before-quit'
   return undefined
