@@ -3394,7 +3394,6 @@ async function checkCanvas(deadline) {
   writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
 
   const installed = await tool('widget_install', { dir: seed })
-  const installedAt = Date.now()
   const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
   note(`canvas install=${JSON.stringify({ isError: installed.isError, application: installed.body?.application, render, warnings: installed.body?.warnings, error: installed.body?.error })}`)
   if (installed.isError || installed.body?.slug !== slug) return `canvas: widget_install failed: ${JSON.stringify(installed.body)}`
@@ -3423,9 +3422,6 @@ async function checkCanvas(deadline) {
   const emptyShot = await shootPage()
   const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
 
-  // About 2 s after each change of the plugin manager, the HMR watcher runs a second reconcile of the profile, and one
-  // call of any widget then takes up to about 700 ms (a finding of canvas.ship, in DSH code). The timed calls start after it.
-  await delay(Math.max(0, installedAt + 4000 - Date.now()))
   const start = await tool('widget_changes', {})
   if (await mainWindowAction('hide', slug, deadline) === undefined) return 'canvas: the Hide of main gave no result'
   if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not hide'
