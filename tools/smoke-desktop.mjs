@@ -178,6 +178,11 @@
  * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
  * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
  * must not install it again. Each other run sets DEEPWIDGETS_SEED=off, so the app installs no seed widget.
+ * With DSH_SMOKE_TRACKER=1, the run sets tracker.repo to the fixture repository of tools/fixtures/tracker-repo.mjs,
+ * puts its stub gh first on the PATH, and writes its lines to the events file (tracker.first). The window of tracker
+ * must show the tree. A hover on a node must mark its chats in the rail and dim the other chats. A hover on a chat
+ * must mark its nodes and the nodes above them, and dim the other nodes. A click on a leaf must open the card with
+ * its chats. The check saves tree.png, hover-node.png, hover-chat.png, and card.png in $TMPDIR/deepwidgets-tracker/.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -198,6 +203,7 @@ import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { makeTrackerFixture, writeFixtureEvents } from './fixtures/tracker-repo.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -337,7 +343,7 @@ openSync(logPath, 'a')
 /** The web template before main.runtime: a desktop profile of that time has no @deepwidgets/widget-main. */
 const OLD_PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepwidgets/probe', '@deepwidgets/trace', '@deepwidgets/widgets', '@deepwidgets/widget-sample', '@deepwidgets/mcp', '@deepwidgets/trim']
 /** The web template of today, in its order (packages/util/official-bundles/src/bundles.ts). */
-const PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepwidgets/probe', '@deepwidgets/trace', '@deepwidgets/widgets', '@deepwidgets/widget-sample', '@deepwidgets/widget-main', '@deepwidgets/kit', '@deepwidgets/mcp', '@deepwidgets/trim']
+const PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepwidgets/probe', '@deepwidgets/trace', '@deepwidgets/widgets', '@deepwidgets/widget-sample', '@deepwidgets/widget-main', '@deepwidgets/widget-tracker', '@deepwidgets/kit', '@deepwidgets/mcp', '@deepwidgets/trim']
 const desktopProfile = join(home, 'profiles', 'desktop')
 if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
   // The manifest that createPluginProfile wrote for a profile made before main.runtime.
@@ -366,6 +372,19 @@ if (process.env.DSH_SMOKE_CONNECT === '1') {
 } else {
   await mkdir(join(home, 'deepwidgets'), { recursive: true })
   writeFileSync(connectSeen, '')
+}
+
+/** tracker.first: the fixture repository, its stub gh, and the events of the DSH_SMOKE_TRACKER run. */
+let trackerFixture
+if (process.env.DSH_SMOKE_TRACKER === '1') {
+  trackerFixture = makeTrackerFixture(join(temp, 'tracker-fixture'))
+  await mkdir(join(home, 'deepwidgets'), { recursive: true })
+  writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ tracker: { repo: trackerFixture.repo } })}\n`)
+  writeFixtureEvents(home, trackerFixture.events)
+  // Electron main reads the PATH of the Host from a login shell. With the HOME of this Mac, the startup files of the
+  // shell put the real gh before the stub. An empty HOME keeps the order of the PATH of the run, as DSH_SMOKE_CONNECT does.
+  await mkdir(join(temp, 'tracker-home'), { recursive: true })
+  writeFileSync(join(temp, 'tracker-home', '.zshrc'), '')
 }
 
 let kitLockHolder
@@ -603,6 +622,11 @@ const appEnv = {
   // its widget list. The canvas run also blocks the npm registry: the seed install must need no network.
   DEEPWIDGETS_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
+  ...(trackerFixture === undefined ? {} : {
+    HOME: join(temp, 'tracker-home'),
+    COREPACK_HOME: process.env.COREPACK_HOME ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node', 'corepack'),
+    PATH: `${trackerFixture.bin}:${process.env.PATH ?? ''}`,
+  }),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
     HOME: connectHome,
     // corepack keeps pnpm under the home folder: the run keeps the cache of this Mac, so it downloads nothing.
@@ -677,6 +701,7 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_TRACKER === '1') failed = await checkTracker(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
       }
     }
@@ -5462,6 +5487,93 @@ function cdpSession(url, deadline) {
       reject(new Error('debugger connection failed'))
     })
   })
+}
+
+/**
+ * tracker.page: the window of tracker shows the fixture tree. A hover on a node marks its chats in the rail and dims the
+ * others, a hover on a chat marks its nodes and the nodes above them and dims the others, and a click on a leaf opens
+ * the card with its chats. The mouse moves and the clicks are input events of the page, through the debugger.
+ */
+async function checkTracker(deadline) {
+  // The screenshots of DSH_SMOKE_TRACKER. A const at the top level is not set yet when the run calls this check.
+  const TRACKER_SHOTS = join(tmpdir(), 'deepwidgets-tracker')
+  const soon = (ms = 60_000) => Math.min(deadline, Date.now() + ms)
+  const page = await findWidgetPage('tracker', soon())
+  if (page === undefined) return `tracker: no window at ${widgetUrl('tracker')}`
+  const read = (expression) => evaluate(page.webSocketDebuggerUrl, expression, soon(10_000))
+  const attr = (selector, name) => read(`document.querySelector(${JSON.stringify(selector)})?.getAttribute(${JSON.stringify(name)}) ?? null`)
+  const node = (id) => `[data-dw="tracker-node"][data-id=${JSON.stringify(id)}]`
+  const chat = (id) => `[data-dw="tracker-chat"][data-chat=${JSON.stringify(id)}]`
+  let ready = false
+  for (const until = soon(90_000); Date.now() < until && !ready; await delay(500)) {
+    ready = await read(`Boolean(document.querySelector(${JSON.stringify(node('facet:/Alpha facet'))}) && document.querySelector(${JSON.stringify(chat('claude:s1'))}) && document.querySelector(${JSON.stringify(node('spec:alpha'))}))`).catch(() => false) === true
+  }
+  if (!ready) return `tracker: the window does not show the fixture tree and rail: ${String(await read('document.body.innerText.slice(0, 400)').catch(() => 'no page'))}`
+  const session = await cdpSession(page.webSocketDebuggerUrl, soon())
+  try {
+    await mkdir(TRACKER_SHOTS, { recursive: true })
+    const shoot = async (name) => {
+      const shot = await cdpCall(session, 'Page.captureScreenshot', { format: 'png' })
+      const path = join(TRACKER_SHOTS, name)
+      writeFileSync(path, Buffer.from(shot.data, 'base64'))
+      note(`tracker screenshot=${path}`)
+    }
+    const centre = async (selector) => {
+      const box = await read(`(() => { const element = document.querySelector(${JSON.stringify(selector)}); if (element === null) return null; element.scrollIntoView({ block: 'nearest' }); const rect = element.getBoundingClientRect(); return { x: rect.left + Math.min(rect.width / 2, 120), y: rect.top + Math.min(rect.height / 2, 10) } })()`)
+      if (box === null) throw new Error(`tracker: no element ${selector}`)
+      return box
+    }
+    const move = async (selector) => {
+      const { x, y } = await centre(selector)
+      await cdpCall(session, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' })
+      await delay(200)
+    }
+    const click = async (selector) => {
+      const { x, y } = await centre(selector)
+      await cdpCall(session, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' })
+      await cdpCall(session, 'Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
+      await cdpCall(session, 'Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 })
+      await delay(300)
+    }
+    const away = async () => { await cdpCall(session, 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2, button: 'none' }); await delay(200) }
+    await shoot('tree.png')
+
+    // A hover on a node marks its chats in the rail and dims the other chats.
+    await click(node('spec:alpha'))
+    await move(node('unit:alpha.two'))
+    const cursorChat = await read('document.querySelector(\'[data-dw="tracker-chat"][data-chat^="link:https://cursor.com"]\')?.getAttribute("data-chat") ?? null')
+    const onNode = { s1: await attr(chat('claude:s1'), 'data-marked'), cursor: cursorChat === null ? null : await attr(chat(cursorChat), 'data-marked'), s2: await attr(chat('claude:s2'), 'data-dimmed'), s3: await attr(chat('claude:s3'), 'data-dimmed'), box: await read('document.querySelector(\'[data-dw="tracker-hoverbox"]\')?.innerText ?? null') }
+    note(`tracker hover node=${JSON.stringify(onNode)}`)
+    await shoot('hover-node.png')
+    if (onNode.s1 !== 'true' || onNode.cursor !== 'true' || onNode.s2 !== 'true' || onNode.s3 !== 'true' || typeof onNode.box !== 'string' || onNode.box === '') return `tracker: a hover on alpha.two did not mark its chats and dim the others: ${JSON.stringify(onNode)}`
+
+    // A hover on a chat marks its nodes and the nodes above them, and dims the other nodes.
+    await away()
+    await move(chat('claude:s2'))
+    const onChat = {
+      unit: await attr(node('unit:alpha.three'), 'data-marked'), spec: await attr(node('spec:alpha'), 'data-marked'),
+      facet: await attr(node('facet:/Alpha facet'), 'data-marked'), root: await attr(node('root'), 'data-marked'),
+      other: await attr(node('unit:alpha.two'), 'data-dimmed'), loose: await attr(node('loose'), 'data-dimmed'),
+    }
+    note(`tracker hover chat=${JSON.stringify(onChat)}`)
+    await shoot('hover-chat.png')
+    if (Object.values(onChat).some((value) => value !== 'true')) return `tracker: a hover on the chat of alpha.three did not mark its nodes and the nodes above them: ${JSON.stringify(onChat)}`
+
+    // A click on a leaf opens the card with its chats.
+    await away()
+    await click(node('unit:alpha.three'))
+    const leaf = 'chat:unit:alpha.three:claude:s2'
+    await click(node(leaf))
+    const card = { id: await attr('[data-dw="tracker-card"]', 'data-id'), chats: await read('[...document.querySelectorAll(\'[data-dw="tracker-card-chat"]\')].map((item) => item.getAttribute("data-chat"))'), text: await read('document.querySelector(\'[data-dw="tracker-card"]\')?.innerText ?? null') }
+    note(`tracker card=${JSON.stringify(card)}`)
+    await shoot('card.png')
+    if (card.id !== leaf || !Array.isArray(card.chats) || !card.chats.includes('claude:s2') || !String(card.text).includes('claude --resume s2')) return `tracker: a click on the leaf did not open its card with its chats: ${JSON.stringify(card)}`
+  } catch (error) {
+    return `tracker: ${error instanceof Error ? error.message : String(error)}`
+  } finally {
+    session.close()
+  }
+  return undefined
 }
 
 async function cdpCall(session, method, params) {
