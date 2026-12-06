@@ -185,8 +185,13 @@ export function buildTree(input: TreeInput): TreeOutput {
   const docs: DocsModel = input.docs ?? { map: [], specs: [], plans: [], tasks: {} }
   const specs = new Map<string, SpecDoc>(docs.specs.map((spec) => [spec.name, spec]))
   const plans = new Map<string, PlanDoc>(docs.plans.map((plan) => [plan.spec, plan]))
-  const unitSpec = new Map<string, string>()
-  for (const plan of docs.plans) for (const unit of plan.units) unitSpec.set(unit.name, plan.spec)
+  // A unit row can be in two plans, such as a row that says where the unit moved. Each row is a node with its own id
+  // and its own state: `unit:<name>`, or `unit:<spec>:<name>` for a name in more than one plan.
+  const planCount = new Map<string, number>()
+  for (const plan of docs.plans) for (const unit of new Set(plan.units.map((row) => row.name))) planCount.set(unit, (planCount.get(unit) ?? 0) + 1)
+  const unitId = (spec: string, name: string): string => ((planCount.get(name) ?? 0) > 1 ? `unit:${spec}:${name}` : `unit:${name}`)
+  /** The unit nodes of each unit name, in the order of the plans. */
+  const unitsByName = new Map<string, Draft[]>()
 
   const loose = draft('loose', 'loose', 'Loose ends', 'unlink', 'The things that the tracker can not put in their place.')
   const nodes = new Map<string, Draft>()
@@ -208,9 +213,11 @@ export function buildTree(input: TreeInput): TreeOutput {
       if (plan !== undefined) unitLinks.push({ label: 'Plan', path: plan.file })
       if (spec !== undefined) unitLinks.push({ label: 'Spec', path: spec.file })
       unitLinks.push({ label: 'Branch', text: `rohan/${unit.name}` })
-      const child = draft(`unit:${unit.name}`, 'unit', unit.name, 'circle-dashed', unit.change, unitLinks)
+      const child = draft(unitId(name, unit.name), 'unit', unit.name, 'circle-dashed', unit.change, unitLinks)
+      if (nodes.has(child.id)) continue
       child.unit = unit
       nodes.set(child.id, child)
+      unitsByName.set(unit.name, [...(unitsByName.get(unit.name) ?? []), child])
       node.children.push(child)
     }
     nodes.set(node.id, node)
@@ -244,11 +251,13 @@ export function buildTree(input: TreeInput): TreeOutput {
   const pulls = [...input.prs].sort((a, b) => (a.state === b.state ? b.number - a.number : a.state === 'open' ? -1 : 1))
   for (const pr of pulls) {
     const name = titleName(pr.title)
-    const owner = name === undefined ? undefined : nodes.get(`unit:${name}`) ?? nodes.get(`spec:${name}`)
+    // Each unit node of the name gets the PR for its state. The PR node shows under the first one.
+    const owners = name === undefined ? [] : unitsByName.get(name) ?? [nodes.get(`spec:${name}`)].filter((node) => node !== undefined)
+    const owner = owners[0]
     if (owner !== undefined) prOwner.set(pr.number, owner)
     // A node shows each open PR, and a merged PR only under a unit, as the proof that the unit is done.
     const show = pr.state === 'open' || owner?.kind === 'unit'
-    if (owner !== undefined) (owner.pulls ??= []).push(pr)
+    for (const node of owners) (node.pulls ??= []).push(pr)
     if (!show || (owner === undefined && pr.state !== 'open')) continue
     const links: TrackerLink[] = [{ label: `PR #${String(pr.number)}`, url: pr.url }, { label: 'Branch', text: pr.branch }]
     const node = draft(`pr:${String(pr.number)}`, 'pr', `#${String(pr.number)}`, 'git-pull-request', pr.title, links)
@@ -361,16 +370,17 @@ export function buildTree(input: TreeInput): TreeOutput {
   for (const node of unitsAndSpecs.filter((item) => item.kind === 'spec')) { const state = baseState(node); if (state !== undefined) node.state = state }
   for (const node of prNode.values()) { const state = baseState(node); if (state !== undefined) node.state = state }
   // Pass 2: blocked. `waits` of the map, and the cell "Needs" of a unit, name a node that is not done.
-  const isDone = (name: string): boolean => (nodes.get(`unit:${name}`) ?? nodes.get(`spec:${name}`))?.state === 'done'
+  const named = (name: string): Draft[] => unitsByName.get(name) ?? [nodes.get(`spec:${name}`)].filter((node) => node !== undefined)
+  const isDone = (name: string): boolean => { const list = named(name); return list.length > 0 && list.every((node) => node.state === 'done') }
   for (const node of unitsAndSpecs) {
     if (node.state !== undefined) continue
     const needs = node.kind === 'unit' ? node.unit?.needs ?? [] : node.waits === undefined ? [] : [node.waits]
-    const known = needs.filter((name) => nodes.has(`unit:${name}`) || nodes.has(`spec:${name}`))
+    const known = needs.filter((name) => named(name).length > 0)
     node.state = known.some((name) => !isDone(name)) ? 'blocked' : 'todo'
   }
   // A waits name that the tracker does not find goes into Loose ends (`tracker.map`).
   for (const node of unitsAndSpecs) {
-    if (node.kind === 'spec' && node.waits !== undefined && !nodes.has(`unit:${node.waits}`) && !nodes.has(`spec:${node.waits}`)) {
+    if (node.kind === 'spec' && node.waits !== undefined && named(node.waits).length === 0) {
       loose.children.push(draft(`missing:${node.name}:waits`, 'missing', node.waits, 'file-text', `${node.name} waits for ${node.waits}, but the tracker finds no node with that name.`))
     }
   }

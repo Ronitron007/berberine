@@ -11,6 +11,8 @@
  * - `alpha.three` is active: the chat `s2` on `rohan/alpha.three`, with no PR, had an event 2 hours ago (join step 2).
  * - `alpha.four` is to do.
  * - `beta.one` is blocked: its cell Needs names `alpha.three`, which is not done. The spec `beta` waits for `alpha`.
+ * The plan of `gamma` has a row of `alpha.one` too, so `alpha.one` has two nodes, `unit:alpha:alpha.one` and
+ * `unit:gamma:alpha.one`, and each one is done.
  * Loose ends gets the spec `gamma` (the map does not name it), the map name `nothere` (no such spec), the open PR #3 with
  * a title that starts with no known name, and the chat `s3` on a random branch. The chat `s9` is in another folder, so
  * it is not a chat of this repository. The chat `s2` has an `idle_prompt` notification, which does not make it wait for the
@@ -70,6 +72,15 @@ const PLANS = {
 | Unit | Change | Check | Needs |
 |---|---|---|---|
 | \`beta.one\` | Build beta on alpha. | A check. | \`alpha.three\` |
+`,
+  // The real docs have unit rows in two plans, such as a row that says where the unit moved (widget.crash_records).
+  'gamma.md': `# Plan for gamma \`gamma.plan\`
+
+## Units \`gamma.plan.units\`
+
+| Unit | Change | Check | Needs |
+|---|---|---|---|
+| \`alpha.one\` | Moved to the plan of alpha. | | |
 `,
 }
 

@@ -226,17 +226,21 @@ try {
 
   // tracker.states
   const stateOf = (id) => find(root, id)?.state
-  const want = { 'unit:alpha.one': 'done', 'unit:alpha.two': 'needs-you', 'unit:alpha.three': 'active', 'unit:alpha.four': 'todo', 'unit:beta.one': 'blocked', 'spec:beta': 'blocked', 'pr:2': 'needs-you' }
+  const want = { 'unit:alpha:alpha.one': 'done', 'unit:alpha.two': 'needs-you', 'unit:alpha.three': 'active', 'unit:alpha.four': 'todo', 'unit:beta.one': 'blocked', 'spec:beta': 'blocked', 'pr:2': 'needs-you' }
   const got = Object.fromEntries(Object.keys(want).map((id) => [id, stateOf(id)]))
   check('states: each node has the state of the fixture', JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got))
   const shown = new Set(all(root).map((node) => node.state).filter((state) => state !== undefined))
   check('states: each of the five states shows on a node', ['done', 'active', 'needs-you', 'blocked', 'todo'].every((state) => shown.has(state)), JSON.stringify([...shown]))
+  // The real docs have unit rows in two plans (widget.crash_records, mcp.agents_list).
+  const ids = all(root).map((node) => node.id)
+  const twice = ids.filter((id, index) => ids.indexOf(id) !== index)
+  check('a unit row in two plans: two nodes, each with its own id and the state done, and no id twice in the tree', stateOf('unit:alpha:alpha.one') === 'done' && stateOf('unit:gamma:alpha.one') === 'done' && stateOf('spec:gamma') === 'done' && find(root, 'unit:alpha.one') === undefined && twice.length === 0, JSON.stringify({ alpha: stateOf('unit:alpha:alpha.one'), gamma: stateOf('unit:gamma:alpha.one'), twice }))
   check('states: a merged PR older than 30 days does not make a unit done', stateOf('unit:alpha.four') === 'todo' && find(root, 'pr:5') === undefined && !first.prs.some((pr) => pr.number === 5))
 
   // roll-ups
   const rollup = alphaFacet?.rollup
   check('roll-up of Alpha facet: 1/5 done, 1 needs you, 3 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 3, JSON.stringify(rollup))
-  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 5 && root.rollup?.needsYou === 2 && root.rollup?.units === 5, JSON.stringify(root.rollup))
+  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 5 && root.rollup?.needsYou === 2 && root.rollup?.units === 6 && root.rollup?.done === 2, JSON.stringify(root.rollup))
   check('the chip: needs you and working chats', first.chip === '2 need you · 1 working', first.chip)
 
   // tracker.chats.join
@@ -262,14 +266,14 @@ try {
     'facet:/Alpha facet': 'The first part of the fixture.',
     'spec:alpha': 'Alpha builds the first part of the fixture.',
     'spec:beta': 'Beta builds on alpha with one unit.',
-    'unit:alpha.one': 'Build the first part.',
+    'unit:alpha:alpha.one': 'Build the first part.',
     'unit:alpha.two': 'Build the second part with a | b.',
     'pr:2': 'alpha.two: the second part',
   }
   const gotSentences = Object.fromEntries(Object.keys(sentences).map((id) => [id, find(root, id)?.what]))
   check('summary: the sentence of each kind of node', JSON.stringify(gotSentences) === JSON.stringify(sentences), JSON.stringify(gotSentences))
   check('summary: where a unit stands is the status line of its last chat', find(root, 'unit:alpha.three')?.where === 'Alpha three is half done.' && find(root, 'pr:2')?.where === 'Open, waits for a review, checks pass, can merge.', `${find(root, 'unit:alpha.three')?.where} | ${find(root, 'pr:2')?.where}`)
-  check('card links: the task file of a unit', find(root, 'unit:alpha.one')?.links.some((link) => link.path === 'docs/tasks/alpha-one.md'), JSON.stringify(find(root, 'unit:alpha.one')?.links))
+  check('card links: the task file of a unit', find(root, 'unit:alpha:alpha.one')?.links.some((link) => link.path === 'docs/tasks/alpha-one.md'), JSON.stringify(find(root, 'unit:alpha:alpha.one')?.links))
 
   // tracker.collector: no new revision on a read with no change
   const rev = await trackerRev()
