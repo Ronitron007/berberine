@@ -28,8 +28,6 @@
 .dwm-kicker { font-size: 11px; font-weight: 600; line-height: 16px; letter-spacing: 0.04em; color: var(--muted-foreground); }
 .dwm-batch-error { margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--destructive); overflow-wrap: anywhere; }
 .dwm-filter { height: 30px; margin: 0 0 8px; font-size: 12px; }
-.dwm-cards { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-.dwm-cards:empty { display: none; }
 .dwm-grid { display: grid; gap: 8px; }
 .dwm-grid[data-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .dwm-grid[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -37,8 +35,7 @@
 /* The detail takes the place of the grid: the head of the tab and each other face hide. */
 .dwm-board[data-open='true'] .dwm-chrome,
 .dwm-board[data-open='true'] .dwm-face[data-open='false'] { display: none; }
-.dwm-board[data-open='true'] .dwm-grid,
-.dwm-board[data-open='true'] .dwm-cards { display: block; margin: 0; }
+.dwm-board[data-open='true'] .dwm-grid { display: block; margin: 0; }
 
 .dwm-tile {
   position: relative;
@@ -100,6 +97,7 @@
 .dwm-grid[data-compact='true'] .dwm-tile-tools { top: 8px; right: 6px; left: 6px; }
 
 .dwm-card {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

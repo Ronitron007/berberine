@@ -2,7 +2,7 @@
  * The refusal of a tile control of the Widgets tab of main (spec main_widget, part main_widget.widgets, unit main.tiles).
  * A refused control of a tile shows the text of the refusal and its next step as an alert. The alert is outside the body
  * of the tile, so the aria-label of the body does not hide it. Show all calls each widget after a refusal, and shows
- * each refusal.
+ * each refusal. A tile that becomes a card keeps its node and its refusal.
  * Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
 import { act, createElement as h } from 'react'
@@ -46,6 +46,26 @@ describe('main_widget.widgets: the refusal of a tile control', () => {
     expect(alert?.textContent).toContain(refusal.message)
     expect(alert?.textContent).toContain(refusal.nextStep)
     expect(tile.querySelector('[data-dw=row-toggle]').contains(alert)).toBe(false)
+  })
+
+  it('keeps the refusal when the tile becomes a card', async () => {
+    const tools = { callTool: () => Promise.resolve({ content: [], structuredContent: refusal }) }
+    const node = document.createElement('div')
+    document.body.append(node)
+    const root = createRoot(node)
+    const board = (list) => h(CallProvider, { tools }, h(WidgetBoard, { widgets: list, onChanged: () => {} }))
+    act(() => { root.render(board(widgets)) })
+    mounted = { root, node }
+    const tile = node.querySelector('[data-dw=widget-row][data-slug="shown"]')
+    await act(async () => {
+      tile.querySelector('[data-dw=eye]').click()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    act(() => { root.render(board([{ ...widgets[0], status: { kind: 'failed', reason: 'it threw' } }])) })
+    const card = node.querySelector('[data-dw=widget-row][data-slug="shown"]')
+    expect(card.dataset.face).toBe('card')
+    expect(card).toBe(tile)
+    expect(card.querySelector('[role=alert]')?.textContent).toContain(refusal.message)
   })
 
   it('Show all calls each widget after a refusal, and shows each refusal', async () => {
