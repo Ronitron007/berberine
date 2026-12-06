@@ -23,11 +23,11 @@ The hook `hooks/claude-hook.mjs` tells the tracker about each Claude Code chat. 
 ```json
 {
   "hooks": {
-    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node <repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs", "timeout": 5 }] }],
-    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node <repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs", "timeout": 5 }] }],
-    "Notification": [{ "hooks": [{ "type": "command", "command": "node <repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs", "timeout": 5 }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "node <repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs", "timeout": 5 }] }],
-    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node <repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs", "timeout": 5 }] }]
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "node \"<repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs\"", "timeout": 5 }] }],
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"<repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs\"", "timeout": 5 }] }],
+    "Notification": [{ "hooks": [{ "type": "command", "command": "node \"<repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs\"", "timeout": 5 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"<repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs\"", "timeout": 5 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node \"<repo>/deepwidgets/widget-tracker/hooks/claude-hook.mjs\"", "timeout": 5 }] }]
   }
 }
 ```
