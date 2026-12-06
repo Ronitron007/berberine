@@ -35,7 +35,7 @@
  * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
  * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
  * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
- * run: a row for sample, and no row for main. A pointer on the head of the row of sample reads the query widget before a
+ * run: a row for sample, and no row for main. A row is the tile of a widget and its detail view (main.tiles). A pointer on the head of the row of sample reads the query widget before a
  * click opens the row (main_widget.refresh.prefetch), and the open row shows the state rev. A state write of sample over
  * the host Loader must change the rev in that open row: the stream of main carries each change of another widget
  * (main_widget.widgets), and the open row reads widget again. The row of sample shows its state viewer, Turn off, and
@@ -76,6 +76,12 @@
  * run pnpm online. The check saves settings-kit.png in the same folder.
  * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
  * tab.
+ * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
+ * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
+ * the eye and the switch of a tile, the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
+ * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
+ * failed.png in $TMPDIR/deepwidgets-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
+ * unless a later check of the run needs the app (main_widget.panel).
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
  * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
  * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
@@ -323,6 +329,10 @@ const MAIN_SHOTS = join(tmpdir(), 'deepwidgets-main-page')
 const PANEL_SHOTS = join(tmpdir(), 'deepwidgets-app-menu-bar')
 /** The folder of the screenshot of the Settings tab of DSH_SMOKE_MAIN (main_widget.settings). */
 const SETTINGS_SHOTS = join(tmpdir(), 'deepwidgets-main-settings')
+/** The folder of the screenshots of the tiles of DSH_SMOKE_MAIN (main_widget.widgets, unit main.tiles). */
+const TILES_SHOTS = join(tmpdir(), 'deepwidgets-main-tiles')
+/** The index of the Settings tab in the tab bar of main: Widgets, Connect, Settings (main_widget.widget). */
+const SETTINGS_TAB = 2
 /** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
 const WM_PANEL_SHOTS = join(tmpdir(), 'deepwidgets-wm-panel')
 /** The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, and with the menu (window_manager.pill). */
@@ -3419,7 +3429,6 @@ async function checkCanvas(deadline) {
   writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
 
   const installed = await tool('widget_install', { dir: seed })
-  const installedAt = Date.now()
   const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
   note(`canvas install=${JSON.stringify({ isError: installed.isError, application: installed.body?.application, render, warnings: installed.body?.warnings, error: installed.body?.error })}`)
   if (installed.isError || installed.body?.slug !== slug) return `canvas: widget_install failed: ${JSON.stringify(installed.body)}`
@@ -3448,9 +3457,6 @@ async function checkCanvas(deadline) {
   const emptyShot = await shootPage()
   const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
 
-  // About 2 s after each change of the plugin manager, the HMR watcher runs a second reconcile of the profile, and one
-  // call of any widget then takes up to about 700 ms (a finding of canvas.ship, in DSH code). The timed calls start after it.
-  await delay(Math.max(0, installedAt + 4000 - Date.now()))
   const start = await tool('widget_changes', {})
   if (await mainWindowAction('hide', slug, deadline) === undefined) return 'canvas: the Hide of main gave no result'
   if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not hide'
@@ -4262,7 +4268,7 @@ async function checkMain(deadline) {
   const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   let page
   try {
-    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline)
+    page = await checkMainPage(target, closed, deadline) ?? await checkMainSettings(target, deadline) ?? await checkMainTiles(target, deadline)
   } finally {
     await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur)} ?? undefined); return true }`)
   }
@@ -4316,7 +4322,7 @@ async function checkMain(deadline) {
 
   // A second launch opens the panel (widget.relaunch), on the Widgets tab (main_widget.provisional,
   // second_launch_keeps_tab). The hidden panel shows the Settings tab before it.
-  await pressMainTab(target, 1, deadline)
+  await pressMainTab(target, SETTINGS_TAB, deadline)
   const tabBefore = await activeMainTab(target, deadline)
   if (tabBefore !== 'Settings') return `main: the hidden panel did not switch to Settings before the second launch: ${String(tabBefore)}`
   const second = await launchAgain(atStart.execPath, Math.min(deadline, Date.now() + 60_000))
@@ -4337,6 +4343,44 @@ async function checkMain(deadline) {
   await withMenuBar(deadline, clickIconDeclaration())
   const closedAtEnd = await pollMenuBar(soon(), (value) => value.panel?.visible === false)
   if (!closedAtEnd.ok) return `main: the panel did not close at the end: ${JSON.stringify(closedAtEnd.value)}`
+  return await checkMainQuit(target, deadline)
+}
+
+/**
+ * main_widget.panel: Quit at the end of the tab bar ends the dev app. The page calls the action quit of main, the host
+ * sends deepwidgets-quit to Electron main, and Electron main calls the quit function of the menu item, app.quit(). A
+ * listener of before-quit in Electron main writes one line to the output of the app, so the check knows that the quit
+ * went through before-quit. Each process of the app must end within 30 s. The step ends the app, so it runs last, and
+ * only when no later check of the run needs the app.
+ */
+async function checkMainQuit(target, deadline) {
+  // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
+  const after = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK']
+  const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
+  if (later.length > 0) {
+    note(`main quit: skipped, the run also has ${later.join(', ')}`)
+    return undefined
+  }
+  const mark = `deepwidgets-smoke before-quit ${String(Date.now())}`
+  await withMenuBar(deadline, `function () { this.menubar.app.once('before-quit', () => { console.log(${JSON.stringify(mark)}) }); return true }`)
+  // The quit confirmation of before-quit shows a native box. The check logs the box and answers Quit in place of the operator.
+  const box = `deepwidgets-smoke quit-confirmation ${String(Date.now())}`
+  await withMainInstance('DesktopQuitConfirmation', 'confirm', deadline, `function () { this.options.show = async (options) => { console.log(${JSON.stringify(box)} + ' ' + JSON.stringify(options.detail ?? '')); return { response: 0, checkboxChecked: false } }; return true }`)
+  await withMenuBar(deadline, clickIconDeclaration())
+  const opened = await pollMenuBar(Math.min(deadline, Date.now() + 15_000), (value) => value.panel?.visible === true)
+  if (!opened.ok) return `main quit: the panel did not open: ${JSON.stringify(opened.value)}`
+  const quitAt = Date.now()
+  if (await clickMain(target, '[data-dw=quit]', deadline) !== true) return 'main quit: no Quit in the tab bar'
+  let electron = []
+  for (const until = quitAt + 30_000; Date.now() < until; await delay(250)) {
+    electron = []
+    for (const pid of await groupPids()) if (/Electron|desktop-host/u.test(await commandOf(pid))) electron.push(pid)
+    if (electron.length === 0) break
+  }
+  const log = readFileSync(logPath, 'utf8')
+  note(`main quit: ${String(Date.now() - quitAt)} ms, left=${electron.join(',')} before-quit=${String(log.includes(mark))} box=${log.split('\n').find((line) => line.startsWith(box)) ?? 'none'}`)
+  if (electron.length > 0) return `main quit: Quit in the tab bar did not end the app in 30 s: ${electron.join(',')}`
+  if (!log.includes(mark)) return 'main quit: the app ended, but not through before-quit'
   return undefined
 }
 
@@ -4610,7 +4654,7 @@ async function checkMainSettings(target, deadline) {
   const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
   const create = modeRow('create')
   const windowMode = modeRow('window')
-  await pressMainTab(target, 1, deadline)
+  await pressMainTab(target, SETTINGS_TAB, deadline)
   const shown = await pollSettings(target, soon(), (value) => value.active === 'Settings' && create(value)?.checked === 'true' && value.port !== null && value.login !== null)
   note(`main settings first=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `main settings: the Settings tab did not show the modes, the port, and the login item: ${JSON.stringify(shown.value)}`
@@ -4660,7 +4704,23 @@ async function checkMainSettings(target, deadline) {
   if (login.calls !== 0) return `main settings: Electron main called setLoginItemSettings ${String(login.calls)} times in a dev run`
   if (login.openAtLogin !== false || login.status === 'enabled' || login.status === 'requires-approval') return `main settings: macOS has a login item for the dev app: ${JSON.stringify(login)}`
   if (read.loginStatus !== login.status) return `main settings: the tab shows the status ${String(read.loginStatus)}, macOS gives ${String(login.status)}`
+  // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
+  // and Quit is the last row.
+  const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
+    const names = ['settings-modes', 'settings-login', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const nodes = [...document.querySelectorAll(names.map((name) => '[data-dw=' + name + ']').join(', '))]
+    const advanced = document.querySelector('[data-dw=settings-advanced]')
+    return { order: nodes.map((node) => node.dataset.dw), open: advanced?.open ?? null,
+      inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-dw=' + name + ']') !== null && advanced !== null) }
+  })())`, deadline)))
+  note(`main settings order=${JSON.stringify(order)}`)
+  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+    || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
+    return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
+  }
   await shootMain('settings.png', deadline, SETTINGS_SHOTS)
+  // The kit checks below read and press the controls of the kit section, so Advanced opens.
+  await evaluate(target.webSocketDebuggerUrl, "(() => { const node = document.querySelector('[data-dw=settings-advanced]'); if (node !== null) node.open = true; return true })()", deadline)
 
   // The switch of create writes the settings file, and the next widget_install reads it.
   const call = await mcpClient(deadline)
@@ -4928,7 +4988,7 @@ async function checkMainPage(target, closed, deadline) {
   if (read.dw.catalog !== 'deepwidgets-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
-  if (JSON.stringify(read.tabs) !== '["Widgets","Settings","Connect"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
+  if (JSON.stringify(read.tabs) !== '["Widgets","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
   await shootMain('main-page.png', deadline)
   await shootMain('panel.png', deadline, PANEL_SHOTS)
   const prefetch = await openRowWithPrefetch(target, 'sample', deadline)
@@ -4958,7 +5018,7 @@ async function checkMainPage(target, closed, deadline) {
     return true
   })()`, deadline)
   const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null", deadline)
-  await pressTab(1)
+  await pressTab(SETTINGS_TAB)
   await delay(300)
   const switched = await activeTab()
   await pressTab(0)
@@ -5032,6 +5092,287 @@ async function checkMainPage(target, closed, deadline) {
   const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'shown' && sampleRow(value)?.windowText === 'Shown' && sampleRow(value)?.hide === true)
   if (!unminimisedRow.ok) return `main: after a click on the chip, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
+}
+
+/** Read the Widgets tab of the page of main (main_widget.widgets): the grid, each tile, each card, and the head. */
+function tilesReadExpression() {
+  return `JSON.stringify((() => {
+  const grid = document.querySelector('[data-dw=grid]')
+  const face = (node) => ({
+    slug: node.dataset.slug, face: node.dataset.face, lead: node.dataset.lead, open: node.dataset.open, hidden: node.hidden,
+    eye: node.querySelector('[data-dw=eye]')?.dataset.action ?? null,
+    power: node.querySelector('[data-dw=power]')?.getAttribute('aria-checked') ?? null,
+    strip: node.querySelector('[data-dw=tile-strip]') !== null,
+    status: node.querySelector('[data-dw=status]')?.dataset.kind ?? null,
+    reason: node.querySelector('[data-dw=card-reason]')?.textContent ?? null,
+    reload: node.querySelector('[data-dw=reload]') !== null,
+    busy: node.querySelector('[data-dw=row-busy]') !== null,
+    width: Math.round(node.getBoundingClientRect().width),
+  })
+  return {
+    open: document.querySelector('[data-dw=widget-table]')?.dataset.open ?? null,
+    columns: grid?.dataset.columns ?? null,
+    compact: grid?.dataset.compact ?? null,
+    drawnColumns: grid === null ? null : getComputedStyle(grid).gridTemplateColumns.split(' ').filter((part) => part !== '').length,
+    gridWidth: grid === null ? null : Math.round(grid.getBoundingClientRect().width),
+    tiles: [...document.querySelectorAll('[data-dw=grid] > [data-dw=widget-row]:not([data-face=card])')].map(face),
+    cards: [...document.querySelectorAll('[data-dw=grid] > [data-dw=widget-row][data-face=card]')].map(face),
+    onScreen: document.querySelector('[data-dw=on-screen]')?.textContent ?? null,
+    showAll: document.querySelector('[data-dw=show-all]')?.disabled ?? null,
+    hideAll: document.querySelector('[data-dw=hide-all]')?.disabled ?? null,
+    filter: document.querySelector('[data-dw=widget-filter]') !== null,
+    problems: [...document.querySelectorAll('[data-dw=main-problem], [data-dw=control-error]')].map((node) => node.textContent),
+  }
+})())`
+}
+
+/** Poll the Widgets tab of the page of main until `accept` takes the read value. */
+async function pollTiles(target, until, accept) {
+  let last
+  while (Date.now() < until) {
+    try {
+      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, tilesReadExpression(), until)))
+      if (accept(last)) return { value: last, ok: true }
+    } catch (error) {
+      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
+    }
+    await delay(250)
+  }
+  return { value: last, ok: false }
+}
+
+/**
+ * A widget bundle for the grid checks: the slug `smoke-tile-<n>` in the row `deepwidgets-widget-smoke-tile-<n>`, with
+ * one query. It installs through the plugin manager with no gates, as the fixture of the blame check. Gives its folder.
+ */
+function writeTileBundle(n) {
+  const name = `deepwidgets-widget-smoke-tile-${String(n)}`
+  const folder = join(temp, 'tiles', `tile-${String(n)}`)
+  return mkdir(folder, { recursive: true }).then(() => {
+    writeFileSync(join(folder, 'package.json'), `${JSON.stringify({ name, version: '1.0.0', type: 'module', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2)}\n`)
+    writeFileSync(join(folder, 'cordis.patch.yml'), `- insert:\n    - id: ${name}\n      name: ${name}\n`)
+    writeFileSync(join(folder, 'index.js'), `export const name = ${JSON.stringify(name)}
+export const inject = ['widgets']
+export function apply(ctx) {
+  ctx.widgets.register({
+    slug: 'smoke-tile-${String(n)}',
+    title: 'Tile ${String(n)}',
+    program: 'root = Card([CardHeader("Tile ${String(n)}", "grid check")])\\n',
+    initialState: { n: ${String(n)} },
+    actions: [{ name: 'get', kind: 'query', handler: (_args, w) => w.state }],
+  })
+}
+`)
+    return { name, folder }
+  })
+}
+
+/** Remove the bundle `name` through the plugin manager of the host. */
+async function removeBundle(name, deadline) {
+  return withHostLoader(deadline, async (session, loaderId) => {
+    const call = await cdpCall(session, 'Runtime.callFunctionOn', {
+      objectId: loaderId,
+      awaitPromise: true,
+      returnByValue: true,
+      arguments: [{ value: name }],
+      functionDeclaration: pinnedFunction(`async function (name) {
+        if (this.length !== 1) throw new Error("Loader instances " + this.length);
+        const manager = this[0].ctx?.get?.("pluginManager") ?? this[0].ctx?.pluginManager;
+        if (manager === undefined || typeof manager.removeBundle !== "function") throw new Error("no pluginManager on Loader ctx");
+        const hmr = this[0].ctx?.get?.("hmr");
+        return await (hmr === undefined ? manager.removeBundle(name) : hmr.executing.exit(() => manager.removeBundle(name)));
+      }`),
+    })
+    if (call?.exceptionDetails) throw new Error(String(call.exceptionDetails.exception?.description ?? call.exceptionDetails.text ?? 'remove failed'))
+    return call?.result?.value
+  })
+}
+
+/** Save a PNG of the Widgets tab of the open panel in TILES_SHOTS, with the page at its top. */
+async function shootTiles(target, name, deadline) {
+  await evaluate(target.webSocketDebuggerUrl, '(() => { window.scrollTo(0, 0); return true })()', deadline)
+  await delay(300)
+  return shootMain(name, deadline, TILES_SHOTS)
+}
+
+/**
+ * main_widget.widgets (unit main.tiles): the tiles of the Widgets tab. With only the built-in widgets (sample and
+ * tracker), the tile of sample is the lead tile and spans the row. Each count below adds the built-in tiles. The eye of sample hides and shows its window, and the switch turns it off and on. The eye of a tile that
+ * is off calls nothing. With 5 tiles the grid has two columns and no lead tile; Hide all hides each window, and Show all
+ * shows each one. With 8 tiles the grid has three compact columns. The detail of sample has its controls. An agent
+ * widget whose timer throws crashes the host, and the next host shows it as a card with the reason. After a change of
+ * its source, Reload in the card reinstalls it, and it is a tile again. The check saves grid-1.png, grid-5.png,
+ * grid-8.png, detail.png, and failed.png in $TMPDIR/deepwidgets-main-tiles/.
+ */
+async function checkMainTiles(target, deadline) {
+  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  const tile = (value, slug) => value.tiles?.find((item) => item.slug === slug)
+  const inTile = (slug, control) => `[data-dw=widget-row][data-slug="${slug}"] [data-dw=${control}]`
+  await pressMainTab(target, 0, deadline)
+  await clickMain(target, '[data-dw=detail-back]', deadline)
+
+  // The built-in widgets: sample, and tracker (tracker.first). Each count below adds to them. With 3 tiles or fewer,
+  // the first tile is the lead tile and spans the row (grid.ts).
+  const BUILT_IN_TILES = ['sample', 'tracker']
+  const base = BUILT_IN_TILES.length
+  // The lead tile: sample spans the row, on screen, with its strip.
+  const one = await pollTiles(target, soon(), (value) => value.open === 'false' && value.tiles?.length === base && BUILT_IN_TILES.every((slug) => tile(value, slug)?.face === 'shown'))
+  note(`main tiles one=${JSON.stringify(one.value)}`)
+  if (!one.ok) return `main tiles: the Widgets tab does not show the ${String(base)} built-in tiles on screen: ${JSON.stringify(one.value)}`
+  const lone = tile(one.value, 'sample')
+  if (lone.lead !== 'true' || lone.width !== one.value.gridWidth || lone.strip !== true || lone.eye !== 'hide' || lone.power !== 'true' || one.value.cards.length !== 0
+    || one.value.onScreen !== `On screen · ${String(base)} of ${String(base)}` || one.value.filter) {
+    return `main tiles: with one widget, the tile of sample does not span the row on screen with its strip, its eye, and its switch: ${JSON.stringify(one.value)}`
+  }
+  await shootTiles(target, 'grid-1.png', deadline)
+
+  // The eye hides and shows the window of sample.
+  for (const [face, action, visible] of [['hidden', 'show', false], ['shown', 'hide', true]]) {
+    if (await clickMain(target, inTile('sample', 'eye'), deadline) !== true) return 'main tiles: no eye on the tile of sample'
+    const changed = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === face && tile(value, 'sample').eye === action && !tile(value, 'sample').busy)
+    const shown = await waitWindowShown('sample', visible, soon())
+    note(`main tiles eye ${face}=${JSON.stringify({ tile: tile(changed.value, 'sample'), shown })}`)
+    if (!changed.ok || shown !== visible) return `main tiles: after a click of the eye, the tile of sample is not ${face} or its window ${visible ? 'does not show' : 'still shows'}: ${JSON.stringify({ tile: tile(changed.value, 'sample') ?? changed.value, shown })}`
+    if (face === 'hidden' && (tile(changed.value, 'sample').strip || changed.value.onScreen !== `On screen · ${String(base - 1)} of ${String(base)}`)) return `main tiles: a hidden tile keeps its strip or the count: ${JSON.stringify(changed.value)}`
+  }
+
+  // The switch turns sample off: the tile is off, and its eye calls nothing. Then the switch turns it on again.
+  if (await clickMain(target, inTile('sample', 'power'), deadline) !== true) return 'main tiles: no switch on the tile of sample'
+  const off = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'off' && tile(value, 'sample').power === 'false' && tile(value, 'sample').status === 'turned-off' && !tile(value, 'sample').busy)
+  note(`main tiles off=${JSON.stringify(tile(off.value, 'sample') ?? off.value)}`)
+  if (!off.ok) return `main tiles: the switch did not turn sample off: ${JSON.stringify(tile(off.value, 'sample') ?? off.value)}`
+  await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
+  if (await clickMain(target, inTile('sample', 'eye'), deadline) !== true) return 'main tiles: no eye on the tile of sample while it is off'
+  await delay(1000)
+  const offCalls = await countedCalls(target, deadline)
+  const offWindow = await windowShown('sample', deadline)
+  note(`main tiles eye while off calls=${JSON.stringify(offCalls)} window=${String(offWindow)}`)
+  if ((offCalls?.show ?? 0) > 0 || (offCalls?.hide ?? 0) > 0 || offWindow === true) return `main tiles: the eye of a tile that is off called ${JSON.stringify(offCalls)}, and the window shows ${String(offWindow)}`
+  if (await clickMain(target, inTile('sample', 'power'), deadline) !== true) return 'main tiles: no switch on the tile of sample while it is off'
+  const on = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'shown' && tile(value, 'sample').power === 'true' && tile(value, 'sample').status === 'live')
+  if (!on.ok || await waitWindowShown('sample', true, soon()) !== true) return `main tiles: the switch did not turn sample on with its window: ${JSON.stringify(tile(on.value, 'sample') ?? on.value)}`
+
+  // Five tiles: two columns, no lead tile. Hide all and Show all.
+  const bundles = []
+  try {
+    for (let n = 1; n <= 7; n += 1) bundles.push(await writeTileBundle(n))
+    for (const bundle of bundles.slice(0, 4)) {
+      const installed = await installBundle(bundle.folder, deadline)
+      if (installed?.application !== 'applied') return `main tiles: the bundle ${bundle.name} did not apply: ${JSON.stringify(installed)}`
+    }
+    const five = await pollTiles(target, soon(), (value) => value.tiles?.length === base + 4 && value.tiles.every((item) => item.face === 'shown'))
+    note(`main tiles five=${JSON.stringify(five.value)}`)
+    if (!five.ok) return `main tiles: the tab does not show ${String(base + 4)} tiles on screen: ${JSON.stringify(five.value)}`
+    if (five.value.columns !== '2' || five.value.drawnColumns !== 2 || five.value.compact !== 'false' || five.value.tiles.some((item) => item.lead === 'true')) {
+      return `main tiles: with ${String(base + 4)} tiles, the grid does not have two columns and no lead tile: ${JSON.stringify(five.value)}`
+    }
+    await shootTiles(target, 'grid-5.png', deadline)
+    const slugs = five.value.tiles.map((item) => item.slug)
+    for (const [button, face, visible, count] of [['hide-all', 'hidden', false, 0], ['show-all', 'shown', true, base + 4]]) {
+      if (await clickMain(target, `[data-dw=${button}]`, deadline) !== true) return `main tiles: no ${button}`
+      const all = await pollTiles(target, soon(), (value) => value.tiles?.length === base + 4 && value.tiles.every((item) => item.face === face) && value.onScreen === `On screen · ${String(count)} of ${String(base + 4)}`)
+      const windows = []
+      for (const slug of slugs) windows.push(await waitWindowShown(slug, visible, soon()))
+      note(`main tiles ${button}=${JSON.stringify({ tiles: all.value?.tiles?.map((item) => item.face), onScreen: all.value?.onScreen, windows })}`)
+      if (!all.ok || windows.some((shown) => shown !== visible)) return `main tiles: ${button} did not make each of the ${String(base + 4)} windows ${face}: ${JSON.stringify({ read: all.value, windows })}`
+    }
+
+    // Eight tiles: three compact columns.
+    for (const bundle of bundles.slice(4)) {
+      const installed = await installBundle(bundle.folder, deadline)
+      if (installed?.application !== 'applied') return `main tiles: the bundle ${bundle.name} did not apply: ${JSON.stringify(installed)}`
+    }
+    const eight = await pollTiles(target, soon(), (value) => value.tiles?.length === base + 7)
+    note(`main tiles eight=${JSON.stringify({ columns: eight.value?.columns, drawn: eight.value?.drawnColumns, compact: eight.value?.compact, tiles: eight.value?.tiles?.length })}`)
+    if (!eight.ok || eight.value.columns !== '3' || eight.value.drawnColumns !== 3 || eight.value.compact !== 'true' || eight.value.filter) {
+      return `main tiles: with ${String(base + 7)} tiles, the grid does not have three compact columns: ${JSON.stringify(eight.value)}`
+    }
+    await shootTiles(target, 'grid-8.png', deadline)
+
+    // The detail of sample: the controls, the window, and the closed line Details.
+    if (await clickMain(target, inTile('sample', 'row-toggle'), deadline) !== true) return 'main tiles: no body on the tile of sample'
+    const detail = await pollMain(target, soon(), (value) => {
+      const row = value.rows?.find((item) => item.slug === 'sample')
+      return row?.open === 'true' && /^\d+$/u.test(row.rev ?? '') && row.turnOff && row.hide && row.layerSwitch !== null && row.lockSwitch !== null && row.window === 'shown'
+    })
+    note(`main tiles detail=${JSON.stringify(detail.value?.rows?.find((item) => item.slug === 'sample') ?? detail.value)}`)
+    if (!detail.ok) return `main tiles: the detail of sample does not show its controls, its window, and its state rev: ${JSON.stringify(detail.value?.rows?.find((item) => item.slug === 'sample') ?? detail.value)}`
+    await shootTiles(target, 'detail.png', deadline)
+    await clickMain(target, '[data-dw=detail-back]', deadline)
+    const back = await pollTiles(target, soon(), (value) => value.open === 'false' && value.tiles?.length === base + 7)
+    if (!back.ok) return `main tiles: the back control of the detail did not show the grid again: ${JSON.stringify(back.value)}`
+
+    const failing = await checkFailedCard(target, deadline)
+    if (failing !== undefined) return failing
+  } finally {
+    for (const bundle of bundles) await removeBundle(bundle.name, deadline).catch((error) => { note(`main tiles: remove ${bundle.name}: ${error instanceof Error ? error.message : String(error)}`) })
+  }
+  const cleaned = await pollTiles(target, soon(), (value) => value.tiles?.length === base && value.cards?.length === 0)
+  if (!cleaned.ok) return `main tiles: after the removes, the tab does not show only the built-in tiles: ${JSON.stringify(cleaned.value)}`
+  // The steps after this one read the state rev in the open detail of sample.
+  if (await clickMain(target, inTile('sample', 'row-toggle'), deadline) !== true) return 'main tiles: no body on the tile of sample at the end'
+  const reopened = await pollMain(target, soon(), (value) => value.rows?.find((item) => item.slug === 'sample')?.open === 'true')
+  if (!reopened.ok) return `main tiles: the detail of sample did not open at the end: ${JSON.stringify(reopened.value)}`
+  return undefined
+}
+
+/**
+ * A failed widget card with Reload (main_widget.widgets): the agent widget smoke-failing has a timer that throws 8 s after
+ * it loads, after the gates and the install end. The throw ends the host, and the next host keeps the row in
+ * quarantine: the tab shows a card with the reason. The check removes the throw from the source folder, and Reload in
+ * the card runs the gates again and replaces the bundle. The widget is a tile again, and the host does not crash.
+ */
+async function checkFailedCard(target, deadline) {
+  const until = Math.min(deadline, Date.now() + 150_000)
+  const slug = 'smoke-failing'
+  const card = (value) => value.cards?.find((item) => item.slug === slug)
+  const throwLine = "  ctx.timeout(() => { throw new Error('smoke-failing: the timer threw') }, 8000)\n"
+  let call = await mcpClient(deadline)
+  const tool = async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+  const template = await tool('widget_template', { slug, title: 'Smoke Failing' })
+  const dir = join(temp, slug)
+  for (const file of template.body?.files ?? []) {
+    await mkdir(join(dir, file.path, '..'), { recursive: true })
+    writeFileSync(join(dir, file.path), file.text)
+  }
+  const source = join(dir, 'src', 'index.ts')
+  if (!existsSync(source)) return `main tiles: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
+  const text = readFileSync(source, 'utf8')
+  const head = 'export function apply(ctx: WidgetContext): void {\n'
+  if (!text.includes(head)) return 'main tiles: the template has no apply function to change'
+  writeFileSync(source, text.replace(head, head + throwLine))
+  const start = Date.now()
+  const oldPid = hostPid
+  const installed = await tool('widget_install', { dir })
+  note(`main tiles failing install=${JSON.stringify(installed.body?.error ?? installed.body?.application)}`)
+  if (installed.isError || installed.body?.application !== 'applied') return `main tiles: widget_install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
+  const crash = await waitForSupervisor(start, (event) => event.event === 'host-failed', until)
+  note(`main tiles failing host-failed=${JSON.stringify(crash)}`)
+  if (crash === undefined) return `main tiles: the timer of ${slug} did not end the host`
+  if (!await waitForNewHost(oldPid, until)) return 'main tiles: no new host after the crash'
+  const failed = await pollTiles(target, until, (value) => card(value)?.status === 'failed' && (card(value).reason ?? '').includes('the timer threw') && card(value).reload)
+  note(`main tiles failed card=${JSON.stringify(card(failed.value) ?? failed.value)}`)
+  if (!failed.ok) return `main tiles: after the crash, the tab does not show a failed card of ${slug} with the reason and Reload: ${JSON.stringify(failed.value)}`
+  if (failed.value.tiles.some((item) => item.slug === slug)) return `main tiles: the failed widget ${slug} also has a tile`
+  await shootTiles(target, 'failed.png', deadline)
+
+  // A changed source lifts the quarantine at a successful install: Reload runs the gates again on the source folder.
+  writeFileSync(source, readFileSync(source, 'utf8').replace(throwLine, ''))
+  const reloadAt = Date.now()
+  if (await clickMain(target, `[data-dw=widget-row][data-slug="${slug}"] [data-dw=reload]`, deadline) !== true) return `main tiles: no Reload in the card of ${slug}`
+  const live = await pollTiles(target, until, (value) => value.tiles?.find((item) => item.slug === slug)?.status === 'live' && card(value) === undefined)
+  note(`main tiles after reload=${JSON.stringify({ tile: live.value?.tiles?.find((item) => item.slug === slug), cards: live.value?.cards, problems: live.value?.problems })}`)
+  if (!live.ok) return `main tiles: Reload in the card did not bring ${slug} back as a live tile: ${JSON.stringify(live.value)}`
+  await delay(10_000)
+  const again = noCrashSince(reloadAt, 'after Reload')
+  if (again !== undefined) return `main tiles: ${again}`
+  call = await mcpClient(deadline)
+  const removed = await tool('widget_remove', { slug })
+  if (removed.isError) return `main tiles: widget_remove of ${slug} failed: ${JSON.stringify(removed.body?.error)}`
+  return undefined
 }
 
 /** The checks of the window controls in the row of sample (window_manager.panel). The hover hook goes back at the end. */

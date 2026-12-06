@@ -15,6 +15,8 @@ import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from
 import { parseWidgetPages, type WidgetPages } from './deepwidgets-origin.ts'
 // deepwidgets-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
 import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from './deepwidgets-login-item.ts'
+// deepwidgets-trim: added import; main_widget.panel. The Host asks Electron main to quit.
+import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './deepwidgets-quit.ts'
 // deepwidgets-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './deepwidgets-screenshot.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
@@ -76,11 +78,18 @@ interface PlatformSessionEvent {
 //   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
 //   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
 //   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
+// deepwidgets-trim: main_widget.panel. The quit request of the Quit control of the panel is one more event.
+// type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+//   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
+//   | { readonly type: 'deepwidgets-screenshot'; readonly callId: number; readonly slug: string }
 type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
   | { readonly type: 'deepwidgets-screenshot'; readonly callId: number; readonly slug: string }
+  | { readonly type: 'deepwidgets-quit'; readonly callId: number }
 
 // deepwidgets-trim: agent_library.build_gate.render. The deepWidgets events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
@@ -156,6 +165,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // deepwidgets-trim: added case; window_manager.tools.
     case SCREENSHOT_MESSAGE:
       return parseScreenshotRequest(candidate) !== undefined
+    // deepwidgets-trim: added case; main_widget.panel.
+    case QUIT_MESSAGE:
+      return parseQuitRequest(candidate) !== undefined
     case 'ready':
       return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
@@ -273,6 +285,8 @@ export interface DesktopHostProcessOptions {
   readonly onLoginItem?: (open: boolean | null) => LoginItemAnswer
   // deepwidgets-trim: added option; window_manager.tools. Captures the page of the widget window that the Host asks for.
   readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>
+  // deepwidgets-trim: added option; main_widget.panel. Quits through the same function as the menu item Quit.
+  readonly onQuit?: () => void
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -394,6 +408,8 @@ export class DesktopHostProcess {
       else if (message.type === 'deepwidgets-login-item') this.loginItem(child, message.callId, message.open)
       // deepwidgets-trim: added branch; window_manager.tools.
       else if (message.type === 'deepwidgets-screenshot') this.screenshot(child, message.callId, message.slug)
+      // deepwidgets-trim: added branch; main_widget.panel.
+      else if (message.type === 'deepwidgets-quit') this.quitApp(child, message.callId)
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true
         else this.fail(new Error('dsh desktop host acknowledged an unrequested shutdown'))
@@ -455,6 +471,19 @@ export class DesktopHostProcess {
     const answer: LoginItemAnswer = this.options.onLoginItem?.(open) ?? { ok: false, code: 'login-item-failed', message: 'Electron main has no login item' }
     // A Host that exited during the call gets no answer.
     if (child.connected) child.send({ type: LOGIN_ITEM_MESSAGE, callId, answer }, (_error) => {})
+  }
+
+  /**
+   * deepWidgets `main_widget.panel`: quit through `onQuit`, the same function as the menu item Quit of the menu bar icon,
+   * and answer the Host. The confirmation of `before-quit` stays in Electron main. A Host with no handler here gets a
+   * refusal.
+   * @param child - the Host process that asked.
+   * @param callId - the id of the request, echoed in the answer.
+   */
+  private quitApp(child: ChildProcess, callId: number): void {
+    const answer = runQuit(this.options.onQuit)
+    // A Host that exited during the call gets no answer.
+    if (child.connected) child.send({ type: QUIT_MESSAGE, callId, ...answer }, (_error) => {})
   }
 
   /**

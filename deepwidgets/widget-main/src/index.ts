@@ -24,7 +24,13 @@
  * (`main_widget.settings`). The modes and the port come from the service `mcpSettings` of `@deepwidgets/mcp`, which
  * reads the files that the MCP tools read. The launch-at-login switch goes to Electron main over the IPC channel of the
  * host (the message `deepwidgets-login-item`), because the page talks only to the host. Electron main sets the login
- * item and reads its status back; a dev run sets nothing.
+ * item and reads its status back; a dev run sets nothing. The mutation `quit` asks Electron main to quit with the
+ * message `deepwidgets-quit` (`main_widget.panel`). Electron main calls the same function as the menu item Quit of the
+ * menu bar icon. A host with no Electron main refuses it.
+ *
+ * The mutation `reload` runs `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`: the
+ * gates run again on the source folder of an agent widget, and the new bundle replaces the old one
+ * (`main_widget.widgets`). A built-in widget refuses with the code of the installer.
  *
  * The kit section of the Settings tab (`kit.pane`) reads `snapshot()` of the service `kit` of `@deepwidgets/kit`, which
  * never waits for the kit start, and the refuse list of `mcpSettings`. The mutations `kitAdd` and `kitRemove` start one
@@ -60,21 +66,23 @@ export const CATALOG = 'deepwidgets-main@1'
 /**
  * The program of the panel page (`main_widget.widgets`, `main_widget.settings`), in the component set {@link CATALOG}
  * of the shell entry `main.html`. The query `widgets` feeds the Widgets tab, and the query `settings` feeds the
- * Settings tab. A row of `WidgetTable` reads the query `widget` of its slug itself, when the pointer enters the row or
- * the row gets focus, and again on a change frame while its detail view is open (`main_widget.refresh.prefetch`). Their defaults are null, so the page shows a loading state, not an empty list. The row controls of
- * `WidgetTable` call `show`, `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, and
- * `program` with the slug of the row, then run `refresh`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`. The controls of
+ * Settings tab. A tile of `WidgetTable` reads the query `widget` of its slug itself, when the pointer enters the tile or
+ * the tile gets focus, and again on a change frame while its detail view is open (`main_widget.refresh.prefetch`). Their
+ * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `show`,
+ * `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, and `program` with the slug
+ * of the widget, then run `refresh`. Show all and Hide all call `show` or `hide` one time for each window. Quit in the
+ * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`. The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
- * second while a change of the kit runs (`kit.pane.actions`). The query `connectApps` feeds the Connect tab
- * (`connect.wizard`), the last tab, so a second launch still opens the Widgets tab. The buttons of `ConnectApps` call
+ * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
+ * one closed line (`main_widget.settings`). The query `connectApps` feeds the Connect tab (`connect.wizard`). The buttons of `ConnectApps` call
  * `connectApp` and `disconnectApp`, then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
  * (`connect.wizard.async`), and while the panel shows a row that waits for the first call. The runtime also sends a
  * `data` frame to the page of main on each change of another widget. The page runs each query on a frame only while the
  * panel is open, and one time when the panel opens (`main_widget.refresh.open`).
  */
-export const PROGRAM = `root = Panel("berberine", [widgetsTab, settingsTab, connectTab])
+export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents(), McpPort(s.port), LaunchAtLogin(s.loginItem, Action([@Run(s)])), TrackerRepo(s.tracker, Action([@Run(s)]))])
+settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), McpPort(s.port), TrackerRepo(s.tracker, Action([@Run(s)])), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
 s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, tracker: null})
@@ -290,6 +298,49 @@ function askLoginItem(next: { id: number }, open: boolean | null): Promise<Login
       if (error === null) return
       done()
       resolve({ ok: false, code: 'login-item-failed', message: `the host could not ask Electron main: ${error.message}` })
+    })
+  })
+}
+
+/** The IPC message of a quit, from the host to Electron main. It is `QUIT_MESSAGE` of `apps/desktop/src/deepwidgets-quit.ts`. */
+const QUIT_MESSAGE = 'deepwidgets-quit'
+/** Electron main calls `app.quit()` and answers at once. The confirmation of `before-quit` stays in Electron main. */
+const QUIT_LIMIT_MS = 2_000
+
+/** The answer of Electron main to a quit, or the refusal of a host that can not ask it. */
+type QuitAnswer = { ok: true } | { ok: false, code: 'unavailable', message: string }
+
+/**
+ * main_widget.panel: ask Electron main to quit. It calls the same function as the menu item Quit of the menu bar icon. A
+ * host with no IPC channel, such as a CLI host, has no Electron main and can not quit the app.
+ */
+function askQuit(next: { id: number }): Promise<QuitAnswer> {
+  return new Promise((resolve) => {
+    if (!process.connected || process.send === undefined) {
+      resolve({ ok: false, code: 'unavailable', message: 'this host has no Electron main, so it can not quit the app' })
+      return
+    }
+    const callId = next.id++
+    const listen = (message: unknown): void => {
+      const value = message as { type?: unknown, callId?: unknown, ok?: unknown, message?: unknown } | null
+      if (typeof value !== 'object' || value === null || value.type !== QUIT_MESSAGE || value.callId !== callId) return
+      done()
+      if (value.ok === true) resolve({ ok: true })
+      else resolve({ ok: false, code: 'unavailable', message: typeof value.message === 'string' ? value.message : 'Electron main did not quit' })
+    }
+    const timer = setTimeout(() => {
+      done()
+      resolve({ ok: false, code: 'unavailable', message: `Electron main did not answer the quit in ${String(QUIT_LIMIT_MS)} ms` })
+    }, QUIT_LIMIT_MS)
+    function done(): void {
+      clearTimeout(timer)
+      process.off('message', listen)
+    }
+    process.on('message', listen)
+    process.send({ type: QUIT_MESSAGE, callId }, (error: Error | null) => {
+      if (error === null) return
+      done()
+      resolve({ ok: false, code: 'unavailable', message: `the host could not ask Electron main to quit: ${error.message}` })
     })
   })
 }
@@ -630,6 +681,34 @@ export function apply(ctx: Context): void {
 
   /** The ids of the login-item calls to Electron main. */
   const loginCalls = { id: 1 }
+  /** The ids of the quit calls to Electron main. */
+  const quitCalls = { id: 1 }
+
+  /**
+   * main_widget.widgets: reload the agent widget `slug` through the installer, the same call as `widget_reload`. A
+   * built-in widget and a slug with no agent bundle refuse with the code of the installer.
+   */
+  async function reloadWidget(slug: string): Promise<{ slug: string, application: string, warnings: string[] }> {
+    if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget can not be reloaded')
+    const installer = ctx.get('widgetInstaller')
+    if (installer === undefined) refuse('unavailable', 'this host has no widget installer')
+    try {
+      const outcome = await host(() => installer.reload(slug))
+      return { slug, application: outcome.application, warnings: [...outcome.warnings, ...(outcome.turnedOff === undefined ? [] : [outcome.turnedOff.message])] }
+    } catch (error) {
+      // An expected failure of the installer keeps its code, diagnostics, and next step (`widget_reload` gives the same).
+      const failed = creationError(error)
+      if (failed === undefined) throw error
+      return refuse(failed.code, failed.message, { diagnostics: failed.diagnostics, ...(failed.nextStep === undefined ? {} : { nextStep: failed.nextStep }) })
+    }
+  }
+
+  /** main_widget.panel: ask Electron main to quit, with the confirmation of the menu item Quit of the menu bar icon. */
+  async function quitApp(): Promise<{ requested: true }> {
+    const reply = await askQuit(quitCalls)
+    if (!reply.ok) return refuse(reply.code, reply.message)
+    return { requested: true }
+  }
 
   /** A refusal for a section of the Settings tab, for a host with no MCP row. */
   const noMcp = (): MainRefusal => ({ ok: false, code: 'unavailable', message: 'this host has no MCP server, so it has no MCP settings' })
@@ -837,6 +916,8 @@ export function apply(ctx: Context): void {
       { name: 'turnOff', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, false)) },
       { name: 'turnOn', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, true)) },
       { name: 'remove', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => remove(slug)) },
+      { name: 'reload', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => reloadWidget(slug)) },
+      { name: 'quit', kind: 'mutation', timeoutMs: SETTINGS_TIMEOUT_MS, handler: () => answer(() => quitApp()) },
     ],
   })
 }

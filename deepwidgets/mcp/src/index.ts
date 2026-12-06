@@ -696,8 +696,8 @@ async function loadTokens(tokenFile: string): Promise<Map<string, TokenRow>> {
 }
 
 /**
- * The service `widgetInstaller` (`main_widget.widgets`): the remove path and the source lookup of the installer of
- * `widget_remove`, for the main widget. The mode `create` does not gate it: the operator calls it, not an agent.
+ * The service `widgetInstaller` (`main_widget.widgets`): the remove path, the reload path, and the source lookup of the
+ * installer of `widget_remove` and `widget_reload`, for the main widget. The mode `create` does not gate it: the operator calls it, not an agent.
  * Each method uses the install records, so a widget calls it only as host code (`widgetRecords.asHost`).
  */
 export class WidgetInstallerService extends Service {
@@ -726,6 +726,15 @@ export class WidgetInstallerService extends Service {
    */
   remove(slug: string): ReturnType<WidgetInstaller['remove']> {
     return this.installer.remove(slug, { operator: true })
+  }
+
+  /**
+   * main_widget.widgets: reload the agent bundle of `slug` for the operator, the same call as `widget_reload`. The gates
+   * run again on its source folder, and the new bundle replaces the old one. A Turn off of the slug stays.
+   * @throws {CreationError} `not-installed` when no agent bundle has the slug, or the failure of a gate.
+   */
+  reload(slug: string): Promise<InstallOutcome> {
+    return this.installer.reload(slug)
   }
 
   /**

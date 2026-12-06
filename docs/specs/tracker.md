@@ -169,12 +169,15 @@ When a node has no sentence, it shows "No summary".
 
 The tracker gives a hook script, `deepwidgets/widget-tracker/hooks/claude-hook.mjs`. The operator adds it once to the user settings of Claude Code, for these events: `SessionStart`, `UserPromptSubmit`, `Notification`, `Stop`, and `SessionEnd`.
 
+The hook acts only when the folder of the chat is inside the folder of `tracker.repo`. For a chat in another folder, it writes nothing and prints nothing.
+
 For each event, the hook adds one JSON line to the events file. The line has the session id, the event, the time, the folder, and the branch of the folder. At `Stop`, the line also has the status line and the needs-you line of the last message, from the transcript. The line has no other text of the chat.
 
 | Event | State of the chat |
 |---|---|
 | `SessionStart`, `UserPromptSubmit` | working |
-| `Notification` | waits for the operator |
+| `Notification` with a `notification_type` that waits for the operator, such as a permission prompt | waits for the operator |
+| `Notification` for an idle prompt | no change |
 | `Stop` | idle, or needs you when the message has a needs-you line |
 | `SessionEnd` | ended |
 
@@ -250,6 +253,8 @@ The package `@deepwidgets/widget-tracker` is a built-in widget, as `main` is. It
 
 The collector obeys these rules:
 
+- It keeps the events of the last 7 days. It drops older lines from the events file and reads only the new bytes of the file.
+
 - It runs `gh` and `git` with `execFile`, with a time limit of 30 s, and never with a shell. It finds them on the path as `main` does (`connect/cli.ts`).
 
 - It never blocks the event loop of the host. It reads each file with an async call.
@@ -276,6 +281,7 @@ The widget has these actions:
 |---|---|---|
 | `view` | query | The tree and the chats, as the page shows them. |
 | `refresh` | mutation | Starts a read of each source and answers at once. |
+| `open` | mutation | Opens a chat link, a PR, or a file with the operator's default app. Only the page can call it. The MCP server hides it, so an agent cannot open a link without a click of the operator. |
 
 The chip of the window shows two counts: the nodes that need the operator, and the working chats. An example is `2 need you · 3 working`.
 
