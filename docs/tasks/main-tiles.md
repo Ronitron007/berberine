@@ -53,4 +53,4 @@ You can change these files:
 
 - `CLAUDE.md`: the text of `DSH_SMOKE_MAIN=1` and of `tools/widgets-main.mjs` in `head.checks`, and the row "Main window" of `head.status`
 
-These items are out of scope: the tracker, the Connect tab, `ui_sdk.main_panel` beyond the parts that the tiles need, and the rename.
+These items are out of scope: the Connect tab, `ui_sdk.main_panel` beyond the parts that the tiles need, and the rename.
