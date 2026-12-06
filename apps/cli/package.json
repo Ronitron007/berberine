@@ -104,6 +104,7 @@
     "@deepwidgets/trace": "workspace:*",
     "@deepwidgets/widget-main": "workspace:*",
     "@deepwidgets/widget-sample": "workspace:*",
+    "@deepwidgets/widget-tracker": "workspace:*",
     "@deepwidgets/widgets": "workspace:*",
     "@deepwidgets/trim": "workspace:*",
     "commander": "^15.0.0",

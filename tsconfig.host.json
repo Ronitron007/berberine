@@ -701,6 +701,7 @@
     { "path": "./deepwidgets/widgets/tsconfig.host.json" },
     { "path": "./deepwidgets/widget-sample/tsconfig.host.json" },
     { "path": "./deepwidgets/widget-main/tsconfig.host.json" },
+    { "path": "./deepwidgets/widget-tracker/tsconfig.host.json" },
     { "path": "./deepwidgets/kit/tsconfig.host.json" },
     { "path": "./deepwidgets/mcp/tsconfig.host.json" },
     { "path": "./packages/boot/plugin-manager" },

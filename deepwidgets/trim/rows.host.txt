@@ -4,6 +4,7 @@ deepwidgets-trace   # start keep set
 deepwidgets-widgets   # widget runtime (widget.runtime_core)
 deepwidgets-widget-sample   # sample widget (widget.runtime_core)
 deepwidgets-widget-main   # main widget (main_widget.widget)
+deepwidgets-widget-tracker   # tracker widget (tracker.first)
 deepwidgets-kit   # widget kit (kit.service)
 deepwidgets-mcp   # MCP server for widgets (widget.mcp)
 mcp-resources pending tools   # tools: row tools, off

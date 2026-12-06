@@ -651,6 +651,9 @@ importers:
       '@deepwidgets/widget-sample':
         specifier: workspace:*
         version: link:../../deepwidgets/widget-sample
+      '@deepwidgets/widget-tracker':
+        specifier: workspace:*
+        version: link:../../deepwidgets/widget-tracker
       '@deepwidgets/widgets':
         specifier: workspace:*
         version: link:../../deepwidgets/widgets
@@ -1723,6 +1726,31 @@ importers:
       '@deepseek-ai/cordis-plugin-timer':
         specifier: workspace:~
         version: link:../../vendor/timer
+      '@deepwidgets/widgets':
+        specifier: workspace:*
+        version: link:../widgets
+
+  deepwidgets/widget-tracker:
+    dependencies:
+      '@deepseek-ai/dsh-home-paths':
+        specifier: workspace:*
+        version: link:../../packages/util/home-paths
+      yaml:
+        specifier: 2.9.0
+        version: 2.9.0
+      zod:
+        specifier: 4.6.6
+        version: 4.6.6
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: workspace:~
+        version: link:../../vendor/cordis
+      '@deepseek-ai/cordis-plugin-timer':
+        specifier: workspace:~
+        version: link:../../vendor/timer
+      '@deepwidgets/mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@deepwidgets/widgets':
         specifier: workspace:*
         version: link:../widgets

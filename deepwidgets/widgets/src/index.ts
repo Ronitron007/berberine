@@ -51,7 +51,7 @@ export const SAFE_MODE_ENV = 'DEEPWIDGETS_SAFE_MODE'
  * is off for that Host start. The check uses the real path of the module that the Loader loaded, not the module
  * name: an installed bundle can take the package name of a built-in bundle.
  */
-export const BUILT_IN_WIDGET_FOLDERS: readonly string[] = ['widget-sample', 'widget-main']
+export const BUILT_IN_WIDGET_FOLDERS: readonly string[] = ['widget-sample', 'widget-main', 'widget-tracker']
 
 /** The component set of a widget definition with no `catalog` (`main_widget.catalog`). The default shell page renders it. */
 export const DEFAULT_CATALOG = 'shadcn-widgets@1'
