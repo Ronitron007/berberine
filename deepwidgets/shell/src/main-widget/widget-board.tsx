@@ -17,10 +17,10 @@ import { StatusPill } from './parts.tsx'
 import type { Widget } from './schema.ts'
 import { BUSY_TEXT, ControlError, DetailView, useDetail, useRowControl, type DetailCache, type RowControl } from './widget-row.tsx'
 
-/** The second line of a tile: a call that waits, a refusal, or the face of the window. */
+/** The second line of a tile: a call that waits, a refusal, or the face of the window. The text of a refusal shows under the body. */
 function TileLine({ widget, control }: { widget: Widget, control: RowControl }) {
   if (control.busy !== undefined) return <span data-dw="row-busy">{BUSY_TEXT[control.busy]}</span>
-  if (control.error !== undefined) return <span className="text-destructive" data-dw="row-refused" title={control.error.message}>Refused</span>
+  if (control.error !== undefined) return <span className="text-destructive" data-dw="row-refused">Refused</span>
   const face = tileFace(widget)
   if (face === 'off') return <>Off</>
   if (face === 'hidden') return <>Hidden</>
@@ -29,7 +29,8 @@ function TileLine({ widget, control }: { widget: Widget, control: RowControl }) 
 
 /**
  * One tile. The eye shows or hides the window; on a tile that is off it does nothing. The switch turns the widget on or
- * off. The pointer on the body, or the focus, reads the query `widget` before a click opens the detail.
+ * off. The pointer on the body, or the focus, reads the query `widget` before a click opens the detail. A refusal of a
+ * control shows its text and its next step under the body, as an alert.
  */
 function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control: RowControl, detail: DetailCache, onOpen: () => void }) {
   const name = widget.title ?? widget.slug
@@ -54,6 +55,8 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
           onCheckedChange={(on) => { void control.run(on ? 'turnOn' : 'turnOff') }} data-dw="power" />
       </span>
       <span className="sr-only"><StatusPill status={widget.status} /></span>
+      {/* The refusal sits outside the body, so the aria-label of the body does not hide it. */}
+      <span className="dwm-tile-error"><ControlError error={control.error} /></span>
     </>
   )
 }

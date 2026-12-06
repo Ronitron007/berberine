@@ -47,6 +47,7 @@
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--dsw-radius-md);
+  flex-direction: column;
   background: var(--card);
   color: var(--foreground);
 }
@@ -60,6 +61,7 @@
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
   justify-content: flex-end;
   gap: 2px;
   width: 100%;
@@ -90,6 +92,8 @@
 .dwm-eye:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
 .dwm-eye:disabled,
 .dwm-eye[aria-disabled='true'] { opacity: 0.45; cursor: default; }
+.dwm-tile-error { padding: 0 12px 10px; overflow-wrap: anywhere; }
+.dwm-tile-error:empty { display: none; }
 .dwm-grid[data-compact='true'] .dwm-tile { min-height: 76px; }
 .dwm-grid[data-compact='true'] .dwm-tile-body { padding: 38px 8px 8px; }
 .dwm-grid[data-compact='true'] .dwm-tile-title { font-size: 12px; line-height: 16px; }
