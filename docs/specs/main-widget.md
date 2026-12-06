@@ -169,7 +169,6 @@ The Settings tab has these sections, in this order. Widget kit and Approved agen
 | MCP modes | One switch for each gated mode. `interact` shows as always on. | The settings file of `modes.settings` |
 | Launch at login | One switch, and the status that macOS gives: `enabled`, `requires-approval`, `not-registered`, or `not-found` | Electron main |
 | MCP port | The port number and the path of `mcp.json`. Each one has a copy button. The operator can not change them. | `mcp.json`, which Electron main writes (`safe_host.port`) |
-| Tracker repository | One field with the folder of the repository that the tracker reads. An empty field removes the setting. | The setting `tracker.repo` of `settings.json`, which `mcpSettings` writes (`tracker.collector`) |
 | Widget kit | The status, the version, the core, the extras, and the refused install scripts. It sits under Advanced. | The service `kit` (`kit.pane`) |
 | Approved agents | One row for each agent, with its name, its approval time, its last use, and a Revoke button. It sits under Advanced. | `mcp_consent.agents`. Until `mcp.consent_server` ships, the section says that the consent server is not built yet. |
 

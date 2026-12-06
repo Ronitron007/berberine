@@ -1,6 +1,20 @@
 # Tracker of the repo work `tracker`
 
-The tracker is a built-in widget that shows the operator where the work on berberine stands. The operator manages this project as a product manager. Thus the tracker shows the parts of the product first. The pull requests (PRs) and the chats of the agents go under them. The operator gave this direction on 2026-12-06, and the master session made the detail calls at the request of the operator.
+The tracker is a widget that shows the operator where the work on berberine stands. The operator manages this project as a product manager. Thus the tracker shows the parts of the product first. The pull requests (PRs) and the chats of the agents go under them. The operator gave this direction on 2026-12-06, and the master session made the detail calls at the request of the operator.
+
+## Not part of the app `tracker.separate`
+
+The operator decided on 2026-12-06 that the tracker is not part of the app. This section overrides each other part of this spec that says otherwise.
+
+- The tracker is an agent widget. It installs into the app over MCP with `widget_install`, as any other agent widget does.
+
+- No app build includes the tracker. The tracker adds no package to the built-in bundles, no tile that the app adds by itself, and no section to the Settings tab of `main`.
+
+- The tracker changes no code of the app. When the tracker needs a feature that the app does not have, the unit stops and the operator decides.
+
+- The source of the widget is in the folder `agent-widgets/tracker/` of the repository. A build of the app does not read this folder.
+
+- The unit of the tracker selects how the widget gets its data, such as the PRs, the docs, and the chats. The unit records its research and its choice in its task file.
 
 ## Terms `tracker.terms`
 
