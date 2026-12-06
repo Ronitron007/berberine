@@ -213,9 +213,10 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
       </div>
       {widgets.length === 0 ? null : (
         <>
-          <div className="dwm-cards" data-dw="cards">{cards.map((widget) => face(widget, false))}</div>
+          {/* One parent for the cards and the tiles: a widget that moves between them keeps its key in one array, so React
+              keeps its control state and its detail cache. The lead is always a tile. Each card spans the row above the tiles. */}
           <div className="dwm-grid" data-dw="grid" data-columns={String(layout.columns)} data-compact={layout.compact ? 'true' : 'false'}>
-            {tiles.map((widget) => face(widget, widget.slug === lead))}
+            {[...cards, ...tiles].map((widget) => face(widget, widget.slug === lead))}
           </div>
         </>
       )}
