@@ -218,6 +218,12 @@ export interface WidgetAction<S, A = unknown> {
   kind: 'query' | 'mutation'
   args?: z.ZodType<A>
   timeoutMs?: number
+  /**
+   * Only the page of the widget calls it, with the caller `page`. `describe` does not list it, so the MCP tools do not
+   * show it, and a call from another caller, such as an agent, gets `unknown-action`. Use it for an action that acts on
+   * the machine of the operator, such as one that opens a link.
+   */
+  pageOnly?: boolean
   handler(args: A, w: WidgetScope<S>): unknown
 }
 
@@ -1582,7 +1588,8 @@ export function apply(ctx: Context, config: Config): void {
 
   async function call(slug: string, name: string, args: unknown, { caller, requestId }: CallOptions): Promise<CallOutcome> {
     const entry = liveEntry(slug)
-    const action = entry.registration.actions.get(name)
+    const found = entry.registration.actions.get(name)
+    const action = found?.pageOnly === true && caller !== 'page' ? undefined : found
     if (action === undefined) throw new WidgetError('unknown-action', `the widget ${slug} has no action ${JSON.stringify(name)}`)
     let parsed: unknown = args ?? {}
     if (action.args !== undefined) {
@@ -2049,7 +2056,7 @@ export function apply(ctx: Context, config: Config): void {
     return {
       ...summary(entry),
       catalog: entry.registration.catalog,
-      actions: [...entry.registration.actions.values()].map((action) => ({
+      actions: [...entry.registration.actions.values()].filter((action) => action.pageOnly !== true).map((action) => ({
         name: action.name,
         kind: action.kind,
         args: action.args === undefined ? null : z.toJSONSchema(action.args),

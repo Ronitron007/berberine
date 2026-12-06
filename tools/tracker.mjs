@@ -22,17 +22,21 @@
  * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
  */
 import { spawn } from 'node:child_process'
+import { createHmac, randomBytes } from 'node:crypto'
 import { chmodSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { makeTrackerFixture, writeFixtureEvents } from './fixtures/tracker-repo.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const HOOK = join(ROOT, 'deepwidgets/widget-tracker/hooks/claude-hook.mjs')
+const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 const work = await mkdtemp(join(process.env.TRACKER_TMP ?? tmpdir(), 'tracker-'))
 const home = join(work, 'home')
 const logPath = join(work, 'host.log')
@@ -95,6 +99,25 @@ async function startHost(port, env) {
 async function route(slug, action, args = {}) {
   const answer = await fetch(`${base}/api/widgets/${slug}/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action, args }) })
   return { status: answer.status, body: await answer.json().catch(() => null) }
+}
+
+/** An MCP client with a token, after the handshake of mcp_readme.handshake. */
+async function connect() {
+  let answer
+  for (let i = 0; i < 120; i += 1) {
+    const challenge = randomBytes(16).toString('base64url')
+    answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Tracker Check', challenge }) }).catch(() => undefined)
+    if (answer?.status === 200) {
+      const issued = await answer.json()
+      const { nonce } = JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8'))
+      if (createHmac('sha256', nonce).update(challenge).digest('hex') !== issued.proof) throw new Error('the server did not prove the nonce of mcp.json')
+      const client = new Client({ name: 'tracker-check', version: '0.0.0' })
+      await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${issued.token}` } } }))
+      return client
+    }
+    await delay(500)
+  }
+  throw new Error(`no MCP token: ${String(answer?.status)}`)
 }
 
 async function view() {
@@ -294,6 +317,18 @@ try {
   await route('tracker', 'refresh')
   const healed = await waitView((value) => value.errors?.prs === undefined, 30_000)
   check('gh works again: the error goes', healed?.errors?.prs === undefined, JSON.stringify(healed?.errors))
+
+  // mcp_open_unattended: only the page calls open. The MCP tools do not show it, and an agent call gets unknown-action.
+  const client = await connect()
+  const tool = async (name, args) => {
+    const answer = await client.callTool({ name, arguments: args })
+    try { return answer.structuredContent ?? JSON.parse(answer.content?.[0]?.text ?? 'null') } catch { return null }
+  }
+  const described = await tool('widget_describe', { slug: 'tracker' })
+  const agentOpen = await tool('widget_call', { slug: 'tracker', action: 'open', args: { target: 'https://github.com/fixture/repo/pull/2' } })
+  const pageOpen = await route('tracker', 'open', { target: 'https://example.com/not-in-the-tracker' })
+  check('open: the MCP tools do not show it, an agent call gets unknown-action, and the page still calls it', Array.isArray(described?.actions) && described.actions.some((action) => action.name === 'view') && !described.actions.some((action) => action.name === 'open') && JSON.stringify(agentOpen).includes('unknown-action') && pageOpen.body?.result?.code === 'not-in-state', JSON.stringify({ actions: described?.actions?.map((action) => action.name), agentOpen, pageOpen: pageOpen.body }))
+  await client.close()
 
   // the Settings field of main
   const settings = await route('main', 'settings')

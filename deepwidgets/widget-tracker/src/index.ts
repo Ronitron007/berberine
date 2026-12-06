@@ -256,6 +256,8 @@ export function apply(ctx: Context): void {
       {
         name: 'open',
         kind: 'mutation',
+        // It runs macOS `open` on a link from a PR body, so only a click in the page calls it: no MCP agent can.
+        pageOnly: true,
         args: openInput,
         handler: async ({ target }): Promise<{ ok: true, opened: string } | TrackerRefusal> => {
           if (!targetsOf(current).has(target)) return { ok: false, code: 'not-in-state', message: `the tracker names no link or file ${JSON.stringify(target)}` }
