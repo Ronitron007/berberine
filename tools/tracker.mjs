@@ -302,6 +302,17 @@ try {
   check('main settings: setTrackerRepo refuses a relative path', bad.body?.result?.ok === false && bad.body.result.code === 'bad-path', JSON.stringify(bad.body))
   const kept = JSON.parse(readFileSync(join(home, 'deepwidgets', 'settings.json'), 'utf8'))
   check('main settings: a refusal keeps the file', kept.tracker?.repo === fixture.repo, JSON.stringify(kept))
+
+  // With no tracker.repo, the collector reads nothing: a refresh runs no gh and no read of the events.
+  const cleared = await route('main', 'setTrackerRepo', { repo: '' })
+  const empty = await waitView((value) => value.root === null && value.repo === null, 15_000)
+  const ghCalls = () => { try { return readFileSync(fixture.ghLog, 'utf8').split('\n').filter((line) => line !== '').length } catch { return 0 } }
+  const callsBefore = ghCalls()
+  const eventsAt = empty?.readAt?.events
+  await route('tracker', 'refresh')
+  await new Promise((resolve) => { setTimeout(resolve, 4000) })
+  const after = await view()
+  check('unset tracker.repo: an empty state, and a refresh reads nothing', cleared.body?.result?.ok === true && empty !== undefined && after.root === null && after.chats.length === 0 && ghCalls() === callsBefore && after.readAt?.events === eventsAt, JSON.stringify({ cleared: cleared.body, root: after.root, chats: after.chats.length, gh: [callsBefore, ghCalls()], events: [eventsAt, after.readAt?.events] }))
 } catch (error) {
   check('the run ended with no error', false, error instanceof Error ? error.stack : String(error))
 } finally {

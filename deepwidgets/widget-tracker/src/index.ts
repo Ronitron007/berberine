@@ -130,7 +130,7 @@ export function apply(ctx: Context): void {
     if (stopped) return
     const now = Date.now()
     const next: TrackerState = repo === null
-      ? { ...EMPTY_STATE, lock }
+      ? EMPTY_STATE
       : { repo, ...buildTree({ repo, docs, prs: [...pulls.values()], events: reader.all(), now }), prs: [...pulls.values()].sort((a, b) => b.number - a.number), errors, lock }
     current = next
     const text = JSON.stringify(next)
@@ -145,7 +145,8 @@ export function apply(ctx: Context): void {
 
   /** Read one source, and publish. One read of each source at a time. */
   async function read(source: SourceName): Promise<void> {
-    if (running.has(source)) return
+    // With no tracker.repo, the collector reads nothing: not the events, not the disk, not the lock.
+    if (repo === null || running.has(source)) return
     running.add(source)
     due[source] = Date.now() + EVERY[source]
     const folder = repo
@@ -161,14 +162,14 @@ export function apply(ctx: Context): void {
         freeBytes = disk.bavail * disk.bsize
         lock = await stat(MACHINE_LOCK).then(() => true, () => false)
         passed(source)
-      } else if (folder !== null && source === 'docs') {
+      } else if (source === 'docs') {
         const result = await readDocs(folder)
         if (repo !== folder) return
         docs = result.docs
         // A part that failed, such as git fetch, keeps its error, but the docs of the last fetch still count as read.
         if (result.problems.length > 0) failed('docs', new Error(result.problems.join('; ')))
         else passed('docs')
-      } else if (folder !== null) {
+      } else {
         const got = await readPulls(folder, Date.now())
         if (repo !== folder) return
         const next = new Map<number, PullRequest>()
@@ -176,8 +177,6 @@ export function apply(ctx: Context): void {
         for (const pr of got) next.set(pr.number, pr)
         pulls = next
         passed(source)
-      } else {
-        return
       }
       stamp = Date.now()
     } catch (error) {
@@ -221,6 +220,7 @@ export function apply(ctx: Context): void {
     } catch (error) {
       ctx.logger.warn('widget-tracker: the setting tracker.repo could not be read', error)
     }
+    if (repo === null) return
     const now = Date.now()
     await Promise.all((Object.keys(due) as SourceName[]).filter((source) => force || due[source] <= now).map((source) => read(source)))
   }
