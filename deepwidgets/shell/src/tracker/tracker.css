@@ -65,14 +65,14 @@
 .dwt-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .dwt-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .dwt-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dwt-node[data-kind='facet'] > .dwt-row .dwt-name, .dwt-node[data-kind='root'] > .dwt-row .dwt-name { font-family: 'Bricolage Grotesque', var(--font-sans); font-size: 13px; }
+.dwt-node[data-kind='facet'] > .dwt-rowwrap > .dwt-row .dwt-name, .dwt-node[data-kind='root'] > .dwt-rowwrap > .dwt-row .dwt-name { font-family: 'Bricolage Grotesque', var(--font-sans); font-size: 13px; }
 .dwt-what { color: var(--bb-flashbang-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dwt-row[data-marked='true'] .dwt-what { color: var(--bb-ink); }
 .dwt-state { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--bb-flashbang-muted); }
 .dwt-state-word { font-size: 11px; color: var(--bb-flashbang-muted); }
 .dwt-state[data-state='blocked'], .dwt-state-word[data-state='blocked'] { color: var(--bb-berry); }
 .dwt-state[data-state='needs-you'], .dwt-state-word[data-state='needs-you'] { background: var(--bb-hive); color: var(--bb-ink); padding: 0 4px; }
-.dwt-node[data-kind='unit'] > .dwt-row > .dwt-icon { color: var(--bb-flashbang-muted); }
+.dwt-node[data-kind='unit'] > .dwt-rowwrap > .dwt-row > .dwt-icon { color: var(--bb-flashbang-muted); }
 
 /* ---- roll-up ---- */
 .dwt-rollup { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
@@ -84,10 +84,10 @@
 .dwt-needs { background: var(--bb-hive); color: var(--bb-ink); padding: 0 3px; }
 
 /* ---- the box of chats under a hovered node ---- */
-/* The box floats over the rows below, so a hover never moves a row under the pointer. */
+/* The box sits on the second line of the hovered row, at its right. It moves no row and covers no other row. */
 .dwt-rowwrap { position: relative; }
-.dwt-hoverbox { position: absolute; top: 100%; left: 0; right: 8px; z-index: 2; pointer-events: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 6px; border: 1px solid var(--bb-root); background: var(--bb-flashbang-well); }
-.dwt-hoverchat { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
+.dwt-hoverbox { position: absolute; right: 8px; bottom: 3px; max-width: 60%; height: 16px; z-index: 2; pointer-events: none; display: flex; flex-wrap: nowrap; gap: 6px; overflow: hidden; padding: 0 5px; border: 1px solid var(--bb-root); background: var(--bb-flashbang-well); }
+.dwt-hoverchat { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; line-height: 14px; white-space: nowrap; }
 
 /* ---- card ---- */
 .dwt-card { flex: none; max-height: 42%; overflow: auto; padding: 8px 10px; border-top: 2px solid var(--bb-ink); background: var(--bb-flashbang-plate); display: flex; flex-direction: column; gap: 4px; }

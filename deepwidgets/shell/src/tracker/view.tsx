@@ -159,7 +159,7 @@ function NodeRow({ node, depth, props }: { node: TrackerNode, depth: number, pro
           </span>
         </button>
         {hovered && hoverChats.length > 0 && (
-          <div className="dwt-hoverbox" style={{ marginLeft: `${String(26 + depth * 14)}px` }} data-dw="tracker-hoverbox">
+          <div className="dwt-hoverbox" data-dw="tracker-hoverbox">
             {hoverChats.slice(0, 6).map((chat) => {
               const Tool = TOOL_ICON[chat.tool]
               return <span key={chat.id} className="dwt-hoverchat"><Tool className="dwt-icon" aria-hidden="true" />{chat.title}</span>

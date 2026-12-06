@@ -5542,10 +5542,11 @@ async function checkTracker(deadline) {
     await click(node('spec:alpha'))
     await move(node('unit:alpha.two'))
     const cursorChat = await read('document.querySelector(\'[data-dw="tracker-chat"][data-chat^="link:https://cursor.com"]\')?.getAttribute("data-chat") ?? null')
-    const onNode = { s1: await attr(chat('claude:s1'), 'data-marked'), cursor: cursorChat === null ? null : await attr(chat(cursorChat), 'data-marked'), s2: await attr(chat('claude:s2'), 'data-dimmed'), s3: await attr(chat('claude:s3'), 'data-dimmed'), box: await read('document.querySelector(\'[data-dw="tracker-hoverbox"]\')?.innerText ?? null') }
+    const onNode = { s1: await attr(chat('claude:s1'), 'data-marked'), cursor: cursorChat === null ? null : await attr(chat(cursorChat), 'data-marked'), s2: await attr(chat('claude:s2'), 'data-dimmed'), s3: await attr(chat('claude:s3'), 'data-dimmed'), box: await read('document.querySelector(\'[data-dw="tracker-hoverbox"]\')?.innerText ?? null'), inside: await read(`(() => { const box = document.querySelector('[data-dw="tracker-hoverbox"]')?.getBoundingClientRect(); const row = document.querySelector(${JSON.stringify(node('unit:alpha.two'))})?.getBoundingClientRect(); return box !== undefined && row !== undefined && box.top >= row.top && box.bottom <= row.bottom })()`) }
     note(`tracker hover node=${JSON.stringify(onNode)}`)
     await shoot('hover-node.png')
     if (onNode.s1 !== 'true' || onNode.cursor !== 'true' || onNode.s2 !== 'true' || onNode.s3 !== 'true' || typeof onNode.box !== 'string' || onNode.box === '') return `tracker: a hover on alpha.two did not mark its chats and dim the others: ${JSON.stringify(onNode)}`
+    if (onNode.inside !== true) return `tracker: the hover box of alpha.two is not inside its row, so it covers another row: ${JSON.stringify(onNode)}`
 
     // A hover on a chat marks its nodes and the nodes above them, and dims the other nodes.
     await away()
