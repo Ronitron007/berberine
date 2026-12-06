@@ -146,7 +146,9 @@ async function inHost(body, arg = null) {
       awaitPromise: true,
       returnByValue: true,
       arguments: [{ value: arg }],
-      functionDeclaration: pinnedFunction(`async function (arg) { if (this.length !== 1) throw new Error("Loader instances " + this.length); const loader = this[0]; ${body} }`),
+      // The inspector can run this call as an interrupt inside the code of a built-in widget row, such as a timer of
+      // the tracker. The call then has the blame store of that row, and the install records refuse it. asHost leaves it.
+      functionDeclaration: pinnedFunction(`async function (arg) { if (this.length !== 1) throw new Error("Loader instances " + this.length); const loader = this[0]; const run = async () => { ${body}\n }; const records = loader.ctx.get('widgetRecords'); return records === undefined ? await run() : await records.asHost(run) }`),
     })
     return reply.result.value
   } finally {
