@@ -6,6 +6,15 @@ This repository is deepWidgets, an unofficial fork of DeepSeek Harness (DSH). Re
 The rest of this file is the upstream DSH `AGENTS.md`. Use its code conventions when you edit DSH code. Do not follow its process rules.
 <!-- deepwidgets-head: end -->
 
+<!-- deepwidgets-tracker: the four rules of the tracker (spec `tracker.rules`). An upstream sync keeps this block. -->
+## Rules of the tracker
+
+- When you start a unit, work on the branch `rohan/<unit name>`, such as `rohan/ui_sdk.existing`.
+- When you open a PR, start the title with `<unit name>:`. Put the line `Chats: <link of this chat>` in the body.
+- When you end a turn, make the first line of your last message one plain sentence about where the work stands.
+- When you need the operator, write one line `NEEDS YOU: <question>` in your last message.
+<!-- deepwidgets-tracker: end -->
+
 # AGENTS.md
 
 DeepSeek Harness is an all-plugin Cordis agent harness. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
