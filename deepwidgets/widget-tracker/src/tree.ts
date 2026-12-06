@@ -31,13 +31,12 @@ const TOOL_NAME: Record<ChatTool, string> = { claude: 'Claude Code', cursor: 'Cu
 
 /**
  * Make a name plain (`tracker.chats.join` step 2): remove `rohan/`, `cursor/`, or `codex/` at the start, then a last
- * part after `-` of 4 or more letters and digits with at least one digit (a suffix such as `-a601` or `-7977`, not a word
- * such as `-first`), then each `-`, `_`, and `.`.
+ * part after `-` of 4 or more letters and digits (such as `-a601`, `-7977`, or `-first`), then each `-`, `_`, and `.`.
  */
 export function plainName(name: string): string {
   return name.toLowerCase()
     .replace(/^(?:rohan|cursor|codex)\//, '')
-    .replace(/-(?=[a-z0-9]*\d)[a-z0-9]{4,}$/, '')
+    .replace(/-[a-z0-9]{4,}$/, '')
     .replace(/[-_.]/g, '')
 }
 

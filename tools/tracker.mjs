@@ -239,13 +239,14 @@ try {
 
   // roll-ups
   const rollup = alphaFacet?.rollup
-  check('roll-up of Alpha facet: 1/5 done, 1 needs you, 3 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 3, JSON.stringify(rollup))
-  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 5 && root.rollup?.needsYou === 2 && root.rollup?.units === 6 && root.rollup?.done === 2, JSON.stringify(root.rollup))
+  check('roll-up of Alpha facet: 1/5 done, 1 needs you, 4 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 4, JSON.stringify(rollup))
+  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 6 && root.rollup?.needsYou === 2 && root.rollup?.units === 6 && root.rollup?.done === 2, JSON.stringify(root.rollup))
   check('the chip: needs you and working chats', first.chip === '2 need you · 1 working', first.chip)
 
   // tracker.chats.join
   const underPr = find(root, 'chat:pr:2:claude:s1')
   check('join step 1: the chat on rohan/odd-name goes under PR #2, not the unit', underPr !== undefined && find(root, 'chat:unit:alpha.two:claude:s1') === undefined && find(root, 'chat:loose:claude:s1') === undefined, JSON.stringify(names(find(root, 'pr:2'))))
+  check('join step 2: the last part -first of rohan/beta-first goes, so the chat goes under the spec beta', find(root, 'chat:spec:beta:claude:s5') !== undefined && find(root, 'chat:loose:claude:s5') === undefined, JSON.stringify(names(find(root, 'spec:beta'))))
   check('join step 2: the chat on rohan/alpha.three with no PR goes under the unit', find(root, 'chat:unit:alpha.three:claude:s2') !== undefined, JSON.stringify(names(find(root, 'unit:alpha.three'))))
   const loose = find(root, 'loose')
   const looseIds = loose?.children.map((node) => node.id) ?? []

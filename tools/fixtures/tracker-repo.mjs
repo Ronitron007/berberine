@@ -16,7 +16,8 @@
  * Loose ends gets the spec `gamma` (the map does not name it), the map name `nothere` (no such spec), the open PR #3 with
  * a title that starts with no known name, and the chat `s3` on a random branch. The chat `s9` is in another folder, so
  * it is not a chat of this repository. The chat `s2` has an `idle_prompt` notification, which does not make it wait for the
- * operator. The chat `s4` in Loose ends has a `permission_prompt` notification, so it needs you.
+ * operator. The chat `s4` in Loose ends has a `permission_prompt` notification, so it needs you. The chat `s5` on
+ * `rohan/beta-first` goes under the spec `beta`: the plain name drops the last part `-first`.
  * @module
  */
 import { execFileSync } from 'node:child_process'
@@ -126,6 +127,8 @@ export function fixtureEvents(repo, now) {
     line('s2', 'Stop', now - 2 * hour, 'rohan/alpha.three', { status: 'Alpha three is half done.' }),
     line('s2', 'Notification', now - 2 * hour + 60_000, 'rohan/alpha.three', { notificationType: 'idle_prompt' }),
     line('s3', 'SessionStart', now - 3 * hour, 'rohan/zzz-random'),
+    // Two days old, so it does not make beta active. The plain name of beta-first is beta.
+    line('s5', 'SessionStart', now - 48 * hour, 'rohan/beta-first'),
     line('s4', 'SessionStart', now - 3 * hour, 'rohan/yyy-random'),
     line('s4', 'Notification', now - 3 * hour + 60_000, 'rohan/yyy-random', { notificationType: 'permission_prompt' }),
     { session: 's9', event: 'SessionStart', at: now - hour, cwd: '/tmp/another-project', branch: 'rohan/alpha.three' },
