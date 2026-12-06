@@ -333,20 +333,17 @@ export function TrackerPage({ view: raw, rerun }: { view: unknown, rerun: () => 
       {notice !== undefined && <div className="dwt-notice" role="status">{notice}</div>}
       <div className="dwt-body">
         <div className="dwt-left">
-          {view.repo === null || view.root === null || index === undefined
-            ? (
-              <div className="dwt-setup" data-dw="tracker-setup">
-                <strong>Set the folder of the repository.</strong>
-                <span>Open the menu bar panel, then Settings, and fill in Tracker repository. The tracker reads nothing until then.</span>
-              </div>
-            )
-            : (
-              <nav className="dwt-tree" data-dw="tracker-tree" aria-label="The work">
-                <ul className="dwt-list">
-                  <NodeRow node={view.root} depth={0} props={{ index, chats, open: openSet, selected, hoverNode, markedNodes, onToggle, onHover: setHoverNode }} />
-                </ul>
-              </nav>
-            )}
+          {view.repo === null
+            ? <div className="dwt-setup" data-dw="tracker-setup">Set the folder of the repository: open the menu bar panel, then Settings, then Tracker repository.</div>
+            : view.root === null || index === undefined
+              ? <div className="dwt-setup" data-dw="tracker-reading" aria-busy="true">Reading {view.repo}…</div>
+              : (
+                <nav className="dwt-tree" data-dw="tracker-tree" aria-label="The work">
+                  <ul className="dwt-list">
+                    <NodeRow node={view.root} depth={0} props={{ index, chats, open: openSet, selected, hoverNode, markedNodes, onToggle, onHover: setHoverNode }} />
+                  </ul>
+                </nav>
+              )}
           {index !== undefined && <Card node={selected === undefined ? undefined : index.byId.get(selected)} index={index} chats={chats} onOpen={onOpen} />}
         </div>
         <Rail chats={view.chats} now={view.now} markedChats={markedChats} hoverChat={hoverChat} onHover={setHoverChat} />

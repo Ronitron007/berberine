@@ -351,6 +351,20 @@ try {
   const kept = JSON.parse(readFileSync(join(home, 'deepwidgets', 'settings.json'), 'utf8'))
   check('main settings: a refusal keeps the file', kept.tracker?.repo === fixture.repo, JSON.stringify(kept))
 
+  // unset_repo_stale_tree: the host stored a tree. A new host with tracker.repo unset must publish a state with no tree,
+  // so the page shows the line that says where to set the folder.
+  const storedRev = await trackerRev()
+  await stopHost()
+  writeFileSync(join(home, 'deepwidgets', 'settings.json'), '{}\n')
+  const port2 = await freePort()
+  base = `http://127.0.0.1:${String(port2)}`
+  await startHost(port2, { PATH: `${fixture.bin}:${process.env.PATH ?? ''}` })
+  const unsetStart = await waitView((value) => value.root === null && value.repo === null, 20_000)
+  check('unset at host start: the stored tree goes, and the state has no folder and no tree', storedRev > 0 && unsetStart?.root === null && unsetStart.repo === null && unsetStart.chats.length === 0, JSON.stringify({ storedRev, repo: unsetStart?.repo, root: unsetStart?.root === null ? null : 'a tree', now: unsetStart?.now, readAt: unsetStart?.readAt, errors: unsetStart?.errors, rev: await trackerRev() }))
+  const setAgain = await route('main', 'setTrackerRepo', { repo: fixture.repo })
+  const treeAgain = await waitView((value) => value.root !== null && value.repo === fixture.repo && value.readAt?.docs !== undefined, 60_000)
+  check('set again: this host reads the folder, and the tree comes back', setAgain.body?.result?.ok === true && treeAgain?.root != null && treeAgain.readAt?.docs !== undefined, JSON.stringify(setAgain.body))
+
   // With no tracker.repo, the collector reads nothing: a refresh runs no gh and no read of the events.
   const cleared = await route('main', 'setTrackerRepo', { repo: '' })
   const empty = await waitView((value) => value.root === null && value.repo === null, 15_000)

@@ -166,7 +166,8 @@ export function apply(ctx: Context): void {
       if (source === 'events') {
         await mkdir(join(resolveDshHome(), 'deepwidgets', 'tracker'), { recursive: true }).catch(() => undefined)
         if (await reader.read()) changed = true
-        passed(source)
+        if (reader.rotateError === undefined) passed(source)
+        else failed(source, reader.rotateError)
       } else if (source === 'machine') {
         const disk = await statfs(homedir())
         freeBytes = disk.bavail * disk.bsize
@@ -211,11 +212,17 @@ export function apply(ctx: Context): void {
     return answer.ok ? answer.repo ?? null : repo
   }
 
+  /** The first tick publishes in any case, so a tree that an earlier host stored goes when tracker.repo is unset. */
+  let settled = false
+
   async function tick(force = false): Promise<void> {
     if (stopped) return
     try {
+      // Before the runtime loads the stored state, `ctx.widgets.get` gives the initial state. A query call waits until
+      // the state is loaded, so the first compare and the restore of the merged PRs read the stored state.
+      if (!settled) await ctx.widgets.call(slug, 'view', {}, { caller: 'tracker' })
       const setting = await readSetting()
-      if (setting !== repo) {
+      if (setting !== repo || !settled) {
         // A new folder: the data of the old one does not belong to it.
         repo = setting
         changed = true
@@ -231,6 +238,7 @@ export function apply(ctx: Context): void {
         due.docs = 0
         due.prs = 0
         await publish()
+        settled = true
       }
     } catch (error) {
       ctx.logger.warn('widget-tracker: the setting tracker.repo could not be read', error)
