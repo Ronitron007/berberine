@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Host check of the widget calls after a widget change (fix hmr.reconcile_once).
+ * Host check of the widget calls after a widget change.
  * It boots the CLI host (web profile) with a new DSH_HOME on free loopback ports. An MCP SDK client installs two
  * widgets from widget_template, without their page: `steady`, which gets the timed calls, and `subject`, which changes.
  * Each change goes through the plugin manager, which writes the profile `package.json` or the profile patch file and
@@ -9,11 +9,12 @@
  * - setPluginEnabled of the plugin manager turns the row of `subject` off and on again, over the host inspector;
  * - widget_remove of `subject`.
  * After each change, the check times one widget_call `get` of `steady` every 100 ms for 4 s. The HMR watcher reports
- * the write of the profile file about 2 s after the change. No call may take more than 60 ms. Before the fix, the
- * watcher reconciled the profile a second time and blocked the host for 100 ms or more.
+ * the write of the profile file about 2 s after the change. No call may take more than 60 ms, and no profile reconcile
+ * may start in these 4 s. The check counts the calls of `hmr.reconcileProfile` over the host inspector. Before the fix,
+ * the watcher reconciled the profile a second time and blocked the host for 60 ms to 300 ms.
  * An outside edit of the profile patch file must still reconcile: the check writes the patch text with the row of
  * `subject` off, and `subject` must leave widget_list. Then it writes the text with the row on, and `subject` must
- * come back.
+ * come back. Each edit must start a profile reconcile.
  * Prints `widgets-change-calls: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first. It needs the machine lock of the smoke checks.
  */
@@ -144,6 +145,22 @@ const toggleRow = (enabled) => inHost(`
   const result = await wrap(() => manager.setPluginEnabled(rows[0].entryId, arg))
   return { application: result.application, error: result.error ?? null }`, enabled)
 
+/**
+ * Count the calls of `reconcileProfile` of the hmr service in the host, from the first call of this function. Gives the
+ * count.
+ */
+const reconciles = () => inHost(`
+  const hmr = loader.ctx.get('hmr')
+  let owner = Object.getPrototypeOf(hmr)
+  while (owner !== null && !Object.prototype.hasOwnProperty.call(owner, 'reconcileProfile')) owner = Object.getPrototypeOf(owner)
+  if (owner === null) throw new Error('the hmr service has no reconcileProfile')
+  if (globalThis.__dwChangeCallsReconciles === undefined) {
+    globalThis.__dwChangeCallsReconciles = 0
+    const original = owner.reconcileProfile
+    owner.reconcileProfile = function (...args) { globalThis.__dwChangeCallsReconciles += 1; return original.apply(this, args) }
+  }
+  return globalThis.__dwChangeCallsReconciles`)
+
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
   let answer
@@ -191,8 +208,12 @@ async function main() {
     }
     return dir
   }
-  /** Time one call of `steady` every TICK_MS for WINDOW_MS, and check that none took more than CALL_LIMIT_MS. */
+  /**
+   * Time one call of `steady` every TICK_MS for WINDOW_MS. Check that none took more than CALL_LIMIT_MS, and that no
+   * profile reconcile started.
+   */
   const timeCalls = async (label) => {
+    const before = await reconciles()
     const timings = []
     const failures = []
     const start = performance.now()
@@ -210,6 +231,8 @@ async function main() {
     check(`${label}: no call of ${STEADY} takes more than ${String(CALL_LIMIT_MS)} ms for ${String(WINDOW_MS / 1000)} s`,
       slow.length === 0 && failures.length === 0,
       `max ${String(max)} ms of ${String(timings.length)} calls${slow.length > 0 ? `, slow ${JSON.stringify(slow)}` : ''}${failures.length > 0 ? `, errors ${JSON.stringify(failures)}` : ''}`)
+    const started = await reconciles() - before
+    check(`${label}: no profile reconcile starts in the ${String(WINDOW_MS / 1000)} s`, started === 0, `${String(started)} started`)
   }
   /** Poll until `test` gives true, for at most `ms`. */
   const waitFor = async (test, ms) => {
@@ -221,6 +244,7 @@ async function main() {
     return test()
   }
 
+  await reconciles()
   const steady = await call('widget_install', { dir: await writeTemplate(STEADY) })
   check(`widget_install of ${STEADY} applies`, !steady.isError && steady.body?.application === 'applied', JSON.stringify(steady.body))
   // The watcher report of that install comes within the window below, so this window is not checked.
@@ -249,12 +273,17 @@ async function main() {
   await timeCalls('after the turn-on')
 
   check('the patch file changes with the row', offText !== onText && offText.includes(ROW), JSON.stringify([offText.length, onText.length]))
+  const beforeOff = await reconciles()
   writeFileSync(patchPath, offText)
   check(`an outside edit of the patch file that turns the row off takes ${SUBJECT} out of widget_list`,
     await waitFor(async () => await listed(SUBJECT) === undefined, 15_000))
+  const beforeOn = await reconciles()
+  check('the outside edit that turns the row off starts a profile reconcile', beforeOn > beforeOff, JSON.stringify([beforeOff, beforeOn]))
   writeFileSync(patchPath, onText)
   check(`an outside edit of the patch file that turns the row on brings ${SUBJECT} back`,
     await waitFor(async () => { const item = await listed(SUBJECT); return item !== undefined && item.off === undefined }, 15_000))
+  const afterOn = await reconciles()
+  check('the outside edit that turns the row on starts a profile reconcile', afterOn > beforeOn, JSON.stringify([beforeOn, afterOn]))
   // The watcher report of the second edit comes about 2 s after the write.
   await delay(WINDOW_MS)
 

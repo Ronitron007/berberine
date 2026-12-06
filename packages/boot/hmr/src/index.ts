@@ -260,11 +260,12 @@ class Hmr extends Service {
   private readonly files = new ModuleFiles()
   /** Every module statically reachable from the process entry point, including those under node_modules; collected on first use. */
   private hostModules!: () => Promise<Set<string>>
+  // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
   /** Reads the profile's selected bundles and patch files; undefined without a profile. */
   private readProfileInputs: (() => ProfileInputs) | undefined
   /**
    * The profile inputs the last completed {@link reconcileProfile} read. A watcher refresh whose files still hold them
-   * returns without reconciling, including after a reconciliation that a profile writer started directly.
+   * returns without reconciling, including after a reconciliation that Plugin Manager started after its own write.
    */
   private appliedInputs: Partial<ProfileInputs> = {}
 
@@ -397,6 +398,27 @@ class Hmr extends Service {
         canonicalFiles.add(canonical)
         return true
       })
+      // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old lines:
+      // let lastInputs: string | undefined
+      // let lastBundles = JSON.stringify(profile.startedBundles)
+      // const refresh = async (manifestOnly: boolean): Promise<void> => {
+      //   const bundles = JSON.stringify(readProfileManifest('dsh', profile.dir).dsh?.profile?.bundles ?? [])
+      //   if (manifestOnly && bundles === lastBundles) return
+      //   const inputs = JSON.stringify([bundles, ...patchFiles.map((filename) => {
+      //     try { return readFileSync(filename, 'utf8') }
+      //     catch (error) {
+      //       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+      //       throw error
+      //     }
+      //   })])
+      //   if (inputs === lastInputs) return
+      //   const { warnings, pending, restartReason } = await this.reconcileProfile()
+      //   if (restartReason !== undefined) this.ctx.logger.warn('restart required: %s', restartReason)
+      //   if (pending.length > 0) this.ctx.logger.warn('changed modules keep running their previous code until a restart: %o', pending)
+      //   lastInputs = inputs
+      //   lastBundles = bundles
+      //   for (const diagnostic of warnings) this.ctx.logger.warn(diagnostic)
+      // }
       const readInputs = (): ProfileInputs => {
         const bundles = JSON.stringify(readProfileManifest('dsh', profile.dir).dsh?.profile?.bundles ?? [])
         const files = JSON.stringify([bundles, ...patchFiles.map((filename) => {
@@ -955,6 +977,7 @@ class Hmr extends Service {
     let comparison: ProfileComparison | undefined
     let comparedAt = 0
     let pending: PendingModule[] = []
+    // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
     // Read before the recomposition reads the files, so a write made during it still differs from the record.
     let inputs: Partial<ProfileInputs> = {}
     try { inputs = this.readProfileInputs?.() ?? {} } catch (_error) {
@@ -995,6 +1018,7 @@ class Hmr extends Service {
       }, undefined)
       const result = await recomposeProfile(this.ownerContext[Context.root], patches, 'dsh', { requiredIds, running })
       const restartReason = compared === undefined || unavailable ? 'module-comparison' : result.restartReason
+      // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
       this.appliedInputs = inputs
       return { warnings: result.warnings, pending, ...restartReason === undefined ? {} : { restartReason } }
     } finally {
