@@ -1,0 +1,124 @@
+/* The page of the tracker (component set deepwidgets-tracker@1, spec tracker.page). The brand (docs/brand/README.md):
+   Ink and Flashbang surfaces and square corners. Hive is a fill only, with Ink text. Root and Bark are for borders, and
+   Berry is for blocked. The page fills the window: the tree and the card on Flashbang on the left, the rail on Ink. */
+
+.dwt-root {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bb-flashbang-bg);
+  color: var(--bb-ink);
+  font-size: 12px;
+  line-height: 16px;
+}
+.dwt-root *, .dwt-root *::before { border-radius: 0; }
+.dwt-icon { width: 13px; height: 13px; flex: none; }
+.dwt-muted { color: var(--bb-flashbang-muted); font-weight: 400; }
+.dwt-list { margin: 0; padding: 0; list-style: none; }
+
+/* ---- header ---- */
+.dwt-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 64px 8px 10px; /* the pill of the window sits at the top-right corner */
+  border-bottom: 1px solid var(--bb-flashbang-hair);
+  background: var(--bb-flashbang-plate);
+  min-width: 0;
+}
+.dwt-title { font-family: 'Bricolage Grotesque', var(--font-sans); font-size: 14px; font-weight: 700; }
+.dwt-repo { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.dwt-sources { display: flex; gap: 6px; flex: none; }
+.dwt-source { display: inline-flex; align-items: center; gap: 3px; padding: 0 5px; border: 1px solid var(--bb-flashbang-hair); color: var(--bb-flashbang-muted); font-size: 11px; }
+.dwt-source[data-error='true'] { border-color: var(--bb-berry); color: var(--bb-berry); }
+.dwt-refresh { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--bb-bark); background: var(--bb-hive); color: var(--bb-ink); font-weight: 600; cursor: pointer; }
+.dwt-refresh:disabled { opacity: 0.5; cursor: default; }
+.dwt-notice { padding: 4px 10px; background: var(--bb-berry); color: var(--bb-flashbang); }
+
+/* ---- body ---- */
+.dwt-body { display: flex; flex: 1 1 auto; min-height: 0; }
+.dwt-left { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+.dwt-tree { flex: 1 1 auto; overflow: auto; padding: 4px 0; }
+.dwt-setup, .dwt-loading, .dwt-problem { display: flex; flex-direction: column; gap: 4px; padding: 24px; }
+
+/* ---- one node ---- */
+.dwt-row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  width: 100%;
+  padding: 3px 8px 3px 6px;
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.dwt-row:hover { background: var(--bb-flashbang-well); }
+.dwt-row:focus-visible { outline: 2px solid var(--bb-bark); outline-offset: -2px; }
+.dwt-row[data-selected='true'] { border-left-color: var(--bb-ink); background: var(--bb-flashbang-bg2); }
+.dwt-row[data-marked='true'] { background: var(--bb-hive); color: var(--bb-ink); border-left-color: var(--bb-bark); }
+.dwt-row[data-dimmed='true'] { opacity: 0.35; }
+.dwt-row > .dwt-icon, .dwt-chevron { margin-top: 2px; }
+.dwt-chevron { width: 12px; height: 12px; flex: none; color: var(--bb-flashbang-muted); transition: transform 120ms ease; }
+.dwt-chevron[data-open='true'] { transform: rotate(90deg); }
+.dwt-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+.dwt-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dwt-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwt-node[data-kind='facet'] > .dwt-row .dwt-name, .dwt-node[data-kind='root'] > .dwt-row .dwt-name { font-family: 'Bricolage Grotesque', var(--font-sans); font-size: 13px; }
+.dwt-what { color: var(--bb-flashbang-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwt-row[data-marked='true'] .dwt-what { color: var(--bb-ink); }
+.dwt-state { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--bb-flashbang-muted); }
+.dwt-state-word { font-size: 11px; color: var(--bb-flashbang-muted); }
+.dwt-state[data-state='blocked'], .dwt-state-word[data-state='blocked'] { color: var(--bb-berry); }
+.dwt-state[data-state='needs-you'], .dwt-state-word[data-state='needs-you'] { background: var(--bb-hive); color: var(--bb-ink); padding: 0 4px; }
+.dwt-node[data-kind='unit'] > .dwt-row > .dwt-icon { color: var(--bb-flashbang-muted); }
+
+/* ---- roll-up ---- */
+.dwt-rollup { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
+.dwt-bar { display: inline-flex; width: 48px; height: 6px; background: var(--bb-flashbang-well); border: 1px solid var(--bb-flashbang-hair); }
+.dwt-bar-done { background: var(--bb-ink); }
+.dwt-bar-active { background: var(--bb-root); }
+.dwt-bar-blocked { background: var(--bb-berry); }
+.dwt-count { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--bb-flashbang-muted); }
+.dwt-needs { background: var(--bb-hive); color: var(--bb-ink); padding: 0 3px; }
+
+/* ---- the box of chats under a hovered node ---- */
+/* The box floats over the rows below, so a hover never moves a row under the pointer. */
+.dwt-rowwrap { position: relative; }
+.dwt-hoverbox { position: absolute; top: 100%; left: 0; right: 8px; z-index: 2; pointer-events: none; display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 6px; border: 1px solid var(--bb-root); background: var(--bb-flashbang-well); }
+.dwt-hoverchat { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
+
+/* ---- card ---- */
+.dwt-card { flex: none; max-height: 42%; overflow: auto; padding: 8px 10px; border-top: 2px solid var(--bb-ink); background: var(--bb-flashbang-plate); display: flex; flex-direction: column; gap: 4px; }
+.dwt-card--empty { color: var(--bb-flashbang-muted); }
+.dwt-path { font-size: 11px; color: var(--bb-flashbang-muted); }
+.dwt-card-title { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.dwt-card-line { margin: 0; }
+.dwt-key { display: inline-block; width: 42px; font-weight: 600; color: var(--bb-flashbang-muted); }
+.dwt-card-chats { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.dwt-card-chats li { display: flex; align-items: center; gap: 6px; }
+.dwt-card-chat-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwt-resume, .dwt-linktext code { font-family: var(--font-mono); font-size: 11px; user-select: all; }
+.dwt-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.dwt-link { all: unset; cursor: pointer; padding: 0 6px; border: 1px solid var(--bb-bark); font-size: 11px; font-weight: 600; }
+.dwt-link:hover { background: var(--bb-hive); }
+.dwt-link:focus-visible { outline: 2px solid var(--bb-bark); }
+.dwt-linklabel { font-weight: 600; color: var(--bb-flashbang-muted); }
+
+/* ---- the chats rail, on Ink ---- */
+.dwt-rail { flex: none; width: 250px; overflow: auto; background: var(--bb-ink); color: var(--bb-flashbang); border-left: 1px solid var(--bb-bark); }
+.dwt-rail-head { padding: 8px 10px 4px; font-weight: 700; }
+.dwt-rail .dwt-muted { color: #A8A396; }
+.dwt-rail-empty { margin: 0; padding: 8px 10px; color: #A8A396; }
+.dwt-chat { padding: 6px 10px; border-left: 3px solid transparent; border-bottom: 1px solid #26241F; cursor: default; }
+.dwt-chat[data-marked='true'] { border-left-color: var(--bb-hive); background: #24211A; }
+.dwt-chat[data-dimmed='true'] { opacity: 0.35; }
+.dwt-chat-head { display: flex; align-items: center; gap: 5px; }
+.dwt-chat-title { flex: 1 1 auto; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwt-chat-state { font-size: 11px; color: #A8A396; }
+.dwt-chat-state[data-state='needs-you'] { background: var(--bb-hive); color: var(--bb-ink); padding: 0 4px; }
+.dwt-chat-state[data-state='active'] { color: var(--bb-hive); }
+.dwt-chat-line { margin-top: 2px; color: #CFCABD; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+@media (prefers-reduced-motion: reduce) { .dwt-chevron { transition: none; } }
