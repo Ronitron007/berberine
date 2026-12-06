@@ -16,6 +16,12 @@ export const ACTIVE_MS = 24 * HOUR
 /** The tree keeps the chats with an event in this time. The rail of the page shows the last 7 days. */
 export const KEEP_CHAT_MS = 30 * 24 * HOUR
 
+/**
+ * The notification types of Claude Code that wait for the operator: a permission prompt and a question dialog. An
+ * `idle_prompt` comes 60 s after each turn that ends, so it does not count.
+ */
+const WAITING_NOTIFICATIONS = new Set(['permission_prompt', 'elicitation_dialog'])
+
 const NO_SUMMARY = 'No summary'
 const ROOT_NAME = 'berberine'
 
@@ -103,7 +109,7 @@ export function claudeChats(events: readonly ChatEvent[], repo: string, now: num
           needsYou = undefined
           break
         case 'Notification':
-          status = 'waiting'
+          if (event.notificationType !== undefined && WAITING_NOTIFICATIONS.has(event.notificationType)) status = 'waiting'
           break
         case 'Stop':
           if (event.status !== undefined) statusLine = event.status

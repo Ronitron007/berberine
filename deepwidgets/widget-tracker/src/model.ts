@@ -95,6 +95,8 @@ export interface ChatEvent {
   branch?: string
   status?: string
   needsYou?: string
+  /** The `notification_type` of a Notification, such as `permission_prompt` or `idle_prompt`. */
+  notificationType?: string
 }
 
 /** One chat in the state. */

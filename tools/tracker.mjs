@@ -174,13 +174,14 @@ async function checkHook(repo) {
   }
   const events = ['SessionStart', 'UserPromptSubmit', 'Notification', 'Stop', 'SessionEnd']
   for (const [at, event] of events.entries()) {
-    const input = { session_id: 'hook-1', hook_event_name: event, cwd: repo, transcript_path: transcript, ...(event === 'Notification' ? { message: 'SECRET notification' } : {}), ...(event === 'UserPromptSubmit' ? { prompt: 'SECRET PROMPT' } : {}) }
+    const input = { session_id: 'hook-1', hook_event_name: event, cwd: repo, transcript_path: transcript, ...(event === 'Notification' ? { message: 'SECRET notification', notification_type: 'permission_prompt' } : {}), ...(event === 'UserPromptSubmit' ? { prompt: 'SECRET PROMPT' } : {}) }
     const result = await runHook(input, env)
     const now = lines()
     check(`hook ${event}: exit 0 in at most 1 s, and one more line`, result.code === 0 && result.ms <= 1000 && now.length === at + 1, JSON.stringify({ code: result.code, ms: result.ms, lines: now.length }))
     const line = JSON.parse(now.at(-1) ?? '{}')
-    const extra = Object.keys(line).filter((key) => !['session', 'event', 'at', 'cwd', 'branch', 'status', 'needsYou'].includes(key))
+    const extra = Object.keys(line).filter((key) => !['session', 'event', 'at', 'cwd', 'branch', 'status', 'needsYou', 'notificationType'].includes(key))
     check(`hook ${event}: the line has the session, the event, the time, the folder, and the branch, and no other text`, line.session === 'hook-1' && line.event === event && typeof line.at === 'number' && line.cwd === repo && line.branch === 'main' && extra.length === 0 && !JSON.stringify(line).includes('SECRET'), JSON.stringify(line))
+    if (event === 'Notification') check('hook Notification: the line has the notification type', line.notificationType === 'permission_prompt', JSON.stringify(line))
     if (event === 'Stop') check('hook Stop: the status line and the needs-you line of the last message', line.status === 'The hook test is half done.' && line.needsYou === 'Merge now or wait?', JSON.stringify(line))
     if (event === 'SessionStart') {
       const rules = result.stdout.split('\n').filter((text) => text.startsWith('- When you'))
@@ -235,8 +236,8 @@ try {
   // roll-ups
   const rollup = alphaFacet?.rollup
   check('roll-up of Alpha facet: 1/5 done, 1 needs you, 3 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 3, JSON.stringify(rollup))
-  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 4 && root.rollup?.needsYou === 1 && root.rollup?.units === 5, JSON.stringify(root.rollup))
-  check('the chip: needs you and working chats', first.chip === '1 need you · 1 working', first.chip)
+  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 5 && root.rollup?.needsYou === 2 && root.rollup?.units === 5, JSON.stringify(root.rollup))
+  check('the chip: needs you and working chats', first.chip === '2 need you · 1 working', first.chip)
 
   // tracker.chats.join
   const underPr = find(root, 'chat:pr:2:claude:s1')
@@ -244,7 +245,9 @@ try {
   check('join step 2: the chat on rohan/alpha.three with no PR goes under the unit', find(root, 'chat:unit:alpha.three:claude:s2') !== undefined, JSON.stringify(names(find(root, 'unit:alpha.three'))))
   const loose = find(root, 'loose')
   const looseIds = loose?.children.map((node) => node.id) ?? []
-  check('Loose ends: the spec gamma, the map name nothere, PR #3, and the chat on a random branch', ['spec:gamma', 'missing:nothere', 'pr:3', 'chat:loose:claude:s3'].every((id) => looseIds.includes(id)) && loose?.icon === 'unlink', JSON.stringify(looseIds))
+  check('Loose ends: the spec gamma, the map name nothere, PR #3, and the chats on random branches', ['spec:gamma', 'missing:nothere', 'pr:3', 'chat:loose:claude:s3', 'chat:loose:claude:s4'].every((id) => looseIds.includes(id)) && loose?.icon === 'unlink', JSON.stringify(looseIds))
+  const chatState = (id) => first.chats.find((chat) => chat.id === id)?.state
+  check('notification: an idle_prompt does not make a chat wait for you, a permission_prompt does', chatState('claude:s2') === 'active' && chatState('claude:s4') === 'needs-you', JSON.stringify({ s2: chatState('claude:s2'), s4: chatState('claude:s4') }))
   check('a chat in another folder is not a chat of the repository', !first.chats.some((chat) => chat.id === 'claude:s9'), JSON.stringify(first.chats.map((chat) => chat.id)))
   const s1 = first.chats.find((chat) => chat.id === 'claude:s1')
   check('links: the Claude Code link of Chats: goes to the hook chat', s1?.link === 'claude://claude.ai/epitaxy/local_fixture1' && s1?.needsYou === 'Use plan A or plan B?', JSON.stringify(s1))

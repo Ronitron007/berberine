@@ -17,6 +17,7 @@ const lineSchema = z.object({
   branch: z.string().optional(),
   status: z.string().optional(),
   needsYou: z.string().optional(),
+  notificationType: z.string().max(40).optional(),
 })
 
 /** Parse one line of the events file, or undefined for a line that does not parse. */
@@ -25,13 +26,14 @@ export function parseEvent(line: string): ChatEvent | undefined {
   try { json = JSON.parse(line) } catch { return undefined }
   const checked = lineSchema.safeParse(json)
   if (!checked.success) return undefined
-  const { session, event, at, cwd, branch, status, needsYou } = checked.data
+  const { session, event, at, cwd, branch, status, needsYou, notificationType } = checked.data
   return {
     session, event, at,
     ...(cwd === undefined ? {} : { cwd }),
     ...(branch === undefined ? {} : { branch }),
     ...(status === undefined ? {} : { status }),
     ...(needsYou === undefined ? {} : { needsYou }),
+    ...(notificationType === undefined ? {} : { notificationType }),
   }
 }
 

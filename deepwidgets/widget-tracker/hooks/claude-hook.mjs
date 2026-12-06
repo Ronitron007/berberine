@@ -6,7 +6,8 @@
  * For each event, it adds one JSON line to `$DSH_HOME/deepwidgets/tracker/events.jsonl`: the session id, the event, the
  * time, the folder, and the branch of the folder. At Stop, the line also has the status line (the first line of the
  * last message) and the needs-you line (a line that starts with `NEEDS YOU:`) from the transcript. The line has no
- * other text of the chat. At SessionStart, it also prints the rules of `tracker.rules`, so they go into the context.
+ * other text of the chat. At Notification, the line also has the notification type, such as `permission_prompt` or
+ * `idle_prompt`. At SessionStart, it also prints the rules of `tracker.rules`, so they go into the context.
  *
  * The hook is in the user settings, so it runs in each project. It does nothing and prints nothing unless the folder of
  * the chat is in the folder `tracker.repo` of `$DSH_HOME/deepwidgets/settings.json`, or in a folder below it.
@@ -136,6 +137,7 @@ async function main() {
   if (event === 'SessionStart') process.stdout.write(`${RULES}\n`)
   if (!EVENTS.has(event) || typeof input.session_id !== 'string') return
   const line = { session: input.session_id, event, at: Date.now(), cwd }
+  if (event === 'Notification' && typeof input.notification_type === 'string') line.notificationType = input.notification_type.slice(0, 40)
   try {
     const branch = await branchOf(cwd)
     if (branch !== undefined) line.branch = branch
