@@ -952,6 +952,9 @@ class Hmr extends Service {
     }
   }
 
+  // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old JSDoc lines:
+  //  * recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. Callers run
+  //  * inside {@link runExclusive}.
   /**
    * Recompose the profile from its manifest and patch files, replacing running plugins whose loaded files below the
    * profile directory or its linked package targets changed on disk, and publishing its runtime resolution. Changed
@@ -1037,6 +1040,7 @@ class Hmr extends Service {
   }
 }
 
+// deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
 /** What a profile reconciliation reads, serialized for comparison. */
 interface ProfileInputs {
   /** The selected bundles of the profile manifest. */
