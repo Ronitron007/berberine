@@ -149,9 +149,10 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
   const visibleCards = cards.filter((widget) => matchesQuery(widget, shownQuery))
   const layout = tileLayout(visibleTiles.length)
   const lead = layout.lead ? visibleTiles[0]?.slug : undefined
-  const onScreen = tiles.filter((widget) => widget.window === 'shown').length
   const toShow = showAllSlugs(widgets)
   const toHide = hideAllSlugs(widgets)
+  // The count is the set that Hide all acts on, the cards included, out of each widget of the tab.
+  const onScreen = toHide.length
 
   async function runAll(kind: 'show' | 'hide'): Promise<void> {
     const targets = kind === 'show' ? toShow : toHide
@@ -187,7 +188,7 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
         ) : (
           <>
             <div className="dwm-board-head">
-              <span className="dwm-kicker" data-dw="on-screen">On screen · {String(onScreen)} of {String(tiles.length)}</span>
+              <span className="dwm-kicker" data-dw="on-screen">On screen · {String(onScreen)} of {String(widgets.length)}</span>
               <span className="flex items-center gap-1">
                 <Button variant="ghost" size="xs" data-dw="show-all" disabled={batch !== undefined || toShow.length === 0} onClick={() => { void runAll('show') }}>
                   <Eye />{batch === 'show' ? BUSY_TEXT.show : 'Show all'}

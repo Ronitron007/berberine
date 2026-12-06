@@ -66,3 +66,17 @@ describe('main_widget.widgets: the eye of a tile', () => {
     expect(calls).toEqual([])
   })
 })
+
+describe('main_widget.widgets: the count of the board head', () => {
+  it('counts each window that Hide all hides, a failed card included, out of each widget', () => {
+    const failed = { slug: 'failed', status: { kind: 'failed', reason: 'it threw' }, agent: true, window: 'shown', windowData }
+    const calls = []
+    const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: { ok: true } }) } }
+    const node = document.createElement('div')
+    document.body.append(node)
+    const root = createRoot(node)
+    act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets: [...widgets, failed], onChanged: () => {} }))) })
+    mounted = { root, node }
+    expect(node.querySelector('[data-dw=on-screen]').textContent).toBe('On screen · 2 of 4')
+  })
+})
