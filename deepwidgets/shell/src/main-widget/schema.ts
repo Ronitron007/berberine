@@ -184,3 +184,9 @@ export const LoginItemAnswerSchema = z.union([
   }),
   RefusalSchema,
 ])
+
+/** The folder of the tracker (`tracker.collector`): the part `tracker` of the query `settings`, or its refusal. */
+export const TrackerRepoAnswerSchema = z.union([
+  z.object({ ok: z.literal(true), file: z.string(), repo: z.string().optional() }),
+  z.object({ ok: z.literal(false), code: z.string(), message: z.string() }),
+])

@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
 import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema, type Widget } from './schema.ts'
-import { ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, WidgetKitView } from './settings.tsx'
+import { ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, TrackerRepoView, WidgetKitView } from './settings.tsx'
 import { WidgetRow } from './widget-row.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
@@ -181,6 +181,17 @@ const LaunchAtLogin = defineComponent({
   component: ({ props }) => <LaunchAtLoginPart loginItem={props.loginItem} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
+function TrackerRepoPart({ tracker, refresh }: { tracker: unknown, refresh: TriggerPlan | undefined }) {
+  return <TrackerRepoView tracker={tracker} refresh={useRefresh(refresh)} />
+}
+
+const TrackerRepo = defineComponent({
+  name: 'TrackerRepo',
+  description: 'The folder of the tracker in the Settings tab: one field that sets tracker.repo. tracker is null while the query loads. refresh runs after a save.',
+  props: z.object({ tracker: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <TrackerRepoPart tracker={props.tracker} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
 function ConnectAppsPart({ apps, refresh }: { apps: unknown, refresh: TriggerPlan | undefined }) {
   return <ConnectAppsView apps={apps} refresh={useRefresh(refresh)} />
 }
@@ -192,7 +203,7 @@ const ConnectApps = defineComponent({
   component: ({ props }) => <ConnectAppsPart apps={props.apps} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, ConnectApps.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, TrackerRepo.ref, ConnectApps.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -277,5 +288,5 @@ const Panel = defineComponent({
 /** The library of `deepwidgets-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, ConnectApps],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, TrackerRepo, ConnectApps],
 })

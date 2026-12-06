@@ -39,7 +39,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@deepwidgets/kit'
-import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@deepwidgets/mcp'
+import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal, SetTrackerRepoRefusal, TrackerRepoSetting } from '@deepwidgets/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetSummary, WindowChange, WindowData } from '@deepwidgets/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { z } from 'zod'
@@ -74,10 +74,10 @@ export const CATALOG = 'deepwidgets-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, settingsTab, connectTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents(), McpPort(s.port), LaunchAtLogin(s.loginItem, Action([@Run(s)]))])
+settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents(), McpPort(s.port), LaunchAtLogin(s.loginItem, Action([@Run(s)])), TrackerRepo(s.tracker, Action([@Run(s)]))])
 connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null})
+s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, tracker: null})
 c = Query("connectApps", {}, {apps: null})
 `
 
@@ -182,6 +182,7 @@ const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
+const trackerRepoInput = z.object({ repo: z.string().max(4096) })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
 
 /** An add or a removal of the entry `deepwidgets` of one chat app. */
@@ -307,6 +308,8 @@ export interface MainSettings {
   kit: MainAnswer<MainKit>
   port: MainAnswer<PortSetting>
   loginItem: MainAnswer<LoginItemSetting>
+  /** tracker.collector: the folder of `tracker.repo`. */
+  tracker: MainAnswer<TrackerRepoSetting>
 }
 
 /**
@@ -315,7 +318,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy'
+  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | SetTrackerRepoRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -639,13 +642,14 @@ export function apply(ctx: Context): void {
   /** Each section of the Settings tab that the host fills. A section that fails gives its refusal; the others still show. */
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kit, port, loginItem] = await Promise.all([
+    const [modes, kit, port, loginItem, tracker] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
       kitAnswer(),
       mcp === undefined ? noMcp() : host(() => mcp.port()).then((value): MainAnswer<PortSetting> => ({ ok: true, ...value })),
       askLoginItem(loginCalls, null).then(loginItemResult),
+      mcp === undefined ? noMcp() : host(() => mcp.trackerRepo()),
     ])
-    return { modes, kit, port, loginItem }
+    return { modes, kit, port, loginItem, tracker }
   }
 
   /** The kit section for a host with no service `kit` (`kit.pane.actions`), as {@link noMcp} for the MCP sections. */
@@ -707,6 +711,16 @@ export function apply(ctx: Context): void {
     const result = await host(() => mcp.setRefuseBuilds(names))
     if (!result.ok) return refuse(result.code, result.message)
     return result.setting
+  }
+
+  /** tracker.collector: write `tracker.repo` through `mcpSettings`, which keeps each other key of the settings file. */
+  async function setTrackerRepo(repo: string): Promise<TrackerRepoSetting> {
+    const mcp = ctx.get('mcpSettings')
+    if (mcp === undefined) return refuse('unavailable', noMcp().message)
+    const result = await host(() => mcp.setTrackerRepo(repo))
+    if (!result.ok) return refuse(result.code, result.message)
+    const { ok: _ok, ...setting } = result
+    return setting
   }
 
   /** Turn a gated mode on or off in the settings file. The next MCP tool call reads it. */
@@ -801,6 +815,7 @@ export function apply(ctx: Context): void {
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
       { name: 'kitRemove', kind: 'mutation', args: kitRemoveInput, handler: ({ name }) => answer(() => startKitChange({ kind: 'remove', name })) },
       { name: 'setRefuseBuilds', kind: 'mutation', args: refuseBuildsInput, handler: ({ names }) => answer(() => setRefuseBuilds(names)) },
+      { name: 'setTrackerRepo', kind: 'mutation', args: trackerRepoInput, handler: ({ repo }) => answer(() => setTrackerRepo(repo)) },
       { name: 'connectApps', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: connectApps },
       { name: 'connectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'add')) },
       { name: 'disconnectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'remove')) },

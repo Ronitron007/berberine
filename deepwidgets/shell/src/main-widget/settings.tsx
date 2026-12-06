@@ -21,6 +21,7 @@ import {
   ModesSchema,
   PortAnswerSchema,
   RefuseBuildsSchema,
+  TrackerRepoAnswerSchema,
   type Kit,
   type KitChange,
   type KitLast,
@@ -469,6 +470,40 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
         : shown.blocked === 'platform'
           ? <p className="dwm-section-note" data-dw="login-note">Launch at login works only on macOS.</p>
           : shown.status === undefined ? null : <p className="dwm-section-note" data-dw="login-hint">{STATUS_HINT[shown.status]}</p>}
+      <CallError message={control.error} />
+    </Section>
+  )
+}
+
+/**
+ * The folder of the tracker (`tracker.collector`): one field that sets `tracker.repo` through `setTrackerRepo`. An empty
+ * field removes the setting, and the tracker then reads nothing.
+ */
+export function TrackerRepoView({ tracker, refresh }: { tracker: unknown, refresh: () => void }) {
+  const control = useSwitchCall()
+  const [value, setValue] = useState<string | undefined>(undefined)
+  const extra = { 'data-done': String(control.done), 'data-busy': control.busy ? 'true' : 'false' }
+  if (tracker === null || tracker === undefined) return <Section title="Tracker repository" dw="settings-tracker" extra={extra}><Loading /></Section>
+  const parsed = TrackerRepoAnswerSchema.safeParse(tracker)
+  if (!parsed.success) return <Section title="Tracker repository" dw="settings-tracker" extra={extra}><SectionProblem text={`The host gave the setting in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
+  if (!parsed.data.ok) return <Section title="Tracker repository" dw="settings-tracker" extra={extra}><SectionProblem text={parsed.data.message} /></Section>
+  const stored = parsed.data.repo ?? ''
+  const text = value ?? stored
+  function submit(event: SyntheticEvent<HTMLFormElement>): void {
+    event.preventDefault()
+    if (control.busy) return
+    void control.run('setTrackerRepo', { repo: text.trim() }).then((result) => {
+      if (result !== undefined) { setValue(undefined); refresh() }
+    })
+  }
+  return (
+    <Section title="Tracker repository" dw="settings-tracker" extra={extra}>
+      <p className="dwm-section-note">The tracker widget reads this folder: its docs on origin/main, and its PRs with gh. Leave it empty to stop the tracker.</p>
+      <form className="flex items-center gap-2" onSubmit={submit}>
+        <Input value={text} onChange={(event) => { setValue(event.target.value) }} placeholder="/Users/me/project" aria-label="The folder of the repository"
+          spellCheck={false} autoComplete="off" autoCapitalize="off" className="h-7! px-2! font-mono text-[12px]!" data-dw="tracker-repo-field" />
+        <Button type="submit" size="xs" variant="outline" disabled={control.busy || text.trim() === stored} data-dw="tracker-repo-save"><Check />Save</Button>
+      </form>
       <CallError message={control.error} />
     </Section>
   )

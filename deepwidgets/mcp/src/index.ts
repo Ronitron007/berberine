@@ -28,7 +28,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
@@ -784,6 +784,25 @@ export type SetRefuseBuildsRefusal = 'bad-name' | 'settings-unreadable' | 'write
 /** The answer of {@link McpSettingsService.setRefuseBuilds}. A refusal leaves the settings file as it was. */
 export type SetRefuseBuildsResult = { ok: true, setting: RefuseBuildsSetting } | { ok: false, code: SetRefuseBuildsRefusal, message: string }
 
+/** The folder of the tracker (`tracker.collector`): the key `tracker.repo` of the settings file, and the file. */
+export interface TrackerRepoSetting {
+  file: string
+  /** The absolute folder of the repository. Absent when the key is not set. */
+  repo?: string
+}
+
+/** The answer of {@link McpSettingsService.trackerRepo}: the folder, or `settings-unreadable` for a file that does not parse. */
+export type TrackerRepoResult = ({ ok: true } & TrackerRepoSetting) | { ok: false, code: 'settings-unreadable', message: string }
+
+/** The code of a change of `tracker.repo` that did not write the settings file. */
+export type SetTrackerRepoRefusal = 'bad-path' | 'settings-unreadable' | 'write-failed'
+
+/** The answer of {@link McpSettingsService.setTrackerRepo}. A refusal leaves the settings file as it was. */
+export type SetTrackerRepoResult = ({ ok: true } & TrackerRepoSetting) | { ok: false, code: SetTrackerRepoRefusal, message: string }
+
+/** The key `tracker` of the settings file (`tracker.collector`). Other keys belong to other readers. */
+const trackerSettingsSchema = z.object({ tracker: z.object({ repo: z.string().optional() }).optional() })
+
 /**
  * The service `mcpSettings` (`main_widget.settings`): the settings of the MCP server for the Settings tab of the main
  * widget. It reads the settings file with the parse of the tools, so the tab shows what the next tool call uses. A switch
@@ -887,6 +906,46 @@ export class McpSettingsService extends Service {
         return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
       }
       return { ok: true, setting: { file: this.settingsFile, names: unique } }
+    }
+    return this.queued(run)
+  }
+
+  /**
+   * tracker.collector: the folder of `tracker.repo`. A missing file or key is a folder that is not set.
+   * @returns the folder, or `settings-unreadable` when the file exists and does not parse, also when only its key
+   *   `tracker` does not match.
+   */
+  async trackerRepo(): Promise<TrackerRepoResult> {
+    const loaded = await loadSettingsFile(this.settingsFile)
+    if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. Fix or remove ${this.settingsFile}.` }
+    const checked = trackerSettingsSchema.safeParse(loaded.raw)
+    if (!checked.success) return { ok: false, code: 'settings-unreadable', message: `the settings file does not match { "tracker": { "repo": "<folder>" } }: ${z.prettifyError(checked.error)}` }
+    const repo = checked.data.tracker?.repo
+    return { ok: true, file: this.settingsFile, ...(repo === undefined || repo === '' ? {} : { repo }) }
+  }
+
+  /**
+   * tracker.collector: set `tracker.repo` to the absolute folder `repo`, or remove the key with an empty text. The
+   * tracker reads the new folder within a few seconds.
+   * @returns the folder after the write, or a refusal: `bad-path` for a path that is not absolute,
+   *   `settings-unreadable` for a file that does not parse, or `write-failed`. A refusal writes nothing.
+   */
+  setTrackerRepo(repo: string): Promise<SetTrackerRepoResult> {
+    const run = async (): Promise<SetTrackerRepoResult> => {
+      const folder = repo.trim()
+      if (folder !== '' && !isAbsolute(folder)) return { ok: false, code: 'bad-path', message: `tracker.repo takes an absolute folder, such as /Users/me/project, not ${JSON.stringify(folder)}. The setting did not change.` }
+      const loaded = await loadSettingsFile(this.settingsFile)
+      if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The setting did not change. Fix or remove ${this.settingsFile}.` }
+      const tracker = { ...((loaded.raw.tracker ?? {}) as Record<string, unknown>) }
+      if (folder === '') delete tracker.repo
+      else tracker.repo = folder
+      const next = { ...loaded.raw, tracker }
+      try {
+        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
+      } catch (error) {
+        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
+      }
+      return { ok: true, file: this.settingsFile, ...(folder === '' ? {} : { repo: folder }) }
     }
     return this.queued(run)
   }
