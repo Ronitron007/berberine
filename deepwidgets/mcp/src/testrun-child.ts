@@ -9,6 +9,7 @@
  * Usage: `<node> --max-old-space-size=256 testrun-child.js <bundle.js> <windowMs>`
  * @module @deepwidgets/mcp/testrun-child
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
@@ -136,10 +137,27 @@ function checkDefinition(def: WidgetDefLike): void {
   }
 }
 
+/**
+ * One mutation call of the test run (`commit_at_end.gate`). `w.update` changes `draft`, and `w.state` reads it.
+ * The draft goes into the state map only when the handler returns with success.
+ */
+interface Call {
+  readonly slug: string
+  readonly name: string
+  /** The draft of the call. The first `w.update` starts it as a deep copy of the stored state. */
+  draft?: { data: unknown }
+  /** True after the handler ended or ran past its limit. Then each `w.update` of the call is refused. */
+  ended: boolean
+  /** True after the call ran past its limit. Then each write from its async context is refused, as in the host. */
+  timedOut: boolean
+}
+
 /** The stand-in `widgets` service: it keeps the definitions and the state in memory. */
 class StandInWidgets extends Service {
   readonly defs: WidgetDefLike[] = []
   readonly states = new Map<string, unknown>()
+  /** The async context of the running mutation call, as `slot` of `@deepwidgets/widgets`. */
+  readonly calls = new AsyncLocalStorage<Call>()
 
   constructor(ctx: Context) {
     super(ctx, 'widgets')
@@ -153,16 +171,53 @@ class StandInWidgets extends Service {
     return () => Promise.resolve()
   }
 
+  /** `ctx.widgets.update`: a write of the slug of the running call changes its draft. Each other write stores at once. */
   update(slug: string, fn: (state: unknown) => unknown): Promise<unknown> {
     if (!this.states.has(slug)) return Promise.reject(new Error(`no widget ${JSON.stringify(slug)}`))
-    try {
-      const next = fn(this.states.get(slug))
-      if (next instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+    const call = this.calls.getStore()
+    if (call?.timedOut === true) return Promise.reject(new Error('a write after the timeout was refused'))
+    if (call?.slug === slug && !call.ended) return this.stage(call, fn)
+    return settle(() => {
+      const next = transform(fn, this.states.get(slug))
       this.states.set(slug, next)
-      return Promise.resolve(next)
-    } catch (error) {
-      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
-    }
+      return next
+    })
+  }
+
+  /** `w.update` of a mutation call: run `fn` on the draft. Nothing is stored. */
+  stage(call: Call, fn: (state: unknown) => unknown): Promise<unknown> {
+    if (call.ended) return Promise.reject(new Error(`a write after the call ${call.name} ended was refused`))
+    return settle(() => {
+      const next = transform(fn, call.draft === undefined ? structuredClone(this.states.get(call.slug)) : call.draft.data)
+      call.draft = { data: next }
+      return next
+    })
+  }
+
+  /** The state of the call: the draft when it exists, else the stored state. */
+  read(call: Call): unknown {
+    return call.draft === undefined ? this.states.get(call.slug) : call.draft.data
+  }
+
+  /** Store the draft of a call that ended with success, in one step. A call with no draft stores nothing. */
+  commit(call: Call): void {
+    if (call.draft !== undefined) this.states.set(call.slug, call.draft.data)
+  }
+}
+
+/** Run a synchronous transform of the state. */
+function transform(fn: (state: unknown) => unknown, state: unknown): unknown {
+  const next = fn(state)
+  if (next instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+  return next
+}
+
+/** The value of `job` as a promise, or its throw as a rejection. */
+function settle(job: () => unknown): Promise<unknown> {
+  try {
+    return Promise.resolve(job())
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)))
   }
 }
 
@@ -174,24 +229,36 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
     if (!parsed.success) return { ...base, outcome: 'skipped', message: 'its args schema refuses {}, so the test run did not call it' }
     args = parsed.data
   }
+  const call: Call | undefined = action.kind === 'mutation' ? { slug: def.slug, name: action.name, ended: false, timedOut: false } : undefined
   const scope = {
-    get state() { return widgets.states.get(def.slug) },
-    update: (fn: (state: unknown) => unknown) => action.kind === 'mutation'
-      ? widgets.update(def.slug, fn)
-      : Promise.reject(new Error(`the query ${action.name} cannot write`)),
+    get state() { return call === undefined ? widgets.states.get(def.slug) : widgets.read(call) },
+    update: (fn: (state: unknown) => unknown) => call === undefined
+      ? Promise.reject(new Error(`the query ${action.name} cannot write`))
+      : widgets.stage(call, fn),
     signal: AbortSignal.timeout(ACTION_LIMIT_MS),
   }
   let timer: NodeJS.Timeout | undefined
   try {
     const answer = await Promise.race([
-      Promise.resolve().then(() => action.handler(args, scope)),
-      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => { reject(new Error(`no answer in ${String(ACTION_LIMIT_MS)} ms`)) }, ACTION_LIMIT_MS) }),
+      Promise.resolve().then(() => call === undefined ? action.handler(args, scope) : widgets.calls.run(call, () => action.handler(args, scope))),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          if (call !== undefined) call.timedOut = true
+          reject(new Error(`no answer in ${String(ACTION_LIMIT_MS)} ms`))
+        }, ACTION_LIMIT_MS)
+      }),
     ])
+    if (call !== undefined) {
+      call.ended = true
+      widgets.commit(call)
+    }
     const result = action.kind === 'query' ? jsonAnswer(answer) : undefined
     return result === undefined ? { ...base, outcome: 'ok' } : { ...base, outcome: 'ok', result }
   } catch (error) {
     return { ...base, outcome: 'threw', message: textOf(error) }
   } finally {
+    // A throw or a timeout drops the draft: the call stores nothing.
+    if (call !== undefined) call.ended = true
     clearTimeout(timer)
   }
 }
