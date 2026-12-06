@@ -54,8 +54,12 @@ export class EventsReader {
   private rest = ''
   private events: ChatEvent[] = []
   private loaded = false
-  /** The error of the last rotation, or undefined. */
+  /** The file of the hook is moved to `<file>.rotating`, and the rotated file is not written yet. */
+  private moved = false
+  /** The error of the last rotation. It stays until a rotation succeeds. */
   rotateError: unknown
+  /** The events that the reader took from the file of the hook since the last move. The rotated file does not get them. */
+  private readonly inHookFile = new Set<ChatEvent>()
   /** The file that keeps the events of the rotated files. */
   readonly oldFile: string
 
@@ -91,15 +95,23 @@ export class EventsReader {
       this.offset = 0
       this.rest = ''
     }
-    if (size !== undefined && size > this.offset) changed = this.add(await this.bytes(this.file, this.offset, size)) || changed
+    if (size !== undefined && size > this.offset) changed = this.add(await this.bytes(this.file, this.offset, size), true) || changed
     // The lines of a file are not always in time order (two chats write at the same time), so each event is checked.
     if (this.events.some((event) => event.at < cutoff)) {
       this.events = this.events.filter((event) => event.at >= cutoff)
+      for (const event of this.inHookFile) if (event.at < cutoff) this.inHookFile.delete(event)
       changed = true
     }
-    // A failed rotation does not hide the new events: the reader keeps them, and the next read tries again.
-    this.rotateError = undefined
-    if (size !== undefined && size > ROTATE_BYTES) await this.rotate().catch((error: unknown) => { this.rotateError = error })
+    // A failed rotation does not hide the new events: the reader keeps them. Each next read tries the rotation again,
+    // from the step that failed, and the error stays until a rotation succeeds.
+    if (this.moved || (size !== undefined && size > ROTATE_BYTES)) {
+      try {
+        await this.rotate()
+        this.rotateError = undefined
+      } catch (error) {
+        this.rotateError = error
+      }
+    }
     return changed
   }
 
@@ -116,8 +128,12 @@ export class EventsReader {
     }
   }
 
-  /** Parse the complete lines of `text` after the rest of the last read. @returns true when it added an event. */
-  private add(text: string): boolean {
+  /**
+   * Parse the complete lines of `text` after the rest of the last read.
+   * @param hookFile - true when the text comes from the file of the hook, not from a moved file.
+   * @returns true when it added an event.
+   */
+  private add(text: string, hookFile = false): boolean {
     const lines = (this.rest + text).split('\n')
     // The last part has no newline yet: the hook may still write it.
     this.rest = lines.pop() ?? ''
@@ -126,45 +142,70 @@ export class EventsReader {
       const event = parseEvent(line)
       if (event === undefined) continue
       this.events.push(event)
+      if (hookFile) this.inHookFile.add(event)
       added = true
     }
     return added
   }
 
-  /** At the first read, the events of the rotated file. A file with old lines is written again without them. */
+  /**
+   * At the first read, the events of the rotated file, and of a moved file that an earlier rotation did not finish. A
+   * file with old lines is written again without them.
+   */
   private async loadOld(cutoff: number): Promise<boolean> {
-    let text: string
-    try {
-      text = await readFile(this.oldFile, 'utf8')
-    } catch (error) {
-      if (missing(error)) return false
-      throw error
+    const lines = async (file: string): Promise<ChatEvent[] | undefined> => {
+      try {
+        return (await readFile(file, 'utf8')).split('\n').flatMap((line) => parseEvent(line) ?? [])
+      } catch (error) {
+        if (missing(error)) return undefined
+        throw error
+      }
     }
-    const parsed = text.split('\n').flatMap((line) => parseEvent(line) ?? [])
+    const old = await lines(this.oldFile)
+    const moved = await lines(this.movedFile)
+    if (old === undefined && moved === undefined) return false
+    // A host that stopped between the write of the rotated file and the delete of the moved file has each moved line
+    // in both files: a line counts once.
+    const seen = new Set<string>()
+    const parsed = [...old ?? [], ...moved ?? []].filter((event) => { const key = JSON.stringify(event); if (seen.has(key)) return false; seen.add(key); return true })
     this.events = parsed.filter((event) => event.at >= cutoff)
-    if (this.events.length < parsed.length) await this.writeOld()
+    // A moved file that is still there: the next rotation writes the rotated file and deletes it.
+    if (moved !== undefined) this.moved = true
+    else if (this.events.length < parsed.length) await this.writeOld()
     return this.events.length > 0
+  }
+
+  private get movedFile(): string {
+    return `${this.file}.rotating`
   }
 
   /**
    * Move the file of the hook away, read its last bytes, write the events that the reader keeps to the rotated file,
-   * and delete the moved file. A line that the hook writes after the move goes into a new file.
+   * and delete the moved file. A line that the hook writes after the move goes into a new file. After a failed step,
+   * the next call starts at that step: a moved file is not moved again.
    */
   private async rotate(): Promise<void> {
-    const moved = `${this.file}.rotating`
-    await rename(this.file, moved)
-    const { size } = await stat(moved)
-    if (size > this.offset) this.add(await this.bytes(moved, this.offset, size))
-    if (this.rest !== '') this.add('\n')
+    const moved = this.movedFile
+    if (!this.moved) {
+      await rename(this.file, moved)
+      this.moved = true
+      const { size } = await stat(moved)
+      if (size > this.offset) this.add(await this.bytes(moved, this.offset, size))
+      if (this.rest !== '') this.add('\n')
+      // Each event read so far is in the moved file now. The new file of the hook starts at byte 0.
+      this.inHookFile.clear()
+      this.offset = 0
+      this.rest = ''
+    }
     await this.writeOld()
-    await unlink(moved)
-    this.offset = 0
-    this.rest = ''
+    await unlink(moved).catch((error: unknown) => { if (!missing(error)) throw error })
+    this.moved = false
   }
 
   private async writeOld(): Promise<void> {
     const temp = `${this.oldFile}.tmp`
-    await writeFile(temp, this.events.map((event) => `${JSON.stringify(event)}\n`).join(''))
+    // An event of the file of the hook stays only there, so a host start reads it once.
+    await writeFile(temp, this.events.filter((event) => !this.inHookFile.has(event)).map((event) => `${JSON.stringify(event)}\n`).join(''))
     await rename(temp, this.oldFile)
   }
 }
