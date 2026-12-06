@@ -123,6 +123,9 @@ export function fixtureEvents(repo, now) {
   return [
     line('s1', 'SessionStart', now - 3 * hour, 'rohan/odd-name'),
     line('s1', 'Stop', now - hour, 'rohan/odd-name', { status: 'The second part waits for a choice.', needsYou: 'Use plan A or plan B?' }),
+    // A second chat on alpha.two that needs you: the roll-up counts the unit once.
+    line('s6', 'SessionStart', now - 2 * hour, 'rohan/alpha.two'),
+    line('s6', 'Stop', now - 90 * 60_000, 'rohan/alpha.two', { status: 'The second part has a second question.', needsYou: 'Keep the old name?' }),
     line('s2', 'SessionStart', now - 3 * hour, 'rohan/alpha.three'),
     line('s2', 'Stop', now - 2 * hour, 'rohan/alpha.three', { status: 'Alpha three is half done.' }),
     line('s2', 'Notification', now - 2 * hour + 60_000, 'rohan/alpha.three', { notificationType: 'idle_prompt' }),

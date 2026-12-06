@@ -239,8 +239,8 @@ try {
 
   // roll-ups
   const rollup = alphaFacet?.rollup
-  check('roll-up of Alpha facet: 1/5 done, 1 needs you, 4 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 4, JSON.stringify(rollup))
-  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 6 && root.rollup?.needsYou === 2 && root.rollup?.units === 6 && root.rollup?.done === 2, JSON.stringify(root.rollup))
+  check('roll-up of Alpha facet: 1/5 done, 1 node needs you (alpha.two, with two chats that need you), 5 chats', rollup?.done === 1 && rollup?.units === 5 && rollup?.needsYou === 1 && rollup?.chats === 5 && find(root, 'chat:unit:alpha.two:claude:s6')?.state === 'needs-you', JSON.stringify(rollup))
+  check('roll-up of the root: the chats of Loose ends count too', root.rollup?.chats === 7 && root.rollup?.needsYou === 2 && root.rollup?.units === 6 && root.rollup?.done === 2, JSON.stringify(root.rollup))
   check('the chip: needs you and working chats', first.chip === '2 need you · 1 working', first.chip)
 
   // tracker.chats.join

@@ -405,6 +405,21 @@ export function buildTree(input: TreeInput): TreeOutput {
     node.next = next[node.state ?? 'todo']
   }
 
+  /**
+   * The nodes under `node` that need the operator (`tracker.states`): a unit that needs you counts once, with its chats.
+   * Outside a unit, each chat leaf that needs you counts.
+   */
+  function needsYouNodes(node: Draft): number {
+    let count = 0
+    const walk = (item: Draft): void => {
+      if (item.kind === 'unit') { if (item.state === 'needs-you') count += 1; return }
+      if (item.kind === 'chat' && item.state === 'needs-you') count += 1
+      for (const child of item.children) walk(child)
+    }
+    for (const child of node.children) walk(child)
+    return count
+  }
+
   function rollup(node: Draft): Rollup {
     const units: Draft[] = []
     const walk = (item: Draft): void => { if (item.kind === 'unit') units.push(item); for (const child of item.children) walk(child) }
@@ -415,7 +430,7 @@ export function buildTree(input: TreeInput): TreeOutput {
       units: units.length,
       active: units.filter((unit) => unit.state === 'active' || unit.state === 'needs-you').length,
       blocked: units.filter((unit) => unit.state === 'blocked').length,
-      needsYou: inChats.filter((chat) => chat.state === 'needs-you').length,
+      needsYou: needsYouNodes(node),
       chats: inChats.length,
     }
   }
