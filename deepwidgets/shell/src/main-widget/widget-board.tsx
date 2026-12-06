@@ -85,7 +85,7 @@ function CardFace({ widget, control, detail, onOpen }: { widget: Widget, control
   )
 }
 
-/** One widget: its tile, its card, or its detail. The widget keeps its control state across the three faces. */
+/** One widget: its tile, its card, or its detail. The widget keeps its control state and the focus across the three faces. */
 function WidgetFace({ widget, open, lead, visible, onOpen, onBack, onChanged }: {
   widget: Widget
   open: boolean
@@ -98,8 +98,18 @@ function WidgetFace({ widget, open, lead, visible, onOpen, onBack, onChanged }: 
   const detail = useDetail(widget.slug)
   const control = useRowControl(widget.slug, () => { detail.invalidate(); onChanged() })
   const card = isCardStatus(widget.status.kind)
+  // Focus follows the face: an open puts it on Back of the detail, and a close puts it on the body of the tile or card.
+  // The first render moves no focus, so a detail that stays open across a tab switch keeps the focus where it is.
+  const node = useRef<HTMLElement>(null)
+  const wasOpen = useRef(open)
+  useEffect(() => {
+    if (wasOpen.current === open) return
+    wasOpen.current = open
+    node.current?.querySelector<HTMLElement>(open ? '[data-dw=detail-back]' : '[data-dw=row-toggle]')?.focus()
+  }, [open])
   return (
     <article
+      ref={node}
       className={open ? 'dwm-face' : card ? 'dwm-card dwm-face' : 'dwm-tile dwm-face'}
       data-dw="widget-row"
       data-slug={widget.slug}
