@@ -1,7 +1,8 @@
 /**
  * The refusal of a tile control of the Widgets tab of main (spec main_widget, part main_widget.widgets, unit main.tiles).
  * A refused control of a tile shows the text of the refusal and its next step as an alert. The alert is outside the body
- * of the tile, so the aria-label of the body does not hide it.
+ * of the tile, so the aria-label of the body does not hide it. Show all calls each widget after a refusal, and shows
+ * each refusal.
  * Run: corepack pnpm exec vitest run --root deepwidgets/shell
  */
 import { act, createElement as h } from 'react'
@@ -45,5 +46,24 @@ describe('main_widget.widgets: the refusal of a tile control', () => {
     expect(alert?.textContent).toContain(refusal.message)
     expect(alert?.textContent).toContain(refusal.nextStep)
     expect(tile.querySelector('[data-dw=row-toggle]').contains(alert)).toBe(false)
+  })
+
+  it('Show all calls each widget after a refusal, and shows each refusal', async () => {
+    const hidden = (slug) => ({ slug, status: { kind: 'live' }, agent: false, window: 'hidden', windowData: { layer: 'top', locked: false } })
+    const calls = []
+    const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: { ...refusal, message: `refused ${args.slug}` } }) } }
+    const node = document.createElement('div')
+    document.body.append(node)
+    const root = createRoot(node)
+    act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets: [hidden('one'), hidden('two')], onChanged: () => {} }))) })
+    mounted = { root, node }
+    await act(async () => {
+      node.querySelector('[data-dw=show-all]').click()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    expect(calls).toEqual([{ name: 'show', args: { slug: 'one' } }, { name: 'show', args: { slug: 'two' } }])
+    const text = node.querySelector('[data-dw=control-error][role=alert]')?.textContent ?? ''
+    expect(text).toContain('refused one')
+    expect(text).toContain('refused two')
   })
 })
