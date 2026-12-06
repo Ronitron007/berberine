@@ -13,8 +13,8 @@ import type {
 const HOUR = 3_600_000
 /** A chat with an event in this time makes its node active (`tracker.states`). */
 export const ACTIVE_MS = 24 * HOUR
-/** The tree keeps the chats with an event in this time. The rail of the page shows the last 7 days. */
-export const KEEP_CHAT_MS = 30 * 24 * HOUR
+/** The tree keeps the chats with an event in this time: the 7 days that the events file keeps (`tracker.collector`). */
+export const KEEP_CHAT_MS = 7 * 24 * HOUR
 
 /**
  * The notification types of Claude Code that wait for the operator: a permission prompt and a question dialog. An

@@ -66,6 +66,8 @@ const MACHINE_LOCK = '/tmp/deepwidgets-smoke.lock'
 const EVERY: Record<SourceName, number> = { docs: 120_000, prs: 120_000, events: 10_000, machine: 30_000 }
 /** How often the collector looks at the due times and at the setting `tracker.repo`. */
 const TICK_MS = 2_000
+/** With no change of an input, the tree is built again after this time, for the states that depend on the time. */
+const REBUILD_MS = 60_000
 
 const openInput = z.object({ target: z.string().min(1).max(2048) })
 
@@ -104,9 +106,13 @@ export function apply(ctx: Context): void {
   let current: TrackerState = EMPTY_STATE
   let written: string | undefined
   let stopped = false
+  /** An input of the tree changed since the last build. The time is an input too, so a build also runs each minute. */
+  let changed = true
+  let builtAt = 0
 
   const failed = (source: SourceName, error: unknown): void => {
     const message = error instanceof Error ? error.message : String(error)
+    if (errors[source]?.error !== message.slice(0, 500)) changed = true
     errors = { ...errors, [source]: { error: message.slice(0, 500), since: errors[source]?.since ?? Date.now() } }
   }
   /** Clear the error of a source. Its read time goes into `readAt` only after the state that holds its data is written. */
@@ -114,6 +120,7 @@ export function apply(ctx: Context): void {
     if (errors[source] === undefined) return
     const { [source]: _gone, ...rest } = errors
     errors = rest
+    changed = true
   }
 
   // The four sources read at the same time. One publish runs at a time, so a parallel publish of the same state does
@@ -129,6 +136,9 @@ export function apply(ctx: Context): void {
   async function publishNow(): Promise<void> {
     if (stopped) return
     const now = Date.now()
+    if (!changed && now - builtAt < REBUILD_MS) return
+    changed = false
+    builtAt = now
     const next: TrackerState = repo === null
       ? EMPTY_STATE
       : { repo, ...buildTree({ repo, docs, prs: [...pulls.values()], events: reader.all(), now }), prs: [...pulls.values()].sort((a, b) => b.number - a.number), errors, lock }
@@ -155,17 +165,20 @@ export function apply(ctx: Context): void {
     try {
       if (source === 'events') {
         await mkdir(join(resolveDshHome(), 'deepwidgets', 'tracker'), { recursive: true }).catch(() => undefined)
-        await reader.read()
+        if (await reader.read()) changed = true
         passed(source)
       } else if (source === 'machine') {
         const disk = await statfs(homedir())
         freeBytes = disk.bavail * disk.bsize
-        lock = await stat(MACHINE_LOCK).then(() => true, () => false)
+        const held = await stat(MACHINE_LOCK).then(() => true, () => false)
+        if (held !== lock) changed = true
+        lock = held
         passed(source)
       } else if (source === 'docs') {
         const result = await readDocs(folder)
         if (repo !== folder) return
         docs = result.docs
+        changed = true
         // A part that failed, such as git fetch, keeps its error, but the docs of the last fetch still count as read.
         if (result.problems.length > 0) failed('docs', new Error(result.problems.join('; ')))
         else passed('docs')
@@ -176,6 +189,7 @@ export function apply(ctx: Context): void {
         for (const pr of pulls.values()) if (pr.state === 'merged') next.set(pr.number, pr)
         for (const pr of got) next.set(pr.number, pr)
         pulls = next
+        changed = true
         passed(source)
       }
       stamp = Date.now()
@@ -204,6 +218,7 @@ export function apply(ctx: Context): void {
       if (setting !== repo) {
         // A new folder: the data of the old one does not belong to it.
         repo = setting
+        changed = true
         docs = undefined
         pulls = new Map()
         // The merged PRs of a stored state of the same folder stay: a unit that merged before the 30 days of the

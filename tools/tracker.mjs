@@ -23,7 +23,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { chmodSync, createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, createWriteStream, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
@@ -230,6 +230,14 @@ try {
   mkdirSync(join(home, 'deepwidgets'), { recursive: true })
   writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ tracker: { repo: fixture.repo } })}\n`)
   writeFixtureEvents(home, fixture.events)
+  // events_file_unbounded: 5000 lines of 9 days ago make the file pass 1 MiB, and the rotated file has old lines too.
+  // The reader must drop them, rotate the file, and keep only the lines of the last 7 days.
+  const eventsFolder = join(home, 'deepwidgets', 'tracker')
+  const staleAt = Date.now() - 9 * 86_400_000
+  const stale = (index) => `${JSON.stringify({ session: `stale-${String(index)}`, event: 'Stop', at: staleAt, cwd: fixture.repo, branch: `rohan/stale-${String(index)}`, status: 'An old line. '.repeat(8) })}\n`
+  appendFileSync(join(eventsFolder, 'events.jsonl'), Array.from({ length: 5000 }, (_, index) => stale(index)).join(''))
+  writeFileSync(join(eventsFolder, 'events.old.jsonl'), Array.from({ length: 50 }, (_, index) => stale(10_000 + index)).join(''))
+  const sizeBefore = statSync(join(eventsFolder, 'events.jsonl')).size
   const port = await freePort()
   base = `http://127.0.0.1:${String(port)}`
   await startHost(port, { PATH: `${fixture.bin}:${process.env.PATH ?? ''}` })
@@ -238,6 +246,11 @@ try {
   check('the view has the tree, the PRs, and the chats', first?.root != null && first.readAt?.prs !== undefined, JSON.stringify(first)?.slice(0, 600))
   if (first?.root == null) throw new Error('no tree')
   const root = first.root
+
+  // events_file_unbounded
+  const oldLines = readFileSync(join(eventsFolder, 'events.old.jsonl'), 'utf8').split('\n').filter((line) => line !== '')
+  const hookFile = (() => { try { return statSync(join(eventsFolder, 'events.jsonl')).size } catch { return 0 } })()
+  check('events file: a file over 1 MiB rotates, and only the lines of the last 7 days stay', sizeBefore > 1024 * 1024 && hookFile < 1024 && oldLines.length === fixture.events.length && !oldLines.some((line) => line.includes('stale-')) && !first.chats.some((chat) => chat.id.startsWith('claude:stale-')), JSON.stringify({ sizeBefore, hookFile, oldLines: oldLines.length, want: fixture.events.length }))
 
   // tracker.tree
   check('tree: the facets of the map in order, then Loose ends', JSON.stringify(names(root)) === JSON.stringify(['Alpha facet', 'Other facet', 'Loose ends']), JSON.stringify(names(root)))
