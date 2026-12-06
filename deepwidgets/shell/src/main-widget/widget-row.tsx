@@ -1,19 +1,21 @@
 /**
- * One row of the Widgets tab (`main_widget.widgets`). The head shows the title, the slug, and the status. A click opens
- * the details: the fields of the query `widget` of main, the window, and the controls Show or Hide for a widget with a
- * window (`main_widget.window_state`), Turn off or Turn on, and Remove. The row reads `widget` when the pointer enters
- * its head or the head gets focus, so the details usually show at once. On a change frame, only a row with open details
- * reads `widget` again; another row reads it again at the next pointer enter, focus, or open (`main_widget.refresh.prefetch`). A widget with a window also shows its layer,
- * its lock, and its position, with a switch for the layer, a switch for the lock, and Reset position
- * (`window_manager.panel`).
+ * The controls and the fields of one widget (`main_widget.widgets`). The tiles, the cards, and the detail view of the
+ * Widgets tab (`widget-board.tsx`) use them. The detail view reads the query `widget` of main. A tile reads it when the
+ * pointer enters its body or the body gets focus, so the detail usually shows at once. On a change frame, only an open
+ * detail reads `widget` again; a closed tile reads it again at the next pointer enter, focus, or open
+ * (`main_widget.refresh.prefetch`). The controls are Show or Hide for a widget with a window
+ * (`main_widget.window_state`), Turn off or Turn on, Reload for a failed widget, and Remove for an agent widget. A widget
+ * with a window also shows its layer, its lock, and its position, with a switch for the layer, a switch for the lock,
+ * and Reset position (`window_manager.panel`).
  * @module @deepwidgets/shell/main-widget/widget-row
  */
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { ChevronRight, Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
 import { useCall } from './call.tsx'
+import { isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { useChangeCount } from '@deepwidgets/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
@@ -68,9 +70,9 @@ function ProgramField({ slug, rev }: { slug: string, rev: number }) {
   )
 }
 
-type Control = 'show' | 'hide' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove'
+export type Control = 'show' | 'hide' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove' | 'reload'
 
-const BUSY_TEXT: Record<Control, string> = {
+export const BUSY_TEXT: Record<Control, string> = {
   show: 'Showing…',
   hide: 'Hiding…',
   setLayer: 'Changing the layer…',
@@ -79,21 +81,22 @@ const BUSY_TEXT: Record<Control, string> = {
   turnOff: 'Turning off…',
   turnOn: 'Turning on…',
   remove: 'Removing…',
+  reload: 'Reloading…',
 }
 
 /**
- * The wait and the refusal of the controls of one row. The row keeps them, not the details: a close of the row or a
- * switch of the tab does not lose a call that still waits, and the buttons stay off until it ends.
+ * The wait and the refusal of the controls of one widget. The widget keeps them, not its face: a move from the tile to
+ * the detail, or a switch of the tab, does not lose a call that still waits, and the buttons stay off until it ends.
  */
-interface RowControl {
+export interface RowControl {
   busy: Control | undefined
   error: { message: string, nextStep?: string } | undefined
-  /** Call the action `control` of main with the slug of the row and `args`. */
+  /** Call the action `control` of main with the slug of the widget and `args`. */
   run: (control: Control, args?: Record<string, unknown>) => Promise<boolean>
   clearError: () => void
 }
 
-function useRowControl(slug: string, onChanged: () => void): RowControl {
+export function useRowControl(slug: string, onChanged: () => void): RowControl {
   const call = useCall()
   const [busy, setBusy] = useState<Control | undefined>(undefined)
   const [error, setError] = useState<{ message: string, nextStep?: string } | undefined>(undefined)
@@ -110,10 +113,10 @@ function useRowControl(slug: string, onChanged: () => void): RowControl {
 }
 
 /**
- * Show or Hide for a widget with a window, Turn off or Turn on, and Remove for an agent widget. Remove asks first. A
- * refusal shows under the buttons.
+ * Show or Hide for a widget with a window, Turn off or Turn on, Reload for a failed widget or a widget that safe mode
+ * keeps off, and Remove for an agent widget. Remove asks first. A refusal shows under the buttons.
  */
-function Controls({ widget, control }: { widget: Widget, control: RowControl }) {
+export function Controls({ widget, control }: { widget: Widget, control: RowControl }) {
   const { busy, error } = control
   const [confirming, setConfirming] = useState(false)
   const name = widget.title ?? widget.slug
@@ -124,9 +127,9 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
   }
 
   // In safe mode the status stays safe-mode; `turnedOff` tells that the operator turned the widget off.
-  const off = widget.turnedOff === true || widget.status.kind === 'turned-off'
+  const off = widgetOff(widget)
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-2.5" data-dw="controls">
+    <div className="flex flex-col gap-2" data-dw="controls">
       {confirming ? (
         <div className="dwm-confirm" role="alertdialog" aria-label={`Remove ${name}`} data-dw="remove-confirm">
           <span className="text-foreground">
@@ -140,18 +143,18 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
           </span>
         </div>
       ) : (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {widget.window === 'shown' ? (
-            <Button variant="outline" size="xs" onClick={() => { void run('hide') }} disabled={busy !== undefined} data-dw="hide">
+            <Button size="xs" onClick={() => { void run('hide') }} disabled={busy !== undefined} data-dw="hide">
               <EyeOff />{busy === 'hide' ? BUSY_TEXT.hide : 'Hide'}
             </Button>
           ) : widget.window === 'hidden' ? (
-            <Button variant="outline" size="xs" onClick={() => { void run('show') }} disabled={busy !== undefined} data-dw="show">
+            <Button size="xs" onClick={() => { void run('show') }} disabled={busy !== undefined} data-dw="show">
               <Eye />{busy === 'show' ? BUSY_TEXT.show : 'Show'}
             </Button>
           ) : null}
           {off ? (
-            <Button size="xs" onClick={() => { void run('turnOn') }} disabled={busy !== undefined} data-dw="turn-on">
+            <Button variant={widget.window === undefined ? 'default' : 'outline'} size="xs" onClick={() => { void run('turnOn') }} disabled={busy !== undefined} data-dw="turn-on">
               <Power />{busy === 'turnOn' ? BUSY_TEXT.turnOn : 'Turn on'}
             </Button>
           ) : (
@@ -159,6 +162,11 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
               <PowerOff />{busy === 'turnOff' ? BUSY_TEXT.turnOff : 'Turn off'}
             </Button>
           )}
+          {isCardStatus(widget.status.kind) ? (
+            <Button variant="outline" size="xs" onClick={() => { void run('reload') }} disabled={busy !== undefined} data-dw="reload">
+              <RotateCcw />{busy === 'reload' ? BUSY_TEXT.reload : 'Reload'}
+            </Button>
+          ) : null}
           {widget.agent ? (
             <Button variant="ghost" size="xs" className="dwm-remove" onClick={() => { control.clearError(); setConfirming(true) }}
               disabled={busy !== undefined} data-dw="remove">
@@ -167,59 +175,77 @@ function Controls({ widget, control }: { widget: Widget, control: RowControl }) 
           ) : null}
         </span>
       )}
-      {error === undefined ? null : (
-        <span className="flex flex-col gap-0.5" role="alert" data-dw="control-error">
-          <span className="text-destructive">{error.message}</span>
-          {error.nextStep === undefined ? null : <span className="text-muted-foreground">{error.nextStep}</span>}
-        </span>
-      )}
+      <ControlError error={error} />
+    </div>
+  )
+}
+
+/** The refusal of the last control, with its next step. */
+export function ControlError({ error }: { error: RowControl['error'] }) {
+  if (error === undefined) return null
+  return (
+    <span className="flex flex-col gap-0.5 text-xs" role="alert" data-dw="control-error">
+      <span className="text-destructive">{error.message}</span>
+      {error.nextStep === undefined ? null : <span className="text-muted-foreground">{error.nextStep}</span>}
+    </span>
+  )
+}
+
+/** One setting row of the window: a label, a note, and its control. */
+function WindowRow({ dw, label, note, children }: { dw: string, label: string, note: ReactNode, children: ReactNode }) {
+  return (
+    <div className="dwm-setting-row" data-dw={dw}>
+      <span className="flex min-w-0 flex-col">
+        <span className="font-medium text-foreground">{label}</span>
+        <span className="text-[11px] text-muted-foreground">{note}</span>
+      </span>
+      <span className="flex flex-none items-center gap-2">{children}</span>
     </div>
   )
 }
 
 /**
- * window_manager.panel: the layer, the lock, and the position of the widget window, each with its control. A switch or
- * the reset calls one action of main. The value shows the window data of the last query, so a change on the bar of the
- * window shows here when the change frame of the host runs the query again.
+ * window_manager.panel: the shown state, the layer, the lock, and the position of the widget window, each with its
+ * control. A switch or the reset calls one action of main. The values come from the last query `widgets`, so a change on
+ * the pill of the window shows here when the change frame of the host runs the query again. The field Window shows
+ * Minimised for a minimised widget.
  */
-function WindowFields({ windowData, control }: { windowData: NonNullable<Widget['windowData']>, control: RowControl }) {
+export function WindowFields({ widget, control }: { widget: Widget, control: RowControl }) {
+  const { windowData } = widget
+  const windowState = widget.window === 'shown' && windowData?.minimised === true ? 'minimised' : widget.window
+  const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
+  if (windowState === undefined || windowData === undefined) {
+    return <span className="text-[12px] text-muted-foreground" data-dw="no-window">No window</span>
+  }
   const { layer, locked, x, y, chipX, chipY } = windowData
   const busy = control.busy !== undefined
   const position = x === undefined || y === undefined ? undefined : `${String(x)}, ${String(y)}`
   const hasChipPosition = chipX !== undefined && chipY !== undefined
   return (
-    <>
-      <Field label="Layer">
-        <span className="flex items-center gap-2" data-dw="window-layer">
-          <Switch checked={layer === 'top'} disabled={busy} aria-label="Keep the window above other windows"
-            onCheckedChange={(top) => { void control.run('setLayer', { layer: top ? 'top' : 'normal' }) }} data-dw="layer-switch" />
-          <span data-dw="layer" data-layer={layer}>{layer === 'top' ? 'On top' : 'Normal'}</span>
-        </span>
-      </Field>
-      <Field label="Lock">
-        <span className="flex items-center gap-2" data-dw="window-lock">
-          <Switch checked={locked} disabled={busy} aria-label="Lock the position of the window"
-            onCheckedChange={(next) => { void control.run('setLock', { locked: next }) }} data-dw="lock-switch" />
-          <span data-dw="lock" data-locked={String(locked)}>{locked ? 'Locked' : 'Not locked'}</span>
-        </span>
-      </Field>
-      <Field label="Position">
-        <span className="flex items-center gap-2" data-dw="window-position">
-          <span className="tabular-nums" data-dw="position" data-position={position ?? 'default'}>
-            {position ?? <Muted>Default</Muted>}
-          </span>
-          <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || (position === undefined && !hasChipPosition)}
-            title="Move the window to the default position" data-dw="reset-position">
-            <RotateCcw />{control.busy === 'resetPosition' ? BUSY_TEXT.resetPosition : 'Reset position'}
-          </Button>
-        </span>
-      </Field>
-    </>
+    <div className="dwm-window">
+      <WindowRow dw="window-state" label="Window" note="The floating window of the widget">
+        <span className="tabular-nums" data-dw="window" data-window={windowState}>{windowLabel}</span>
+      </WindowRow>
+      <WindowRow dw="window-layer" label="On top" note={<span data-dw="layer" data-layer={layer}>{layer === 'top' ? 'On top' : 'Normal'}</span>}>
+        <Switch checked={layer === 'top'} disabled={busy} aria-label="Keep the window above other windows"
+          onCheckedChange={(top) => { void control.run('setLayer', { layer: top ? 'top' : 'normal' }) }} data-dw="layer-switch" />
+      </WindowRow>
+      <WindowRow dw="window-lock" label="Lock" note={<span data-dw="lock" data-locked={String(locked)}>{locked ? 'Locked' : 'Not locked'}</span>}>
+        <Switch checked={locked} disabled={busy} aria-label="Lock the position of the window"
+          onCheckedChange={(next) => { void control.run('setLock', { locked: next }) }} data-dw="lock-switch" />
+      </WindowRow>
+      <WindowRow dw="window-position" label="Position" note={<span className="tabular-nums" data-dw="position" data-position={position ?? 'default'}>{position ?? 'Default'}</span>}>
+        <Button variant="outline" size="xs" onClick={() => { void control.run('resetPosition') }} disabled={busy || (position === undefined && !hasChipPosition)}
+          title="Move the window to the default position" data-dw="reset-position">
+          <RotateCcw />{control.busy === 'resetPosition' ? BUSY_TEXT.resetPosition : 'Reset position'}
+        </Button>
+      </WindowRow>
+    </div>
   )
 }
 
 /**
- * main_widget.refresh.prefetch: the answer of the query `widget` for one row. `at` is the change count of the core when
+ * main_widget.refresh.prefetch: the answer of the query `widget` for one widget. `at` is the change count of the core when
  * the read started. An answer of an older count than the current one is stale.
  */
 interface DetailRead {
@@ -232,20 +258,20 @@ interface DetailRead {
   error: { at: number, message: string } | undefined
 }
 
-interface DetailCache {
+export interface DetailCache {
   read: DetailRead
   /** The current change count. */
   at: number
-  /** Read `widget` of the row, unless a read of the current count runs or gave the details. After an error, it reads again. */
+  /** Read `widget` of the widget, unless a read of the current count runs or gave the details. After an error, it reads again. */
   fetch: () => void
-  /** Mark the answer as stale, after a control of the row changed the widget. */
+  /** Mark the answer as stale, after a control changed the widget. */
   invalidate: () => void
 }
 
-function useDetail(slug: string): DetailCache {
+export function useDetail(slug: string): DetailCache {
   const call = useCall()
   const changes = useChangeCount()
-  // A control of the row changes the widget with no change frame for the row. A local count makes the answer stale.
+  // A control changes the widget with no change frame for it. A local count makes the answer stale.
   const [own, setOwn] = useState(0)
   const at = changes + own
   const [read, setRead] = useState<DetailRead>({ good: undefined, error: undefined })
@@ -290,9 +316,9 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
     <>
       <Field label="Catalog">{catalog === undefined ? <Muted>Only a live widget has one</Muted> : <code className="font-mono text-[12px]">{catalog}</code>}</Field>
       <Field label="State">
-        {state === undefined ? <Muted><span data-dw="state-rev" data-rev="">No stored state</span></Muted> : (
+        {state === undefined ? <Muted>No stored state</Muted> : (
           <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="tabular-nums" data-dw="state-rev" data-rev={String(state.rev)}>rev {state.rev}</span>
+            <span className="tabular-nums">rev {state.rev}</span>
             <StateView data={state.data} />
           </div>
         )}
@@ -322,67 +348,80 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
   )
 }
 
-function Details({ id, widget, detail, control }: { id: string, widget: Widget, detail: DetailCache, control: RowControl }) {
+/** The failure text of a failed widget, or the text of safe mode. A widget that runs has none. */
+export function StatusCallout({ widget }: { widget: Widget }) {
   const { status } = widget
+  if (status.kind === 'failed') return <div className="dwm-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div>
+  if (status.kind === 'safe-mode') {
+    return (
+      <div className="dwm-callout" data-tone="warn">
+        <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
+      </div>
+    )
+  }
+  return null
+}
+
+/** The kind line of the detail: built in or agent widget, and the face of the window. */
+function kindLine(widget: Widget): string {
+  const parts = [widget.agent ? 'Agent widget' : 'Built in']
+  if (widgetOff(widget)) parts.push('Off')
+  else if (widget.window === 'shown') parts.push(widget.windowData?.minimised === true ? 'Minimised' : 'On screen')
+  else if (widget.window === 'hidden') parts.push('Hidden')
+  return parts.join(' · ')
+}
+
+/**
+ * The detail view of one widget (`main_widget.widgets`): the title, the kind, and the status, then the controls, then
+ * the window, then the fields of the query `widget` under one closed line, Details. That line shows the slug and the
+ * state rev.
+ */
+export function DetailView({ widget, detail, control, onBack }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void }) {
   const { fetch } = detail
-  // An open row reads `widget` at the open, and again at each change frame and after each control.
+  // An open detail reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
-  // At the open, an answer of a count before the open is stale: the row shows the loading state until a newer answer
-  // lands. After that, the row keeps its details on screen while it reads again, and each newer answer replaces them. A
-  // failed read again keeps the details, and its error shows beside them.
+  // At the open, an answer of a count before the open is stale: the detail shows the loading state until a newer answer
+  // lands. After that, it keeps its fields on screen while it reads again, and each newer answer replaces them. A
+  // failed read again keeps the fields, and its error shows beside them.
   const [openAt] = useState(detail.at)
   const { good, error } = detail.read
   const loaded = good !== undefined && good.at >= openAt ? good.detail : undefined
   const failure = error !== undefined && error.at >= openAt ? error.message : undefined
-  const windowState = widget.window === 'shown' && widget.windowData?.minimised === true ? 'minimised' : widget.window
-  const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
+  const rev = loaded?.state?.rev
   return (
-    <div id={id} className="flex flex-col gap-3 px-3 pb-3" data-dw="widget-details">
-      {status.kind === 'failed' ? <div className="dwm-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div> : null}
-      {status.kind === 'safe-mode' ? (
-        <div className="dwm-callout" data-tone="warn">
-          <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
-        </div>
-      ) : null}
-      {failure === undefined ? null : <span className="text-destructive" role="alert" data-dw="detail-error">{failure}</span>}
-      <dl className="dwm-fields">
-        {loaded === undefined ? <><dt className="sr-only">Details</dt><dd className="m-0"><div className="dw-skeleton" aria-busy="true" data-dw="detail-loading" /></dd></>
-          : <DetailFields slug={widget.slug} agent={widget.agent} detail={loaded} />}
-        <Field label="Window">
-          {windowState === undefined ? <Muted>No window</Muted>
-            : <span data-dw="window" data-window={windowState}>{windowLabel}</span>}
-        </Field>
-        {widget.windowData === undefined ? null : <WindowFields windowData={widget.windowData} control={control} />}
-      </dl>
-      <Controls widget={widget} control={control} />
-    </div>
-  )
-}
-
-/** One widget: a head that opens and closes the details. */
-export function WidgetRow({ widget, onChanged }: { widget: Widget, onChanged: () => void }) {
-  const [open, setOpen] = useState(false)
-  const detailsId = useId()
-  const { slug, title, status, agent } = widget
-  const detail = useDetail(slug)
-  const control = useRowControl(slug, () => { detail.invalidate(); onChanged() })
-  return (
-    <li className="dwm-row" data-dw="widget-row" data-slug={slug} data-open={open ? 'true' : 'false'}>
-      <button type="button" className="dwm-row-head" aria-expanded={open} aria-controls={detailsId} onClick={() => { setOpen(!open) }}
-        onPointerEnter={detail.fetch} onFocus={detail.fetch} data-dw="row-toggle">
-        <ChevronRight className="dwm-chevron" aria-hidden="true" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-medium text-foreground">{title ?? slug}</span>
-          <span className="truncate text-[11px] text-muted-foreground">
-            {title === undefined ? null : <><code className="font-mono">{slug}</code> · </>}{agent ? 'agent widget' : 'built in'}
-            {/* A closed row still shows a call that waits, and a refusal that came. */}
+    <div className="dwm-detail" data-dw="widget-details">
+      <button type="button" className="dwm-back" onClick={onBack} data-dw="detail-back">‹ Widgets</button>
+      <div className="dwm-detail-head">
+        <span className="flex min-w-0 flex-col">
+          <h2 className="dwm-detail-title">{widget.title ?? widget.slug}</h2>
+          <span className="dwm-tile-sub">
+            {kindLine(widget)}
             {control.busy === undefined ? null : <span data-dw="row-busy"> · {BUSY_TEXT[control.busy]}</span>}
-            {control.busy !== undefined || control.error === undefined ? null : <span className="text-destructive" data-dw="row-refused"> · refused</span>}
           </span>
         </span>
-        <StatusPill status={status} />
-      </button>
-      {open ? <Details id={detailsId} widget={widget} detail={detail} control={control} /> : null}
-    </li>
+        <StatusPill status={widget.status} />
+      </div>
+      <StatusCallout widget={widget} />
+      <Controls widget={widget} control={control} />
+      <section className="dwm-detail-section" aria-label="Window">
+        <WindowFields widget={widget} control={control} />
+      </section>
+      {failure === undefined ? null : <span className="text-xs text-destructive" role="alert" data-dw="detail-error">{failure}</span>}
+      <details className="dwm-facts" data-dw="facts">
+        <summary>
+          <span>Details</span>
+          {/* The rev mark shows only with the fields of the query widget: no mark while they load. */}
+          {loaded === undefined ? <span><code className="font-mono">{widget.slug}</code> · loading</span> : (
+            <span data-dw="state-rev" data-rev={rev === undefined ? '' : String(rev)}>
+              <code className="font-mono">{widget.slug}</code> · {rev === undefined ? 'no state' : `rev ${String(rev)}`}
+            </span>
+          )}
+        </summary>
+        <dl className="dwm-fields">
+          {loaded === undefined ? <><dt className="sr-only">Details</dt><dd className="m-0"><div className="dw-skeleton" aria-busy="true" data-dw="detail-loading" /></dd></>
+            : <DetailFields slug={widget.slug} agent={widget.agent} detail={loaded} />}
+        </dl>
+      </details>
+    </div>
   )
 }

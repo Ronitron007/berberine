@@ -23,6 +23,11 @@
  *   calls sources() of the installer, so the answer is a new read. The bundles that the installer reads from the
  *   manifests are the same as the bundles of listBundles() for a legacy package with another name and a shipped
  *   dependency.
+ * - main_widget.widgets and main_widget.panel: widget_call of reload and quit of main gives unknown-widget. reload of the
+ *   second test widget runs the gates again and replaces its bundle: the row name changes, and the state stays. reload
+ *   refuses main with unknown-widget and the built-in sample with not-installed, the code of the installer. quit refuses
+ *   in a CLI host with no IPC channel (unavailable). With an IPC parent that never answers, quit sends the message
+ *   deepwidgets-quit to the parent and refuses with unavailable after its limit, not a timeout of the action.
  * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
  *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
  *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
@@ -1188,6 +1193,7 @@ async function hostPart() {
     && !changes.isError && Array.isArray(changes.body?.changes) && !changes.body.changes.some((change) => change.slug === 'main'),
     JSON.stringify({ restarted, raw, tool: changes.body?.changes?.map((change) => change.slug) }))
 
+  await reloadQuitPart(call)
   await settingsPart(call, dir)
   await kitPart(call)
 
@@ -1199,6 +1205,35 @@ async function hostPart() {
   await kitLockPart(port)
   await kitUnavailablePart(port)
   await connectPart(port)
+}
+
+/**
+ * main_widget.widgets: the action reload of main reinstalls an agent widget from its source folder, as widget_reload
+ * does, and refuses main and a built-in widget. main_widget.panel: the action quit refuses in a host with no Electron
+ * main. The MCP server hides both actions, as each action of main.
+ */
+async function reloadQuitPart(call) {
+  for (const action of ['reload', 'quit']) {
+    const hidden = await call('widget_call', { slug: 'main', action, args: action === 'reload' ? { slug: SAFE_SLUG } : {} })
+    check(`widget_call of ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
+  }
+  const before = (await mainRows()).get(SAFE_SLUG)
+  await route(SAFE_SLUG, 'add', { by: 4 })
+  const kept = (await mainRows()).get(SAFE_SLUG)?.state
+  const reloaded = await route('main', 'reload', { slug: SAFE_SLUG })
+  const after = (await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'live' && rows.get(SAFE_SLUG)?.rows?.[0]?.id !== before?.rows?.[0]?.id)).get(SAFE_SLUG)
+  check('reload of main reinstalls an agent widget from its source: the row name changes, and the state stays',
+    reloaded.status === 200 && reloaded.body?.result?.ok === true && reloaded.body.result.application === 'applied' && reloaded.body.result.slug === SAFE_SLUG
+      && after?.status?.kind === 'live' && after.rows?.length === 1 && after.rows[0].id !== before?.rows?.[0]?.id && kept !== undefined && JSON.stringify(after.state) === JSON.stringify(kept),
+    JSON.stringify({ reloaded: reloaded.body, before: before?.rows, after: { status: after?.status, rows: after?.rows, state: after?.state }, kept }))
+  const reloadMain = await route('main', 'reload', { slug: 'main' })
+  check('reload of main refuses main with unknown-widget', reloadMain.body?.result?.ok === false && reloadMain.body.result.code === 'unknown-widget', JSON.stringify(reloadMain.body))
+  const reloadSample = await route('main', 'reload', { slug: 'sample' })
+  check('reload of main refuses the built-in sample with not-installed, the code of the installer',
+    reloadSample.body?.result?.ok === false && reloadSample.body.result.code === 'not-installed', JSON.stringify(reloadSample.body))
+  const quit = await route('main', 'quit')
+  check('quit of main refuses in a host with no Electron main', quit.status === 200 && quit.body?.result?.ok === false && quit.body.result.code === 'unavailable' && /no Electron main/.test(quit.body.result.message ?? ''),
+    JSON.stringify(quit.body))
 }
 
 /** The row of `app` in the answer of connectApps, polled until `test` holds, for at most `ms`. */
@@ -1311,6 +1346,18 @@ async function silentParentPart(port) {
   check('with a parent that never answers, setLoginItem gives login-item-failed, not a timeout of the action',
     set.status === 200 && set.body?.ok === true && set.body.result?.ok === false && set.body.result.code === 'login-item-failed' && setMs < 5_000,
     JSON.stringify({ status: set.status, ms: setMs, body: set.body }))
+  // main_widget.panel: quit asks the parent with the message deepwidgets-quit. This parent never answers.
+  const asked = []
+  const listen = (message) => { if (message?.type === 'deepwidgets-quit') asked.push(message) }
+  child.on('message', listen)
+  const quitAt = Date.now()
+  const quit = await route('main', 'quit')
+  const quitMs = Date.now() - quitAt
+  child.off('message', listen)
+  check('with a parent that never answers, quit sends deepwidgets-quit to the parent and refuses with unavailable, not a timeout of the action',
+    asked.length === 1 && Number.isSafeInteger(asked[0].callId) && quit.status === 200 && quit.body?.ok === true && quit.body.result?.ok === false
+      && quit.body.result.code === 'unavailable' && quitMs < 5_000,
+    JSON.stringify({ asked, ms: quitMs, body: quit.body }))
 }
 
 /**
