@@ -54,6 +54,8 @@ export class EventsReader {
   private rest = ''
   private events: ChatEvent[] = []
   private loaded = false
+  /** The error of the last rotation, or undefined. */
+  rotateError: unknown
   /** The file that keeps the events of the rotated files. */
   readonly oldFile: string
 
@@ -95,7 +97,9 @@ export class EventsReader {
       this.events = this.events.filter((event) => event.at >= cutoff)
       changed = true
     }
-    if (size !== undefined && size > ROTATE_BYTES) await this.rotate()
+    // A failed rotation does not hide the new events: the reader keeps them, and the next read tries again.
+    this.rotateError = undefined
+    if (size !== undefined && size > ROTATE_BYTES) await this.rotate().catch((error: unknown) => { this.rotateError = error })
     return changed
   }
 
