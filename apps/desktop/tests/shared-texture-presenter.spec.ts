@@ -25,6 +25,8 @@ const f = vi.hoisted(() => ({
   send: vi.fn<(channel: string, message: unknown) => void>(),
   probe: vi.fn<(timeoutMs: number, signal: AbortSignal) => Promise<{ ntHandle: Buffer; release(): void } | null>>(async () => null),
 }))
+// berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
+vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
 vi.mock('electron', () => ({
   app: { getGPUFeatureStatus: () => ({ gpu_compositing: f.gpuCompositing }) },
   sharedTexture: {

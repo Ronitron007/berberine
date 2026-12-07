@@ -19,12 +19,12 @@ export type EntryRead =
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** The entry `berberine` under the table `servers` of a parsed config. A shape that is not a table is unreadable. */
-export function entryOf(config: unknown, servers: string): EntryRead {
+export function entryOf(config: unknown, servers: string, name: string = ENTRY_NAME): EntryRead {
   if (!isObject(config)) return { kind: 'unreadable' }
   const table = config[servers]
   if (table === undefined) return { kind: 'absent' }
   if (!isObject(table)) return { kind: 'unreadable' }
-  const entry = table[ENTRY_NAME]
+  const entry = table[name]
   if (entry === undefined) return { kind: 'absent' }
   return isObject(entry) ? { kind: 'present', entry } : { kind: 'unreadable' }
 }

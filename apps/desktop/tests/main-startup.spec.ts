@@ -21,6 +21,8 @@ type InvokeEvent = { sender?: unknown; senderFrame: { url: string } }
 type InvokeHandler = (event: InvokeEvent, ...args: unknown[]) => unknown
 
 const fileDrag = vi.hoisted(() => ({ dispose: vi.fn<() => Promise<void>>(), install: vi.fn() }))
+// berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
+vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
 vi.mock('../src/file-drag.ts', () => ({ installDesktopFileDrag: () => { fileDrag.install(); return fileDrag.dispose } }))
 
 const sharedTextures = vi.hoisted(() => ({ reset: vi.fn(async () => {}) }))

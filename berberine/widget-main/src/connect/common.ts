@@ -37,7 +37,8 @@ export interface JsonWriterSpec {
 /** A writer that edits the key `mcpServers.berberine` of a JSON config with the safe edit. */
 export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter {
   const file = spec.file(env)
-  const keys = ['mcpServers', ENTRY_NAME]
+  const entryName = env.entryName ?? ENTRY_NAME
+  const keys = ['mcpServers', entryName]
   return {
     id: spec.id,
     name: spec.name,
@@ -45,9 +46,9 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
     detect: () => Promise.resolve(found(env, spec.bundles, spec.clis)),
     state: async () => {
       const servers = (await readConfig(file))?.mcpServers
-      return servers !== null && typeof servers === 'object' && ENTRY_NAME in servers
+      return servers !== null && typeof servers === 'object' && entryName in servers
     },
-    preview: (adapterPath) => `${homeText(env, file)}: "mcpServers": { "${ENTRY_NAME}": ${JSON.stringify(spec.entry(adapterPath))} }`,
+    preview: (adapterPath) => `${homeText(env, file)}: "mcpServers": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
     add: (adapterPath) => editConfig(file, keys, spec.entry(adapterPath)),
     remove: () => editConfig(file, keys, undefined),
   }

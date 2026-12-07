@@ -29,6 +29,8 @@ export interface ConnectEnv {
   codexHome?: string | undefined
   /** `CLAUDE_CONFIG_DIR`: the folder of `.claude.json`. Unset means the home folder, as for Claude Code. */
   claudeConfigDir?: string | undefined
+  /** The name of the entry in each config. Unset means {@link ENTRY_NAME}; the rename migration reads the old entry. */
+  entryName?: string | undefined
   /** Run a command with no shell. The default gives it 30 s. */
   run: (file: string, args: readonly string[]) => Promise<RunResult>
 }
@@ -64,3 +66,6 @@ export interface ChatAppWriter {
 
 /** The name of the entry in each config (`connect.entry`). */
 export const ENTRY_NAME = 'berberine'
+
+/** The name of the entry before the rename (`rename.migration`). */
+export const OLD_ENTRY_NAME = 'deepwidgets' // name-check: old-name

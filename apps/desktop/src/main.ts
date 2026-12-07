@@ -96,6 +96,9 @@ import { captureWidget } from './berberine-screenshot.ts'
 import { mcpAdapterPath, writeMcpAdapterScript } from './berberine-mcp-adapter-path.ts'
 // berberine-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+// berberine-trim: rename.migration. Added import.
+import { migrateDataHome } from './berberine-migration.ts'
+import { homedir } from 'node:os'
 
 /** berberine trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
@@ -434,6 +437,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
+  // berberine-trim: rename.migration. Added lines. A home of the old app name becomes the berberine home, after the
+  // single-instance lock and before the first read of the home. Never fatal.
+  for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR

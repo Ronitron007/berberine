@@ -11,14 +11,15 @@ import { adapterArgs } from './common.ts'
 import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function codexWriter(env: ConnectEnv): ChatAppWriter {
+  const entryName = env.entryName ?? ENTRY_NAME
   return cliWriter({
     id: 'codex',
     name: 'Codex and ChatGPT desktop',
     afterAdd: 'A new Codex or ChatGPT session sees berberine.',
     bundles: ['ChatGPT.app', 'Codex.app'],
     cli: 'codex',
-    addArgs: (adapterPath) => ['mcp', 'add', ENTRY_NAME, '--', adapterPath, ...adapterArgs('codex')],
-    removeArgs: ['mcp', 'remove', ENTRY_NAME],
+    addArgs: (adapterPath) => ['mcp', 'add', entryName, '--', adapterPath, ...adapterArgs('codex')],
+    removeArgs: ['mcp', 'remove', entryName],
     entry: async (): Promise<EntryRead> => {
       let text: string
       try {
@@ -32,7 +33,7 @@ export function codexWriter(env: ConnectEnv): ChatAppWriter {
       } catch {
         return { kind: 'unreadable' }
       }
-      return entryOf(config, 'mcp_servers')
+      return entryOf(config, 'mcp_servers', entryName)
     },
   }, env)
 }

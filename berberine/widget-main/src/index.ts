@@ -48,8 +48,9 @@ import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berber
 import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { join } from 'node:path'
 import { z } from 'zod'
-import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, type ChatAppId, type ConnectOutcome } from './connect/index.ts'
+import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD, type ChatAppId, type ConnectOutcome } from './connect/index.ts'
 
 export const name = 'berberine-widget-main'
 export const inject = ['widgets', 'widgetRecords']
@@ -799,6 +800,10 @@ export function apply(ctx: Context): void {
 
   /** connect.writers: one writer for each chat app, with the home folder, the app roots, and the `PATH` of the host. */
   const writers = connectWriters(hostConnectEnv())
+  // rename.migration: once after a move of the default home, the entry of each chat app takes the new name.
+  void migrateConnectEntries(hostConnectEnv(), resolveDshHome(), join(resolveDshHome(), 'berberine', RENAME_AGENTS_RECORD))
+    .then((lines) => { for (const line of lines) ctx.logger.info(`widget-main: rename: ${line}`) })
+    .catch((error: unknown) => { ctx.logger.warn('widget-main: rename: the entries of the chat apps were not moved', error) })
   /**
    * connect.wizard.async: the change of each chat app. One change at a time for each chat app, so two clicks never race
    * on one config file. Each chat app has its own config, so the changes of two chat apps can run together.

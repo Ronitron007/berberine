@@ -10,14 +10,15 @@ import { adapterArgs } from './common.ts'
 import { ENTRY_NAME, type ChatAppWriter, type ConnectEnv } from './model.ts'
 
 export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
+  const entryName = env.entryName ?? ENTRY_NAME
   return cliWriter({
     id: 'claude-code',
     name: 'Claude Code',
     afterAdd: 'A new Claude Code session sees berberine.',
     bundles: [],
     cli: 'claude',
-    addArgs: (adapterPath) => ['mcp', 'add', '--scope', 'user', ENTRY_NAME, '--', adapterPath, ...adapterArgs('claude-code')],
-    removeArgs: ['mcp', 'remove', '--scope', 'user', ENTRY_NAME],
+    addArgs: (adapterPath) => ['mcp', 'add', '--scope', 'user', entryName, '--', adapterPath, ...adapterArgs('claude-code')],
+    removeArgs: ['mcp', 'remove', '--scope', 'user', entryName],
     entry: async (): Promise<EntryRead> => {
       let text: string
       try {
@@ -32,7 +33,7 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
       } catch {
         return { kind: 'unreadable' }
       }
-      return entryOf(config, 'mcpServers')
+      return entryOf(config, 'mcpServers', entryName)
     },
   }, env)
 }
