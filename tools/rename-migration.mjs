@@ -18,6 +18,9 @@
  *    `old-plain` must keep its count. The Cursor entry must become `berberine`, with the new fixed path, and the record
  *    must go.
  *
+ * The check refuses `RENAME_MIGRATION_OLD_USER` when it is the home folder of this computer, with exit code 2, unless
+ * `RENAME_MIGRATION_ALLOW_REAL_HOME=1`.
+ *
  * A run starts hosts, so take the machine lock first. The made worktree goes at the end; `RENAME_MIGRATION_KEEP=1`
  * keeps the work folder.
  */
@@ -26,7 +29,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir, userInfo } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -37,8 +40,17 @@ const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 const { migrateDataHome } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-migration.ts')).href)
 
+const named = process.env.RENAME_MIGRATION_OLD_USER
+const oldUser = named === '~' || named?.startsWith('~/') ? join(homedir(), named.slice(1)) : named
+// The check changes the old home in place. The home folder of this computer (from HOME, and from the user database when
+// HOME names another folder) moves only with an explicit flag.
+const real = (path) => { try { return realpathSync(path) } catch { return resolve(path) } }
+if (oldUser !== undefined && [homedir(), userInfo().homedir].some((home) => real(home) === real(oldUser)) && process.env.RENAME_MIGRATION_ALLOW_REAL_HOME !== '1') {
+  console.error(`rename-migration: RENAME_MIGRATION_OLD_USER is the home folder of this computer (${oldUser}). The check would move its data home. Set RENAME_MIGRATION_ALLOW_REAL_HOME=1 to do that.`)
+  process.exit(2)
+}
 const work = realpathSync(mkdtempSync(join(process.env.RENAME_MIGRATION_TMP ?? tmpdir(), 'rename-migration-')))
-const user = resolve(process.env.RENAME_MIGRATION_OLD_USER ?? join(work, 'user'))
+const user = resolve(oldUser ?? join(work, 'user'))
 const oldHome = join(user, `.${OLD}`)
 const newHome = join(user, '.berberine')
 const results = []
@@ -163,7 +175,7 @@ function textFiles(folder) {
 }
 
 async function main() {
-  if (process.env.RENAME_MIGRATION_OLD_USER === undefined) await makeOldHome()
+  if (oldUser === undefined) await makeOldHome()
   check('the old home exists before the migration', existsSync(join(oldHome, OLD, 'mcp-tokens.json')) || existsSync(join(oldHome, OLD)), oldHome)
 
   const result = migrateDataHome(user, {}, newHome)
