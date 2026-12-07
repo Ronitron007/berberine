@@ -8,9 +8,12 @@ declare module 'berberine:widget' {
 
   /** What a handler gets as `w`. */
   export interface WidgetScope<S> {
-    /** The current state. */
+    /** The state of this call: the stored state with the changes of this call. */
     readonly state: S
-    /** Write the state with a synchronous transform. Only a mutation can write. */
+    /**
+     * Change the state of this call with a synchronous transform. Only a mutation can write. The runtime stores the
+     * changes in one write when the handler ends with success. A throw or a timeout stores nothing.
+     */
     update(fn: (state: S) => S): Promise<S>
     /** Aborted at the timeout of the call. */
     readonly signal: AbortSignal
@@ -74,7 +77,10 @@ declare module 'berberine:widget' {
   export interface Widgets {
     /** Register the one widget of this bundle. The registration ends when the widget stops. */
     register<S, const T extends readonly unknown[]>(def: WidgetDef<S, T>): () => Promise<void>
-    /** Write the state from a timer. It waits behind the running mutations. */
+    /**
+     * Write the state outside a call, for example from a timer. It waits behind the running mutations and stores at
+     * once. In a handler, a write to the slug of the call changes the state of the call.
+     */
     update<S>(slug: string, fn: (state: S) => S, options?: { by?: string }): Promise<S>
   }
 

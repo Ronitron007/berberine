@@ -141,7 +141,7 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/host-log.mjs` checks the host log with a host: a `ctx.logger` line of `@berberine/mcp` must reach the stdout of the host. Then it runs the `DSH_SMOKE_LOG` smoke, unless `HOST_LOG_DESKTOP=0`.
 
-- `tools/widgets-action-replay.mjs` replays the `action_contract` model paths of widget actions on a host. With `WIDGETS_ACTION_REPLAY=crash`, it runs only the replay `crash`, which kills the host after a state write and checks that the retry does not write again.
+- `tools/widgets-action-replay.mjs` replays the `action_contract` model paths of widget actions on a host (spec `commit_at_end`). With `WIDGETS_ACTION_REPLAY=crash`, it runs only the replay `crash`, which kills the host after the commit of a call and before its request record. The retry must not run again. The replay `precommit` kills the host before the commit. Nothing must be stored, and the retry must run the handler. The replay `late` puts the commit on a slow disk at the time limit, and the call must give `timeout-after-write`.
 
 - `tools/widgets-install-replay.mjs` runs the `widget_install` replays of the `widget-state-models` skill on a host.
 

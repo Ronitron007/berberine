@@ -190,6 +190,50 @@ try {
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
 
+  // commit.runtime: the draft starts at the first w.state read, and only a draft that w.update changed is stored, as in
+  // the host. An in-place change of w.state with no w.update stores nothing.
+  const readSlug = 'commit-read'
+  const readSource = `import type { WidgetContext } from 'berberine:widget'
+
+interface State { n: number }
+
+export const name = 'widget-${readSlug}'
+export const inject = ['widgets', 'timer']
+
+export function apply(ctx: WidgetContext): void {
+  ctx.widgets.register({
+    slug: '${readSlug}',
+    title: 'Commit read',
+    program: 'root = Stack([])',
+    initialState: { n: 0 } as State,
+    actions: [
+      {
+        name: 'changeInPlace',
+        kind: 'mutation',
+        handler: (_args, w) => {
+          w.state.n = 5
+          return 'changed'
+        },
+      },
+      {
+        name: 'seeInPlace',
+        kind: 'mutation',
+        handler: (_args, w) => {
+          if (w.state.n !== 0) throw new Error('seeInPlace sees an in-place change with no w.update')
+          return 'clean'
+        },
+      },
+    ],
+  })
+}
+`
+  const read = await testRun(bundle(readSlug, readSource), undefined)
+  const readReport = reportOf(read.run)
+  const readOutcome = (name) => readReport?.actions.find((entry) => entry.name === name)
+  check('commit.runtime: an in-place change of w.state with no w.update stores nothing in the test gate, as in the host',
+    readOutcome('changeInPlace')?.outcome === 'ok' && readOutcome('seeInPlace')?.outcome === 'ok' && read.test?.ok === true,
+    `${describe(read)} actions=${JSON.stringify(readReport?.actions)} faults=${JSON.stringify(readReport?.faults)}`)
+
   const failed = results.filter((ok) => !ok).length
   if (failed === 0 && results.length > 0) {
     console.log('widgets-test-gate: pass')
