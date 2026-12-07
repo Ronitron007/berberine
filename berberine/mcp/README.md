@@ -59,7 +59,7 @@ challenge=$(node -e 'process.stdout.write(require("crypto").randomBytes(16).toSt
 # Send the challenge to POST /mcp/token. Then calculate the proof:
 CHALLENGE="$challenge" node -e '
 const { readFileSync } = require("fs"), { join } = require("path"), { homedir } = require("os")
-const file = join(process.env.DSH_HOME || join(homedir(), ".berberine"), "berberine", "mcp.json")
+const file = join(process.env.BERBERINE_HOME || process.env.DSH_HOME || join(homedir(), ".berberine"), "berberine", "mcp.json")
 const { nonce } = JSON.parse(readFileSync(file, "utf8"))
 process.stdout.write(require("crypto").createHmac("sha256", nonce).update(process.env.CHALLENGE).digest("hex"))'
 ```

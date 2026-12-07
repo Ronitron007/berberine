@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { parseApp, proofMatches, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
+import { adapterHome, parseApp, proofMatches, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
 
 type Handler = (req: IncomingMessage, body: string, res: ServerResponse) => void
 
@@ -112,6 +112,12 @@ describe('connect.adapter', () => {
     expect(proofMatches('n', 'c', proof)).toBe(true)
     expect(proofMatches('n', 'c', proof.toUpperCase())).toBe(false)
     expect(proofMatches('m', 'c', proof)).toBe(false)
+  })
+
+  it('finds the home in BERBERINE_HOME, then DSH_HOME, then ~/.berberine (rename.boundary)', () => {
+    expect(adapterHome({ BERBERINE_HOME: '/b', DSH_HOME: '/d' }, '/u')).toBe('/b')
+    expect(adapterHome({ BERBERINE_HOME: ' ', DSH_HOME: '~/d' }, '/u')).toBe('/u/d')
+    expect(adapterHome({}, '/u')).toBe('/u/.berberine')
   })
 
   it('exits 2 with usage and no I/O when --app is missing', async () => {

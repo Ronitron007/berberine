@@ -19,6 +19,10 @@ export const DEFAULT_DSH_HOME_DISPLAY = `~/${DSH_HOME_DIR_NAME}`
 /** Environment variable that overrides the default DeepSeek Harness home. */
 export const DSH_HOME_ENV = 'DSH_HOME'
 
+// berberine-trim: rename.boundary. Added lines: the berberine name of the home variable, read before DSH_HOME.
+/** Environment variable of the berberine data home. It wins over `DSH_HOME` when both are set (`rename.boundary`). */
+export const BERBERINE_HOME_ENV = 'BERBERINE_HOME'
+
 /** Directory name for the default shared agent configuration root under the OS home. */
 export const AGENTS_HOME_DIR_NAME = '.agents'
 
@@ -135,7 +139,9 @@ function rootDisplay(resolvedRoot: string, defaultRoot: string, defaultLabel: st
  * @returns the normalized absolute harness home path.
  */
 export function resolveDshHome(configured?: string, env: Record<string, string | undefined> = process.env): string {
-  return resolveRoot(configured, env, DSH_HOME_ENV, defaultDshHome)
+  // berberine-trim: rename.boundary. The order is the configured path, $BERBERINE_HOME, $DSH_HOME, then ~/.berberine.
+  // return resolveRoot(configured, env, DSH_HOME_ENV, defaultDshHome)
+  return resolveRoot(configured, env, BERBERINE_HOME_ENV, () => resolveRoot(undefined, env, DSH_HOME_ENV, defaultDshHome))
 }
 
 /**

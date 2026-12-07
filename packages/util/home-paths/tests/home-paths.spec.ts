@@ -51,6 +51,15 @@ describe('dsh path helpers', () => {
     expect(resolveDshHome(undefined, {})).toBe(defaultDshHome())
   })
 
+  // berberine-trim: rename.boundary. Added test: BERBERINE_HOME comes before DSH_HOME, and a blank one is unset.
+  it('resolves BERBERINE_HOME before DSH_HOME, and the explicit path before both', () => {
+    expect(resolveDshHome(undefined, { BERBERINE_HOME: '~/env-brne', DSH_HOME: '~/env-dsh' })).toBe(join(homedir(), 'env-brne'))
+    expect(resolveDshHome('/tmp/explicit-dsh', { BERBERINE_HOME: '~/env-brne' })).toBe(resolve('/tmp/explicit-dsh'))
+    expect(resolveDshHome(undefined, { BERBERINE_HOME: ' ', DSH_HOME: '~/env-dsh' })).toBe(join(homedir(), 'env-dsh'))
+    expect(resolveDshHome(undefined, { BERBERINE_HOME: '' })).toBe(defaultDshHome())
+    expect(defaultDshHome()).toBe(join(homedir(), '.berberine'))
+  })
+
   it('treats an empty or whitespace-only DSH_HOME as unset', () => {
     expect(resolveDshHome(undefined, { DSH_HOME: '' })).toBe(defaultDshHome())
     expect(resolveDshHome(undefined, { DSH_HOME: '   ' })).toBe(defaultDshHome())
