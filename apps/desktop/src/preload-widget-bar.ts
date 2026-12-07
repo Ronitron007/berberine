@@ -1,8 +1,8 @@
 /**
  * The preload of the bar of a widget window and of the chip of a minimised window (`window_manager.bar`,
- * `window_manager.pill`). The bar page and the chip page have no script: this preload wires the grip, the more button,
- * the items of the more menu, and the chip from the isolated world, and sends each command on the bar channel. It
- * exposes nothing to the main world.
+ * `window_manager.pill`, `window_manager.pill.buttons`). The bar page and the chip page have no script: this preload
+ * wires the grip, the more button, the items of the more menu, the window buttons of the wide pill, and the chip from
+ * the isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
  */
 import { ipcRenderer } from 'electron'
 import {
@@ -21,6 +21,7 @@ function apply(): void {
   bar.dataset.layer = state.layer
   bar.dataset.locked = String(state.locked)
   bar.dataset.menu = String(state.menu)
+  bar.dataset.wide = String(state.wide)
   control('more')?.setAttribute('aria-expanded', String(state.menu))
   control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
   control('lock')?.setAttribute('aria-checked', String(state.locked))
@@ -63,6 +64,11 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   control('more')?.addEventListener('click', () => { send('more') })
   for (const name of ['layer', 'lock', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  // The window buttons of the wide pill send the commands of the menu items Minimise and Close.
+  control('minimise-button')?.addEventListener('click', () => { send('minimise') })
+  control('close-button')?.addEventListener('click', () => { send('close') })
+  // A hint only: Electron main reads the mouse point at once and decides the width of the pill from it.
+  control('pill')?.addEventListener('pointerenter', () => { send('hover') })
   const grip = control('grip')
   grip?.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return

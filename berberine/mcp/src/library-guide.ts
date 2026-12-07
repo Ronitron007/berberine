@@ -98,7 +98,7 @@ Its warnings: the body has no height, the content is wider than the window, and 
 - The install answer gives the gates, the warnings, and page, the folder of the built page.
 - widget_describe gives the state, and source, the folder of the files. widget_call changes the state, and the page shows the new state.
 - The app shows one window for each widget. A widget with a page loads it at dsh-app://w-<slug>.widget/widget/<slug>/. Ask the user to look at the window.
-- While the mouse is over the window, a pill of the app covers the top-right corner of the page: 52 by 24 px, 6 px from the top edge and the right edge. A click on the pill opens its menu under it, 168 by 123 px, at the right edge. Keep the controls of the page out of that corner.
+- While the mouse is over the window, a pill of the app covers the top-right corner of the page: 52 by 24 px, 6 px from the top edge and the right edge. While the mouse is over the pill, the pill grows to the left to 90 by 24 px, with a Close button and a Minimise button. A click on the pill opens its menu under it, 168 by 123 px, at the right edge. Keep the controls of the page out of that corner.
 - When the page fails two times in 60 s, its window shows the shared page with a notice. The shared page refuses the program of your catalog. Fix the page and install again.
 
 ## The mode library
