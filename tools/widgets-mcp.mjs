@@ -373,6 +373,11 @@ async function main() {
     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
+    // commit_at_end.author.text: the create guide says that a mutation stores its state one time, and the types say it too.
+    check('widget_guide with mode create says that a mutation stores its state one time, at the end, and that a throw or a timeout stores nothing',
+      cText.includes('A mutation stores its state one time, when its handler ends.') && cText.includes('If the handler throws or runs past its limit, the call stores nothing.')
+        && cText.includes('The state of this call: the stored state with the changes of this call.') && cText.includes('Write the state outside a call, for example from a timer.'),
+      `create ${String(cText.length)} characters`)
     // agent_library.guide.text: each part of the page guide, in at most 8,000 characters, with no copy of the create guide.
     const parts = {
       folder: lText.includes('page/index.html') && lText.includes('page/main.tsx') && lText.includes('brne-core'),

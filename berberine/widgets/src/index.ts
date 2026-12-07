@@ -1039,15 +1039,24 @@ interface Run {
   wrote: boolean
   /**
    * True after a write of the run passed the abort check at its storage slot (widget_fv.action).
+   * For a mutation call, that write is its commit (commit_at_end.terms, the commit point).
    * From then on the timeout waits for the started writes and gives `timeout-after-write`.
    */
   committed: boolean
   /** The writes of the run that started. The queue slot frees only after each one settles. */
   readonly writes: Set<Promise<unknown>>
-  /** The request key of an idempotent call. Each write of the run stores its mark in the state record. */
+  /** The request key of an idempotent call. The commit of the run stores its mark in the state record. */
   readonly request?: { readonly key: string, readonly hash: string }
   /** True after the job left its queue slot. */
   settled: boolean
+  /**
+   * commit_at_end.rules: the draft of a mutation call. The first `w.state` read or `w.update` of the call makes it, as a
+   * deep copy of the stored state. Each `w.update` changes it, sets `changed`, and stores nothing. The commit stores a
+   * changed draft in one write.
+   */
+  draft?: { data: unknown, changed: boolean }
+  /** commit_at_end.rules: true after the handler of a mutation call ended. A later `w.update` is refused. */
+  ended: boolean
 }
 
 /** The async context of a job: the slug and the run that holds its queue slot. */
@@ -1436,15 +1445,57 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * One durable state write. A write of a call that timed out, or of a call that ended, is refused.
-   * The run keeps the write, so its queue slot frees only after the write settles (widget_fv.action).
+   * One write of a run. A write of a call that timed out, or of a call that ended, is refused.
+   * A write of a mutation call changes the draft of the call (commit_at_end.rules). Each other write is one
+   * durable state write. The run keeps it, so its queue slot frees only after the write settles (widget_fv.action).
    */
   function write(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
     if (run.signal?.aborted === true) return Promise.reject(new WidgetError('timeout', 'a write after the timeout was refused'))
     if (run.settled) return Promise.reject(new WidgetError('handler-error', 'a write after the call ended was refused'))
+    if (run.action !== undefined) return stage(entry, fn, run)
+    return store(entry, fn, run)
+  }
+
+  /** Start one durable state write of the run. The run keeps it until it settles. */
+  function store(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
     const pending = writeNow(entry, fn, run)
     run.writes.add(pending)
     return pending
+  }
+
+  /**
+   * commit_at_end.rules: the draft of a mutation call. The first `w.state` read or `w.update` makes it as a deep copy
+   * of the stored state. Thus no part of the live stored object reaches the handler, and a transform that changes its
+   * input in place changes only the draft. The call holds the queue slot, so the stored state does not change under
+   * the draft.
+   */
+  function draftOf(entry: Entry, run: Run): { data: unknown, changed: boolean } {
+    run.draft ??= { data: structuredClone(stateOf(entry.slug)?.data), changed: false }
+    return run.draft
+  }
+
+  /** commit_at_end.rules: run `fn` at once on the draft of the call. Nothing is stored or logged, and no page frame goes. */
+  function stage(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
+    if (run.ended) return Promise.reject(new WidgetError('handler-error', 'a write after the handler ended was refused'))
+    try {
+      const data = fn(draftOf(entry, run).data)
+      if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
+      run.draft = { data, changed: true }
+      return Promise.resolve(data)
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error)))
+    }
+  }
+
+  /**
+   * commit_at_end.rules: the one commit of a mutation call, after its handler ended with success. It goes through
+   * `writeNow`, so the commit point, the write mark, and `timeout-after-write` stay as widget_fv.action says.
+   * A call with no `w.update` stores nothing, also when it read `w.state`.
+   */
+  function commitDraft(entry: Entry, run: Run): Promise<unknown> {
+    const draft = run.draft
+    if (draft?.changed !== true) return Promise.resolve(undefined)
+    return store(entry, () => draft.data, run)
   }
 
   async function writeNow(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
@@ -1468,6 +1519,9 @@ export function apply(ctx: Context, config: Config): void {
       return Object.keys(requests).length === 0 ? { rev, data } : { rev, data, requests }
     })
     run.wrote = true
+    // commit_at_end.boundary: the one place that logs the `state` record of a commit, for a call and for a write
+    // outside a call. turn_delivery logs the `call` record of a call that committed right after this line, with no
+    // await between the two records.
     logChange({ slug: entry.slug, kind: 'state', by: run.by, ...(run.action === undefined ? {} : { action: run.action }), rev: stored.rev })
     return data
   }
@@ -1476,33 +1530,42 @@ export function apply(ctx: Context, config: Config): void {
    * update() from a timer, a plugin, or a handler that calls `ctx.widgets.update`.
    * A write from a call that timed out is refused, whatever its slug. A write from a running
    * mutation of the same slug uses the slot of that mutation. Each other write waits in the queue.
-   * By design, a write from the async context of a call that already answered (for example, a
-   * timer that the handler started) is a new write, not a write of that call: it gets its own run
-   * and waits in the queue (widget_fv.action).
+   * A write from the running mutation changes the draft of that call (commit_at_end.rules).
+   * By design, a write from the async context of a call whose handler already ended (for example, a
+   * timer that the handler started) is a write outside a call, not a write of that call: it gets its own run,
+   * waits in the queue, and is its own commit (widget_fv.action, commit_at_end.rules).
    */
   function update(slug: string, fn: (state: unknown) => unknown, by: string): Promise<unknown> {
     const entry = liveEntry(slug)
     const current = slot.getStore()
     if (current?.run.signal?.aborted === true) return Promise.reject(new WidgetError('timeout', 'a write after the timeout was refused'))
-    if (current?.slug === slug && !current.run.settled) {
+    if (current?.slug === slug && !current.run.settled && !current.run.ended) {
       if (current.run.query) return Promise.reject(new WidgetError('handler-error', `the query ${String(current.run.action)} cannot write`))
       return write(entry, fn, current.run)
     }
-    const run: Run = { signal: undefined, by, action: undefined, query: false, wrote: false, committed: false, writes: new Set(), settled: false }
+    const run: Run = { signal: undefined, by, action: undefined, query: false, wrote: false, committed: false, writes: new Set(), settled: false, ended: false }
     return enqueue(entry, timeoutOf(entry), run, () => write(entry, fn, run))
   }
 
   // ---- calls ----
   /**
-   * Run one handler with its timeout (widget_fv.action). At the timeout, abort `w.signal`, so each
-   * later write of the call is refused. A call with no committed write rejects with `timeout` at once.
-   * A call with a committed write waits only for its started writes to settle. Then it rejects with
-   * `timeout-after-write` and the new rev. It does not wait for the handler.
+   * Run one handler with its timeout (widget_fv.action, commit_at_end.rules). The time limit covers the handler and
+   * the commit. At the timeout, abort `w.signal`, so each later write of the call is refused. A call that has not
+   * passed its commit point rejects with `timeout` at once and stores nothing. A call past its commit point waits
+   * only for the commit to settle. Then it rejects with `timeout-after-write` and the new rev. It does not wait for
+   * the handler.
    */
   async function execute(entry: Entry, action: WidgetAction<unknown>, args: unknown, run: Run & { signal: AbortSignal }, abort: () => void): Promise<unknown> {
     const timeoutMs = timeoutOf(entry, action)
     const scope: WidgetScope<unknown> = {
-      get state() { return stateOf(entry.slug)?.data },
+      // commit_at_end.rules: a mutation reads its own draft, and its first read makes the draft. After its handler ended
+      // or its timeout, a read gives a deep copy of the stored state, so no read gives the live stored object. A query
+      // reads the stored state.
+      get state() {
+        if (action.kind !== 'mutation') return stateOf(entry.slug)?.data
+        if (!run.ended && !run.signal.aborted) return draftOf(entry, run).data
+        return structuredClone(stateOf(entry.slug)?.data)
+      },
       update: (fn) => {
         if (action.kind !== 'mutation') return Promise.reject(new WidgetError('handler-error', `the query ${action.name} cannot write`))
         return write(entry, fn, run)
@@ -1528,8 +1591,24 @@ export function apply(ctx: Context, config: Config): void {
     // widget_phase2.isolation.blame: the handler runs in the blame store of its widget row.
     // After the timeout fired, the handler outcome does not count: the timeout answer wins.
     const handled = Promise.resolve().then(() => runAs(entry.registration.row, () => action.handler(args, scope))).then(
-      (value) => (run.signal.aborted ? timeout : value),
+      async (value) => {
+        run.ended = true
+        // The timer can abort the signal during the await of the commit, so each check reads the signal again.
+        const aborted = (): boolean => run.signal.aborted
+        if (aborted()) return timeout
+        // commit_at_end.rules: the handler ended with success, so the draft goes to storage in one commit. A timeout
+        // before its commit point refuses it (`timeout`), and a timeout after that point gives `timeout-after-write`.
+        try {
+          await commitDraft(entry, run)
+        } catch (error) {
+          if (aborted()) return timeout
+          throw error
+        }
+        return aborted() ? timeout : value
+      },
       (error: unknown) => {
+        // commit_at_end.rules: a handler that throws drops its draft and stores nothing.
+        run.ended = true
         if (run.signal.aborted) return timeout
         // widget_fv.action: a WidgetError from the handler, such as the error of a nested
         // ctx.widgets.call, is not an answer of this call. Its code and rev do not pass through.
@@ -1552,7 +1631,7 @@ export function apply(ctx: Context, config: Config): void {
     const controller = new AbortController()
     const run = {
       signal: controller.signal, by: caller, action: action.name, query: action.kind === 'query',
-      wrote: false, committed: false, writes: new Set<Promise<unknown>>(), ...(request === undefined ? {} : { request }), settled: false,
+      wrote: false, committed: false, writes: new Set<Promise<unknown>>(), ...(request === undefined ? {} : { request }), settled: false, ended: false,
     }
     const job = async (): Promise<CallOutcome> => {
       let ended: { ok: true, result: unknown } | { ok: false, error: unknown }
@@ -1561,14 +1640,13 @@ export function apply(ctx: Context, config: Config): void {
       } catch (error) {
         ended = { ok: false, error }
       }
-      // widget_fv.action: the slot frees only after each write of the run settles.
-      // A handler can start a write and not await it, so wait until no new write starts.
+      // widget_fv.action, commit_at_end.rules: the slot frees only after the commit of the run settles.
       await settleWrites(run)
       run.settled = true
       if (!ended.ok) {
         if (ended.error instanceof WidgetError) {
           ended.error.wrote = run.wrote
-          // A failed call that wrote gives the rev of its own slug, and its request record keeps it.
+          // A failed call that committed (`timeout-after-write`) gives the rev of its own slug, and its request record keeps it.
           if (run.wrote) ended.error.rev ??= stateOf(entry.slug)?.rev ?? 0
         }
         throw ended.error
@@ -1624,7 +1702,7 @@ export function apply(ctx: Context, config: Config): void {
       if (stored.outcome.ok) return { result: stored.outcome.result, rev: stored.outcome.rev, replayed: true }
       throw new WidgetError(stored.outcome.code, stored.outcome.message, stored.outcome.rev)
     }
-    // widget_fv.action: a write mark with no outcome record. The call wrote, and its host stopped
+    // widget_fv.action: a write mark with no outcome record. The call committed, and its host stopped
     // before the outcome was stored. The call does not run again. Its result is not known.
     const mark = markOf(key)
     if (mark !== undefined) {
@@ -1636,8 +1714,8 @@ export function apply(ctx: Context, config: Config): void {
       await remember(requests, key, { hash, at: Date.now(), outcome: { ok: true, result: outcome.result, rev: outcome.rev } })
       return outcome
     } catch (error) {
-      // A call that wrote before it failed is kept, so a retry does not write again.
-      // A call that wrote nothing (busy, or a timeout before any write) may run again.
+      // commit_at_end.request: a call that committed before it failed (`timeout-after-write`) is kept, so a retry
+      // does not run again. A call that stored nothing (busy, handler-error, or timeout) keeps no record and may run again.
       if (error instanceof WidgetError && error.wrote) {
         await remember(requests, key, { hash, at: Date.now(), outcome: { ok: false, code: error.code, message: error.message, ...(error.rev === undefined ? {} : { rev: error.rev }) } })
       }

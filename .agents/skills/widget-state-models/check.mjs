@@ -28,8 +28,9 @@ const CRASH_HOLDS = ['TypeOK', 'BlamedCrashNeverCounts', 'SafeModeAfterTwo', 'Gi
   'RecordOnlyBlamesItsHost', 'ProvisionalGoneAfterBeat', 'ReplacementFailsLoudly', 'NoHostWhileInstalling', 'NoDeadlock']
 // The known breaks of widget_fv.open (built-in widgets).
 const CRASH_BREAKS = ['SampleNeverQuarantined', 'SampleLiveInSafeMode']
+// commit.runtime (commit_at_end.models) added OneCommitPerCall and ThrowStoresNothing.
 const ACTION_HOLDS = ['TypeOK', 'AtMostOnce', 'ReplaySameResult', 'ReplayFlag', 'ConflictOnOtherArgs', 'NoLateWrite', 'OneAtATime', 'FIFO',
-  'QueryNoQueue', 'BusyNeverRuns', 'NoAdmitAfterStop', 'DrainBeforeClose', 'RevCountsWrites', 'NoDeadlock']
+  'QueryNoQueue', 'BusyNeverRuns', 'NoAdmitAfterStop', 'DrainBeforeClose', 'RevCountsWrites', 'OneCommitPerCall', 'ThrowStoresNothing', 'NoDeadlock']
 const INSTALL_HOLDS = ['TypeOK', 'GatesGuardHost', 'FailedReplaceKeepsOld', 'NeverRemoveLastGood', 'CommittedNotStandby', 'StateKept', 'BuiltInUntouched', 'OneBundlePerSlug', 'NewSeedSetsProgram',
   'SameSeedKeepsProgram', 'SlugTakenOnlyForBuiltIn', 'QuarantineHolds', 'RollbackKeepsRecord', 'BuiltInSlugReserved', 'NoDeadlock']
 // main.seed_refresh (main_widget.seed): the seed rule of a built-in row.
@@ -40,6 +41,8 @@ const actionMutants = {
   no_hash_check: 'ConflictOnOtherArgs', no_stop_check: 'NoAdmitAfterStop', query_queued: 'QueryNoQueue',
   rev_on_refuse: 'RevCountsWrites', replay_live_rev: 'ReplaySameResult', slot_at_timeout: 'OneAtATime',
   no_slot_abort_check: 'NoLateWrite', no_mark: 'AtMostOnce',
+  // commit.runtime: commit_each_write is the code before that unit. commit_on_throw commits the draft at a throw.
+  commit_each_write: 'OneCommitPerCall', commit_on_throw: 'ThrowStoresNothing',
 }
 const crashMutants = {
   no_blame_skip: 'BlamedCrashNeverCounts', safe_off_by_one: 'SafeModeAfterTwo', give_up_late: 'GiveUpAtFour',
