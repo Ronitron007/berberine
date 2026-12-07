@@ -4,7 +4,8 @@
  * Each step checks the disk first, so a second run changes nothing, and a run that stopped goes on at the next start.
  *
  * - The home: with no `BERBERINE_HOME` and no `DSH_HOME`, the old default home becomes `~/.berberine` in one rename,
- *   when `~/.berberine` does not exist. The file {@link MOVE_RECORD}, written in the old home before the move, keeps the
+ *   when `~/.berberine` does not exist. A file with a note then takes its old place, so the app before the rename stops
+ *   and does not make a new empty home. The file {@link MOVE_RECORD}, written in the old home before the move, keeps the
  *   old path until each profile has the new one, because the plugin manager writes absolute `link:` paths into each
  *   profile.
  * - The data folder `<home>/berberine/`, with its records, its settings, and the widget kit.
@@ -41,6 +42,18 @@ const NEW = {
 
 /** The record of a home move, in the new home. The migration removes it when each profile has the new path. */
 export const MOVE_RECORD = '.berberine-home-move.json'
+
+/**
+ * The text of the file that takes the place of a moved default home. The app before the rename makes its home folders
+ * there at each start, and a file stops it with an error. Without the file, that app makes a new empty home, and a login
+ * item of that app shows no widgets.
+ */
+const TOMBSTONE = [
+  'berberine moved this data home to ~/.berberine.',
+  'This file stops the app before the rename to berberine, so that app does not start with a new empty home.',
+  'Remove that app and its login item. Keep this file while that app is on this computer.',
+  '',
+].join('\n')
 
 /** The mark in a widget folder while the page sources of the widget wait for the rewrite. */
 const SOURCES_PENDING = '.berberine-sources-pending'
@@ -265,6 +278,13 @@ export function migrateDataHome(osHome: string, env: Readonly<Record<string, str
     if (existsSync(recordPath)) {
       const record = JSON.parse(readFileSync(recordPath, 'utf8')) as { from: string; realFrom: string }
       moves = pathMoves(record.from, record.realFrom, home)
+      // The file goes while the record exists, so a stop after the move writes it at the next start.
+      if (lstatSync(oldHome, { throwIfNoEntry: false }) === undefined) {
+        writeAtomic(oldHome, TOMBSTONE, 0o644)
+        lines.push(`wrote ${oldHome}: a file that stops the app before the rename`)
+      } else if (isDir(oldHome)) {
+        lines.push(`${oldHome} is a folder again; the app before the rename made it after the move`)
+      }
     }
     const data = join(home, NEW.data)
     const oldData = join(home, OLD.data)

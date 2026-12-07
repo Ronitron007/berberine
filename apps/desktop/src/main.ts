@@ -99,6 +99,11 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 // berberine-trim: rename.migration. Added import.
 import { migrateDataHome } from './berberine-migration.ts'
 import { homedir } from 'node:os'
+import { useBerberineUserData } from './berberine-user-data.ts'
+
+// berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
+// single-instance lock, so the app before the rename never holds the lock of berberine.
+useBerberineUserData(app)
 
 /** berberine trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()

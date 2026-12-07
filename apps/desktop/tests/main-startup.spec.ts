@@ -23,6 +23,9 @@ type InvokeHandler = (event: InvokeEvent, ...args: unknown[]) => unknown
 const fileDrag = vi.hoisted(() => ({ dispose: vi.fn<() => Promise<void>>(), install: vi.fn() }))
 // berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
 vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
+// berberine-trim: rename.migration. Added mock: the order of the user data choice, the first user data read, and the lock.
+const startOrder = vi.hoisted(() => [] as string[])
+vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => { startOrder.push('user-data'); return undefined } }))
 vi.mock('../src/file-drag.ts', () => ({ installDesktopFileDrag: () => { fileDrag.install(); return fileDrag.dispose } }))
 
 const sharedTextures = vi.hoisted(() => ({ reset: vi.fn(async () => {}) }))
@@ -199,7 +202,7 @@ const harness = await vi.hoisted(async () => {
     setAppLogsPath: vi.fn(),
     getPath: vi.fn<(name: string) => string>(),
     setAboutPanelOptions: vi.fn<(options: Electron.AboutPanelOptionsOptions) => void>(),
-    requestSingleInstanceLock: () => true,
+    requestSingleInstanceLock: () => { startOrder.push('lock'); return true },
     setAsDefaultProtocolClient: vi.fn(),
     exit: vi.fn(),
     relaunch: vi.fn(),
@@ -1264,6 +1267,20 @@ describe('desktop main startup', () => {
       expect(() => handler({ sender, senderFrame: sender.mainFrame })).toThrow('unowned renderer')
       sender.mainFrame.url = original
     }
+  })
+
+  // berberine-trim: rename.migration. Added test.
+  it('chooses the user data folder of berberine before the first user data read and before the single-instance lock', async () => {
+    startOrder.length = 0
+    harness.app.getPath.mockClear()
+    const reads = harness.app.getPath.getMockImplementation()
+    harness.app.getPath.mockImplementation((name) => {
+      if (name === 'userData') startOrder.push('user-data-read')
+      return reads?.(name) ?? ''
+    })
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    expect(startOrder.slice(0, 3)).toEqual(['user-data', 'user-data-read', 'lock'])
   })
 
   it.each(['darwin', 'win32', 'linux'] as const)('limits native titlebar styling to macOS on %s', async (platform) => {

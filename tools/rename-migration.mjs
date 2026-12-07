@@ -9,7 +9,8 @@
  *    widget `old-page` and the widget `old-plain` two times (its second bundle name), and adds 3 to `old-plain`. The
  *    check writes `modes.window` false into the old settings, and an old entry into `~/.cursor/mcp.json`.
  * 2. The migration of `apps/desktop/src/berberine-migration.ts`, as Electron main runs it, with no home variable:
- *    `~/.deepwidgets` must become `~/.berberine`, with the data folder, the settings, and a record for the chat apps. No
+ *    `~/.deepwidgets` must become `~/.berberine`, with the data folder, the settings, and a record for the chat apps, and
+ *    a file with a note must take the old place. A CLI host of the old commit with no home variable must then stop. No
  *    profile file may keep an old name or the old home path, and each link dependency must resolve. The kit must name
  *    the new core. The page sources of `old-page` must import `@berberine/*`.
  * 3. A CLI host of this commit on `~/.berberine`: widget_list must give both widgets, `old-plain` must have its count
@@ -22,7 +23,7 @@
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -59,20 +60,24 @@ function freePort() {
   })
 }
 
-/** Start the CLI host of `tree` with the pnpm of the app, `HOME=user`, and `DSH_HOME=home`. */
+/**
+ * Start the CLI host of `tree` with the pnpm of the app, `HOME=user`, and `DSH_HOME=home`. With no `home`, the host
+ * gets no home variable and uses the default home of its commit.
+ */
 async function startHost(tree, home, log) {
-  mkdirSync(home, { recursive: true })
+  if (home !== undefined) mkdirSync(home, { recursive: true })
   const out = createWriteStream(join(work, log), { flags: 'a' })
   const port = await freePort()
   const env = { ...process.env, HOME: user, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1' }
   delete env.BERBERINE_HOME
-  const child = spawn(process.execPath, [join(tree, 'tools/fixtures/kit-host.mjs'), '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: home, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  if (home === undefined) delete env.DSH_HOME
+  const child = spawn(process.execPath, [join(tree, 'tools/fixtures/kit-host.mjs'), '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], { cwd: home ?? user, env, stdio: ['ignore', 'pipe', 'pipe'] })
   child.stderr.pipe(out)
   await new Promise((resolve, reject) => {
     let text = ''
     const timer = setTimeout(() => reject(new Error('the host did not print its URL in 120 s')), 120_000)
     child.stdout.on('data', (chunk) => { out.write(chunk); text += chunk; if (/token=\S+/.test(text)) { clearTimeout(timer); resolve() } })
-    child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
+    child.once('exit', (code) => { clearTimeout(timer); reject(Object.assign(new Error(`the host exited with ${String(code)}`), { exitCode: code })) })
   })
   const stop = async () => {
     if (child.exitCode !== null) return
@@ -163,7 +168,8 @@ async function main() {
 
   const result = migrateDataHome(user, {}, newHome)
   for (const line of result.lines) console.log(`  migration: ${line}`)
-  check('the migration moved ~/.deepwidgets to ~/.berberine', !existsSync(oldHome) && existsSync(join(newHome, 'berberine')) && !existsSync(join(newHome, OLD)), result.lines.join(' | '))
+  check('the migration moved ~/.deepwidgets to ~/.berberine', existsSync(join(newHome, 'berberine')) && !existsSync(join(newHome, OLD)), result.lines.join(' | '))
+  check('a file with a note takes the old place of the home', lstatSync(oldHome, { throwIfNoEntry: false })?.isFile() === true && readFileSync(oldHome, 'utf8').includes('stops the app before the rename'))
   check('the settings stay', readFileSync(join(newHome, 'berberine', 'settings.json'), 'utf8').includes('"window":false'))
   check('the record for the chat apps exists', existsSync(join(newHome, 'berberine', 'rename-agents.json')))
   const profile = join(newHome, 'profiles', 'web')
@@ -183,6 +189,19 @@ async function main() {
   const sourceOf = (slug) => JSON.parse(readFileSync(join(profile, 'berberine-widgets', slug, 'berberine-widget.json'), 'utf8')).source
   const pageSource = sourceOf('old-page')
   check('the page sources of old-page import @berberine/*', readFileSync(join(pageSource, 'page', 'main.tsx'), 'utf8').includes('@berberine/widget-kit') && !/deepwidgets|dw-core/.test(readFileSync(join(pageSource, 'page', 'styles.css'), 'utf8')) && readFileSync(join(pageSource, 'src', 'index.ts'), 'utf8').includes("'berberine:widget'"))
+
+  if (oldTree !== undefined) {
+    // The app before the rename, as a login item starts it: no home variable, so it uses the old default home.
+    let failure
+    try {
+      const old = await startHost(oldTree, undefined, 'old-host-after.log')
+      await old.stop()
+    } catch (error) {
+      failure = error
+    }
+    check('a CLI host of the old commit with no home variable stops on the file, and the file stays',
+      failure?.exitCode !== undefined && failure.exitCode !== 0 && lstatSync(oldHome).isFile(), failure instanceof Error ? failure.message : 'the old host started')
+  }
 
   const host = await startHost(ROOT, newHome, 'new-host.log')
   try {

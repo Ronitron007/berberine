@@ -133,7 +133,8 @@ describe('rename.migration', () => {
 
     const first = migrateDataHome(user, {}, home)
     expect(first.lines.join('\n')).not.toMatch(/stopped/)
-    expect(existsSync(old)).toBe(false)
+    expect(lstatSync(old).isFile()).toBe(true)
+    expect(readFileSync(old, 'utf8')).toContain('stops the app before the rename')
     expect(existsSync(join(home, MOVE_RECORD))).toBe(false)
     const data = join(home, 'berberine')
     expect(readFileSync(join(data, 'committed.json'), 'utf8')).toBe('{"a":"berberine-agent-a.b"}\n')
@@ -197,6 +198,24 @@ describe('rename.migration', () => {
     const result = migrateDataHome(user, {}, join(user, '.berberine'))
     expect(result.lines).toEqual([`both ${join(user, `.${OLD}`)} and ${join(user, '.berberine')} exist; the app uses ${join(user, '.berberine')} and leaves ${join(user, `.${OLD}`)} as it is`])
     expect(existsSync(join(user, `.${OLD}`, OLD, 'settings.json'))).toBe(true)
+  })
+
+  it('keeps a folder that the app before the rename made at the old place after the move', () => {
+    const user = userFolder()
+    const old = join(user, `.${OLD}`)
+    const home = join(user, '.berberine')
+    oldHome(user, old)
+    const at = migrate(user, {}, home).changes.indexOf(`rename ${old}.berberine-rename.tmp`) - 1
+    expect(at).toBeGreaterThan(0)
+    const again = userFolder()
+    const againOld = join(again, `.${OLD}`)
+    oldHome(again, againOld)
+    migrate(again, {}, join(again, '.berberine'), at)
+    mkdirSync(join(againOld, OLD), { recursive: true })
+    const lines = migrate(again, {}, join(again, '.berberine')).lines
+    expect(lines).toContain(`${againOld} is a folder again; the app before the rename made it after the move`)
+    expect(lines.join('\n')).not.toMatch(/stopped/)
+    expect(existsSync(join(again, '.berberine', MOVE_RECORD))).toBe(false)
   })
 
   it('does not move the default home while BERBERINE_HOME or DSH_HOME names another home', () => {

@@ -1,5 +1,6 @@
 // berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
 vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
+vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => undefined }))
 vi.mock('../src/web-document.ts', () => ({
   serveWebDocument: vi.fn(), forwardWebRequest: vi.fn(), removeLegacyHostCookies: async () => {},
 }))
