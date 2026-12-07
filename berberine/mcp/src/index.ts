@@ -116,9 +116,9 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'unknown-widget': 'Call widget_list and retry with an exact slug.',
   'unknown-action': 'Call widget_describe with this slug and retry with an exact action name.',
   'invalid-args': 'Fix args to match the action args schema from widget_describe, then retry.',
-  'handler-error': 'The action threw. Do not retry unchanged. Tell the user the message.',
-  'timeout': 'The action ran past its limit and was aborted. Its later writes were refused. Read the state with widget_describe before you retry with the same requestId.',
-  'timeout-after-write': 'The action wrote, then ran past its limit. Its write landed at the rev in the error, and its later writes were refused. A retry with the same requestId gives this answer again. Read the state with widget_describe before you start a new operation.',
+  'handler-error': 'The action threw and stored nothing. Do not retry unchanged. Tell the user the message.',
+  'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_describe before you retry.',
+  'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_describe before you start a new operation.',
   'busy': 'Other writes on this widget held the queue. This call did not run. Retry shortly.',
   'idempotency-conflict': 'This requestId was used for a different call. Use a new requestId for a new operation.',
   'conflict': 'The slug already has a live registration. Pick another slug.',
@@ -318,6 +318,7 @@ const WIDGET_API_GUIDE = `# Writing a widget
 A widget is one TypeScript bundle: src/index.ts. It exports name, inject = ['widgets', 'timer'], and apply(ctx).
 apply calls ctx.widgets.register once. The definition has a slug, a title, a program, an initial state, and actions.
 An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
+A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
 
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.
