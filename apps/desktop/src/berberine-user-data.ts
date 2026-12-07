@@ -13,8 +13,11 @@ import { join } from 'node:path'
 /** The name of the user data folder of berberine in the app data folder. */
 export const USER_DATA_NAME = 'berberine'
 
-/** The files of the shared folder that the first start copies: the desktop settings, the locale, the keys. */
-const COPIED = ['desktop', 'background-close-confirmed']
+/**
+ * The files of the shared folder that the first start copies: the desktop settings and the locale (`desktop/`), the
+ * shortcut keys, and the mark of the close notice. The web storage of the shared folder stays: no widget page uses it.
+ */
+const COPIED = ['desktop', 'keybindings.json', 'background-close-confirmed']
 
 /** The parts of the Electron app that the choice needs. */
 export interface UserDataApp {

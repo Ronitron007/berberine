@@ -33,6 +33,7 @@ describe('rename.migration: the user data folder', () => {
     writeFileSync(join(shared, 'desktop', 'settings.json'), '{"version":1}')
     writeFileSync(join(shared, 'desktop', 'locale-cache'), 'zh-CN\n')
     writeFileSync(join(shared, 'background-close-confirmed'), '')
+    writeFileSync(join(shared, 'keybindings.json'), '{"keys":[]}')
     writeFileSync(join(shared, 'SingletonLock'), '')
 
     const own = join(app.appData, 'berberine')
@@ -41,6 +42,7 @@ describe('rename.migration: the user data folder', () => {
     expect(readFileSync(join(own, 'desktop', 'settings.json'), 'utf8')).toBe('{"version":1}')
     expect(readFileSync(join(own, 'desktop', 'locale-cache'), 'utf8')).toBe('zh-CN\n')
     expect(existsSync(join(own, 'background-close-confirmed'))).toBe(true)
+    expect(readFileSync(join(own, 'keybindings.json'), 'utf8')).toBe('{"keys":[]}')
     expect(existsSync(join(own, 'SingletonLock'))).toBe(false)
 
     // A later start keeps the settings of berberine.
