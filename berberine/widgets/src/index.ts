@@ -1558,10 +1558,13 @@ export function apply(ctx: Context, config: Config): void {
   async function execute(entry: Entry, action: WidgetAction<unknown>, args: unknown, run: Run & { signal: AbortSignal }, abort: () => void): Promise<unknown> {
     const timeoutMs = timeoutOf(entry, action)
     const scope: WidgetScope<unknown> = {
-      // commit_at_end.rules: a mutation reads its own draft, and its first read makes the draft. A query reads the stored state.
+      // commit_at_end.rules: a mutation reads its own draft, and its first read makes the draft. After its handler ended
+      // or its timeout, a read gives a deep copy of the stored state, so no read gives the live stored object. A query
+      // reads the stored state.
       get state() {
-        if (action.kind === 'mutation' && !run.ended && !run.signal.aborted) return draftOf(entry, run).data
-        return run.draft === undefined ? stateOf(entry.slug)?.data : run.draft.data
+        if (action.kind !== 'mutation') return stateOf(entry.slug)?.data
+        if (!run.ended && !run.signal.aborted) return draftOf(entry, run).data
+        return structuredClone(stateOf(entry.slug)?.data)
       },
       update: (fn) => {
         if (action.kind !== 'mutation') return Promise.reject(new WidgetError('handler-error', `the query ${action.name} cannot write`))
