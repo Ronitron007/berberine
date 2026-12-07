@@ -144,8 +144,11 @@ function checkDefinition(def: WidgetDefLike): void {
 interface Call {
   readonly slug: string
   readonly name: string
-  /** The draft of the call. The first `w.update` starts it as a deep copy of the stored state. */
-  draft?: { data: unknown }
+  /**
+   * The draft of the call. The first `w.state` read or `w.update` starts it as a deep copy of the stored state.
+   * `changed` is true after a `w.update`. Only a changed draft is stored, as in the host.
+   */
+  draft?: { data: unknown, changed: boolean }
   /** True after the handler ended or ran past its limit. Then each `w.update` of the call is refused. */
   ended: boolean
   /** True after the call ran past its limit. Then each write from its async context is refused, as in the host. */
@@ -184,24 +187,34 @@ class StandInWidgets extends Service {
     })
   }
 
+  /** The draft of the call. The first read or write starts it as a deep copy of the stored state. */
+  draftOf(call: Call): { data: unknown, changed: boolean } {
+    call.draft ??= { data: structuredClone(this.states.get(call.slug)), changed: false }
+    return call.draft
+  }
+
   /** `w.update` of a mutation call: run `fn` on the draft. Nothing is stored. */
   stage(call: Call, fn: (state: unknown) => unknown): Promise<unknown> {
     if (call.ended) return Promise.reject(new Error(`a write after the call ${call.name} ended was refused`))
     return settle(() => {
-      const next = transform(fn, call.draft === undefined ? structuredClone(this.states.get(call.slug)) : call.draft.data)
-      call.draft = { data: next }
+      const next = transform(fn, this.draftOf(call).data)
+      call.draft = { data: next, changed: true }
       return next
     })
   }
 
-  /** The state of the call: the draft when it exists, else the stored state. */
+  /**
+   * `w.state` of a mutation call: the draft while the handler runs. After the handler ended or ran past its limit, a
+   * deep copy of the stored state, so no read gives the live stored object.
+   */
   read(call: Call): unknown {
-    return call.draft === undefined ? this.states.get(call.slug) : call.draft.data
+    if (!call.ended && !call.timedOut) return this.draftOf(call).data
+    return structuredClone(this.states.get(call.slug))
   }
 
-  /** Store the draft of a call that ended with success, in one step. A call with no draft stores nothing. */
+  /** Store the draft of a call that ended with success, in one step. A call with no `w.update` stores nothing. */
   commit(call: Call): void {
-    if (call.draft !== undefined) this.states.set(call.slug, call.draft.data)
+    if (call.draft?.changed === true) this.states.set(call.slug, call.draft.data)
   }
 }
 
