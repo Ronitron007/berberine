@@ -104,6 +104,25 @@ function oldHome(user: string, home: string): { source: string } {
   return { source }
 }
 
+/** Each file, link, and folder under `root`, with the text of each file. `root` is written as `<user>`. */
+function tree(root: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  const walk = (folder: string): void => {
+    for (const name of readdirSync(folder).sort()) {
+      const path = join(folder, name)
+      const key = relative(root, path)
+      const stat = lstatSync(path)
+      if (stat.isSymbolicLink()) out[key] = `link ${readlinkSync(path).replaceAll(root, '<user>')}`
+      else if (stat.isDirectory()) {
+        out[key] = 'folder'
+        walk(path)
+      } else out[key] = `file ${readFileSync(path, 'utf8').replaceAll(root, '<user>')}`
+    }
+  }
+  walk(root)
+  return out
+}
+
 describe('rename.migration', () => {
   it('moves the default home and rewrites each name and each absolute path; a second run changes nothing', () => {
     const user = realpathSync(mkdtempSync(join(tmpdir(), 'brne-migration-')))
@@ -186,6 +205,23 @@ describe('rename.migration', () => {
     migrateDataHome(user, { BERBERINE_HOME: join(user, 'other') }, join(user, 'other'))
     expect(existsSync(join(user, `.${OLD}`, OLD, 'settings.json'))).toBe(true)
     expect(existsSync(join(user, '.berberine'))).toBe(false)
+  })
+
+  it('ends with the same disk as one full run when the process stops at any change of the disk', () => {
+    const reference = userFolder()
+    oldHome(reference, join(reference, `.${OLD}`))
+    const count = migrate(reference, {}, join(reference, '.berberine')).changes.length
+    const want = tree(reference)
+    expect(count).toBeGreaterThan(20)
+    for (let at = 0; at < count; at += 1) {
+      const user = userFolder()
+      const home = join(user, '.berberine')
+      oldHome(user, join(user, `.${OLD}`))
+      expect(migrate(user, {}, home, at).lines.join('\n'), `stop at ${String(at)}`).toMatch(/stopped/)
+      expect(migrate(user, {}, home).lines.join('\n'), `stop at ${String(at)}`).not.toMatch(/stopped|both/)
+      expect(tree(user), `stop at ${String(at)}`).toEqual(want)
+      expect(migrate(user, {}, home).lines, `stop at ${String(at)}`).toEqual([])
+    }
   })
 
   it('goes on with the kit at the next start when the run stopped after the rewrite of the kit files', () => {

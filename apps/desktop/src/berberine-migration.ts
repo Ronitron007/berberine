@@ -4,8 +4,9 @@
  * Each step checks the disk first, so a second run changes nothing, and a run that stopped goes on at the next start.
  *
  * - The home: with no `BERBERINE_HOME` and no `DSH_HOME`, the old default home becomes `~/.berberine` in one rename,
- *   when `~/.berberine` does not exist. The file {@link MOVE_RECORD} keeps the old path until each profile has the new
- *   one, because the plugin manager writes absolute `link:` paths into each profile.
+ *   when `~/.berberine` does not exist. The file {@link MOVE_RECORD}, written in the old home before the move, keeps the
+ *   old path until each profile has the new one, because the plugin manager writes absolute `link:` paths into each
+ *   profile.
  * - The data folder `<home>/berberine/`, with its records, its settings, and the widget kit.
  * - Each profile: the folder of the widgets, the records, the bundle names, the row ids, the links in `node_modules`,
  *   and the page sources of each agent widget in the folder that the widget names.
@@ -116,10 +117,18 @@ function rewriteFile(path: string, moves: readonly PathMove[], tokens?: readonly
   const text = readFileSync(path, 'utf8')
   const next = rewrite(text, moves, tokens)
   if (next === text) return false
-  const temp = `${path}.${String(process.pid)}.rename.tmp`
-  writeFileSync(temp, next, { mode: lstatSync(path).mode & 0o777 })
-  renameSync(temp, path)
+  writeAtomic(path, next, lstatSync(path).mode & 0o777)
   return true
+}
+
+/**
+ * Write a file through a temporary file and one rename, so a stop leaves the old text or the new text. The temporary
+ * name is fixed: a run that stopped before the rename writes it again.
+ */
+function writeAtomic(path: string, text: string, mode = 0o600): void {
+  const temp = `${path}.berberine-rename.tmp`
+  writeFileSync(temp, text, { mode })
+  renameSync(temp, path)
 }
 
 /** Rename `from` to `to` when `from` exists and `to` does not. Gives true when it renamed. */
@@ -144,7 +153,7 @@ function relinkModules(folder: string, moves: readonly PathMove[], lines: string
       relinkModules(path, moves, lines)
       continue
     }
-    if (!entry.isSymbolicLink()) continue
+    if (!entry.isSymbolicLink() || entry.name.endsWith('.berberine-rename.tmp')) continue
     const target = readlinkSync(path)
     const name = rewrite(entry.name, [])
     const next = rewrite(target, moves)
@@ -154,8 +163,12 @@ function relinkModules(folder: string, moves: readonly PathMove[], lines: string
       unlinkSync(path)
       continue
     }
-    unlinkSync(path)
-    symlinkSync(next, to)
+    // The new link takes its place in one rename before the old link goes, so a stop never leaves the name with no link.
+    const temp = `${to}.berberine-rename.tmp`
+    if (lstatSync(temp, { throwIfNoEntry: false }) !== undefined) unlinkSync(temp)
+    symlinkSync(next, temp)
+    renameSync(temp, to)
+    if (to !== path) unlinkSync(path)
     lines.push(`relinked ${join(basename(folder), name)}`)
   }
 }
@@ -238,9 +251,10 @@ export function migrateDataHome(osHome: string, env: Readonly<Record<string, str
       if (existsSync(home)) {
         lines.push(`both ${oldHome} and ${home} exist; the app uses ${home} and leaves ${oldHome} as it is`)
       } else {
-        const record = { from: oldHome, realFrom: realpathSync(oldHome) }
+        // The record goes into the old home before the move, so it moves with the home. A stop before the move writes it
+        // again, and a stop after the move finds it.
+        writeAtomic(join(oldHome, MOVE_RECORD), `${JSON.stringify({ from: oldHome, realFrom: realpathSync(oldHome) })}\n`)
         renameSync(oldHome, home)
-        writeFileSync(join(home, MOVE_RECORD), `${JSON.stringify(record)}\n`, { mode: 0o600 })
         lines.push(`moved ${oldHome} to ${home}`)
       }
     }
@@ -252,10 +266,13 @@ export function migrateDataHome(osHome: string, env: Readonly<Record<string, str
       moves = pathMoves(record.from, record.realFrom, home)
     }
     const data = join(home, NEW.data)
-    if (moveIfNew(join(home, OLD.data), data)) {
-      lines.push(`moved ${join(home, OLD.data)} to ${data}`)
+    const oldData = join(home, OLD.data)
+    if (isDir(oldData) && !existsSync(data)) {
+      // The record goes into the old folder before the move, so it moves with the folder.
       // Only the default home of the app is the home of the entries of the chat apps.
-      if (moves.length > 0) writeFileSync(join(data, AGENTS_RECORD), `${JSON.stringify({ entry: OLD.data })}\n`, { mode: 0o600 })
+      if (moves.length > 0) writeAtomic(join(oldData, AGENTS_RECORD), `${JSON.stringify({ entry: OLD.data })}\n`)
+      renameSync(oldData, data)
+      lines.push(`moved ${oldData} to ${data}`)
     }
     if (isDir(data)) {
       for (const file of readdirSync(data)) if (file.endsWith('.json') && rewriteFile(join(data, file), moves)) lines.push(`rewrote ${NEW.data}/${file}`)
