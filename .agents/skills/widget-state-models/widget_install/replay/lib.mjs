@@ -12,7 +12,7 @@ import { pinnedExpression } from '../../../../../tools/in-host.mjs'
 // The checkout that holds this skill: replay -> widget_install -> widget-state-models -> skills -> .agents -> root.
 export const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 export function freePort() {
@@ -47,7 +47,7 @@ export class Host {
     this.client = await this.connect()
   }
   async connect() {
-    const portFile = join(this.home, 'deepwidgets', 'mcp.json')
+    const portFile = join(this.home, 'berberine', 'mcp.json')
     for (let i = 0; i < 120; i += 1) {
       const challenge = randomBytes(16).toString('base64url')
       const answer = await fetch(`${this.base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'FV Replay', challenge }) }).catch(() => undefined)
@@ -148,8 +148,8 @@ export const recordOf = (ins, slug) => ins.run(`const r = await wc.ctx.get('widg
  * from host work in flight (as tools/widgets-blame.mjs does with `hmr.executing.exit`).
  */
 export const outside = (ins, body) => ins.run(`const hmr = wc.ctx.get('hmr'); const go = async () => { ${body} }; if (hmr !== undefined && typeof hmr.executing?.exit !== 'function') throw new Error('the hmr service has no executing.exit'); return await (hmr === undefined ? go() : hmr.executing.exit(go))`)
-/** The agent dependencies of the profile: the package names that start with `deepwidgets-agent-<slug>`. */
+/** The agent dependencies of the profile: the package names that start with `berberine-agent-<slug>`. */
 export const agentDeps = (home, slug) => {
   const pkg = JSON.parse(readFileSync(join(home, 'profiles/web/package.json'), 'utf8'))
-  return Object.keys(pkg.dependencies ?? {}).filter((name) => name === `deepwidgets-agent-${slug}` || name.startsWith(`deepwidgets-agent-${slug}.`)).sort()
+  return Object.keys(pkg.dependencies ?? {}).filter((name) => name === `berberine-agent-${slug}` || name.startsWith(`berberine-agent-${slug}.`)).sort()
 }

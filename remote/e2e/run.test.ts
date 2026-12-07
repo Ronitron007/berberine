@@ -19,7 +19,7 @@ import { connectWithOAuth, consent, createClient, errorCode, OwnerConsentProvide
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const DEVICE_ID = 'dev_e2e'
 const INTERACT = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list']
-const NEVER_REMOTE = ['widget_install', 'widget_reload', 'widget_remove', 'widget_template', 'widget_guide', 'library_template', 'deepwidgets_modes']
+const NEVER_REMOTE = ['widget_install', 'widget_reload', 'widget_remove', 'widget_template', 'widget_guide', 'library_template', 'berberine_modes']
 
 let tmp = ''
 let dshHome = ''
@@ -345,7 +345,7 @@ describe('relay end to end (wrangler dev)', () => {
     expect(errorCode(await addItem('local-kill'))).toBe('killed-locally')
     expect(stub.calls().length).toBe(before)
     await unlink(killFile)
-    const settings = join(dshHome, 'deepwidgets', 'settings.json')
+    const settings = join(dshHome, 'berberine', 'settings.json')
     await writeFile(settings, JSON.stringify({ modes: { create: true, library: true } }))
     expect(errorCode(await addItem('after-settings'))).toBeUndefined()
     await writeFile(settings, JSON.stringify({ modes: { create: false, library: false } }))

@@ -2,13 +2,13 @@
 /**
  * Host check of the turn-off and turn-on of an agent widget row (fix widget.row_toggle).
  * It boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget with
- * widget_install, so the widget has the agent row deepwidgets-agent-<slug>. Then, for two rounds:
+ * widget_install, so the widget has the agent row berberine-agent-<slug>. Then, for two rounds:
  * - the check writes the state of the widget with widget_call;
  * - setPluginEnabled of the plugin manager turns the row off, over the host inspector. The widget leaves widget_list,
  *   and its routes /api/widgets/<slug>/program and /call stop. The Loader keeps the same entry with a disposed fiber;
  * - setPluginEnabled turns the row on again. The same Loader entry gets a running fiber, the widget is back in
  *   widget_list, its routes answer, it has the same state, and a call works.
- * Before the fix, the agent-row gate (deepwidgets/widgets/src/gate.ts) dropped the load of an entry that kept a
+ * Before the fix, the agent-row gate (berberine/widgets/src/gate.ts) dropped the load of an entry that kept a
  * disposed fiber, and the turn-on failed with "fiber state 4".
  * Prints `widgets-row-toggle: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first. It needs the machine lock of the smoke checks.
@@ -26,7 +26,7 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 const work = await mkdtemp(join(process.env.WIDGETS_ROW_TOGGLE_TMP ?? tmpdir(), 'widgets-row-toggle-'))
@@ -34,7 +34,7 @@ const home = join(work, 'home')
 const logPath = join(work, 'host.log')
 const results = []
 const SLUG = 'row-toggle'
-const ROW = `deepwidgets-agent-${SLUG}`
+const ROW = `berberine-agent-${SLUG}`
 let child
 let cookie = ''
 let base = ''
@@ -154,7 +154,7 @@ const toggleRow = (enabled) => inHost(`
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')

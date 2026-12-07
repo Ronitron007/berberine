@@ -1,6 +1,6 @@
 import { Context } from '../vendor/cordis/lib/index.js'
 import Loader from '../vendor/loader/lib/index.js'
-import * as trace from '../deepwidgets/trace/lib/index.js'
+import * as trace from '../berberine/trace/lib/index.js'
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
@@ -26,14 +26,14 @@ function goodPending(list, id) {
   return list.some((message) => message.kind === 'plugin'
     && message.name === `name:cordis:${id}`
     && message.state === 'pending'
-    && message.detail === `cordis:${id} waits for deepwidgets-missing`
+    && message.detail === `cordis:${id} waits for berberine-missing`
     && !Object.hasOwn(message, 'snapshot'))
 }
 
 function liveService(list) {
   return list.some((message) => message.process === 'host'
     && message.kind === 'service'
-    && message.name === 'deepwidgets-missing'
+    && message.name === 'berberine-missing'
     && message.state === 'up'
     && !Object.hasOwn(message, 'snapshot'))
 }
@@ -106,7 +106,7 @@ try {
     await wait(10)
   }
   await wait(10)
-  late.resolve({ inject: ['deepwidgets-missing'], apply() {} })
+  late.resolve({ inject: ['berberine-missing'], apply() {} })
   await wait(10)
   broken.reject(new Error('trace-late-row import failed'))
   await boot
@@ -115,12 +115,12 @@ try {
   const first = await readStream(routes[0])
   const created = loader.create({ id: 'late2', name: 'cordis:late2' })
   await wait(10)
-  late2.resolve({ inject: ['deepwidgets-missing'], apply() {} })
+  late2.resolve({ inject: ['berberine-missing'], apply() {} })
   await created
   await loader.await()
   await wait(10)
   const second = await readStream(routes[0])
-  ctx.provide('deepwidgets-missing', {})
+  ctx.provide('berberine-missing', {})
   await loader.await()
   await wait(10)
   const third = await readStream(routes[0])
@@ -129,7 +129,7 @@ try {
   if (!goodPending(first, 'late')) finish('trace-late-row: fail: no pending message for name:cordis:late', 1)
   if (!goodPending(second, 'late2')) finish('trace-late-row: fail: no pending message for name:cordis:late2', 1)
   if (lateCount !== 1) finish('trace-late-row: fail: more than one message for name:cordis:late', 1)
-  if (!liveService(third)) finish('trace-late-row: fail: no live service message for deepwidgets-missing', 1)
+  if (!liveService(third)) finish('trace-late-row: fail: no live service message for berberine-missing', 1)
   if (!liveActive(third, 'late')) finish('trace-late-row: fail: no live active message for name:cordis:late', 1)
   finish('trace-late-row: pass', 0)
 } catch (error) {

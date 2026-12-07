@@ -1,0 +1,64 @@
+{
+  "name": "@berberine/mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/index.js",
+  "types": "lib/types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/types/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cordis.patch.yml",
+    "lib/index.js",
+    "lib/testrun-child.js",
+    "lib/page-build-child.js",
+    "lib/adapter.js",
+    "lib/types/**/*.d.ts",
+    "widget"
+  ],
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "workspace:~"
+  },
+  "dependencies": {
+    "@deepseek-ai/cordis-plugin-timer": "workspace:~",
+    "@deepseek-ai/dsh-home-paths": "workspace:*",
+    "@berberine/shell": "workspace:*",
+    "@berberine/widget-kit": "workspace:*",
+    "@modelcontextprotocol/client": "2.2.0",
+    "@modelcontextprotocol/node": "2.0.0",
+    "@modelcontextprotocol/server": "2.2.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@vitejs/plugin-react": "4.7.0",
+    "esbuild": "^0.28.2",
+    "oxlint": "1.81.0",
+    "oxlint-tsgolint": "7.0.2001",
+    "tailwindcss": "4.3.3",
+    "typescript": "^6.0.3",
+    "validate-npm-package-name": "7.0.2",
+    "vite": "6.4.3",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "workspace:~",
+    "@deepseek-ai/dsh-app-boot": "workspace:*",
+    "@deepseek-ai/dsh-host-webserver": "workspace:*",
+    "@deepseek-ai/dsh-plugin-manager": "workspace:*",
+    "@berberine/kit": "workspace:*",
+    "@berberine/widgets": "workspace:*",
+    "@types/validate-npm-package-name": "4.0.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "bundle": "tsdown",
+    "watch": "tsdown --watch"
+  }
+}

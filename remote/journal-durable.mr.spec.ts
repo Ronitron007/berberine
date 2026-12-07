@@ -149,9 +149,9 @@ describe('durable operation journal', () => {
     await pending
   })
 
-  it('startBridge throws for a journalFile under DSH_HOME/deepwidgets', async () => {
+  it('startBridge throws for a journalFile under DSH_HOME/berberine', async () => {
     const dsh = join(dir, 'dsh')
-    mkdirSync(join(dsh, 'deepwidgets'), { recursive: true })
+    mkdirSync(join(dsh, 'berberine'), { recursive: true })
     const credentialFile = join(dir, 'credential')
     writeFileSync(credentialFile, 'dwd_dev.secret\n')
     const settled: unknown = await startBridge({
@@ -160,7 +160,7 @@ describe('durable operation journal', () => {
       publicKey: {} as never,
       dshHome: dsh,
       killFile: join(dir, 'bridge', 'KILL'),
-      journalFile: join(dsh, 'deepwidgets', 'journal.json'),
+      journalFile: join(dsh, 'berberine', 'journal.json'),
       log: () => undefined,
     } as never).then((bridge) => bridge, (error: unknown) => error)
     if (typeof (settled as { close?: unknown } | null)?.close === 'function') await (settled as { close(): Promise<void> }).close()

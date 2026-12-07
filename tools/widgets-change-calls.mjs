@@ -31,7 +31,7 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 /** The longest widget call that the check allows after a change, in milliseconds. */
@@ -41,7 +41,7 @@ const WINDOW_MS = 4000
 const TICK_MS = 100
 const STEADY = 'steady'
 const SUBJECT = 'subject'
-const ROW = `deepwidgets-agent-${SUBJECT}`
+const ROW = `berberine-agent-${SUBJECT}`
 
 const work = await mkdtemp(join(process.env.WIDGETS_CHANGE_CALLS_TMP ?? tmpdir(), 'widgets-change-calls-'))
 const home = join(work, 'home')
@@ -169,7 +169,7 @@ async function connect() {
     answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Change Calls Check', challenge }) }).catch(() => undefined)
     if (answer?.status === 200) {
       const issued = await answer.json()
-      const { nonce } = JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8'))
+      const { nonce } = JSON.parse(readFileSync(join(home, 'berberine', 'mcp.json'), 'utf8'))
       if (createHmac('sha256', nonce).update(challenge).digest('hex') !== issued.proof) throw new Error('the server did not prove the nonce of mcp.json')
       const client = new Client({ name: 'widgets-change-calls-check', version: '0.0.0' })
       await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${issued.token}` } } }))

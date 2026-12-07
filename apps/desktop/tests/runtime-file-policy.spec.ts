@@ -166,7 +166,7 @@ it.each([
   }
 })
 
-it('retains TypeScript declarations only for packages in the deepWidgets gate and kit closure', () => {
+it('retains TypeScript declarations only for packages in the berberine gate and kit closure', () => {
   const mac = { platform: 'darwin' as const, arch: 'arm64' }
   const retained = new Set(['zod', '@types/react', '@openuidev/react-lang'])
   expect(desktopRuntimeFileExclusion('zod/index.d.ts', mac, 'darwin-arm64', retained)).toBeUndefined()

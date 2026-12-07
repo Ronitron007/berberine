@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopHostSupervisor } from '../../../../../apps/desktop/src/deepwidgets-supervisor.ts'
-import { createIsolation } from '../../../../../deepwidgets/widgets/src/isolation.ts'
+import { DesktopHostSupervisor } from '../../../../../apps/desktop/src/berberine-supervisor.ts'
+import { createIsolation } from '../../../../../berberine/widgets/src/isolation.ts'
 import { fakeCtx } from './fake-ctx.ts'
 
 /** This folder: it holds the host scripts. */
@@ -21,13 +21,13 @@ for (const [name, files] of [['pkg-a1', { 'package.json': '{"name":"a1"}', 'inde
   mkdirSync(join(R, name), { recursive: true })
   for (const [file, text] of Object.entries(files)) writeFileSync(join(R, name, file), text)
 }
-const A1 = 'deepwidgets-widget-a1'
-const SAMPLE = 'deepwidgets-widget-sample'
+const A1 = 'berberine-widget-a1'
+const SAMPLE = 'berberine-widget-sample'
 
 function home(name: string): string {
   const dir = join(R, 'home', name)
   rmSync(dir, { recursive: true, force: true })
-  mkdirSync(join(dir, 'deepwidgets'), { recursive: true })
+  mkdirSync(join(dir, 'berberine'), { recursive: true })
   process.env.DSH_HOME = dir
   return dir
 }
@@ -51,12 +51,12 @@ const claimHost = (row: string, register: boolean, root = '') =>
 const exitFailure = (e: Exit) => Object.assign(new Error('dsh desktop host stopped'), { hostPid: e.pid, hostCode: e.code, hostSignal: e.signal })
 /** The failure that DesktopHostProcess gives for the IPC `fatal` event before the exit: it has the pid only (HP `fail`). */
 const fatalFailure = (e: Exit) => Object.assign(new Error('startup failed'), { hostPid: e.pid })
-const provisionalExists = () => existsSync(join(process.env.DSH_HOME!, 'deepwidgets', 'provisional.json'))
+const provisionalExists = () => existsSync(join(process.env.DSH_HOME!, 'berberine', 'provisional.json'))
 /** The next Host: the real isolation start, then the Loader loads each widget row. */
 function nextHost(): { a1: string, sample: string, quarantine: unknown } {
   const { ctx, load } = fakeCtx({ [A1]: join(R, 'pkg-a1'), [SAMPLE]: join(R, 'pkg-sample') })
   createIsolation(ctx, { hold: () => async () => {}, failed: () => {} })
-  const file = join(process.env.DSH_HOME!, 'deepwidgets', 'quarantine.json')
+  const file = join(process.env.DSH_HOME!, 'berberine', 'quarantine.json')
   return { a1: load(A1), sample: load(SAMPLE), quarantine: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [] }
 }
 function supervisorWithLog() {
@@ -107,12 +107,12 @@ describe('crash_lifecycle replays', () => {
     supervisor.ready()
     const end = await claimHost(A1, false, join(R, 'pkg-a1'))   // a1 code starts, an uncaught error before track()
     expect(end.code).toBe(1)
-    const record = JSON.parse(readFileSync(join(process.env.DSH_HOME!, 'deepwidgets', 'crash.json'), 'utf8')) as { root: unknown, hash: unknown, slugs: unknown }
+    const record = JSON.parse(readFileSync(join(process.env.DSH_HOME!, 'berberine', 'crash.json'), 'utf8')) as { root: unknown, hash: unknown, slugs: unknown }
     expect(record.root).toBe(realpathSync(join(R, 'pkg-a1')))  // the real path of the row folder
     expect(typeof record.hash).toBe('string')
     expect(record.slugs).toEqual(['a1'])
     expect(supervisor.failed(exitFailure(end), false)).toBe(true)
-    expect(lines.find((l) => l.includes('host-failed'))).toContain('"blamed":"deepwidgets-widget-a1"')
+    expect(lines.find((l) => l.includes('host-failed'))).toContain('"blamed":"berberine-widget-a1"')
     expect(nextHost().a1).toBe('held')                          // same files: held
     writeFileSync(join(R, 'pkg-a1', 'index.js'), `v${Date.now()}`)  // a new version is installed
     await sleep(700)
@@ -148,7 +148,7 @@ describe('crash_lifecycle replays', () => {
     supervisor.ready()
     const end = await claimHost(SAMPLE, true, join(R, 'pkg-sample'))   // sample code starts, an uncaught error (a known break of widget_fv.open)
     expect(supervisor.failed(exitFailure(end), false)).toBe(true)
-    expect(lines.find((l) => l.includes('host-failed'))).toContain('"blamed":"deepwidgets-widget-sample"')
+    expect(lines.find((l) => l.includes('host-failed'))).toContain('"blamed":"berberine-widget-sample"')
     await sleep(700)                                            // restart
     for (let i = 0; i < 2; i += 1) {                            // the Host aborts, twice
       const abort = await host(process.execPath, ['-e', 'process.abort()'])
@@ -156,10 +156,10 @@ describe('crash_lifecycle replays', () => {
       expect(supervisor.failed(exitFailure(abort), false)).toBe(true)
       await sleep(i === 0 ? 700 : 2_200)
     }
-    expect(supervisor.hostEnvironment()).toEqual({ DEEPWIDGETS_SAFE_MODE: '1' })
-    process.env.DEEPWIDGETS_SAFE_MODE = '1'
+    expect(supervisor.hostEnvironment()).toEqual({ BERBERINE_SAFE_MODE: '1' })
+    process.env.BERBERINE_SAFE_MODE = '1'
     const next = nextHost()                                     // the safe-mode Host applies the records
-    delete process.env.DEEPWIDGETS_SAFE_MODE
+    delete process.env.BERBERINE_SAFE_MODE
     expect(next.sample).toBe('held')
     console.warn('sample replay', JSON.stringify(next.quarantine))
   }, 20_000)

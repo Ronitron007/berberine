@@ -1,5 +1,5 @@
 /**
- * The product-direction first pilot against the REAL deepWidgets host (CLI host, `sample` widget) through the LIVE relay.
+ * The product-direction first pilot against the REAL berberine host (CLI host, `sample` widget) through the LIVE relay.
  * Needs: the real host running with DSH_HOME, and a bridge connected to the relay with the same DSH_HOME.
  * Env: DW_WORKER_URL, DW_OWNER_PASSCODE_FILE, DSH_HOME, DW_HOST_START (a script that starts the host detached),
  *      DW_EVIDENCE (a JSON file for the results). Prints no secrets.
@@ -46,7 +46,7 @@ async function realChanges(since: string | undefined): Promise<{ cursor: string;
 }
 /** The full tool list of the real local server, via its own handshake (owner-side check of what exists locally). */
 async function realToolNames(): Promise<string[]> {
-  const file = JSON.parse(await readFile(join(dshHome, 'deepwidgets', 'mcp.json'), 'utf8')) as { port: number; nonce: string }
+  const file = JSON.parse(await readFile(join(dshHome, 'berberine', 'mcp.json'), 'utf8')) as { port: number; nonce: string }
   const challenge = randomBytes(16).toString('base64url')
   const res = await fetch(`http://127.0.0.1:${String(file.port)}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'pilot-owner-tools', challenge }), redirect: 'error' })
   const body = (await res.json()) as { token: string; proof: string }
@@ -73,7 +73,7 @@ async function grantOf(cid: string): Promise<string> {
   return ''
 }
 async function hostPid(): Promise<number | undefined> {
-  try { return (JSON.parse(await readFile(join(dshHome, 'deepwidgets', 'mcp.json'), 'utf8')) as { pid: number }).pid } catch { return undefined }
+  try { return (JSON.parse(await readFile(join(dshHome, 'berberine', 'mcp.json'), 'utf8')) as { pid: number }).pid } catch { return undefined }
 }
 async function restartHost(during?: () => Promise<unknown>): Promise<{ oldPid?: number; newPid?: number; downMs: number; duringResult?: unknown }> {
   const oldPid = await hostPid()

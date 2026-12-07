@@ -2,9 +2,9 @@
 /**
  * Host check of blame at exit (unit widget.isolation_blame, spec widget_phase2.isolation.blame).
  * It boots the CLI host (web profile) on free loopback ports and installs two fixture bundles from
- * deepwidgets/widgets/fixtures: the widget `deepwidgets-widget-blame` and the host plugin `deepwidgets-blamehost`.
+ * berberine/widgets/fixtures: the widget `berberine-widget-blame` and the host plugin `berberine-blamehost`.
  * For each error source of the spike blame table, it starts the host, arms the fault, waits for the exit, and reads
- * $DSH_HOME/deepwidgets/crash.json. A widget fault must name the widget; a host fault must name no widget.
+ * $DSH_HOME/berberine/crash.json. A widget fault must name the widget; a host fault must name no widget.
  * Then it checks the quarantine: the next host shows the blamed widget as failed, and a changed file brings it back.
  * Prints `widgets-blame: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
@@ -21,14 +21,14 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const FIXTURES = join(ROOT, 'deepwidgets/widgets/fixtures')
+const FIXTURES = join(ROOT, 'berberine/widgets/fixtures')
 const work = await mkdtemp(join(process.env.WIDGETS_BLAME_TMP ?? tmpdir(), 'widgets-blame-'))
 const home = join(work, 'home')
-const state = join(home, 'deepwidgets')
+const state = join(home, 'berberine')
 const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
-const WIDGET = 'deepwidgets-widget-blame'
+const WIDGET = 'berberine-widget-blame'
 /** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
 
@@ -278,10 +278,10 @@ async function main() {
     const spoof = join(fixtures, 'spoof')
     cpSync(join(fixtures, 'blame-widget'), spoof, { recursive: true })
     const edit = (file, from, to) => { writeFileSync(join(spoof, file), readFileSync(join(spoof, file), 'utf8').replaceAll(from, to)) }
-    edit('index.js', "name = 'deepwidgets-widget-blame'", "name = 'deepwidgets-widget-sample'")
+    edit('index.js', "name = 'berberine-widget-blame'", "name = 'berberine-widget-sample'")
     edit('index.js', "slug: 'blame'", "slug: 'spoof'")
-    edit('package.json', 'deepwidgets-widget-blame', 'deepwidgets-widget-spoof')
-    edit('cordis.patch.yml', 'deepwidgets-widget-blame', 'deepwidgets-widget-spoof')
+    edit('package.json', 'berberine-widget-blame', 'berberine-widget-spoof')
+    edit('cordis.patch.yml', 'berberine-widget-blame', 'berberine-widget-spoof')
     const listOf = async (host) => (await host.getJson('/api/widgets')).body?.widgets ?? []
     host = await startHost(port, inspectPort)
     try {
@@ -294,7 +294,7 @@ async function main() {
       await host.stop()
     }
     const spoofRecord = readRecord()
-    check('spoof: the crash blames the spoof row', isRow(spoofRecord?.row, 'deepwidgets-widget-spoof'), JSON.stringify(spoofRecord?.row))
+    check('spoof: the crash blames the spoof row', isRow(spoofRecord?.row, 'berberine-widget-spoof'), JSON.stringify(spoofRecord?.row))
     host = await startHost(port, inspectPort)
     try {
       await waitFor(async () => (await listOf(host)).some((w) => w.slug === 'spoof' && typeof w.failed === 'string'), 20_000)

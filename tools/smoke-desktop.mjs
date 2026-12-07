@@ -2,7 +2,7 @@
  * Boot the unpackaged desktop app and check that the main renderer and host answer.
  * With DSH_SMOKE_PROBE=1, also check that the renderer shows the host process id.
  * With DSH_SMOKE_TRACE=1, also read /api/trace from the main window and check the trace test. The run sets
- * DEEPWIDGETS_DEBUG=1, because the trace window opens only in debug mode.
+ * BERBERINE_DEBUG=1, because the trace window opens only in debug mode.
  * With DSH_SMOKE_HELLO=1, also check that the main window shows hello and that no welcome window opened.
  * With DSH_SMOKE_ROWS set to a folder, also compare the loaded rows with the row lists in that folder.
  * With DSH_SMOKE_ROWS_SAVE set to a path, also write the host row snapshot to that file.
@@ -22,14 +22,14 @@
  * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text> }], each case installs
  * first, in order: a case with `refuse` must fail in the gate page-render with a diagnostic that starts with that code,
  * and with `nextStep` in its next step. A case with `warnings` must install with each text in its warnings. A case
- * with `shows` must install, and its window must show the page with that text in its `[data-dw=note]` element
+ * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element
  * (agent_library.guide). The check then removes an installed case.
- * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/deepwidgets read-only and asks the MCP port for a token.
- * The answer must be 500, and the output of the app must have the ctx.logger line of @deepwidgets/mcp (safe_host.log).
+ * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/berberine read-only and asks the MCP port for a token.
+ * The answer must be 500, and the output of the app must have the ctx.logger line of @berberine/mcp (safe_host.log).
  * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
  * Selects in the shared shell, and a page from library_template with a Select through the page gates. The keys, the
  * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
- * The check saves results.json and the screenshots in $TMPDIR/deepwidgets-ui-sdk-parts/.
+ * The check saves results.json and the screenshots in $TMPDIR/berberine-ui-sdk-parts/.
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
  * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
  * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
@@ -50,14 +50,14 @@
  * shows the position, and two clicks of the layer switch keep the window there and keep the position and its choice in
  * the record. Then Reset position moves the window to the default position: the Host frame and the query
  * widgets have no position. Each click of the lock button on the bar shows in the row. The check saves
- * $TMPDIR/deepwidgets-wm-panel/row.png.
+ * $TMPDIR/berberine-wm-panel/row.png.
  * Then a second click closes the panel, another app comes in front (lsappinfo front), and the window of sample still
  * shows. The page of the hidden panel has document.visibilityState hidden. Ten state writes of sample, 300 ms apart,
  * give the page no query call (main_widget.refresh.open): a wrapper of fetch counts each call. "Open berberine" opens it,
  * and the open row of sample shows the rev of the last write, a new window that takes the focus closes it, and a
  * second launch of the dev app (its launcher HarnessDev) exits by itself and opens it. The check saves screenshots with
- * webContents.capturePage(): $TMPDIR/deepwidgets-main-page/main-page.png, main-page-state.png with the state of sample
- * open, and $TMPDIR/deepwidgets-app-menu-bar/panel.png.
+ * webContents.capturePage(): $TMPDIR/berberine-main-page/main-page.png, main-page-state.png with the state of sample
+ * open, and $TMPDIR/berberine-app-menu-bar/panel.png.
  * With the page open, 100 writes of sample in a row take at most 3 times the time with no page of main (the panel shows
  * about:blank for that baseline), a burst of 100 parallel writes gives no failure, and the page refreshes at most once
  * for each 250 ms of writes (fanout_query_blocks_writes). A switch to Settings and back keeps the row of sample open.
@@ -68,7 +68,7 @@
  * note. A set of the login item through main refuses with dev-run, Electron main calls no setLoginItemSettings, and
  * macOS has no login item for the dev app. The switch of create turns create off: widget_install gives mode-off, and
  * settings.json has "create": false. On again, the install works. The check saves
- * $TMPDIR/deepwidgets-main-settings/settings.png. Another live process holds the lock of the kit when the app starts.
+ * $TMPDIR/berberine-main-settings/settings.png. Another live process holds the lock of the kit when the app starts.
  * While the kit start waits for it, the section "Widget kit" (kit.pane.view) shows the status starting, and its controls
  * are off. Then the holder ends, and the page must show ready within 5 s after the start ends, with 10 core rows and a
  * lock mark on each. An add of date-fns@^4 through the page shows the change, then the row of date-fns. While an add
@@ -80,21 +80,21 @@
  * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
  * the eye and the switch of a tile, the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
  * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
- * failed.png in $TMPDIR/deepwidgets-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
+ * failed.png in $TMPDIR/berberine-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
  * unless a later check of the run needs the app (main_widget.panel).
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
  * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
  * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
- * stub claude sleeps 10 s. The run has no marker file $DSH_HOME/deepwidgets/connect-seen, so the panel must open by
+ * stub claude sleeps 10 s. The run has no marker file $DSH_HOME/berberine/connect-seen, so the panel must open by
  * itself on the Connect tab, and Electron main must then write the marker (connect.wizard.first_start). Each other run
  * writes the marker before the app starts, so its panel stays closed. The Cursor row shows Not connected. Connect
  * writes the entry to ~/.cursor/mcp.json, and the row shows Waiting for the first call. The check runs the fixed path
  * with --app cursor and sends tools/list, and the row shows Connected. Disconnect removes the entry, and the row shows
  * Not connected. A second round in the same host run must show Waiting for the first call again after Connect, before
  * the next tools/list (stale_request_shows_connected). Then Connect on the Claude Code row starts a change of the stub: while it runs, the button is off, and
- * the query widgets of main answers in at most 2 s. The check saves $TMPDIR/deepwidgets-connect-tab/connect.png.
+ * the query widgets of main answers in at most 2 s. The check saves $TMPDIR/berberine-connect-tab/connect.png.
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
- * has no @deepwidgets/widget-main. The boot must add it in its template place and log the change. Run it with
+ * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
@@ -108,7 +108,7 @@
  * 24 points at the top-right corner, 6 points from the edges, and no strip over the width of the window. A click of
  * the more button opens the menu under the pill: the view grows to the left and down, and keeps its top-right corner.
  * The menu has Keep on top, Lock position, Minimise, and Close. The hook point outside the window closes the
- * menu. The check saves rest.png, hover.png, and menu.png of the window in $TMPDIR/deepwidgets-wm-pill/: the page
+ * menu. The check saves rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-pill/: the page
  * with the bar view over it. Escape, a press in the clear part of the grown view, and a press on the page each close
  * the menu and change no window data. After window_set of an agent changes the layer and the lock, the open menu shows
  * the new check marks. At 80 by 80 and at 200 by 120, the more button opens a native menu with the same items, and
@@ -130,7 +130,7 @@
  * Turn on, the new window stays hidden. The action show of main shows it again.
  * Minimise in the menu makes the window of sample a chip (window_manager.pill): the window hides, the record of the host
  * has minimised true, and a chip window shows at the place of the window, in its own renderer, with the title Sample
- * and the count of sample (its window.chip). The check saves chip.png in $TMPDIR/deepwidgets-wm-chip/. A script in the
+ * and the count of sample (its window.chip). The check saves chip.png in $TMPDIR/berberine-wm-chip/. A script in the
  * page of sample finds no chip element. A state write of sample changes the chip text. A drag on the chip (a press and
  * a release in the chip, with the hook point moved between them) moves the chip and not the window. A click on the
  * chip (a press and a release with no move) closes the chip and shows the window at its last size and place, and the
@@ -157,33 +157,33 @@
  * The fourth crash must open the fatal dialog, with no restart.
  * With DSH_SMOKE_HOST_RESTART=boot, the check kills the host as soon as it is first ready, while the main window boots.
  * The host must restart, and the main window must show the probe pid of the new host.
- * Each run sets DEEPWIDGETS_LOGS_DIR, so the crash reports of the app stay in the temp folder of the run.
- * With DSH_SMOKE_HOST_RESTART=blame, the check installs the fixture deepwidgets/widgets/fixtures/blame-timer, whose
+ * Each run sets BERBERINE_LOGS_DIR, so the crash reports of the app stay in the temp folder of the run.
+ * With DSH_SMOKE_HOST_RESTART=blame, the check installs the fixture berberine/widgets/fixtures/blame-timer, whose
  * timer throws 1 s after it loads. The host must restart, the blame-timer window must show failed with the reason,
  * and the sample page must stay live, with no safe mode and no second crash. Then the check changes a file of the
  * installed fixture and kills the host: blame-timer must come back (`widget.isolation_blame`).
  * With DSH_SMOKE_HOST_RESTART=mcp-port, the check uses the MCP port of Electron main (`safe_host.port`). mcp.json has mode 0600. It names
- * the port of Electron main (DEEPWIDGETS_MCP_PORT when it is not 0) and the pid of Electron main, not the host. A bridge
- * (the handshake of deepwidgets/mcp/README.md, which reads mcp.json again at each handshake) lists the tools through
+ * the port of Electron main (BERBERINE_MCP_PORT when it is not 0) and the pid of Electron main, not the host. A bridge
+ * (the handshake of berberine/mcp/README.md, which reads mcp.json again at each handshake) lists the tools through
  * Electron main. A request with Origin, with Sec-Fetch-Site, or with a Host that is not loopback gets 403 from Electron
  * main, and a request straight to the host port gets 403 from the host. Then the check kills the host. In the gap, each
  * request gets 503 with Retry-After: 1 from Electron main, then 200. A 502 may come only for a request that started
  * before Electron main saw the host exit: its connect reached the dying host, so it may have run. After the restart, mcp.json has the same port and
  * pid and a new nonce, and the bridge reconnects with a new handshake.
- * With DSH_SMOKE_HOST_RESTART=watchdog, the check installs the fixtures deepwidgets/widgets/fixtures/watchdog-host and
+ * With DSH_SMOKE_HOST_RESTART=watchdog, the check installs the fixtures berberine/widgets/fixtures/watchdog-host and
  * watchdog-widget. A 150 MB JSON.parse in host code must not end the host. Then the watchdog widget loops in an
  * action: the host must die within 2.5 s and come back, the watchdog window must show failed with the reason, and the
  * sample page must stay live, with no safe mode and no second crash (`widget.isolation_watchdog`).
  * With DSH_SMOKE_CANVAS=1, the run starts with the npm registry blocked and the modes create and library off. The app
  * must install the canvas by itself at its first start (canvas.ship): its window must show, the profile must have its
  * built page, the seed record must name it, and widget_install of an agent must give mode-off. Then the modes go on, and
- * the check installs the seed folder deepwidgets/mcp/widget/seed/canvas over MCP (canvas.board).
+ * the check installs the seed folder berberine/mcp/widget/seed/canvas over MCP (canvas.board).
  * The render check must pass, and the window of canvas must show. With the window hidden by the Hide of main, six
  * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
  * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
  * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
- * must not install it again. Each other run sets DEEPWIDGETS_SEED=off, so the app installs no seed widget.
+ * must not install it again. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -207,7 +207,7 @@ import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
-/** The error line of `issueToken` in deepwidgets/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/host-log.mjs. */
+/** The error line of `issueToken` in berberine/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/host-log.mjs. */
 const TOKEN_LOG_LINE = /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
 const groupWatcherSource = `
 import ctypes, ctypes.util, os, select, sys, traceback
@@ -305,38 +305,38 @@ if ((process.env.DSH_SMOKE_ROWS_SNAPSHOT ?? '') !== '') {
   process.exit(reason === undefined ? 0 : 1)
 }
 
-const temp = await mkdtemp(join(tmpdir(), 'deepwidgets-smoke-desktop-'))
+const temp = await mkdtemp(join(tmpdir(), 'berberine-smoke-desktop-'))
 const home = join(temp, 'home')
 const userData = join(temp, 'user-data')
 const logPath = join(temp, 'desktop.log')
 const appLogs = join(temp, 'app-logs')
-/** The slug and the Loader module name of the safe mode test widget (deepwidgets/widgets/fixtures/safe-mode-widget). */
+/** The slug and the Loader module name of the safe mode test widget (berberine/widgets/fixtures/safe-mode-widget). */
 const TEST_WIDGET = 'safe-mode-test'
-const TEST_WIDGET_MODULE = 'deepwidgets-widget-safe-mode-test'
-/** The slug of the widget of deepwidgets/widgets/fixtures/built-in-name-widget, a bundle named @deepwidgets/widget-sample. */
+const TEST_WIDGET_MODULE = 'berberine-widget-safe-mode-test'
+/** The slug of the widget of berberine/widgets/fixtures/built-in-name-widget, a bundle named @berberine/widget-sample. */
 const NAME_WIDGET = 'built-in-name-test'
 /** The panel URL of the main widget (main_widget.widget): the second shell entry on the widget origin of main. */
 const MAIN_PAGE_URL = 'dsh-app://w-main.widget/widget/main.html?slug=main'
 /** The folder of the screenshots of DSH_SMOKE_MAIN. */
-const MAIN_SHOTS = join(tmpdir(), 'deepwidgets-main-page')
+const MAIN_SHOTS = join(tmpdir(), 'berberine-main-page')
 /** The folder of the screenshot of the open panel of DSH_SMOKE_MAIN (main_widget.panel). */
-const PANEL_SHOTS = join(tmpdir(), 'deepwidgets-app-menu-bar')
+const PANEL_SHOTS = join(tmpdir(), 'berberine-app-menu-bar')
 /** The folder of the screenshot of the Settings tab of DSH_SMOKE_MAIN (main_widget.settings). */
-const SETTINGS_SHOTS = join(tmpdir(), 'deepwidgets-main-settings')
+const SETTINGS_SHOTS = join(tmpdir(), 'berberine-main-settings')
 /** The folder of the screenshots of the tiles of DSH_SMOKE_MAIN (main_widget.widgets, unit main.tiles). */
-const TILES_SHOTS = join(tmpdir(), 'deepwidgets-main-tiles')
+const TILES_SHOTS = join(tmpdir(), 'berberine-main-tiles')
 /** The index of the Settings tab in the tab bar of main: Widgets, Connect, Settings (main_widget.widget). */
 const SETTINGS_TAB = 2
 /** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
-const WM_PANEL_SHOTS = join(tmpdir(), 'deepwidgets-wm-panel')
+const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
 /** The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, and with the menu (window_manager.pill). */
-const WM_PILL_SHOTS = join(tmpdir(), 'deepwidgets-wm-pill')
+const WM_PILL_SHOTS = join(tmpdir(), 'berberine-wm-pill')
 /** The folder of the screenshot of the chip of sample of DSH_SMOKE_WM (window_manager.pill). */
-const WM_CHIP_SHOTS = join(tmpdir(), 'deepwidgets-wm-chip')
+const WM_CHIP_SHOTS = join(tmpdir(), 'berberine-wm-chip')
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
-const CONNECT_SHOTS = join(tmpdir(), 'deepwidgets-connect-tab')
+const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
 /** The marker of the first start (connect.wizard.first_start). */
-const connectSeen = join(home, 'deepwidgets', 'connect-seen')
+const connectSeen = join(home, 'berberine', 'connect-seen')
 /** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
 const connectHome = join(temp, 'os-home')
 const connectBin = join(temp, 'connect-bin')
@@ -344,10 +344,10 @@ const connectCliLog = join(temp, 'connect-cli.log')
 await mkdir(home)
 await mkdir(userData)
 openSync(logPath, 'a')
-/** The web template before main.runtime: a desktop profile of that time has no @deepwidgets/widget-main. */
-const OLD_PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepwidgets/probe', '@deepwidgets/trace', '@deepwidgets/widgets', '@deepwidgets/widget-sample', '@deepwidgets/mcp', '@deepwidgets/trim']
+/** The web template before main.runtime: a desktop profile of that time has no @berberine/widget-main. */
+const OLD_PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@berberine/probe', '@berberine/trace', '@berberine/widgets', '@berberine/widget-sample', '@berberine/mcp', '@berberine/trim']
 /** The web template of today, in its order (packages/util/official-bundles/src/bundles.ts). */
-const PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@deepwidgets/probe', '@deepwidgets/trace', '@deepwidgets/widgets', '@deepwidgets/widget-sample', '@deepwidgets/widget-main', '@deepwidgets/kit', '@deepwidgets/mcp', '@deepwidgets/trim']
+const PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@berberine/probe', '@berberine/trace', '@berberine/widgets', '@berberine/widget-sample', '@berberine/widget-main', '@berberine/kit', '@berberine/mcp', '@berberine/trim']
 const desktopProfile = join(home, 'profiles', 'desktop')
 if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
   // The manifest that createPluginProfile wrote for a profile made before main.runtime.
@@ -362,8 +362,8 @@ if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
  */
 if (process.env.DSH_SMOKE_CANVAS === '1') {
   // canvas.ship: the seed install runs while the modes create and library are off, because the app does it, not an agent.
-  await mkdir(join(home, 'deepwidgets'), { recursive: true })
-  writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: false, library: false } })}\n`)
+  await mkdir(join(home, 'berberine'), { recursive: true })
+  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: false, library: false } })}\n`)
 }
 if (process.env.DSH_SMOKE_CONNECT === '1') {
   await mkdir(join(connectHome, '.cursor'), { recursive: true })
@@ -374,13 +374,13 @@ if (process.env.DSH_SMOKE_CONNECT === '1') {
   writeFileSync(join(connectBin, 'claude'), `#!/bin/sh\nprintf 'claude %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\nsleep 10\n`, { mode: 0o755 })
   writeFileSync(join(connectBin, 'codex'), `#!/bin/sh\nprintf 'codex %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\n`, { mode: 0o755 })
 } else {
-  await mkdir(join(home, 'deepwidgets'), { recursive: true })
+  await mkdir(join(home, 'berberine'), { recursive: true })
   writeFileSync(connectSeen, '')
 }
 
 let kitLockHolder
 if (process.env.DSH_SMOKE_MAIN === '1') {
-  const kitDir = join(home, 'deepwidgets', 'kit')
+  const kitDir = join(home, 'berberine', 'kit')
   await mkdir(kitDir, { recursive: true })
   kitLockHolder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 900_000)'], { stdio: 'ignore' })
   writeFileSync(join(kitDir, 'current.lock'), `${String(kitLockHolder.pid)}\n`)
@@ -545,7 +545,7 @@ function pythonBin() {
 function startGroupWatcher(file) {
   const python = pythonBin()
   if (python === undefined) return Promise.reject(new Error('python3 unavailable'))
-  // deepwidgets-trim: linux-x64 development target; old line:
+  // berberine-trim: linux-x64 development target; old line:
   // const watcher = spawn(python, ['-c', groupWatcherSource, file], {
   const watcher = spawn(python, ['-c', process.platform === 'linux' ? linuxGroupWatcherSource : groupWatcherSource, file], {
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -604,14 +604,14 @@ const appEnv = {
   DSH_DESKTOP_HOST_INSPECT_PORT: String(hostInspectPort),
   DSH_DESKTOP_OPEN_DEVTOOLS: '0',
   // The fixed MCP port of a live app must not collide with the smoke run: let the OS pick one.
-  DEEPWIDGETS_MCP_PORT: process.env.DEEPWIDGETS_MCP_PORT ?? '0',
+  BERBERINE_MCP_PORT: process.env.BERBERINE_MCP_PORT ?? '0',
   // Crash reports and crash dumps of the app go into the temp folder, not ~/Library/Logs.
-  DEEPWIDGETS_LOGS_DIR: appLogs,
+  BERBERINE_LOGS_DIR: appLogs,
   // The trace window opens only in debug mode, and the trace test reads its page. Other runs never get it.
-  DEEPWIDGETS_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
+  BERBERINE_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
   // canvas.ship: the app installs its seed widgets at a start. Only the canvas run wants them, so each other run keeps
   // its widget list. The canvas run also blocks the npm registry: the seed install must need no network.
-  DEEPWIDGETS_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
+  BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
     HOME: connectHome,
@@ -804,7 +804,7 @@ async function waitForHost(deadline) {
       const command = await commandOf(pid)
       if (!command.includes('desktop-host')) continue
       hostPid = pid
-      // deepwidgets-trim: linux-x64 development target; old lines:
+      // berberine-trim: linux-x64 development target; old lines:
       // const listeners = await capture('lsof', ['-a', '-p', pid, '-iTCP', '-sTCP:LISTEN', '-nP'])
       // const ports = listenPorts(listeners.stdout).filter((port) => port !== hostInspectPort)
       const listeners = process.platform === 'linux'
@@ -834,7 +834,7 @@ async function checkProbe(page, deadline) {
   while (Date.now() < deadline) {
     try {
       text = String(await evaluate(page.webSocketDebuggerUrl,
-        "document.querySelector('[data-deepwidgets-probe]')?.textContent ?? ''", deadline) ?? '')
+        "document.querySelector('[data-berberine-probe]')?.textContent ?? ''", deadline) ?? '')
     } catch (error) {
       note(`probe evaluate error=${error instanceof Error ? error.message : 'unknown'}`)
     }
@@ -859,8 +859,8 @@ function widgetReadExpression(frameId) {
   return ((window, document) => ${widgetReadExpression()})(frame.contentWindow, frame.contentDocument)
 })(document.getElementById(${JSON.stringify(frameId)}))`
   }
-  return `JSON.stringify({ count: document.querySelector('[data-dw=stat-value]')?.textContent ?? null,
-  dw: window.__dw ?? null, state: document.querySelector('[data-dw^=state-]')?.getAttribute('data-dw') ?? null,
+  return `JSON.stringify({ count: document.querySelector('[data-brne=stat-value]')?.textContent ?? null,
+  dw: window.__dw ?? null, state: document.querySelector('[data-brne^=state-]')?.getAttribute('data-brne') ?? null,
   text: document.body.innerText, chart: document.querySelectorAll('[data-chart] .recharts-bar-rectangle').length })`
 }
 
@@ -895,7 +895,7 @@ add = Mutation("add", {by: 1})
 }
 
 /**
- * The window URL of a slug on its widget origin (`agent_library.serving`, `apps/desktop/src/deepwidgets-origin.ts`):
+ * The window URL of a slug on its widget origin (`agent_library.serving`, `apps/desktop/src/berberine-origin.ts`):
  * `shell` for the shared shell, `page` for the built page of the slug, `failed` for the shell with the notice.
  */
 function widgetUrl(slug, mode = 'shell') {
@@ -1061,7 +1061,7 @@ async function waitHello(before, until) {
 }
 
 async function setSample(enabled, deadline) {
-  const result = await setHostPlugin('@deepwidgets/widget-sample', enabled, deadline)
+  const result = await setHostPlugin('@berberine/widget-sample', enabled, deadline)
   note(`windows sample enabled=${String(enabled)} result=${JSON.stringify({ application: result?.application, changed: result?.changed })}`)
   return result?.application === 'applied' ? undefined : `windows: the sample row did not turn ${enabled ? 'on' : 'off'}: ${JSON.stringify(result)}`
 }
@@ -1421,7 +1421,7 @@ async function checkWmSteps(deadline) {
   // window route of the operator either (window_manager.route): its widget origin gives 404.
   const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
   if (page === undefined) return 'wm: no renderer page for the window of sample'
-  const reach = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ bar: document.querySelector('[data-deepwidgets-bar], [data-bar]') !== null, frames: window.frames.length })", deadline)))
+  const reach = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ bar: document.querySelector('[data-berberine-bar], [data-bar]') !== null, frames: window.frames.length })", deadline)))
   note(`wm page reach: ${JSON.stringify(reach)}`)
   if (reach.bar !== false) return `wm: a script in the page of sample finds a bar element: ${JSON.stringify(reach)}`
   const fromPage = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl,
@@ -1942,7 +1942,7 @@ async function checkWmChip(deadline) {
   note(`wm chip record: ${JSON.stringify(record)}`)
   if (record?.minimised !== true || !record.chosen?.includes('minimised')) problems.push(`the record of the host does not have minimised true with its choice: ${JSON.stringify(record)}`)
   const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
-  const reach = page === undefined ? null : JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ chip: document.querySelector('[data-deepwidgets-chip], [data-bar]') !== null })", deadline)))
+  const reach = page === undefined ? null : JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ chip: document.querySelector('[data-berberine-chip], [data-bar]') !== null })", deadline)))
   if (reach?.chip !== false) problems.push(`a script in the page of sample finds a chip element, or the page is gone: ${JSON.stringify(reach)}`)
   // The spec gives no answer of widget_screenshot for a minimised window. The note records the answer, and the check
   // does not judge it.
@@ -2636,12 +2636,12 @@ async function checkWmHostDown(deadline) {
   return undefined
 }
 
-/** The `deepwidgets-supervisor {json}` lines of Electron main in the app log, from the time `since` on. */
+/** The `berberine-supervisor {json}` lines of Electron main in the app log, from the time `since` on. */
 function supervisorEvents(since) {
   let text = ''
   try { text = readFileSync(logPath, 'utf8') } catch { return [] }
   const events = []
-  for (const match of text.matchAll(/deepwidgets-supervisor (\{.*\})/g)) {
+  for (const match of text.matchAll(/berberine-supervisor (\{.*\})/g)) {
     try {
       const event = JSON.parse(match[1])
       if (typeof event.at === 'number' && event.at >= since) events.push(event)
@@ -2685,7 +2685,7 @@ async function readMainWindow(until) {
   if (main === undefined) return undefined
   try {
     return JSON.parse(String(await evaluate(main.webSocketDebuggerUrl, `JSON.stringify({ mark: window.__smokeRestartMark === true,
-  ready: document.readyState, probe: document.querySelector('[data-deepwidgets-probe]')?.textContent ?? '' })`, until)))
+  ready: document.readyState, probe: document.querySelector('[data-berberine-probe]')?.textContent ?? '' })`, until)))
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'evaluate failed' }
   }
@@ -2780,7 +2780,7 @@ async function checkHostGiveUp(deadline) {
   const widget = await findWidgetPage('sample', deadline)
   if (widget === undefined) return 'give-up: no sample widget page'
   const until = Math.min(deadline, Date.now() + 120_000)
-  const installed = await installBundle(join(root, 'deepwidgets', 'widgets', 'fixtures', 'safe-mode-widget'), deadline)
+  const installed = await installBundle(join(root, 'berberine', 'widgets', 'fixtures', 'safe-mode-widget'), deadline)
   note(`give-up install=${JSON.stringify(installed)}`)
   if (installed?.application !== 'applied') return `give-up: the test widget did not install: ${JSON.stringify(installed)}`
   const before = await pollList(widget, until, (list) => list.some((item) => item.slug === TEST_WIDGET && item.off === undefined))
@@ -2800,7 +2800,7 @@ async function checkHostGiveUp(deadline) {
       const reason = await checkSafeMode(widget, url, until)
       if (reason !== undefined) return `give-up: safe mode: ${reason}`
       // The plugin manager applies a bundle that replaces a workspace package at the next Host start (package-moved).
-      const named = await installBundle(join(root, 'deepwidgets', 'widgets', 'fixtures', 'built-in-name-widget'), deadline)
+      const named = await installBundle(join(root, 'berberine', 'widgets', 'fixtures', 'built-in-name-widget'), deadline)
       note(`give-up built-in name install=${JSON.stringify(named)}`)
       if (named?.application !== 'restart-required') return `give-up: the built-in name bundle did not install: ${JSON.stringify(named)}`
     }
@@ -2822,9 +2822,9 @@ async function checkHostGiveUp(deadline) {
   const after = supervisorEvents(last.at).map((event) => event.event)
   note(`give-up events after the fourth kill=${after.join(',')}`)
   if (after.includes('restart') || after.includes('ready')) return `give-up: the host restarted after the give-up: ${after.join(',')}`
-  // DesktopFatalRecovery writes the crash report, then shows the dialog. Its show() logs `deepwidgets-fatal-dialog`.
+  // DesktopFatalRecovery writes the crash report, then shows the dialog. Its show() logs `berberine-fatal-dialog`.
   const text = readFileSync(logPath, 'utf8')
-  const dialog = /deepwidgets-fatal-dialog (\{.*\})/u.exec(text.slice(text.indexOf('deepwidgets-supervisor {"at":' + String(gaveUp.at))))
+  const dialog = /berberine-fatal-dialog (\{.*\})/u.exec(text.slice(text.indexOf('berberine-supervisor {"at":' + String(gaveUp.at))))
   note(`give-up dialog=${dialog?.[1] ?? 'none'}`)
   if (dialog === null) return 'give-up: the fatal dialog did not open after the give-up'
   let reports = []
@@ -2934,8 +2934,8 @@ async function checkHostBootKill(deadline) {
   const probe = await checkProbe(page, until)
   if (probe !== undefined) return `boot: the main window did not come back: ${probe}`
   const text = readFileSync(logPath, 'utf8')
-  const gated = text.includes('deepwidgets-supervisor: the main window boot failed during a Host restart')
-  const dialog = text.includes('deepwidgets-fatal-dialog')
+  const gated = text.includes('berberine-supervisor: the main window boot failed during a Host restart')
+  const dialog = text.includes('berberine-fatal-dialog')
   note(`boot: gate line=${String(gated)} fatal dialog=${String(dialog)}`)
   if (dialog) return 'boot: the fatal dialog opened'
   if (!gated) return 'boot: the kill did not meet the main window boot (no gate line), so the check did not test the boot path'
@@ -2949,7 +2949,7 @@ function noCrashSince(since, what) {
 }
 
 async function checkHostBlame(deadline) {
-  const row = 'deepwidgets-widget-blame-timer'
+  const row = 'berberine-widget-blame-timer'
   const sample = await findWidgetPage('sample', deadline)
   if (sample === undefined) return 'blame: no sample widget page'
   const first = await pollWidget(sample, deadline, (value) => value.count !== null && value.dw?.stream === 'open')
@@ -2958,7 +2958,7 @@ async function checkHostBlame(deadline) {
 
   // The fixture is a copy, so the change below does not touch the repository.
   const fixture = join(temp, 'blame-timer')
-  cpSync(join(root, 'deepwidgets/widgets/fixtures/blame-timer'), fixture, { recursive: true })
+  cpSync(join(root, 'berberine/widgets/fixtures/blame-timer'), fixture, { recursive: true })
   const start = Date.now()
   // The timer throws 1 s after the plugin loads; the install answer can be lost with the host.
   const install = await installBundle(fixture, until).catch((error) => ({ error: error instanceof Error ? error.message : 'install failed' }))
@@ -2990,7 +2990,7 @@ async function checkHostBlame(deadline) {
 
   // A changed file of the widget lifts the quarantine at the next start. THROW false keeps the widget alive.
   let quarantine
-  try { quarantine = JSON.parse(readFileSync(join(home, 'deepwidgets', 'quarantine.json'), 'utf8')) } catch { quarantine = undefined }
+  try { quarantine = JSON.parse(readFileSync(join(home, 'berberine', 'quarantine.json'), 'utf8')) } catch { quarantine = undefined }
   const item = Array.isArray(quarantine) ? quarantine.find((entry) => (entry.row === row || String(entry.row).endsWith(`:${row}`))) : undefined
   note(`blame quarantine=${JSON.stringify(item)}`)
   if (typeof item?.root !== 'string') return `blame: no quarantine entry: ${JSON.stringify(quarantine)}`
@@ -3028,7 +3028,7 @@ async function postFrom(page, path, body, until) {
 }
 
 async function checkHostWatchdog(deadline) {
-  const row = 'deepwidgets-widget-watchdog'
+  const row = 'berberine-widget-watchdog'
   const sample = await findWidgetPage('sample', deadline)
   if (sample === undefined) return 'watchdog: no sample widget page'
   const first = await pollWidget(sample, deadline, (value) => value.count !== null && value.dw?.stream === 'open')
@@ -3036,7 +3036,7 @@ async function checkHostWatchdog(deadline) {
   const until = Math.min(deadline, Date.now() + 150_000)
   for (const name of ['watchdog-host', 'watchdog-widget']) {
     const fixture = join(temp, name)
-    cpSync(join(root, 'deepwidgets/widgets/fixtures', name), fixture, { recursive: true })
+    cpSync(join(root, 'berberine/widgets/fixtures', name), fixture, { recursive: true })
     const install = await installBundle(fixture, until)
     note(`watchdog install ${name}=${JSON.stringify({ application: install?.application })}`)
     if (install?.application !== 'applied') return `watchdog: the install of ${name} did not apply: ${JSON.stringify(install)}`
@@ -3088,7 +3088,7 @@ async function checkHostWatchdog(deadline) {
 }
 
 async function mcpClient(deadline) {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   while (Date.now() < deadline) {
     let info
     try { info = JSON.parse(readFileSync(portFile, 'utf8')) } catch { info = undefined }
@@ -3209,15 +3209,15 @@ function mcpBridge(portFile, until) {
 }
 
 async function checkMcpPortOwner(deadline) {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
-  const want = Number(process.env.DEEPWIDGETS_MCP_PORT ?? '0')
+  const portFile = join(home, 'berberine', 'mcp.json')
+  const want = Number(process.env.BERBERINE_MCP_PORT ?? '0')
   const until = Math.min(deadline, Date.now() + 120_000)
   const readFile = () => { try { return JSON.parse(readFileSync(portFile, 'utf8')) } catch { return undefined } }
   let file
   while (Date.now() < until && typeof (file = readFile())?.port !== 'number') await delay(250)
   note(`mcp-port file=${JSON.stringify(file === undefined ? null : { ...file, nonce: '<set>' })} hostPid=${String(hostPid)} hostHttp=${String(hostHttpPort)}`)
   if (file === undefined) return 'mcp-port: no mcp.json'
-  if (want !== 0 && file.port !== want) return `mcp-port: mcp.json names port ${String(file.port)}, not DEEPWIDGETS_MCP_PORT ${String(want)}`
+  if (want !== 0 && file.port !== want) return `mcp-port: mcp.json names port ${String(file.port)}, not BERBERINE_MCP_PORT ${String(want)}`
   if (file.port === hostHttpPort) return `mcp-port: the host listens on the port of mcp.json ${String(file.port)}`
   if (String(file.pid) === String(hostPid)) return 'mcp-port: mcp.json names the host pid, not Electron main'
   const owner = await commandOf(String(file.pid))
@@ -3230,7 +3230,7 @@ async function checkMcpPortOwner(deadline) {
   const first = await bridge.tools()
   note(`mcp-port tools=${first.names.join(',')}`)
   if (!first.names.includes('widget_list')) return `mcp-port: tools/list through Electron main has no widget_list: ${first.names.join(',')}`
-  if (first.answer.headers['x-deepwidgets-answer'] !== undefined) return 'mcp-port: the tools/list answer did not come from the host'
+  if (first.answer.headers['x-berberine-answer'] !== undefined) return 'mcp-port: the tools/list answer did not come from the host'
 
   const refused = [
     ['Origin', { origin: 'http://example.com' }],
@@ -3239,12 +3239,12 @@ async function checkMcpPortOwner(deadline) {
   ]
   for (const [label, headers] of refused) {
     const answer = await rawRequest(file.port, '/mcp/token', { headers: { 'content-type': 'application/json', ...headers }, body: tokenBody('smoke fence') })
-    note(`mcp-port fence ${label}: ${String(answer.status)} ${String(answer.headers['x-deepwidgets-answer'])}`)
-    if (answer.status !== 403 || answer.headers['x-deepwidgets-answer'] !== 'electron-main') return `mcp-port: a request with ${label} got ${String(answer.status)}, not 403 from Electron main`
+    note(`mcp-port fence ${label}: ${String(answer.status)} ${String(answer.headers['x-berberine-answer'])}`)
+    if (answer.status !== 403 || answer.headers['x-berberine-answer'] !== 'electron-main') return `mcp-port: a request with ${label} got ${String(answer.status)}, not 403 from Electron main`
   }
   const direct = await rawRequest(hostHttpPort, '/mcp/token', { headers: { 'content-type': 'application/json' }, body: tokenBody('smoke direct') })
   note(`mcp-port direct: ${String(direct.status)} ${direct.text.slice(0, 120)}`)
-  if (direct.status !== 403 || direct.headers['x-deepwidgets-answer'] !== undefined) return `mcp-port: a request straight to the host port got ${String(direct.status)}, not 403 from the host`
+  if (direct.status !== 403 || direct.headers['x-berberine-answer'] !== undefined) return `mcp-port: a request straight to the host port got ${String(direct.status)}, not 403 from the host`
 
   const kill = await killHost('mcp-port')
   const gap = { unavailable: 0, other: [], badRetry: 0, fileChanged: false, mayHaveRun: [] }
@@ -3262,7 +3262,7 @@ async function checkMcpPortOwner(deadline) {
     if (answer.status === 200) { back = Date.now(); break }
     if (answer.status === 503) {
       gap.unavailable += 1
-      if (answer.headers['retry-after'] !== '1' || answer.headers['x-deepwidgets-answer'] !== 'electron-main') gap.badRetry += 1
+      if (answer.headers['retry-after'] !== '1' || answer.headers['x-berberine-answer'] !== 'electron-main') gap.badRetry += 1
       const now = readFile()
       if (now?.port !== file.port || now?.pid !== file.pid) gap.fileChanged = true
     } else if (answer.status === 502 && answer.headers['retry-after'] === undefined) {
@@ -3273,7 +3273,7 @@ async function checkMcpPortOwner(deadline) {
     await delay(50)
   }
   let gone
-  for (const match of readFileSync(logPath, 'utf8').matchAll(/deepwidgets-mcp-port (\{.*\})/g)) {
+  for (const match of readFileSync(logPath, 'utf8').matchAll(/berberine-mcp-port (\{.*\})/g)) {
     try {
       const event = JSON.parse(match[1])
       if (event.event === 'host-gone' && event.at >= kill.at) { gone = event.at; break }
@@ -3378,7 +3378,7 @@ async function checkCanvas(deadline) {
   ]
   const limitMs = 500
   const slug = 'canvas'
-  const seed = join(root, 'deepwidgets/mcp/widget/seed/canvas')
+  const seed = join(root, 'berberine/mcp/widget/seed/canvas')
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
     const result = await call('tools/call', { name, arguments: args })
@@ -3386,7 +3386,7 @@ async function checkCanvas(deadline) {
   }
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
   const profile = join(home, 'profiles', 'desktop')
-  const recordFile = join(profile, 'deepwidgets-seed-widgets.json')
+  const recordFile = join(profile, 'berberine-seed-widgets.json')
   const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
   const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
 
@@ -3396,12 +3396,12 @@ async function checkCanvas(deadline) {
   // The seed writes its log line after the install applies, so a moment after the window shows.
   for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
   note(`canvas seed lines=${JSON.stringify(seedLines())} record=${JSON.stringify(recorded())}`)
-  if (!existsSync(join(profile, 'deepwidgets-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
+  if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
   if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
   if (!seedLines().some((line) => line.includes('installed canvas'))) return `canvas: seed: the host log has no seed install of canvas: ${JSON.stringify(seedLines())}`
   const modeOff = await tool('widget_install', { dir: seed })
   if (modeOff.body?.error?.code !== 'mode-off') return `canvas: seed: with create off, widget_install of an agent did not give mode-off: ${JSON.stringify(modeOff.body)}`
-  writeFileSync(join(home, 'deepwidgets', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
+  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
 
   const installed = await tool('widget_install', { dir: seed })
   const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
@@ -3549,7 +3549,7 @@ async function readOrigin(slug, until) {
     if (targets.length !== 1) return { error: `${String(targets.length)} pages on ${prefix}` }
     const target = targets[0]
     return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({ url: location.href, origin: location.origin,
-  note: document.querySelector('[data-dw=note]')?.textContent ?? null, notice: document.querySelector('[data-dw=page-failed]')?.textContent ?? null,
+  note: document.querySelector('[data-brne=note]')?.textContent ?? null, notice: document.querySelector('[data-brne=page-failed]')?.textContent ?? null,
   catalog: window.__dw?.catalog ?? null, state: window.__dw?.state ?? null })`, Math.min(until, Date.now() + 3000))))
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'evaluate failed' }
@@ -3710,7 +3710,7 @@ async function checkServing(slug, dir, tool, deadline) {
 }
 
 async function checkLog(deadline) {
-  const folder = join(home, 'deepwidgets')
+  const folder = join(home, 'berberine')
   const tokenRequest = (port) => rawRequest(port, '/mcp/token', { headers: { 'content-type': 'application/json' }, body: tokenBody('smoke log') })
   let port
   while (port === undefined && Date.now() < deadline) {
@@ -3738,7 +3738,7 @@ async function checkLog(deadline) {
     }
     await delay(100)
   }
-  return 'log: the output of the app has no ctx.logger line of @deepwidgets/mcp'
+  return 'log: the output of the app has no ctx.logger line of @berberine/mcp'
 }
 
 async function checkWidget(page, deadline) {
@@ -3780,7 +3780,7 @@ async function checkWidgetRemoved(_main, deadline) {
   const slug = `smoke-removed-${Date.now().toString(36)}`
   const title = `removable ${slug}`
   await hostWidgets(deadline, `(widgets, slug, title) => {
-    globalThis.__deepwidgetsSmokeRemove = widgets.register({ slug, title, initialState: {},
+    globalThis.__berberineSmokeRemove = widgets.register({ slug, title, initialState: {},
       program: 'root = Card([CardHeader("' + title + '"), BarChart(["a", "b"], [Series("n", [1, 2])])])', actions: [] })
     return true
   }`, [slug, title])
@@ -3792,7 +3792,7 @@ async function checkWidgetRemoved(_main, deadline) {
   const hellos = await withWidgetWindows(deadline, countHellos())
   await withWidgetWindows(deadline, pauseStream())
   try {
-    await hostWidgets(deadline, 'async () => { await globalThis.__deepwidgetsSmokeRemove(); delete globalThis.__deepwidgetsSmokeRemove; return true }', [])
+    await hostWidgets(deadline, 'async () => { await globalThis.__berberineSmokeRemove(); delete globalThis.__berberineSmokeRemove; return true }', [])
     const removed = await pollWidget(page, Math.min(deadline, Date.now() + 10_000), (value) => value.state === 'state-removed')
     if (!removed.ok) return `widget removed: no removed state: ${JSON.stringify(removed.value?.dw ?? removed.value)}`
     // A page that opens the stream again would log connect and closed after removed within this wait (backoff 250 ms).
@@ -3821,7 +3821,7 @@ async function checkSlugOrigins(deadline) {
   for (const slug of ['xn--abc', 'a-', 'o'.repeat(63)]) {
     const title = `origin ${slug.slice(0, 12)}`
     await hostWidgets(deadline, `(widgets, slug, title) => {
-      globalThis.__deepwidgetsSmokeOrigin = widgets.register({ slug, title, initialState: {}, program: 'root = Card([CardHeader("' + title + '")])', actions: [] })
+      globalThis.__berberineSmokeOrigin = widgets.register({ slug, title, initialState: {}, program: 'root = Card([CardHeader("' + title + '")])', actions: [] })
       return true
     }`, [slug, title])
     const page = await findWidgetPage(slug, Math.min(deadline, Date.now() + 15_000))
@@ -3829,7 +3829,7 @@ async function checkSlugOrigins(deadline) {
     let origin
     if (page !== undefined) origin = await evaluate(page.webSocketDebuggerUrl, 'location.origin', deadline)
     note(`origins ${slug} page=${String(page?.url)} origin=${String(origin)} ok=${String(read?.ok)}`)
-    await hostWidgets(deadline, 'async () => { await globalThis.__deepwidgetsSmokeOrigin(); delete globalThis.__deepwidgetsSmokeOrigin; return true }', [])
+    await hostWidgets(deadline, 'async () => { await globalThis.__berberineSmokeOrigin(); delete globalThis.__berberineSmokeOrigin; return true }', [])
     if (page === undefined) return `origins: no window at ${widgetUrl(slug)}`
     if (read?.ok !== true) return `origins: the window of ${slug} did not load: ${JSON.stringify({ ...read?.value, text: read?.value?.text?.slice(0, 80) })}`
     if (origin !== `dsh-app://w-${slug}.widget`) return `origins: the page of ${slug} has the origin ${String(origin)}`
@@ -3843,28 +3843,28 @@ async function checkSlugOrigins(deadline) {
 function mainReadExpression() {
   return `JSON.stringify({
   dw: window.__dw === undefined ? null : { catalog: window.__dw.catalog, state: window.__dw.state, stream: window.__dw.stream, streamOpens: window.__dw.streamOpens, refreshes: window.__dw.refreshes, errors: window.__dw.errors },
-  problems: [...document.querySelectorAll('[data-dw=state-error], [data-dw=query-error], [data-dw=main-problem], [data-dw=control-error]')].map((node) => node.textContent),
-  tabs: [...document.querySelectorAll('[data-dw=tab]')].map((node) => node.textContent),
-  rows: [...document.querySelectorAll('[data-dw=widget-row]')].map((row) => ({
+  problems: [...document.querySelectorAll('[data-brne=state-error], [data-brne=query-error], [data-brne=main-problem], [data-brne=control-error]')].map((node) => node.textContent),
+  tabs: [...document.querySelectorAll('[data-brne=tab]')].map((node) => node.textContent),
+  rows: [...document.querySelectorAll('[data-brne=widget-row]')].map((row) => ({
     slug: row.dataset.slug,
     open: row.dataset.open,
-    rev: row.querySelector('[data-dw=state-rev]')?.dataset.rev ?? null,
-    status: row.querySelector('[data-dw=status]')?.dataset.kind ?? null,
-    viewer: row.querySelector('[data-dw=state-viewer]') !== null,
-    turnOff: row.querySelector('[data-dw=turn-off]') !== null,
-    turnOn: row.querySelector('[data-dw=turn-on]') !== null,
-    remove: row.querySelector('[data-dw=remove]') !== null,
-    window: row.querySelector('[data-dw=window]')?.dataset.window ?? null,
-    windowText: row.querySelector('[data-dw=window]')?.textContent ?? null,
-    show: row.querySelector('[data-dw=show]') !== null,
-    hide: row.querySelector('[data-dw=hide]') !== null,
-    layer: row.querySelector('[data-dw=layer]')?.dataset.layer ?? null,
-    layerSwitch: row.querySelector('[data-dw=layer-switch]')?.getAttribute('aria-checked') ?? null,
-    locked: row.querySelector('[data-dw=lock]')?.dataset.locked ?? null,
-    lockSwitch: row.querySelector('[data-dw=lock-switch]')?.getAttribute('aria-checked') ?? null,
-    position: row.querySelector('[data-dw=position]')?.dataset.position ?? null,
-    resetDisabled: row.querySelector('[data-dw=reset-position]')?.disabled ?? null,
-    busy: row.querySelector('[data-dw=row-busy]') !== null,
+    rev: row.querySelector('[data-brne=state-rev]')?.dataset.rev ?? null,
+    status: row.querySelector('[data-brne=status]')?.dataset.kind ?? null,
+    viewer: row.querySelector('[data-brne=state-viewer]') !== null,
+    turnOff: row.querySelector('[data-brne=turn-off]') !== null,
+    turnOn: row.querySelector('[data-brne=turn-on]') !== null,
+    remove: row.querySelector('[data-brne=remove]') !== null,
+    window: row.querySelector('[data-brne=window]')?.dataset.window ?? null,
+    windowText: row.querySelector('[data-brne=window]')?.textContent ?? null,
+    show: row.querySelector('[data-brne=show]') !== null,
+    hide: row.querySelector('[data-brne=hide]') !== null,
+    layer: row.querySelector('[data-brne=layer]')?.dataset.layer ?? null,
+    layerSwitch: row.querySelector('[data-brne=layer-switch]')?.getAttribute('aria-checked') ?? null,
+    locked: row.querySelector('[data-brne=lock]')?.dataset.locked ?? null,
+    lockSwitch: row.querySelector('[data-brne=lock-switch]')?.getAttribute('aria-checked') ?? null,
+    position: row.querySelector('[data-brne=position]')?.dataset.position ?? null,
+    resetDisabled: row.querySelector('[data-brne=reset-position]')?.disabled ?? null,
+    busy: row.querySelector('[data-brne=row-busy]') !== null,
   })),
 })`
 }
@@ -3941,7 +3941,7 @@ async function countedCalls(target, deadline) {
  * and the open row shows its state rev. Gives the failure text, or undefined.
  */
 async function openRowWithPrefetch(target, slug, deadline) {
-  const head = `[data-dw=widget-row][data-slug=${slug}] [data-dw=row-toggle]`
+  const head = `[data-brne=widget-row][data-slug=${slug}] [data-brne=row-toggle]`
   await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
   const entered = await evaluate(target.webSocketDebuggerUrl, `(() => {
     const node = document.querySelector(${JSON.stringify(head)})
@@ -4086,7 +4086,7 @@ async function checkMainCatchUp(target, deadline) {
   }
   // The new page has the row closed: the open row reads the query widget, and shows the rev.
   if (ready.ok) {
-    if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=row-toggle]', deadline) !== true) return 'main catch-up: no toggle in the row of sample'
+    if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=row-toggle]', deadline) !== true) return 'main catch-up: no toggle in the row of sample'
     ready = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
   }
   const wrapped = await evaluate(target.webSocketDebuggerUrl, "typeof window.__dwSmokeStream?.cut === 'function'", deadline)
@@ -4281,8 +4281,8 @@ async function checkMain(deadline) {
   // A loss of focus closes it: another window takes the focus.
   try {
     const other = await withMenuBar(deadline, `async function () {
-      const other = new (this.panel.constructor)({ width: 240, height: 120, show: false, title: 'deepWidgets smoke focus' })
-      globalThis.__deepwidgetsSmokeFocus = other
+      const other = new (this.panel.constructor)({ width: 240, height: 120, show: false, title: 'berberine smoke focus' })
+      globalThis.__berberineSmokeFocus = other
       other.show()
       other.focus()
       await new Promise((done) => { setTimeout(done, 300) })
@@ -4292,7 +4292,7 @@ async function checkMain(deadline) {
     note(`main panel after loss of focus=${JSON.stringify({ other, panel: blurred.value?.panel })}`)
     if (!blurred.ok) return `main: the panel did not close when it lost focus: ${JSON.stringify({ other, panel: blurred.value?.panel })}`
   } finally {
-    await withMenuBar(deadline, 'function () { globalThis.__deepwidgetsSmokeFocus?.destroy(); delete globalThis.__deepwidgetsSmokeFocus; return true }').catch(() => undefined)
+    await withMenuBar(deadline, 'function () { globalThis.__berberineSmokeFocus?.destroy(); delete globalThis.__berberineSmokeFocus; return true }').catch(() => undefined)
   }
 
   // A second launch opens the panel (widget.relaunch), on the Widgets tab (main_widget.provisional,
@@ -4323,7 +4323,7 @@ async function checkMain(deadline) {
 
 /**
  * main_widget.panel: Quit at the end of the tab bar ends the dev app. The page calls the action quit of main, the host
- * sends deepwidgets-quit to Electron main, and Electron main calls the quit function of the menu item, app.quit(). A
+ * sends berberine-quit to Electron main, and Electron main calls the quit function of the menu item, app.quit(). A
  * listener of before-quit in Electron main writes one line to the output of the app, so the check knows that the quit
  * went through before-quit. Each process of the app must end within 30 s. The step ends the app, so it runs last, and
  * only when no later check of the run needs the app.
@@ -4336,16 +4336,16 @@ async function checkMainQuit(target, deadline) {
     note(`main quit: skipped, the run also has ${later.join(', ')}`)
     return undefined
   }
-  const mark = `deepwidgets-smoke before-quit ${String(Date.now())}`
+  const mark = `berberine-smoke before-quit ${String(Date.now())}`
   await withMenuBar(deadline, `function () { this.menubar.app.once('before-quit', () => { console.log(${JSON.stringify(mark)}) }); return true }`)
   // The quit confirmation of before-quit shows a native box. The check logs the box and answers Quit in place of the operator.
-  const box = `deepwidgets-smoke quit-confirmation ${String(Date.now())}`
+  const box = `berberine-smoke quit-confirmation ${String(Date.now())}`
   await withMainInstance('DesktopQuitConfirmation', 'confirm', deadline, `function () { this.options.show = async (options) => { console.log(${JSON.stringify(box)} + ' ' + JSON.stringify(options.detail ?? '')); return { response: 0, checkboxChecked: false } }; return true }`)
   await withMenuBar(deadline, clickIconDeclaration())
   const opened = await pollMenuBar(Math.min(deadline, Date.now() + 15_000), (value) => value.panel?.visible === true)
   if (!opened.ok) return `main quit: the panel did not open: ${JSON.stringify(opened.value)}`
   const quitAt = Date.now()
-  if (await clickMain(target, '[data-dw=quit]', deadline) !== true) return 'main quit: no Quit in the tab bar'
+  if (await clickMain(target, '[data-brne=quit]', deadline) !== true) return 'main quit: no Quit in the tab bar'
   let electron = []
   for (const until = quitAt + 30_000; Date.now() < until; await delay(250)) {
     electron = []
@@ -4362,18 +4362,18 @@ async function checkMainQuit(target, deadline) {
 /** Read the Connect tab of the page of main (connect.wizard): the active tab, and each row with its state and button. */
 function connectReadExpression() {
   return `JSON.stringify({
-  active: document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null,
-  rows: [...document.querySelectorAll('[data-dw=connect-app]')].map((row) => {
-    const button = row.querySelector('[data-dw=connect], [data-dw=disconnect]')
+  active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
+  rows: [...document.querySelectorAll('[data-brne=connect-app]')].map((row) => {
+    const button = row.querySelector('[data-brne=connect], [data-brne=disconnect]')
     return {
-      app: row.dataset.app, state: row.dataset.state, busy: row.dataset.busy, text: row.querySelector('[data-dw=connect-state]')?.textContent ?? null,
-      button: button?.dataset.dw ?? null, disabled: button?.disabled ?? null,
-      preview: row.querySelector('[data-dw=connect-preview]')?.textContent ?? null,
-      afterAdd: row.querySelector('[data-dw=connect-after-add]')?.textContent ?? null,
-      error: row.querySelector('[data-dw=connect-error]')?.textContent ?? null,
+      app: row.dataset.app, state: row.dataset.state, busy: row.dataset.busy, text: row.querySelector('[data-brne=connect-state]')?.textContent ?? null,
+      button: button?.dataset.brne ?? null, disabled: button?.disabled ?? null,
+      preview: row.querySelector('[data-brne=connect-preview]')?.textContent ?? null,
+      afterAdd: row.querySelector('[data-brne=connect-after-add]')?.textContent ?? null,
+      error: row.querySelector('[data-brne=connect-error]')?.textContent ?? null,
     }
   }),
-  problems: [...document.querySelectorAll('[data-dw=main-problem], [data-dw=control-error], [data-dw=query-error], [data-dw=state-error]')].map((node) => node.textContent),
+  problems: [...document.querySelectorAll('[data-brne=main-problem], [data-brne=control-error], [data-brne=query-error], [data-brne=state-error]')].map((node) => node.textContent),
 })`
 }
 
@@ -4397,10 +4397,10 @@ function connectRow(value, app) {
   return value?.rows?.find((row) => row.app === app)
 }
 
-/** The entry deepwidgets of ~/.cursor/mcp.json in the HOME of the run, or the reason that it could not be read. */
+/** The entry berberine of ~/.cursor/mcp.json in the HOME of the run, or the reason that it could not be read. */
 function cursorEntry() {
   try {
-    return JSON.parse(readFileSync(join(connectHome, '.cursor', 'mcp.json'), 'utf8')).mcpServers?.deepwidgets ?? null
+    return JSON.parse(readFileSync(join(connectHome, '.cursor', 'mcp.json'), 'utf8')).mcpServers?.berberine ?? null
   } catch (error) {
     return { unreadable: error instanceof Error ? error.message : String(error) }
   }
@@ -4411,7 +4411,7 @@ function cursorEntry() {
  * the tools in the answer, the output, and the exit code.
  */
 async function adapterToolsList(app, until) {
-  const script = join(home, 'bin', 'deepwidgets-mcp')
+  const script = join(home, 'bin', 'berberine-mcp')
   const adapter = spawn(script, ['--app', app], { stdio: ['pipe', 'pipe', 'pipe'], env: { HOME: connectHome, PATH: '/usr/bin:/bin' } })
   let out = ''
   let err = ''
@@ -4434,7 +4434,7 @@ async function adapterToolsList(app, until) {
  * connected. Gives the failure text, or undefined.
  */
 async function cursorRound(target, round, fixedPath, deadline, soon) {
-  if (!await clickMain(target, '[data-dw=connect][data-app=cursor]', deadline)) return `connect (${round} round): no Connect button on the Cursor row`
+  if (!await clickMain(target, '[data-brne=connect][data-app=cursor]', deadline)) return `connect (${round} round): no Connect button on the Cursor row`
   const waiting = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'waiting' && connectRow(value, 'cursor').busy === 'false')
   const written = cursorEntry()
   note(`connect ${round} round after Connect=${JSON.stringify({ row: connectRow(waiting.value, 'cursor'), written })}`)
@@ -4451,7 +4451,7 @@ async function cursorRound(target, round, fixedPath, deadline, soon) {
   if (!connected.ok || connectRow(connected.value, 'cursor').text !== 'Connected') return `connect (${round} round): after the call, the Cursor row did not show Connected: ${JSON.stringify(connectRow(connected.value, 'cursor') ?? connected.value)}`
   if (round === 'first') await shootMain('connect.png', deadline, CONNECT_SHOTS)
 
-  if (!await clickMain(target, '[data-dw=disconnect][data-app=cursor]', deadline)) return `connect (${round} round): no Disconnect button on the Cursor row`
+  if (!await clickMain(target, '[data-brne=disconnect][data-app=cursor]', deadline)) return `connect (${round} round): no Disconnect button on the Cursor row`
   const disconnected = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'not-connected' && connectRow(value, 'cursor').busy === 'false')
   const left = cursorEntry()
   note(`connect ${round} round after Disconnect=${JSON.stringify({ row: connectRow(disconnected.value, 'cursor'), left })}`)
@@ -4501,7 +4501,7 @@ async function checkConnectPanel(deadline, soon) {
     if (target === undefined) await delay(250)
   }
   if (target === undefined) return `connect: no page at ${MAIN_PAGE_URL}`
-  const fixedPath = join(home, 'bin', 'deepwidgets-mcp')
+  const fixedPath = join(home, 'bin', 'berberine-mcp')
   const first = await pollConnect(target, soon(60_000), (value) => value.active === 'Connect' && connectRow(value, 'cursor')?.state === 'not-connected')
   note(`connect first read=${JSON.stringify(first.value)}`)
   if (first.value?.active !== 'Connect') return `connect: the panel did not show the Connect tab at the first start: ${JSON.stringify(first.value)}`
@@ -4528,7 +4528,7 @@ async function checkConnectPanel(deadline, soon) {
   if (claude !== connectBin) return `connect: the host finds claude in ${String(claude)}, not the stub in ${connectBin}`
   const idle = await pollConnect(target, soon(), (value) => connectRow(value, 'claude-code')?.button === 'connect')
   if (!idle.ok) return `connect: the Claude Code row has no Connect button: ${JSON.stringify(connectRow(idle.value, 'claude-code') ?? idle.value)}`
-  if (!await clickMain(target, '[data-dw=connect][data-app=claude-code]', deadline)) return 'connect: no Connect button on the Claude Code row'
+  if (!await clickMain(target, '[data-brne=connect][data-app=claude-code]', deadline)) return 'connect: no Connect button on the Claude Code row'
   const busy = await pollConnect(target, soon(5000), (value) => connectRow(value, 'claude-code')?.busy === 'true' && connectRow(value, 'claude-code').disabled === true)
   if (!busy.ok) return `connect: while the change of Claude Code runs, its button is not off: ${JSON.stringify(connectRow(busy.value, 'claude-code') ?? busy.value)}`
   const asked = Date.now()
@@ -4542,7 +4542,7 @@ async function checkConnectPanel(deadline, soon) {
   const args = existsSync(connectCliLog) ? readFileSync(connectCliLog, 'utf8').trim() : ''
   note(`connect after the change of the stub=${JSON.stringify({ row: connectRow(ended.value, 'claude-code'), args })}`)
   if (!ended.ok) return `connect: the change of Claude Code did not end: ${JSON.stringify(connectRow(ended.value, 'claude-code') ?? ended.value)}`
-  if (args !== `claude mcp add --scope user deepwidgets -- ${fixedPath} --app claude-code`) return `connect: the stub claude got ${JSON.stringify(args)}`
+  if (args !== `claude mcp add --scope user berberine -- ${fixedPath} --app claude-code`) return `connect: the stub claude got ${JSON.stringify(args)}`
   if (ended.value.problems.length > 0) return `connect: the page shows problems: ${JSON.stringify(ended.value.problems)}`
   return undefined
 }
@@ -4550,36 +4550,36 @@ async function checkConnectPanel(deadline, soon) {
 /** Press the tab `index` of the page of main. Radix activates a tab on mousedown. */
 function pressMainTab(target, index, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-dw=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
   })()`, deadline)
 }
 
 /** The title of the active tab of the page of main. */
 function activeMainTab(target, deadline) {
-  return evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null", deadline)
+  return evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null", deadline)
 }
 
 /** Read the Settings tab of the page of main (main_widget.settings). */
 function settingsReadExpression() {
   return `JSON.stringify({
-  active: document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null,
-  modes: [...document.querySelectorAll('[data-dw=mode]')].map((row) => {
-    const control = row.querySelector('[data-dw=mode-switch]')
-    return { mode: row.dataset.mode, checked: control?.getAttribute('aria-checked') ?? null, disabled: control?.disabled ?? null, always: row.querySelector('[data-dw=mode-always-on]') !== null }
+  active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
+  modes: [...document.querySelectorAll('[data-brne=mode]')].map((row) => {
+    const control = row.querySelector('[data-brne=mode-switch]')
+    return { mode: row.dataset.mode, checked: control?.getAttribute('aria-checked') ?? null, disabled: control?.disabled ?? null, always: row.querySelector('[data-brne=mode-always-on]') !== null }
   }),
-  modesDone: Number(document.querySelector('[data-dw=settings-modes]')?.dataset.done ?? 'NaN'),
-  modesBusy: document.querySelector('[data-dw=settings-modes]')?.dataset.busy ?? null,
-  settingsFile: document.querySelector('[data-dw=settings-file]')?.textContent ?? null,
-  settingsError: document.querySelector('[data-dw=settings-error]')?.textContent ?? null,
-  agents: document.querySelector('[data-dw=agents-note]')?.textContent ?? null,
-  port: document.querySelector('[data-dw=mcp-port]')?.textContent ?? null,
-  portFile: document.querySelector('[data-dw=mcp-port-file]')?.textContent ?? null,
-  copies: [...document.querySelectorAll('[data-dw=copy-port], [data-dw=copy-port-file]')].map((node) => node.dataset.dw),
-  login: (() => { const node = document.querySelector('[data-dw=login-switch]'); return node === null ? null : { checked: node.getAttribute('aria-checked'), disabled: node.disabled } })(),
-  loginNote: document.querySelector('[data-dw=login-note]')?.textContent ?? null,
-  loginStatus: document.querySelector('[data-dw=login-status]')?.textContent ?? null,
-  problems: [...document.querySelectorAll('[data-dw=main-problem], [data-dw=control-error], [data-dw=query-error], [data-dw=state-error]')].map((node) => node.textContent),
+  modesDone: Number(document.querySelector('[data-brne=settings-modes]')?.dataset.done ?? 'NaN'),
+  modesBusy: document.querySelector('[data-brne=settings-modes]')?.dataset.busy ?? null,
+  settingsFile: document.querySelector('[data-brne=settings-file]')?.textContent ?? null,
+  settingsError: document.querySelector('[data-brne=settings-error]')?.textContent ?? null,
+  agents: document.querySelector('[data-brne=agents-note]')?.textContent ?? null,
+  port: document.querySelector('[data-brne=mcp-port]')?.textContent ?? null,
+  portFile: document.querySelector('[data-brne=mcp-port-file]')?.textContent ?? null,
+  copies: [...document.querySelectorAll('[data-brne=copy-port], [data-brne=copy-port-file]')].map((node) => node.dataset.brne),
+  login: (() => { const node = document.querySelector('[data-brne=login-switch]'); return node === null ? null : { checked: node.getAttribute('aria-checked'), disabled: node.disabled } })(),
+  loginNote: document.querySelector('[data-brne=login-note]')?.textContent ?? null,
+  loginStatus: document.querySelector('[data-brne=login-status]')?.textContent ?? null,
+  problems: [...document.querySelectorAll('[data-brne=main-problem], [data-brne=control-error], [data-brne=query-error], [data-brne=state-error]')].map((node) => node.textContent),
 })`
 }
 
@@ -4606,7 +4606,7 @@ function withLoginItem(deadline, declaration) {
 /** The settings file of the run, parsed, or the reason that it could not be read. */
 function settingsFileValue() {
   try {
-    return JSON.parse(readFileSync(join(home, 'deepwidgets', 'settings.json'), 'utf8'))
+    return JSON.parse(readFileSync(join(home, 'berberine', 'settings.json'), 'utf8'))
   } catch (error) {
     return { unreadable: error instanceof Error ? error.message : String(error) }
   }
@@ -4624,8 +4624,8 @@ function settingsFileValue() {
  */
 async function checkMainSettings(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
-  const settingsFile = join(home, 'deepwidgets', 'settings.json')
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const settingsFile = join(home, 'berberine', 'settings.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   const modeRow = (name) => (value) => value.modes?.find((mode) => mode.mode === name)
   const create = modeRow('create')
   const windowMode = modeRow('window')
@@ -4649,13 +4649,13 @@ async function checkMainSettings(target, deadline) {
   // A dev run never registers a login item: a set through main refuses, and Electron main calls no setLoginItemSettings.
   await withLoginItem(deadline, `function () {
     const app = this.app
-    globalThis.__deepwidgetsSmokeLogin = { calls: [], own: Object.getOwnPropertyDescriptor(app, 'setLoginItemSettings') }
-    app.setLoginItemSettings = (...args) => { globalThis.__deepwidgetsSmokeLogin.calls.push(args) }
+    globalThis.__berberineSmokeLogin = { calls: [], own: Object.getOwnPropertyDescriptor(app, 'setLoginItemSettings') }
+    app.setLoginItemSettings = (...args) => { globalThis.__berberineSmokeLogin.calls.push(args) }
     return true
   }`)
   let login
   try {
-    await clickMain(target, '[data-dw=login-switch]', deadline)
+    await clickMain(target, '[data-brne=login-switch]', deadline)
     const refused = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `(async () => {
       const answer = await fetch('/api/widgets/main/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'setLoginItem', args: { open: true } }) })
       return JSON.stringify({ status: answer.status, body: await answer.json() })
@@ -4663,16 +4663,16 @@ async function checkMainSettings(target, deadline) {
     await delay(300)
     login = await withLoginItem(deadline, `function () {
       const settings = this.app.getLoginItemSettings({ type: 'mainAppService' })
-      return { calls: globalThis.__deepwidgetsSmokeLogin.calls.length, openAtLogin: settings.openAtLogin, status: settings.status ?? null }
+      return { calls: globalThis.__berberineSmokeLogin.calls.length, openAtLogin: settings.openAtLogin, status: settings.status ?? null }
     }`)
     note(`main settings login refused=${JSON.stringify(refused)} electron=${JSON.stringify(login)} shown=${String(read.loginStatus)}`)
     if (refused.body?.ok !== true || refused.body.result?.ok !== false || refused.body.result.code !== 'dev-run') return `main settings: a set of the login item in a dev run did not refuse with dev-run: ${JSON.stringify(refused)}`
   } finally {
     await withLoginItem(deadline, `function () {
-      const saved = globalThis.__deepwidgetsSmokeLogin
+      const saved = globalThis.__berberineSmokeLogin
       if (saved?.own === undefined) delete this.app.setLoginItemSettings
       else Object.defineProperty(this.app, 'setLoginItemSettings', saved.own)
-      delete globalThis.__deepwidgetsSmokeLogin
+      delete globalThis.__berberineSmokeLogin
       return true
     }`).catch(() => undefined)
   }
@@ -4683,10 +4683,10 @@ async function checkMainSettings(target, deadline) {
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
     const names = ['settings-modes', 'settings-login', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
-    const nodes = [...document.querySelectorAll(names.map((name) => '[data-dw=' + name + ']').join(', '))]
-    const advanced = document.querySelector('[data-dw=settings-advanced]')
-    return { order: nodes.map((node) => node.dataset.dw), open: advanced?.open ?? null,
-      inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-dw=' + name + ']') !== null && advanced !== null) }
+    const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
+    const advanced = document.querySelector('[data-brne=settings-advanced]')
+    return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
+      inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
   if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
@@ -4695,7 +4695,7 @@ async function checkMainSettings(target, deadline) {
   }
   await shootMain('settings.png', deadline, SETTINGS_SHOTS)
   // The kit checks below read and press the controls of the kit section, so Advanced opens.
-  await evaluate(target.webSocketDebuggerUrl, "(() => { const node = document.querySelector('[data-dw=settings-advanced]'); if (node !== null) node.open = true; return true })()", deadline)
+  await evaluate(target.webSocketDebuggerUrl, "(() => { const node = document.querySelector('[data-brne=settings-advanced]'); if (node !== null) node.open = true; return true })()", deadline)
 
   // The switch of create writes the settings file, and the next widget_install reads it.
   const call = await mcpClient(deadline)
@@ -4712,7 +4712,7 @@ async function checkMainSettings(target, deadline) {
   if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
   const turn = async (mode = 'create') => {
     const before = (await pollSettings(target, soon(), () => true)).value?.modesDone
-    if (await clickMain(target, `[data-dw=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
+    if (await clickMain(target, `[data-brne=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
     const ended = await pollSettings(target, soon(), (value) => value.modesDone === before + 1 && value.modesBusy === 'false')
     return ended.ok ? undefined : `the call of the switch did not end: ${JSON.stringify(ended.value)}`
   }
@@ -4769,25 +4769,25 @@ async function checkMainSettings(target, deadline) {
 /** Read the section "Widget kit" of the Settings tab (kit.pane.view), or null when the page has no such section. */
 function kitReadExpression() {
   return `JSON.stringify((() => {
-  const section = document.querySelector('[data-dw=settings-kit]')
+  const section = document.querySelector('[data-brne=settings-kit]')
   if (section === null) return null
-  const last = section.querySelector('[data-dw=kit-last]')
+  const last = section.querySelector('[data-brne=kit-last]')
   const off = (selector) => [...section.querySelectorAll(selector)].map((node) => node.disabled)
   return {
-    status: section.querySelector('[data-dw=kit-status]')?.dataset.status ?? null,
-    version: section.querySelector('[data-dw=kit-version]')?.textContent ?? null,
-    core: [...section.querySelectorAll('[data-dw=kit-core]')].map((row) => ({ name: row.dataset.name, lock: row.querySelector('[data-dw=kit-lock]') !== null })),
-    extras: [...section.querySelectorAll('[data-dw=kit-extra]')].map((row) => row.dataset.name),
-    refuse: [...section.querySelectorAll('[data-dw=kit-refuse-row]')].map((row) => row.dataset.name),
-    change: section.querySelector('[data-dw=kit-change]')?.textContent ?? null,
+    status: section.querySelector('[data-brne=kit-status]')?.dataset.status ?? null,
+    version: section.querySelector('[data-brne=kit-version]')?.textContent ?? null,
+    core: [...section.querySelectorAll('[data-brne=kit-core]')].map((row) => ({ name: row.dataset.name, lock: row.querySelector('[data-brne=kit-lock]') !== null })),
+    extras: [...section.querySelectorAll('[data-brne=kit-extra]')].map((row) => row.dataset.name),
+    refuse: [...section.querySelectorAll('[data-brne=kit-refuse-row]')].map((row) => row.dataset.name),
+    change: section.querySelector('[data-brne=kit-change]')?.textContent ?? null,
     last: last === null ? null : { kind: last.dataset.kind, ok: last.dataset.ok, code: last.dataset.code, text: last.textContent },
-    refuseNote: section.querySelector('[data-dw=kit-refuse-note]')?.textContent ?? null,
-    fields: { add: section.querySelector('[data-dw=kit-add-field]')?.value ?? null, refuse: section.querySelector('[data-dw=kit-refuse-add-field]')?.value ?? null },
-    addOff: section.querySelector('[data-dw=kit-add]')?.disabled ?? null,
-    refuseAddOff: section.querySelector('[data-dw=kit-refuse-add]')?.disabled ?? null,
-    removeOff: off('[data-dw=kit-remove]'),
-    refuseRemoveOff: off('[data-dw=kit-refuse-remove]'),
-    problems: [...section.querySelectorAll('[data-dw=main-problem], [data-dw=control-error], [data-dw=kit-refuse-error], [data-dw=kit-unavailable]')].map((node) => node.textContent),
+    refuseNote: section.querySelector('[data-brne=kit-refuse-note]')?.textContent ?? null,
+    fields: { add: section.querySelector('[data-brne=kit-add-field]')?.value ?? null, refuse: section.querySelector('[data-brne=kit-refuse-add-field]')?.value ?? null },
+    addOff: section.querySelector('[data-brne=kit-add]')?.disabled ?? null,
+    refuseAddOff: section.querySelector('[data-brne=kit-refuse-add]')?.disabled ?? null,
+    removeOff: off('[data-brne=kit-remove]'),
+    refuseRemoveOff: off('[data-brne=kit-refuse-remove]'),
+    problems: [...section.querySelectorAll('[data-brne=main-problem], [data-brne=control-error], [data-brne=kit-refuse-error], [data-brne=kit-unavailable]')].map((node) => node.textContent),
   }
 })())`
 }
@@ -4831,8 +4831,8 @@ async function callMain(target, action, args, deadline) {
  * keeps its button off also with text in its field.
  */
 async function readKitControls(target, deadline) {
-  await typeKitField(target, '[data-dw=kit-add-field]', 'ms@^2', deadline)
-  await typeKitField(target, '[data-dw=kit-refuse-add-field]', 'core-js', deadline)
+  await typeKitField(target, '[data-brne=kit-add-field]', 'ms@^2', deadline)
+  await typeKitField(target, '[data-brne=kit-refuse-add-field]', 'core-js', deadline)
   await delay(150)
   return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, kitReadExpression(), deadline)))
 }
@@ -4881,7 +4881,7 @@ async function checkMainKitStart(target, deadline) {
  * the status ready, and 10 core rows, each with a lock mark. An add of date-fns@^4 through the page shows the status
  * changing, then its row. While a change runs, each control of the section is off: an add of ms@^2 runs while date-fns
  * has its Remove button. Remove in the row of date-fns takes it away, and the remove button of left-pad empties the
- * refuse list. Each change runs pnpm online. The check saves $TMPDIR/deepwidgets-main-settings/settings-kit.png with
+ * refuse list. Each change runs pnpm online. The check saves $TMPDIR/berberine-main-settings/settings-kit.png with
  * the row of date-fns.
  */
 async function checkMainKit(target, deadline) {
@@ -4897,9 +4897,9 @@ async function checkMainKit(target, deadline) {
 
   // An add through the page. While it runs, the controls are off.
   const add = async (spec) => {
-    if (await typeKitField(target, '[data-dw=kit-add-field]', spec, deadline) !== true) return { problem: 'no Add field' }
+    if (await typeKitField(target, '[data-brne=kit-add-field]', spec, deadline) !== true) return { problem: 'no Add field' }
     await delay(200)
-    if (await clickMain(target, '[data-dw=kit-add]', deadline) !== true) return { problem: 'no Add button' }
+    if (await clickMain(target, '[data-brne=kit-add]', deadline) !== true) return { problem: 'no Add button' }
     const started = await pollKit(target, Math.min(deadline, Date.now() + 15_000), (kit) => kit?.status === 'changing' || kit?.extras?.includes(spec.split('@')[0]) === true)
     const controls = await readKitControls(target, deadline)
     const added = await pollKit(target, change(), (kit) => kit?.status === 'ready' && kit.extras.includes(spec.split('@')[0]))
@@ -4913,9 +4913,9 @@ async function checkMainKit(target, deadline) {
   if (!dateFns.added.ok) return `main kit: after Add, the row of date-fns does not show with the status ready: ${JSON.stringify(dateFns.added.value)}`
   if (dateFns.added.value.last?.kind !== 'add' || dateFns.added.value.last.ok !== 'true' || dateFns.added.value.problems.length > 0) return `main kit: the last change of the add is not clean: ${JSON.stringify(dateFns.added.value)}`
   // The screenshot shows the fields empty, not the text of the control reads.
-  await typeKitField(target, '[data-dw=kit-add-field]', '', deadline)
-  await typeKitField(target, '[data-dw=kit-refuse-add-field]', '', deadline)
-  await evaluate(target.webSocketDebuggerUrl, "(() => { document.querySelector('[data-dw=kit-extra][data-name=\"date-fns\"]')?.scrollIntoView({ block: 'center' }); return true })()", deadline)
+  await typeKitField(target, '[data-brne=kit-add-field]', '', deadline)
+  await typeKitField(target, '[data-brne=kit-refuse-add-field]', '', deadline)
+  await evaluate(target.webSocketDebuggerUrl, "(() => { document.querySelector('[data-brne=kit-extra][data-name=\"date-fns\"]')?.scrollIntoView({ block: 'center' }); return true })()", deadline)
   await delay(300)
   await shootMain('settings-kit.png', deadline, SETTINGS_SHOTS)
 
@@ -4925,28 +4925,28 @@ async function checkMainKit(target, deadline) {
   if (ms.controls.status !== 'changing' || !kitControlsOff(ms.controls) || ms.controls.removeOff.length === 0) return `main kit: while the add of ms runs, a control of the section is on: ${JSON.stringify(ms.controls)}`
   if (!ms.added.ok) return `main kit: after Add, the row of ms does not show with the status ready: ${JSON.stringify(ms.added.value)}`
 
-  if (await clickMain(target, '[data-dw=kit-remove][data-name="date-fns"]', deadline) !== true) return 'main kit: no Remove in the row of date-fns'
+  if (await clickMain(target, '[data-brne=kit-remove][data-name="date-fns"]', deadline) !== true) return 'main kit: no Remove in the row of date-fns'
   const removed = await pollKit(target, change(), (kit) => kit?.status === 'ready' && !kit.extras.includes('date-fns') && kit.last?.kind === 'remove')
   note(`main kit removed=${JSON.stringify(removed.value)}`)
   if (!removed.ok) return `main kit: after Remove, the row of date-fns is still there: ${JSON.stringify(removed.value)}`
   if (removed.value.last.ok !== 'true' || removed.value.problems.length > 0) return `main kit: the last change of the remove is not clean: ${JSON.stringify(removed.value)}`
 
-  if (await clickMain(target, '[data-dw=kit-refuse-remove][data-name="left-pad"]', deadline) !== true) return 'main kit: no remove button in the row of left-pad'
+  if (await clickMain(target, '[data-brne=kit-refuse-remove][data-name="left-pad"]', deadline) !== true) return 'main kit: no remove button in the row of left-pad'
   const cleared = await pollKit(target, Math.min(deadline, Date.now() + 15_000), (kit) => kit?.refuse?.length === 0 && kit.problems.length === 0)
   if (!cleared.ok) return `main kit: the remove button of left-pad did not empty the refuse list: ${JSON.stringify(cleared.value)}`
-  await typeKitField(target, '[data-dw=kit-add-field]', '', deadline)
-  await typeKitField(target, '[data-dw=kit-refuse-add-field]', '', deadline)
+  await typeKitField(target, '[data-brne=kit-add-field]', '', deadline)
+  await typeKitField(target, '[data-brne=kit-refuse-add-field]', '', deadline)
   await evaluate(target.webSocketDebuggerUrl, "(() => { window.scrollTo(0, 0); return true })()", deadline)
   return undefined
 }
 
 /**
- * The boot added @deepwidgets/widget-main to the profile of DSH_SMOKE_OLD_PROFILE, in its template place, and Electron
+ * The boot added @berberine/widget-main to the profile of DSH_SMOKE_OLD_PROFILE, in its template place, and Electron
  * main logged the change. With DSH_SMOKE_MAIN=1, the panel then shows the main widget.
  */
 function checkOldProfile() {
   const bundles = JSON.parse(readFileSync(join(desktopProfile, 'package.json'), 'utf8')).dsh?.profile?.bundles
-  const logged = readFileSync(logPath, 'utf8').includes('deepwidgets-profile: added the template bundles @deepwidgets/widget-main to ')
+  const logged = readFileSync(logPath, 'utf8').includes('berberine-profile: added the template bundles @berberine/widget-main to ')
   note(`old profile bundles=${JSON.stringify(bundles)} logged=${String(logged)}`)
   if (JSON.stringify(bundles) !== JSON.stringify(PROFILE_BUNDLES)) return `old profile: the bundles are ${JSON.stringify(bundles)}`
   return logged ? undefined : 'old profile: Electron main did not log the added bundle'
@@ -4960,7 +4960,7 @@ async function checkMainPage(target, closed, deadline) {
   note(`main first=${JSON.stringify(first.value)}`)
   if (!first.ok) return `main: no row of sample: ${JSON.stringify(first.value)}`
   const read = first.value
-  if (read.dw.catalog !== 'deepwidgets-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
+  if (read.dw.catalog !== 'berberine-main@1') return `main: the page has the catalog ${String(read.dw.catalog)}`
   if (read.rows.some((row) => row.slug === 'main')) return 'main: the page has a row for main'
   if (read.problems.length > 0) return `main: the page shows a problem: ${JSON.stringify(read.problems)}`
   if (JSON.stringify(read.tabs) !== '["Widgets","Connect","Settings"]') return `main: the tabs are ${JSON.stringify(read.tabs)}`
@@ -4989,10 +4989,10 @@ async function checkMainPage(target, closed, deadline) {
   // control_state_lost_on_close: a switch to Settings and back keeps the row open (the tab panels stay mounted).
   // Radix activates a tab on mousedown.
   const pressTab = (index) => evaluate(target.webSocketDebuggerUrl, `(() => {
-    document.querySelectorAll('[data-dw=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
   })()`, deadline)
-  const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-dw=tab][data-state=active]')?.textContent ?? null", deadline)
+  const activeTab = () => evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null", deadline)
   await pressTab(SETTINGS_TAB)
   await delay(300)
   const switched = await activeTab()
@@ -5006,7 +5006,7 @@ async function checkMainPage(target, closed, deadline) {
 
   // Turn off and Turn on from the page: the status of the row follows, and the row stays open.
   for (const [button, status] of [['turn-off', 'turned-off'], ['turn-on', 'live']]) {
-    if (await clickMain(target, `[data-dw=widget-row][data-slug=sample] [data-dw=${button}]`, deadline) !== true) {
+    if (await clickMain(target, `[data-brne=widget-row][data-slug=sample] [data-brne=${button}]`, deadline) !== true) {
       const now = await pollMain(target, Date.now() + 1000, () => true)
       const bar = await withMenuBar(deadline, menuBarReadDeclaration()).catch((error) => ({ error: String(error) }))
       return `main: no ${button} in the row of sample: ${JSON.stringify({ page: now.value, panel: bar.panel ?? bar })}`
@@ -5019,7 +5019,7 @@ async function checkMainPage(target, closed, deadline) {
   // main_widget.window_state: Hide in the row of sample hides its floating window, and the row shows Hidden with Show.
   // Show shows the window again, and the row shows Shown with Hide.
   for (const [button, window, text, visible] of [['hide', 'hidden', 'Hidden', false], ['show', 'shown', 'Shown', true]]) {
-    if (await clickMain(target, `[data-dw=widget-row][data-slug=sample] [data-dw=${button}]`, deadline) !== true) {
+    if (await clickMain(target, `[data-brne=widget-row][data-slug=sample] [data-brne=${button}]`, deadline) !== true) {
       return `main: no ${button} in the row of sample: ${JSON.stringify(sampleRow((await pollMain(target, Date.now() + 1000, () => true)).value))}`
     }
     const other = button === 'hide' ? 'show' : 'hide'
@@ -5041,7 +5041,7 @@ async function checkMainPage(target, closed, deadline) {
   note(`main pill close=${JSON.stringify({ window: pillClosed?.ok, row: sampleRow(closedRow.value) })}`)
   if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}`
   if (!closedRow.ok) return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}`
-  if (await clickMain(target, '[data-dw=widget-row][data-slug=sample] [data-dw=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
+  if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
   // panel_row_silent_on_chip: Minimise in the menu of the pill makes the row show Minimised with Hide, and a click on
@@ -5072,31 +5072,31 @@ async function checkMainPage(target, closed, deadline) {
 /** Read the Widgets tab of the page of main (main_widget.widgets): the grid, each tile, each card, and the head. */
 function tilesReadExpression() {
   return `JSON.stringify((() => {
-  const grid = document.querySelector('[data-dw=grid]')
+  const grid = document.querySelector('[data-brne=grid]')
   const face = (node) => ({
     slug: node.dataset.slug, face: node.dataset.face, lead: node.dataset.lead, open: node.dataset.open, hidden: node.hidden,
-    eye: node.querySelector('[data-dw=eye]')?.dataset.action ?? null,
-    power: node.querySelector('[data-dw=power]')?.getAttribute('aria-checked') ?? null,
-    strip: node.querySelector('[data-dw=tile-strip]') !== null,
-    status: node.querySelector('[data-dw=status]')?.dataset.kind ?? null,
-    reason: node.querySelector('[data-dw=card-reason]')?.textContent ?? null,
-    reload: node.querySelector('[data-dw=reload]') !== null,
-    busy: node.querySelector('[data-dw=row-busy]') !== null,
+    eye: node.querySelector('[data-brne=eye]')?.dataset.action ?? null,
+    power: node.querySelector('[data-brne=power]')?.getAttribute('aria-checked') ?? null,
+    strip: node.querySelector('[data-brne=tile-strip]') !== null,
+    status: node.querySelector('[data-brne=status]')?.dataset.kind ?? null,
+    reason: node.querySelector('[data-brne=card-reason]')?.textContent ?? null,
+    reload: node.querySelector('[data-brne=reload]') !== null,
+    busy: node.querySelector('[data-brne=row-busy]') !== null,
     width: Math.round(node.getBoundingClientRect().width),
   })
   return {
-    open: document.querySelector('[data-dw=widget-table]')?.dataset.open ?? null,
+    open: document.querySelector('[data-brne=widget-table]')?.dataset.open ?? null,
     columns: grid?.dataset.columns ?? null,
     compact: grid?.dataset.compact ?? null,
     drawnColumns: grid === null ? null : getComputedStyle(grid).gridTemplateColumns.split(' ').filter((part) => part !== '').length,
     gridWidth: grid === null ? null : Math.round(grid.getBoundingClientRect().width),
-    tiles: [...document.querySelectorAll('[data-dw=grid] > [data-dw=widget-row]:not([data-face=card])')].map(face),
-    cards: [...document.querySelectorAll('[data-dw=grid] > [data-dw=widget-row][data-face=card]')].map(face),
-    onScreen: document.querySelector('[data-dw=on-screen]')?.textContent ?? null,
-    showAll: document.querySelector('[data-dw=show-all]')?.disabled ?? null,
-    hideAll: document.querySelector('[data-dw=hide-all]')?.disabled ?? null,
-    filter: document.querySelector('[data-dw=widget-filter]') !== null,
-    problems: [...document.querySelectorAll('[data-dw=main-problem], [data-dw=control-error]')].map((node) => node.textContent),
+    tiles: [...document.querySelectorAll('[data-brne=grid] > [data-brne=widget-row]:not([data-face=card])')].map(face),
+    cards: [...document.querySelectorAll('[data-brne=grid] > [data-brne=widget-row][data-face=card]')].map(face),
+    onScreen: document.querySelector('[data-brne=on-screen]')?.textContent ?? null,
+    showAll: document.querySelector('[data-brne=show-all]')?.disabled ?? null,
+    hideAll: document.querySelector('[data-brne=hide-all]')?.disabled ?? null,
+    filter: document.querySelector('[data-brne=widget-filter]') !== null,
+    problems: [...document.querySelectorAll('[data-brne=main-problem], [data-brne=control-error]')].map((node) => node.textContent),
   }
 })())`
 }
@@ -5117,11 +5117,11 @@ async function pollTiles(target, until, accept) {
 }
 
 /**
- * A widget bundle for the grid checks: the slug `smoke-tile-<n>` in the row `deepwidgets-widget-smoke-tile-<n>`, with
+ * A widget bundle for the grid checks: the slug `smoke-tile-<n>` in the row `berberine-widget-smoke-tile-<n>`, with
  * one query. It installs through the plugin manager with no gates, as the fixture of the blame check. Gives its folder.
  */
 function writeTileBundle(n) {
-  const name = `deepwidgets-widget-smoke-tile-${String(n)}`
+  const name = `berberine-widget-smoke-tile-${String(n)}`
   const folder = join(temp, 'tiles', `tile-${String(n)}`)
   return mkdir(folder, { recursive: true }).then(() => {
     writeFileSync(join(folder, 'package.json'), `${JSON.stringify({ name, version: '1.0.0', type: 'module', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2)}\n`)
@@ -5177,14 +5177,14 @@ async function shootTiles(target, name, deadline) {
  * shows each one. With 8 tiles the grid has three compact columns. The detail of sample has its controls. An agent
  * widget whose timer throws crashes the host, and the next host shows it as a card with the reason. After a change of
  * its source, Reload in the card reinstalls it, and it is a tile again. The check saves grid-1.png, grid-5.png,
- * grid-8.png, detail.png, and failed.png in $TMPDIR/deepwidgets-main-tiles/.
+ * grid-8.png, detail.png, and failed.png in $TMPDIR/berberine-main-tiles/.
  */
 async function checkMainTiles(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const tile = (value, slug) => value.tiles?.find((item) => item.slug === slug)
-  const inTile = (slug, control) => `[data-dw=widget-row][data-slug="${slug}"] [data-dw=${control}]`
+  const inTile = (slug, control) => `[data-brne=widget-row][data-slug="${slug}"] [data-brne=${control}]`
   await pressMainTab(target, 0, deadline)
-  await clickMain(target, '[data-dw=detail-back]', deadline)
+  await clickMain(target, '[data-brne=detail-back]', deadline)
 
   // One tile: sample spans the row, on screen, with its strip.
   const one = await pollTiles(target, soon(), (value) => value.open === 'false' && value.tiles?.length === 1 && tile(value, 'sample')?.face === 'shown')
@@ -5240,7 +5240,7 @@ async function checkMainTiles(target, deadline) {
     await shootTiles(target, 'grid-5.png', deadline)
     const slugs = five.value.tiles.map((item) => item.slug)
     for (const [button, face, visible, count] of [['hide-all', 'hidden', false, 0], ['show-all', 'shown', true, 5]]) {
-      if (await clickMain(target, `[data-dw=${button}]`, deadline) !== true) return `main tiles: no ${button}`
+      if (await clickMain(target, `[data-brne=${button}]`, deadline) !== true) return `main tiles: no ${button}`
       const all = await pollTiles(target, soon(), (value) => value.tiles?.length === 5 && value.tiles.every((item) => item.face === face) && value.onScreen === `On screen · ${String(count)} of 5`)
       const windows = []
       for (const slug of slugs) windows.push(await waitWindowShown(slug, visible, soon()))
@@ -5269,7 +5269,7 @@ async function checkMainTiles(target, deadline) {
     note(`main tiles detail=${JSON.stringify(detail.value?.rows?.find((item) => item.slug === 'sample') ?? detail.value)}`)
     if (!detail.ok) return `main tiles: the detail of sample does not show its controls, its window, and its state rev: ${JSON.stringify(detail.value?.rows?.find((item) => item.slug === 'sample') ?? detail.value)}`
     await shootTiles(target, 'detail.png', deadline)
-    await clickMain(target, '[data-dw=detail-back]', deadline)
+    await clickMain(target, '[data-brne=detail-back]', deadline)
     const back = await pollTiles(target, soon(), (value) => value.open === 'false' && value.tiles?.length === 8)
     if (!back.ok) return `main tiles: the back control of the detail did not show the grid again: ${JSON.stringify(back.value)}`
 
@@ -5333,7 +5333,7 @@ async function checkFailedCard(target, deadline) {
   // A changed source lifts the quarantine at a successful install: Reload runs the gates again on the source folder.
   writeFileSync(source, readFileSync(source, 'utf8').replace(throwLine, ''))
   const reloadAt = Date.now()
-  if (await clickMain(target, `[data-dw=widget-row][data-slug="${slug}"] [data-dw=reload]`, deadline) !== true) return `main tiles: no Reload in the card of ${slug}`
+  if (await clickMain(target, `[data-brne=widget-row][data-slug="${slug}"] [data-brne=reload]`, deadline) !== true) return `main tiles: no Reload in the card of ${slug}`
   const live = await pollTiles(target, until, (value) => value.tiles?.find((item) => item.slug === slug)?.status === 'live' && card(value) === undefined)
   note(`main tiles after reload=${JSON.stringify({ tile: live.value?.tiles?.find((item) => item.slug === slug), cards: live.value?.cards, problems: live.value?.problems })}`)
   if (!live.ok) return `main tiles: Reload in the card did not bring ${slug} back as a live tile: ${JSON.stringify(live.value)}`
@@ -5362,12 +5362,12 @@ async function checkMainWindowControls(target, deadline) {
  * row shows the position. Two clicks of the layer switch then keep the window at that position, and the record keeps the
  * position and its choice. Reset position in the row moves the window to the default position: the frame of the Host
  * and the query `widgets` of main have no position. A click of the lock button on the bar shows in the row, and a
- * second click too. The check saves $TMPDIR/deepwidgets-wm-panel/row.png while the row shows a stored position.
+ * second click too. The check saves $TMPDIR/berberine-wm-panel/row.png while the row shows a stored position.
  */
 async function checkMainWindowSteps(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const sampleRow = (value) => value.rows?.find((row) => row.slug === 'sample')
-  const inRow = (control) => `[data-dw=widget-row][data-slug=sample] [data-dw=${control}]`
+  const inRow = (control) => `[data-brne=widget-row][data-slug=sample] [data-brne=${control}]`
   const first = await pollMain(target, soon(), (value) => sampleRow(value)?.layer === 'top' && sampleRow(value).layerSwitch === 'true'
     && sampleRow(value).locked === 'false' && sampleRow(value).lockSwitch === 'false' && sampleRow(value).position === 'default' && sampleRow(value).resetDisabled === true)
   note(`main window fields=${JSON.stringify(sampleRow(first.value))}`)
@@ -5473,7 +5473,7 @@ async function checkHello(page, deadline) {
   while (Date.now() < deadline && text !== 'hello') {
     try {
       text = String(await evaluate(page.webSocketDebuggerUrl,
-        "document.querySelector('[data-deepwidgets-hello]')?.textContent ?? ''", deadline) ?? '')
+        "document.querySelector('[data-berberine-hello]')?.textContent ?? ''", deadline) ?? '')
     } catch (error) {
       note(`hello evaluate error=${error instanceof Error ? error.message : 'unknown'}`)
     }

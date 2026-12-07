@@ -2,7 +2,7 @@
 /**
  * Check of the host log (unit host.log, spec safe_host.log).
  * Host part: it boots the CLI host (web profile) on a free loopback port with a new home. It makes the folder
- * $DSH_HOME/deepwidgets read-only and asks for a token. @deepwidgets/mcp can not write the token file, so it answers
+ * $DSH_HOME/berberine read-only and asks for a token. @berberine/mcp can not write the token file, so it answers
  * 500 and logs one error line through ctx.logger. The check finds that line in the stdout of the host.
  * Window part: it runs tools/smoke-desktop.mjs with DSH_SMOKE_LOG=1, which does the same in the app and finds the
  * line in the output of `start:desktop`. Skip the window part with HOST_LOG_DESKTOP=0. It needs the machine lock of
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-/** The error line of `issueToken` in deepwidgets/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/smoke-desktop.mjs. */
+/** The error line of `issueToken` in berberine/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/smoke-desktop.mjs. */
 const TOKEN_LOG_LINE = /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
 
 const work = await mkdtemp(join(process.env.HOST_LOG_TMP ?? tmpdir(), 'host-log-'))
@@ -88,7 +88,7 @@ async function hostPart() {
   }
   check('POST /mcp/token gives a token', first.status === 200, String(first.status))
 
-  const folder = join(home, 'deepwidgets')
+  const folder = join(home, 'berberine')
   chmodSync(folder, 0o500)
   let refused
   try {
@@ -99,7 +99,7 @@ async function hostPart() {
   check('POST /mcp/token gets 500 while the token folder is read-only', refused.status === 500, String(refused.status))
   for (let i = 0; i < 50 && !TOKEN_LOG_LINE.test(stdout); i += 1) await delay(100)
   const line = stdout.split('\n').find((text) => TOKEN_LOG_LINE.test(text))
-  check('the stdout of the host has the ctx.logger line of @deepwidgets/mcp', line !== undefined, line ?? 'no line "[E] ... mcp: the token file ... was not written; no token was issued"')
+  check('the stdout of the host has the ctx.logger line of @berberine/mcp', line !== undefined, line ?? 'no line "[E] ... mcp: the token file ... was not written; no token was issued"')
 }
 
 async function desktopPart() {
@@ -109,7 +109,7 @@ async function desktopPart() {
   smoke.stderr.on('data', (chunk) => { text += chunk })
   const code = await new Promise((resolve) => smoke.once('close', resolve))
   const last = text.trim().split('\n').slice(-3).join(' | ')
-  check('desktop: the output of start:desktop has the ctx.logger line of @deepwidgets/mcp', code === 0, `smoke exit ${String(code)}: ${last}`)
+  check('desktop: the output of start:desktop has the ctx.logger line of @berberine/mcp', code === 0, `smoke exit ${String(code)}: ${last}`)
 }
 
 let exitCode = 1

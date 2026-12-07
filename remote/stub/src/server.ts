@@ -1,5 +1,5 @@
 /**
- * A stub of the deepWidgets local MCP server (ref/deepwidgets/mcp/src/index.ts, ref/apps/desktop/src/deepwidgets-mcp-port.ts).
+ * A stub of the berberine local MCP server (ref/deepwidgets/mcp/src/index.ts, ref/apps/desktop/src/deepwidgets-mcp-port.ts).
  * Faithful parts: the 127.0.0.1 bind, the port file, the fence, POST /mcp/token, bearer auth on /mcp, the 11 tool names.
  * Simplified parts: one fixture widget `groceries` (actions add and list), tokens kept in memory only.
  * Test hooks on loopback only: GET /__stub/calls, POST /__stub/restart.
@@ -109,8 +109,8 @@ async function writeFileAtomic(path: string, text: string): Promise<void> {
 }
 
 export async function startStub(opts: { dshHome: string; port: number }): Promise<Stub> {
-  const portFile = join(opts.dshHome, 'deepwidgets', 'mcp.json')
-  const settingsFile = join(opts.dshHome, 'deepwidgets', 'settings.json')
+  const portFile = join(opts.dshHome, 'berberine', 'mcp.json')
+  const settingsFile = join(opts.dshHome, 'berberine', 'settings.json')
   const started = Math.round(performance.timeOrigin)
   let nonce = randomBytes(16).toString('base64url')
   let epoch = randomBytes(16).toString('hex')
@@ -130,7 +130,7 @@ export async function startStub(opts: { dshHome: string; port: number }): Promis
   }
 
   function buildServer(agentId: string): McpServer {
-    const mcp = new McpServer({ name: 'deepwidgets', version: '0.0.0' }, { instructions: 'Call deepwidgets_modes first.' })
+    const mcp = new McpServer({ name: 'berberine', version: '0.0.0' }, { instructions: 'Call berberine_modes first.' })
     const tool = <S extends z.ZodType>(name: string, description: string, schema: S, run: (input: z.infer<S>) => Record<string, unknown> | Promise<Record<string, unknown>>): void => {
       // Pass the input through, like `lenient` in the real server; the body parses it, so bad input gets invalid-args.
       mcp.registerTool(name, { description, inputSchema: z.looseObject({}) }, async (input: Record<string, unknown>) => {
@@ -158,7 +158,7 @@ export async function startStub(opts: { dshHome: string; port: number }): Promis
     })
     const files = (slug: string): Record<string, string> => ({ 'src/index.ts': `// widget ${slug}\nexport const name = '${slug}'\n` })
 
-    tool('deepwidgets_modes', 'List the modes of this server.', z.object({}), () => ({
+    tool('berberine_modes', 'List the modes of this server.', z.object({}), () => ({
       modes: [
         { name: 'interact', goal: 'Use widgets that exist', on: true, setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes'] },
         { name: 'create', goal: 'Write, change, or remove a widget', on: true, setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
@@ -323,7 +323,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
     process.exit(1)
   }
   const stub = await startStub({ dshHome, port: Number(process.env.STUB_PORT ?? '0') })
-  console.log(`stub: listening on 127.0.0.1:${String(stub.port)}; port file ${join(dshHome, 'deepwidgets', 'mcp.json')}`)
+  console.log(`stub: listening on 127.0.0.1:${String(stub.port)}; port file ${join(dshHome, 'berberine', 'mcp.json')}`)
   const stop = (): void => { void stub.close().then(() => process.exit(0)) }
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)

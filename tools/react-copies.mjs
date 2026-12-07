@@ -2,15 +2,15 @@
 /**
  * The one-React check of the unit react19.move (spec react19). Each build runs with its real Vite config and one more
  * plugin that records each module with code in an output chunk:
- * - The shell build: the config deepwidgets/shell/vite.config.ts, with the pages index.html and main.html.
- * - A page build of the page template: the folder page/ of deepwidgets/mcp/widget/template in a staging folder, next
+ * - The shell build: the config berberine/shell/vite.config.ts, with the pages index.html and main.html.
+ * - A page build of the page template: the folder page/ of berberine/mcp/widget/template in a staging folder, next
  *   to a node_modules folder with links to the 10 core packages of the app (kit.core), as the gate page-build stages
  *   a page. buildPage of page-build-child.js builds it with the config of that gate.
  * - A page with kit extras: a CLI host with a new DSH_HOME (tools/fixtures/kit-cli.mjs) adds `recharts@^3` and
  *   `prop-types` to its kit, and the chart page of tools/fixtures/chart-page.mjs, which imports both, builds next to the
  *   core and the extras that `folders()` of the kit gives (kit.gates).
- * - A page build of the page template on the core in app.asar.unpacked of a built deepWidgets.app, which the packaged
- *   kit links (packaged_app). The app is DEEPWIDGETS_SMOKE_APP, else the output of package:mac:arm64:unsigned.
+ * - A page build of the page template on the core in app.asar.unpacked of a built berberine.app, which the packaged
+ *   kit links (packaged_app). The app is BERBERINE_SMOKE_APP, else the output of package:mac:arm64:unsigned.
  * In each build, the modules of react must come from exactly one package folder, and the modules of react-dom too. Both
  * packages must have version 19. The check finds the package of a module from the nearest package.json with a name. In
  * the page with kit extras, react-is must also come from one folder, the react-is of the app (kit.folder). In
@@ -30,11 +30,11 @@ import { buildStaged, stageWith, writeChartPage } from './fixtures/chart-page.mj
 import { startKitHost } from './fixtures/kit-cli.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SHELL = join(ROOT, 'deepwidgets/shell')
-const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template')
-const APP = process.env.DEEPWIDGETS_SMOKE_APP ?? join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/deepWidgets.app')
+const SHELL = join(ROOT, 'berberine/shell')
+const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
+const APP = process.env.BERBERINE_SMOKE_APP ?? join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app')
 // The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
-const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-react-copies-')))
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-react-copies-')))
 const results = []
 
 function check(name, ok, detail = '') {
@@ -97,7 +97,7 @@ function folder(from, name) {
 
 /**
  * The real folder of each core package, as `appCoreFolders()` of the kit resolves them from `kit`, the folder of
- * @deepwidgets/widget-kit, and `shell`, the folder of @deepwidgets/shell (kit.core).
+ * @berberine/widget-kit, and `shell`, the folder of @berberine/shell (kit.core).
  */
 function coreFrom(kit, shell) {
   const lang = folder(kit, '@openuidev/react-lang')
@@ -108,8 +108,8 @@ function coreFrom(kit, shell) {
     '@types/react-dom': folder(kit, '@types/react-dom'),
     '@openuidev/react-lang': lang,
     'zod': folder(lang, 'zod'),
-    '@deepwidgets/widget-kit': realpathSync(kit),
-    '@deepwidgets/shell': realpathSync(shell),
+    '@berberine/widget-kit': realpathSync(kit),
+    '@berberine/shell': realpathSync(shell),
     '@quickdrawjs/core': folder(kit, '@quickdrawjs/core'),
     '@quickdrawjs/react': folder(kit, '@quickdrawjs/react'),
   }
@@ -188,14 +188,14 @@ async function packagedCore() {
   const build = 'the core in app.asar.unpacked'
   const modules = join(APP, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules')
   if (!existsSync(modules)) {
-    check(`${build}: the app exists`, false, `no ${modules}: build the app with corepack pnpm --dir apps/desktop run package:mac:arm64:unsigned, or set DEEPWIDGETS_SMOKE_APP`)
+    check(`${build}: the app exists`, false, `no ${modules}: build the app with corepack pnpm --dir apps/desktop run package:mac:arm64:unsigned, or set BERBERINE_SMOKE_APP`)
     return
   }
   const found = installed(modules, ['react', 'react-dom', 'react-is'])
   for (const [name, list] of Object.entries(found)) {
     check(`${build}: exactly one folder of ${name}, version 19`, list.length === 1 && /^19\./.test(list[0].version), JSON.stringify(list))
   }
-  const core = coreFrom(join(modules, '@deepwidgets', 'widget-kit'), join(modules, '@deepwidgets', 'shell'))
+  const core = coreFrom(join(modules, '@berberine', 'widget-kit'), join(modules, '@berberine', 'shell'))
   const unpacked = realpathSync(modules) + sep
   const page = await pageBuild('packaged', TEMPLATE, { core, extras: {} })
   console.log(`a page build of the page template on ${build}: ${String(page.size)} modules`)
@@ -206,7 +206,7 @@ try {
   const shell = await shellBuild()
   console.log(`the shell build: ${String(shell.size)} modules`)
   checkCopies('the shell build', shell)
-  const page = await pageBuild('template', TEMPLATE, { core: coreFrom(join(ROOT, 'deepwidgets/widget-kit'), SHELL), extras: {} })
+  const page = await pageBuild('template', TEMPLATE, { core: coreFrom(join(ROOT, 'berberine/widget-kit'), SHELL), extras: {} })
   console.log(`a page build of the page template: ${String(page.size)} modules`)
   checkCopies('a page build of the page template', page)
   await kitPage()

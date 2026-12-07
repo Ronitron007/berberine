@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Host check of the stdio adapter deepwidgets-mcp (connect.adapter). It boots the CLI host (web profile) on a free
- * loopback port with a temp home and runs `node deepwidgets/mcp/lib/adapter.js --app test-app`:
+ * Host check of the stdio adapter berberine-mcp (connect.adapter). It boots the CLI host (web profile) on a free
+ * loopback port with a temp home and runs `node berberine/mcp/lib/adapter.js --app test-app`:
  * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
  * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
  * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
@@ -20,7 +20,7 @@ import { pinnedExpression } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const ADAPTER = join(ROOT, 'deepwidgets/mcp/lib/adapter.js')
+const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
 const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
 const home = join(work, 'home')
 const logPath = join(work, 'host.log')
@@ -136,7 +136,7 @@ async function startHost(port, inspectPort) {
   return child
 }
 
-const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8')) } catch { return undefined } }
+const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'berberine', 'mcp.json'), 'utf8')) } catch { return undefined } }
 
 function adapter(env, args = ['--app', 'test-app']) {
   const child = spawn(process.execPath, [ADAPTER, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -219,8 +219,8 @@ async function main() {
   })
   await new Promise((done) => fake.listen(0, '127.0.0.1', done))
   const fakeHome = join(work, 'fake-home')
-  mkdirSync(join(fakeHome, 'deepwidgets'), { recursive: true })
-  writeFileSync(join(fakeHome, 'deepwidgets', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
+  mkdirSync(join(fakeHome, 'berberine'), { recursive: true })
+  writeFileSync(join(fakeHome, 'berberine', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
   const b = adapter({ DSH_HOME: fakeHome })
   b.send({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} })
   const three = await until('id 3', () => answerOf(b, 3), 15_000)

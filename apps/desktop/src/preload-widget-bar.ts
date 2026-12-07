@@ -7,7 +7,7 @@
 import { ipcRenderer } from 'electron'
 import {
   parseBarMessage, parseChipMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetChipCommand,
-} from './deepwidgets-window-bar-protocol.ts'
+} from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
 
@@ -16,7 +16,7 @@ const control = (name: string): HTMLElement | null => document.querySelector<HTM
 
 /** Show the layer, the lock, and the open menu of the window on the bar. */
 function apply(): void {
-  const bar = document.querySelector<HTMLElement>('[data-deepwidgets-bar]')
+  const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
   bar.dataset.layer = state.layer
   bar.dataset.locked = String(state.locked)

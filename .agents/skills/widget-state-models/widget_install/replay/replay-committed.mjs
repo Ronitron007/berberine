@@ -12,11 +12,11 @@ import { Host, ROOT, writeWidget, program, short, checks, agentDeps } from './li
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-committed-'))
 const host = new Host(work)
 const { check, done } = checks('replay committed')
-const A = 'deepwidgets-agent-a'
-const B = 'deepwidgets-agent-a.b'
-/** The 0-based line of the commit of loadNew, in the built @deepwidgets/mcp. */
+const A = 'berberine-agent-a'
+const B = 'berberine-agent-a.b'
+/** The 0-based line of the commit of loadNew, in the built @berberine/mcp. */
 function commitLine() {
-  const lines = readFileSync(join(ROOT, 'deepwidgets/mcp/lib/index.js'), 'utf8').split('\n')
+  const lines = readFileSync(join(ROOT, 'berberine/mcp/lib/index.js'), 'utf8').split('\n')
   const found = lines.flatMap((line, index) => line.includes('if (registered) this.services.records.commit(slug, name)') ? [index] : [])
   if (found.length !== 1) throw new Error(`the commit of loadNew is on ${String(found.length)} lines of the built file`)
   return found[0]
@@ -40,7 +40,7 @@ try {
   check('v2 is committed under the second name', !r2.isError && JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify([B]) && await count() === 5, short(r2.body?.error ?? agentDeps(host.home, 'a')))
   const ins = await host.inspector()
   await ins.send('Debugger.enable')
-  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'deepwidgets/mcp/lib/index\\.js$', lineNumber: commitLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
+  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'berberine/mcp/lib/index\\.js$', lineNumber: commitLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
   check('the fault is armed at the commit of loadNew', bp.locations?.length === 1, short(bp.locations))
   await host.call('widget_install', { dir: v3 }).catch(() => undefined)
   const exit = await host.exited
@@ -53,7 +53,7 @@ try {
   ins2.close()
   await host.stop()
 
-  await host.start({ DEEPWIDGETS_SAFE_MODE: '1' })
+  await host.start({ BERBERINE_SAFE_MODE: '1' })
   const r4 = await host.call('widget_install', { dir: v4 })
   check('in safe mode, the install fails', r4.isError && r4.body?.error?.code === 'install-failed', short(r4.body?.error?.code))
   const step = r4.body?.error?.nextStep ?? ''

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { readDesktopPackageSettings as readSettings } from './desktop-file-settings.mjs'
 import { resolveDesktopAppId, resolveMacOSNotarizationEnvironment, resolveMacOSSigningEnvironment, resolveNpmRegistry } from './desktop-release-environment.mjs'
 import { resolveDesktopAutoUpdateConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
-// deepwidgets-trim: packaged_app.rebrand. Added import.
+// berberine-trim: packaged_app.rebrand. Added import.
 import { desktopAutoUpdateDisabled } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { createWindowsTokenSigner } from './windows-sign.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -30,9 +30,9 @@ const AMBIENT_RELEASE_SETTING = /^(?:DSH_DESKTOP_(?:APP_ID|AUTO_UPDATE_ENV|MANDA
 export function localMacOSPackageEnvironment(environment = process.env) {
   return {
     ...Object.fromEntries(Object.entries(environment).filter(([name]) => !AMBIENT_RELEASE_SETTING.test(name))),
-    // deepwidgets-trim: packaged_app.rebrand. Bundle ID com.rohanmalik.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Bundle ID com.rohanmalik.berberine.
     // DSH_DESKTOP_APP_ID: 'com.deepseek.harness',
-    DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+    DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
     DSH_DESKTOP_UNSIGNED: '1',
   }
 }
@@ -125,14 +125,14 @@ export function validateDesktopPackageEnvironment(environment, target, options =
   resolveDesktopTargetBuildPaths(environment, target.platform, target.arch)
   resolveDesktopAppId(environment)
   resolveNpmRegistry(environment)
-  // deepwidgets-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed release without DSH policy/update servers.
+  // berberine-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed release without DSH policy/update servers.
   // if (target.platform !== 'darwin' || !options.unsigned) resolveDesktopPolicyEnvironment(environment)
   const standaloneSigned = desktopAutoUpdateDisabled(environment)
   if (!standaloneSigned && (target.platform !== 'darwin' || !options.unsigned)) resolveDesktopPolicyEnvironment(environment)
   if (target.platform === 'darwin') resolveMacOSPackageSettings(environment)
   else resolveWindowsPackageSettings(environment)
   if (options.unsigned) return
-  // deepwidgets-trim: packaged_app.rebrand. Skip auto-update feed configuration when DSH_DESKTOP_AUTO_UPDATE_ENV=none.
+  // berberine-trim: packaged_app.rebrand. Skip auto-update feed configuration when DSH_DESKTOP_AUTO_UPDATE_ENV=none.
   // if (!options.prepareOnly) resolveDesktopAutoUpdateConfig(environment, target.platform, target.arch)
   if (!options.prepareOnly && !standaloneSigned) resolveDesktopAutoUpdateConfig(environment, target.platform, target.arch)
   if (target.platform === 'win32') {

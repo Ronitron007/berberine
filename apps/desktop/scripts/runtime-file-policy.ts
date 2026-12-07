@@ -7,11 +7,11 @@
  * @param path - Path relative to the production node_modules directory.
  * @param target - Platform and architecture of the Electron Node runtime.
  * @param officeEngine - Engine selected from the installed kit manifest.
- * @param retainedDeclarationPackages - Packages whose `.d.ts` files stay (deepwidgets-trim: packaged_app.types, added line).
+ * @param retainedDeclarationPackages - Packages whose `.d.ts` files stay (berberine-trim: packaged_app.types, added line).
  * @returns Omission reason, or undefined when the entry must be copied.
  */
 export function desktopRuntimeFileExclusion(
-  // deepwidgets-trim: packaged_app.types. One parameter added, one per line.
+  // berberine-trim: packaged_app.types. One parameter added, one per line.
   // path: string, target: { platform: NodeJS.Platform; arch: string }, officeEngine: string,
   path: string,
   target: { platform: NodeJS.Platform; arch: string },
@@ -23,7 +23,7 @@ export function desktopRuntimeFileExclusion(
     return 'package-manager metadata'
   }
   const file = parts.at(-1)!
-  // deepwidgets-trim: packaged_app.runtime. Added line. builder-util walk() always skips .DS_Store and .gitkeep (such as
+  // berberine-trim: packaged_app.runtime. Added line. builder-util walk() always skips .DS_Store and .gitkeep (such as
   // pnpm/dist/node_modules/undici/lib/llhttp/.gitkeep), so a copied one would break verifyRuntimeArchive.
   if (file === '.DS_Store' || file === '.gitkeep') return 'electron-builder ignored file'
   if (/\.(?:[cm]?[jt]s|css)\.map$/u.test(file)) return 'source map'
@@ -32,7 +32,7 @@ export function desktopRuntimeFileExclusion(
   const nameParts = packageParts[0]?.startsWith('@') ? 2 : 1
   const name = packageParts.slice(0, nameParts).join('/')
   const entry = packageParts.slice(nameParts).join('/')
-  // deepwidgets-trim: packaged_app.types. Retain .d.ts files only for the widget gate and widget-kit closure.
+  // berberine-trim: packaged_app.types. Retain .d.ts files only for the widget gate and widget-kit closure.
   // if (/\.d\.[cm]?ts$/u.test(file)) return 'TypeScript declaration'
   if (/\.d\.[cm]?ts$/u.test(file) && !retainedDeclarationPackages?.has(name)) return 'TypeScript declaration'
   if (name.startsWith('@deepseek-ai/libreoffice-kit-')) {

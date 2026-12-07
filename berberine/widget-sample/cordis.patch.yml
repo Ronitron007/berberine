@@ -1,0 +1,5 @@
+- insert:
+    - id: berberine-widget-sample
+      name: '@berberine/widget-sample'
+      config:
+        tickMs: 0

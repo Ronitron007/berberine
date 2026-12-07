@@ -1,6 +1,6 @@
 ---
 name: cordis
-description: Cordis plugin-runtime API guide and reference for deepWidgets. Use when writing, reviewing, or loading Cordis plugins, fibers, effects, services, events, or the Cordis loader in deepWidgets. Covers fibers and effect disposers, ctx.plugin / ctx.inject / ctx.effect / ctx.provide, service and injection keys, event dispatch modes, and the mount/dispose lifecycle order.
+description: Cordis plugin-runtime API guide and reference for berberine. Use when writing, reviewing, or loading Cordis plugins, fibers, effects, services, events, or the Cordis loader in berberine. Covers fibers and effect disposers, ctx.plugin / ctx.inject / ctx.effect / ctx.provide, service and injection keys, event dispatch modes, and the mount/dispose lifecycle order.
 ---
 
 # Cordis
@@ -8,7 +8,7 @@ description: Cordis plugin-runtime API guide and reference for deepWidgets. Use 
 > API text in `references/` is copied from the **deepseek-ai/deepseek-harness** docs, `docs/cordis-api` (MIT):
 > https://github.com/deepseek-ai/deepseek-harness/tree/master/docs/cordis-api
 
-Use this skill when working on anything that loads, unloads, or depends on Cordis plugins in deepWidgets.
+Use this skill when working on anything that loads, unloads, or depends on Cordis plugins in berberine.
 
 ## Mental model
 
@@ -57,7 +57,7 @@ Class-side symbol keys: `Service.init`, `Service.check`, `Service.config`, `Serv
 2. `fiber.uid` becomes `null` **first**, before any cleanup; from here `ctx.effect` throws `INACTIVE_EFFECT`. So `uid === null` means "disposed or being disposed" (the "`null` once disposed" of `references/fiber.md` includes the teardown below).
 3. `internal/plugin` fires again with the fiber, now with `uid === null`; observer errors are logged, not thrown. If the registry still has the runtime, the fiber leaves `runtime.fibers`, and a runtime with no fibers left leaves the registry.
 4. State goes to `UNLOADING` (`internal/status`). Leaving `ACTIVE` re-checks the dependents of the fiber's provided services: they now see those services as unavailable and start to unload. A `PENDING` or `FAILED` fiber gets the same `UNLOADING` step from dispose directly; a `LOADING` fiber first lets its running load settle.
-5. Unload waits until no dependent still holds a provided service, then runs the collected disposers. They start in **reverse registration order**. This fiber-level list is not chained (an async disposer does not hold back the next), but the disposers inside one `ctx.effect` still run as a chain, in reverse; unload awaits all of them and logs their errors. Exception: on widget rows and agent rows, deepWidgets sets `fiber.disposerLimit` (a deepwidgets-trim field), so unload waits at most `DISPOSER_LIMIT_MS` (5000 ms) for each disposer, then quarantines the row and goes on. A `ctx.provide` disposer unregisters its service here.
+5. Unload waits until no dependent still holds a provided service, then runs the collected disposers. They start in **reverse registration order**. This fiber-level list is not chained (an async disposer does not hold back the next), but the disposers inside one `ctx.effect` still run as a chain, in reverse; unload awaits all of them and logs their errors. Exception: on widget rows and agent rows, berberine sets `fiber.disposerLimit` (a berberine-trim field), so unload waits at most `DISPOSER_LIMIT_MS` (5000 ms) for each disposer, then quarantines the row and goes on. A `ctx.provide` disposer unregisters its service here.
 6. The fiber releases the services it required, state goes to `DISPOSED` (`internal/status`), and `fiber.dispose()` settles.
 
 Related: `fiber.restart()` is not a dispose: it unloads and reloads with current config, and keeps `uid` (on a disposed fiber it throws `INACTIVE_EFFECT`); `fiber.update(config, noSave?)` validates new config, runs the `internal/update` waterfall (update hooks / HMR can veto), then restarts.

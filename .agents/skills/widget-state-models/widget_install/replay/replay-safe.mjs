@@ -16,7 +16,7 @@ try {
   const r1 = await host.call('widget_install', { dir: v1 })
   check('a normal install of v1 applies', !r1.isError && r1.body?.application === 'applied', short(r1.body?.error ?? r1.body))
   await host.stop()
-  await host.start({ DEEPWIDGETS_SAFE_MODE: '1' })
+  await host.start({ BERBERINE_SAFE_MODE: '1' })
   const safeList = await host.list()
   check('in safe mode, widget a is off', safeList.find((w) => w.slug === 'a')?.off !== undefined, short(safeList))
   const r2 = await host.call('widget_install', { dir: v2 })

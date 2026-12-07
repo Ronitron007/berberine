@@ -9,7 +9,7 @@ export function signingEnvText(env) {
   // Without this check, CSC_LINK and APPLE_API_KEY would name a file under `undefined/`.
   if (!env.RUNNER_TEMP) throw new Error('signing env: RUNNER_TEMP is missing')
   const settings = {
-    DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+    DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
     DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
     // The packaging code adds this prefix itself and refuses a value that has it.
     DSH_DESKTOP_MACOS_SIGNING_IDENTITY: env.SIGNING_IDENTITY?.replace(/^Developer ID Application: ?/u, ''),

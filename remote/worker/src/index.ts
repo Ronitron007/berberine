@@ -58,7 +58,7 @@ function buildProvider(publicUrl: string): OAuthProvider<Env> {
     tokenEndpoint: '/token',
     scopesSupported: [...SCOPES],
     requiredScopes: [...SCOPES],
-    resourceMetadata: { resource: `${publicUrl}/mcp`, resource_name: 'deepWidgets' },
+    resourceMetadata: { resource: `${publicUrl}/mcp`, resource_name: 'berberine' },
     accessTokenTTL: 900,
     refreshTokenTTL: 2_592_000,
     // completeAuthorization cannot take the grant id; put it (and the client id) into the access token props here.

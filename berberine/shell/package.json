@@ -1,0 +1,56 @@
+{
+  "name": "@berberine/shell",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./dist/*": "./dist/*",
+    "./ui/*": "./src/ui/*",
+    "./components/*": "./src/components/*",
+    "./library": "./src/library.tsx",
+    "./page.css": "./page.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "page.css",
+    "src/ui",
+    "src/components",
+    "src/library.tsx",
+    "src/charts-impl.tsx"
+  ],
+  "scripts": {
+    "build": "vite build && tsx scripts/guide.ts"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.0.1",
+    "@openuidev/react-lang": "1.0.1",
+    "@radix-ui/react-checkbox": "1.4.1",
+    "@radix-ui/react-progress": "1.2.1",
+    "@radix-ui/react-separator": "1.2.0",
+    "@radix-ui/react-slot": "1.5.0",
+    "@radix-ui/react-switch": "1.4.1",
+    "@radix-ui/react-tabs": "1.2.1",
+    "@ui-sdk/core": "0.1.0-beta.20",
+    "@ui-sdk/react": "0.1.0-beta.20",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "lucide-react": "0.575.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-is": "19.3.1",
+    "react-json-view-lite": "2.5.0",
+    "recharts": "3.10.1",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@deepseek-ai/dsh-client-ui-theme": "workspace:*",
+    "@berberine/widget-kit": "workspace:*",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "4.3.3",
+    "vite": "6.4.3"
+  }
+}

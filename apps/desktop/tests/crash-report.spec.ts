@@ -1,5 +1,5 @@
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { readDesktopBuildIdentity } from '../src/deepwidgets-identity.ts'
+import { readDesktopBuildIdentity } from '../src/berberine-identity.ts'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -38,13 +38,13 @@ it('records the installed identity in a startup failure and tolerates a damaged 
   const commit = 'abcdef01'.repeat(5)
   const path = join(root, 'package.json')
   const report = () => renderCrashReport(input({ phase: 'startup',
-    app: { ...input().app, name: 'deepWidgets', ...readDesktopBuildIdentity(root, true, '0.2.0') } }))
-  await writeFile(path, JSON.stringify({ version: '0.3.0', deepwidgetsBuild: 1, deepwidgetsRuntimeVersion: '0.2.2-alpha.2',
+    app: { ...input().app, name: 'berberine', ...readDesktopBuildIdentity(root, true, '0.2.0') } }))
+  await writeFile(path, JSON.stringify({ version: '0.3.0', berberineBuild: 1, berberineRuntimeVersion: '0.2.2-alpha.2',
     dshBuildCommit: commit, dshBuildDirty: true }))
-  expect(report()).toContain('phase: startup\napp: deepWidgets 0.3.0')
+  expect(report()).toContain('phase: startup\napp: berberine 0.3.0')
   expect(report()).toContain(`build: 1\ncommit: ${commit} (modified)\nruntime: 0.2.2-alpha.2`)
   await writeFile(path, '{')
-  expect(report()).toContain('app: deepWidgets 0.2.0')
+  expect(report()).toContain('app: berberine 0.2.0')
   expect(report()).toContain('build: unavailable\ncommit: unavailable\nruntime: unavailable')
 })
 

@@ -358,11 +358,11 @@ async function firstHost(host) {
 
   // The sample timer: tickMs > 0 adds 1 at that interval.
   const tickStart = (await host.post('/api/widgets/sample/call', { action: 'get' })).body.result.count
-  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'deepwidgets-widget-sample'); await entry.fiber.update({ tickMs: 100 }, true)`)
+  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widget-sample'); await entry.fiber.update({ tickMs: 100 }, true)`)
   await sleep(700)
   const ticked = (await host.post('/api/widgets/sample/call', { action: 'get' })).body.result.count
   check('sample timer: tickMs 100 adds 1 at that interval', ticked - tickStart >= 3, `count ${String(tickStart)} -> ${String(ticked)}`)
-  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'deepwidgets-widget-sample'); await entry.fiber.update({ tickMs: 0 }, true)`)
+  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widget-sample'); await entry.fiber.update({ tickMs: 0 }, true)`)
 
   // Drain: a call that runs when the runtime row restarts ends with its write, before the domain closes.
   // The same restart sets requestTtlMs 300 for the TTL check below.
@@ -373,7 +373,7 @@ async function firstHost(host) {
     const before = service.get('check').rev
     const running = service.call('check', 'slow', {}, { caller: 'check' }).then((o) => ({ ok: true, rev: o.rev }), (error) => ({ ok: false, code: error.code, message: String(error.message) }))
     await new Promise((resolve) => setTimeout(resolve, 100))
-    const entry = [...wc.loader.entries()].find((e) => e.options.id === 'deepwidgets-widgets')
+    const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widgets')
     await entry.fiber.update({ requestTtlMs: 300 }, true)
     return { before, outcome: await running }`)
   check('drain: a running call ends with its write when the runtime stops', drain?.outcome?.ok === true && drain.outcome.rev === drain.before + 1, JSON.stringify(drain))
@@ -383,7 +383,7 @@ async function firstHost(host) {
   const httpBefore = (await host.post('/api/widgets/check/call', { action: 'get' })).body?.result
   const httpCall = host.post('/api/widgets/check/call', { action: 'slow' })
   await sleep(100)
-  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'deepwidgets-widgets'); await entry.fiber.update({ requestTtlMs: 300 }, true)`)
+  await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widgets'); await entry.fiber.update({ requestTtlMs: 300 }, true)`)
   const httpOutcome = await httpCall
   const clean = (httpOutcome.status === 200 && httpOutcome.body?.ok === true)
     || (httpOutcome.status === 503 && httpOutcome.body?.error?.code === 'busy')

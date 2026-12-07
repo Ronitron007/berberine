@@ -5,7 +5,7 @@
 (* install step changes the program record of a built-in slug, because the *)
 (* slug of a built-in widget is reserved (BuiltInSlugReserved).            *)
 (*                                                                         *)
-(* Code: deepwidgets/widgets/src/index.ts (W): `seed`, `add` (it sets      *)
+(* Code: berberine/widgets/src/index.ts (W): `seed`, `add` (it sets      *)
 (* `registration.builtIn`), and `setProgram`. The model has the built-in   *)
 (* sample. Its record is the text, the seed hash, and the rev of the       *)
 (* storage table `program`. An app update can bring a new seed program at  *)

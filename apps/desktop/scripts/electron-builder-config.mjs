@@ -1,8 +1,8 @@
-import { readDeepwidgetsRelease } from './deepwidgets-release.mjs'
+import { readBerberineRelease } from './berberine-release.mjs'
 import { readInstallerLocales, renderInstallerStrings } from './installer-locales.mjs'
 import { officePackageDirectories } from '../../../scripts/libreoffice-packages.mjs'
-// deepwidgets-trim: packaged_app.unpack. Unpack the deepWidgets gate toolchain and widget-kit core to app.asar.unpacked.
-import { deepwidgetsPackageDirectories } from '../../../scripts/deepwidgets-packages.mjs'
+// berberine-trim: packaged_app.unpack. Unpack the berberine gate toolchain and widget-kit core to app.asar.unpacked.
+import { berberinePackageDirectories } from '../../../scripts/berberine-packages.mjs'
 import { sharedTextureAddonNames, verifySharedTextureAddons } from './verify-shared-texture.mjs'
 import { X509Certificate } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -28,7 +28,7 @@ import {
   resolveDesktopAutoUpdateConfig,
   resolveDesktopUpdateChannel,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
-// deepwidgets-trim: packaged_app.rebrand. Added import.
+// berberine-trim: packaged_app.rebrand. Added import.
 import { desktopAutoUpdateDisabled } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
@@ -73,7 +73,7 @@ export function createElectronBuilderConfig(
   if (skipNotarization && (unsigned || resolvedPlatform !== 'darwin')) throw new Error('Skipping notarization requires a signed macOS build')
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
-  // deepwidgets-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed app without DSH policy/update servers.
+  // berberine-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed app without DSH policy/update servers.
   // const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
   const standaloneSigned = desktopAutoUpdateDisabled(env)
   const policy = (packagesMacOS && unsigned) || standaloneSigned ? undefined : resolveDesktopPolicyEnvironment(env)
@@ -110,39 +110,39 @@ export function createElectronBuilderConfig(
   if (windowsSigner !== undefined) {
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
-  // deepwidgets-trim: packaged_app.rebrand. Omit auto-update feed when DSH_DESKTOP_AUTO_UPDATE_ENV=none.
+  // berberine-trim: packaged_app.rebrand. Omit auto-update feed when DSH_DESKTOP_AUTO_UPDATE_ENV=none.
   // const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   const update = unsigned || standaloneSigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
   const runtimeVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
-  const release = (unsigned || standaloneSigned) && preparedRuntime === undefined ? readDeepwidgetsRelease() : undefined
+  const release = (unsigned || standaloneSigned) && preparedRuntime === undefined ? readBerberineRelease() : undefined
   const productVersion = release?.version ?? runtimeVersion
   const buildVersion = resolveDesktopBuildVersion(env, productVersion)
   const packaged = resolveDesktopBuildCommit(env)
   return {
     appId,
-    // deepwidgets-trim: packaged_app.rebrand. Product name, URL scheme, and artifact prefix for deepWidgets.
+    // berberine-trim: packaged_app.rebrand. Product name, URL scheme, and artifact prefix for berberine.
     // protocols: [{ name: 'DeepSeek Harness', schemes: ['dsh'] }],
-    protocols: [{ name: 'deepWidgets', schemes: ['deepwidgets'] }],
+    protocols: [{ name: 'berberine', schemes: ['berberine'] }],
     extraMetadata: {
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       version: buildVersion,
-      ...(release && { deepwidgetsBuild: release.build, deepwidgetsRuntimeVersion: runtimeVersion }),
+      ...(release && { berberineBuild: release.build, berberineRuntimeVersion: runtimeVersion }),
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },
     },
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // productName: 'DeepSeek Harness',
-    productName: 'deepWidgets',
+    productName: 'berberine',
     // The default copyright uses author.name; this line names the product instead.
     copyright: `Copyright © ${new Date().getFullYear()} \${productName}`,
     // Unsigned builds carry their own suffix so a shared file can never pass for a release artifact.
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // artifactName: `deepseek-harness-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
-    artifactName: `deepwidgets-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
+    artifactName: `berberine-\${version}-\${os}-\${arch}${output.suffix}.\${ext}`,
     directories: { output: output.directory },
     asar: true,
     electronDist: buildPaths.electron,
@@ -170,7 +170,7 @@ export function createElectronBuilderConfig(
       'lib/preload-platform-account.cjs',
       'lib/preload-update-dialog.cjs',
       'lib/preload-welcome.cjs',
-      // deepwidgets-trim: window_manager.bar. The preload of the bar of each widget window; added line.
+      // berberine-trim: window_manager.bar. The preload of the bar of each widget window; added line.
       'lib/preload-widget-bar.cjs',
       ...sharedTextureAddonNames(resolvedPlatform).map(name => `lib/native/${resolvedPlatform}-${resolvedArch}/${name}.node`),
       ...(sharedTextureAddonNames(resolvedPlatform).includes('frame-forwarding') ? [`${receiverBase}.json`, `${receiverBase}.LICENSE`] : []),
@@ -187,7 +187,7 @@ export function createElectronBuilderConfig(
     extraResources: [
       { from: buildPaths.runtime, to: 'runtime' },
       { from: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)), to: 'icon.png' },
-      // deepwidgets-trim: main_widget.menu_bar. macOS has no Dock icon and ships the template images of its menu bar icon.
+      // berberine-trim: main_widget.menu_bar. macOS has no Dock icon and ships the template images of its menu bar icon.
       // // Windows tray bitmaps; macOS keeps the Dock and ships no menu bar icon.
       // Windows tray bitmaps.
       ...(packagesWindows ? [{ from: fileURLToPath(new URL('../resources/tray-windows.ico', import.meta.url)), to: 'tray.ico' }] : []),
@@ -201,10 +201,10 @@ export function createElectronBuilderConfig(
       // macOS matches the application locale against this bundle, not Electron Framework resources.
       extendInfo: {
         CFBundleLocalizations: ['en', 'zh_CN', 'ja', 'es', 'fr', 'de', 'ru', 'pt'],
-        // deepwidgets-trim: packaged_app.rebrand.
+        // berberine-trim: packaged_app.rebrand.
         // NSMicrophoneUsageDescription: 'DeepSeek Harness uses your microphone to transcribe speech into message drafts.',
         NSMicrophoneUsageDescription: 'berberine uses your microphone when a widget requests audio input.',
-        // deepwidgets-trim: main_widget.menu_bar. An accessory app: no Dock icon from launch on, also not for a short time.
+        // berberine-trim: main_widget.menu_bar. An accessory app: no Dock icon from launch on, also not for a short time.
         // app.dock.hide() at run time shows the Dock icon for a moment first. Added line.
         LSUIElement: true,
       },
@@ -227,10 +227,10 @@ export function createElectronBuilderConfig(
     beforePack: async context => {
       await verifySharedTextureAddons(fileURLToPath(new URL('..', import.meta.url)), { platform: resolvedPlatform, arch: resolvedArch })
       const office = await officePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
-      // deepwidgets-trim: packaged_app.unpack. Unpack the deepWidgets gate toolchain and widget-kit core alongside Office.
+      // berberine-trim: packaged_app.unpack. Unpack the berberine gate toolchain and widget-kit core alongside Office.
       // const patterns = office.map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
-      const deepwidgets = await deepwidgetsPackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
-      const patterns = [...office, ...deepwidgets].map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
+      const berberine = await berberinePackageDirectories(buildPaths.dsh, { platform: resolvedPlatform, arch: resolvedArch })
+      const patterns = [...office, ...berberine].map(directory => `**/${relative(buildPaths.dsh, directory).split(sep).join('/')}/**/*`)
       const existing = context.packager.config.asarUnpack ?? []
       context.packager.config.asarUnpack = [...(typeof existing === 'string' ? [existing] : existing), ...patterns]
       if (packagesWindows) windowsCode = await prepareWindowsAsarUnpack(context, buildPaths.dsh)
@@ -249,7 +249,7 @@ export function createElectronBuilderConfig(
         await writeMacOSAppUpdateConfig(resourcesDir, resolveMacOSAppUpdateFeed(context.packager.config.publish),
           context.packager.appInfo.updaterCacheDirName)
       }
-      // deepwidgets-trim: packaged_app.rebrand. The bundled runtime declares the package version, not the deepWidgets release version.
+      // berberine-trim: packaged_app.rebrand. The bundled runtime declares the package version, not the berberine release version.
       // await verifyDesktopRuntime(buildPaths.dsh, productVersion, { platform: resolvedPlatform, arch: resolvedArch })
       await verifyDesktopRuntime(buildPaths.dsh, runtimeVersion, { platform: resolvedPlatform, arch: resolvedArch })
       // Unsigned Windows builds skip electron-builder's afterSign hook.

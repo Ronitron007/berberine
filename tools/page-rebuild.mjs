@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The rebuild check of the unit react19.move (`kit.gates`): the name of a page build hashes the version of each core
- * package and of react-is. It runs the page gates of @deepwidgets/mcp with no host (`runPageGates` of lib/index.js) on one
+ * package and of react-is. It runs the page gates of @berberine/mcp with no host (`runPageGates` of lib/index.js) on one
  * page bundle (tools/fixtures/page-widget.mjs). Its render check passes and records the folder that it loads.
  * 1. The first install builds the page, keeps the build, and the render check loads that build.
  * 2. An install of the same sources with the same core keeps the same build.
@@ -23,7 +23,7 @@ import { PAGE_CATALOG, writePageWidget } from './fixtures/page-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'page-rebuild'
-const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-page-rebuild-')))
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-page-rebuild-')))
 const results = []
 
 function check(name, ok, detail = '') {
@@ -40,8 +40,8 @@ function folder(from, name) {
 
 /** The kit of the page gates as `folders()` of the service `kit` gives it: the core and react-is of the app, no extra. */
 function appKit() {
-  const kit = realpathSync(join(ROOT, 'deepwidgets/widget-kit'))
-  const shell = realpathSync(join(ROOT, 'deepwidgets/shell'))
+  const kit = realpathSync(join(ROOT, 'berberine/widget-kit'))
+  const shell = realpathSync(join(ROOT, 'berberine/shell'))
   const lang = folder(kit, '@openuidev/react-lang')
   return {
     version: 1,
@@ -52,17 +52,17 @@ function appKit() {
       '@types/react-dom': folder(kit, '@types/react-dom'),
       '@openuidev/react-lang': lang,
       'zod': folder(lang, 'zod'),
-      '@deepwidgets/widget-kit': kit,
-      '@deepwidgets/shell': shell,
+      '@berberine/widget-kit': kit,
+      '@berberine/shell': shell,
     },
     extras: {},
     reactIs: folder(shell, 'react-is'),
   }
 }
 
-/** The oxlint and tsgolint of @deepwidgets/mcp, as the host gates resolve them. */
+/** The oxlint and tsgolint of @berberine/mcp, as the host gates resolve them. */
 function gateTools() {
-  const mcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+  const mcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
   const tsgolint = createRequire(mcp.resolve('oxlint-tsgolint/package.json'))
   return {
     oxlint: join(dirname(mcp.resolve('oxlint/package.json')), 'bin', 'oxlint'),
@@ -71,7 +71,7 @@ function gateTools() {
 }
 
 try {
-  const { runPageGates } = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/index.js')).href)
+  const { runPageGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const bundle = writePageWidget(join(work, 'bundle'), SLUG)
   const folders = { slugDir: join(work, 'profile', SLUG), stagingRoot: join(work, 'profile', '.page-staging') }
   const loaded = []

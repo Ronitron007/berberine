@@ -32,12 +32,12 @@ import {
   type Profile,
   type RuntimeResolution,
 } from '@deepseek-ai/dsh-app-boot'
-// deepwidgets-trim: added line; safe_host.cleanup. The limit of a fatal hook that gives none.
+// berberine-trim: added line; safe_host.cleanup. The limit of a fatal hook that gives none.
 import { FAIL_LOUD_RELEASE_TIMEOUT_MS } from '@deepseek-ai/dsh-app-boot'
 import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-official-bundles'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-// deepwidgets-trim: added line; safe_host.hmr. The agent-row gate holds agent rows until the widget runtime starts.
-import { installAgentGate } from '@deepwidgets/widgets/gate'
+// berberine-trim: added line; safe_host.hmr. The agent-row gate holds agent rows until the widget runtime starts.
+import { installAgentGate } from '@berberine/widgets/gate'
 import { installProxyFromEnvironment } from '@deepseek-ai/dsh-http-proxy'
 import { DSH_LAUNCH_ENVIRONMENT_KEY, type LaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
 import { provideCmdline, type AppReady } from '@deepseek-ai/dsh-cmdline'
@@ -324,7 +324,7 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
     // complete; SIGINT is a user interrupt and reports 130.
     process.on('SIGTERM', () => { interrupt(0) })
     process.on('SIGINT', () => { interrupt(130) })
-    // deepwidgets-trim: widget_phase2.isolation.blame and safe_host.cleanup. After the fail-loud diagnostic, the widget
+    // berberine-trim: widget_phase2.isolation.blame and safe_host.cleanup. After the fail-loud diagnostic, the widget
     // runtime writes the crash record. Then the release disposes the plugin tree and exits with code 1. The watchdog
     // thread of the widget runtime owns the deadline of that dispose, so the 2 s limit of installFailLoud does not end
     // it. A timer of the main thread at the same limit is the backup for an async hang when the watchdog thread is
@@ -360,7 +360,7 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
     }
     const ctx = await boot(NAME, rootConfig, readProfilePatches(NAME, profileContext, composed.profile), async (hostCtx) => {
       app.current = hostCtx
-      // deepwidgets-trim: added line; safe_host.hmr. Before any config-tree entry mounts, so no agent row loads before
+      // berberine-trim: added line; safe_host.hmr. Before any config-tree entry mounts, so no agent row loads before
       // the watchdog of the widget runtime starts, and none loads in safe mode.
       installAgentGate(hostCtx)
       hostCtx.provide('profileContext', profileContext)
@@ -394,10 +394,10 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
 }
 
 /**
- * deepWidgets (`widget_phase2.isolation.blame`, `safe_host.cleanup`): the process slice for `installFailLoud`, and a
+ * berberine (`widget_phase2.isolation.blame`, `safe_host.cleanup`): the process slice for `installFailLoud`, and a
  * step for its release. The slice keeps the error of the last fail-loud event. The release runs inside that event,
  * after the filter of `installFailLoud` and its diagnostic, so `run` gives each hook under
- * `Symbol.for('deepwidgets.fatal.hooks')` the error in its own async context. A hook that throws does not stop the
+ * `Symbol.for('berberine.fatal.hooks')` the error in its own async context. A hook that throws does not stop the
  * release.
  *
  * A hook gives the time limit of the dispose in ms. Then `run` gives the longest limit, and the slice ignores the
@@ -407,7 +407,7 @@ export async function runProfile(options: RunProfileOptions): Promise<{ ctx: Con
 function withFatalHooks(proc: NodeJS.Process): { process: FailLoudProcess; run(): number | undefined } {
   type Hook = (error: unknown, event: FailLoudEvent) => number | void
   const registry = globalThis as { [key: symbol]: Set<Hook> | undefined }
-  const key = Symbol.for('deepwidgets.fatal.hooks')
+  const key = Symbol.for('berberine.fatal.hooks')
   let last: { error: unknown; event: FailLoudEvent } | undefined
   let claimed = false
   const wrapped = new Map<(error: unknown) => void, (error: unknown) => void>()

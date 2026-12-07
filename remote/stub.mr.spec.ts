@@ -15,7 +15,7 @@ type ToolResult = { isError?: boolean; structuredContent?: Record<string, unknow
 type PortFile = { port: number; nonce: string; pid: number; started: number }
 type TokenAnswer = { token: string; agentId: string; proof: string }
 
-const ALL_TOOLS = ['deepwidgets_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_template']
+const ALL_TOOLS = ['berberine_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_template']
 const INIT = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'mr-raw', version: '0.0.0' } } })
 const ACCEPT = 'application/json, text/event-stream'
 
@@ -43,7 +43,7 @@ async function token(agent = 'remote:abc'): Promise<{ status: number; challenge:
 }
 
 async function readPortFile(): Promise<PortFile> {
-  return JSON.parse(await readFile(join(dshHome, 'deepwidgets', 'mcp.json'), 'utf8')) as PortFile
+  return JSON.parse(await readFile(join(dshHome, 'berberine', 'mcp.json'), 'utf8')) as PortFile
 }
 
 async function connect(bearer: string): Promise<Client> {
@@ -74,7 +74,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-describe('stub deepWidgets server', () => {
+describe('stub berberine server', () => {
   it('writes mcp.json { port, nonce, pid, started } with mode 0600 in a 0700 folder', async () => {
     const file = await readPortFile()
     expect(stub.port).toBeGreaterThan(0)
@@ -83,8 +83,8 @@ describe('stub deepWidgets server', () => {
     expect(file.nonce.length).toBeGreaterThanOrEqual(16)
     expect(file.pid).toBe(process.pid)
     expect(typeof file.started).toBe('number')
-    expect((await stat(join(dshHome, 'deepwidgets', 'mcp.json'))).mode & 0o777).toBe(0o600)
-    expect((await stat(join(dshHome, 'deepwidgets'))).mode & 0o777).toBe(0o700)
+    expect((await stat(join(dshHome, 'berberine', 'mcp.json'))).mode & 0o777).toBe(0o600)
+    expect((await stat(join(dshHome, 'berberine'))).mode & 0o777).toBe(0o700)
   })
 
   it('answers POST /mcp/token with token, agentId and proof = hex HMAC-SHA256(nonce, challenge)', async () => {

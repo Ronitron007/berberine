@@ -279,7 +279,7 @@ it('checks the assembled macOS runtime before notarizing and recording the relea
   expect(writeFileSync).toHaveBeenCalledOnce()
 })
 
-// deepwidgets-trim: packaged_app.rebrand. Added test: a standalone signed build has no update deployment, so it
+// berberine-trim: packaged_app.rebrand. Added test: a standalone signed build has no update deployment, so it
 // writes no release record for the upload tools, and it does not fail after notarization.
 it.each(['mac-arm64', 'win-x64'] as const)('records no release for a standalone signed %s build (DSH_DESKTOP_AUTO_UPDATE_ENV=none)', async (target) => {
   const { run } = supervisor()

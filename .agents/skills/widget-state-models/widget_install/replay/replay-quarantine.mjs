@@ -13,8 +13,8 @@ const { check, done } = checks('replay quarantine')
 let marker = 'ok'
 const mport = await freePort()
 const server = createServer((req, res) => { res.end(marker) }).listen(mport, '127.0.0.1')
-// widget_fv.replace: an agent row of slug a is deepwidgets-agent-a or deepwidgets-agent-a.b.
-const quarantined = () => { try { return JSON.parse(readFileSync(join(host.home, 'deepwidgets/quarantine.json'), 'utf8')).filter((q) => /(?:^|:)deepwidgets-agent-a(?:\.b)?$/.test(String(q.row))).length > 0 } catch { return false } }
+// widget_fv.replace: an agent row of slug a is berberine-agent-a or berberine-agent-a.b.
+const quarantined = () => { try { return JSON.parse(readFileSync(join(host.home, 'berberine/quarantine.json'), 'utf8')).filter((q) => /(?:^|:)berberine-agent-a(?:\.b)?$/.test(String(q.row))).length > 0 } catch { return false } }
 const widgetA = async () => (await host.list()).find((w) => w.slug === 'a')
 try {
   await host.start()
@@ -38,7 +38,7 @@ try {
   const bad = writeWidget(work, 'a-bad', tpl, compose(program('SEED-P2'), afterRegister("if ('setProgram' in ctx.widgets) throw new Error('host only failure')")))
   const r2 = await host.call('widget_install', { dir: bad })
   check('a reinstall that fails in the host gives install-failed', r2.isError && r2.body?.error?.code === 'install-failed', short(r2.body?.error?.code))
-  const meta = JSON.parse(readFileSync(join(host.home, 'profiles/web/deepwidgets-widgets/a/deepwidgets-widget.json'), 'utf8'))
+  const meta = JSON.parse(readFileSync(join(host.home, 'profiles/web/berberine-widgets/a/berberine-widget.json'), 'utf8'))
   check('the rollback puts back the v1 folder', meta.source.endsWith('a-v1'), meta.source)
   const after = await widgetA()
   const call = await host.call('widget_call', { slug: 'a', action: 'get' })

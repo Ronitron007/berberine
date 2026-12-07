@@ -1,6 +1,6 @@
 name: Desktop release
 
-# The only workflow of deepWidgets (spec packaged_app.release_build). Only a manual run starts it.
+# The only workflow of berberine (spec packaged_app.release_build). Only a manual run starts it.
 # It runs on the self-hosted runner on the Mac of the operator.
 # A run on a tag ref is a release run. A run on a branch is a candidate run.
 on:
@@ -17,13 +17,13 @@ concurrency:
 
 jobs:
   build:
-    name: deepwidgets / release build
+    name: berberine / release build
     runs-on: [self-hosted, macOS, ARM64]
     # The wait for the machine lock counts toward this limit.
     timeout-minutes: 120
     env:
       OPENUI_TELEMETRY_DISABLED: '1'
-      LOCK_DIR: /tmp/deepwidgets-smoke.lock
+      LOCK_DIR: /tmp/berberine-smoke.lock
       HAS_SIGNING: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 != '' }}
       HAS_R2: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
     steps:
@@ -43,9 +43,9 @@ jobs:
       - name: Check the tag against the release file
         if: github.ref_type == 'tag'
         run: |
-          version="$(node -p "require('./deepwidgets/release.json').version")"
-          if [ "$GITHUB_REF_NAME" != "deepwidgets-v$version" ]; then
-            echo "::error::The tag is $GITHUB_REF_NAME, but deepwidgets/release.json expects deepwidgets-v$version."
+          version="$(node -p "require('./berberine/release.json').version")"
+          if [ "$GITHUB_REF_NAME" != "berberine-v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but berberine/release.json expects berberine-v$version."
             exit 1
           fi
           if [ "$HAS_SIGNING" != "true" ]; then
@@ -123,8 +123,8 @@ jobs:
           R2_BUCKET: ${{ secrets.R2_BUCKET }}
         run: |
           set -o pipefail
-          version="$(node -p "require('./deepwidgets/release.json').version")"
-          build="$(node -p "require('./deepwidgets/release.json').build")"
+          version="$(node -p "require('./berberine/release.json').version")"
+          build="$(node -p "require('./berberine/release.json').build")"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             prefix="releases/$version/b$build/"
           else
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure() && steps.build.outcome == 'failure'
         with:
-          name: deepwidgets-packaging-runs
+          name: berberine-packaging-runs
           path: apps/desktop/.desktop-build/packaging-runs
           include-hidden-files: true
           if-no-files-found: warn

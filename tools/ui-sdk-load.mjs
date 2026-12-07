@@ -3,12 +3,12 @@
  * The load check of the units `ui_sdk.select` and `ui_sdk.controls` (spec `ui_sdk`, `ui_sdk.placement`, `ui_sdk.version`, `ui_sdk.lazy`). It
  * runs two builds, each with its real Vite config and one more plugin that records each output chunk: its file, its
  * imports, and each module with code in it, as tools/react-copies.mjs records them.
- * - The shell build: the config deepwidgets/shell/vite.config.ts, with the pages index.html and main.html.
- * - A page build of the page template: the folder page/ of deepwidgets/mcp/widget/template in a staging folder, next to
+ * - The shell build: the config berberine/shell/vite.config.ts, with the pages index.html and main.html.
+ * - A page build of the page template: the folder page/ of berberine/mcp/widget/template in a staging folder, next to
  *   a node_modules folder with links to the 8 core packages of the app (kit.core), as the gate page-build stages a
  *   page. buildPage of page-build-child.js builds it with the config of that gate (tools/fixtures/chart-page.mjs).
  * In each build, the modules of @ui-sdk/core must come from exactly one package folder, and the modules of
- * @ui-sdk/react too. Each copy must have the version that deepwidgets/shell/package.json pins. The start load of each
+ * @ui-sdk/react too. Each copy must have the version that berberine/shell/package.json pins. The start load of each
  * page of a build must have no module of a package whose name starts with @ui-sdk/. The start load is each chunk that
  * the built html names, and each chunk that such a chunk imports statically, at any depth. Thus a page that uses no
  * Select loads no UI SDK at the start, also when its library extends the shell library.
@@ -30,15 +30,15 @@ import { gzipSync } from 'node:zlib'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SHELL = join(ROOT, 'deepwidgets/shell')
-const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template')
+const SHELL = join(ROOT, 'berberine/shell')
+const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
 /** The packages of UI SDK, and the version that the shell pins for each one (`ui_sdk.version`). */
 const PINNED = JSON.parse(readFileSync(join(SHELL, 'package.json'), 'utf8')).dependencies
 const UI_SDK = ['@ui-sdk/core', '@ui-sdk/react']
 /** The control parts that the shell library loads in lazy chunks (`ui_sdk.select`, `ui_sdk.controls`). */
 const CONTROL_PARTS = ['select', 'combobox', 'slider', 'dialog', 'popover']
 // The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
-const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-ui-sdk-load-')))
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-ui-sdk-load-')))
 const results = []
 
 function check(name, ok, detail = '') {
@@ -119,7 +119,7 @@ function checkBuild(build, chunks, outDir, pages, base) {
   const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
   const starts = new Set(pages.flatMap((html) => startLoad(chunks, outDir, html, base)))
   const partChunks = CONTROL_PARTS.map((name) => {
-    const suffix = `/deepwidgets/shell/src/ui/${name}.tsx`
+    const suffix = `/berberine/shell/src/ui/${name}.tsx`
     return { name, files: chunks.filter((chunk) => chunk.modules.some((id) => id.split('?')[0].endsWith(suffix))).map((chunk) => chunk.file) }
   })
   for (const { name, files } of partChunks) {
@@ -167,8 +167,8 @@ function coreFrom(kit, shell) {
     '@types/react-dom': folder(kit, '@types/react-dom'),
     '@openuidev/react-lang': lang,
     'zod': folder(lang, 'zod'),
-    '@deepwidgets/widget-kit': realpathSync(kit),
-    '@deepwidgets/shell': realpathSync(shell),
+    '@berberine/widget-kit': realpathSync(kit),
+    '@berberine/shell': realpathSync(shell),
   }
 }
 
@@ -189,7 +189,7 @@ async function shellBuild() {
 async function templateBuild() {
   const staging = join(work, 'template', 'staging')
   mkdirSync(staging, { recursive: true })
-  stageWith(staging, TEMPLATE, { core: coreFrom(join(ROOT, 'deepwidgets/widget-kit'), SHELL), extras: {} })
+  stageWith(staging, TEMPLATE, { core: coreFrom(join(ROOT, 'berberine/widget-kit'), SHELL), extras: {} })
   const chunks = []
   const outDir = join(work, 'template', 'out')
   await buildStaged(ROOT, staging, outDir, [recorder(chunks)])
@@ -198,7 +198,7 @@ async function templateBuild() {
 }
 
 try {
-  for (const name of UI_SDK) check(`deepwidgets/shell/package.json pins ${name} to one exact version`, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(PINNED[name])), String(PINNED[name]))
+  for (const name of UI_SDK) check(`berberine/shell/package.json pins ${name} to one exact version`, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(PINNED[name])), String(PINNED[name]))
   await shellBuild()
   await templateBuild()
 } catch (error) {

@@ -9,9 +9,9 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 
 /** Directory name for the default DeepSeek Harness home under the OS home. */
-// deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets so deepWidgets never collides with ~/.dsh.
+// berberine-trim: packaged_app.rebrand. Default home ~/.berberine so berberine never collides with ~/.dsh.
 // export const DSH_HOME_DIR_NAME = '.dsh'
-export const DSH_HOME_DIR_NAME = '.deepwidgets'
+export const DSH_HOME_DIR_NAME = '.berberine'
 
 /** Stable user-facing display form for the default DeepSeek Harness home. */
 export const DEFAULT_DSH_HOME_DISPLAY = `~/${DSH_HOME_DIR_NAME}`

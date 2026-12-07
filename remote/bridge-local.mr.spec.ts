@@ -160,7 +160,7 @@ describe('bridge relay and local forwarding', () => {
   }, 20_000)
 
   it('refuses a local server whose proof does not match with local-unavailable', async () => {
-    const file = join(dshHome, 'deepwidgets', 'mcp.json')
+    const file = join(dshHome, 'berberine', 'mcp.json')
     const current = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>
     await writeFile(file, JSON.stringify({ ...current, nonce: randomBytes(16).toString('base64url') }), { mode: 0o600 })
     const { socket } = await connectBridge()

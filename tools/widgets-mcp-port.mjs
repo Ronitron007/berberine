@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Check of the fixed MCP port, the port file, and the token handshake (unit widget.mcp_port).
- * - setting: DEEPWIDGETS_MCP_PORT of Electron main and of a Host gives the default, a set port, or a loud error.
- * - port_file: a CLI host (web profile) on port P writes $DSH_HOME/deepwidgets/mcp.json with
+ * - setting: BERBERINE_MCP_PORT of Electron main and of a Host gives the default, a set port, or a loud error.
+ * - port_file: a CLI host (web profile) on port P writes $DSH_HOME/berberine/mcp.json with
  *   { port: P, nonce, pid }, mode 0600. An agent reads the file, sends a random challenge to
  *   POST /mcp/token, and checks proof = HMAC-SHA256(nonce, challenge). The answer has no nonce.
  * - owner: a second CLI host on the same home does not overwrite the file of a live host, and its
  *   stop does not remove it.
- * - second_instance: the desktop app (tools/smoke-desktop.mjs with DEEPWIDGETS_MCP_PORT=P) starts
+ * - second_instance: the desktop app (tools/smoke-desktop.mjs with BERBERINE_MCP_PORT=P) starts
  *   while the first host holds P. Electron main fails with `listen EADDRINUSE` for P, and it keeps
  *   a port file whose owner is alive.
  * - restart (`safe_host.port`): the desktop app on a free fixed port Q runs the smoke mode
@@ -45,7 +45,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 // A smoke run sets TMPDIR to work/<label>, and tsx puts its IPC socket at $TMPDIR/tsx-<uid>/<pid>.pipe.
@@ -56,7 +56,7 @@ const tempRoot = process.env.WIDGETS_MCP_PORT_TMP ?? (tmpdir().length + SOCKET_T
 const work = await mkdtemp(join(tempRoot, 'widgets-mcp-port-'))
 const home = join(work, 'home')
 const logPath = join(work, 'host.log')
-const portFile = join(home, 'deepwidgets', 'mcp.json')
+const portFile = join(home, 'berberine', 'mcp.json')
 const skipDesktop = process.env.WIDGETS_MCP_PORT_SKIP_DESKTOP === '1'
 const results = []
 const children = new Set()
@@ -149,7 +149,7 @@ function postToken(port, body) {
 }
 
 /**
- * The agent side of `standing.hard.port_squat`, as deepwidgets/mcp/README.md tells it: read the port
+ * The agent side of `standing.hard.port_squat`, as berberine/mcp/README.md tells it: read the port
  * file, send a random challenge, and check proof = HMAC-SHA256(nonce, challenge) before the token is used.
  * @param checkProof - false is the mutant: the agent trusts any server on the port.
  * @returns { token, port, answer } of the accepted answer.
@@ -184,7 +184,7 @@ async function runSmoke(env, smokeTmp, seed) {
   child.stdout.on('data', (chunk) => { output += chunk })
   child.stderr.on('data', (chunk) => { output += chunk })
   const exited = new Promise((resolve) => { child.once('exit', (exit) => { children.delete(child); resolve(exit) }) })
-  const folderOf = () => readdirSync(smokeTmp).find((name) => name.startsWith('deepwidgets-smoke-desktop-'))
+  const folderOf = () => readdirSync(smokeTmp).find((name) => name.startsWith('berberine-smoke-desktop-'))
   // The smoke makes its home before it starts the app; the Host starts many seconds later.
   const folder = await waitFor(() => { const name = folderOf(); return name !== undefined && existsSync(join(smokeTmp, name, 'home')) ? join(smokeTmp, name) : undefined }, 30_000)
   if (folder !== undefined) seed?.(join(folder, 'home'))
@@ -193,10 +193,10 @@ async function runSmoke(env, smokeTmp, seed) {
   return { code, output: output.trim(), folder, desktopLog }
 }
 
-/** The desktop app with DEEPWIDGETS_MCP_PORT=port while that port is taken. Gives the EADDRINUSE line and the smoke home. */
+/** The desktop app with BERBERINE_MCP_PORT=port while that port is taken. Gives the EADDRINUSE line and the smoke home. */
 async function desktopOnTakenPort(port, label, seed) {
   // The default smoke bound (240 s): a first launch of a fresh worktree prepares its runtime first.
-  const smoke = await runSmoke({ DEEPWIDGETS_MCP_PORT: String(port) }, join(work, label), seed)
+  const smoke = await runSmoke({ BERBERINE_MCP_PORT: String(port) }, join(work, label), seed)
   const inUse = smoke.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(port)}`))
   const started = /desktop development: DSH_HOME=|Electron|dsh desktop/u.test(smoke.desktopLog)
   console.log(`  desktop ${label}: exit ${String(smoke.code)}, ${smoke.output.split('\n').at(-1) ?? ''}, app started ${String(started)}, log ${smoke.folder === undefined ? 'missing' : join(smoke.folder, 'desktop.log')}`)
@@ -206,28 +206,28 @@ async function desktopOnTakenPort(port, label, seed) {
 /** The port setting of Electron main and of a Host with no Electron main: default, `0`, a number, and bad values that must stop the app. */
 async function settingChecks() {
   const host = await import(pathToFileURL(join(ROOT, 'apps/desktop-host/src/mcp-port.ts')).href)
-  const main = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/deepwidgets-mcp-port.ts')).href)
+  const main = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-mcp-port.ts')).href)
   const good = [[undefined, 47615], ['', 47615], ['0', 0], ['48000', 48000], [' 47615 ', 47615]]
   const bad = ['abc', '-1', '1.5', '65536', '0x10', '1e3']
   for (const [label, { resolveMcpPort, DEFAULT_MCP_PORT }] of [['Electron main', main], ['a Host with no Electron main', host]]) {
-    const throws = (value) => { try { resolveMcpPort({ DEEPWIDGETS_MCP_PORT: value }); return false } catch { return true } }
-    check(`DEEPWIDGETS_MCP_PORT of ${label}: unset gives the default 47615, numbers give that port, bad values throw`,
-      DEFAULT_MCP_PORT === 47615 && good.every(([value, port]) => resolveMcpPort(value === undefined ? {} : { DEEPWIDGETS_MCP_PORT: value }) === port) && bad.every(throws),
+    const throws = (value) => { try { resolveMcpPort({ BERBERINE_MCP_PORT: value }); return false } catch { return true } }
+    check(`BERBERINE_MCP_PORT of ${label}: unset gives the default 47615, numbers give that port, bad values throw`,
+      DEFAULT_MCP_PORT === 47615 && good.every(([value, port]) => resolveMcpPort(value === undefined ? {} : { BERBERINE_MCP_PORT: value }) === port) && bad.every(throws),
       JSON.stringify(bad.map((value) => [value, throws(value)])))
   }
   // The .env layers of the Host: the environment, then the profile folder, then $DSH_HOME.
   const envDir = join(work, 'env-layers')
   mkdirSync(join(envDir, 'profile'), { recursive: true })
-  writeFileSync(join(envDir, 'profile', '.env'), 'DEEPWIDGETS_MCP_PORT=48001\n')
-  writeFileSync(join(envDir, '.env'), 'DEEPWIDGETS_MCP_PORT=48002\n')
+  writeFileSync(join(envDir, 'profile', '.env'), 'BERBERINE_MCP_PORT=48001\n')
+  writeFileSync(join(envDir, '.env'), 'BERBERINE_MCP_PORT=48002\n')
   const files = [join(envDir, 'profile', '.env'), join(envDir, '.env')]
   const layered = [
-    main.resolveLayeredMcpPort({ DEEPWIDGETS_MCP_PORT: '48000' }, files),
+    main.resolveLayeredMcpPort({ BERBERINE_MCP_PORT: '48000' }, files),
     main.resolveLayeredMcpPort({}, files),
     main.resolveLayeredMcpPort({}, files.slice(1)),
     main.resolveLayeredMcpPort({}, [join(envDir, 'missing.env')]),
   ]
-  check('Electron main reads DEEPWIDGETS_MCP_PORT from the environment, then the profile .env, then $DSH_HOME/.env', layered.join() === '48000,48001,48002,47615', layered.join())
+  check('Electron main reads BERBERINE_MCP_PORT from the environment, then the profile .env, then $DSH_HOME/.env', layered.join() === '48000,48001,48002,47615', layered.join())
 }
 
 /** One raw request to `port`. Gives status and headers, or the error text. */
@@ -245,7 +245,7 @@ function rawAsk(port, { method = 'POST', path = '/mcp', headers = {}, body = '{}
 
 /** The port owner of Electron main with a fake host: 503 only before a host connection, 502 after it, and no upgrade. */
 async function proxyChecks() {
-  const { McpPortOwner } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/deepwidgets-mcp-port.ts')).href)
+  const { McpPortOwner } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-mcp-port.ts')).href)
   const owner = new McpPortOwner({ port: 0, portFile: join(work, 'proxy', 'mcp.json'), log: () => {} })
   const port = await owner.listen()
   const seen = []
@@ -280,7 +280,7 @@ async function proxyChecks() {
     check('proxy: when the host connection resets after a GET was sent, the GET gets 503 with Retry-After: 1',
       resetGet.status === 503 && retry(resetGet) === '1' && seen[1]?.startsWith('GET ') === true, `${JSON.stringify(resetGet.status ?? resetGet.error)} retry-after ${String(retry(resetGet))}, host saw ${JSON.stringify(seen[1])}`)
     check('proxy: a WebSocket upgrade gets 400 from Electron main and does not reach the host',
-      upgrade.status === 400 && upgrade.headers?.['x-deepwidgets-answer'] === 'electron-main' && seen.length === before, `${JSON.stringify(upgrade.status ?? upgrade.error)}, host saw ${String(seen.length - before)}`)
+      upgrade.status === 400 && upgrade.headers?.['x-berberine-answer'] === 'electron-main' && seen.length === before, `${JSON.stringify(upgrade.status ?? upgrade.error)}, host saw ${String(seen.length - before)}`)
   } finally {
     owner.close()
     await new Promise((resolve) => fake.close(resolve))
@@ -298,7 +298,7 @@ async function main() {
   const file = await waitFor(() => readJson(portFile), 60_000)
   let mode
   try { mode = statSync(portFile).mode & 0o777 } catch { mode = undefined }
-  check('the host writes $DSH_HOME/deepwidgets/mcp.json as { port, nonce, pid, started } with mode 0600',
+  check('the host writes $DSH_HOME/berberine/mcp.json as { port, nonce, pid, started } with mode 0600',
     file?.port === port && file?.pid === first.pid && typeof file?.nonce === 'string' && file.nonce.length >= 16 && Math.abs((file?.started ?? 0) - Date.now()) < 300_000 && Object.keys(file).sort().join() === 'nonce,pid,port,started' && mode === 0o600,
     `${JSON.stringify(file === undefined ? null : { ...file, nonce: file.nonce === undefined ? undefined : '<set>' })} mode ${mode === undefined ? 'missing' : mode.toString(8)}`)
   let issued
@@ -337,8 +337,8 @@ async function main() {
     const live = readFileSync(portFile, 'utf8')
     let seeded
     const run = await desktopOnTakenPort(port, 'second-instance', (smokeHome) => {
-      mkdirSync(join(smokeHome, 'deepwidgets'), { recursive: true, mode: 0o700 })
-      seeded = join(smokeHome, 'deepwidgets', 'mcp.json')
+      mkdirSync(join(smokeHome, 'berberine'), { recursive: true, mode: 0o700 })
+      seeded = join(smokeHome, 'berberine', 'mcp.json')
       writeFileSync(seeded, live, { mode: 0o600 })
     })
     check('the desktop app reached its Host start', run.started, run.started ? '' : 'no app output in the desktop log')
@@ -352,7 +352,7 @@ async function main() {
   // restart: the port owner of `safe_host.port`, on its own free port.
   if (!skipDesktop) {
     const owned = await freePort()
-    const run = await runSmoke({ DEEPWIDGETS_MCP_PORT: String(owned), DSH_SMOKE_HOST_RESTART: 'mcp-port' }, join(work, 'restart'))
+    const run = await runSmoke({ BERBERINE_MCP_PORT: String(owned), DSH_SMOKE_HOST_RESTART: 'mcp-port' }, join(work, 'restart'))
     const inUse = run.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(owned)}`))
     const last = run.output.split('\n').at(-1) ?? ''
     console.log(`  desktop restart: exit ${String(run.code)}, ${last}, log ${run.folder === undefined ? 'missing' : join(run.folder, 'desktop.log')}`)
@@ -427,8 +427,8 @@ async function main() {
     let seeded
     try {
       const run = await desktopOnTakenPort(port, 'crash-cleanup', (smokeHome) => {
-        mkdirSync(join(smokeHome, 'deepwidgets'), { recursive: true, mode: 0o700 })
-        seeded = join(smokeHome, 'deepwidgets', 'mcp.json')
+        mkdirSync(join(smokeHome, 'berberine'), { recursive: true, mode: 0o700 })
+        seeded = join(smokeHome, 'berberine', 'mcp.json')
         // The dead host's pid, as if reused by a live process (this check) with another start time.
         writeFileSync(seeded, `${JSON.stringify({ ...JSON.parse(stale), pid: process.pid, started: 1 })}\n`, { mode: 0o600 })
       })

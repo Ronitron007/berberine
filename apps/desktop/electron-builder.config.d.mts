@@ -5,9 +5,9 @@ export interface DesktopElectronBuilderConfig {
   readonly appId: string
   readonly copyright: string
   readonly artifactName: string
-  // deepwidgets-trim: packaged_app.rebrand.
+  // berberine-trim: packaged_app.rebrand.
   // readonly protocols: readonly [{ readonly name: 'DeepSeek Harness'; readonly schemes: readonly ['dsh'] }]
-  readonly protocols: readonly [{ readonly name: 'deepWidgets'; readonly schemes: readonly ['deepwidgets'] }]
+  readonly protocols: readonly [{ readonly name: 'berberine'; readonly schemes: readonly ['berberine'] }]
   readonly directories: {
     readonly output: string
   }
@@ -21,7 +21,7 @@ export interface DesktopElectronBuilderConfig {
   readonly extraResources: readonly [
     { readonly from: string, readonly to: 'runtime' },
     { readonly from: string, readonly to: 'icon.png' },
-    // deepwidgets-trim: main_widget.menu_bar. Also the macOS template images of the menu bar icon.
+    // berberine-trim: main_widget.menu_bar. Also the macOS template images of the menu bar icon.
     // ...{ readonly from: string, readonly to: 'tray.ico' }[],
     ...{ readonly from: string, readonly to: 'tray.ico' | 'trayTemplate.png' | 'trayTemplate@2x.png' }[],
   ]
@@ -29,7 +29,7 @@ export interface DesktopElectronBuilderConfig {
     readonly extendInfo: {
       readonly CFBundleLocalizations: readonly string[]
       readonly NSMicrophoneUsageDescription: string
-      // deepwidgets-trim: main_widget.menu_bar. An accessory app with no Dock icon; added line.
+      // berberine-trim: main_widget.menu_bar. An accessory app with no Dock icon; added line.
       readonly LSUIElement: true
     }
     readonly entitlements: string

@@ -25,7 +25,7 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
  */
 export function resolveDesktopRetentionRunner(env: NodeJS.ProcessEnv): string {
   const target = resolveDesktopBuildTarget(env)
-  // deepwidgets-trim: linux-x64 development target; added line. The runner routes name only the release targets.
+  // berberine-trim: linux-x64 development target; added line. The runner routes name only the release targets.
   if (target === 'linux-x64') throw new Error('desktop retention: linux-x64 is a development target only')
   const routes = desktopPublishRunnersSchema.parse(JSON.parse(required(env, 'DESKTOP_PUBLISH_RUNNERS')))
   const route = routes[required(env, 'RUNNER_NAME')]

@@ -260,7 +260,7 @@ class Hmr extends Service {
   private readonly files = new ModuleFiles()
   /** Every module statically reachable from the process entry point, including those under node_modules; collected on first use. */
   private hostModules!: () => Promise<Set<string>>
-  // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+  // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
   /** Reads the profile's selected bundles and patch files; undefined without a profile. */
   private readProfileInputs: (() => ProfileInputs) | undefined
   /**
@@ -398,7 +398,7 @@ class Hmr extends Service {
         canonicalFiles.add(canonical)
         return true
       })
-      // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old lines:
+      // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old lines:
       // let lastInputs: string | undefined
       // let lastBundles = JSON.stringify(profile.startedBundles)
       // const refresh = async (manifestOnly: boolean): Promise<void> => {
@@ -952,7 +952,7 @@ class Hmr extends Service {
     }
   }
 
-  // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old JSDoc lines:
+  // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old JSDoc lines:
   //  * recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. Callers run
   //  * inside {@link runExclusive}.
   /**
@@ -980,7 +980,7 @@ class Hmr extends Service {
     let comparison: ProfileComparison | undefined
     let comparedAt = 0
     let pending: PendingModule[] = []
-    // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+    // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
     // Read before the recomposition reads the files, so a write made during it still differs from the record.
     let inputs: Partial<ProfileInputs> = {}
     try { inputs = this.readProfileInputs?.() ?? {} } catch (_error) {
@@ -1021,7 +1021,7 @@ class Hmr extends Service {
       }, undefined)
       const result = await recomposeProfile(this.ownerContext[Context.root], patches, 'dsh', { requiredIds, running })
       const restartReason = compared === undefined || unavailable ? 'module-comparison' : result.restartReason
-      // deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+      // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
       this.appliedInputs = inputs
       return { warnings: result.warnings, pending, ...restartReason === undefined ? {} : { restartReason } }
     } finally {
@@ -1040,7 +1040,7 @@ class Hmr extends Service {
   }
 }
 
-// deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+// berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
 /** What a profile reconciliation reads, serialized for comparison. */
 interface ProfileInputs {
   /** The selected bundles of the profile manifest. */

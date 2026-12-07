@@ -36,8 +36,8 @@ import { desktopTargetPlatform, resolveDesktopBuildTarget, resolveDesktopTargetB
 import { buildNativePackages, verifyNativePackages } from './native-package-builds.mjs'
 import { desktopRuntimeFileExclusion } from './runtime-file-policy.ts'
 import { selectOfficeEngine } from '../../../scripts/libreoffice-packages.mjs'
-// deepwidgets-trim: packaged_app.types. Retain .d.ts files for the widget gate and widget-kit closure.
-import { deepwidgetsTypePackageNames } from '../../../scripts/deepwidgets-packages.mjs'
+// berberine-trim: packaged_app.types. Retain .d.ts files for the widget gate and widget-kit closure.
+import { berberineTypePackageNames } from '../../../scripts/berberine-packages.mjs'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_PATHS = resolveDesktopTargetBuildPaths()
@@ -147,16 +147,16 @@ async function main(): Promise<void> {
     const modules = join(BUILD_ROOT, 'node_modules')
     const officeManifest = JSON.parse(readFileSync(join(modules, '@deepseek-ai/libreoffice-kit/package.json'), 'utf8'))
     const officeEngine = selectOfficeEngine(officeManifest, target)
-    // deepwidgets-trim: packaged_app.types. Compute the deepWidgets package closure whose .d.ts files must stay.
-    const deepwidgetsDeclarations = await deepwidgetsTypePackageNames(BUILD_ROOT, target)
+    // berberine-trim: packaged_app.types. Compute the berberine package closure whose .d.ts files must stay.
+    const berberineDeclarations = await berberineTypePackageNames(BUILD_ROOT, target)
     mkdirSync(DSH_OUTPUT_ROOT, { recursive: true })
     await packagingStep(process.env.DSH_DESKTOP_PACKAGING_RUN_DIR, 'runtime:materialize-modules', async () => {
       cpSync(modules, join(DSH_OUTPUT_ROOT, 'node_modules'), {
         recursive: true, dereference: true,
-        // deepwidgets-trim: packaged_app.types.
+        // berberine-trim: packaged_app.types.
         // filter: source => desktopRuntimeFileExclusion(relative(modules, source), target, officeEngine) === undefined,
         filter: source => desktopRuntimeFileExclusion(
-          relative(modules, source), target, officeEngine, deepwidgetsDeclarations) === undefined,
+          relative(modules, source), target, officeEngine, berberineDeclarations) === undefined,
       })
     })
     writeFileSync(join(DSH_OUTPUT_ROOT, 'package.json'), `${JSON.stringify({
