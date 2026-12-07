@@ -3,7 +3,8 @@
  * The name check of the rename to berberine (`rename.all.check`, `docs/specs/rename.md`). It fails when the old app name
  * is in a file of the repository outside the places that `rename.keep` and `rename.boundary` allow.
  *
- * It searches each tracked file and each new file that git does not ignore, with `git grep`, for these forms:
+ * It searches the text of each tracked file and each new file that git does not ignore, with `git grep`, and the path
+ * of each such file, with `git ls-files`, for these forms:
  * - the old name in any case, with or without a `-`, `_`, or space in it;
  * - the old prefix `dw`: `data-dw`, `dataset.dw`, and a name that starts with `dw-` or `dwm-`.
  *
@@ -70,7 +71,18 @@ function search() {
   }
 }
 
+/** Each tracked path and each new path that git does not ignore. */
+function paths() {
+  return execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    .split('\0').filter(Boolean)
+}
+
 const findings = []
+for (const path of new Set(paths())) {
+  if (kept(path, KEEP.map(([item]) => item))) continue
+  const rest = ALLOWED_SPANS.reduce((value, span) => value.replace(span, ''), path)
+  if (NAME.test(rest) || (!kept(path, DW_KEEP) && DW.test(rest))) findings.push(`${path}: the path has the old name`)
+}
 for (const hit of search().split('\n')) {
   const match = /^(.*?):(\d+):(.*)$/s.exec(hit)
   if (match === null) continue
