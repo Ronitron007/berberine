@@ -2,7 +2,7 @@
  * rename.migration: a data home of the old app name becomes the berberine home. Each test builds the old layout in a
  * temporary folder, with the names and the absolute `link:` paths that the old app wrote.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -208,6 +208,25 @@ describe('rename.migration', () => {
       expect(existsSync(join(againVersion, 'core', `@${OLD}`))).toBe(false)
       expect(existsSync(join(againVersion, 'node_modules'))).toBe(false)
     }
+  })
+
+  it('rewrites the page sources at the next start when the run stopped after the move of the meta file', () => {
+    const user = userFolder()
+    const home = join(user, '.berberine')
+    oldHome(user, join(user, `.${OLD}`))
+    const meta = join(home, 'profiles', 'desktop', 'berberine-widgets', 'a.b', `${OLD}-widget.json`)
+    const at = migrate(user, {}, home).changes.indexOf(`rename ${meta}`) + 1
+    expect(at).toBeGreaterThan(0)
+    const again = userFolder()
+    const againHome = join(again, '.berberine')
+    const { source } = oldHome(again, join(again, `.${OLD}`))
+    expect(migrate(again, {}, againHome, at).lines.join('\n')).toMatch(/stopped/)
+    expect(existsSync(join(againHome, 'profiles', 'desktop', 'berberine-widgets', 'a.b', 'berberine-widget.json'))).toBe(true)
+    expect(readFileSync(join(source, 'page', 'main.tsx'), 'utf8')).toContain(`@${OLD}/widget-kit`)
+    migrate(again, {}, againHome)
+    expect(readFileSync(join(source, 'page', 'main.tsx'), 'utf8')).toBe("import { mountWidget } from '@berberine/widget-kit'\n")
+    expect(readFileSync(join(source, 'src', 'index.ts'), 'utf8')).toBe("import type { WidgetContext } from 'berberine:widget'\n")
+    expect(readdirSync(join(againHome, 'profiles', 'desktop', 'berberine-widgets', 'a.b'))).not.toContain('.berberine-sources-pending')
   })
 })
 

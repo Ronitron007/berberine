@@ -40,6 +40,9 @@ const NEW = {
 /** The record of a home move, in the new home. The migration removes it when each profile has the new path. */
 export const MOVE_RECORD = '.berberine-home-move.json'
 
+/** The mark in a widget folder while the page sources of the widget wait for the rewrite. */
+const SOURCES_PENDING = '.berberine-sources-pending'
+
 /** The record that asks the main widget to move the entry of each chat app, in `<home>/berberine/`. */
 export const AGENTS_RECORD = 'rename-agents.json'
 
@@ -181,15 +184,20 @@ function migrateProfile(profile: string, moves: readonly PathMove[], lines: stri
     for (const slug of readdirSync(widgets)) {
       const folder = join(widgets, slug)
       if (slug.startsWith('.') || !isDir(folder)) continue
-      const metaMoved = moveIfNew(join(folder, OLD.meta), join(folder, NEW.meta))
+      // The mark goes before the move of the meta file and stays until the sources are done, so a run that stopped
+      // between the two goes on at the next start.
+      const pending = join(folder, SOURCES_PENDING)
+      if (existsSync(join(folder, OLD.meta)) && !existsSync(join(folder, NEW.meta))) writeFileSync(pending, '')
+      moveIfNew(join(folder, OLD.meta), join(folder, NEW.meta))
       rewriteFile(join(folder, 'package.json'), moves)
       rewriteFile(join(folder, 'cordis.patch.yml'), moves)
-      if (!metaMoved) continue
+      if (!existsSync(pending)) continue
       try {
         migrateSources((JSON.parse(readFileSync(join(folder, NEW.meta), 'utf8')) as { source?: unknown }).source, lines)
       } catch (error) {
         lines.push(`the page sources of ${slug} were not rewritten: ${error instanceof Error ? error.message : String(error)}`)
       }
+      rmSync(pending, { force: true })
     }
   }
   if (isDir(join(profile, 'node_modules'))) relinkModules(join(profile, 'node_modules'), moves, lines)
