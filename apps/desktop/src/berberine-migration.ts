@@ -75,10 +75,11 @@ const TOKENS: readonly [RegExp, string][] = [
 const SOURCE_TOKENS: readonly [RegExp, string][] = [
   [/@deepwidgets\/(shell|widget-kit)\b/g, '@berberine/$1'], // name-check: old-name
   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
-  [/data-dw(?![A-Za-z0-9_])/g, 'data-brne'], // name-check: old-name
-  [/dataset\.dw(?![A-Za-z0-9_])/g, 'dataset.brne'], // name-check: old-name
-  [/(?<![A-Za-z0-9_])dwm-/g, 'brnem-'], // name-check: old-name
-  [/(?<![A-Za-z0-9_])dw-/g, 'brne-'], // name-check: old-name
+  [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+  [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+  [/(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g, 'brnem-'], // name-check: old-name
+  // Only the names of the core: a page can have other text with `dw-`.
+  [/(?<![A-Za-z0-9_-])dw-(core|surface|state|skeleton|notice)(?![A-Za-z0-9_])/g, 'brne-$1'], // name-check: old-name
 ]
 
 /** The text files of a profile that hold bundle names, row ids, or absolute paths of the home. */

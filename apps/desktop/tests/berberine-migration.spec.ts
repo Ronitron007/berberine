@@ -100,7 +100,9 @@ function oldHome(user: string, home: string): { source: string } {
   put(join(source, 'src', 'index.ts'), `import type { WidgetContext } from '${OLD}:widget'\n`)
   put(join(source, 'page', 'main.tsx'), `import { mountWidget } from '@${OLD}/widget-kit'\n`)
   put(join(source, 'page', 'styles.css'), `@import "@${OLD}/shell/page.css";\n/* dw-core:begin */\n@layer dw-core { .dw-state { color: red } }\n/* dw-core:end */\n`)
-  put(join(source, 'page', 'library.tsx'), '<p data-dw="note" />\n')
+  put(join(source, 'page', 'library.tsx'), '<p data-dw="note" className="dwm-row dw-notice" />\n')
+  // Text of the agent that only looks like the old prefix stays.
+  put(join(source, 'page', 'other.css'), '.kdw-core, .a-dw-core, .dw-coreish, .dw-x, .dw-statement { --dw-gap: 1px } [data-dw-x] {}\n')
   return { source }
 }
 
@@ -172,7 +174,8 @@ describe('rename.migration', () => {
     expect(readFileSync(join(source, 'src', 'index.ts'), 'utf8')).toBe("import type { WidgetContext } from 'berberine:widget'\n")
     expect(readFileSync(join(source, 'page', 'main.tsx'), 'utf8')).toBe("import { mountWidget } from '@berberine/widget-kit'\n")
     expect(readFileSync(join(source, 'page', 'styles.css'), 'utf8')).toBe('@import "@berberine/shell/page.css";\n/* brne-core:begin */\n@layer brne-core { .brne-state { color: red } }\n/* brne-core:end */\n')
-    expect(readFileSync(join(source, 'page', 'library.tsx'), 'utf8')).toBe('<p data-brne="note" />\n')
+    expect(readFileSync(join(source, 'page', 'library.tsx'), 'utf8')).toBe('<p data-brne="note" className="brnem-row brne-notice" />\n')
+    expect(readFileSync(join(source, 'page', 'other.css'), 'utf8')).toBe('.kdw-core, .a-dw-core, .dw-coreish, .dw-x, .dw-statement { --dw-gap: 1px } [data-dw-x] {}\n')
 
     expect(migrateDataHome(user, {}, home).lines).toEqual([])
   })
