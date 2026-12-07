@@ -18,7 +18,7 @@ async function temp(): Promise<string> {
 describe.skipIf(process.platform === 'win32')('connect.path', () => {
   it('writes the exact script text', () => {
     expect(mcpAdapterScript('/h', '/app/bin', '/app/adapter.js')).toBe(
-      "#!/bin/sh\nDSH_HOME='/h' ELECTRON_RUN_AS_NODE=1 exec '/app/bin' '/app/adapter.js' \"$@\"\n",
+      "#!/bin/sh\nBERBERINE_HOME='/h' DSH_HOME='/h' ELECTRON_RUN_AS_NODE=1 exec '/app/bin' '/app/adapter.js' \"$@\"\n",
     )
   })
 

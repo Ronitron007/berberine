@@ -119,7 +119,7 @@ async function startHost(port, inspectPort) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
-    cwd: home, env: { ...process.env, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: home, env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.push(child)
   child.stderr.pipe(out)
@@ -170,7 +170,7 @@ const LAST = `
 
 async function main() {
   // No --app: usage, exit 2.
-  const bare = adapter({ DSH_HOME: home }, [])
+  const bare = adapter({ BERBERINE_HOME: home, DSH_HOME: home }, [])
   check('no --app exits 2', (await bare.exit) === 2 && bare.lines.length === 0)
 
   const port = await freePort()
@@ -181,7 +181,7 @@ async function main() {
   const before = await inspector.run(LAST)
   check("lastRequests()['test-app'] is absent before", before['test-app'] === undefined, JSON.stringify(before))
 
-  const a = adapter({ DSH_HOME: home })
+  const a = adapter({ BERBERINE_HOME: home, DSH_HOME: home })
   a.send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
   const one = await until('tools/list id 1', () => answerOf(a, 1))
   check('tools/list -> id 1 has widget_list', one.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(one).slice(0, 200))
@@ -221,7 +221,7 @@ async function main() {
   const fakeHome = join(work, 'fake-home')
   mkdirSync(join(fakeHome, 'berberine'), { recursive: true })
   writeFileSync(join(fakeHome, 'berberine', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
-  const b = adapter({ DSH_HOME: fakeHome })
+  const b = adapter({ BERBERINE_HOME: fakeHome, DSH_HOME: fakeHome })
   b.send({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} })
   const three = await until('id 3', () => answerOf(b, 3), 15_000)
   check('wrong proof -> one -32001 line for id 3 and zero /mcp POSTs', three.error?.code === -32001 && mcpPosts === 0 && b.lines.length === 1, JSON.stringify(three))

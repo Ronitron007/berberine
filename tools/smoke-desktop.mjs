@@ -597,7 +597,7 @@ const logFd = openSync(logPath, 'a')
 const appEnv = {
   ...process.env,
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
-  DSH_HOME: home,
+  BERBERINE_HOME: home, DSH_HOME: home,
   DSH_DESKTOP_USER_DATA_DIR: userData,
   DSH_DESKTOP_MAIN_INSPECT_PORT: String(mainInspectPort),
   DSH_DESKTOP_RENDERER_DEBUG_PORT: String(rendererPort),

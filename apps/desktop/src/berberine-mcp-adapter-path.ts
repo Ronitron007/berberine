@@ -1,7 +1,8 @@
 /**
  * berberine: the fixed path of the stdio adapter `$DSH_HOME/bin/berberine-mcp` (`connect.path`).
  * Electron main writes it at each start. It is a shell script with mode 0755 that starts `lib/adapter.js` of
- * `@berberine/mcp` on the current app binary with `ELECTRON_RUN_AS_NODE=1` and the `DSH_HOME` of the app.
+ * `@berberine/mcp` on the current app binary with `ELECTRON_RUN_AS_NODE=1`, and with the home of the app in `BERBERINE_HOME`
+ * and `DSH_HOME`, so a `BERBERINE_HOME` of the chat app can not name another home.
  * Each chat app entry names this path, so a move of the app breaks no entry after the next start of the app.
  */
 import { existsSync } from 'node:fs'
@@ -19,7 +20,7 @@ function quote(value: string): string {
 
 /** The text of the script: LF line ends, every path in single quotes. */
 export function mcpAdapterScript(home: string, execPath: string, adapterPath: string): string {
-  return `#!/bin/sh\nDSH_HOME=${quote(home)} ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"\n`
+  return `#!/bin/sh\nBERBERINE_HOME=${quote(home)} DSH_HOME=${quote(home)} ELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(adapterPath)} "$@"\n`
 }
 
 /**

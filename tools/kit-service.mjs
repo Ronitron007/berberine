@@ -127,7 +127,7 @@ async function startHost(port, env = {}, entry = HOST) {
   out.write(`\n==== host start ${new Date().toISOString()} ${JSON.stringify(env)}\n`)
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, entry, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)

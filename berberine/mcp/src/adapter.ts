@@ -90,7 +90,7 @@ export function parseApp(argv: readonly string[]): string | undefined {
 
 /**
  * The berberine home (`rename.boundary`): `BERBERINE_HOME`, else `DSH_HOME` (blank = unset; `~` and `~/` expanded;
- * relative resolved), else `<home>/.berberine`. The script of the fixed path sets `DSH_HOME` to the home of the app.
+ * relative resolved), else `<home>/.berberine`. The script of the fixed path sets both to the home of the app.
  */
 export function adapterHome(env: Readonly<Record<string, string | undefined>>, home: string = osHomedir()): string {
   const set = (value: string | undefined): value is string => value !== undefined && value.trim() !== ''

@@ -85,7 +85,7 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [...nodeArgs, `--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)
@@ -240,6 +240,7 @@ async function stopWorkers(inspectPort) {
 
 /** The real supervisor of Electron main decides on the exit of `exit`. Gives its log lines. */
 async function supervise(exit, pid) {
+  process.env.BERBERINE_HOME = home
   process.env.DSH_HOME = home
   // tsx loads the TypeScript source, which has parameter properties that the type strip of Node does not take.
   const { tsImport } = await import('tsx/esm/api')

@@ -499,7 +499,7 @@ async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPa
       cwd: home,
       env: {
         ...process.env,
-        DSH_HOME: home,
+        BERBERINE_HOME: home, DSH_HOME: home,
         BERBERINE_MCP_PORT: '0',
         BERBERINE_LOGS_DIR: logsDir,
       },
@@ -642,11 +642,12 @@ try {
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
   check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
 
-  // 2. Default home (~/.berberine) check when DSH_HOME is unset
+  // 2. Default home (~/.berberine) check when BERBERINE_HOME and DSH_HOME are unset
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })
   const homeEnv = { ...process.env, HOME: fakeOsHome, USERPROFILE: fakeOsHome, ELECTRON_RUN_AS_NODE: '1' }
   delete homeEnv.DSH_HOME
+  delete homeEnv.BERBERINE_HOME
   const homePathsEntry = join(resources, 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-home-paths', 'lib', 'index.js')
   const defaultHomeRes = await capture(executable, [
     '--input-type=module',
