@@ -4,7 +4,7 @@
  * @module
  */
 import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { claudeCodeWriter } from './claude-code.ts'
@@ -45,23 +45,36 @@ export function connectWriters(env: ConnectEnv): Record<ChatAppId, ChatAppWriter
   }
 }
 
-/** The record of `rename.migration` in `<home>/berberine/`: Electron main writes it when it moved a default home. */
+/**
+ * The record of `rename.migration` in `<home>/berberine/`: Electron main writes it when it moved the old data folder.
+ * `adapters` holds each old path of the adapter in that home.
+ */
 export const RENAME_AGENTS_RECORD = 'rename-agents.json'
 
 /**
- * rename.migration: for each chat app whose config has the old entry and starts it, add the entry {@link ENTRY_NAME}
- * with the fixed path of `dshHome`, then remove the old entry. It runs only while the record `record` exists, and removes
- * the record when each chat app is done. A failure keeps the record, so the next host start tries again.
+ * rename.migration: for each chat app whose config has the old entry, which starts it and names an adapter of the record
+ * `record`, add the entry {@link ENTRY_NAME} with the fixed path of `dshHome`, then remove the old entry. An old entry of
+ * another home stays. It runs only while the record exists, and removes the record when each chat app is done. A failure
+ * keeps the record, so the next host start tries again.
  * @returns one line for each change and each failure.
  */
 export async function migrateConnectEntries(env: ConnectEnv, dshHome: string, record: string): Promise<string[]> {
   if (!existsSync(record)) return []
+  let adapters: unknown
+  try {
+    adapters = (JSON.parse(await readFile(record, 'utf8')) as { adapters?: unknown }).adapters
+  } catch (error) {
+    return [`the record ${record} can not be read: ${error instanceof Error ? error.message : String(error)}`]
+  }
+  const ours = new Set(Array.isArray(adapters) ? adapters.filter((path): path is string => typeof path === 'string') : [])
   const writers = connectWriters({ ...env, entryName: undefined })
   const oldWriters = connectWriters({ ...env, entryName: OLD_ENTRY_NAME })
   const lines: string[] = []
   let failed = false
   for (const id of CHAT_APP_IDS) {
     if (!await oldWriters[id].state()) continue
+    const command = await oldWriters[id].command()
+    if (command === undefined || !ours.has(command)) continue
     const added = await writers[id].add(adapterPath(dshHome))
     const removed = added.ok ? await oldWriters[id].remove() : added
     if (removed.ok) lines.push(`${writers[id].name}: the old entry is now the entry ${ENTRY_NAME}`)

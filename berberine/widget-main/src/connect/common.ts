@@ -48,6 +48,12 @@ export function jsonWriter(spec: JsonWriterSpec, env: ConnectEnv): ChatAppWriter
       const servers = (await readConfig(file))?.mcpServers
       return servers !== null && typeof servers === 'object' && entryName in servers
     },
+    command: async () => {
+      const servers = (await readConfig(file))?.mcpServers
+      const entry: unknown = servers !== null && typeof servers === 'object' ? (servers as Record<string, unknown>)[entryName] : undefined
+      const command: unknown = entry !== null && typeof entry === 'object' ? (entry as Record<string, unknown>).command : undefined
+      return typeof command === 'string' ? command : undefined
+    },
     preview: (adapterPath) => `${homeText(env, file)}: "mcpServers": { "${entryName}": ${JSON.stringify(spec.entry(adapterPath))} }`,
     add: (adapterPath) => editConfig(file, keys, spec.entry(adapterPath)),
     remove: () => editConfig(file, keys, undefined),

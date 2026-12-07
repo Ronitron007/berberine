@@ -10,8 +10,9 @@
  * - The data folder `<home>/berberine/`, with its records, its settings, and the widget kit.
  * - Each profile: the folder of the widgets, the records, the bundle names, the row ids, the links in `node_modules`,
  *   and the page sources of each agent widget in the folder that the widget names.
- * - The agents: a moved default home writes {@link AGENTS_RECORD}. The main widget then moves the entry of each chat app
- *   to the new name (`@berberine/widget-main`, `migrateConnectEntries`).
+ * - The agents: a moved data folder writes {@link AGENTS_RECORD} with the old adapter paths of the home. The main widget
+ *   then moves each entry of a chat app that names one of them to the new name (`@berberine/widget-main`,
+ *   `migrateConnectEntries`).
  *
  * The old names are only in this file, on lines with the marker of `tools/name-check.mjs`.
  * @module berberine-migration
@@ -268,14 +269,17 @@ export function migrateDataHome(osHome: string, env: Readonly<Record<string, str
     const data = join(home, NEW.data)
     const oldData = join(home, OLD.data)
     if (isDir(oldData) && !existsSync(data)) {
-      // The record goes into the old folder before the move, so it moves with the folder.
-      // Only the default home of the app is the home of the entries of the chat apps.
-      if (moves.length > 0) writeAtomic(join(oldData, AGENTS_RECORD), `${JSON.stringify({ entry: OLD.data })}\n`)
+      // The record goes into the old folder before the move, so it moves with the folder. Electron main writes only the
+      // new adapter path (`connect.path`), so the entries of the chat apps that name an old path of this home move too.
+      const homes = [...new Set([home, realpathSync(home), ...moves.map(move => move.from)])]
+      const adapters = homes.map(path => join(path, 'bin', OLD.adapter))
+      writeAtomic(join(oldData, AGENTS_RECORD), `${JSON.stringify({ entry: OLD.data, adapters })}\n`)
       renameSync(oldData, data)
       lines.push(`moved ${oldData} to ${data}`)
     }
     if (isDir(data)) {
-      for (const file of readdirSync(data)) if (file.endsWith('.json') && rewriteFile(join(data, file), moves)) lines.push(`rewrote ${NEW.data}/${file}`)
+      // The agents record keeps the old paths.
+      for (const file of readdirSync(data)) if (file.endsWith('.json') && file !== AGENTS_RECORD && rewriteFile(join(data, file), moves)) lines.push(`rewrote ${NEW.data}/${file}`)
       if (lstatSync(join(data, 'kit', 'current'), { throwIfNoEntry: false })?.isSymbolicLink() === true) migrateKit(join(data, 'kit'), lines)
     }
     // Electron main writes the new fixed path of the adapter at each start (`connect.path`).

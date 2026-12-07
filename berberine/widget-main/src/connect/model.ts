@@ -58,6 +58,8 @@ export interface ChatAppWriter {
   detect: () => Promise<boolean>
   /** True when the config of the chat app has the entry `berberine` and the entry is not off. It changes nothing. */
   state: () => Promise<boolean>
+  /** The command of the entry `berberine` now, or undefined when there is no such entry. It changes nothing. */
+  command: () => Promise<string | undefined>
   /** The exact entry that `add` writes, or the exact command that it runs. */
   preview: (adapterPath: string) => string
   add: (adapterPath: string) => Promise<ConnectOutcome>

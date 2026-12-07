@@ -60,6 +60,10 @@ export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
       const read = await spec.entry()
       return read.kind === 'present' && on(read.entry)
     },
+    command: async () => {
+      const read = await spec.entry()
+      return read.kind === 'present' && typeof read.entry.command === 'string' ? read.entry.command : undefined
+    },
     preview: (adapterPath) => commandText(spec.cli, spec.addArgs(adapterPath)),
     add: async (adapterPath): Promise<ConnectOutcome> => {
       const read = await spec.entry()

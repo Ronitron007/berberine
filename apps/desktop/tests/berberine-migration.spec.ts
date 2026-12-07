@@ -138,7 +138,7 @@ describe('rename.migration', () => {
     const data = join(home, 'berberine')
     expect(readFileSync(join(data, 'committed.json'), 'utf8')).toBe('{"a":"berberine-agent-a.b"}\n')
     expect(readFileSync(join(data, 'settings.json'), 'utf8')).toBe('{"modes":{"create":false}}\n')
-    expect(JSON.parse(readFileSync(join(data, AGENTS_RECORD), 'utf8'))).toEqual({ entry: OLD })
+    expect(JSON.parse(readFileSync(join(data, AGENTS_RECORD), 'utf8'))).toEqual({ entry: OLD, adapters: [join(home, 'bin', `${OLD}-mcp`), join(old, 'bin', `${OLD}-mcp`)] })
     expect(existsSync(join(home, 'bin', `${OLD}-mcp`))).toBe(false)
 
     const version = join(data, 'kit', 'versions', '1')
@@ -176,14 +176,15 @@ describe('rename.migration', () => {
     expect(migrateDataHome(user, {}, home).lines).toEqual([])
   })
 
-  it('renames the folders of an explicit home in place, and writes no record for the chat apps', () => {
+  it('renames the folders of an explicit home in place, and records the old adapter path of that home', () => {
     const user = realpathSync(mkdtempSync(join(tmpdir(), 'brne-migration-')))
     folders.push(user)
     const home = join(user, 'custom-home')
     oldHome(user, home)
     migrateDataHome(user, { DSH_HOME: home }, home)
     expect(existsSync(join(home, 'berberine', 'settings.json'))).toBe(true)
-    expect(existsSync(join(home, 'berberine', AGENTS_RECORD))).toBe(false)
+    expect(existsSync(join(home, 'bin', `${OLD}-mcp`))).toBe(false)
+    expect(JSON.parse(readFileSync(join(home, 'berberine', AGENTS_RECORD), 'utf8'))).toEqual({ entry: OLD, adapters: [join(home, 'bin', `${OLD}-mcp`)] })
     const profile = join(home, 'profiles', 'desktop')
     expect(realpathSync(join(profile, 'node_modules', 'berberine-agent-a.b'))).toBe(join(profile, 'berberine-widgets', 'a.b'))
   })
@@ -267,7 +268,7 @@ describe('rename.migration', () => {
 })
 
 describe('rename.migration: the entries of the chat apps', () => {
-  it('moves the old entry of each chat app that has one to the new name, then removes the record', async () => {
+  it('moves each old entry that names an adapter of the record to the new name, then removes the record', async () => {
     const dir = realpathSync(mkdtempSync(join(tmpdir(), 'brne-connect-')))
     folders.push(dir)
     const home = join(dir, 'home')
@@ -275,10 +276,13 @@ describe('rename.migration: the entries of the chat apps', () => {
     const log = join(dir, 'cli.log')
     put(join(home, '.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { other: { command: 'x' }, [OLD]: { command: `/u/.${OLD}/bin/${OLD}-mcp`, args: ['--app', 'cursor'] } } }))
     put(join(home, '.claude.json'), JSON.stringify({ mcpServers: { [OLD]: { command: `/u/.${OLD}/bin/${OLD}-mcp`, args: ['--app', 'claude-code'] } } }))
+    // An entry of another home, such as a test home, stays.
+    const other = { mcpServers: { [OLD]: { type: 'stdio', command: `/other/bin/${OLD}-mcp`, args: ['--app', 'vscode'] } } }
+    put(join(home, '.copilot', 'mcp-config.json'), JSON.stringify(other))
     put(join(bin, 'claude'), `#!/bin/sh\n(for a in "$@"; do printf '%s ' "$a"; done; printf '\\n') >> '${log}'\n`)
     chmodSync(join(bin, 'claude'), 0o755)
     const record = join(dir, 'berberine-home', 'berberine', RENAME_AGENTS_RECORD)
-    put(record, '{}')
+    put(record, JSON.stringify({ entry: OLD, adapters: [`/u/.${OLD}/bin/${OLD}-mcp`] }))
     const env = { home, appRoots: [], path: `${bin}:/usr/bin:/bin`, run: runCommand }
 
     const lines = await migrateConnectEntries(env, join(dir, 'berberine-home'), record)
@@ -289,6 +293,7 @@ describe('rename.migration: the entries of the chat apps', () => {
       `mcp add --scope user berberine -- ${join(dir, 'berberine-home', 'bin', 'berberine-mcp')} --app claude-code `,
       `mcp remove --scope user ${OLD} `,
     ])
+    expect(JSON.parse(readFileSync(join(home, '.copilot', 'mcp-config.json'), 'utf8'))).toEqual(other)
     expect(existsSync(record)).toBe(false)
     expect(await migrateConnectEntries(env, join(dir, 'berberine-home'), record)).toEqual([])
   })
