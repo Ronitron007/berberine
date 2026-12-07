@@ -49,8 +49,9 @@ const DW_KEEP = ['remote/']
  * frozen copy `remote/ref/`.
  */
 const ALLOWED_SPANS = [
-  new RegExp(`Ronitron007/${OLD}`, 'gi'),
-  new RegExp(`rohanmalik/${OLD}`, 'gi'),
+  // The end boundary keeps a longer name, such as an old folder or file under the folder, a finding.
+  new RegExp(`Ronitron007/${OLD}(?![\\w-])`, 'gi'),
+  new RegExp(`rohanmalik/${OLD}(?![\\w-])`, 'gi'),
   new RegExp(`~/${OLD}(?![\\w-])`, 'gi'),
   new RegExp(`\\bref/(?:${OLD}/|apps/desktop/src/${OLD}-)`, 'g'),
 ]
