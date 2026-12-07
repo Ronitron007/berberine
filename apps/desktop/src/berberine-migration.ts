@@ -203,10 +203,12 @@ function migrateKit(kit: string, lines: string[]): void {
   const current = readlinkSync(join(kit, 'current'), { encoding: 'utf8' })
   if (!/^versions\/[1-9]\d*$/.test(current)) return
   const version = join(kit, current)
+  const oldCore = join(version, 'core', `@${OLD.data}`)
   const changed = KIT_FILES.map(file => rewriteFile(join(version, file), [])).some(Boolean)
-  if (!changed) return
-  rmSync(join(version, 'core', `@${OLD.data}`), { recursive: true, force: true })
+  // The old core goes last, so a run that stopped after the rewrite finds it and goes on.
+  if (!changed && lstatSync(oldCore, { throwIfNoEntry: false }) === undefined) return
   rmSync(join(version, 'node_modules'), { recursive: true, force: true })
+  rmSync(oldCore, { recursive: true, force: true })
   lines.push(`kit: ${current} names the new core; the kit start installs it again offline`)
 }
 

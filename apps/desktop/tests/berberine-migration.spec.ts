@@ -5,14 +5,61 @@
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
-import { AGENTS_RECORD, MOVE_RECORD, migrateDataHome } from '../src/berberine-migration.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AGENTS_RECORD, MOVE_RECORD, migrateDataHome, type MigrationResult } from '../src/berberine-migration.ts'
 import { migrateConnectEntries, RENAME_AGENTS_RECORD } from '../../../berberine/widget-main/src/connect/index.ts'
 import { runCommand } from '../../../berberine/widget-main/src/connect/cli.ts'
 
+/**
+ * A stop of the process: each change of the disk by the migration counts down `left`, and the change at 0 throws in its
+ * place. The throw ends the run as a death would, because no later step runs. `log` records each change while it is set.
+ */
+const stop = vi.hoisted(() => ({ left: Number.POSITIVE_INFINITY, log: undefined as string[] | undefined }))
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  const guard = <A extends unknown[], R>(name: string, at: number, change: (...args: A) => R) => (...args: A): R => {
+    stop.log?.push(`${name} ${String(args[at])}`)
+    if (stop.left <= 0) throw new Error('the process stopped here')
+    stop.left -= 1
+    return change(...args)
+  }
+  const changes = {
+    renameSync: guard('rename', 0, fs.renameSync),
+    writeFileSync: guard('write', 0, fs.writeFileSync),
+    rmSync: guard('rm', 0, fs.rmSync),
+    symlinkSync: guard('symlink', 1, fs.symlinkSync),
+    unlinkSync: guard('unlink', 0, fs.unlinkSync),
+  }
+  return { ...fs, ...changes, default: { ...fs, ...changes } }
+})
+
 const OLD = 'deepwidgets'
 const folders: string[] = []
-afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
+afterEach(() => {
+  stop.left = Number.POSITIVE_INFINITY
+  stop.log = undefined
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
+})
+
+/** A new temporary folder for the operator, with its real path. */
+function userFolder(): string {
+  const user = realpathSync(mkdtempSync(join(tmpdir(), 'brne-migration-')))
+  folders.push(user)
+  return user
+}
+
+/** Run the migration, and stop it at the change `at` (counted from 0) when `at` is set. */
+function migrate(user: string, env: Record<string, string>, home: string, at?: number): MigrationResult & { changes: string[] } {
+  const changes: string[] = []
+  stop.log = changes
+  stop.left = at ?? Number.POSITIVE_INFINITY
+  try {
+    return { ...migrateDataHome(user, env, home), changes }
+  } finally {
+    stop.left = Number.POSITIVE_INFINITY
+    stop.log = undefined
+  }
+}
 
 function put(path: string, text: string): void {
   mkdirSync(dirname(path), { recursive: true })
@@ -139,6 +186,28 @@ describe('rename.migration', () => {
     migrateDataHome(user, { BERBERINE_HOME: join(user, 'other') }, join(user, 'other'))
     expect(existsSync(join(user, `.${OLD}`, OLD, 'settings.json'))).toBe(true)
     expect(existsSync(join(user, '.berberine'))).toBe(false)
+  })
+
+  it('goes on with the kit at the next start when the run stopped after the rewrite of the kit files', () => {
+    const user = userFolder()
+    const home = join(user, '.berberine')
+    oldHome(user, join(user, `.${OLD}`))
+    const version = join(home, 'berberine', 'kit', 'versions', '1')
+    const changes = migrate(user, {}, home).changes
+    for (const target of [join(version, 'node_modules'), join(version, 'core', `@${OLD}`)]) {
+      const at = changes.indexOf(`rm ${target}`)
+      expect(at).toBeGreaterThan(0)
+      const again = userFolder()
+      const againHome = join(again, '.berberine')
+      oldHome(again, join(again, `.${OLD}`))
+      expect(migrate(again, {}, againHome, at).lines.join('\n')).toMatch(/stopped/)
+      const againVersion = join(againHome, 'berberine', 'kit', 'versions', '1')
+      expect(readFileSync(join(againVersion, 'package.json'), 'utf8')).toContain('@berberine/shell')
+      expect(existsSync(join(againVersion, 'core', `@${OLD}`))).toBe(true)
+      migrate(again, {}, againHome)
+      expect(existsSync(join(againVersion, 'core', `@${OLD}`))).toBe(false)
+      expect(existsSync(join(againVersion, 'node_modules'))).toBe(false)
+    }
   })
 })
 
