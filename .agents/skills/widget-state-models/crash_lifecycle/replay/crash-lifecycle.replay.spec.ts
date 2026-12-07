@@ -28,6 +28,7 @@ function home(name: string): string {
   const dir = join(R, 'home', name)
   rmSync(dir, { recursive: true, force: true })
   mkdirSync(join(dir, 'berberine'), { recursive: true })
+  process.env.BERBERINE_HOME = dir
   process.env.DSH_HOME = dir
   return dir
 }

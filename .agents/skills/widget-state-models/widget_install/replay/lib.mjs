@@ -31,7 +31,7 @@ export class Host {
     mkdirSync(this.home, { recursive: true })
     const out = createWriteStream(this.log, { flags: 'a' })
     this.child = spawn(process.execPath, [`--inspect=127.0.0.1:${this.inspectPort}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(this.port), '--no-open'], {
-      cwd: this.home, env: { ...process.env, DSH_HOME: this.home, OPENUI_TELEMETRY_DISABLED: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: this.home, env: { ...process.env, BERBERINE_HOME: this.home, DSH_HOME: this.home, OPENUI_TELEMETRY_DISABLED: '1', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
     })
     this.exited = new Promise((resolve) => this.child.once('exit', (code, sig) => resolve({ code, sig })))
     this.child.stderr.pipe(out)
