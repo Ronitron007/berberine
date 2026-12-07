@@ -6,6 +6,8 @@ The operator gave the direction from 2026-12-04 to 2026-12-06 (`grants.direction
 
 The first text of this spec was wrong on one point, and `grants.history` gives that point.
 
+On 2026-12-08, a review and the spike `grants.spikes.preview` changed the package half. `grants.review` maps each finding to its change.
+
 ## The direction `grants.direction`
 
 The operator said these things. They are the only decided parts of this spec.
@@ -45,7 +47,7 @@ The operator said these things. They are the only decided parts of this spec.
 | The generated catalog `SERVICE_API` | It has 127 services. Each one has its `ctx` key, a summary, a description, and its methods. `EVENT_API` and `TYPE_API` have the events and the types. | The data is a file in the repository. | The source of the service data (`grants.spikes.catalog`) |
 | The plugin inventory | It lists each host row: its id, its module name, its title, its description, and whether it is on. | The plugin manager is on. | The source of the search and of the card |
 | The tool `plugin_manager` | An agent of DSH turns a row on or installs a bundle. Each call needs an approval of the user. | The service is on. The tool row is off, and the approval needs the agent rows. | The host calls `setPluginEnabled` of the service. The card replaces the approval. |
-| `inspect(spec)`, `pendingBuilds`, and `approvedBuilds` of the plugin manager | They read a package before the install, and they name each build script that pnpm blocks. | The kit does not use them. | Candidates for the spike `grants.spikes.preview` |
+| `inspect(spec)`, `pendingBuilds`, and `approvedBuilds` of the plugin manager | They read a package before the install, and they name each build script that pnpm blocks. | The kit does not use them. | Not used. `inspect` reads only a DSH bundle, and `pendingBuilds` needs a full install (`grants_preview_spike`). |
 | Creator mode | An agent of DSH writes a plugin bundle, and the plugin manager installs it. | The preset rows are pending. `widget_install` uses the same install call, behind the gates. | Not in this spec (`grants.later`) |
 
 ## Terms `grants.terms`
@@ -75,7 +77,7 @@ An agent can not ask for these things:
 
 - a plugin that is not a host row of the app. Examples are a DSH package with no row, a bundle from the npm registry, and a plugin that the agent wrote.
 
-- a row of deepWidgets (`deepwidgets-*`), the row of a widget, or a row that the plugin manager does not let a caller change
+- a row of berberine (`berberine-*`), the row of a widget, or a row that the plugin manager does not let a caller change
 
 - a package from a path, a git URL, or a `file:` spec (`kit.pane.actions`)
 
@@ -93,53 +95,63 @@ For a package, the kit is the record. A package that the kit holds needs no gran
 | `kind` | `plugin` or `package` |
 | `plugin` | For the kind `plugin`: the id of the plugin |
 | `secrets` | For the plugin `credentials` only: the names of the credentials that the widget reads |
-| `spec` | For the kind `package`: the package spec |
-| `slug` | The slug of the widget. The kind `plugin` needs it. For the kind `package`, it only tells the operator which widget needs the package. |
+| `spec` | For the kind `package`: the package spec of the first ask |
+| `name` | For the kind `package`: the package name of `spec` |
+| `slug` | The slug of the widget. The kind `plugin` needs it. For the kind `package`, it only tells the operator which widget needs the package. The slug can name a widget that is not installed yet, as the slugs of `widget_await` can (`turn_delivery.tool`). |
 | `by` | The agent id of the MCP token. Until `mcp_consent` ships, the agent gives this name itself (`gap.token`). |
 | `reason` | Text of the agent, 1 to 280 characters |
 | `at` | The time of the request |
 | `state` | A state of `grants.request.states` |
-| `preview` | For the kind `package`: the result of the preview (`grants.preview`) |
+| `preview` | For the kind `package`: the result of the preview (`grants.preview`), with the kit version that it started from |
 | `error` | For the state `failed`: a code and a message |
 
-The target of a request is the plugin with the slug, or the package spec.
+The target of a request is the plugin with the slug, or the package name. A package target has no version: `x`, `x@4`, and `x@^4` are one target.
+
+The service `grants` of `@berberine/mcp` owns the requests and the grants. It keeps them in the file `$DSH_HOME/berberine/grants.json` and writes the file in one rename, as `mcpSettings` writes `settings.json`. The table `requests` of the domain `widgets` is a different thing: it holds the records of widget calls.
 
 ### The states `grants.request.states`
 
 | State | Meaning | Next states |
 |---|---|---|
+| `previewing` | The kit makes the preview of a package (`grants.preview`). No card shows yet. | `waiting`, `failed`, `cancelled` |
 | `waiting` | The card shows, and the operator has not answered. | `applying`, `denied`, `cancelled`, `expired` |
 | `applying` | The operator selected Allow, and the host does the work. | `done`, `failed` |
 | `done` | The grant exists, or the kit holds the package. | None |
-| `failed` | The work failed. The kit and the grants did not change. | None |
+| `failed` | The preview or the work failed. The kit and the grants did not change. | None |
 | `denied` | The operator selected Deny. | None |
 | `cancelled` | The operator removed the widget of the request with Remove in the main widget. | None |
 | `expired` | No answer came in 7 days. | None |
 
-- One target has at most one request in `waiting` or `applying`. A second ask for the same target gives the same request.
+A request of the kind `plugin` starts in `waiting`. A request of the kind `package` starts in `previewing`.
 
-- An ask for a target that is already there makes no request, and it answers `done` at once. A plugin target is there when its grant exists. A package target is there when the kit holds a version that the spec accepts.
+- One target has at most one request in `previewing`, `waiting`, or `applying`. A second ask for the same target gives the same request, also with another version in its spec. The card shows the spec of the first ask.
 
-- After a Deny, a new ask for the same target answers `denied` at once and shows no card. The deny of a package is for its name, with each version. The deny stays until the operator clears it (`grants.settings`).
+- An ask for a target that is already there makes no request, and it answers `done` at once. A plugin target is there when its grant exists. A package target is there when the kit holds a version that the spec accepts. When the kit holds a version that the spec does not accept, the ask makes a request, and its card shows the version that it replaces.
 
-- At most 8 requests can wait at one time. The next ask gets `too-many-requests`.
+- After a Deny, a new ask for the same target answers `denied` at once and shows no card. The deny of a package is for its name. The deny stays until the operator clears it (`grants.settings`).
 
-- The host keeps each request in storage. Thus a request stays through a host restart.
+- At most 8 requests can be in `previewing` or `waiting` at one time. The next ask gets `too-many-requests`.
+
+- The host keeps each request in the file. Thus a request stays through a host restart.
+
+- At a start, the host runs the preview again for each request in `previewing`.
 
 - At a start, the host looks for each request in `applying`, and it reads the grants or the kit. If the change is there, the request becomes `done`. If not, the request becomes `failed` with the code `interrupted`.
 
-- The host keeps the last 50 requests that have no next state.
+- The host keeps the last 50 requests that have no next state. A call with the id of an older request gets `unknown-request`.
 
 ## The agent tools `grants.tools`
 
-The tools are in the modes `plugin` and `kit`. The spec `modes` already names both modes in its full list. Each mode gets a setting, `modes.plugin` and `modes.kit`, and a switch in the Settings tab (`main_widget.settings`). When a mode is off, its tools answer `mode-off`, and no card shows.
+The tools are in the modes `plugin` and `kit`. The spec `modes` already names both modes in its full list. Each mode gets a setting, `modes.plugin` and `modes.kit`, and a switch in the section "MCP modes" of the Settings tab (`main_widget.settings`). When a mode is off, its tools answer `mode-off`, and no new card shows. A card that shows already stays, and the operator can still answer it.
 
 | Tool | Mode | Input | What it does |
 |---|---|---|---|
 | `plugin_find` | `plugin` | `{ query, limit? }` | Gives the plugins that match some words |
 | `plugin_describe` | `plugin` | `{ plugin, service? }` | Gives one plugin, or the methods of one of its services |
-| `plugin_request` | `plugin` | `{ plugin, slug, reason, secrets?, waitMs? }` | Asks for one plugin for one widget |
-| `kit_request` | `kit` | `{ spec, reason, slug?, waitMs? }` | Asks for one package |
+| `plugin_request` | `plugin` | `{ plugin, slug, reason, secrets?, waitMs? }`, or `{ id, waitMs? }` | Asks for one plugin for one widget, or waits for the request `id` |
+| `kit_request` | `kit` | `{ spec, reason, slug?, waitMs? }`, or `{ id, waitMs? }` | Asks for one package, or waits for the request `id` |
+
+A call with `id` makes no request. It gives the state of that request, and it waits as `grants.tools.wait` says. Each other input with `id` gets `bad-input`.
 
 ### How an agent finds a plugin `grants.tools.find`
 
@@ -159,9 +171,15 @@ No tool gives the full list of plugins. The app has 230 host rows, and the opera
 
 ### The wait `grants.tools.wait`
 
-- A request tool waits for the answer of the operator. `waitMs` is 25000 by default and at most 45000, as the wait of `widget_await` (`docs/specs/widget-turn-delivery.md`). With `waitMs` 0, the tool answers at once.
+- A request tool waits until the request has a state with no next state: `done`, `failed`, `denied`, `cancelled`, or `expired`. `waitMs` is 25000 by default and at most 45000, as the wait of `widget_await` (`turn_delivery.tool`). With `waitMs` 0, the tool answers at once.
 
-- When the wait ends with no answer, the tool gives the state `waiting`. The agent can call the tool again with the same input, and the tool waits again.
+- The wait does not end at `applying`. A kit change can run for 600 s, and an answer at `applying` would make the agent call again and again.
+
+- When the time limit comes first, the tool gives the state of now (`previewing`, `waiting`, or `applying`) and the request id. The agent calls the tool again with `{ id }`, and the tool waits again.
+
+- The wait uses the parts of `turn.await` (`docs/plans/widget-turn-delivery.md`). The wrapper `tool()` gives the handler the abort signal. When the client closes the connection, the wait ends and removes its listener. When the MCP plugin stops, each held wait ends with the tool error `server-stopped`, and its next step is to call again with `{ id }`.
+
+- A held call of 45 s must pass the stdio adapter and the forwarder of Electron main. The unit `turn.desktop_path` checks this path.
 
 - The agent does not have to wait. The Allow has its full effect with no agent call.
 
@@ -171,12 +189,16 @@ Each answer has the request id and the state.
 
 | State | What the answer adds | Next step for the agent |
 |---|---|---|
-| `waiting` | Nothing | Tell the user that a request waits in the panel of the app. Call the tool again to wait. |
-| `applying` | Nothing | Call the tool again. |
+| `previewing` | Nothing | Call the tool again with `{ id }`. |
+| `waiting` | Nothing | Tell the user that a request waits in the panel of the app. Call the tool again with `{ id }` to wait. |
+| `applying` | Nothing | Call the tool again with `{ id }`. |
 | `done` | For a plugin, the key of each of its services. For a package, the exact version and the kit version. | Use the service, or import the package. |
 | `denied` | The time of the Deny | Do not ask again. Do the task without the target, or tell the user. |
 | `failed` | A code and a message | Read the code. Correct the input, or tell the user. |
+| `cancelled` | Nothing | Do not ask again. The operator removed the widget. |
 | `expired` | Nothing | Ask again only if the user asks for it. |
+
+A call with `{ id }` gives the same answer each time after the request ends. Thus an agent that lost its connection still gets the result.
 
 ### The refusals `grants.tools.refusals`
 
@@ -185,10 +207,12 @@ A refusal makes no request.
 | Code | Cause |
 |---|---|
 | `mode-off` | The mode is off (`modes.refusal`). |
+| `bad-input` | A call with `id` has another input, or a call with no `id` has no `spec` or no `plugin`. |
+| `unknown-request` | No request of the kind of the tool has that id. |
 | `bad-query` | The query has no word of 2 or more characters. |
 | `unknown-plugin` | No plugin that an agent can ask for has that id (`grants.kinds`). |
 | `unknown-service` | The plugin has no service with that key. |
-| `unknown-widget` | No widget has that slug. The slug `main` also gets this code. |
+| `unknown-widget` | The slug is `main`. A slug with no widget yet is valid (`grants.request`). |
 | `bad-secrets` | The request has `secrets`, and the plugin is not `credentials`. A name that is not a credential name also gets this code. |
 | `not-found` | The spec is not a registry name with an optional version or range (`kit.pane.actions`). |
 | `in-core` | The package is a core package. |
@@ -198,7 +222,7 @@ A refusal makes no request.
 
 ### The install `grants.tools.install`
 
-- A host half names each service that it uses in the `inject` list of its bundle. Today the gates accept only `widgets` and `timer` (`deepwidgets/mcp/src/testrun-child.ts`). The unit `grants.plugins` makes the gates accept each service of a DSH plugin (`grants.spikes.gates`).
+- A host half names each service that it uses in the `inject` list of its bundle. Today the gates accept only `widgets` and `timer` (`berberine/mcp/src/testrun-child.ts`). The unit `grants.plugins` makes the gates accept each service of a DSH plugin (`grants.spikes.gates`).
 
 - `widget_install` accepts a bundle that names a service with no grant. The host installs the bundle with its row off. The widget then has the state `waiting-plugin`, and the main widget shows that state.
 
@@ -208,11 +232,11 @@ A refusal makes no request.
 
 ## The card `grants.card`
 
-- The Widgets tab of the main widget gets the section "Requests", above the list of widgets. The section shows only while a request is in `waiting` or `applying`.
+- The Widgets tab of the main widget gets the section "Requests", above the list of widgets. The section shows only while a request is in `previewing`, `waiting`, or `applying`. A request in `previewing` shows as one line, "Checking <package name>", with no buttons.
 
-- The menu bar icon shows a mark while a request waits. The host sends the number of waiting requests to Electron main, as it sends the page state (`deepwidgets-pages`).
+- The menu bar icon shows a mark while a request waits. The host sends the number of waiting requests to Electron main, as it sends the page state (`berberine-pages`).
 
-- Electron main shows one notification for each new request. A click on it opens the panel on the Widgets tab.
+- Electron main shows a notification when the number of waiting requests goes from 0 to more. The notification gives the number. A request that comes while others wait shows no new notification. A host start shows no notification. The mark shows the waiting requests. A click on the notification opens the panel on the Widgets tab.
 
 - The panel does not open by itself, because an open panel takes the keys from the app of the operator.
 
@@ -220,12 +244,12 @@ A refusal makes no request.
 
 | Part | Content | Source |
 |---|---|---|
-| Asked by | The agent id. Until `mcp_consent` ships, a note says that the agent gave this name itself. | The MCP token |
-| For | The title and the slug of the widget, when the request has a slug | The widget records |
-| Reason | The reason, with the label "Text of the agent" | The agent |
+| Asked by | The agent id. Until `mcp_consent` ships, a note says that the agent gave this name itself. | The agent |
+| For | The title and the slug of the widget, when the request has a slug. A slug with no widget shows "Not installed yet". | The agent: the slug, and the title of the widget definition |
+| Reason | The reason | The agent |
 | Allow and Deny | The two buttons | The app |
 
-- Only the agent id, the reason, and the names of the secrets come from the agent. The card shows them as plain text, with no link and no markup.
+- The agent writes the agent id, the slug, the title of the widget, the reason, the package spec, and the names of the secrets. The card shows each of them as plain text, with no link and no markup, under the label "Text of the agent".
 
 - Each other part comes from DSH, from the npm registry, or from the kit.
 
@@ -249,23 +273,38 @@ A refusal makes no request.
 
 | Part | Content |
 |---|---|
-| Package | The name, and the exact version that the preview found |
+| Package | The name, and the exact version that the preview found. For a tag or a range, this can be an older version than the newest one, because of the wait of 24 hours (`kit.release_hold`). |
 | Registry data | The time of the release, the license, the size, and a note when npm marks the version as deprecated |
-| Comes with | The number and the names of the other packages that the add brings |
+| Trust data | The publishers of the package, the date of its first release, and its downloads in the last week. A missing value shows "Unknown". |
+| Comes with | The number and the names of the other packages that the add installs on this Mac |
 | Install scripts | Each package of the add that has an install script. A note says that these scripts run on this Mac after the Allow. |
-| Replaces | The version that the kit holds now, when the add changes it |
+| Replaces | Each package version that the add removes from the kit |
+
+- Allow is off while a kit change runs, as the controls of the section "Widget kit" are (`kit.pane`). A note says that the kit is busy.
+
+- The trust data helps the operator see a name that copies the name of a known package. The registry data and the publishers come from `pnpm view`. The downloads come from the downloads API of npm.
 
 ### The preview `grants.preview`
 
-- Before a package card shows, the kit makes a preview of the add. The preview finds the exact versions and the packages with an install script. It runs no install script, and it does not change the current kit version.
+The spike `grants.spikes.preview` ran the commands (`docs/explore/widget-system/grants-preview-spike.md`, `grants_preview_spike`). This section gives the rules. The spike gives the exact steps and the times.
 
-- The preview does not hold the lock of the kit while the card waits (`kit.service.lock`).
+- The kit makes the preview while the request is in `previewing`. The preview takes about 4 s for a package with no dependency, and about 6.5 s for `esbuild`.
 
-- If the preview fails, the request becomes `failed` at once with a code of `kit.service.errors`, and no card shows. Examples are a name that npm does not have, a version in the wait of 24 hours (`kit.release_hold`), and a package of `kit.refuseBuilds`.
+- The preview runs in the folder `<kit>/previews/<request id>/`, a copy of the current kit version. It runs no install script, and it does not change the current kit version.
 
-- After the Allow, the kit adds exactly the packages of the preview. If the kit can not do this, the request becomes `failed` with the code `preview-stale`, and the kit does not change.
+- The preview needs the lock of the kit at no time (`kit.service.lock`). It writes only its own folder, the store, and the cache.
 
-- The spike `grants.spikes.preview` finds the pnpm commands.
+- The preview stores its lockfile and the kit version that it started from. The lockfile fixes the exact version of each package.
+
+- "Comes with" is the set of new packages that install on this Mac. The lockfile also lists the packages of other platforms, and the card does not show them.
+
+- "Install scripts" is the set of new packages that pnpm names in `ignoredBuilds`.
+
+- If the preview fails, the request becomes `failed` at once with a code of `kit.service.errors`, and no card shows. A name or a version that npm does not have gives `not-found`. An exact version in the wait of 24 hours gives `install-failed`. A package of `kit.refuseBuilds` gives `install-failed`.
+
+- A newer version in the range after the preview does not change the request. The Allow installs the version of the card.
+
+- The kit removes the preview folder when the request ends. A host start removes each preview folder that has no request in `previewing` or `waiting`.
 
 ## After the Allow `grants.apply`
 
@@ -289,13 +328,19 @@ A row that needs a service that no running row gives does not run. It stays pend
 
 If another step fails, the host removes the grant, and the request becomes `failed`. If the grant turned the row on, and no other grant needs it, the host turns it off again.
 
-For a package, the host does these steps:
+For a package, the kit does these steps. It holds its lock, as each change does.
 
-1. Tell the kit to add the packages of the preview (`kit.service.calls`).
+1. If the current kit version is not the version of the preview, make the preview again from the current version, with the exact version of the card. If the new packages are not the same as the packages of the card, stop with `preview-stale`.
 
-2. Set the request to `done`, with the exact version and the kit version.
+2. Make the next kit version from the lockfile of the preview.
 
-If the add fails, the kit does not change, and the request becomes `failed` with the code of the kit.
+3. Install it from the lockfile, offline first, with the lockfile trusted (`kit.checked.offline`). The install scripts run in this step.
+
+4. Make the new version current.
+
+The host then sets the request to `done`, with the exact version and the kit version.
+
+If a step fails, the kit does not change, and the request becomes `failed`. A changed `kit.refuseBuilds` that refuses a package of the add gives `install-failed`. A previewed package that the registry does not have now gives `preview-stale`. Each other failure gives `install-failed` with the pnpm code. The unit `grants.kit_preview` adds `preview-stale` to `KitErrorCode` (`kit.service.errors`).
 
 Each step gives the same result when it runs a second time. Thus the check at a host start is safe (`grants.request.states`).
 
@@ -340,7 +385,7 @@ Two examples show the form. They are not part of a unit.
 
 ## Grants in the Settings tab `grants.settings`
 
-The Settings tab of the main widget gets the section "Plugins", after "Widget kit".
+The Settings tab of the main widget gets the section "Plugins" under Advanced, after "Widget kit". Advanced starts closed (`main_widget.settings`).
 
 | Part | What it shows | What the operator can do |
 |---|---|---|
@@ -386,14 +431,28 @@ A grant is for a slug, not for the code of the widget:
 
 - A grant can not hide data from an agent. Data for one agent only is not in this spec (`grants.later`).
 
+- One Allow of a package runs each install script of the add. The card names each script, but the operator can not allow some of them and refuse others. The kit writes `dangerouslyAllowAllBuilds: true`, and a choice for each script needs a change of the kit (`kit.build_scripts`, `grants.later`).
+
+- The limit of 8 requests is for all agents together. Until `mcp_consent` ships, one agent can fill it.
+
 ## The units `grants.units`
+
+The package half, `grants.packages`, has four units. Each unit is one PR with a check that can fail.
+
+| Unit | What it builds | Check | What it needs first |
+|---|---|---|---|
+| `grants.kit_preview` | The calls `preview(spec)` and `applyPreview(preview)` of the service `kit`, the preview folders, and the code `preview-stale` (`grants.preview`, `grants.apply`) | `node tools/kit-service.mjs` gets the cases of the spike: `date-fns@^4`, `esbuild@^0.25` with its install script, a name that npm does not have, a package of `kit.refuseBuilds`, a move of the current version, and a removed tarball. The apply must install the version of the preview. | Nothing |
+| `grants.requests` | The service `grants` of `@berberine/mcp` with the request file and the states. The mode `kit` with `kit_request`, its wait, and the call with `id`. The mutations Allow and Deny of `main`, with no page. | `node tools/widgets-mcp.mjs` and `node tools/widgets-main.mjs` get the cases of `grants.request.states`, `grants.tools.wait`, `grants.tools.answers`, and `grants.tools.refusals`, also a host start in `previewing` and in `applying`. | `grants.kit_preview`, `turn.await` |
+| `grants.card` | The section "Requests" and the package card in the Widgets tab, and the switch of the mode `kit` | `DSH_SMOKE_MAIN=1` gets steps: a `kit_request` shows a card with the exact version, Allow adds the package, Deny gives `denied`, and Allow is off while a kit change runs. | `grants.requests` |
+| `grants.signal` | The menu bar mark and the notification | `DSH_SMOKE_MAIN=1` gets steps for the mark and for one notification for two requests. | `grants.card`, the spike `grants.spikes.notification`, and `turn.desktop_path` for a held call through the app |
 
 | Unit | What it builds | What it needs first |
 |---|---|---|
-| `grants.packages` | The request store and its states. The section "Requests", the card, the menu bar mark, and the notification. The mode `kit` with `kit_request`. The preview and the package card. | The spike `grants.spikes.preview` |
-| `grants.plugins` | The mode `plugin` with `plugin_find`, `plugin_describe`, and `plugin_request`. The plugin card with its secrets. The grants, the check at the install, the state `waiting-plugin`, and the section "Plugins". | `grants.packages`, and the spikes `grants.spikes.row_on`, `grants.spikes.gates`, and `grants.spikes.catalog` |
+| `grants.plugins` | The mode `plugin` with `plugin_find`, `plugin_describe`, and `plugin_request`. The plugin card with its secrets. The grants, the check at the install, the state `waiting-plugin`, and the section "Plugins". | `grants.signal`, and the spikes `grants.spikes.row_on`, `grants.spikes.gates`, and `grants.spikes.catalog`. Its plan can split it. |
 
-`grants.packages` comes first, because the kit exists and each spike of `grants.plugins` is open. The plan of each unit goes in `docs/plans/`.
+The package half comes first, because the kit exists and each spike of `grants.plugins` is open. The plan goes in `docs/plans/grants.md`.
+
+`widget_await` is not in the code on 2026-12-08. Its units `turn.call_record`, `turn.await`, and `turn.desktop_path` (`docs/plans/widget-turn-delivery.md`) have task files and no merged code. `grants.requests` needs only the parts of `turn.await` that pass the abort signal and end held waits with `server-stopped`.
 
 ## Checked facts `grants.checked`
 
@@ -401,7 +460,7 @@ The planning session read or ran each of these on 2026-12-06, at `origin/main` `
 
 | Fact | How |
 |---|---|
-| `POST /mcp/token` gives a token to each loopback caller, and the caller names its own agent label. | Read `deepwidgets/mcp/src/index.ts` |
+| `POST /mcp/token` gives a token to each loopback caller, and the caller names its own agent label. | Read `berberine/mcp/src/index.ts` |
 | The plugin manager has `setPluginEnabled(id, enabled)`, `listPlugins()`, and `inspect(spec)`. | Read `packages/boot/plugin-manager/src/index.ts` |
 | One entry of the plugin inventory has `entryId`, `moduleName`, `meta` with a title and a description, `enabled`, and `fiberPhase`. | Read `packages/host/plugin-inventory/src/types.ts` and `packages/util/package-manifest/src/types.ts` |
 | `listPlugins()` marks a row that a caller can not change with `management-required` or `unaddressable`. | Read `packages/boot/plugin-manager/src/index.ts` |
@@ -411,13 +470,13 @@ The planning session read or ran each of these on 2026-12-06, at `origin/main` `
 | The generated catalog `SERVICE_API` has 127 services. The package does not export the file of the catalog. | Counted the keys in `packages/extensions/cordis-host-runner/src/api-catalog.ts`. Read its `package.json`. |
 | The service `credentials` has `resolve`, `describe`, `set`, and `unset`. `resolve` gives the value to its caller. | Read the entry `credentials` of `SERVICE_API` |
 | The class of the row `cordis-host-runner` injects `tools`. | Read `packages/extensions/cordis-host-runner/src/index.ts` |
-| These host rows are on: `plugin-manager`, `credentials`, `storage`, `settings`, `timer`, and `hmr`. The rows `subprocess` and `tool-plugin-manager` are off. | Read `deepwidgets/trim/rows.host.txt` and `deepwidgets/trim/cordis.patch.yml` |
-| `widget_install` installs a bundle with `installBundle` of the plugin manager. | Read `deepwidgets/mcp/src/creation.ts` |
-| The test gate accepts a bundle only when it injects `widgets` and `timer`. | Read `deepwidgets/mcp/src/testrun-child.ts` |
-| The type of a host half, `WidgetContext`, has `widgets`, `logger`, `timeout`, `interval`, and `effect`. It has no `on`. | Read `deepwidgets/mcp/widget/widget.d.ts` |
-| The code of the modes says that `kit` and `plugin` join the list later. | Read `deepwidgets/mcp/src/index.ts` |
+| These host rows are on: `plugin-manager`, `credentials`, `storage`, `settings`, `timer`, and `hmr`. The rows `subprocess` and `tool-plugin-manager` are off. | Read `berberine/trim/rows.host.txt` and `berberine/trim/cordis.patch.yml` |
+| `widget_install` installs a bundle with `installBundle` of the plugin manager. | Read `berberine/mcp/src/creation.ts` |
+| The test gate accepts a bundle only when it injects `widgets` and `timer`. | Read `berberine/mcp/src/testrun-child.ts` |
+| The type of a host half, `WidgetContext`, has `widgets`, `logger`, `timeout`, `interval`, and `effect`. It has no `on`. | Read `berberine/mcp/widget/widget.d.ts` |
+| The code of the modes says that `kit` and `plugin` join the list later. | Read `berberine/mcp/src/index.ts` |
 | The credentials file is `.credentials.yaml`. | Read `packages/credentials/credentials-local/src/index.ts` |
-| The kit writes `dangerouslyAllowAllBuilds: true` and `minimumReleaseAge: 1440`. | Read `deepwidgets/kit/src/folder.ts` |
+| The kit writes `dangerouslyAllowAllBuilds: true` and `minimumReleaseAge: 1440`. | Read `berberine/kit/src/folder.ts` |
 
 The planning session ran these on 2026-12-04, and did not run them again:
 
@@ -426,6 +485,21 @@ The planning session ran these on 2026-12-04, and did not run them again:
 | pnpm 11.28.5 has the commands `ignored-builds` and `approve-builds`. Its `add` has the options `--allow-build` and `--ignore-scripts`. | Ran `pnpm help` for each command |
 | The global `fetch` works in a host half. | Read the widget runtime, at `origin/main` `7ff01815c4` |
 
+The review of 2026-12-08 read these at `origin/main` `c5452dba7e`. The spike `grants.spikes.preview` ran the pnpm facts (`grants_preview_spike`).
+
+| Fact | How |
+|---|---|
+| `widget_await` is not in the code, and `tool()` passes no abort signal to a handler. | Searched `berberine/` and `tools/`. Read `berberine/mcp/src/index.ts`. |
+| The stdio adapter has a send budget of 10 s. | Read `berberine/mcp/src/adapter.ts` |
+| A kit change can run for 600 s. | Read `berberine/kit/src/index.ts` |
+| `kitAdd` and `kitRemove` of `main` refuse with `kit-busy` while a change runs. | Read `berberine/widget-main/src/index.ts` |
+| The domain `widgets` has a table `requests` for the records of widget calls. | Read `berberine/widgets/src/index.ts` |
+| The agent writes the title of its widget. | Read `berberine/mcp/src/creation.ts` |
+| `KitErrorCode` has `in-core`, `not-found`, `install-failed`, and `kit-unavailable`. | Read `berberine/kit/src/index.ts` |
+| A preview with `--lockfile-only` and a frozen install runs no install script, and `.modules.yaml` names each skipped script in `ignoredBuilds`. | Ran, `grants_preview_spike` |
+| An apply from the preview lockfile, offline and with the lockfile trusted, installs the versions of the preview, also after a newer version comes in the range. | Ran, `grants_preview_spike` |
+| A tag whose newest version is in the wait of 24 hours gives an older version and does not fail. | Ran `typescript@next`, `grants_preview_spike` |
+
 ## Provisional choices `grants.provisional`
 
 The operator has not decided these items. A later decision can change each one.
@@ -433,7 +507,12 @@ The operator has not decided these items. A later decision can change each one.
 | Item | Choice |
 |---|---|
 | Consent place | A card in the Widgets tab of the main widget |
-| Signal of a new request | A mark on the menu bar icon and one notification. The panel does not open by itself. |
+| Signal of a new request | A mark on the menu bar icon, and one notification when the number of waiting requests goes from 0 to more. The panel does not open by itself. |
+| Slug of a request | Can name a widget that is not installed yet |
+| Target of a package request | The package name, with no version |
+| Allow while a kit change runs | Off, with a note |
+| Install scripts of a package Allow | One Allow runs each script of the add. The card names each one. |
+| Trust data of the package card | Publishers, date of the first release, and the downloads of the last week |
 | Which plugins an agent can ask for | Each host row of the app, except the rows of `grants.kinds` |
 | What the agent names | A plugin. The grant is for each service of that plugin. |
 | How an agent finds a plugin | `plugin_find` and `plugin_describe`, with no full list |
@@ -458,7 +537,7 @@ The operator has not decided these items. A later decision can change each one.
 
 | Name | Question | Blocks |
 |---|---|---|
-| `grants.spikes.preview` | Which pnpm commands make the preview, and then add exactly its packages? The candidates are the commands and options of `grants.checked`, and `inspect(spec)` with `pendingBuilds` of the plugin manager. | `grants.packages` |
+| `grants.spikes.preview` | Which pnpm commands make the preview, and then add exactly its packages? Done on 2026-12-08: `docs/explore/widget-system/grants-preview-spike.md` (`grants_preview_spike`). | Nothing now |
 | `grants.spikes.notification` | Does a notification of Electron main show for a menu bar app with `LSUIElement`, in the dev run and in the packaged app? | Only the notification of `grants.card` |
 | `grants.spikes.row_on` | Does `setPluginEnabled` turn on a row that the trim patch turns off, with no restart? Does the row `subprocess` then run, and does a host half get `ctx.subprocess`? | `grants.plugins` |
 | `grants.spikes.gates` | How do the compile gate and the test gate accept a host half that injects a service of DSH, or that listens to an event? The test gate has only a stand-in for `widgets`, and the real `timer`. | `grants.plugins` |
@@ -488,6 +567,26 @@ On 2026-12-06, the operator closed the point about Creator mode for a common use
 
 - On 2026-12-06, the planning session wrote this text. It has no new catalog, no manifest, and no bridge. The parts `grants.dsh`, `grants.tools.find`, `grants.data`, and `grants.rows` are new. The request, the card, the package half, and the Settings section stay.
 
+- On 2026-12-08, a Fable review and the spike `grants.spikes.preview` changed the package half (`grants.review`).
+
+## The review of 2026-12-08 `grants.review`
+
+A Fable reviewer read this spec at `origin/main` `c5452dba7e`. The table maps each finding to its change.
+
+| Finding | Change |
+|---|---|
+| `widget_await` is not in the code. | `grants.units` names `turn.await` and `turn.desktop_path` as needs. `grants.tools.wait` takes the abort signal and `server-stopped` from `turn.await`. |
+| An agent loses the result of a request after a timeout. | The tools take `{ id }` (`grants.tools`, `grants.tools.answers`). |
+| `applying` makes the agent call again and again. | The wait holds until a state with no next state (`grants.tools.wait`). |
+| No state while the preview runs. Allow could install other versions. | The state `previewing`, and an apply from the preview lockfile (`grants.request.states`, `grants.preview`, `grants.apply`) |
+| The card said that only three parts come from the agent. | `grants.card.common` names each part that the agent writes. The package card gets the trust data. |
+| One Allow runs each install script. | Accepted as a limit (`grants.limits`). A choice for each script needs a kit change (`grants.later`). |
+| A widget that is not installed yet has no slug. | A slug with no widget is valid (`grants.request`, `grants.tools.refusals`). |
+| `x`, `x@4`, and `x@^4` gave 3 cards. | The target of a package is its name (`grants.request`). |
+| Many notifications, and one limit for all agents | One notification when the count goes from 0 (`grants.card`). The shared limit is accepted until `mcp_consent` (`grants.limits`). A Deny with a note is not in this spec. |
+| One unit was too big. | Four units for the package half, each with a check (`grants.units`) |
+| Junior traps: the table `requests`, old paths, the place of "Plugins", the owner of the store, Allow during a kit change, a mode that turns off | The service `grants` and its file (`grants.request`), new paths, "Plugins" under Advanced (`grants.settings`), Allow off while the kit is busy (`grants.card.package`), and cards that stay when a mode turns off (`grants.tools`) |
+
 ## Not in this spec `grants.later`
 
 - A plugin that an agent writes, as Creator mode of DSH permits. The operator made this a goal for later (`grants.direction`).
@@ -513,3 +612,9 @@ On 2026-12-06, the operator closed the point about Creator mode for a common use
 - A request to remove a package (`kit_remove` stays with `kit.tools`)
 
 - Packages for the host half of a widget (`kit.host_extras`)
+
+- A choice for each install script of a package Allow (`kit.build_scripts`)
+
+- A Deny with a note of the operator to the agent
+
+- A limit of requests for each agent
