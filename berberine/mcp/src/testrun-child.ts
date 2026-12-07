@@ -138,12 +138,14 @@ function checkDefinition(def: WidgetDefLike): void {
 }
 
 /**
- * One mutation call of the test run (`commit_at_end.gate`). `w.update` changes `draft`, and `w.state` reads it.
- * The draft goes into the state map only when the handler returns with success.
+ * One action call of the test run (`commit_at_end.gate`). For a mutation, `w.update` changes `draft`, and `w.state`
+ * reads it. The draft goes into the state map only when the handler returns with success. A query has no draft.
  */
 interface Call {
   readonly slug: string
   readonly name: string
+  /** True for a query: as in the host, it cannot write its own slug until it ended. */
+  readonly query: boolean
   /** The draft of the call. The first `w.update` starts it as a deep copy of the stored state. */
   draft?: { data: unknown }
   /** True after the handler ended or ran past its limit. Then each `w.update` of the call is refused. */
@@ -156,7 +158,7 @@ interface Call {
 class StandInWidgets extends Service {
   readonly defs: WidgetDefLike[] = []
   readonly states = new Map<string, unknown>()
-  /** The async context of the running mutation call, as `slot` of `@berberine/widgets`. */
+  /** The async context of the running call, as `slot` of `@berberine/widgets`. */
   readonly calls = new AsyncLocalStorage<Call>()
 
   constructor(ctx: Context) {
@@ -171,12 +173,17 @@ class StandInWidgets extends Service {
     return () => Promise.resolve()
   }
 
-  /** `ctx.widgets.update`: a write of the slug of the running call changes its draft. Each other write stores at once. */
+  /**
+   * `ctx.widgets.update`: a write of the slug of the running call changes its draft, or is refused for a query.
+   * Each other write stores at once.
+   */
   update(slug: string, fn: (state: unknown) => unknown): Promise<unknown> {
     if (!this.states.has(slug)) return Promise.reject(new Error(`no widget ${JSON.stringify(slug)}`))
     const call = this.calls.getStore()
     if (call?.timedOut === true) return Promise.reject(new Error('a write after the timeout was refused'))
-    if (call?.slug === slug && !call.ended) return this.stage(call, fn)
+    if (call?.slug === slug && !call.ended) {
+      return call.query ? Promise.reject(new Error(`the query ${call.name} cannot write`)) : this.stage(call, fn)
+    }
     return settle(() => {
       const next = transform(fn, this.states.get(slug))
       this.states.set(slug, next)
@@ -229,10 +236,10 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
     if (!parsed.success) return { ...base, outcome: 'skipped', message: 'its args schema refuses {}, so the test run did not call it' }
     args = parsed.data
   }
-  const call: Call | undefined = action.kind === 'mutation' ? { slug: def.slug, name: action.name, ended: false, timedOut: false } : undefined
+  const call: Call = { slug: def.slug, name: action.name, query: action.kind === 'query', ended: false, timedOut: false }
   const scope = {
-    get state() { return call === undefined ? widgets.states.get(def.slug) : widgets.read(call) },
-    update: (fn: (state: unknown) => unknown) => call === undefined
+    get state() { return widgets.read(call) },
+    update: (fn: (state: unknown) => unknown) => call.query
       ? Promise.reject(new Error(`the query ${action.name} cannot write`))
       : widgets.stage(call, fn),
     signal: AbortSignal.timeout(ACTION_LIMIT_MS),
@@ -240,25 +247,23 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
   let timer: NodeJS.Timeout | undefined
   try {
     const answer = await Promise.race([
-      Promise.resolve().then(() => call === undefined ? action.handler(args, scope) : widgets.calls.run(call, () => action.handler(args, scope))),
+      Promise.resolve().then(() => widgets.calls.run(call, () => action.handler(args, scope))),
       new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
-          if (call !== undefined) call.timedOut = true
+          call.timedOut = true
           reject(new Error(`no answer in ${String(ACTION_LIMIT_MS)} ms`))
         }, ACTION_LIMIT_MS)
       }),
     ])
-    if (call !== undefined) {
-      call.ended = true
-      widgets.commit(call)
-    }
+    call.ended = true
+    widgets.commit(call)
     const result = action.kind === 'query' ? jsonAnswer(answer) : undefined
     return result === undefined ? { ...base, outcome: 'ok' } : { ...base, outcome: 'ok', result }
   } catch (error) {
     return { ...base, outcome: 'threw', message: textOf(error) }
   } finally {
     // A throw or a timeout drops the draft: the call stores nothing.
-    if (call !== undefined) call.ended = true
+    call.ended = true
     clearTimeout(timer)
   }
 }
