@@ -49,9 +49,9 @@ describe('desktop macOS release signature', () => {
   it('loads release identifiers from the environment and requires code signing', async () => {
     const { createElectronBuilderConfig } = await import('../electron-builder.config.mjs')
     const config = createElectronBuilderConfig(RELEASE_ENVIRONMENT, 'darwin', 'arm64')
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // expect(config.protocols).toEqual([{ name: 'DeepSeek Harness', schemes: ['dsh'] }])
-    expect(config.protocols).toEqual([{ name: 'deepWidgets', schemes: ['deepwidgets'] }])
+    expect(config.protocols).toEqual([{ name: 'berberine', schemes: ['berberine'] }])
     expect(portablePath(config.directories.output)).toContain('/.desktop-build/targets/mac-arm64/artifacts')
     expect(config.mac.extendInfo.NSMicrophoneUsageDescription).toContain('microphone')
     expect(config.mac.extendInfo.CFBundleLocalizations).toEqual(SHIPPED_LOCALE_IDS.map(id => id === 'zh' ? 'zh_CN' : id))
@@ -61,7 +61,7 @@ describe('desktop macOS release signature', () => {
       'com.apple.security.cs.disable-library-validation', 'com.apple.security.device.audio-input']) {
       expect(entitlements).toContain(`<key>${key}</key>\n    <true/>`)
     }
-    // deepwidgets-trim: main_widget.menu_bar. macOS also ships the two template images of its menu bar icon and has no Dock icon.
+    // berberine-trim: main_widget.menu_bar. macOS also ships the two template images of its menu bar icon and has no Dock icon.
     // expect(config.extraResources).toHaveLength(2)
     expect(config.extraResources).toHaveLength(4)
     expect(config.extraResources.slice(2).map(resource => resource.to)).toEqual(['trayTemplate.png', 'trayTemplate@2x.png'])
@@ -169,9 +169,9 @@ describe('desktop macOS release signature', () => {
       DSH_DESKTOP_UNSIGNED: '1',
     }, 'darwin', arch)
     expect(portablePath(config.directories.output)).toContain(`/targets/mac-${arch}/unsigned-artifacts`)
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // expect(config.artifactName).toBe('deepseek-harness-${version}-${os}-${arch}-unsigned.${ext}')
-    expect(config.artifactName).toBe('deepwidgets-${version}-${os}-${arch}-unsigned.${ext}')
+    expect(config.artifactName).toBe('berberine-${version}-${os}-${arch}-unsigned.${ext}')
     expect(config.mac).toMatchObject({ identity: '-', forceCodeSigning: false, notarize: false, target: ['dmg'] })
     expect(config.dmg).toMatchObject({ sign: false, writeUpdateInfo: false })
     expect(config.publish).toBeNull()
@@ -190,7 +190,7 @@ describe('desktop macOS release signature', () => {
   it('builds standalone signed macOS releases without policy or update feeds when DSH_DESKTOP_AUTO_UPDATE_ENV=none', async () => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     const config = createElectronBuilderConfig({
-      DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+      DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
       DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
       DSH_DESKTOP_MACOS_SIGNING_IDENTITY: RELEASE_ENVIRONMENT.DSH_DESKTOP_MACOS_SIGNING_IDENTITY,
       DSH_DESKTOP_MACOS_TEAM_ID: RELEASE_ENVIRONMENT.DSH_DESKTOP_MACOS_TEAM_ID,

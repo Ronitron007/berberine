@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 import {
   desktopBuildRecordFilename,
   resolveDesktopAutoUpdateConfig,
-  // deepwidgets-trim: packaged_app.rebrand. Added name.
+  // berberine-trim: packaged_app.rebrand. Added name.
   desktopAutoUpdateDisabled,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths } from './desktop-build-paths.mjs'
@@ -22,7 +22,7 @@ import { resolveWindowsPackageSettings } from './windows-package-settings.mjs'
 import { packagingErrorDetails, packagingStep } from './packaging-step.mjs'
 import { notarizeMacOS } from './notarize-macos.mjs'
 import { resolveMacOSNotarizationEnvironment } from './desktop-release-environment.mjs'
-import { readDeepwidgetsRelease } from './deepwidgets-release.mjs'
+import { readBerberineRelease } from './berberine-release.mjs'
 import { DESKTOP_BUILD_VERSION_ENV, resolveDesktopBuildVersion, validateDesktopBuildVersion } from './desktop-build-version.mjs'
 import { suggestDesktopBuildVersion } from './desktop-build-version-discovery.ts'
 import { desktopBuildCommitEnvironment, readDesktopBuildCommit, resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
@@ -142,7 +142,7 @@ function writeReleaseRecord(
   environment: NodeJS.ProcessEnv,
   artifactsRoot: string,
 ): void {
-  // deepwidgets-trim: packaged_app.rebrand. Added line. A standalone build (DSH_DESKTOP_AUTO_UPDATE_ENV=none) has no update
+  // berberine-trim: packaged_app.rebrand. Added line. A standalone build (DSH_DESKTOP_AUTO_UPDATE_ENV=none) has no update
   // deployment, so the upload tools get no release record.
   if (desktopAutoUpdateDisabled(environment)) return
   const desktopVersion = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
@@ -346,7 +346,7 @@ async function resolveRequestedBuildVersion(
 
 function desktopProductVersion(unsigned: boolean, environment: NodeJS.ProcessEnv): string {
   return unsigned || desktopAutoUpdateDisabled(environment)
-    ? readDeepwidgetsRelease().version
+    ? readBerberineRelease().version
     : packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
 }
 
@@ -414,9 +414,9 @@ async function main(): Promise<void> {
   if (success && target.platform === 'darwin' && !invocation.directory && !invocation.prepareOnly) {
     const paths = desktopTargetBuildPaths(target.name, environment)
     const output = desktopArtifactOutput(paths, invocation)
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // const filename = `deepseek-harness-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
-    const filename = `deepwidgets-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
+    const filename = `berberine-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
     console.log(`DMG: ${join(output.directory, filename)}`)
   }
 }
@@ -514,12 +514,12 @@ export async function packageTarget(
       '--pack-destination',
       buildPaths.packedDsh,
     ], buildEnv, REPOSITORY_ROOT)
-    // deepwidgets-trim: packaged_app.pack. Pack private @deepwidgets/* workspace packages into packedDsh alongside desktop-host.
+    // berberine-trim: packaged_app.pack. Pack private @berberine/* workspace packages into packedDsh alongside desktop-host.
     await executePreparation([
       'pack',
       '--recursive',
       `--workspace-concurrency=${String(packConcurrency)}`,
-      '--filter=./deepwidgets/*',
+      '--filter=./berberine/*',
       '--pack-destination',
       buildPaths.packedDsh,
     ], buildEnv, REPOSITORY_ROOT)
@@ -569,17 +569,17 @@ export async function packageTarget(
   } else if (target.platform === 'darwin' && !invocation.unsigned && !invocation.skipNotarization) {
     await execute([...desktopElectronBuilderArguments(target, true), '--config.mac.notarize=false'], electronBuilderEnv)
     await execute(['exec', 'tsx', 'scripts/smoke-packaged-runtime.ts'], targetEnv)
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // const appPath = join(buildPaths.artifacts, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
-    const appPath = join(buildPaths.artifacts, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'deepWidgets.app')
+    const appPath = join(buildPaths.artifacts, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'berberine.app')
     await withMacOSNotarizationProxy(mac?.notarizationProxy,
       () => notarizeMacOS({ appPath, ...resolveMacOSNotarizationEnvironment(environment) }), undefined, undefined, proxyEvent)
   } else {
     if (target.platform === 'darwin' && invocation.skipNotarization && !invocation.directory) {
       await execute(desktopElectronBuilderArguments(target, true), electronBuilderEnv)
-      // deepwidgets-trim: packaged_app.rebrand.
+      // berberine-trim: packaged_app.rebrand.
       // const appPath = join(artifactsRoot, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
-      const appPath = join(artifactsRoot, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'deepWidgets.app')
+      const appPath = join(artifactsRoot, target.arch === 'arm64' ? 'mac-arm64' : 'mac', 'berberine.app')
       for (const format of ['dmg', 'zip'] as const) {
         await buildMacArtifact({ format, appPath, output: artifactsRoot })
       }

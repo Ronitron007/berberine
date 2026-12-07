@@ -77,7 +77,7 @@ export function stageWith(staging, dir, folders) {
  * change the build.
  */
 export async function buildStaged(root, staging, outDir, plugins = []) {
-  const { buildPage, newFindings } = await import(pathToFileURL(join(root, 'deepwidgets/mcp/lib/page-build-child.js')).href)
+  const { buildPage, newFindings } = await import(pathToFileURL(join(root, 'berberine/mcp/lib/page-build-child.js')).href)
   await buildPage({
     root: join(staging, 'page'),
     modules: join(staging, 'node_modules'),

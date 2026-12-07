@@ -94,7 +94,7 @@ it.each([
   const request = vi.fn(async () => undefined)
   const host = hostWith(`process.send(${envelope}); setInterval(() => {}, 1000)`, request, failure)
   await expect(host.start()).rejects.toThrow('dsh desktop host sent invalid shared-texture control')
-  // deepwidgets-trim: widget_fv.crash. Each failure carries the pid of the child (host-process.ts `fail`); old line:
+  // berberine-trim: widget_fv.crash. Each failure carries the pid of the child (host-process.ts `fail`); old line:
   // expect(failure).toHaveBeenCalledWith(new Error('dsh desktop host sent invalid shared-texture control'))
   expect(failure).toHaveBeenCalledWith(expect.objectContaining({
     message: 'dsh desktop host sent invalid shared-texture control', hostPid: expect.any(Number) as number,

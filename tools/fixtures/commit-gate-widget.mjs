@@ -13,7 +13,7 @@ export const THROW_TEXT = 'writeThenThrow throws on purpose after its write'
 
 /** The widget source. */
 export function commitGateSource(slug) {
-  return `import type { WidgetContext } from 'deepwidgets:widget'
+  return `import type { WidgetContext } from 'berberine:widget'
 
 interface State { touched: boolean, n: number }
 

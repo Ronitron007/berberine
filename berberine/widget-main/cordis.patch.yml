@@ -1,0 +1,3 @@
+- insert:
+    - id: berberine-widget-main
+      name: '@berberine/widget-main'

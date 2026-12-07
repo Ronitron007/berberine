@@ -2,10 +2,10 @@
 /**
  * The import boundary of the widget page (`agent_library.main_split`, `agent_library.rules`).
  * Exit 0 only when:
- * - each import of the core (deepwidgets/widget-kit/src) is a file inside the core, or one of CORE_PACKAGES.
+ * - each import of the core (berberine/widget-kit/src) is a file inside the core, or one of CORE_PACKAGES.
  *   Thus the core imports no component library, no shell file, and no `library.tsx`.
- * - the shell (deepwidgets/shell/src and scripts) reaches the core only through the bare name `@deepwidgets/widget-kit`.
- * - the shell entry imports `@deepwidgets/widget-kit`.
+ * - the shell (berberine/shell/src and scripts) reaches the core only through the bare name `@berberine/widget-kit`.
+ * - the shell entry imports `@berberine/widget-kit`.
  * Before it reads the files, the check runs itself on two bad files and exits 1 if it does not find them.
  */
 import { readdirSync, readFileSync } from 'node:fs'
@@ -13,10 +13,10 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
 
 const ROOT = resolve(import.meta.dirname, '..')
-const CORE = join(ROOT, 'deepwidgets', 'widget-kit', 'src')
-const SHELL = [join(ROOT, 'deepwidgets', 'shell', 'src'), join(ROOT, 'deepwidgets', 'shell', 'scripts')]
-const SHELL_ENTRY = join(ROOT, 'deepwidgets', 'shell', 'src', 'main.tsx')
-const KIT = '@deepwidgets/widget-kit'
+const CORE = join(ROOT, 'berberine', 'widget-kit', 'src')
+const SHELL = [join(ROOT, 'berberine', 'shell', 'src'), join(ROOT, 'berberine', 'shell', 'scripts')]
+const SHELL_ENTRY = join(ROOT, 'berberine', 'shell', 'src', 'main.tsx')
+const KIT = '@berberine/widget-kit'
 
 /** The packages that the core may import. None of them is a component library. */
 const CORE_PACKAGES = new Set(['react', 'react/jsx-runtime', 'react-dom/client', '@openuidev/react-lang'])
@@ -44,7 +44,7 @@ function shellProblems(file, text) {
   return specifiers(text).flatMap((spec) => {
     if (spec.startsWith('.')) {
       const target = resolve(dirname(file), spec)
-      return inside(CORE, target) || inside(join(ROOT, 'deepwidgets', 'widget-kit'), target)
+      return inside(CORE, target) || inside(join(ROOT, 'berberine', 'widget-kit'), target)
         ? [`shell imports a core file by path: ${spec}`] : []
     }
     return spec.startsWith(`${KIT}/`) ? [`shell imports a core subpath: ${spec}`] : []

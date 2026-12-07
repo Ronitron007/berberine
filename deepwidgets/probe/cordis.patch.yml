@@ -1,4 +1,0 @@
-- insert:
-    - id: deepwidgets-probe
-      name: '@deepwidgets/probe'
-      disabled: !!js "process.env.DEEPWIDGETS_PROBE === 'off'"

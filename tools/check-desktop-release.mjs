@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
-import { parseDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
+import { parseBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
 import { validateDesktopBuildVersion } from '../apps/desktop/scripts/desktop-build-version.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -21,11 +21,11 @@ function git(args, cwd = root) {
 
 function releaseAt(commit, cwd) {
   if (!sha.test(commit)) throw new Error('expected a full source commit SHA')
-  return parseDeepwidgetsRelease(git(['show', `${commit}:deepwidgets/release.json`], cwd), commit)
+  return parseBerberineRelease(git(['show', `${commit}:berberine/release.json`], cwd), commit)
 }
 
 function requireTag(version, commit, cwd) {
-  const tag = `refs/tags/deepwidgets-v${version}`
+  const tag = `refs/tags/berberine-v${version}`
   if (git(['rev-parse', '--verify', `${tag}^{commit}`], cwd) !== commit) {
     throw new Error(`${tag} points to a different commit`)
   }
@@ -40,7 +40,7 @@ export function verifyStableCandidate(candidate, cwd = root) {
 }
 
 async function inspectApp(mount, release, commit) {
-  const contents = join(mount, 'deepWidgets.app', 'Contents')
+  const contents = join(mount, 'berberine.app', 'Contents')
   const plist = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', join(contents, 'Info.plist')], { encoding: 'utf8' }))
   const { readAsar } = desktopRequire('app-builder-lib/out/asar/asar.js')
   const archive = await readAsar(join(contents, 'Resources', 'app.asar'))
@@ -48,11 +48,11 @@ async function inspectApp(mount, release, commit) {
   const app = await readJson('package.json')
   const runtime = await readJson('dsh/desktop-runtime.json')
   const runtimeVersion = JSON.parse(git(['show', `${commit}:apps/desktop/package.json`])).version
-  if (plist.CFBundleIdentifier !== 'com.rohanmalik.deepwidgets' || plist.CFBundleShortVersionString !== release.version ||
-      plist.CFBundleVersion !== String(release.build) || app.deepwidgetsBuild !== release.build ||
+  if (plist.CFBundleIdentifier !== 'com.rohanmalik.berberine' || plist.CFBundleShortVersionString !== release.version ||
+      plist.CFBundleVersion !== String(release.build) || app.berberineBuild !== release.build ||
       app.dshBuildCommit !== commit || typeof app.dshBuildDirty !== 'boolean') throw new Error('packaged app identity mismatch')
   if (typeof app.version !== 'string' || validateDesktopBuildVersion(app.version, release.version) !== app.version) throw new Error('unexpected packaged version')
-  if (runtime.platform !== 'darwin' || runtime.arch !== 'arm64' || app.deepwidgetsRuntimeVersion !== runtimeVersion ||
+  if (runtime.platform !== 'darwin' || runtime.arch !== 'arm64' || app.berberineRuntimeVersion !== runtimeVersion ||
       runtime.release.version !== runtimeVersion) throw new Error('packaged runtime identity mismatch')
   for (const name of ['@deepseek-ai/dsh', '@deepseek-ai/dsh-desktop-host']) {
     const pkg = await readJson(`dsh/node_modules/${name}/package.json`)
@@ -68,7 +68,7 @@ async function main() {
   }
   const release = releaseAt(values.commit, root)
   const dmg = resolve(values.dmg)
-  const mount = await mkdtemp(join(tmpdir(), 'deepwidgets-version-'))
+  const mount = await mkdtemp(join(tmpdir(), 'berberine-version-'))
   let attached = false
   let identity
   try {
@@ -76,7 +76,7 @@ async function main() {
     attached = true
     identity = await inspectApp(mount, release, values.commit)
     if (values.release) {
-      execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'execute', join(mount, 'deepWidgets.app')])
+      execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'execute', join(mount, 'berberine.app')])
     }
   } finally {
     if (attached) execFileSync('/usr/bin/hdiutil', ['detach', mount])
@@ -84,7 +84,7 @@ async function main() {
       if (error.code !== 'ENOENT') throw error
     })
   }
-  const base = `deepwidgets-${identity.version}-mac-arm64`
+  const base = `berberine-${identity.version}-mac-arm64`
   const allowed = values.release ? ['.dmg'] : ['.dmg', '-unsigned.dmg', '-unnotarized.dmg']
   if (!allowed.some(suffix => basename(dmg) === base + suffix)) throw new Error('DMG filename does not match installed version and target')
   const hash = createHash('sha256')

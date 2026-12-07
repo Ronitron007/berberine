@@ -1,4 +1,4 @@
-import { parseDeepwidgetsRelease, readDeepwidgetsRelease } from '../scripts/deepwidgets-release.mjs'
+import { parseBerberineRelease, readBerberineRelease } from '../scripts/berberine-release.mjs'
 import { describe, expect, it, vi } from 'vitest'
 
 const { verifyDesktopRuntime } = vi.hoisted(() => ({
@@ -39,16 +39,16 @@ async function requiredRuntimeVersion(): Promise<unknown> {
 describe('packaged runtime verification', () => {
   it.each([{ version: '01.3.0', build: 1 }, { version: '0.3.0-beta.1', build: 1 },
     { version: '0.3.0', build: 1.5 }, { version: '0.3.0', build: 0 }])('rejects invalid release metadata %j', (value) => {
-    expect(() => parseDeepwidgetsRelease(JSON.stringify(value), 'release.json')).toThrow(/release.json/u)
+    expect(() => parseBerberineRelease(JSON.stringify(value), 'release.json')).toThrow(/release.json/u)
   })
 
   it('stamps the fork version and numeric native build on a standalone signed Mac', async () => {
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
-    const release = readDeepwidgetsRelease()
-    const config = createElectronBuilderConfig({ DSH_DESKTOP_AUTO_UPDATE_ENV: 'none', DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+    const release = readBerberineRelease()
+    const config = createElectronBuilderConfig({ DSH_DESKTOP_AUTO_UPDATE_ENV: 'none', DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
       DSH_DESKTOP_MACOS_SIGNING_IDENTITY: 'Fixture', DSH_DESKTOP_MACOS_TEAM_ID: 'A123456789',
       APPLE_KEYCHAIN_PROFILE: 'fixture', DSH_DESKTOP_TARGET_PLATFORM: 'darwin', DSH_DESKTOP_TARGET_ARCH: 'arm64' }, 'darwin', 'arm64')
-    expect(config.extraMetadata).toMatchObject({ version: release.version, deepwidgetsBuild: release.build })
+    expect(config.extraMetadata).toMatchObject({ version: release.version, berberineBuild: release.build })
     expect(config.mac).toMatchObject({ bundleShortVersion: release.version, bundleVersion: String(release.build) })
     expect(config.publish).toBeNull()
   })
@@ -66,12 +66,12 @@ describe('packaged runtime verification', () => {
     ) as { version: string }).version
     const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
     verifyDesktopRuntime.mockClear()
-    const release = readDeepwidgetsRelease()
+    const release = readBerberineRelease()
     const effective = `${release.version}-test.20260921.1`
     const config = createElectronBuilderConfig(
       { ...ENVIRONMENT, DSH_DESKTOP_BUILD_VERSION: effective }, 'win32', 'x64')
     expect(config.extraMetadata).toMatchObject({
-      version: effective, deepwidgetsBuild: release.build, deepwidgetsRuntimeVersion: productVersion,
+      version: effective, berberineBuild: release.build, berberineRuntimeVersion: productVersion,
     })
     await config.afterPack(CONTEXT as never)
     expect(verifyDesktopRuntime.mock.calls[0]?.[1]).toBe(productVersion)

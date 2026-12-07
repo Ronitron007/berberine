@@ -5,7 +5,7 @@
  *
  * Run against a deployed relay with a bridge connected:
  *   DW_WORKER_URL=https://dw-relay.<subdomain>.workers.dev \
- *   DW_OWNER_PASSCODE_FILE=~/.deepwidgets-bridge/owner-passcode \
+ *   DW_OWNER_PASSCODE_FILE=~/.berberine-bridge/owner-passcode \
  *   npx tsx e2e/remote-smoke.ts
  * Optional: DW_CLIENT_ID (an existing client; otherwise one is created with /admin/clients), DW_SMOKE_ITEM.
  */

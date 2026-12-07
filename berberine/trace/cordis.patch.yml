@@ -1,0 +1,4 @@
+- insert:
+    - id: berberine-trace
+      name: '@berberine/trace'
+      disabled: !!js "process.env.BERBERINE_TRACE === 'off'"

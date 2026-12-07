@@ -48,7 +48,7 @@ export function resolveDesktopAutoUpdateEnvironment(
   env: NodeJS.ProcessEnv,
 ): DesktopAutoUpdateEnvironment
 
-// deepwidgets-trim: packaged_app.rebrand. Added declaration.
+// berberine-trim: packaged_app.rebrand. Added declaration.
 /**
  * Whether the build has no update deployment: `DSH_DESKTOP_AUTO_UPDATE_ENV=none`.
  * @param env - Packaging environment.

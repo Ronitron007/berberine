@@ -1,6 +1,6 @@
 import { Context } from '../vendor/cordis/lib/index.js'
 import Loader from '../vendor/loader/lib/index.js'
-import * as trace from '../deepwidgets/trace/lib/index.js'
+import * as trace from '../berberine/trace/lib/index.js'
 
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
@@ -30,7 +30,7 @@ function goodPending(list, id) {
   return list.some((message) => message.kind === 'plugin'
     && message.name === `cordis:${id}`
     && message.state === 'pending'
-    && message.detail === `cordis:${id} waits for deepwidgets-missing`
+    && message.detail === `cordis:${id} waits for berberine-missing`
     && !Object.hasOwn(message, 'snapshot'))
 }
 
@@ -109,8 +109,8 @@ try {
     statuses.push(response.status)
     return response
   }
-  await import('../deepwidgets/trace/lib/client.js')
-  if (loaded?.id !== '@deepwidgets/trace') finish('trace-client-rows: fail: no client module', 1)
+  await import('../berberine/trace/lib/client.js')
+  if (loaded?.id !== '@berberine/trace') finish('trace-client-rows: fail: no client module', 1)
 
   const ctx = new Context()
   await ctx.plugin(Loader).await()
@@ -133,7 +133,7 @@ try {
     await wait(10)
   }
   await wait(10)
-  late.resolve({ inject: ['deepwidgets-missing'], apply() {} })
+  late.resolve({ inject: ['berberine-missing'], apply() {} })
   await wait(10)
   broken.reject(new Error('trace-client-rows import failed'))
   await boot
@@ -142,12 +142,12 @@ try {
   const first = await readStream(routes[0])
   const created = loader.create({ id: 'late2', name: 'cordis:late2' })
   await wait(10)
-  late2.resolve({ inject: ['deepwidgets-missing'], apply() {} })
+  late2.resolve({ inject: ['berberine-missing'], apply() {} })
   await created
   await loader.await()
   await wait(10)
   const second = await readStream(routes[0])
-  ctx.provide('deepwidgets-missing', {})
+  ctx.provide('berberine-missing', {})
   await loader.await()
   await wait(10)
   const third = await readStream(routes[0])
@@ -165,7 +165,7 @@ try {
   if (!goodPending(firstClient, 'late')) finish('trace-client-rows: fail: no pending message for cordis:late', 1)
   if (!goodPending(secondClient, 'late2')) finish('trace-client-rows: fail: no pending message for cordis:late2', 1)
   if (lateCount !== 1) finish('trace-client-rows: fail: more than one message for cordis:late', 1)
-  if (!liveService(thirdClient, 'deepwidgets-missing')) finish('trace-client-rows: fail: no live service message for deepwidgets-missing', 1)
+  if (!liveService(thirdClient, 'berberine-missing')) finish('trace-client-rows: fail: no live service message for berberine-missing', 1)
   if (!liveActive(thirdClient, 'late')) finish('trace-client-rows: fail: no live active message for cordis:late', 1)
   finish('trace-client-rows: pass', 0)
 } catch (error) {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A second process that uses the same kit as a host, for the lock steps of tools/kit-service.mjs (`kit.service.lock`).
- * It makes the service `kit` of `deepwidgets/kit/lib/index.js` with a minimal context: the Service base class needs only
+ * It makes the service `kit` of `berberine/kit/lib/index.js` with a minimal context: the Service base class needs only
  * `reflect.provide`, and the service needs only `logger`. Thus its start and its changes are the code of the host, with
  * the same file lock, in another process.
  *
@@ -15,7 +15,7 @@ import { PNPM_ENTRY } from './kit-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const [dir, settingsFile, op, arg] = process.argv.slice(2)
-const { KitService } = await import(pathToFileURL(join(ROOT, 'deepwidgets/kit/lib/index.js')).href)
+const { KitService } = await import(pathToFileURL(join(ROOT, 'berberine/kit/lib/index.js')).href)
 const line = (level) => (...parts) => { process.stderr.write(`[${level}] ${parts.map(String).join(' ')}\n`) }
 const ctx = { reflect: { provide: () => () => {} }, logger: { info: line('I'), warn: line('W'), error: line('E') } }
 const pnpm = { command: process.execPath, args: [process.env.KIT_PROCESS_PNPM ?? PNPM_ENTRY], env: { OPENUI_TELEMETRY_DISABLED: '1' } }

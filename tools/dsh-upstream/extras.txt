@@ -1,4 +1,4 @@
-# Folders that deepWidgets imports or edits but that no kept row names. One path prefix per line.
+# Folders that berberine imports or edits but that no kept row names. One path prefix per line.
 packages/bundle/base
 packages/boot/hmr
 packages/boot/app-boot

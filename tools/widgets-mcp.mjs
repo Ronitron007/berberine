@@ -5,7 +5,7 @@
  * widget_list names sample, widget_call add adds 1, widget_changes shows the change with `by` set
  * to the agent, a request with an Origin header gets 403, a request with no token gets 401, and a
  * bad token gets 401. It also checks the token file mode.
- * Modes (spec modes): the instructions line, deepwidgets_modes with interact, create, and library, the settings file
+ * Modes (spec modes): the instructions line, berberine_modes with interact, create, and library, the settings file
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
  * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide in
  * at most 8,000 characters, and library_template returns mode-off when modes.library is false.
@@ -34,8 +34,8 @@ import { pinnedExpression } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-// The SDK client is a devDependency of @deepwidgets/mcp; resolve it from there.
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+// The SDK client is a devDependency of @berberine/mcp; resolve it from there.
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 const work = await mkdtemp(join(process.env.WIDGETS_MCP_TMP ?? tmpdir(), 'widgets-mcp-'))
@@ -168,7 +168,7 @@ async function startHost(port) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -198,7 +198,7 @@ function rawHttp(url, headers, payload = '') {
 
 /** Unit check of the fence predicates (fence.non_loopback_bind, fence.host_userinfo): a real LAN socket is not practical here. */
 async function predicateChecks() {
-  const mod = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/index.js')).href)
+  const mod = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const addr = mod.isLoopbackAddress
   const host = mod.isLoopbackHost
   const loopAddrs = ['127.0.0.1', '127.8.9.10', '::1', '::ffff:127.0.0.1', '::ffff:127.200.1.1']
@@ -284,10 +284,10 @@ async function main() {
   const issued = await tokenAnswer.json().catch(() => null)
   check('POST /mcp/token gives a token and an agentId', tokenAnswer.status === 200 && typeof issued?.token === 'string' && typeof issued?.agentId === 'string', `${String(tokenAnswer.status)} ${JSON.stringify(issued?.agentId)}`)
   const { token, agentId } = issued ?? {}
-  const tokenFile = join(home, 'deepwidgets', 'mcp-tokens.json')
+  const tokenFile = join(home, 'berberine', 'mcp-tokens.json')
   let mode
   try { mode = statSync(tokenFile).mode & 0o777 } catch { mode = undefined }
-  check('the token file is $DSH_HOME/deepwidgets/mcp-tokens.json with mode 0600', mode === 0o600, mode === undefined ? 'missing' : mode.toString(8))
+  check('the token file is $DSH_HOME/berberine/mcp-tokens.json with mode 0600', mode === 0o600, mode === undefined ? 'missing' : mode.toString(8))
 
   const client = new Client({ name: 'widgets-mcp-check', version: '0.0.0' })
   const transport = new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } })
@@ -300,16 +300,16 @@ async function main() {
     const interact = ['widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
     const window = ['window_get', 'window_set']
-    check('tools are deepwidgets_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['deepwidgets_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
+    check('tools are berberine_modes, the interact tools widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
-    check('the server instructions are exactly "Call deepwidgets_modes first."', client.getInstructions() === 'Call deepwidgets_modes first.', JSON.stringify(client.getInstructions()))
-    const modesTool = listed.find((tool) => tool.name === 'deepwidgets_modes')
-    check('deepwidgets_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
-    const settingsFile = join(home, 'deepwidgets', 'settings.json')
-    const modes = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
+    check('the server instructions are exactly "Call berberine_modes first."', client.getInstructions() === 'Call berberine_modes first.', JSON.stringify(client.getInstructions()))
+    const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
+    check('berberine_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
+    const settingsFile = join(home, 'berberine', 'settings.json')
+    const modes = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     const byName = new Map((modes?.modes ?? []).map((mode) => [mode.name, mode]))
-    check('deepwidgets_modes lists interact, create, library, and window, each on with no settings file, and the settings file path',
+    check('berberine_modes lists interact, create, library, and window, each on with no settings file, and the settings file path',
       JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
       JSON.stringify(modes))
     const interactMode = byName.get('interact')
@@ -324,39 +324,39 @@ async function main() {
       JSON.stringify(modes?.modes))
 
     // The settings file is read at each call: an unparseable file turns no mode off, and the error is reported.
-    mkdirSync(join(home, 'deepwidgets'), { recursive: true })
+    mkdirSync(join(home, 'berberine'), { recursive: true })
     writeFileSync(settingsFile, '{ "modes": { "create": fal')
-    const broken = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
-    check('a settings file that does not parse turns no mode off, and deepwidgets_modes reports the error',
+    const broken = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
+    check('a settings file that does not parse turns no mode off, and berberine_modes reports the error',
       broken?.modes?.every((mode) => mode.on === true) === true && typeof broken?.settingsError === 'string' && broken.settingsError !== '',
       JSON.stringify(broken))
     writeFileSync(settingsFile, JSON.stringify({ modes: { create: 'no' } }))
-    const wrongType = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
-    check('a settings file with a value that is not a boolean turns no mode off, and deepwidgets_modes reports the error',
+    const wrongType = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
+    check('a settings file with a value that is not a boolean turns no mode off, and berberine_modes reports the error',
       wrongType?.modes?.every((mode) => mode.on === true) === true && /modes\.create|create/.test(wrongType?.settingsError ?? ''),
       JSON.stringify(wrongType))
     for (const content of [{}, { modes: {} }]) {
       writeFileSync(settingsFile, JSON.stringify(content))
-      const missingKey = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
+      const missingKey = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
       check(`a settings file ${JSON.stringify(content)} with no create key turns no mode off and reports no error`,
         missingKey?.modes?.every((mode) => mode.on === true) === true && missingKey?.settingsError === undefined,
         JSON.stringify(missingKey))
     }
     writeFileSync(settingsFile, JSON.stringify({ modes: { create: false } }))
-    const off = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
+    const off = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     const offByName = new Map((off?.modes ?? []).map((mode) => [mode.name, mode]))
-    check('with modes.create false, deepwidgets_modes shows create off and interact on, with no restart',
+    check('with modes.create false, berberine_modes shows create off and interact on, with no restart',
       offByName.get('create')?.on === false && offByName.get('interact')?.on === true && off?.settingsError === undefined,
       JSON.stringify(off?.modes))
     const offTools = (await client.listTools()).tools.map((tool) => tool.name).sort()
     check('the create tools stay listed when create is off', JSON.stringify(offTools) === JSON.stringify(tools), JSON.stringify(offTools))
     // agent_library.guide.mode: modes.library false turns library off, and library_template returns mode-off.
     writeFileSync(settingsFile, JSON.stringify({ modes: { library: false } }))
-    const libraryOff = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))
+    const libraryOff = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     const libraryOffByName = new Map((libraryOff?.modes ?? []).map((mode) => [mode.name, mode]))
     const offTemplate = await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } })
     const offError = body(offTemplate)?.error
-    check('with modes.library false, deepwidgets_modes shows library off and create on, and library_template returns mode-off naming the mode library and its setting',
+    check('with modes.library false, berberine_modes shows library off and create on, and library_template returns mode-off naming the mode library and its setting',
       libraryOffByName.get('library')?.on === false && libraryOffByName.get('create')?.on === true && offTemplate.isError === true && offError?.code === 'mode-off' && offError?.mode === 'library' && offError?.setting === 'modes.library' && offError?.settingsFile === settingsFile,
       JSON.stringify([libraryOff?.modes, body(offTemplate)]))
     rmSync(settingsFile)
@@ -375,9 +375,9 @@ async function main() {
       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
     // agent_library.guide.text: each part of the page guide, in at most 8,000 characters, with no copy of the create guide.
     const parts = {
-      folder: lText.includes('page/index.html') && lText.includes('page/main.tsx') && lText.includes('dw-core'),
+      folder: lText.includes('page/index.html') && lText.includes('page/main.tsx') && lText.includes('brne-core'),
       contract: lText.includes('ChildProps') && lText.includes('CATALOG_ID') && lText.includes('catalog'),
-      imports: lText.includes('@deepwidgets/shell/library') && lText.includes('@deepwidgets/shell/ui/*') && lText.includes('zod'),
+      imports: lText.includes('@berberine/shell/library') && lText.includes('@berberine/shell/ui/*') && lText.includes('zod'),
       component: lText.includes('defineComponent') && lText.includes('z.object('),
       gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'no height', 'wider than the window'].every((word) => lText.includes(word)),
       see: lText.includes('widget_describe') && lText.includes('window'),
@@ -585,14 +585,14 @@ async function windowPart(client, base, settingsFile) {
       JSON.stringify(unknown.map((answer) => answer.body)))
 
     writeFileSync(settingsFile, JSON.stringify({ modes: { window: false } }))
-    const modes = body(await client.callTool({ name: 'deepwidgets_modes', arguments: {} }))?.modes ?? []
+    const modes = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))?.modes ?? []
     const offSet = await tool('window_set', { slug: 'sample', layer: 'top' })
     const offGet = await tool('window_get', { slug: 'sample' })
     const offErrors = [offSet, offGet].map((answer) => answer.body?.error)
     const afterOff = (await tool('window_get', { slug: 'sample' })).body?.error?.code
     rmSync(settingsFile)
     const afterOn = (await tool('window_get', { slug: 'sample' })).body?.window
-    check('with "window": false in the settings file, deepwidgets_modes shows window off, and window_set and window_get give mode-off and change nothing',
+    check('with "window": false in the settings file, berberine_modes shows window off, and window_set and window_get give mode-off and change nothing',
       modes.find((mode) => mode.name === 'window')?.on === false && modes.find((mode) => mode.name === 'create')?.on === true
         && offErrors.every((error) => error?.code === 'mode-off' && error.mode === 'window' && error.setting === 'modes.window' && error.settingsFile === settingsFile)
         && afterOff === 'mode-off' && afterOn?.layer === 'normal',

@@ -8,8 +8,8 @@ import { Host, writeWidget, program, afterRegister, compose, short, checks, reco
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-replace-'))
 const host = new Host(work)
 const { check, done } = checks('replay replace')
-const A = 'deepwidgets-agent-a'
-const B = 'deepwidgets-agent-a.b'
+const A = 'berberine-agent-a'
+const B = 'berberine-agent-a.b'
 let ins
 try {
   await host.start()

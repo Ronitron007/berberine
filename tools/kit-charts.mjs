@@ -20,7 +20,7 @@ import { buildStaged, CHART_FILLS, renderedFills, stageWith, writeChartPage } fr
 import { startKitHost } from './fixtures/kit-cli.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-kit-charts-')))
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-kit-charts-')))
 const results = []
 
 function check(name, ok, detail = '') {

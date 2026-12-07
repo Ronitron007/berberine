@@ -1,0 +1,3 @@
+- insert:
+    - id: berberine-widget-built-in-name-test
+      name: '@berberine/widget-sample'

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Host check of the stdio adapter deepwidgets-mcp (connect.adapter). It boots the CLI host (web profile) on a free
- * loopback port with a temp home and runs `node deepwidgets/mcp/lib/adapter.js --app test-app`:
+ * Host check of the stdio adapter berberine-mcp (connect.adapter). It boots the CLI host (web profile) on a free
+ * loopback port with a temp home and runs `node berberine/mcp/lib/adapter.js --app test-app`:
  * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
  * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
  * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
@@ -20,7 +20,7 @@ import { pinnedExpression } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const ADAPTER = join(ROOT, 'deepwidgets/mcp/lib/adapter.js')
+const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
 const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
 const home = join(work, 'home')
 const logPath = join(work, 'host.log')
@@ -119,7 +119,7 @@ async function startHost(port, inspectPort) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
-    cwd: home, env: { ...process.env, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: home, env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home }, stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.push(child)
   child.stderr.pipe(out)
@@ -136,7 +136,7 @@ async function startHost(port, inspectPort) {
   return child
 }
 
-const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8')) } catch { return undefined } }
+const portFile = () => { try { return JSON.parse(readFileSync(join(home, 'berberine', 'mcp.json'), 'utf8')) } catch { return undefined } }
 
 function adapter(env, args = ['--app', 'test-app']) {
   const child = spawn(process.execPath, [ADAPTER, ...args], { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -170,7 +170,7 @@ const LAST = `
 
 async function main() {
   // No --app: usage, exit 2.
-  const bare = adapter({ DSH_HOME: home }, [])
+  const bare = adapter({ BERBERINE_HOME: home, DSH_HOME: home }, [])
   check('no --app exits 2', (await bare.exit) === 2 && bare.lines.length === 0)
 
   const port = await freePort()
@@ -181,7 +181,7 @@ async function main() {
   const before = await inspector.run(LAST)
   check("lastRequests()['test-app'] is absent before", before['test-app'] === undefined, JSON.stringify(before))
 
-  const a = adapter({ DSH_HOME: home })
+  const a = adapter({ BERBERINE_HOME: home, DSH_HOME: home })
   a.send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} })
   const one = await until('tools/list id 1', () => answerOf(a, 1))
   check('tools/list -> id 1 has widget_list', one.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(one).slice(0, 200))
@@ -219,9 +219,9 @@ async function main() {
   })
   await new Promise((done) => fake.listen(0, '127.0.0.1', done))
   const fakeHome = join(work, 'fake-home')
-  mkdirSync(join(fakeHome, 'deepwidgets'), { recursive: true })
-  writeFileSync(join(fakeHome, 'deepwidgets', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
-  const b = adapter({ DSH_HOME: fakeHome })
+  mkdirSync(join(fakeHome, 'berberine'), { recursive: true })
+  writeFileSync(join(fakeHome, 'berberine', 'mcp.json'), JSON.stringify({ port: fake.address().port, nonce: 'fixture-nonce', pid: 1, started: 0 }))
+  const b = adapter({ BERBERINE_HOME: fakeHome, DSH_HOME: fakeHome })
   b.send({ jsonrpc: '2.0', id: 3, method: 'tools/list', params: {} })
   const three = await until('id 3', () => answerOf(b, 3), 15_000)
   check('wrong proof -> one -32001 line for id 3 and zero /mcp POSTs', three.error?.code === -32001 && mcpPosts === 0 && b.lines.length === 1, JSON.stringify(three))

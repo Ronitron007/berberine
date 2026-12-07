@@ -21,7 +21,7 @@ import { readdir } from 'node:fs/promises'
 import { parse } from 'semver'
 import { desktopBuildVersionPrefix, validateDesktopBuildVersion } from './desktop-build-version.mjs'
 import { DESKTOP_AUTO_UPDATE_ENV, resolveDesktopUploadConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
-// deepwidgets-trim: packaged_app.rebrand. Added import.
+// berberine-trim: packaged_app.rebrand. Added import.
 import { desktopAutoUpdateDisabled } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { createDesktopCos, DESKTOP_COS_REGION } from '@deepseek-ai/dsh-desktop-publisher/desktop-cos.ts'
 import type { DesktopPackageTargetName } from './package-target.ts'
@@ -33,9 +33,9 @@ const LISTING_DEADLINE_MS = 8_000
 const LISTING_PAGE_SIZE = 1000
 
 /** Artifact name electron-builder writes for one build, on either platform; unsigned and unnotarized builds add a suffix. */
-// deepwidgets-trim: packaged_app.rebrand. Artifact names start with deepwidgets-.
+// berberine-trim: packaged_app.rebrand. Artifact names start with berberine-.
 // const ARTIFACT = /(?:^|\/)deepseek-harness-(?<version>.+)-(?:mac|win)-(?:arm64|x64)(?:-unsigned|-unnotarized)?\.(?:exe|dmg|zip)$/u
-const ARTIFACT = /(?:^|\/)deepwidgets-(?<version>.+)-(?:mac|win)-(?:arm64|x64)(?:-unsigned|-unnotarized)?\.(?:exe|dmg|zip)$/u
+const ARTIFACT = /(?:^|\/)berberine-(?<version>.+)-(?:mac|win)-(?:arm64|x64)(?:-unsigned|-unnotarized)?\.(?:exe|dmg|zip)$/u
 
 /** Inputs that decide which versions are already taken. */
 export interface DesktopBuildVersionSuggestionOptions {
@@ -96,7 +96,7 @@ async function remoteVersions(options: DesktopBuildVersionSuggestionOptions): Pr
   // An unconfigured destination has nothing to be unique against; an invalid one must not be mistaken for it.
   if (options.environment[DESKTOP_AUTO_UPDATE_ENV] === undefined
     && options.environment.DOWNLOAD_TEST_ORIGIN === undefined) return undefined
-  // deepwidgets-trim: packaged_app.rebrand. Added line. A standalone build has no update bucket to be unique against.
+  // berberine-trim: packaged_app.rebrand. Added line. A standalone build has no update bucket to be unique against.
   if (desktopAutoUpdateDisabled(options.environment)) return undefined
   const update = resolveDesktopUploadConfig(options.environment, platform, arch)
   const secretId = options.environment[update.secretIdEnvName]?.trim()
@@ -113,9 +113,9 @@ async function remoteVersions(options: DesktopBuildVersionSuggestionOptions): Pr
         new Promise<{ keys: string[]; next: string | undefined }>((resolveListing, rejectListing) => {
           cos.getBucket({
             Bucket: update.bucket, Region: DESKTOP_COS_REGION, MaxKeys: LISTING_PAGE_SIZE,
-            // deepwidgets-trim: packaged_app.rebrand. Artifact names start with deepwidgets-.
+            // berberine-trim: packaged_app.rebrand. Artifact names start with berberine-.
             // Prefix: `${update.binaryKeyPrefix}/deepseek-harness-`, ...marker === undefined ? {} : { Marker: marker },
-            Prefix: `${update.binaryKeyPrefix}/deepwidgets-`, ...marker === undefined ? {} : { Marker: marker },
+            Prefix: `${update.binaryKeyPrefix}/berberine-`, ...marker === undefined ? {} : { Marker: marker },
           }, (error, data) => {
             if (error !== null && error !== undefined) rejectListing(error instanceof Error ? error : new Error(String(error)))
             else {

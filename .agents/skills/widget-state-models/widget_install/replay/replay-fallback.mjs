@@ -11,20 +11,20 @@ import { Host, ROOT, writeWidget, program, afterRegister, compose, short, checks
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-fallback-'))
 const host = new Host(work)
 const { check, done } = checks('replay fallback')
-const A = 'deepwidgets-agent-a'
-const B = 'deepwidgets-agent-a.b'
+const A = 'berberine-agent-a'
+const B = 'berberine-agent-a.b'
 const applyLine = 'export function apply(ctx: WidgetContext): void {'
 const atApplyStart = (code) => (text) => {
   if (!text.includes(applyLine)) throw new Error('template changed')
   return text.replace(applyLine, `${applyLine}\n  ${code}`)
 }
 /**
- * The 0-based line of the removal of the old bundle in loadNew, after the commit, in the built @deepwidgets/mcp. Since
+ * The 0-based line of the removal of the old bundle in loadNew, after the commit, in the built @berberine/mcp. Since
  * main.runtime (be22dbbcaa), loadNew removes it through removeBundleOf. The fault fires at the call, so no step of
  * removeBundleOf runs: not its Turn off of the row, and not removeBundle.
  */
 function removalLine() {
-  const lines = readFileSync(join(ROOT, 'deepwidgets/mcp/lib/index.js'), 'utf8').split('\n')
+  const lines = readFileSync(join(ROOT, 'berberine/mcp/lib/index.js'), 'utf8').split('\n')
   const found = lines.flatMap((line, index) => line.includes('const removal = await this.removeBundleOf(slug, old)') ? [index] : [])
   if (found.length !== 1) throw new Error(`the removal of the old bundle is on ${String(found.length)} lines of the built file`)
   return found[0]
@@ -37,7 +37,7 @@ function removalLine() {
  */
 const patches = () => Object.fromEntries(['a', 'a.b'].map((folder) => {
   try {
-    const text = readFileSync(join(host.home, 'profiles/web/deepwidgets-widgets', folder, 'cordis.patch.yml'), 'utf8')
+    const text = readFileSync(join(host.home, 'profiles/web/berberine-widgets', folder, 'cordis.patch.yml'), 'utf8')
     return [folder, /^\s+disabled: true$/m.test(text) ? 'off' : 'on']
   } catch {
     return [folder, 'missing']
@@ -48,7 +48,7 @@ const rowsOf = async (ins) => {
   return Object.fromEntries(Object.entries(rows ?? {}).map(([kind, row]) => [kind, String(row).slice(String(row).lastIndexOf(':') + 1)]))
 }
 const count = async () => (await host.call('widget_call', { slug: 'a', action: 'get' })).body?.result?.count
-const committed = () => { try { return JSON.parse(readFileSync(join(host.home, 'deepwidgets/committed.json'), 'utf8')).a } catch { return undefined } }
+const committed = () => { try { return JSON.parse(readFileSync(join(host.home, 'berberine/committed.json'), 'utf8')).a } catch { return undefined } }
 try {
   await host.start()
   const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
@@ -60,7 +60,7 @@ try {
   const v3 = writeWidget(work, 'a-v3', tpl, compose(program('SEED-P3'), atApplyStart(`if ('setProgram' in ctx.widgets && Date.now() > ${deadline}) throw new Error('v3 no longer starts')`)))
   const ins = await host.inspector()
   await ins.send('Debugger.enable')
-  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'deepwidgets/mcp/lib/index\\.js$', lineNumber: removalLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
+  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'berberine/mcp/lib/index\\.js$', lineNumber: removalLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
   check('the fault is armed after the commit of loadNew', bp.locations?.length === 1, short(bp.locations))
   await host.call('widget_install', { dir: v3 }).catch(() => undefined)
   const exit = await host.exited

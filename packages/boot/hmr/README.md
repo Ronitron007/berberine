@@ -56,7 +56,7 @@ Profile recompositions run by HMR's profile watches and by Plugin Manager also r
 <details>
 <summary>Implementation internals — click to expand</summary>
 
-<!-- deepwidgets-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Added: the second line of the next paragraph. -->
+<!-- berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Added: the second line of the next paragraph. -->
 
 `watchConfig()` registers an awaited configuration handler and watches only its target path and required parent directories; sibling files, including temporary writer locks, are excluded before native watcher creation. `runExclusive()` serializes configuration changes and Loader updates with automatic reloads and rejects nested transactions. Package installation and removal run outside this queue. HMR does not acquire the package writer lock; manifest notifications reload only when the ordered `dsh.profile.bundles` list changes. Profile, home, and `--patch` overlay file changes also trigger recomposition. File events received during a configuration transaction are processed afterward. Include refreshes and profile reconciliation reach plugins through ordinary Loader entry updates; Loader commits volatile-only changes in place.
 A notification whose files still hold what the last completed `reconcileProfile()` read does not recompose again, including the delayed notification of a write that Plugin Manager already applied.

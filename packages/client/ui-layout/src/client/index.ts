@@ -14,7 +14,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-session/client'
 import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { PanelInfo } from './service.ts'
-// deepwidgets-trim: trim.startup shows only hello and the shell.overlay seat.
+// berberine-trim: trim.startup shows only hello and the shell.overlay seat.
 // AppFrame needs ui-session, a part of the DSH workspace screen.
 // import { AppFrame } from './AppFrame.tsx'
 // import type { AppFrameInjected } from './AppFrame.tsx'
@@ -161,13 +161,13 @@ export interface RightbarOwnerProps {
 }
 
 /**
- * deepWidgets main window (trim.startup): the text hello and the shell.overlay seat that the probe uses.
+ * berberine main window (trim.startup): the text hello and the shell.overlay seat that the probe uses.
  * @param props - the render share of the shell.overlay seat.
  * @returns the root content.
  */
 function HelloFrame({ renderSlot }: PropsRenderSlots<'shell.overlay'>) {
   return createElement('div', { className: css.frame },
-    createElement('div', { 'data-deepwidgets-hello': '' }, 'hello'),
+    createElement('div', { 'data-berberine-hello': '' }, 'hello'),
     createElement('div', { className: css.overlayLayer, 'data-shell-overlay': '' }, renderSlot('shell.overlay', {})))
 }
 
@@ -185,7 +185,7 @@ export function apply(ctx: ClientContext): void {
   const t = ctx.locale.bind('shortcuts.layout')
 
   ctx.effect(() => {
-    // deepwidgets-trim: trim.startup has no AppFrame, so nothing reads foldedLandscape; old lines:
+    // berberine-trim: trim.startup has no AppFrame, so nothing reads foldedLandscape; old lines:
     // // Headless profiles can instantiate client registrations without browser media APIs.
     // const query = typeof matchMedia === 'function'
     //   ? matchMedia('(device-posture: folded) and (orientation: landscape)') : undefined
@@ -223,7 +223,7 @@ export function apply(ctx: ClientContext): void {
         'shell.leading': { kind: 'single', scope: 'root' },
       },
       store,
-      // deepwidgets-trim: trim.startup registers HelloFrame in the root slot instead of AppFrame.
+      // berberine-trim: trim.startup registers HelloFrame in the root slot instead of AppFrame.
       // inject: (): AppFrameInjected => ({ hooks: { foldedLandscape } }),
       // }, AppFrame)
     }, HelloFrame)

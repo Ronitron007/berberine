@@ -73,8 +73,8 @@ function fixture(channel: 'nightly' | 'stable' = 'nightly', version = '1.1.0-alp
 }
 
 describe('desktop update coordinator', () => {
-  it('offers a later deepWidgets patch and stays idle on the installed version', async () => {
-    // deepwidgets-trim: upstream renamed the release channel latest to stable (upstream_sync.plan); old line:
+  it('offers a later berberine patch and stays idle on the installed version', async () => {
+    // berberine-trim: upstream renamed the release channel latest to stable (upstream_sync.plan); old line:
     // const f = fixture('latest', '0.3.0')
     const f = fixture('stable', '0.3.0')
     f.checkForUpdates.mockResolvedValue({ isUpdateAvailable: true, updateInfo: { version: '0.3.1' } })

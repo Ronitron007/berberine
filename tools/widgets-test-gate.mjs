@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Host-free check of the stall rule of the test run gate (unit widget.gate_stall, spec widget_phase2.creation.stall).
- * It runs the real gates, `runGates` of deepwidgets/mcp/lib/types/creation.js, on the widget source of
+ * It runs the real gates, `runGates` of berberine/mcp/lib/types/creation.js, on the widget source of
  * tools/fixtures/page-widget.mjs with no page/. A wrapper of child_process.spawn sees the stdout of the test process.
  * - With no stop, the test gate passes.
  * - Right after the test process prints `STEP timers`, a busy wait stops the event loop of this process for 1 s: in a
@@ -45,7 +45,7 @@ childProcess.spawn = function wrappedSpawn(...args) {
   return child
 }
 syncBuiltinESMExports()
-const { runGates } = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/types/creation.js')).href)
+const { runGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/creation.js')).href)
 
 const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
 const pages = { slugDir: (slug) => join(work, 'slugs', slug), stagingRoot: join(work, 'page-staging') }

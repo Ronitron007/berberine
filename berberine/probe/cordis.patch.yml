@@ -1,0 +1,4 @@
+- insert:
+    - id: berberine-probe
+      name: '@berberine/probe'
+      disabled: !!js "process.env.BERBERINE_PROBE === 'off'"

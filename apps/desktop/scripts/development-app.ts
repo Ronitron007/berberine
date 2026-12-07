@@ -30,7 +30,7 @@ export function prepareDevelopmentApp(options: DevelopmentAppOptions): string {
   const executable = join(bundle, 'Contents', 'MacOS', 'HarnessDev')
   const stamp = join(bundle, 'Contents', 'Resources', 'dsh-development.json')
   const launcher = developmentLauncher(options, bundle)
-  // deepwidgets-trim: main_widget.menu_bar. The plist values are part of the identity, so a changed value rebuilds the bundle.
+  // berberine-trim: main_widget.menu_bar. The plist values are part of the identity, so a changed value rebuilds the bundle.
   // const identity = JSON.stringify({ ...options, launcher, plist: readFileSync(join(source, 'Contents', 'Info.plist'), 'utf8') })
   // if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== identity) {
   //   rmSync(bundle, { recursive: true, force: true })
@@ -38,16 +38,16 @@ export function prepareDevelopmentApp(options: DevelopmentAppOptions): string {
   //   const plist = join(bundle, 'Contents', 'Info.plist')
   //   const values = {
   const values = {
-    // deepwidgets-trim: packaged_app.rebrand. Dev app bundle ID and URL scheme match deepWidgets.
+    // berberine-trim: packaged_app.rebrand. Dev app bundle ID and URL scheme match berberine.
     // CFBundleIdentifier: `com.deepseek.harness.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
-    CFBundleIdentifier: `com.rohanmalik.deepwidgets.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
+    CFBundleIdentifier: `com.rohanmalik.berberine.dev.${createHash('sha256').update(options.appRoot).digest('hex').slice(0, 12)}`,
     CFBundleName: 'Harness Dev',
     CFBundleDisplayName: 'Harness Dev',
     CFBundleExecutable: 'HarnessDev',
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // CFBundleURLTypes: [{ CFBundleURLName: 'DeepSeek Harness', CFBundleURLSchemes: ['dsh'], CFBundleTypeRole: 'Viewer' }],
-    CFBundleURLTypes: [{ CFBundleURLName: 'deepWidgets', CFBundleURLSchemes: ['deepwidgets'], CFBundleTypeRole: 'Viewer' }],
-    // deepwidgets-trim: main_widget.menu_bar. The dev app is an accessory app with no Dock icon, as the packaged app.
+    CFBundleURLTypes: [{ CFBundleURLName: 'berberine', CFBundleURLSchemes: ['berberine'], CFBundleTypeRole: 'Viewer' }],
+    // berberine-trim: main_widget.menu_bar. The dev app is an accessory app with no Dock icon, as the packaged app.
     LSUIElement: true,
   }
   const identity = JSON.stringify({ ...options, launcher, values, plist: readFileSync(join(source, 'Contents', 'Info.plist'), 'utf8') })
@@ -74,7 +74,7 @@ export function prepareDevelopmentApp(options: DevelopmentAppOptions): string {
  */
 export function developmentLauncher(options: DevelopmentAppOptions, bundle: string): string {
   const environment = {
-    DSH_HOME: options.home,
+    BERBERINE_HOME: options.home, DSH_HOME: options.home,
     DSH_DESKTOP_DEV_APP: '1',
     DSH_DESKTOP_HOST_INSPECT_PORT: String(options.hostPort),
     DSH_DESKTOP_OPEN_DEVTOOLS: options.openDevtools,

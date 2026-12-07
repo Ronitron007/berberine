@@ -8,9 +8,9 @@ import { Host, ROOT, writeWidget, program, short, checks } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-sameseed-'))
 const host = new Host(work)
 const { check, done } = checks('replay sameseed')
-/** The 0-based line of the first statement after the live check of installNow, in the built @deepwidgets/mcp. */
+/** The 0-based line of the first statement after the live check of installNow, in the built @berberine/mcp. */
 function faultLine() {
-  const lines = readFileSync(join(ROOT, 'deepwidgets/mcp/lib/index.js'), 'utf8').split('\n')
+  const lines = readFileSync(join(ROOT, 'berberine/mcp/lib/index.js'), 'utf8').split('\n')
   const found = lines.flatMap((line, index) => line.includes("registered && await this.waitLive(slug)") ? [index] : [])
   if (found.length !== 1) throw new Error(`the live check of installNow is on ${String(found.length)} lines of the built file`)
   return found[0] + 1
@@ -24,7 +24,7 @@ try {
   check('install v1 applies', !r1.isError && r1.body?.application === 'applied', short(r1.body?.error ?? r1.body))
   const ins = await host.inspector()
   await ins.send('Debugger.enable')
-  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'deepwidgets/mcp/lib/index\\.js$', lineNumber: faultLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
+  const bp = await ins.send('Debugger.setBreakpointByUrl', { urlRegex: 'berberine/mcp/lib/index\\.js$', lineNumber: faultLine(), condition: "process.kill(process.pid, 'SIGKILL'), false" })
   check('the fault is armed after the live check of installNow', bp.locations?.length === 1, short(bp.locations))
   const r2 = await host.call('widget_install', { dir: v2 }).catch((e) => ({ thrown: String(e).slice(0, 120) }))
   const exit = await host.exited

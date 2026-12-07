@@ -14,9 +14,9 @@ try {
   for (const p of prof) {
     const dir = join(host.home, 'profiles', p)
     try { console.log(p, 'deps', short(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).dependencies)) } catch (e) { console.log(p, String(e)) }
-    try { const nm = join(dir, 'node_modules', 'deepwidgets-widget-a'); console.log('nm link?', lstatSync(nm).isSymbolicLink(), realpathSync(nm)) } catch (e) { console.log('nm', String(e).slice(0, 200)) }
+    try { const nm = join(dir, 'node_modules', 'berberine-widget-a'); console.log('nm link?', lstatSync(nm).isSymbolicLink(), realpathSync(nm)) } catch (e) { console.log('nm', String(e).slice(0, 200)) }
   }
   const ins = await host.inspector()
-  console.log('entry', short(await ins.run(`return [...wc.loader.entries()].filter((e) => String(e.options.id).startsWith('deepwidgets-widget')).map((e) => ({ id: e.id, optId: e.options.id, name: e.options.name, disabled: e.options.disabled ?? null }))`)))
+  console.log('entry', short(await ins.run(`return [...wc.loader.entries()].filter((e) => String(e.options.id).startsWith('berberine-widget')).map((e) => ({ id: e.id, optId: e.options.id, name: e.options.name, disabled: e.options.disabled ?? null }))`)))
 } finally { await host.stop() }
 console.log('work', work)

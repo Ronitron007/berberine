@@ -1,7 +1,7 @@
 // replace.keeps_old (FailedReplaceKeepsOld), widget_fv.replace: a reinstall over an agent bundle with the older row id
-// deepwidgets-widget-<slug>. That bundle uses the folder of the current name, so the new version goes under the second
+// berberine-widget-<slug>. That bundle uses the folder of the current name, so the new version goes under the second
 // name. A reinstall that throws in the host leaves the older bundle live, with its state and its program. A good
-// reinstall then moves the slug to deepwidgets-agent-<slug>.b, and the older bundle goes.
+// reinstall then moves the slug to berberine-agent-<slug>.b, and the older bundle goes.
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,10 +9,10 @@ import { Host, writeWidget, program, afterRegister, compose, short, checks, reco
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-legacy-'))
 const host = new Host(work)
 const { check, done } = checks('replay legacy')
-const OLD = 'deepwidgets-widget-a'
+const OLD = 'berberine-widget-a'
 const deps = () => {
   const pkg = JSON.parse(readFileSync(join(host.home, 'profiles/web/package.json'), 'utf8'))
-  return Object.keys(pkg.dependencies ?? {}).filter((name) => name === OLD || name.startsWith('deepwidgets-agent-a')).sort()
+  return Object.keys(pkg.dependencies ?? {}).filter((name) => name === OLD || name.startsWith('berberine-agent-a')).sort()
 }
 try {
   await host.start()
@@ -21,7 +21,7 @@ try {
   const r1 = await host.call('widget_install', { dir: v1 })
   if (r1.isError) throw new Error(`install v1: ${short(r1.body)}`)
   // Make the older bundle: keep a copy of the folder, remove the bundle, rename the copy, and install it in the host.
-  const folder = join(host.home, 'profiles/web/deepwidgets-widgets/a')
+  const folder = join(host.home, 'profiles/web/berberine-widgets/a')
   const copy = join(work, 'legacy-copy')
   cpSync(folder, copy, { recursive: true })
   const removed = await host.call('widget_remove', { slug: 'a' })
@@ -55,7 +55,7 @@ try {
 
   const v2 = writeWidget(work, 'a-v2', tpl, program('SEED-P2'))
   const r3 = await host.call('widget_install', { dir: v2 })
-  check('a good reinstall moves the slug to the second name, and the older bundle goes', !r3.isError && r3.body?.replaced === true && JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify(['deepwidgets-agent-a.b']) && JSON.stringify(deps()) === JSON.stringify(['deepwidgets-agent-a.b']), short(r3.body?.error ?? deps()))
+  check('a good reinstall moves the slug to the second name, and the older bundle goes', !r3.isError && r3.body?.replaced === true && JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify(['berberine-agent-a.b']) && JSON.stringify(deps()) === JSON.stringify(['berberine-agent-a.b']), short(r3.body?.error ?? deps()))
   check('after the good reinstall, the state stays', await count() === 5, String(await count()))
   ins.close()
 } catch (error) {

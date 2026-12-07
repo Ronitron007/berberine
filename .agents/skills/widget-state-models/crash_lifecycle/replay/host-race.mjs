@@ -7,17 +7,17 @@ import { Worker } from 'node:worker_threads'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 const mode = process.argv[2]
-const dir = join(process.env.DSH_HOME, 'deepwidgets')
+const dir = join(process.env.DSH_HOME, 'berberine')
 const provisionalFile = join(dir, 'provisional.json')
 // BEAT_SLOT 0, RUNNING_SLOT 1, CALLS_SLOT 2, PROVISIONAL_SLOT 3, CRASH_SLOT 4 (records.ts)
 const slots = new Int32Array(new SharedArrayBuffer(5 * 4))
-const worker = new Worker(new URL('../../../../../deepwidgets/widgets/src/watchdog-worker.ts', import.meta.url), {
+const worker = new Worker(new URL('../../../../../berberine/widgets/src/watchdog-worker.ts', import.meta.url), {
   execArgv: ['--experimental-strip-types', '--disable-warning=ExperimentalWarning'],
   workerData: { buffer: slots.buffer, thresholdMs: 2000, idleThresholdMs: 10000, suspendGapMs: 1000, disposeLimitMs: 3000,
     pollMs: 50, crashFile: join(dir, 'crash.json'), provisionalFile, nativeEntry: null, mainThread: '0', testReadDelayMs: 0 },
 })
 worker.unref()
-worker.postMessage({ type: 'row', index: 1, row: 'deepwidgets-widget-a1', root: process.env.A1_ROOT, slugs: ['a1'] })
+worker.postMessage({ type: 'row', index: 1, row: 'berberine-widget-a1', root: process.env.A1_ROOT, slugs: ['a1'] })
 setInterval(() => { Atomics.add(slots, 0, 1) }, 100).unref()            // WD heartbeat
 const busy = (ms) => { const end = Date.now() + ms; while (Date.now() < end); }
 setTimeout(() => {

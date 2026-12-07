@@ -34,7 +34,7 @@ try {
   check('widget_call a.get gives the old state, not unknown-widget', !call.isError && call.body?.result?.count === 5, short(call.body))
   const after = await recordOf(ins, 'a')
   check('the old version keeps its program and its seed hash', after?.text === before?.text && after?.seed === before?.seed && after?.rev === before?.rev, short({ after, before }))
-  check('the profile has only the old package', JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify(['deepwidgets-agent-a']), short(agentDeps(host.home, 'a')))
+  check('the profile has only the old package', JSON.stringify(agentDeps(host.home, 'a')) === JSON.stringify(['berberine-agent-a']), short(agentDeps(host.home, 'a')))
   // A second failed reinstall registers first and throws after. The new version must not take over before the old
   // version leaves: the old version stays live, and the new seed is not stored.
   const late = writeWidget(work, 'a-late-throw', tpl, compose(program('SEED-P3'), afterRegister("if ('setProgram' in ctx.widgets) throw new Error('host only failure after register')")))

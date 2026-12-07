@@ -21,6 +21,19 @@ type InvokeEvent = { sender?: unknown; senderFrame: { url: string } }
 type InvokeHandler = (event: InvokeEvent, ...args: unknown[]) => unknown
 
 const fileDrag = vi.hoisted(() => ({ dispose: vi.fn<() => Promise<void>>(), install: vi.fn() }))
+// berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
+const migration = vi.hoisted(() => ({ migrateDataHome: vi.fn(() => ({ home: '', lines: [] as string[] })) }))
+vi.mock('../src/berberine-migration.ts', () => migration)
+// berberine-trim: rename.migration. Added mocks: the order of the user data choice, the first user data read, and the
+// lock; and the check for a running app of the old name, which asks the operator through the dialog.
+const startOrder = vi.hoisted(() => [] as string[])
+const userData = vi.hoisted(() => ({ folders: undefined as { own: string; shared: string } | undefined }))
+vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => { startOrder.push('user-data'); return userData.folders } }))
+const oldApp = vi.hoisted(() => ({ running: false }))
+vi.mock('../src/berberine-old-app.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-old-app.ts')>(),
+  settleOldApp: async (_shared: string, deps: { ask: () => Promise<boolean> }) => !oldApp.running ? 'clear' : await deps.ask() ? 'clear' : 'exit',
+}))
 vi.mock('../src/file-drag.ts', () => ({ installDesktopFileDrag: () => { fileDrag.install(); return fileDrag.dispose } }))
 
 const sharedTextures = vi.hoisted(() => ({ reset: vi.fn(async () => {}) }))
@@ -197,7 +210,7 @@ const harness = await vi.hoisted(async () => {
     setAppLogsPath: vi.fn(),
     getPath: vi.fn<(name: string) => string>(),
     setAboutPanelOptions: vi.fn<(options: Electron.AboutPanelOptionsOptions) => void>(),
-    requestSingleInstanceLock: () => true,
+    requestSingleInstanceLock: () => { startOrder.push('lock'); return true },
     setAsDefaultProtocolClient: vi.fn(),
     exit: vi.fn(),
     relaunch: vi.fn(),
@@ -359,13 +372,13 @@ vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
   readonly close = harness.backgroundNotice.close
   readonly dispose = harness.backgroundNotice.dispose
 } }))
-// deepWidgets trace: the real steps post with global `fetch`, so they would share each `fetch` stub of these tests.
-vi.mock('../src/deepwidgets-trace.ts', () => ({ DesktopTraceSteps: class {
+// berberine trace: the real steps post with global `fetch`, so they would share each `fetch` stub of these tests.
+vi.mock('../src/berberine-trace.ts', () => ({ DesktopTraceSteps: class {
   step() {}
   hostReady() {}
   hostGone() {}
 }, openTraceWindow() {} }))
-// deepWidgets menu bar (main_widget.menu_bar): electron-menubar imports the real electron module, which this file mocks.
+// berberine menu bar (main_widget.menu_bar): electron-menubar imports the real electron module, which this file mocks.
 // The fake records each menu bar, so the macOS cases check the paths of the panel.
 interface FakeMenuBarOptions {
   iconPath: string
@@ -376,24 +389,24 @@ interface FakeMenuBarOptions {
 }
 interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
 const menuBars = vi.hoisted(() => [] as FakeMenuBar[])
-vi.mock('../src/deepwidgets-menu-bar.ts', () => ({ DesktopMenuBar: class {
+vi.mock('../src/berberine-menu-bar.ts', () => ({ DesktopMenuBar: class {
   readonly open = vi.fn()
   readonly dispose = vi.fn()
   constructor(_app: unknown, readonly options: FakeMenuBarOptions) { menuBars.push(this) }
 } }))
-// deepWidgets windows: the real windows read `/api/widgets/events` with global `fetch`, so they would take the
+// berberine windows: the real windows read `/api/widgets/events` with global `fetch`, so they would take the
 // `fetch` stubs of these tests.
-vi.mock('../src/deepwidgets-windows.ts', () => ({ DesktopWidgetWindows: class {
+vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   setPages() {}
   handle() { return Promise.resolve(new Response(null, { status: 404 })) }
   hostReady() {}
   hostGone() {}
   stop() {}
 } }))
-// deepWidgets MCP port: the real owner binds the fixed port 47615 of a running app. This harness never emits
+// berberine MCP port: the real owner binds the fixed port 47615 of a running app. This harness never emits
 // `will-quit`, so the port would stay open, and each later Host start would fail with EADDRINUSE.
-vi.mock('../src/deepwidgets-mcp-port.ts', async importOriginal => ({
-  ...await importOriginal<typeof import('../src/deepwidgets-mcp-port.ts')>(),
+vi.mock('../src/berberine-mcp-port.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-mcp-port.ts')>(),
   startMcpPortOwner: () => Promise.resolve({ link: () => ({ update() {} }), close() {} }),
 }))
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -554,7 +567,7 @@ beforeEach(() => {
   vi.stubEnv('DSH_DESKTOP_MANDATORY_UPDATE_CONFIG', undefined)
   vi.stubEnv('DSH_DESKTOP_UPDATE_JOURNAL_DIR', undefined)
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
-  // deepWidgets supervisor: it reads `$DSH_HOME/deepwidgets/crash.json` and `provisional.json`. A real record would change its decisions.
+  // berberine supervisor: it reads `$DSH_HOME/berberine/crash.json` and `provisional.json`. A real record would change its decisions.
   vi.stubEnv('DSH_HOME', join(userData, 'dsh-home'))
   harness.analyticsEnabled = true
 })
@@ -961,7 +974,7 @@ describe('desktop main startup', () => {
     vi.stubGlobal('process', { ...process, platform: 'darwin' })
     harness.app.isPackaged = true
     const root = harness.app.getPath('userData')
-    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.3.0', deepwidgetsBuild: 12,
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ version: '0.3.0', berberineBuild: 12,
       dshBuildCommit: 'abcdef01'.repeat(5), dshBuildDirty: true }))
     vi.spyOn(harness.app, 'getAppPath').mockReturnValue(root)
     vi.spyOn(harness.app, 'getPreferredSystemLanguages').mockReturnValue(['en-US'])
@@ -1264,6 +1277,42 @@ describe('desktop main startup', () => {
     }
   })
 
+  // berberine-trim: rename.migration. Added test.
+  it('asks to quit a running app of the old name, and exits before the migration when the operator says no', async () => {
+    userData.folders = { own: '/appData/berberine', shared: '/appData/@deepseek-ai/dsh-desktop' }
+    oldApp.running = true
+    migration.migrateDataHome.mockClear()
+    harness.app.exit.mockClear()
+    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 1, checkboxChecked: false })
+    try {
+      await import('../src/main.ts')
+      await vi.waitFor(() => { expect(harness.app.exit).toHaveBeenCalledWith(0) })
+      const { OLD_APP_TEXT } = await import('../src/berberine-old-app.ts')
+      expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
+        message: OLD_APP_TEXT.message, buttons: [OLD_APP_TEXT.quitOld, OLD_APP_TEXT.quitNew],
+      }))
+      expect(migration.migrateDataHome).not.toHaveBeenCalled()
+      expect(harness.hosts).toHaveLength(0)
+    } finally {
+      userData.folders = undefined
+      oldApp.running = false
+    }
+  })
+
+  // berberine-trim: rename.migration. Added test.
+  it('chooses the user data folder of berberine before the first user data read and before the single-instance lock', async () => {
+    startOrder.length = 0
+    harness.app.getPath.mockClear()
+    const reads = harness.app.getPath.getMockImplementation()
+    harness.app.getPath.mockImplementation((name) => {
+      if (name === 'userData') startOrder.push('user-data-read')
+      return reads?.(name) ?? ''
+    })
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    expect(startOrder.slice(0, 3)).toEqual(['user-data', 'user-data-read', 'lock'])
+  })
+
   it.each(['darwin', 'win32', 'linux'] as const)('limits native titlebar styling to macOS on %s', async (platform) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue(platform)
     await import('../src/main.ts')
@@ -1295,7 +1344,7 @@ describe('desktop main startup', () => {
     expect(harness.windows[0]!.options).toMatchObject({ backgroundColor: color })
   })
 
-  // deepwidgets-trim: trim.startup opens the main window at once. The start does not read the welcome state, which
+  // berberine-trim: trim.startup opens the main window at once. The start does not read the welcome state, which
   // carries the theme preference. Old line:
   // describe.each(['win32', 'darwin'] as const)('Host theme on %s', (platform) => {
   describe.skip.each(['win32', 'darwin'] as const)('Host theme on %s', (platform) => {
@@ -1579,7 +1628,7 @@ describe('desktop main startup', () => {
     } finally { harness.app.name = originalName }
   })
 
-  // deepwidgets-trim: trim.startup opens the main window at once, with no welcome window. Old line:
+  // berberine-trim: trim.startup opens the main window at once, with no welcome window. Old line:
   // it.each([
   it.skip.each([
     ['darwin', 'Command+,'],
@@ -1813,7 +1862,7 @@ describe('desktop main startup', () => {
     return harness.hosts[0]!
   }
 
-  // deepwidgets-trim: main_widget.menu_bar. macOS keeps the DSH window hidden; the macOS case is below.
+  // berberine-trim: main_widget.menu_bar. macOS keeps the DSH window hidden; the macOS case is below.
   it.each([
     ['win32', ['--updated'], true],
     ['win32', [], false],
@@ -1954,7 +2003,7 @@ describe('desktop main startup', () => {
     expect(window.hide).not.toHaveBeenCalled()
   })
 
-  // deepwidgets-trim: main_widget.menu_bar. On macOS, activate opens the panel, also while a window shows.
+  // berberine-trim: main_widget.menu_bar. On macOS, activate opens the panel, also while a window shows.
   // it('leaves macOS fullscreen before hiding on close and reopens the hidden window on activate', async () => {
   it('leaves macOS fullscreen before hiding on close and opens the panel on activate', async () => {
     vi.stubGlobal('process', { ...process, platform: 'darwin', arch: 'arm64', resourcesPath: 'desktop-test-resources' })
@@ -1990,10 +2039,10 @@ describe('desktop main startup', () => {
       expect(window.webContents.openDevTools).not.toHaveBeenCalled()
     })
 
-    it('opens the panel on a second launch and on deepwidgets://open, and makes no DSH window', async () => {
+    it('opens the panel on a second launch and on berberine://open, and makes no DSH window', async () => {
       await readyWorkspace()
       harness.app.emit('second-instance')
-      harness.app.emit('open-url', { preventDefault: vi.fn() }, 'deepwidgets://open')
+      harness.app.emit('open-url', { preventDefault: vi.fn() }, 'berberine://open')
       expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
       expect(harness.windows).toHaveLength(1)
       expect(harness.windows[0]!.show).not.toHaveBeenCalled()
@@ -2926,12 +2975,12 @@ describe('desktop main startup', () => {
     expect(harness.dialog.showMessageBox.mock.calls.some(call =>
       (call.at(-1) as MessageBoxOptions).detail?.includes('replacement startup failed'))).toBe(true)
     await expect(harness.prepareUpdate()).rejects.toThrow('replacement startup failed')
-    // deepwidgets-trim: supervisor.replacement_restart; added line. Past each backoff delay, no restart runs behind the dialog.
+    // berberine-trim: supervisor.replacement_restart; added line. Past each backoff delay, no restart runs behind the dialog.
     await vi.advanceTimersByTimeAsync(60_000)
     expect(harness.hosts).toHaveLength(2)
   })
 
-  // deepwidgets-trim: supervisor.replacement_restart; added case (review finding fix.update_stop_window). A Host that crashes
+  // berberine-trim: supervisor.replacement_restart; added case (review finding fix.update_stop_window). A Host that crashes
   // while the update preparation closes the platform view gets no restart while the installer owns the quit.
   it('does not restart a Host that crashes while the update stops it', async () => {
     const host = await readyForUpdate()
@@ -2948,7 +2997,7 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(1)
   })
 
-  // deepwidgets-trim: supervisor.replacement_restart; added case (review finding fix.disarm_ready_host). After a failed
+  // berberine-trim: supervisor.replacement_restart; added case (review finding fix.disarm_ready_host). After a failed
   // install, the supervisor owns the replacement Host again once it is ready, and restarts it after a crash.
   it('restarts a crashed replacement Host that was ready', async () => {
     const host = await readyForUpdate()
@@ -3151,7 +3200,7 @@ describe('desktop main startup', () => {
     expect((harness.dialog.showMessageBox.mock.calls[0]![0] as MessageBoxOptions).detail).toContain('profile has no cordis.yml')
   })
 
-  // deepwidgets-trim: widget_phase2.isolation.supervisor restarts the first 3 unblamed Host crashes in 60 s, and gives up at the
+  // berberine-trim: widget_phase2.isolation.supervisor restarts the first 3 unblamed Host crashes in 60 s, and gives up at the
   // 4th. Only the give-up shows the fatal dialog of a running-phase crash. This crashes the ready Host 3 times, waits for
   // each restart, and returns the 4th Host.
   async function crashUntilGiveUp() {
@@ -3171,14 +3220,14 @@ describe('desktop main startup', () => {
     return harness.hosts.at(-1)!
   }
 
-  // deepwidgets-trim: widget_phase2.isolation.supervisor. The crash report is written at the give-up.
+  // berberine-trim: widget_phase2.isolation.supervisor. The crash report is written at the give-up.
   it('attaches the primary window\'s error-level console output to a running-phase Host crash report', async () => {
     harness.dialog.showMessageBox.mockResolvedValue({ response: 0, checkboxChecked: false })
     await import('../src/main.ts')
     await harness.preparing.promise
     harness.prepared.resolve()
     await harness.hostStarted.promise
-    // deepwidgets-trim: widget_phase2.isolation.supervisor; the 4th Host crashes below.
+    // berberine-trim: widget_phase2.isolation.supervisor; the 4th Host crashes below.
     // const host = harness.hosts[0]!
     // host.ready.resolve()
     harness.hosts[0]!.ready.resolve()
@@ -3268,7 +3317,7 @@ describe('desktop main startup', () => {
     }
   })
 
-  // deepwidgets-trim: widget_phase2.isolation.supervisor. The recovery dialog opens at the give-up.
+  // berberine-trim: widget_phase2.isolation.supervisor. The recovery dialog opens at the give-up.
   it.each([{ response: 0, stuck: false }, { response: 1, stuck: false }, { response: 2, stuck: false },
     { response: 0, stuck: true }])('waits for Host exit and bounds Worker cleanup for recovery $response (stuck=$stuck)', async ({ response, stuck }) => {
     let finishReport!: (result: { appended: boolean; timedOut: boolean; cancelled: boolean }) => void
@@ -3282,7 +3331,7 @@ describe('desktop main startup', () => {
     await harness.preparing.promise
     harness.prepared.resolve()
     await harness.hostStarted.promise
-    // deepwidgets-trim: widget_phase2.isolation.supervisor; the 4th Host crashes below.
+    // berberine-trim: widget_phase2.isolation.supervisor; the 4th Host crashes below.
     // const host = harness.hosts[0]!
     // host.ready.resolve()
     harness.hosts[0]!.ready.resolve()
@@ -3310,12 +3359,12 @@ describe('desktop main startup', () => {
         profilePatchBackup: 'desktop-test-profile/cordis.patch.yml.bak-1789555200000', homePatch: 'unchanged',
       })
     } else {
-      // deepwidgets-trim: widget_phase2.isolation.supervisor. The fatal dialog logs its own `deepwidgets-fatal-dialog` line.
+      // berberine-trim: widget_phase2.isolation.supervisor. The fatal dialog logs its own `berberine-fatal-dialog` line.
       // expect(console.info).not.toHaveBeenCalled()
-      expect(vi.mocked(console.info).mock.calls.map(call => String(call[0]).split(' ')[0])).toEqual(['deepwidgets-fatal-dialog'])
+      expect(vi.mocked(console.info).mock.calls.map(call => String(call[0]).split(' ')[0])).toEqual(['berberine-fatal-dialog'])
     }
     expect(harness.dialog.showMessageBox).toHaveBeenCalledOnce()
-    // deepwidgets-trim: widget_phase2.isolation.supervisor. The page loads at boot and after each of the 3 restarts.
+    // berberine-trim: widget_phase2.isolation.supervisor. The page loads at boot and after each of the 3 restarts.
     // expect(harness.windows[0]!.urls).toEqual(['dsh-app://app/'])
     expect(harness.windows[0]!.urls).toEqual(Array.from({ length: 4 }, () => 'dsh-app://app/'))
   })
@@ -3425,7 +3474,7 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(1)
   })
 
-  // deepwidgets-trim: trim.startup opens the main window at once. The start does not read the welcome state.
+  // berberine-trim: trim.startup opens the main window at once. The start does not read the welcome state.
   // it('keeps recovery visible when the backend fails during the welcome preference read', async () => {
   it.skip('keeps recovery visible when the backend fails during the welcome preference read', async () => {
     const preferences = Promise.withResolvers<Response>()

@@ -7,11 +7,11 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } 
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { backupPath, connectWriters, type ConnectEnv } from '../../../deepwidgets/widget-main/src/connect/index.ts'
-import { runCommand } from '../../../deepwidgets/widget-main/src/connect/cli.ts'
-import { parseConfig } from '../../../deepwidgets/widget-main/src/connect/safe-edit.ts'
+import { backupPath, connectWriters, type ConnectEnv } from '../../../berberine/widget-main/src/connect/index.ts'
+import { runCommand } from '../../../berberine/widget-main/src/connect/cli.ts'
+import { parseConfig } from '../../../berberine/widget-main/src/connect/safe-edit.ts'
 
-const ADAPTER = '/Users/someone/.deepwidgets/bin/deepwidgets-mcp'
+const ADAPTER = '/Users/someone/.berberine/bin/berberine-mcp'
 const dirs: string[] = []
 afterEach(async () => { for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true }) })
 
@@ -61,9 +61,9 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     expect(await cursor.add(ADAPTER)).toEqual({ ok: true })
     const text = await readFile(file, 'utf8')
     expect(text).toContain('// My servers. Keep this comment.')
-    expect(text).toMatch(/\n {8}"deepwidgets": \{/u)
+    expect(text).toMatch(/\n {8}"berberine": \{/u)
     expect(parseConfig(text)).toEqual({
-      mcpServers: { other: { command: 'other-server', args: [] }, deepwidgets: { command: ADAPTER, args: ['--app', 'cursor'] } },
+      mcpServers: { other: { command: 'other-server', args: [] }, berberine: { command: ADAPTER, args: ['--app', 'cursor'] } },
       theme: 'dark',
     })
     expect(await cursor.state()).toBe(true)
@@ -78,9 +78,9 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     await writeFile(file, CURSOR_CONFIG)
     const cursor = connectWriters(env).cursor
     await cursor.add(ADAPTER)
-    await cursor.add('/another/path/deepwidgets-mcp')
+    await cursor.add('/another/path/berberine-mcp')
     expect(await readFile(backupPath(file), 'utf8')).toBe(CURSOR_CONFIG)
-    expect(await readFile(file, 'utf8')).toContain('/another/path/deepwidgets-mcp')
+    expect(await readFile(file, 'utf8')).toContain('/another/path/berberine-mcp')
   })
 
   it('makes a missing config and its folder, with no backup', async () => {
@@ -88,7 +88,7 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     const file = join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json')
     const claude = connectWriters(env)['claude-desktop']
     expect(await claude.add(ADAPTER)).toEqual({ ok: true })
-    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ mcpServers: { deepwidgets: { command: ADAPTER, args: ['--app', 'claude-desktop'] } } })
+    expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({ mcpServers: { berberine: { command: ADAPTER, args: ['--app', 'claude-desktop'] } } })
     await expect(stat(backupPath(file))).rejects.toThrow()
   })
 
@@ -104,7 +104,7 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     await expect(stat(backupPath(file))).rejects.toThrow()
   })
 
-  it('removes only the entry deepwidgets', async () => {
+  it('removes only the entry berberine', async () => {
     const { env, home } = await setup()
     const file = join(home, '.cursor', 'mcp.json')
     await mkdir(join(home, '.cursor'))
@@ -113,7 +113,7 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     await cursor.add(ADAPTER)
     expect(await cursor.remove()).toEqual({ ok: true })
     const text = await readFile(file, 'utf8')
-    expect(text).not.toContain('deepwidgets')
+    expect(text).not.toContain('berberine')
     expect(text).toContain('// My servers. Keep this comment.')
     expect(parseConfig(text)).toEqual({ mcpServers: { other: { command: 'other-server', args: [] } }, theme: 'dark' })
     expect(await cursor.state()).toBe(false)
@@ -123,7 +123,7 @@ describe('connect.writers: the safe edit of a JSON config', () => {
     const { env, home } = await setup()
     await connectWriters(env).vscode.add(ADAPTER)
     const parsed = JSON.parse(await readFile(join(home, '.copilot', 'mcp-config.json'), 'utf8')) as { mcpServers: Record<string, unknown> }
-    expect(parsed.mcpServers.deepwidgets).toEqual({ type: 'stdio', command: ADAPTER, args: ['--app', 'vscode'] })
+    expect(parsed.mcpServers.berberine).toEqual({ type: 'stdio', command: ADAPTER, args: ['--app', 'vscode'] })
   })
 })
 
@@ -132,13 +132,13 @@ describe('connect.writers: the CLI writers', () => {
     const { env, bin, log } = await setup()
     await stub(bin, 'claude', log)
     expect(await connectWriters(env)['claude-code'].add(ADAPTER)).toEqual({ ok: true })
-    expect(await calls(log)).toEqual([['mcp', 'add', '--scope', 'user', 'deepwidgets', '--', ADAPTER, '--app', 'claude-code']])
+    expect(await calls(log)).toEqual([['mcp', 'add', '--scope', 'user', 'berberine', '--', ADAPTER, '--app', 'claude-code']])
   })
 
   it('removes an old Claude Code entry before the add, and never edits ~/.claude.json', async () => {
     const { env, home, bin, log } = await setup()
     await stub(bin, 'claude', log)
-    const config = JSON.stringify({ mcpServers: { deepwidgets: { command: 'old' }, other: { command: 'x' } } })
+    const config = JSON.stringify({ mcpServers: { berberine: { command: 'old' }, other: { command: 'x' } } })
     await writeFile(join(home, '.claude.json'), config)
     const claude = connectWriters(env)['claude-code']
     expect(await claude.state()).toBe(true)
@@ -152,12 +152,12 @@ describe('connect.writers: the CLI writers', () => {
     await stub(bin, 'codex', log)
     const codex = connectWriters(env).codex
     expect(await codex.add(ADAPTER)).toEqual({ ok: true })
-    expect((await calls(log))[0]).toEqual(['mcp', 'add', 'deepwidgets', '--', ADAPTER, '--app', 'codex'])
+    expect((await calls(log))[0]).toEqual(['mcp', 'add', 'berberine', '--', ADAPTER, '--app', 'codex'])
     // The CLI is the authority for a removal, also when the config shows no entry.
     expect(await codex.remove()).toEqual({ ok: true })
-    expect((await calls(log))[1]).toEqual(['mcp', 'remove', 'deepwidgets'])
+    expect((await calls(log))[1]).toEqual(['mcp', 'remove', 'berberine'])
     await mkdir(join(home, '.codex'))
-    await writeFile(join(home, '.codex', 'config.toml'), `# keep\n[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
+    await writeFile(join(home, '.codex', 'config.toml'), `# keep\n[mcp_servers.berberine]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
     expect(await codex.state()).toBe(true)
     // An entry that already starts this adapter: the add changes nothing and runs no CLI.
     expect(await codex.add(ADAPTER)).toEqual({ ok: true })
@@ -167,7 +167,7 @@ describe('connect.writers: the CLI writers', () => {
   it('changes nothing for a missing CLI and answers cli-not-found with the exact command', async () => {
     const { env } = await setup()
     const outcome = await connectWriters({ ...env, path: '/nonexistent-folder' })['claude-code'].add(ADAPTER)
-    expect(outcome).toMatchObject({ ok: false, code: 'cli-not-found', command: `claude mcp add --scope user deepwidgets -- ${ADAPTER} --app claude-code` })
+    expect(outcome).toMatchObject({ ok: false, code: 'cli-not-found', command: `claude mcp add --scope user berberine -- ${ADAPTER} --app claude-code` })
     if (outcome.ok) throw new Error('the add with no CLI answered ok')
     expect(outcome.message).toContain('claude is not on the PATH')
   })
@@ -204,7 +204,7 @@ describe('connect.writers: review cases', () => {
     await symlink(join(dotfiles, 'cursor-mcp.json'), join(home, '.cursor', 'mcp.json'))
     expect(await connectWriters(env).cursor.add(ADAPTER)).toEqual({ ok: true })
     expect((await lstat(join(home, '.cursor', 'mcp.json'))).isSymbolicLink()).toBe(true)
-    expect(parseConfig(await readFile(join(dotfiles, 'cursor-mcp.json'), 'utf8'))?.mcpServers).toMatchObject({ deepwidgets: { command: ADAPTER } })
+    expect(parseConfig(await readFile(join(dotfiles, 'cursor-mcp.json'), 'utf8'))?.mcpServers).toMatchObject({ berberine: { command: ADAPTER } })
   })
 
   it('refuses a link to a missing file with write-failed, and keeps the link', async () => {
@@ -218,7 +218,7 @@ describe('connect.writers: review cases', () => {
   it('runs no CLI when the Claude Code entry already starts this adapter', async () => {
     const { env, home, bin, log } = await setup()
     await stub(bin, 'claude', log)
-    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { type: 'stdio', command: ADAPTER, args: ['--app', 'claude-code'], env: {} } } }))
+    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { berberine: { type: 'stdio', command: ADAPTER, args: ['--app', 'claude-code'], env: {} } } }))
     expect(await connectWriters(env)['claude-code'].add(ADAPTER)).toEqual({ ok: true })
     expect(await calls(log)).toEqual([])
   })
@@ -228,17 +228,17 @@ describe('connect.writers: review cases', () => {
     await stub(bin, 'claude', log)
     await writeFile(join(home, '.claude.json'), '{ "mcpServers": { "deepwi')
     expect(await connectWriters(env)['claude-code'].remove()).toEqual({ ok: true })
-    expect(await calls(log)).toEqual([['mcp', 'remove', '--scope', 'user', 'deepwidgets']])
+    expect(await calls(log)).toEqual([['mcp', 'remove', '--scope', 'user', 'berberine']])
   })
 
   it('names both commands when the CLI is missing and an old entry must go first', async () => {
     const { env, home } = await setup()
-    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { command: 'old' } } }))
+    await writeFile(join(home, '.claude.json'), JSON.stringify({ mcpServers: { berberine: { command: 'old' } } }))
     const outcome = await connectWriters({ ...env, path: '/nonexistent-folder' })['claude-code'].add(ADAPTER)
     expect(outcome).toMatchObject({
       ok: false,
       code: 'cli-not-found',
-      command: `claude mcp remove --scope user deepwidgets && claude mcp add --scope user deepwidgets -- ${ADAPTER} --app claude-code`,
+      command: `claude mcp remove --scope user berberine && claude mcp add --scope user berberine -- ${ADAPTER} --app claude-code`,
     })
   })
 
@@ -258,7 +258,7 @@ describe('connect.writers: review cases', () => {
   it('answers cli-not-found for a removal with no CLI when the config can not be read', async () => {
     const { env, home } = await setup()
     await mkdir(join(home, '.codex'))
-    await writeFile(join(home, '.codex', 'config.toml'), '[mcp_servers.deepwidgets\n')
+    await writeFile(join(home, '.codex', 'config.toml'), '[mcp_servers.berberine\n')
     expect(await connectWriters({ ...env, path: '/nonexistent-folder' }).codex.remove()).toMatchObject({ ok: false, code: 'cli-not-found' })
   })
 
@@ -271,7 +271,7 @@ describe('connect.writers: review cases', () => {
     const { env, home, bin, log } = await setup()
     await stub(bin, 'codex', log)
     await mkdir(join(home, '.codex'))
-    await writeFile(join(home, '.codex', 'config.toml'), `[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\nenabled = false\n`)
+    await writeFile(join(home, '.codex', 'config.toml'), `[mcp_servers.berberine]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\nenabled = false\n`)
     const codex = connectWriters(env).codex
     expect(await codex.state()).toBe(false)
     expect(await codex.add(ADAPTER)).toEqual({ ok: true })
@@ -285,8 +285,8 @@ describe('connect.writers: review cases', () => {
     const claudeConfigDir = join(home, 'claude-config')
     await mkdir(codexHome)
     await mkdir(claudeConfigDir)
-    await writeFile(join(codexHome, 'config.toml'), `[mcp_servers.deepwidgets]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
-    await writeFile(join(claudeConfigDir, '.claude.json'), JSON.stringify({ mcpServers: { deepwidgets: { command: ADAPTER, args: ['--app', 'claude-code'] } } }))
+    await writeFile(join(codexHome, 'config.toml'), `[mcp_servers.berberine]\ncommand = "${ADAPTER}"\nargs = ["--app", "codex"]\n`)
+    await writeFile(join(claudeConfigDir, '.claude.json'), JSON.stringify({ mcpServers: { berberine: { command: ADAPTER, args: ['--app', 'claude-code'] } } }))
     const writers = connectWriters({ ...env, codexHome, claudeConfigDir })
     expect(await writers.codex.state()).toBe(true)
     expect(await writers['claude-code'].state()).toBe(true)
@@ -326,8 +326,8 @@ describe('connect.writers: detect and preview', () => {
   it('previews the exact entry or the exact command', async () => {
     const { env } = await setup()
     const writers = connectWriters(env)
-    expect(writers.cursor.preview(ADAPTER)).toBe(`~/.cursor/mcp.json: "mcpServers": { "deepwidgets": {"command":"${ADAPTER}","args":["--app","cursor"]} }`)
-    expect(writers['claude-code'].preview(ADAPTER)).toBe(`claude mcp add --scope user deepwidgets -- ${ADAPTER} --app claude-code`)
-    expect(writers.codex.preview('/path with space/deepwidgets-mcp')).toBe("codex mcp add deepwidgets -- '/path with space/deepwidgets-mcp' --app codex")
+    expect(writers.cursor.preview(ADAPTER)).toBe(`~/.cursor/mcp.json: "mcpServers": { "berberine": {"command":"${ADAPTER}","args":["--app","cursor"]} }`)
+    expect(writers['claude-code'].preview(ADAPTER)).toBe(`claude mcp add --scope user berberine -- ${ADAPTER} --app claude-code`)
+    expect(writers.codex.preview('/path with space/berberine-mcp')).toBe("codex mcp add berberine -- '/path with space/berberine-mcp' --app codex")
   })
 })

@@ -52,20 +52,20 @@ const HOST = join(ROOT, 'tools/fixtures/kit-host.mjs')
 const KIT_PROCESS = join(ROOT, 'tools/fixtures/kit-process.mjs')
 /** The dsh CLI with no package manager: the kit runs the pnpm of the repository. */
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
-const CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell', '@quickdrawjs/core', '@quickdrawjs/react']
+const CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@berberine/widget-kit', '@berberine/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** An address that drops each packet, so a registry request waits and never gets an answer. */
 const DEAD_REGISTRY = 'http://10.255.255.1/'
 const PAGE_SLUG = 'kit-page'
 const PLAIN_SLUG = 'kit-plain'
-const workRoot = join(process.env.KIT_SERVICE_TMP ?? tmpdir(), 'deepwidgets-kit-service')
+const workRoot = join(process.env.KIT_SERVICE_TMP ?? tmpdir(), 'berberine-kit-service')
 mkdirSync(workRoot, { recursive: true })
 const work = await mkdtemp(join(workRoot, 'run-'))
 const home = join(work, 'home')
-const kitDir = join(home, 'deepwidgets', 'kit')
-const settingsFile = join(home, 'deepwidgets', 'settings.json')
+const kitDir = join(home, 'berberine', 'kit')
+const settingsFile = join(home, 'berberine', 'settings.json')
 const logPath = join(work, 'host.log')
 const results = []
 let child
@@ -79,7 +79,7 @@ function check(name, ok, detail = '') {
 
 /** The real folder of each core package in the app, resolved as the page gates resolved them before the kit. */
 function appCore() {
-  const kit = realpathSync(join(ROOT, 'deepwidgets/widget-kit'))
+  const kit = realpathSync(join(ROOT, 'berberine/widget-kit'))
   const folder = (from, name) => {
     const found = (createRequire(join(from, 'package.json')).resolve.paths(name) ?? []).map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')))
     if (found === undefined) throw new Error(`no ${name} from ${from}`)
@@ -93,8 +93,8 @@ function appCore() {
     '@types/react-dom': folder(kit, '@types/react-dom'),
     '@openuidev/react-lang': lang,
     'zod': folder(lang, 'zod'),
-    '@deepwidgets/widget-kit': kit,
-    '@deepwidgets/shell': realpathSync(join(ROOT, 'deepwidgets/shell')),
+    '@berberine/widget-kit': kit,
+    '@berberine/shell': realpathSync(join(ROOT, 'berberine/shell')),
     '@quickdrawjs/core': folder(kit, '@quickdrawjs/core'),
     '@quickdrawjs/react': folder(kit, '@quickdrawjs/react'),
   }
@@ -127,7 +127,7 @@ async function startHost(port, env = {}, entry = HOST) {
   out.write(`\n==== host start ${new Date().toISOString()} ${JSON.stringify(env)}\n`)
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, entry, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -226,7 +226,7 @@ function kitAtOnce(calls) {
 
 /** The handshake of mcp_readme.handshake, then an MCP client with the token. */
 async function connect() {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')
@@ -256,7 +256,7 @@ const currentTarget = () => readlinkSync(join(kitDir, 'current'))
 const currentDir = () => join(kitDir, currentTarget())
 const currentNumber = () => Number(currentTarget().split('/')[1])
 /** True when the version folder `dir` has the mark that the kit writes after pnpm made its node_modules. */
-const isWhole = (dir) => existsSync(join(dir, 'node_modules', '.deepwidgets-kit-whole'))
+const isWhole = (dir) => existsSync(join(dir, 'node_modules', '.berberine-kit-whole'))
 const versionsOnDisk = () => readdirSync(join(kitDir, 'versions')).filter((entry) => /^\d+$/.test(entry)).map(Number).sort((a, b) => a - b)
 /** The package.json of a kit version. A version that a broken change left with no file reads as `{ missing: true }`, so its step fails with a line. */
 const manifestOf = (dir) => existsSync(join(dir, 'package.json')) ? JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) : { missing: true, dependencies: {} }
@@ -267,13 +267,13 @@ const DATE_LIBRARY = `import { createLibrary, defineComponent } from '@openuidev
 import { z } from 'zod'
 import { format } from 'date-fns'
 import { addDays } from 'date-fns/addDays'
-import { CardHeader } from '@deepwidgets/shell/components/card-header.tsx'
+import { CardHeader } from '@berberine/shell/components/card-header.tsx'
 
 const Note = defineComponent({
   name: 'Note',
   description: 'One line of text and a year.',
   props: z.object({ text: z.string() }),
-  component: ({ props }) => <p className="text-xs" data-dw="note">{props.text} {format(addDays(new Date(2026, 0, 1), 1), 'yyyy')}</p>,
+  component: ({ props }) => <p className="text-xs" data-brne="note">{props.text} {format(addDays(new Date(2026, 0, 1), 1), 'yyyy')}</p>,
 })
 
 const Stack = defineComponent({
@@ -354,14 +354,14 @@ async function firstHost(port, core) {
     brief(installed.body?.error ?? { application: installed.body?.application, warnings: dateFnsWarnings(installed) }))
 
   // The link `page` of the slug names the build of this install.
-  const pageLink = join(home, 'profiles', 'web', 'deepwidgets-widgets', PAGE_SLUG, 'page')
+  const pageLink = join(home, 'profiles', 'web', 'berberine-widgets', PAGE_SLUG, 'page')
   const firstBuild = existsSync(pageLink) ? readlinkSync(pageLink) : undefined
 
   // ---- kit.service.errors ----
   const inCore = await kit('add', 'react@18')
   const removeCore = await kit('remove', 'zod')
   check('add and remove of a core package give in-core', !inCore.ok && inCore.code === 'in-core' && !removeCore.ok && removeCore.code === 'in-core', brief({ inCore, removeCore }))
-  const missing = await kit('add', 'deepwidgets-no-such-package-zz9')
+  const missing = await kit('add', 'berberine-no-such-package-zz9')
   const noExtra = await kit('remove', 'left-pad')
   check('add of a package that npm does not have, and remove of an extra that the kit does not have, give not-found',
     !missing.ok && missing.code === 'not-found' && missing.pnpmCode === 'ERR_PNPM_FETCH_404' && !noExtra.ok && noExtra.code === 'not-found' && currentTarget() === 'versions/3' && !existsSync(versionPath(4)),
@@ -371,7 +371,7 @@ async function firstHost(port, core) {
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: true }, kit: { refuseBuilds: ['core-js'] } }))
   const refused = await kit('add', 'core-js')
   check("with refuseBuilds [\"core-js\"], add('core-js') gives install-failed that names core-js, and version 3 stays",
-    !refused.ok && refused.code === 'install-failed' && refused.pnpmCode === 'ERR_DEEPWIDGETS_KIT_REFUSED' && /^core-js@/.test(refused.package ?? '')
+    !refused.ok && refused.code === 'install-failed' && refused.pnpmCode === 'ERR_BERBERINE_KIT_REFUSED' && /^core-js@/.test(refused.package ?? '')
       && currentTarget() === 'versions/3' && !existsSync(versionPath(4)),
     brief(refused))
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: true }, kit: { refuseBuilds: [] } }))

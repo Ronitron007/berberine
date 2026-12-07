@@ -1,5 +1,5 @@
 {
-  // dw-relay: the deepWidgets remote-access relay (ARCHITECTURE.md section 14). Secrets: see .dev.vars.example.
+  // dw-relay: the berberine remote-access relay (ARCHITECTURE.md section 14). Secrets: see .dev.vars.example.
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "dw-relay",
   "main": "src/index.ts",

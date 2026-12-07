@@ -78,15 +78,15 @@ const PLUGIN_BUNDLE_PATH = /^\/plugins\//u
  * @param request - Request from the application origin.
  * @param host - Owned Host URL.
  * @param cookie - Desktop-private credential carried in the Cookie header for the owned Host.
- * @param allowedOrigin - deepWidgets `agent_library.serving`: the one `Origin` that may send the request.
+ * @param allowedOrigin - berberine `agent_library.serving`: the one `Origin` that may send the request.
  * @returns Host response without connection-level headers.
  */
-// deepwidgets-trim: agent_library.serving. A widget origin forwards the API of its slug with its own origin.
+// berberine-trim: agent_library.serving. A widget origin forwards the API of its slug with its own origin.
 // export async function forwardWebRequest(request: Request, host: string, cookie: string): Promise<Response> {
 export async function forwardWebRequest(request: Request, host: string, cookie: string, allowedOrigin = 'dsh-app://app'): Promise<Response> {
   const source = new URL(request.url)
   const origin = request.headers.get('origin')
-  // deepwidgets-trim: agent_library.serving. The allowed origin is a parameter.
+  // berberine-trim: agent_library.serving. The allowed origin is a parameter.
   // if (origin !== null && origin !== 'dsh-app://app') return new Response(null, { status: 403 })
   if (origin !== null && origin !== allowedOrigin) return new Response(null, { status: 403 })
   const target = new URL(host)

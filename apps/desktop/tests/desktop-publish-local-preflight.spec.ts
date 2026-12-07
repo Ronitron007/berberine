@@ -35,7 +35,7 @@ it('checks the retained preset before approval and the approved preset before up
   }
 })
 
-// deepwidgets-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
+// berberine-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
 // it('runs the local preflight before dependency installation in both self-hosted jobs', async () => {
 it.skip('runs the local preflight before dependency installation in both self-hosted jobs', async () => {
   const workflow = await readFile('.github/workflows/desktop-publish.yml', 'utf8')

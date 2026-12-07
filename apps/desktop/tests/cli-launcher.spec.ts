@@ -24,9 +24,9 @@ function fixture() {
   const resources = join(application, ...platform === 'darwin' ? ['Contents', 'Resources'] : ['resources'])
   const cli = join(resources, 'runtime', 'cli')
   prepareDesktopCli(cli, platform)
-  // deepwidgets-trim: packaged_app.rebrand.
+  // berberine-trim: packaged_app.rebrand.
   // const electron = join(application, ...platform === 'darwin' ? ['Contents', 'MacOS', 'DeepSeek Harness'] : ['DeepSeek Harness.exe'])
-  const electron = join(application, ...platform === 'darwin' ? ['Contents', 'MacOS', 'deepWidgets'] : ['deepWidgets.exe'])
+  const electron = join(application, ...platform === 'darwin' ? ['Contents', 'MacOS', 'berberine'] : ['berberine.exe'])
   mkdirSync(dirname(electron), { recursive: true })
   if (platform === 'win32') copyFileSync(process.execPath, electron)
   else symlinkSync(process.execPath, electron)

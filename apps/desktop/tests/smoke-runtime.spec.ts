@@ -105,7 +105,7 @@ it('uses the private readiness Cookie for every packaged runtime HTTP probe', as
   })
   vi.spyOn(console, 'log').mockImplementation(() => {})
   await smokeDesktopRuntime(join(root, 'payload'), process.execPath, runtime, {}, resources)
-  // deepwidgets-trim: packaged_app.runtime_smoke. The Office and skill probes are off with their rows; old lines:
+  // berberine-trim: packaged_app.runtime_smoke. The Office and skill probes are off with their rows; old lines:
   // expect(requests.map(request => request.path)).toEqual([
   //   '/', '/desktop-smoke', '/desktop-smoke-install', '/desktop-smoke-installed', '/desktop-smoke-skills',
   //   '/desktop-smoke-office/docx', '/desktop-smoke-office/xlsx', '/desktop-smoke-office/pptx',

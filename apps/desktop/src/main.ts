@@ -9,7 +9,7 @@ import type { ProductEventMap, ProductEvent } from '@deepseek-ai/dsh-client-prod
 import { WINDOWS_TITLEBAR_HEIGHT } from './windows-layout.ts'
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-// deepwidgets-trim: packaged_app. Added import for the SIGTERM quit.
+// berberine-trim: packaged_app. Added import for the SIGTERM quit.
 import nodeProcess from 'node:process'
 import { fileURLToPath } from 'node:url'
 import {
@@ -29,7 +29,7 @@ import {
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
 } from 'electron'
-import { readDesktopBuildIdentity } from './deepwidgets-identity.ts'
+import { readDesktopBuildIdentity } from './berberine-identity.ts'
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
 import { createDesktopSharedTextures } from './shared-texture/main.ts'
@@ -75,35 +75,44 @@ import { DesktopUpdateOverlays } from './update-overlay.ts'
 import { DesktopQuitConfirmation } from './quit-confirmation.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
-import { DesktopTraceSteps, openTraceWindow } from './deepwidgets-trace.ts'
-// deepwidgets-trim: widget_mvp.windows opens one panel window for each widget.
-import { DesktopWidgetWindows } from './deepwidgets-windows.ts'
-// deepwidgets-trim: widget_phase2.isolation.supervisor restarts a Host that exits unexpectedly.
-import { DesktopHostSupervisor } from './deepwidgets-supervisor.ts'
-// deepwidgets-trim: safe_host.port. Electron main owns the MCP port and forwards each request to the current Host.
-import { MCP_FORWARDED_ENV, startMcpPortOwner, type McpHostLink, type McpPortOwner } from './deepwidgets-mcp-port.ts'
-// deepwidgets-trim: agent_library.build_gate.render. A hidden window checks the built page of a widget bundle.
-import { DesktopRenderCheck, RENDER_CHECK_HOST } from './deepwidgets-render-check.ts'
-// deepwidgets-trim: agent_library.serving. Each widget page has the origin of its slug, dsh-app://w-<slug>.widget.
-import { slugOfHost, withWidgetCsp } from './deepwidgets-origin.ts'
-// deepwidgets-trim: main_widget.menu_bar. On macOS the app lives in the menu bar, and its panel shows the main widget.
-import { DesktopMenuBar } from './deepwidgets-menu-bar.ts'
-// deepwidgets-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
-import { DesktopLoginItem } from './deepwidgets-login-item.ts'
-// deepwidgets-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
-import { captureWidget } from './deepwidgets-screenshot.ts'
-// deepwidgets-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/deepwidgets-mcp at each start.
-import { mcpAdapterPath, writeMcpAdapterScript } from './deepwidgets-mcp-adapter-path.ts'
-// deepwidgets-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
+import { DesktopTraceSteps, openTraceWindow } from './berberine-trace.ts'
+// berberine-trim: widget_mvp.windows opens one panel window for each widget.
+import { DesktopWidgetWindows } from './berberine-windows.ts'
+// berberine-trim: widget_phase2.isolation.supervisor restarts a Host that exits unexpectedly.
+import { DesktopHostSupervisor } from './berberine-supervisor.ts'
+// berberine-trim: safe_host.port. Electron main owns the MCP port and forwards each request to the current Host.
+import { MCP_FORWARDED_ENV, startMcpPortOwner, type McpHostLink, type McpPortOwner } from './berberine-mcp-port.ts'
+// berberine-trim: agent_library.build_gate.render. A hidden window checks the built page of a widget bundle.
+import { DesktopRenderCheck, RENDER_CHECK_HOST } from './berberine-render-check.ts'
+// berberine-trim: agent_library.serving. Each widget page has the origin of its slug, dsh-app://w-<slug>.widget.
+import { slugOfHost, withWidgetCsp } from './berberine-origin.ts'
+// berberine-trim: main_widget.menu_bar. On macOS the app lives in the menu bar, and its panel shows the main widget.
+import { DesktopMenuBar } from './berberine-menu-bar.ts'
+// berberine-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
+import { DesktopLoginItem } from './berberine-login-item.ts'
+// berberine-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
+import { captureWidget } from './berberine-screenshot.ts'
+// berberine-trim: connect.path. Electron main writes the fixed path $DSH_HOME/bin/berberine-mcp at each start.
+import { mcpAdapterPath, writeMcpAdapterScript } from './berberine-mcp-adapter-path.ts'
+// berberine-trim: connect.path. Added import: the home of the fixed path is the home of the MCP port owner.
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+// berberine-trim: rename.migration. Added import.
+import { migrateDataHome } from './berberine-migration.ts'
+import { homedir } from 'node:os'
+import { useBerberineUserData } from './berberine-user-data.ts'
+import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 
-/** deepWidgets trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
+// berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
+// single-instance lock, so the app before the rename never holds the lock of berberine.
+const userDataFolders = useBerberineUserData(app)
+
+/** berberine trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
-// deepwidgets-trim: widget_mvp.windows. One panel window for each widget of the ready Host.
-// deepwidgets-trim: agent_library.serving. The window URL of a slug follows its page state, on the origin of the slug.
+// berberine-trim: widget_mvp.windows. One panel window for each widget of the ready Host.
+// berberine-trim: agent_library.serving. The window URL of a slug follows its page state, on the origin of the slug.
 // const widgetWindows = new DesktopWidgetWindows(slug => `${SCHEME}://app/widget/?slug=${encodeURIComponent(slug)}`)
 const widgetWindows = new DesktopWidgetWindows()
-// deepwidgets-trim: agent_library.build_gate.render. One render check at a time, for each Host.
+// berberine-trim: agent_library.build_gate.render. One render check at a time, for each Host.
 const renderChecks = new DesktopRenderCheck()
 
 let focusPrimaryWindow = (): void => {}
@@ -126,12 +135,12 @@ const rendererConsole = new RendererConsoleTail()
 
 // Platform-conventional logs directory (macOS ~/Library/Logs/<name>, otherwise under userData);
 // set before ready so the first fatal report already resolves under it.
-// deepwidgets-trim: a smoke run sets DEEPWIDGETS_LOGS_DIR, so its crash reports and crash dumps stay in its temp folder.
+// berberine-trim: a smoke run sets BERBERINE_LOGS_DIR, so its crash reports and crash dumps stay in its temp folder.
 // app.setAppLogsPath()
-const deepwidgetsLogsDir = process.env.DEEPWIDGETS_LOGS_DIR
-if (deepwidgetsLogsDir !== undefined && deepwidgetsLogsDir !== '') {
-  app.setAppLogsPath(join(deepwidgetsLogsDir, 'logs'))
-  app.setPath('crashDumps', join(deepwidgetsLogsDir, 'crash-dumps'))
+const berberineLogsDir = process.env.BERBERINE_LOGS_DIR
+if (berberineLogsDir !== undefined && berberineLogsDir !== '') {
+  app.setAppLogsPath(join(berberineLogsDir, 'logs'))
+  app.setPath('crashDumps', join(berberineLogsDir, 'crash-dumps'))
 } else {
   app.setAppLogsPath()
 }
@@ -146,10 +155,10 @@ function quitWithoutConfirmation(): void {
 }
 const recovery = new DesktopFatalRecovery({
   messages: () => currentDesktopLocale().messages,
-  // deepwidgets-trim: widget_phase2.isolation.supervisor. The give-up smoke reads this line to see that the fatal dialog opened.
+  // berberine-trim: widget_phase2.isolation.supervisor. The give-up smoke reads this line to see that the fatal dialog opened.
   // show: options => dialog.showMessageBox(options),
   show: (options) => {
-    console.info(`deepwidgets-fatal-dialog ${JSON.stringify({ at: Date.now(), title: options.title ?? '' })}`)
+    console.info(`berberine-fatal-dialog ${JSON.stringify({ at: Date.now(), title: options.title ?? '' })}`)
     return dialog.showMessageBox(options)
   },
   stop: () => { shuttingDown = true; return stopForRecovery() },
@@ -434,21 +443,39 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
+  // berberine-trim: rename.migration. Added lines. A home of the old app name becomes the berberine home, after the
+  // single-instance lock and before the first read of the home. Never fatal.
+  // A running app of the old name owns the old home and the MCP port. berberine goes on only after it ends.
+  if (userDataFolders !== undefined) {
+    const old = await settleOldApp(userDataFolders.shared, {
+      ask: async () => (await dialog.showMessageBox({
+        type: 'warning', message: OLD_APP_TEXT.message, detail: OLD_APP_TEXT.detail,
+        buttons: [OLD_APP_TEXT.quitOld, OLD_APP_TEXT.quitNew], defaultId: 0, cancelId: 1,
+      })).response === 0,
+    })
+    if (old === 'stuck') dialog.showErrorBox(OLD_APP_TEXT.message, OLD_APP_TEXT.stuck)
+    if (old !== 'clear') {
+      shuttingDown = true
+      app.exit(0)
+      return
+    }
+  }
+  for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
   const updateJournal = journalDirectory === undefined ? undefined : new DesktopUpdateJournal(journalDirectory, app.getVersion())
   const resources = runtimeResources()
   const paths = resolveDesktopPaths()
-  // deepwidgets-trim: connect.path; added lines. Once per primary start, after app ready, with the home of the MCP
+  // berberine-trim: connect.path; added lines. Once per primary start, after app ready, with the home of the MCP
   // port owner. Never fatal.
   if (process.platform !== 'win32') {
     void (async () => {
       try {
         const written = await writeMcpAdapterScript(resolveDshHome(undefined, process.env), process.execPath, mcpAdapterPath(resources.dsh))
-        if ('error' in written) console.warn(`deepwidgets: the MCP adapter path was not written: ${written.error.message}`)
+        if ('error' in written) console.warn(`berberine: the MCP adapter path was not written: ${written.error.message}`)
       } catch (error) {
-        console.warn(`deepwidgets: the MCP adapter path was not written: ${error instanceof Error ? error.message : String(error)}`)
+        console.warn(`berberine: the MCP adapter path was not written: ${error instanceof Error ? error.message : String(error)}`)
       }
     })()
   }
@@ -513,11 +540,11 @@ async function main(): Promise<void> {
   let mandatoryUI: DesktopMandatoryUpdateWindow | undefined
   let policyAuth: DesktopPolicyTestAuth | undefined
   let tray: DesktopTray | undefined
-  // deepwidgets-trim: main_widget.menu_bar. The menu bar icon and the panel on macOS; added line.
+  // berberine-trim: main_widget.menu_bar. The menu bar icon and the panel on macOS; added line.
   let menuBar: DesktopMenuBar | undefined
-  // deepwidgets-trim: main_widget.settings. The login item of the Settings tab; a dev run sets none. Added line.
+  // berberine-trim: main_widget.settings. The login item of the Settings tab; a dev run sets none. Added line.
   const loginItem = new DesktopLoginItem(app, process.platform)
-  // deepwidgets-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
+  // berberine-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
   // calls it too, so both reach the confirmation of before-quit. Added line.
   const requestQuit = (): void => { app.quit() }
   /**
@@ -612,18 +639,18 @@ async function main(): Promise<void> {
   const platformView = new DesktopPlatformView(join(app.getAppPath(), 'lib', 'preload-platform-account.cjs'),
     () => locale.id === 'zh-CN' ? 'zh_CN' : 'en_US', process.platform === 'win32' ? 'win32' : 'darwin',
     owner => isMandatory() || updateOverlays.input(owner).blocked)
-  // deepwidgets-trim: widget_phase2.isolation.supervisor. `restartHost` is set below, after the backend exists.
+  // berberine-trim: widget_phase2.isolation.supervisor. `restartHost` is set below, after the backend exists.
   const supervisor = new DesktopHostSupervisor(() => restartHost())
-  // deepwidgets-trim: safe_host.port. The first Host start opens the port; a taken port fails that start loudly.
+  // berberine-trim: safe_host.port. The first Host start opens the port; a taken port fails that start loudly.
   let mcpPortStart: Promise<McpPortOwner> | undefined
   let mcpPortOwner: McpPortOwner | undefined
   app.on('will-quit', () => { mcpPortOwner?.close() })
   const backend = new DesktopBackendController((onFailure) => {
-    // deepwidgets-trim: safe_host.port. Each Host process gets its own link to the port owner.
+    // berberine-trim: safe_host.port. Each Host process gets its own link to the port owner.
     let mcpLink: McpHostLink | undefined
     const host = new DesktopHostProcess(resources.node, resources.dsh, activeProject, {
       inspectPort: developmentHostInspectPort(development),
-      // deepwidgets-trim: widget_phase2.isolation.supervisor passes safe mode to the Host in its environment.
+      // berberine-trim: widget_phase2.isolation.supervisor passes safe mode to the Host in its environment.
       // safe_host.port: the MCP row of the Host sends its route to Electron main and takes only forwarded requests.
       // environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion() },
       environment: { ...hostEnvironment, DSH_CLIENT_VERSION: desktopClientVersion(), ...supervisor.hostEnvironment(), [MCP_FORWARDED_ENV]: '1' },
@@ -642,7 +669,7 @@ async function main(): Promise<void> {
         })
         operationJournal.enqueue(JSON.stringify(record))
       },
-      // deepwidgets-trim: added options. safe_host.port: the Host sends the state of its MCP row to the link of this Host.
+      // berberine-trim: added options. safe_host.port: the Host sends the state of its MCP row to the link of this Host.
       // agent_library.build_gate.render: the Host asks for the render check of a built page.
       // agent_library.serving: the Host sends the page state of the widgets.
       // main_widget.settings: the Host asks for the login item of the Settings tab.
@@ -658,7 +685,7 @@ async function main(): Promise<void> {
     return {
       start: async () => {
         traceSteps.step('host-started')
-        // deepwidgets-trim: safe_host.port; added lines.
+        // berberine-trim: safe_host.port; added lines.
         mcpPortStart ??= startMcpPortOwner(hostEnvironment, activeProject)
         mcpPortOwner = await mcpPortStart
         mcpLink = mcpPortOwner.link()
@@ -738,10 +765,10 @@ async function main(): Promise<void> {
   }, (state) => {
     if (state.phase === 'ready' && hostUrl !== undefined && hostCookie !== undefined) traceSteps.hostReady(hostUrl, hostCookie)
     if (state.phase !== 'ready') traceSteps.hostGone()
-    // deepwidgets-trim: widget_mvp.windows reads GET /api/widgets/events of each ready Host. The windows stay open in the gap.
+    // berberine-trim: widget_mvp.windows reads GET /api/widgets/events of each ready Host. The windows stay open in the gap.
     if (state.phase === 'ready' && hostUrl !== undefined && hostCookie !== undefined && !quitting) widgetWindows.hostReady(hostUrl, hostCookie)
     if (state.phase !== 'ready') widgetWindows.hostGone()
-    // deepwidgets-trim: widget_phase2.isolation.supervisor restarts the Host with backoff. It gives up, and the
+    // berberine-trim: widget_phase2.isolation.supervisor restarts the Host with backoff. It gives up, and the
     // fatal dialog shows, after 4 crashes in 60 s. A Host that never was ready fails loudly at once, as before.
     // if (state.phase === 'error') reportFatal(state.failure, 'host')
     if (state.phase === 'ready') supervisor.ready()
@@ -813,7 +840,7 @@ async function main(): Promise<void> {
     finally { await Promise.all([operationJournal?.drain(500), reports]) }
   }
 
-  // deepwidgets-trim: widget_phase2.isolation.supervisor restarts the Host as the update-failure branch does:
+  // berberine-trim: widget_phase2.isolation.supervisor restarts the Host as the update-failure branch does:
   // a new Host, then the main window loads again. The widget windows stay open; their pages reconnect.
   const restartHost = async (): Promise<void> => {
     const hostReady = backend.start(prepareHostEnvironment)
@@ -899,7 +926,7 @@ async function main(): Promise<void> {
         await disposeFileDrag().catch((error: unknown) => { console.error(error) })
         requireCleanStop = true
         updateStopFailure = undefined
-        // deepwidgets-trim: supervisor.replacement_restart; added line. Electron main stops the Host on purpose. No restart
+        // berberine-trim: supervisor.replacement_restart; added line. Electron main stops the Host on purpose. No restart
         // runs while the installer owns the quit, and a replacement Host after a failed install is owned only after it is ready.
         supervisor.disarm()
         await Promise.all([backend.stop(), stopOperationReports()])
@@ -964,9 +991,9 @@ async function main(): Promise<void> {
     // Shell-owned documents live in the application bundle and never pass through the Host.
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
       url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
-    // deepwidgets-trim: agent_library.build_gate.render. The check route serves only the page of the running check.
+    // berberine-trim: agent_library.build_gate.render. The check route serves only the page of the running check.
     if (url.hostname === RENDER_CHECK_HOST) return renderChecks.handle(request)
-    // deepwidgets-trim: agent_library.serving. A widget origin serves only the page, the shared shell, and the API of its slug.
+    // berberine-trim: agent_library.serving. A widget origin serves only the page, the shared shell, and the API of its slug.
     const widgetSlug = slugOfHost(url.hostname)
     if (widgetSlug !== undefined) {
       // Node parses the scheme as not special, so `url.origin` is "null". The origin of the page is this one.
@@ -974,7 +1001,7 @@ async function main(): Promise<void> {
       // Each response of the origin has the CSP header, also a second HTML file of a page.
       return withWidgetCsp(widgetWindows.handle(request, widgetSlug, {
         shell: (shellRequest, index) => {
-          const shellRoot = join(resources.dsh, 'node_modules', '@deepwidgets', 'shell', 'dist')
+          const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
           return serveWebDocument(index ? new Request(`${origin}/widget/index.html`, { method: shellRequest.method }) : shellRequest, shellRoot)
         },
         // A network error while the Host is down: a 503 closes an EventSource for good.
@@ -987,11 +1014,11 @@ async function main(): Promise<void> {
         || ['/favicon.svg', '/manifest.webmanifest'].includes(url.pathname)) {
         return serveWebDocument(request, join(resources.dsh, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist'))
       }
-      // deepwidgets-trim: widget_mvp.shell serves the widget shell from disk, not from the host (widget.shell_url).
+      // berberine-trim: widget_mvp.shell serves the widget shell from disk, not from the host (widget.shell_url).
       // Vite builds the page with base /widget/ into dist/widget/, so the path /widget/<file> maps to dist/widget/<file>.
       if (url.pathname === '/widget' || url.pathname.startsWith('/widget/')) {
-        const shellRoot = join(resources.dsh, 'node_modules', '@deepwidgets', 'shell', 'dist')
-        // deepwidgets-trim: agent_library.serving. The /widget/ route of the origin app has the CSP header of a widget origin.
+        const shellRoot = join(resources.dsh, 'node_modules', '@berberine', 'shell', 'dist')
+        // berberine-trim: agent_library.serving. The /widget/ route of the origin app has the CSP header of a widget origin.
         // if (url.pathname === '/widget' || url.pathname === '/widget/') {
         //   return serveWebDocument(new Request(`${SCHEME}://app/widget/index.html`, { method: request.method }), shellRoot)
         // }
@@ -1002,7 +1029,7 @@ async function main(): Promise<void> {
         return withWidgetCsp(serveWebDocument(request, shellRoot))
       }
       if (backend.host === undefined || hostUrl === undefined || hostCookie === undefined) {
-        // deepwidgets-trim: widget_mvp.shell answers a network error while the host is down. A 503 closes an EventSource for good.
+        // berberine-trim: widget_mvp.shell answers a network error while the host is down. A 503 closes an EventSource for good.
         // return Promise.resolve(new Response(null, { status: 503 }))
         return Promise.resolve(Response.error())
       }
@@ -1030,10 +1057,10 @@ async function main(): Promise<void> {
       throw new Error('dsh desktop: rejected startup failure from a non-primary frame')
     }
     if (typeof message !== 'string') throw new Error('dsh desktop: startup failure must be text')
-    // deepwidgets-trim: widget_phase2.isolation.supervisor. A Host that dies while the main window boots fails that boot.
+    // berberine-trim: widget_phase2.isolation.supervisor. A Host that dies while the main window boots fails that boot.
     // The restart loads the main window again, so the boot failure is not fatal while the supervisor recovers.
     // reportFatal(new Error(message), 'web-boot')
-    if (supervisor.recovering) { console.warn('deepwidgets-supervisor: the main window boot failed during a Host restart', message); return }
+    if (supervisor.recovering) { console.warn('berberine-supervisor: the main window boot failed during a Host restart', message); return }
     reportFatal(new Error(message), 'web-boot')
   })
 
@@ -1400,7 +1427,7 @@ async function main(): Promise<void> {
     return [build, identity.dirty && labels.buildModified, identity.development && labels.buildDevelopment].filter(Boolean).join(' · ')
   }
   app.setAboutPanelOptions({
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // applicationName: 'DeepSeek Harness',
     applicationName: 'berberine',
     applicationVersion: identity.version,
@@ -1494,22 +1521,22 @@ async function main(): Promise<void> {
         open: () => { focusPrimaryWindow() }, quit: () => { app.quit() } })
     } catch (error) { console.warn('desktop tray: unavailable', error) }
   }
-  // deepwidgets-trim: main_widget.menu_bar. The menu bar icon is the only way into the app on macOS, so a failure here
+  // berberine-trim: main_widget.menu_bar. The menu bar icon is the only way into the app on macOS, so a failure here
   // is fatal: a throw now, or a menu bar that does not start later, shows the fatal dialog, the way to quit.
-  // "Quit deepWidgets" takes the quit path of today. Added lines.
+  // "Quit berberine" takes the quit path of today. Added lines.
   if (darwin) {
     menuBar = new DesktopMenuBar(app, {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
-      // deepwidgets-trim: main_widget.panel. The quit function is shared with Quit in the panel.
+      // berberine-trim: main_widget.panel. The quit function is shared with Quit in the panel.
       // quit: () => { app.quit() },
       quit: requestQuit,
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
-      // deepwidgets-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
-      connectSeen: join(resolveDshHome(undefined, process.env), 'deepwidgets', 'connect-seen'),
+      // berberine-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
+      connectSeen: join(resolveDshHome(undefined, process.env), 'berberine', 'connect-seen'),
     })
   }
   const backgroundNotice = process.platform === 'win32'
@@ -1647,7 +1674,7 @@ async function main(): Promise<void> {
     await navigateMain(applicationUrl)
     if (isQuitting() || recovery.active || window.isDestroyed()) return
     if (process.platform === 'win32') window.setBackgroundColor(chromeFallbackFill())
-    // deepwidgets-trim: main_widget.provisional. macOS keeps the DSH window loaded and hidden; the panel is the app window.
+    // berberine-trim: main_widget.provisional. macOS keeps the DSH window loaded and hidden; the panel is the app window.
     // if (activate) window.show()
     // else window.showInactive()
     if (!darwin) {
@@ -1667,7 +1694,7 @@ async function main(): Promise<void> {
       window.moveTop()
       window.focus()
     }
-    // deepwidgets-trim: main_widget.provisional. No DevTools window for the hidden DSH window on macOS.
+    // berberine-trim: main_widget.provisional. No DevTools window for the hidden DSH window on macOS.
     // if (activate && development && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
     if (activate && development && !darwin && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
       window.webContents.openDevTools({ mode: 'detach' })
@@ -1737,7 +1764,7 @@ async function main(): Promise<void> {
   }
   const openInitialWindow = async (): Promise<void> => {
     if (quitting || recovery.active) return
-    // deepwidgets-trim: trim.startup opens the main window at once. The welcome read calls llm, and the trim turns llm off.
+    // berberine-trim: trim.startup opens the main window at once. The welcome read calls llm, and the trim turns llm off.
     // const state = await readWelcomeState()
     // if (isQuitting() || backend.state.phase !== 'ready') return
     // nativeTheme.themeSource = state.themePreference
@@ -1758,8 +1785,8 @@ async function main(): Promise<void> {
   focusPrimaryWindow = () => {
     if (quitting) return
     if (isMandatory()) { mandatoryUI?.focus(); return }
-    // deepwidgets-trim: main_widget.menu_bar. On macOS a second launch and dsh://open open the panel (widget.relaunch).
-    // deepwidgets-trim: main_widget.provisional. A second launch opens the panel on the Widgets tab, its first tab.
+    // berberine-trim: main_widget.menu_bar. On macOS a second launch and dsh://open open the panel (widget.relaunch).
+    // berberine-trim: main_widget.provisional. A second launch opens the panel on the Widgets tab, its first tab.
     // if (menuBar !== undefined) { menuBar.open(); return }
     if (menuBar !== undefined) { menuBar.open({ firstTab: true }); return }
     const window = welcomeWindow ?? mainWindow
@@ -1775,19 +1802,19 @@ async function main(): Promise<void> {
     window.focus()
   }
 
-  // deepwidgets-trim: packaged_app.rebrand. External URL scheme deepwidgets://open (internal renderer scheme remains dsh-app).
+  // berberine-trim: packaged_app.rebrand. External URL scheme berberine://open (internal renderer scheme remains dsh-app).
   // if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('dsh')
   // app.on('open-url', (event, url) => {
   //   event.preventDefault()
   //   if (url === 'dsh://open' || url === 'dsh://open/') focusPrimaryWindow()
   // })
-  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('deepwidgets')
+  if (app.isPackaged || process.env.DSH_DESKTOP_DEV_APP === '1') app.setAsDefaultProtocolClient('berberine')
   app.on('open-url', (event, url) => {
     event.preventDefault()
-    if (url === 'deepwidgets://open' || url === 'deepwidgets://open/') focusPrimaryWindow()
+    if (url === 'berberine://open' || url === 'berberine://open/') focusPrimaryWindow()
   })
 
-  // deepwidgets-trim: main_widget.menu_bar. A relaunch of the running app opens the panel, also while a widget window shows.
+  // berberine-trim: main_widget.menu_bar. A relaunch of the running app opens the panel, also while a widget window shows.
   // app.on('activate', (_event, hasVisibleWindows) => {
   //   if (!hasVisibleWindows) focusPrimaryWindow()
   // })
@@ -1798,26 +1825,26 @@ async function main(): Promise<void> {
     if (process.platform !== 'darwin') app.quit()
   })
   if (process.platform !== 'win32') powerMonitor.on('shutdown', () => { sessionEnding = true })
-  // deepwidgets-trim: packaged_app. Added lines. Graceful SIGTERM shutdown for launchd, CLI callers, and packaged smoke
+  // berberine-trim: packaged_app. Added lines. Graceful SIGTERM shutdown for launchd, CLI callers, and packaged smoke
   // runs, where @electron/fuses turns `--inspect` off.
   const onSigterm = (): void => { quitWithoutConfirmation() }
   if (process.platform !== 'win32') nodeProcess.once('SIGTERM', onSigterm)
   const finishQuit = (): void => {
-    // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
+    // berberine-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
     nodeProcess.off('SIGTERM', onSigterm)
     quitting = true
-    // deepwidgets-trim: widget_mvp.windows stops its stream at once. It awaits nothing, so it cannot hold the quit.
+    // berberine-trim: widget_mvp.windows stops its stream at once. It awaits nothing, so it cannot hold the quit.
     widgetWindows.stop()
-    // deepwidgets-trim: agent_library.build_gate.render. A running check ends with its window.
+    // berberine-trim: agent_library.build_gate.render. A running check ends with its window.
     renderChecks.stop()
-    // deepwidgets-trim: widget_phase2.isolation.supervisor drops a waiting restart, so it cannot hold the quit.
+    // berberine-trim: widget_phase2.isolation.supervisor drops a waiting restart, so it cannot hold the quit.
     supervisor.dispose()
     shuttingDown = true
     updateJournal?.action('quit-requested')
     quitConfirmation.dispose()
     backgroundNotice?.dispose()
     tray?.dispose()
-    // deepwidgets-trim: main_widget.menu_bar; added line.
+    // berberine-trim: main_widget.menu_bar; added line.
     menuBar?.dispose()
     stopAccount?.()
     if (welcomeWindow !== undefined && !welcomeWindow.isDestroyed()) welcomeWindow.hide()
@@ -1826,7 +1853,7 @@ async function main(): Promise<void> {
     updateDialog.dispose()
     mandatoryUI?.dispose()
     void Promise.all([stopOperationReports(), Promise.resolve(mandatoryPolicy?.dispose()).then(() => policyAuth?.dispose()),
-      // deepwidgets-trim: safe_host.port closes the MCP port and removes its port file after the Host stops.
+      // berberine-trim: safe_host.port closes the MCP port and removes its port file after the Host stops.
       // backend.close().then(async () => { await operationJournal?.drain(500) }, async (error: unknown) => {
       //   await operationJournal?.drain(500)
       //   throw error
@@ -1843,20 +1870,20 @@ async function main(): Promise<void> {
   }
   app.on('before-quit', (event) => {
     if (shellInstallerOwnsQuit) {
-      // deepwidgets-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
+      // berberine-trim: packaged_app. Added line: a quit ends the SIGTERM quit.
       nodeProcess.off('SIGTERM', onSigterm)
       shuttingDown = true
-      // deepwidgets-trim: widget_mvp.windows stops its stream at once.
+      // berberine-trim: widget_mvp.windows stops its stream at once.
       widgetWindows.stop()
-      // deepwidgets-trim: agent_library.build_gate.render. A running check ends with its window.
+      // berberine-trim: agent_library.build_gate.render. A running check ends with its window.
       renderChecks.stop()
-      // deepwidgets-trim: widget_phase2.isolation.supervisor drops a waiting restart.
+      // berberine-trim: widget_phase2.isolation.supervisor drops a waiting restart.
       supervisor.dispose()
       quitConfirmation.dispose()
       backgroundNotice?.dispose()
       updateJournal?.action('quit-requested')
       tray?.dispose()
-      // deepwidgets-trim: main_widget.menu_bar; added line.
+      // berberine-trim: main_widget.menu_bar; added line.
       menuBar?.dispose()
       updateDialog.dispose()
       mandatoryUI?.dispose()
@@ -1928,7 +1955,7 @@ async function main(): Promise<void> {
   // Window lifecycle callbacks run while backend startup is pending.
   if (isQuitting()) return
   const window = currentMainWindow()
-  // deepwidgets-trim: main_widget.provisional. No DevTools window for the hidden DSH window on macOS.
+  // berberine-trim: main_widget.provisional. No DevTools window for the hidden DSH window on macOS.
   // if (window !== undefined && development && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
   if (window !== undefined && development && !darwin && process.env.DSH_DESKTOP_OPEN_DEVTOOLS !== '0') {
     window.webContents.openDevTools({ mode: 'detach' })

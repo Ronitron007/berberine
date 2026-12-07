@@ -1,3 +1,6 @@
+// berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
+vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
+vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => undefined }))
 vi.mock('../src/web-document.ts', () => ({
   serveWebDocument: vi.fn(), forwardWebRequest: vi.fn(), removeLegacyHostCookies: async () => {},
 }))
@@ -104,8 +107,8 @@ vi.mock('electron', () => ({
 }))
 // The Windows tray relabels through Menu as well; keep the menu call counts below platform-neutral.
 vi.mock('../src/tray.ts', () => ({ DesktopTray: class { relabel() {} dispose() {} } }))
-// deepWidgets trace: the real steps would post with global `fetch` to the fake Host URL of these tests.
-vi.mock('../src/deepwidgets-trace.ts', () => ({ DesktopTraceSteps: class {
+// berberine trace: the real steps would post with global `fetch` to the fake Host URL of these tests.
+vi.mock('../src/berberine-trace.ts', () => ({ DesktopTraceSteps: class {
   step() {}
   hostReady() {}
   hostGone() {}
@@ -184,7 +187,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// deepwidgets-trim: trim.startup opens the main window at once. The start does not read the welcome state.
+// berberine-trim: trim.startup opens the main window at once. The start does not read the welcome state.
 // it.each([false, true])('starts welcome onboarding without carrying update focus into login or skip (Windows update=%s)',
 //   async (updated) => {
 it.skip.each([false, true])('starts welcome onboarding without carrying update focus into login or skip (Windows update=%s)', async (updated) => {

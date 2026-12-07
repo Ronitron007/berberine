@@ -5,10 +5,10 @@
  * - replays: the `crash_lifecycle` replays of the `widget-state-models` skill (vitest). They cover the innocent
  *   widget, the provisional record only on an abort (on the paths before the first ready and with no exit code), the
  *   hash that lifts the quarantine, and the slug of a row that throws before it registers.
- * - specs: the vitest specs `host-process.spec.ts`, `deepwidgets-supervisor.spec.ts`, and
- *   `deepwidgets-crash-policy.spec.ts` of apps/desktop/tests (`safe_host.crash`).
+ * - specs: the vitest specs `host-process.spec.ts`, `berberine-supervisor.spec.ts`, and
+ *   `berberine-crash-policy.spec.ts` of apps/desktop/tests (`safe_host.crash`).
  * Then it boots the CLI host (web profile) on free loopback ports with the fixtures `throw-widget`, `crash-host`,
- * `watchdog-host`, and `watchdog-widget` of deepwidgets/widgets/fixtures:
+ * `watchdog-host`, and `watchdog-widget` of berberine/widgets/fixtures:
  * - innocent (widget_fv.crash): a widget call stalls 800 ms, so the provisional record comes. The call returns, and
  *   host code aborts before the next heartbeat. The compiled `inSlot` must remove the record, so the real supervisor
  *   blames no widget and the next host runs the widget.
@@ -38,14 +38,14 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const FIXTURES = join(ROOT, 'deepwidgets/widgets/fixtures')
+const FIXTURES = join(ROOT, 'berberine/widgets/fixtures')
 const work = await mkdtemp(join(process.env.WIDGETS_CRASH_TMP ?? tmpdir(), 'widgets-crash-replay-'))
 const home = join(work, 'home')
-const state = join(home, 'deepwidgets')
+const state = join(home, 'berberine')
 const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
-const WIDGET = 'deepwidgets-widget-throwfirst'
+const WIDGET = 'berberine-widget-throwfirst'
 /** safe_host.cleanup: a dispose that does not end kills the host about 3 s after the crash, in this window. */
 const CLEANUP_MIN_MS = 2_800
 const CLEANUP_MAX_MS = 5_500
@@ -85,7 +85,7 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [...nodeArgs, `--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)
@@ -240,10 +240,11 @@ async function stopWorkers(inspectPort) {
 
 /** The real supervisor of Electron main decides on the exit of `exit`. Gives its log lines. */
 async function supervise(exit, pid) {
+  process.env.BERBERINE_HOME = home
   process.env.DSH_HOME = home
   // tsx loads the TypeScript source, which has parameter properties that the type strip of Node does not take.
   const { tsImport } = await import('tsx/esm/api')
-  const { DesktopHostSupervisor } = await tsImport('../apps/desktop/src/deepwidgets-supervisor.ts', import.meta.url)
+  const { DesktopHostSupervisor } = await tsImport('../apps/desktop/src/berberine-supervisor.ts', import.meta.url)
   const lines = []
   const log = console.log
   console.log = (line) => { lines.push(String(line)) }
@@ -255,7 +256,7 @@ async function supervise(exit, pid) {
   } finally {
     console.log = log
   }
-  return lines.filter((line) => line.startsWith('deepwidgets-supervisor ')).map((line) => JSON.parse(line.slice('deepwidgets-supervisor '.length)))
+  return lines.filter((line) => line.startsWith('berberine-supervisor ')).map((line) => JSON.parse(line.slice('berberine-supervisor '.length)))
 }
 
 /** Start a host that can die at boot. Gives the host, or the exit when it died before it printed its URL. */
@@ -274,7 +275,7 @@ async function main() {
     check('replays: the crash_lifecycle replays pass', replay.status === 0, `exit ${String(replay.status)}: ${summary}`)
   }
   if (runs('specs')) {
-    const specs = ['host-process', 'deepwidgets-supervisor', 'deepwidgets-crash-policy'].map((name) => `apps/desktop/tests/${name}.spec.ts`)
+    const specs = ['host-process', 'berberine-supervisor', 'berberine-crash-policy'].map((name) => `apps/desktop/tests/${name}.spec.ts`)
     const run = spawnSync(join(ROOT, 'node_modules/.bin/vitest'), ['run', ...specs], { cwd: ROOT, encoding: 'utf8' })
     const summary = `${run.stdout ?? ''}`.split('\n').filter((line) => /Tests|Test Files|FAIL/.test(line)).slice(-12).join(' | ')
     check('specs: the host process, supervisor, and crash policy specs pass', run.status === 0, `exit ${String(run.status)}: ${summary}`)
@@ -336,7 +337,7 @@ async function main() {
         return widget !== undefined && widget.failed === undefined
       }, 20_000)
       const quarantine = readState('quarantine.json')
-      check('innocent: the next host runs the widget', live && !(Array.isArray(quarantine) && quarantine.some((item) => isRow(item?.row, 'deepwidgets-widget-watchdog'))),
+      check('innocent: the next host runs the widget', live && !(Array.isArray(quarantine) && quarantine.some((item) => isRow(item?.row, 'berberine-widget-watchdog'))),
         JSON.stringify({ widget: await listed(host, 'watchdog'), quarantine }))
     } finally {
       await host.stop()
@@ -346,7 +347,7 @@ async function main() {
   // throw-timer: widget_fv.crash, the root and the hash from the row.
   if (runs('throw-timer')) {
     clearState()
-    const boot = await startOrExit(port, inspectPort, { DEEPWIDGETS_THROWFIRST: 'async' })
+    const boot = await startOrExit(port, inspectPort, { BERBERINE_THROWFIRST: 'async' })
     if (boot.host !== undefined) {
       await Promise.race([boot.host.exited, sleep(20_000)])
       await boot.host.stop()
@@ -356,7 +357,7 @@ async function main() {
     check('throw-timer: the crash record blames the widget, with the root and the hash of its row', isRow(record?.row, WIDGET)
       && typeof record?.root === 'string' && existsSync(join(record.root, 'package.json')) && typeof record?.hash === 'string'
       && record?.slugs?.includes('throwfirst') && record?.event === 'uncaughtException', detail)
-    host = await startHost(port, inspectPort, [], { DEEPWIDGETS_THROWFIRST: 'async' })
+    host = await startHost(port, inspectPort, [], { BERBERINE_THROWFIRST: 'async' })
     try {
       const held = await waitFor(async () => (await listed(host, 'throwfirst'))?.failed?.includes('quarantined') === true, 20_000)
       check('throw-timer: the next host holds the widget, and it lists as failed', held && host.child.exitCode === null, JSON.stringify(await listed(host, 'throwfirst')))
@@ -364,7 +365,7 @@ async function main() {
       await host.stop()
     }
     if (typeof record?.root === 'string') writeFileSync(join(record.root, 'changed.txt'), `changed ${String(Date.now())}`)
-    host = await startHost(port, inspectPort, [], { DEEPWIDGETS_THROWFIRST: 'ok' })
+    host = await startHost(port, inspectPort, [], { BERBERINE_THROWFIRST: 'ok' })
     try {
       const lifted = await waitFor(async () => {
         const widget = await listed(host, 'throwfirst')
@@ -384,7 +385,7 @@ async function main() {
   for (const mode of ['marker', 'async', 'sync', 'widget-loop', 'no-worker']) {
     if (!runs(`cleanup-${mode}`)) continue
     clearState()
-    host = await startHost(port, inspectPort, [], mode === 'widget-loop' ? { DEEPWIDGETS_THROWFIRST: 'ok' } : {})
+    host = await startHost(port, inspectPort, [], mode === 'widget-loop' ? { BERBERINE_THROWFIRST: 'ok' } : {})
     const pid = host.child.pid
     const marker = join(work, `marker-${String(Date.now())}`)
     let exit = null

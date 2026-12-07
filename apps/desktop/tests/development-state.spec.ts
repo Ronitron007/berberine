@@ -98,6 +98,16 @@ it('uses explicit locations without moving any state', () => {
   expect(existsSync(join(root, '.desktop-build', 'development', 'electron-user-data'))).toBe(true)
 })
 
+// berberine-trim: rename.boundary. Added test.
+it('uses BERBERINE_HOME before DSH_HOME without moving any state', () => {
+  const { root, home, local } = fixture()
+  write(join(local, 'settings.json'), 'local')
+  expect(prepareDevelopmentState(root, { BERBERINE_HOME: join(root, 'b'), DSH_HOME: join(root, 'h') }, home).home).toBe(join(root, 'b'))
+  expect(prepareDevelopmentState(root, { BERBERINE_HOME: join(root, 'b') }, home).home).toBe(join(root, 'b'))
+  expect(existsSync(join(local, 'settings.json'))).toBe(true)
+  expect(existsSync(home)).toBe(false)
+})
+
 it.skipIf(process.platform === 'win32')('does not move state that a running Harness Dev still owns', () => {
   const { root, home, local, userData } = fixture()
   write(join(local, 'settings.json'), 'local')

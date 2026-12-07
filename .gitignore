@@ -24,7 +24,7 @@ oxlint-contract-*.ts
 tmp/
 .claude/commands/
 .claude/launch.json
-# deepwidgets-trim: deepWidgets commits the project Claude Code hook in .claude/settings.json.
+# berberine-trim: berberine commits the project Claude Code hook in .claude/settings.json.
 # .claude/settings.json
 .vscode/
 .DS_Store
@@ -50,7 +50,7 @@ worktrees/
 .agents/worktrees/
 .typert-*/
 native/system/test/bin/
-deepwidgets/shell/dist/
+berberine/shell/dist/
 
 # Generated company-signed CUA release record.
 /packages/experimental/cua-macos/cua-helper.json

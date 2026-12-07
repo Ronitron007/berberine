@@ -30,7 +30,7 @@
  *   message of a size names 80 to 4096 points. widget_install of such a bundle fails the test gate, and its next step
  *   names the field window and the allowed values. This holds for a bad window.chip too: its next step names chip.
  * - window_manager.route: a page of sample can not reach the route: the widget origin gives 404 for
- *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/deepwidgets-origin.ts). DSH_SMOKE_WM=1 calls it from the
+ *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/berberine-origin.ts). DSH_SMOKE_WM=1 calls it from the
  *   real page too.
  * Prints `widgets-windows: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
@@ -48,9 +48,9 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
-const { widgetRoute } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/deepwidgets-origin.ts')).href)
+const { widgetRoute } = await import(pathToFileURL(join(ROOT, 'apps/desktop/src/berberine-origin.ts')).href)
 
 const SLUG = 'windows-check'
 const work = await mkdtemp(join(process.env.WIDGETS_WINDOWS_TMP ?? tmpdir(), 'widgets-windows-'))
@@ -95,7 +95,7 @@ async function startHost(port) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -156,7 +156,7 @@ async function inHost(body, arg = null) {
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')

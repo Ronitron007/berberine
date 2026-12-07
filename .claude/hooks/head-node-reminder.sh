@@ -1,5 +1,5 @@
 #!/bin/sh
-# PostToolUse and PostToolUseFailure hook for Bash. After a new commit in a deepWidgets
+# PostToolUse and PostToolUseFailure hook for Bash. After a new commit in a berberine
 # worktree, tell the agent about the head-node rule in CLAUDE.md.
 # Prints nothing, and exits 0, in every other case. It never blocks a tool call.
 
@@ -29,11 +29,11 @@ EOF
 # Only a commit made while this command ran counts, plus 5 s for clock rounding. This keeps a
 # commit by another agent in another worktree out. Without duration_ms, the window is 120 s.
 [ -n "$best" ] && [ $(( $(date +%s) - best_time )) -le $(( duration_ms / 1000 + 5 )) ] || exit 0
-git -C "$best" show HEAD:CLAUDE.md 2>/dev/null | head -n 1 | grep -q '^# deepWidgets' || exit 0
+git -C "$best" show HEAD:CLAUDE.md 2>/dev/null | head -n 1 | grep -q '^# berberine' || exit 0
 
 files=$(git -C "$best" show --name-only --format= HEAD 2>/dev/null)
 printf '%s\n' "$files" | grep -Evq '^(CLAUDE\.md|AGENTS\.md)?$' || exit 0
 
 sha=$(git -C "$best" rev-parse --short HEAD)
 list=$(printf '%s\n' "$files" | head -n 15 | tr '\n' ' ')
-jq -n --arg event "$event" --arg sha "$sha" --arg files "$list" '{hookSpecificOutput: {hookEventName: $event, additionalContext: ("deepWidgets head-node hook: commit " + $sha + " changed these files: " + $files + ". The rule head.rules in the root CLAUDE.md asks agents to keep CLAUDE.md current. If this commit makes a fact in CLAUDE.md wrong or missing, follow that rule.")}}'
+jq -n --arg event "$event" --arg sha "$sha" --arg files "$list" '{hookSpecificOutput: {hookEventName: $event, additionalContext: ("berberine head-node hook: commit " + $sha + " changed these files: " + $files + ". The rule head.rules in the root CLAUDE.md asks agents to keep CLAUDE.md current. If this commit makes a fact in CLAUDE.md wrong or missing, follow that rule.")}}'

@@ -114,7 +114,7 @@ function pngDimensions(png: Buffer): { width: number; height: number } {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) }
 }
 
-// deepwidgets-trim: main_widget.menu_bar. macOS shows a menu bar icon. These lines are added.
+// berberine-trim: main_widget.menu_bar. macOS shows a menu bar icon. These lines are added.
 /**
  * The macOS menu bar icon: a template image, black with alpha, which macOS colors for a light and a dark menu bar.
  * Electron picks `trayTemplate@2x.png` on a Retina display, and the `Template` suffix marks both files as a template.
@@ -153,7 +153,7 @@ async function main(): Promise<void> {
   const entries = await renderTrayIconEntries(await readFile(TRAY_ICON_PATHS.source))
   await writeFile(TRAY_ICON_PATHS.output, packIco(entries))
   console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} with ${entries.map(entry => String(entry.size)).join(', ')} px bitmaps`)
-  // deepwidgets-trim: main_widget.menu_bar. The macOS template images; added lines.
+  // berberine-trim: main_widget.menu_bar. The macOS template images; added lines.
   for (const { size, output } of TRAY_TEMPLATE_OUTPUTS) {
     await writeFile(output, await renderTrayTemplate(await readFile(TRAY_ICON_PATHS.source), size))
     console.info(`tray icon: wrote ${output} with a ${String(size)} px template bitmap`)

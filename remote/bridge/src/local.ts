@@ -1,5 +1,5 @@
 /**
- * The local side of the bridge (MAPPING.md): read `$DSH_HOME/deepwidgets/mcp.json`, get a bearer with
+ * The local side of the bridge (MAPPING.md): read `$DSH_HOME/berberine/mcp.json`, get a bearer with
  * `POST /mcp/token { agent, challenge }`, check the proof (HMAC-SHA256 keyed by the nonce over the challenge) so a
  * server that squats the port is refused, then forward the call with the MCP SDK client.
  * The nonce and the bearer stay in memory and are never logged.
@@ -29,14 +29,14 @@ class Unauthorized extends Error {}
 async function readPortFile(dshHome: string): Promise<PortFile> {
   let parsed: unknown
   try {
-    parsed = JSON.parse(await readFile(join(dshHome, 'deepwidgets', 'mcp.json'), 'utf8'))
+    parsed = JSON.parse(await readFile(join(dshHome, 'berberine', 'mcp.json'), 'utf8'))
   } catch {
-    throw new Unavailable('the deepWidgets port file is missing or not JSON; is deepWidgets running?')
+    throw new Unavailable('the berberine port file is missing or not JSON; is berberine running?')
   }
   const { port, nonce, started } = (parsed ?? {}) as Record<string, unknown>
   if (typeof port !== 'number' || !Number.isSafeInteger(port) || port <= 0 || port > 65535
     || typeof nonce !== 'string' || nonce.length < 16 || typeof started !== 'number') {
-    throw new Unavailable('the deepWidgets port file does not hold { port, nonce, started }')
+    throw new Unavailable('the berberine port file does not hold { port, nonce, started }')
   }
   return { port, nonce, started }
 }
@@ -66,20 +66,20 @@ async function handshake(file: PortFile, cid: string): Promise<Session> {
       redirect: 'error',
     })
   } catch {
-    throw new Unavailable('the deepWidgets server does not answer on the port of mcp.json')
+    throw new Unavailable('the berberine server does not answer on the port of mcp.json')
   }
   if (!response.ok) {
     await response.body?.cancel()
-    throw new Unavailable(`the deepWidgets token endpoint answered ${String(response.status)}`)
+    throw new Unavailable(`the berberine token endpoint answered ${String(response.status)}`)
   }
   const parsed: unknown = await response.json().catch(() => null)
   const body = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Record<string, unknown>
   const { token, agentId, proof } = body
   if (typeof token !== 'string' || typeof agentId !== 'string' || typeof proof !== 'string') {
-    throw new Unavailable('the deepWidgets token answer is not { token, agentId, proof }')
+    throw new Unavailable('the berberine token answer is not { token, agentId, proof }')
   }
   const want = createHmac('sha256', file.nonce).update(challenge).digest('hex')
-  if (!sameHex(proof, want)) throw new Unavailable('the server on the deepWidgets port failed the proof; it is not deepWidgets, so the call was refused')
+  if (!sameHex(proof, want)) throw new Unavailable('the server on the berberine port failed the proof; it is not berberine, so the call was refused')
   return { started: file.started, port: file.port, token, agentId }
 }
 
@@ -120,7 +120,7 @@ function isConnectFailure(error: unknown): boolean {
 }
 
 async function forward(session: Session, tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const client = new Client({ name: 'deepwidgets-bridge', version: '0.0.0' })
+  const client = new Client({ name: 'berberine-bridge', version: '0.0.0' })
   const transport = new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${String(session.port)}/mcp`), {
     requestInit: { headers: { authorization: `Bearer ${session.token}` } },
     // Never follow a redirect with the bearer attached.
@@ -130,8 +130,8 @@ async function forward(session: Session, tool: string, args: Record<string, unkn
     await client.connect(transport)
     return (await client.callTool({ name: tool, arguments: args }, undefined, { timeout: CALL_TIMEOUT_MS })) as Record<string, unknown>
   } catch (error) {
-    if (error instanceof StreamableHTTPError && error.code === 401) throw new Unauthorized('the deepWidgets server refused the bearer')
-    if (isConnectFailure(error)) throw new Unavailable('the deepWidgets server does not answer on the port of mcp.json')
+    if (error instanceof StreamableHTTPError && error.code === 401) throw new Unauthorized('the berberine server refused the bearer')
+    if (isConnectFailure(error)) throw new Unavailable('the berberine server does not answer on the port of mcp.json')
     throw error
   } finally {
     await client.close().catch(() => undefined)
@@ -144,13 +144,13 @@ export interface Local {
 
 /** The only text that leaves the bridge for a local failure; the detail stays in the local log. */
 export const LOCAL_ERROR_MESSAGES = {
-  'local-unavailable': 'deepWidgets is not reachable on this device right now',
-  'local-error': 'deepWidgets could not complete the call',
+  'local-unavailable': 'berberine is not reachable on this device right now',
+  'local-error': 'berberine could not complete the call',
 } as const
 
 export function createLocal(opts: { dshHome: string; log?: (line: string) => void }): Local {
   const fail = (code: 'local-unavailable' | 'local-error', detail: string): LocalResult => {
-    opts.log?.(`deepwidgets-bridge ${JSON.stringify({ at: new Date().toISOString(), event: 'local-failure', code, detail })}`)
+    opts.log?.(`berberine-bridge ${JSON.stringify({ at: new Date().toISOString(), event: 'local-failure', code, detail })}`)
     return { ok: false, code, message: LOCAL_ERROR_MESSAGES[code] }
   }
   /** One session per grant (client id and grant id), so two grants of one client never share a host caller; valid for the `started` of the port file it came from. */
