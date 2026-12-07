@@ -442,6 +442,20 @@ const ATOM_WIDGETS = `
         await w.update((s) => ({ ...s, n: s.n + 10 }))
         throw new Error('after two writes on purpose')
       } },
+      { name: 'slowWork', kind: 'mutation', handler: async (_args, w) => {
+        await w.update((s) => ({ ...s, status: 'working' }))
+        setTimeout(() => {
+          wc.ctx2.widgets.update('atom', (s) => ({ ...s, status: 'done' }), { by: 'atom-timer' })
+            .then(() => { wc.slowWork = 'wrote' }, (error) => { wc.slowWork = error.code ?? String(error) })
+        }, 0)
+        return 'started'
+      } },
+      { name: 'alias', kind: 'mutation', handler: async (_args, w) => {
+        const list = w.state.list
+        await w.update((s) => ({ ...s, list }))
+        await w.update((s) => { s.list.push('alias'); return s })
+        throw new Error('after an aliased in-place write on purpose')
+      } },
       { name: 'stray', kind: 'mutation', handler: (_args, w) => {
         setTimeout(() => { w.update((s) => ({ ...s, s: 99 })).then(() => { wc.stray = 'wrote' }, (error) => { wc.stray = error.code ?? String(error) }) }, 0)
         return w.update((s) => ({ ...s, s: 1 }))
@@ -579,6 +593,31 @@ async function commitAtEnd(host) {
     check('commit_at_end: a ctx.widgets.update of the slug of the call, in the handler, is part of the commit; the rev steps by 1',
       out.ok && via?.via === true && after.rev === before.rev + 1 && after.data.n === before.data.n + 2 && after.data.via === true && feed.length === 1 && feed[0].action === 'viaService',
       JSON.stringify({ out, via, before, after, feed }))
+  }
+
+  // commit_at_end.author: the pattern for slow work. The action commits a status, and a timer that the handler started
+  // writes the result with ctx.widgets.update after the handler returned. That write is a write outside a call.
+  {
+    const before = await stored()
+    const from = await cursor()
+    const out = await host.inspector.run('wc.slowWork = undefined; return wc.call("slowWork")')
+    const done = await until('wc.slowWork !== undefined')
+    const slowWork = await host.inspector.run('return wc.slowWork')
+    const after = await stored()
+    const feed = await own(from)
+    check('commit_at_end: a ctx.widgets.update of the own slug from a timer of a call, after the handler returned, is its own commit: two state records and rev +2',
+      out.ok && out.rev === before.rev + 1 && done && slowWork === 'wrote' && after.rev === before.rev + 2 && after.data.status === 'done'
+        && feed.length === 2 && feed.every((c) => c.kind === 'state') && feed[0].action === 'slowWork' && feed[1].by === 'atom-timer',
+      JSON.stringify({ out, slowWork, before: before.rev, after, feed }))
+  }
+
+  // The draft starts at the first read of w.state, so a part of w.state that a transform returns is not the live object.
+  {
+    const before = await stored()
+    const out = await host.inspector.run('return wc.call("alias")')
+    const after = await stored()
+    check('commit_at_end: a transform that returns a part of w.state, a later in-place transform, and a throw leave the stored state as it was',
+      !out.ok && out.code === 'handler-error' && after.rev === before.rev && same(after.data, before.data), JSON.stringify({ out, before, after }))
   }
 
   // A ctx.widgets.update of another slug, and then a throw: the write to the other slug stays.

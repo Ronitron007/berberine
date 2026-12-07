@@ -1050,10 +1050,11 @@ interface Run {
   /** True after the job left its queue slot. */
   settled: boolean
   /**
-   * commit_at_end.rules: the draft of a mutation call. The first `w.update` of the call makes it, as a deep copy of
-   * the stored state. Each `w.update` changes it and stores nothing. The commit stores it in one write.
+   * commit_at_end.rules: the draft of a mutation call. The first `w.state` read or `w.update` of the call makes it, as a
+   * deep copy of the stored state. Each `w.update` changes it, sets `changed`, and stores nothing. The commit stores a
+   * changed draft in one write.
    */
-  draft?: { data: unknown }
+  draft?: { data: unknown, changed: boolean }
   /** commit_at_end.rules: true after the handler of a mutation call ended. A later `w.update` is refused. */
   ended: boolean
 }
@@ -1463,16 +1464,23 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * commit_at_end.rules: run `fn` at once on the draft of the call. Nothing is stored or logged, and no page frame goes.
-   * The first write makes the draft as a deep copy of the stored state, so a transform that changes its input in
-   * place changes only the draft. The call holds the queue slot, so the stored state does not change under the draft.
+   * commit_at_end.rules: the draft of a mutation call. The first `w.state` read or `w.update` makes it as a deep copy
+   * of the stored state. Thus no part of the live stored object reaches the handler, and a transform that changes its
+   * input in place changes only the draft. The call holds the queue slot, so the stored state does not change under
+   * the draft.
    */
+  function draftOf(entry: Entry, run: Run): { data: unknown, changed: boolean } {
+    run.draft ??= { data: structuredClone(stateOf(entry.slug)?.data), changed: false }
+    return run.draft
+  }
+
+  /** commit_at_end.rules: run `fn` at once on the draft of the call. Nothing is stored or logged, and no page frame goes. */
   function stage(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
     if (run.ended) return Promise.reject(new WidgetError('handler-error', 'a write after the handler ended was refused'))
     try {
-      const data = fn(run.draft === undefined ? structuredClone(stateOf(entry.slug)?.data) : run.draft.data)
+      const data = fn(draftOf(entry, run).data)
       if (data instanceof Promise) throw new TypeError('widgets: the update function must be synchronous')
-      run.draft = { data }
+      run.draft = { data, changed: true }
       return Promise.resolve(data)
     } catch (error) {
       return Promise.reject(error instanceof Error ? error : new Error(String(error)))
@@ -1482,11 +1490,11 @@ export function apply(ctx: Context, config: Config): void {
   /**
    * commit_at_end.rules: the one commit of a mutation call, after its handler ended with success. It goes through
    * `writeNow`, so the commit point, the write mark, and `timeout-after-write` stay as widget_fv.action says.
-   * A call with no draft stores nothing.
+   * A call with no `w.update` stores nothing, also when it read `w.state`.
    */
   function commitDraft(entry: Entry, run: Run): Promise<unknown> {
     const draft = run.draft
-    if (draft === undefined) return Promise.resolve(undefined)
+    if (draft?.changed !== true) return Promise.resolve(undefined)
     return store(entry, () => draft.data, run)
   }
 
@@ -1550,8 +1558,11 @@ export function apply(ctx: Context, config: Config): void {
   async function execute(entry: Entry, action: WidgetAction<unknown>, args: unknown, run: Run & { signal: AbortSignal }, abort: () => void): Promise<unknown> {
     const timeoutMs = timeoutOf(entry, action)
     const scope: WidgetScope<unknown> = {
-      // commit_at_end.rules: a handler reads its own draft.
-      get state() { return run.draft === undefined ? stateOf(entry.slug)?.data : run.draft.data },
+      // commit_at_end.rules: a mutation reads its own draft, and its first read makes the draft. A query reads the stored state.
+      get state() {
+        if (action.kind === 'mutation' && !run.ended && !run.signal.aborted) return draftOf(entry, run).data
+        return run.draft === undefined ? stateOf(entry.slug)?.data : run.draft.data
+      },
       update: (fn) => {
         if (action.kind !== 'mutation') return Promise.reject(new WidgetError('handler-error', `the query ${action.name} cannot write`))
         return write(entry, fn, run)
