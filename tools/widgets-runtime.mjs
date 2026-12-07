@@ -403,6 +403,212 @@ async function firstHost(host) {
   stream.close()
 }
 
+/**
+ * commit_at_end.acceptance: the test widgets of the cases with a host and no disk patch. A handler that must stop in
+ * the middle sets `wc.at` to a step name and waits for `wc.release`, so the check waits on that real signal.
+ */
+const ATOM_WIDGETS = `
+  wc.hold = (step) => new Promise((resolve) => { wc.at = step; wc.release = resolve })
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  wc.runs = {}
+  const ran = (name) => { wc.runs[name] = (wc.runs[name] ?? 0) + 1 }
+  wc.atom = {
+    slug: 'atom', title: 'Atom', program: 'root = Card([])', initialState: { n: 0, list: [] }, timeoutMs: 5000,
+    actions: [
+      { name: 'two', kind: 'mutation', handler: async (_args, w) => {
+        const first = await w.update((s) => ({ ...s, n: s.n + 1, half: true }))
+        wc.draftSeen = { returned: first, state: w.state }
+        await wc.hold('two')
+        return w.update((s) => ({ ...s, n: s.n + 1, half: false }))
+      } },
+      { name: 'writeThrow', kind: 'mutation', handler: async (_args, w) => { ran('writeThrow'); await w.update((s) => ({ ...s, n: s.n + 100 })); throw new Error('after a write on purpose') } },
+      { name: 'writeHang', kind: 'mutation', timeoutMs: 300, handler: async (_args, w) => {
+        await w.update((s) => ({ ...s, n: s.n + 1000 }))
+        await pause(600)
+        try { await w.update((s) => ({ ...s, n: s.n + 1 })); wc.hangLate = 'wrote' } catch (error) { wc.hangLate = error.code ?? String(error) }
+      } },
+      { name: 'noWrite', kind: 'mutation', handler: (_args, w) => w.state.n },
+      { name: 'inPlace', kind: 'mutation', handler: async (_args, w) => {
+        await w.update((s) => { s.n += 7; s.list.push('x'); return s })
+        throw new Error('after an in-place write on purpose')
+      } },
+      { name: 'viaService', kind: 'mutation', handler: async (_args, w) => {
+        await wc.ctx2.widgets.update('atom', (s) => ({ ...s, n: s.n + 1, via: true }), { by: 'atom-handler' })
+        wc.viaState = w.state
+        return w.update((s) => ({ ...s, n: s.n + 1 }))
+      } },
+      { name: 'other', kind: 'mutation', handler: async (_args, w) => {
+        await wc.ctx2.widgets.update('atom-other', (s) => ({ ...s, m: s.m + 1 }), { by: 'atom-handler' })
+        await w.update((s) => ({ ...s, n: s.n + 10 }))
+        throw new Error('after two writes on purpose')
+      } },
+      { name: 'stray', kind: 'mutation', handler: (_args, w) => {
+        setTimeout(() => { w.update((s) => ({ ...s, s: 99 })).then(() => { wc.stray = 'wrote' }, (error) => { wc.stray = error.code ?? String(error) }) }, 0)
+        return w.update((s) => ({ ...s, s: 1 }))
+      } },
+      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+    ],
+  }
+  wc.other = { slug: 'atom-other', title: 'Other', program: 'root = Card([])', initialState: { m: 0 }, actions: [{ name: 'get', kind: 'query', handler: (_args, w) => w.state }] }
+  wc.atomFiber = wc.loader.ctx.plugin({ name: 'widgets-check-atom', inject: ['widgets'], apply(ctx) { wc.ctx2 = ctx; ctx.widgets.register(wc.atom); ctx.widgets.register(wc.other) } })
+  await wc.atomFiber
+  wc.call = (action, extra = {}) => wc.ctx2.widgets.call('atom', action, {}, { caller: 'check', ...extra })
+    .then((o) => ({ ok: true, result: o.result, rev: o.rev, replayed: o.replayed }), (error) => ({ ok: false, code: error.code, rev: error.rev, wrote: error.wrote }))
+  wc.own = (cursor, slug = 'atom') => wc.ctx2.widgets.changes(cursor).changes.filter((c) => c.slug === slug).map(({ kind, action, by, rev }) => ({ kind, action, by, rev }))
+  return wc.ctx2.widgets.list().map((w) => w.slug)
+`
+
+/** commit_at_end.acceptance: each case of a mutation call that needs a host and no disk patch. */
+async function commitAtEnd(host) {
+  const slugs = await host.inspector.run(ATOM_WIDGETS)
+  check('commit_at_end: the test widgets register', Array.isArray(slugs) && slugs.includes('atom') && slugs.includes('atom-other'), JSON.stringify(slugs))
+  const stream = openStream(host, '/api/widgets/atom/stream')
+  await stream.next((f) => f.type === 'hello')
+  const frames = () => stream.frames.filter((f) => f.type === 'data').map((f) => f.rev)
+  const stored = (slug = 'atom') => host.inspector.run(`const s = wc.ctx2.widgets.get('${slug}'); return { rev: s.rev, data: s.data, described: wc.ctx2.widgets.describe('${slug}').rev }`)
+  const cursor = () => host.inspector.run('return wc.ctx2.widgets.cursor()')
+  const own = (from, slug = 'atom') => host.inspector.run(`return wc.own(${JSON.stringify(from)}, '${slug}')`)
+  const until = (expression, ms = 10_000) => waitFor(async () => (await host.inspector.run(`return ${expression}`)) === true, ms)
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+  // Two writes with a slow step between them: no reader sees the first write alone.
+  {
+    const before = await stored()
+    const framesBefore = frames().length
+    const from = await cursor()
+    await host.inspector.run('wc.at = undefined; wc.pending = wc.call("two"); return true')
+    const held = await until('wc.at === "two"')
+    const mid = await stored()
+    const midHttp = await host.post('/api/widgets/atom/call', { action: 'get' })
+    const midFeed = await own(from)
+    const draft = await host.inspector.run('return wc.draftSeen')
+    check('commit_at_end: two writes: during the slow step, the stored state, describe, a query, the change log, and the page do not see the first write',
+      held && mid.rev === before.rev && mid.described === before.rev && same(mid.data, before.data)
+        && midHttp.status === 200 && midHttp.body.result.half === undefined && midHttp.body.rev === before.rev
+        && midFeed.length === 0 && frames().length === framesBefore,
+      JSON.stringify({ held, before, mid, midHttp: midHttp.body, midFeed, frames: frames().slice(framesBefore) }))
+    check('commit_at_end: w.state after w.update in the same call gives the draft, and w.update resolves with the draft',
+      draft?.returned?.n === before.data.n + 1 && draft.returned.half === true && draft.state?.n === before.data.n + 1 && draft.state.half === true, JSON.stringify(draft))
+    await host.inspector.run('wc.release(); return true')
+    const out = await host.inspector.run('return wc.pending')
+    const after = await stored()
+    const feed = await own(from)
+    const frame = await stream.next((f) => f.type === 'data' && f.rev === before.rev + 1)
+    await sleep(200)
+    check('commit_at_end: two writes: the call gives the result and rev of its commit; the rev steps by 1, with one state record and one page frame',
+      out.ok && out.rev === before.rev + 1 && out.result.n === before.data.n + 2 && out.result.half === false && after.rev === before.rev + 1
+        && feed.length === 1 && feed[0].kind === 'state' && feed[0].action === 'two' && feed[0].rev === before.rev + 1
+        && frame !== null && same(frames().slice(framesBefore), [before.rev + 1]),
+      JSON.stringify({ out, after, feed, frames: frames().slice(framesBefore) }))
+  }
+
+  // A write and then a throw: handler-error, and nothing stored.
+  {
+    const before = await stored()
+    const from = await cursor()
+    const out = await host.inspector.run('return wc.call("writeThrow")')
+    const after = await stored()
+    check('commit_at_end: a write and then a throw gives handler-error; the stored state and the rev do not change, and no state record',
+      !out.ok && out.code === 'handler-error' && out.wrote === false && after.rev === before.rev && same(after.data, before.data) && (await own(from)).length === 0,
+      JSON.stringify({ out, before, after }))
+  }
+
+  // A write and then a hang past the limit: timeout, nothing stored, and the later w.update gets timeout.
+  {
+    const before = await stored()
+    const from = await cursor()
+    await host.inspector.run('wc.hangLate = undefined; return true')
+    const out = await host.inspector.run('return wc.call("writeHang")')
+    await sleep(1_000)
+    const after = await stored()
+    const hangLate = await host.inspector.run('return wc.hangLate')
+    check('commit_at_end: a write and then a hang gives timeout; nothing is stored, also 1 s after the answer, and a w.update after the answer gets timeout',
+      !out.ok && out.code === 'timeout' && after.rev === before.rev && same(after.data, before.data) && (await own(from)).length === 0 && hangLate === 'timeout',
+      JSON.stringify({ out, before, after, hangLate }))
+  }
+
+  // A mutation that does not call w.update: no rev step and no state record.
+  {
+    const before = await stored()
+    const from = await cursor()
+    const out = await host.inspector.run('return wc.call("noWrite")')
+    const after = await stored()
+    check('commit_at_end: a mutation with no w.update gives the current rev, the rev does not change, and no state record',
+      out.ok && out.rev === before.rev && after.rev === before.rev && (await own(from)).length === 0, JSON.stringify({ out, before, after }))
+  }
+
+  // A transform that changes its input in place, and then a throw: the stored state does not change.
+  {
+    const before = await stored()
+    const out = await host.inspector.run('return wc.call("inPlace")')
+    const after = await stored()
+    check('commit_at_end: a transform that changes its input in place, and then a throw, leaves the stored state as it was',
+      !out.ok && out.code === 'handler-error' && after.rev === before.rev && same(after.data, before.data), JSON.stringify({ out, before, after }))
+  }
+
+  // A keyed mutation that throws keeps no request record: the retry runs the handler again.
+  {
+    const runs = await host.inspector.run('return wc.runs.writeThrow ?? 0')
+    const first = await host.post('/api/widgets/atom/call', { action: 'writeThrow', requestId: 'commit-throw' })
+    const retry = await host.post('/api/widgets/atom/call', { action: 'writeThrow', requestId: 'commit-throw' })
+    const after = await host.inspector.run('return wc.runs.writeThrow ?? 0')
+    check('commit_at_end: a keyed mutation that throws, retried with the same requestId, runs the handler a second time',
+      first.status === 500 && retry.status === 500 && retry.body?.error?.code === 'handler-error' && retry.body?.replayed === undefined && after === runs + 2,
+      JSON.stringify({ first: first.body, retry: retry.body, runs, after }))
+  }
+
+  // A w.update after the handler returned: handler-error, and the call commits only its own write.
+  {
+    const before = await stored()
+    const out = await host.inspector.run('wc.stray = undefined; return wc.call("stray")')
+    const ended = await until('wc.stray !== undefined')
+    const stray = await host.inspector.run('return wc.stray')
+    const after = await stored()
+    check('commit_at_end: a w.update after the handler returned gets handler-error and changes nothing',
+      out.ok && ended && stray === 'handler-error' && after.rev === before.rev + 1 && after.data.s === 1, JSON.stringify({ out, stray, after }))
+  }
+
+  // A ctx.widgets.update of the slug of the call, inside the handler: part of the commit.
+  {
+    const before = await stored()
+    const from = await cursor()
+    const out = await host.inspector.run('wc.viaState = undefined; return wc.call("viaService")')
+    const after = await stored()
+    const feed = await own(from)
+    const via = await host.inspector.run('return wc.viaState')
+    check('commit_at_end: a ctx.widgets.update of the slug of the call, in the handler, is part of the commit; the rev steps by 1',
+      out.ok && via?.via === true && after.rev === before.rev + 1 && after.data.n === before.data.n + 2 && after.data.via === true && feed.length === 1 && feed[0].action === 'viaService',
+      JSON.stringify({ out, via, before, after, feed }))
+  }
+
+  // A ctx.widgets.update of another slug, and then a throw: the write to the other slug stays.
+  {
+    const before = await stored()
+    const otherBefore = await stored('atom-other')
+    const out = await host.inspector.run('return wc.call("other")')
+    const after = await stored()
+    const otherAfter = await stored('atom-other')
+    check('commit_at_end: a ctx.widgets.update of another slug, and then a throw: the other write stays, and the own state does not change',
+      !out.ok && out.code === 'handler-error' && otherAfter.rev === otherBefore.rev + 1 && otherAfter.data.m === otherBefore.data.m + 1 && after.rev === before.rev,
+      JSON.stringify({ out, before: before.rev, after: after.rev, otherBefore, otherAfter }))
+  }
+
+  // A timer write commits at once, with one state record.
+  {
+    const before = await stored()
+    const from = await cursor()
+    await host.inspector.run(`wc.timerDone = false; setTimeout(() => { wc.ctx2.widgets.update('atom', (s) => ({ ...s, tick: (s.tick ?? 0) + 1 }), { by: 'check-timer' }).finally(() => { wc.timerDone = true }) }, 10); return true`)
+    const done = await until('wc.timerDone === true')
+    const after = await stored()
+    const feed = await own(from)
+    check('commit_at_end: a timer write commits at once, with one state record',
+      done && after.rev === before.rev + 1 && after.data.tick === (before.data.tick ?? 0) + 1 && feed.length === 1 && feed[0].kind === 'state' && feed[0].by === 'check-timer',
+      JSON.stringify({ before, after, feed }))
+  }
+  stream.close()
+  await host.inspector.run('await wc.atomFiber.dispose()')
+}
+
 async function main() {
   const port = await freePort()
   const inspectPort = await freePort()
@@ -410,6 +616,8 @@ async function main() {
   let host = await startHost(port, inspectPort)
   let replay
   try {
+    // commit_at_end runs first, while requestTtlMs has its default, so a request record can not expire during a case.
+    await commitAtEnd(host)
     await firstHost(host)
     replay = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 5 }, requestId: 'restart-1' })
   } finally {

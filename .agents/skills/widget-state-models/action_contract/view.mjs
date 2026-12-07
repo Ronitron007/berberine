@@ -22,6 +22,8 @@ function phase(v, j) {
     default: text = pc;
   }
   if (zombie) text += ", handler still runs";
+  if (v.st[j] > 0 && v.w[j] === "none") text += `, draft of ${v.st[j]} write${v.st[j] > 1 ? "s" : ""}`;
+  if (v.h[j] === "threw" && pc === "run") text += ", handler threw";
   return `${NAME[j]} ${text}${WRITE[v.w[j]] ?? ""}`;
 }
 
@@ -39,7 +41,7 @@ export const title = "Action contract of one slug";
 
 function changed(from, to) {
   for (const j of Object.keys(to.pc)) {
-    if (from.pc[j] !== to.pc[j] || from.w[j] !== to.w[j] || from.h[j] !== to.h[j] || from.aborted[j] !== to.aborted[j]) return j;
+    if (from.pc[j] !== to.pc[j] || from.w[j] !== to.w[j] || from.h[j] !== to.h[j] || from.st[j] !== to.st[j] || from.aborted[j] !== to.aborted[j]) return j;
   }
   return undefined;
 }
@@ -59,11 +61,15 @@ export const step = (action, from, to) => {
     case "EnqueuePlain": return `${n} queues`;
     case "WaitTimeout": return `${n} waits too long and gets busy`;
     case "Turn": return `${n} starts`;
-    case "HandlerWrites": return `${n}: the handler calls w.update`;
+    case "Stage": return to.w[j] === "pre" ? `${n}: the handler calls w.update, and the write starts at once` : `${n}: the handler calls w.update on its draft`;
+    case "HandlerEnds":
+      if (to.h[j] === "threw") return to.w[j] === "pre" ? `${n}: the handler throws, and the draft commits` : `${n}: the handler throws`;
+      return to.w[j] === "pre" ? `${n}: the handler returns, and the commit starts` : `${n}: the handler returns`;
+    case "Fails": return `${n} gives handler-error`;
     case "WriteQueues": return to.w[j] === "refused" ? `${n}: the write is refused` : `${n}: the write passes the abort check`;
     case "WriteSlot": return to.w[j] === "refused" ? `${n}: the write is refused at its storage turn` : `${n}: the write goes to disk`;
     case "WriteLands": return `${n}: the write lands`;
-    case "Return": return `${n}: the handler returns`;
+    case "Return": return `${n} gives its answer`;
     case "Timeout": return to.aborted[j] === "cmt" ? `${n}: the timer fires after the write committed; w.signal aborts` : `${n}: the timer fires before a write commits; w.signal aborts`;
     case "TimeoutSettles": return `${n}: its started writes settled; it gives ${(to.ans[j].code === "none" ? to.pend[j] : to.ans[j]).code} and frees the slot`;
     case "TimeoutOld": return `${n} times out and frees the slot`;
