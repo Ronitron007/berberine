@@ -22,10 +22,18 @@ type InvokeHandler = (event: InvokeEvent, ...args: unknown[]) => unknown
 
 const fileDrag = vi.hoisted(() => ({ dispose: vi.fn<() => Promise<void>>(), install: vi.fn() }))
 // berberine-trim: rename.migration. Added mock: a test of main() never moves the data home of this computer.
-vi.mock('../src/berberine-migration.ts', () => ({ migrateDataHome: () => ({ home: '', lines: [] }) }))
-// berberine-trim: rename.migration. Added mock: the order of the user data choice, the first user data read, and the lock.
+const migration = vi.hoisted(() => ({ migrateDataHome: vi.fn(() => ({ home: '', lines: [] as string[] })) }))
+vi.mock('../src/berberine-migration.ts', () => migration)
+// berberine-trim: rename.migration. Added mocks: the order of the user data choice, the first user data read, and the
+// lock; and the check for a running app of the old name, which asks the operator through the dialog.
 const startOrder = vi.hoisted(() => [] as string[])
-vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => { startOrder.push('user-data'); return undefined } }))
+const userData = vi.hoisted(() => ({ folders: undefined as { own: string; shared: string } | undefined }))
+vi.mock('../src/berberine-user-data.ts', () => ({ useBerberineUserData: () => { startOrder.push('user-data'); return userData.folders } }))
+const oldApp = vi.hoisted(() => ({ running: false }))
+vi.mock('../src/berberine-old-app.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-old-app.ts')>(),
+  settleOldApp: async (_shared: string, deps: { ask: () => Promise<boolean> }) => !oldApp.running ? 'clear' : await deps.ask() ? 'clear' : 'exit',
+}))
 vi.mock('../src/file-drag.ts', () => ({ installDesktopFileDrag: () => { fileDrag.install(); return fileDrag.dispose } }))
 
 const sharedTextures = vi.hoisted(() => ({ reset: vi.fn(async () => {}) }))
@@ -1266,6 +1274,28 @@ describe('desktop main startup', () => {
       sender.mainFrame.url = 'http://127.0.0.1:40000/'
       expect(() => handler({ sender, senderFrame: sender.mainFrame })).toThrow('unowned renderer')
       sender.mainFrame.url = original
+    }
+  })
+
+  // berberine-trim: rename.migration. Added test.
+  it('asks to quit a running app of the old name, and exits before the migration when the operator says no', async () => {
+    userData.folders = { own: '/appData/berberine', shared: '/appData/@deepseek-ai/dsh-desktop' }
+    oldApp.running = true
+    migration.migrateDataHome.mockClear()
+    harness.app.exit.mockClear()
+    harness.dialog.showMessageBox.mockResolvedValueOnce({ response: 1, checkboxChecked: false })
+    try {
+      await import('../src/main.ts')
+      await vi.waitFor(() => { expect(harness.app.exit).toHaveBeenCalledWith(0) })
+      const { OLD_APP_TEXT } = await import('../src/berberine-old-app.ts')
+      expect(harness.dialog.showMessageBox).toHaveBeenCalledWith(expect.objectContaining({
+        message: OLD_APP_TEXT.message, buttons: [OLD_APP_TEXT.quitOld, OLD_APP_TEXT.quitNew],
+      }))
+      expect(migration.migrateDataHome).not.toHaveBeenCalled()
+      expect(harness.hosts).toHaveLength(0)
+    } finally {
+      userData.folders = undefined
+      oldApp.running = false
     }
   })
 

@@ -100,10 +100,11 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { migrateDataHome } from './berberine-migration.ts'
 import { homedir } from 'node:os'
 import { useBerberineUserData } from './berberine-user-data.ts'
+import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
-useBerberineUserData(app)
+const userDataFolders = useBerberineUserData(app)
 
 /** berberine trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
@@ -444,6 +445,21 @@ async function main(): Promise<void> {
   traceSteps.step('app-ready')
   // berberine-trim: rename.migration. Added lines. A home of the old app name becomes the berberine home, after the
   // single-instance lock and before the first read of the home. Never fatal.
+  // A running app of the old name owns the old home and the MCP port. berberine goes on only after it ends.
+  if (userDataFolders !== undefined) {
+    const old = await settleOldApp(userDataFolders.shared, {
+      ask: async () => (await dialog.showMessageBox({
+        type: 'warning', message: OLD_APP_TEXT.message, detail: OLD_APP_TEXT.detail,
+        buttons: [OLD_APP_TEXT.quitOld, OLD_APP_TEXT.quitNew], defaultId: 0, cancelId: 1,
+      })).response === 0,
+    })
+    if (old === 'stuck') dialog.showErrorBox(OLD_APP_TEXT.message, OLD_APP_TEXT.stuck)
+    if (old !== 'clear') {
+      shuttingDown = true
+      app.exit(0)
+      return
+    }
+  }
   for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))

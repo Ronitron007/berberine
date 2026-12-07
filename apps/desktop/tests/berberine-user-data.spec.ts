@@ -36,7 +36,7 @@ describe('rename.migration: the user data folder', () => {
     writeFileSync(join(shared, 'SingletonLock'), '')
 
     const own = join(app.appData, 'berberine')
-    expect(useBerberineUserData(app)).toBe(own)
+    expect(useBerberineUserData(app)).toEqual({ own, shared })
     expect(app.getPath('userData')).toBe(own)
     expect(readFileSync(join(own, 'desktop', 'settings.json'), 'utf8')).toBe('{"version":1}')
     expect(readFileSync(join(own, 'desktop', 'locale-cache'), 'utf8')).toBe('zh-CN\n')

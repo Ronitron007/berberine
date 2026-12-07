@@ -23,16 +23,19 @@ export interface UserDataApp {
   setPath: (name: 'userData', path: string) => void
 }
 
+/** The user data folder of berberine, and the shared folder of the package name that the old app uses. */
+export interface UserDataFolders { own: string; shared: string }
+
 /**
  * Use `<appData>/berberine` as the user data folder, unless the command line names a folder (`--user-data-dir`, as a dev
  * or smoke run does). Call it before the first read of the user data folder and before the single-instance lock.
- * @returns the folder of berberine, or undefined when the command line names the folder.
+ * @returns the two folders, or undefined when the command line names the folder.
  */
-export function useBerberineUserData(app: UserDataApp): string | undefined {
+export function useBerberineUserData(app: UserDataApp): UserDataFolders | undefined {
   if (app.commandLine.hasSwitch('user-data-dir')) return undefined
   const shared = app.getPath('userData')
   const own = join(app.getPath('appData'), USER_DATA_NAME)
-  if (shared === own) return own
+  if (shared === own) return { own, shared }
   // The copy comes first: Electron makes the folder at the lock, and a folder with no settings is a first start.
   if (!existsSync(own)) {
     for (const name of COPIED) {
@@ -45,5 +48,5 @@ export function useBerberineUserData(app: UserDataApp): string | undefined {
     }
   }
   app.setPath('userData', own)
-  return own
+  return { own, shared }
 }
