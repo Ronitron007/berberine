@@ -1970,7 +1970,8 @@ async function checkWmSmallWindow(deadline) {
  *   window button shows.
  * - With the hook point in the narrow pill (on the grip), the bar view becomes the wide pill, and both window buttons
  *   show left of the grip: the red Close button first, the yellow Minimise button second. The screen rects of the grip
- *   and of the more button do not change. The check saves wide.png.
+ *   and of the more button do not change. The check saves wide.png. The marks × and − show with the mouse of the bar
+ *   view on the Close button, and they do not show with it on the gap between the buttons.
  * - With the hook point on the Close button, in the wide pill and out of the narrow pill, the pill stays wide over four
  *   hover checks.
  * - With the hook point back on the page, the pill becomes narrow, and the grip stays in place.
@@ -1998,6 +1999,16 @@ async function checkWmPillButtons(deadline) {
     if (closeBox === null) {
       hover({ x: -100000, y: -100000 })
       return { failed: 'the wide pill shows no Close button inside its view', rest, wide: { ...wide, shot: null } }
+    }
+    // The marks × and − show while the mouse is over a window button, and not over the gap between the buttons.
+    const marksAt = async (point) => {
+      input([{ type: 'mouseMove', ...point }])
+      await sleep(150)
+      return JSON.parse(await contents.executeJavaScript('JSON.stringify([...document.querySelectorAll("[data-bar=buttons] .mark")].map((mark) => getComputedStyle(mark).visibility))'))
+    }
+    wide.marks = {
+      gap: await marksAt({ x: Math.round(closeBox.x + closeBox.width + 4), y: Math.round(closeBox.y + closeBox.height / 2) }),
+      button: await marksAt(centerOf(closeBox)),
     }
     hover(centerOf(await screenRect('close-button')))
     // Four hover checks with the hook point on the Close button.
@@ -2034,6 +2045,9 @@ async function checkWmPillButtons(deadline) {
   }
   if (!sameRect(wide?.grip, rest?.grip) || !sameRect(wide?.more, rest?.more)) {
     problems.push(`the grip or the more button moved on the screen when the pill became wide: ${JSON.stringify({ narrow: { grip: rest?.grip, more: rest?.more }, wide: { grip: wide?.grip, more: wide?.more } })}`)
+  }
+  if (!same(wide?.marks?.gap, ['hidden', 'hidden']) || !same(wide?.marks?.button, ['visible', 'visible'])) {
+    problems.push(`the marks × and − do not show only while the mouse is over a window button: ${JSON.stringify(wide?.marks)}`)
   }
   if (onClose?.value?.wide !== true || !same(onClose.value.barBounds, widePill) || !bothShown(onClose.buttons)) {
     problems.push(`with the hook point on the Close button, the pill did not stay wide with both window buttons: ${JSON.stringify({ wide: onClose?.value?.wide, barBounds: onClose?.value?.barBounds, buttons: onClose?.buttons })}`)

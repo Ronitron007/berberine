@@ -109,7 +109,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=close-button]{background:#FF5F57;color:rgba(77,0,0,.8)}
 [data-bar=minimise-button]{background:#FEBC2E;color:rgba(153,87,0,.9)}
 .mark{width:${String(WINDOW_BUTTON_SIZE)}px;height:${String(WINDOW_BUTTON_SIZE)}px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;visibility:hidden}
-[data-bar=buttons]:hover .mark{visibility:visible}
+[data-bar=buttons]:has(button:hover) .mark{visibility:visible}
 [data-bar=grip],[data-bar=more]{all:unset;width:22px;height:20px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 [data-bar=grip]{cursor:grab}
 [data-bar=grip]:active{cursor:grabbing}
