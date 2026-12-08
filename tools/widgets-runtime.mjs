@@ -682,12 +682,13 @@ const CALL_WIDGET = `
   }
   wc.listeningBefore = w.listening()
   wc.turnSeen = []
+  // The listener that throws comes first, so a throw must not stop the listeners after it.
+  wc.badOff = w.listen(() => { throw new Error('a listener throws on purpose') })
   wc.turnOff = w.listen((change) => {
     if (change.slug !== 'turn') return
     wc.turnSeen.push(change.kind)
     if (change.kind === 'state') queueMicrotask(() => { wc.micro.push(wc.turnOwn(wc.turnFrom).map((c) => c.kind).join(',')) })
   })
-  wc.badOff = w.listen(() => { throw new Error('a listener throws on purpose') })
   return { before: wc.listeningBefore, after: w.listening() }
 `
 
@@ -704,10 +705,10 @@ async function callRecord(host) {
 
   const twice = await run('twice')
   const [state, call] = twice?.changes ?? []
-  check('call record: an action that calls w.update two times gives one state record and then one call record with outcome ok, while a listener throws',
+  check('call record: an action that calls w.update two times gives one state record and then one call record with outcome ok, while a listener added before the good one throws',
     twice?.answer?.ok === true && kinds(twice.changes) === 'state,call' && call.outcome === 'ok' && call.action === 'twice' && call.by === 'turn-check'
       && state.action === 'twice' && call.rev === state.rev && call.rev === twice.answer.rev, text(twice))
-  check('call record: the listener gets the state record, and its microtask read of the log finds the call record',
+  check('call record: the listener after the listener that throws gets the state record, and its microtask read of the log finds the call record',
     text(twice?.micro) === text(['state,call']), text(twice?.micro))
 
   const thrown = await run('writeThrow')
