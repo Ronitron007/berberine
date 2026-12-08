@@ -1193,7 +1193,9 @@ async function checkWindows(deadline) {
  * grip point in screen points and in the view: the hook point in the narrow pill makes the pill wide, and the grip keeps
  * its place on the screen while its place in the view changes. `windowButtons()` gives each window button of the bar
  * page with its rect and whether it shows inside the view. `pressButton(name)` makes the pill wide, puts the hook point
- * on the window button `name`, and clicks it.
+ * on the window button `name`, and clicks it. `onMore()` puts the hook point on the more button, as the mouse of the
+ * operator before a click, and waits for the wide pill when the window fits it. The more menu of `click(name)` opens
+ * after `onMore()`.
  */
 function wmMain(deadline, body) {
   return withWidgetWindows(deadline, `async function () {
@@ -1293,6 +1295,16 @@ function wmMain(deadline, body) {
       return { x: bounds.x + barBounds.x + box.x, y: bounds.y + barBounds.y + box.y, width: box.width, height: box.height }
     }
     const centerOf = (box) => ({ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) })
+    // The hook point on the more button, as the mouse of the operator before a click. A window that fits the wide pill
+    // gets the wide pill (window_manager.pill.buttons).
+    const onMore = async () => {
+      if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+      const more = await screenRect('more')
+      if (more === null) return 'the pill has no more button inside its view'
+      hover(centerOf(more))
+      const fits = read().bounds.width >= 96
+      return (await until((wm) => wm.wide === fits, 1000)).ok ? undefined : 'the pill is not ' + (fits ? 'wide' : 'narrow') + ' with the hook point on the more button'
+    }
     const onGrip = async () => {
       const hovered = await hoverWindow()
       if (!hovered.ok) return 'the pill does not show with the hook point in the window'
@@ -1327,7 +1339,8 @@ function wmMain(deadline, body) {
       return press(name)
     }
     const openMenu = async () => {
-      if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+      const onButton = await onMore()
+      if (onButton !== undefined) return onButton
       if (read().menu) return undefined
       const failed = await press('more')
       if (failed !== undefined) return failed
@@ -1833,12 +1846,25 @@ async function checkWmAgentMarks(deadline) {
   return undefined
 }
 
+/** True for a rect of a control: an object with x, y, width, and height. */
+function isRect(value) {
+  return typeof value === 'object' && value !== null
+}
+
+/** True when two rects of a control are the same, to half a point. */
+function sameRect(a, b) {
+  return isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
+}
+
 /**
  * window_manager.pill (small_window_menu_clips_close): a window too small for the menu in the window opens the same
  * items as a native menu, which macOS draws outside the window. The check makes the window of sample 80 by 80, then 200
- * by 120. At each size, a click of the more button opens the native menu with Keep on top (a mark), Lock position (no
- * mark), Minimise, and Close, each enabled, and the view stays the pill. A script can not drive the mouse in a native
- * menu, so the check closes it with closePopup and runs each item with its click function, as a choice does: Keep on top
+ * by 120. At each size, the hook point goes on the more button, as the mouse of the operator before a click. A click of
+ * the more button then opens the native menu with Keep on top (a mark), Lock position (no mark), Minimise, and Close,
+ * each enabled. With the hook point on the native menu, out of the pill, the view stays the pill: the wide pill at 200
+ * by 120, and the narrow pill at 80 by 80, which is too narrow for the wide pill (window_manager.pill.buttons). The
+ * screen rects of the grip and of the more button are the same as before the hook point went on the pill. A script can
+ * not drive the mouse in a native menu, so the check closes it with closePopup and runs each item with its click function, as a choice does: Keep on top
  * makes isAlwaysOnTop() false, and Lock position makes isMovable() false, then each one goes back. Minimise makes the
  * window a chip, and a click on the chip shows the window again. Close hides the window, the record of the host has
  * shown false, and the action show of main shows it again. At 80 by 80, the check saves
@@ -1855,19 +1881,37 @@ async function checkWmSmallWindow(deadline) {
       if (!(await hoverWindow()).ok) return { failed: 'the pill does not show in the small window' }
       await sleep(300)
       const shot = ${size.width === 80 ? 'await capture()' : 'null'}
-      const failed = await press('more')
+      const narrow = { grip: await screenRect('grip'), more: await screenRect('more') }
+      const failed = await onMore() ?? await press('more')
       if (failed !== undefined) return { failed }
       const popped = await until((wm) => wm.popup !== null, 3000)
-      return { ok: popped.ok, popup: popped.value.popup, menu: popped.value.menu, barBounds: popped.value.barBounds, bounds: popped.value.bounds, shot }`)
+      // The mouse goes onto the native menu: in the window, under the pill, and out of the wide pill.
+      const { bounds, barBounds } = read()
+      hover({ x: bounds.x + barBounds.x + 20, y: bounds.y + barBounds.y + barBounds.height + 20 })
+      await sleep(400)
+      const open = read()
+      const rects = { grip: await screenRect('grip'), more: await screenRect('more') }
+      return { ok: popped.ok, popup: open.popup, menu: open.menu, wide: open.wide, barBounds: open.barBounds, bounds: open.bounds, narrow, rects, shot }`)
     note(`wm small ${String(size.width)}x${String(size.height)} more: ${JSON.stringify({ ...opened, shot: opened?.shot === null ? null : 'taken' })}`)
     if (opened?.failed !== undefined) return `wm: ${String(opened.failed)}: ${JSON.stringify(opened.value ?? null)}`
     if (opened?.shot) await saveWmShot('small-80.png', opened.shot)
-    const pill = { x: size.width - 6 - 52, y: 6, width: 52, height: 24 }
+    // The window of 200 by 120 fits the wide pill, and the window of 80 by 80 does not (window_manager.pill.buttons).
+    const wide = size.width >= 96
+    const pill = { x: size.width - 6 - (wide ? 90 : 52), y: 6, width: wide ? 90 : 52, height: 24 }
     const items = JSON.stringify((opened?.popup ?? []).map((item) => [item.label || item.type, item.checked, item.enabled, item.visible]))
     const want = JSON.stringify([['Keep on top', true, true, true], ['Lock position', false, true, true], ['separator', false, true, true], ['Minimise', false, true, true], ['Close', false, true, true]])
-    if (opened?.ok !== true || items !== want || opened.menu !== false || JSON.stringify(opened.barBounds) !== JSON.stringify(pill)) {
-      await wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } window.setSize(320, 300); return true').catch(() => undefined)
-      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with Keep on top, Lock position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu, barBounds: opened?.barBounds, pill })}`
+    const closeAndRestore = () => wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } window.setSize(320, 300); return true').catch(() => undefined)
+    if (opened?.ok !== true || items !== want || opened.menu !== false) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with Keep on top, Lock position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu })}`
+    }
+    if (opened.wide !== wide || JSON.stringify(opened.barBounds) !== JSON.stringify(pill)) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the pill is not ${wide ? 'wide' : 'narrow'} while the native menu is open and the hook point is on the menu: ${JSON.stringify({ wide: opened.wide, barBounds: opened.barBounds, pill })}`
+    }
+    if (!sameRect(opened.narrow?.grip, opened.rects?.grip) || !sameRect(opened.narrow?.more, opened.rects?.more)) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the grip or the more button moved on the screen when the native menu opened: ${JSON.stringify({ before: opened.narrow, open: opened.rects })}`
     }
     const chosen = await wmMain(deadline, `
       const steps = []
@@ -1975,8 +2019,6 @@ async function checkWmPillButtons(deadline) {
   const narrowPill = { x: width - 6 - 52, y: 6, width: 52, height: 24 }
   const widePill = { x: width - 6 - 90, y: 6, width: 90, height: 24 }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-  const isRect = (value) => typeof value === 'object' && value !== null
-  const sameRect = (a, b) => isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
   const noneShown = (buttons) => buttons?.length === 2 && buttons.every((item) => !item.shown)
   const bothShown = (buttons) => buttons?.length === 2 && buttons.every((item) => item.shown)
   if (!same(rest?.value?.barBounds, narrowPill) || rest.value.wide || !noneShown(rest.buttons)) {

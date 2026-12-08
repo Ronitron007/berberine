@@ -432,6 +432,35 @@ describe('the wide pill', () => {
     expect(f.view.bounds).toEqual(PILL)
   })
 
+  it('opens the native menu under the wide pill, and stays wide while the native menu is open', () => {
+    vi.useFakeTimers()
+    // The wide pill fits in this window, and the menu in the window does not.
+    const size = { width: 200, height: 120 }
+    expect(menuFits(size)).toBe(false)
+    const f = make(size)
+    f.bars.watch()
+    const narrow = barBounds(size, false)
+    const wide = barBounds(size, false, true)
+    // The mouse of the operator is on the more button when the operator clicks it.
+    f.setCursor({ x: 100 + narrow.x + narrow.width - 12, y: 100 + narrow.y + 12 })
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(wide)
+    f.send('more')
+    const menu = fake.menus.at(-1)!
+    const options = menu.popup.mock.calls[0]?.[0] as { x: number; y: number; callback: () => void }
+    expect({ x: options.x, y: options.y }).toEqual({ x: wide.x, y: wide.y + wide.height + WIDGET_MENU_GAP })
+    // The mouse goes onto the native menu: in the window, under the pill, and out of the wide pill.
+    f.setCursor({ x: 100 + wide.x + 20, y: 100 + wide.y + wide.height + WIDGET_MENU_GAP + 20 })
+    vi.advanceTimersByTime(HOVER_POLL_MS * 3)
+    expect(f.view.bounds).toEqual(wide)
+    expect(stateOf(f)?.wide).toBe(true)
+    // The native menu closes with no choice, and the next check makes the pill narrow.
+    options.callback()
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(narrow)
+    expect(stateOf(f)?.wide).toBe(false)
+  })
+
   it('stays narrow in a window too narrow for it, and becomes narrow when its window becomes too narrow', () => {
     const edge = WIDGET_PILL_WIDE_WIDTH + WIDGET_PILL_INSET
     expect(barBounds({ width: edge - 1, height: 300 }, false, true)).toEqual(barBounds({ width: edge - 1, height: 300 }, false))
