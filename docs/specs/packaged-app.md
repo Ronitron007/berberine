@@ -63,7 +63,7 @@ GitHub Actions builds only a release candidate, and only when the operator start
 
 ## Desktop release identity `packaged_app.release`
 
-[The release file](../../deepwidgets/release.json) gives the product version and the native build number of a standalone package. The DSH runtime keeps its workspace version. The packaging step checks the runtime descriptor and the installed CLI and host packages separately.
+[The release file](../../berberine/release.json) gives the product version and the native build number of a standalone package. The DSH runtime keeps its workspace version. The packaging step checks the runtime descriptor and the installed CLI and host packages separately.
 
 - During 0.x, increase the patch for a compatible fix.
 
@@ -125,7 +125,7 @@ A run on a tag ref is a release run. A run on a branch is a candidate run.
 
 A release run does these steps:
 
-- It stops when the tag is not `deepwidgets-v<version>`, with the version of `deepwidgets/release.json`.
+- It stops when the tag is not `berberine-v<version>`, with the version of `berberine/release.json`.
 
 - It stops when the certificate secret `MACOS_CERTIFICATE_P12_BASE64` or one of the four R2 secrets does not exist.
 
@@ -135,7 +135,7 @@ A release run does these steps:
 
 - It puts the image and the receipt in R2 under the key prefix `releases/<version>/b<build>/`.
 
-The version and the build come from `deepwidgets/release.json`. The receipt is the output of the check, a JSON line with the SHA-256 of the image.
+The version and the build come from `berberine/release.json`. The receipt is the output of the check, a JSON line with the SHA-256 of the image.
 
 ### Candidate run `packaged_app.release_build.candidate_run`
 
@@ -185,7 +185,7 @@ Each put stores the SHA-256 of the file in the metadata `x-amz-meta-sha256`. Eac
 
 The script does not send a put two times. It sends no ACL. An error message gives the key and the status, and no secret value.
 
-A second build of the same commit can give an image with a different hash. When a release run stops after the upload of the image, increase the build in `deepwidgets/release.json`. Then start a new run.
+A second build of the same commit can give an image with a different hash. When a release run stops after the upload of the image, increase the build in `berberine/release.json`. Then start a new run.
 
 ### Clean the Mac `packaged_app.release_build.clean`
 
