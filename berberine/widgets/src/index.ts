@@ -446,10 +446,13 @@ export interface WidgetChange {
   seq: number
   at: number
   slug: string
-  kind: 'state' | 'program' | 'added' | 'removed'
+  /** `call`: a mutation call ended (`turn_delivery.call_record`). A call that stored state logs it right after its `state` record. */
+  kind: 'state' | 'program' | 'added' | 'removed' | 'call'
   by: string
   action?: string
   rev?: number
+  /** For `call`: `ok`, or the error code of the call. It is the outcome that the caller of the call gets. */
+  outcome?: 'ok' | WidgetErrorCode
 }
 
 /**
@@ -603,6 +606,8 @@ interface Runtime {
   committed(slug: string): string | undefined
   changes(since: string | undefined): { cursor: string, changes: WidgetChange[], reset?: true }
   cursor(): string
+  listen(fn: (change: WidgetChange) => unknown): () => void
+  listening(): number
 }
 
 /** True for a width or a height of a widget window: a whole number from {@link WINDOW_SIZE_MIN} to {@link WINDOW_SIZE_MAX}. */
@@ -837,6 +842,24 @@ export class WidgetsService extends Service {
   /** @returns a change-feed cursor for now. */
   cursor(): string {
     return runtimeOf(this).cursor()
+  }
+
+  /**
+   * Call `fn` with each new change of the feed, in the write that makes it (`turn_delivery.call_record`). `fn` must only
+   * note the change: it runs inside the write. An error of `fn`, also the rejection of an async `fn`, is logged and
+   * does not fail the write. The caller fiber owns the listener, as {@link register} owns a registration: the listener
+   * leaves when the fiber ends.
+   * @returns the disposer that removes `fn`. A second run of it does nothing.
+   */
+  listen(fn: (change: WidgetChange) => unknown): () => void {
+    const runtime = runtimeOf(this)
+    const dispose = this.ctx.effect(() => runtime.listen(fn), 'widgets: listen')
+    return () => { void dispose() }
+  }
+
+  /** @returns the count of functions that {@link listen} added and that are not removed. */
+  listening(): number {
+    return runtimeOf(this).listening()
   }
 }
 
@@ -1224,11 +1247,32 @@ export function apply(ctx: Context, config: Config): void {
   const epoch = randomUUID().slice(0, 8)
   const log: WidgetChange[] = []
   let seq = 0
+  const listeners = new Set<(change: WidgetChange) => unknown>()
+  const listenerFailed = (error: unknown): void => { ctx.logger.warn('widgets: a change listener threw', error) }
   function logChange(change: Omit<WidgetChange, 'seq' | 'at'>): void {
     seq += 1
-    log.push({ seq, at: Date.now(), ...change })
+    const logged = { seq, at: Date.now(), ...change }
+    log.push(logged)
     if (log.length > CHANGE_LOG_SIZE) log.shift()
     if (change.slug !== MAIN_SLUG) signalMain()
+    for (const fn of [...listeners]) {
+      try {
+        // An async listener gives a promise. Its rejection is logged as a throw is, so it does not reach
+        // `unhandledRejection`, which ends the host.
+        // turn_delivery.call_record: a listener runs outside the async context of the writer. Thus a write of the
+        // listener is its own write, with its own `by`, and the timeout of the call of the writer does not refuse it.
+        const result = slot.exit(() => fn(logged))
+        if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') Promise.resolve(result).catch(listenerFailed)
+      } catch (error) {
+        listenerFailed(error)
+      }
+    }
+  }
+  function listen(fn: (change: WidgetChange) => unknown): () => void {
+    // A wrapper of its own, so one function that listens two times has two disposers that each remove one.
+    const own = (change: WidgetChange): unknown => fn(change)
+    listeners.add(own)
+    return () => { listeners.delete(own) }
   }
   // main_widget.widgets: the Widgets tab of main shows each change of each other widget. A `data` frame with no rev
   // makes the page of main run its queries again. The state of main does not change, so nothing is written. The frame
@@ -1523,6 +1567,16 @@ export function apply(ctx: Context, config: Config): void {
     // outside a call. turn_delivery logs the `call` record of a call that committed right after this line, with no
     // await between the two records.
     logChange({ slug: entry.slug, kind: 'state', by: run.by, ...(run.action === undefined ? {} : { action: run.action }), rev: stored.rev })
+    // turn_delivery.call_record: a run with an action is a mutation call, and its one store is its commit. From here to
+    // the answer in `execute`, each step is a microtask, so the run timer can not fire in between. Thus a signal that
+    // is not aborted here gives `ok`, and an aborted one means that the timer fired after the commit point and the call
+    // gives `timeout-after-write`.
+    if (run.action !== undefined) {
+      // A read through a function: the abort checks above narrow `run.signal.aborted` to false, but the timer can
+      // abort the signal during the awaits since then.
+      const aborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true
+      logChange({ slug: entry.slug, kind: 'call', by: run.by, action: run.action, outcome: aborted(run.signal) ? 'timeout-after-write' : 'ok', rev: stored.rev })
+    }
     return data
   }
 
@@ -1616,11 +1670,23 @@ export function apply(ctx: Context, config: Config): void {
         throw error instanceof Error ? error : new Error(String(error))
       },
     )
+    // turn_delivery.call_record: a mutation call that stored nothing logs its `call` record when it ends. A call that
+    // stored state logged it at its commit (`writeNow`). A query changes nothing.
+    const logEnd = (outcome: 'ok' | WidgetErrorCode): void => {
+      if (action.kind !== 'mutation' || run.wrote) return
+      logChange({ slug: entry.slug, kind: 'call', by: run.by, action: action.name, outcome, rev: stateOf(entry.slug)?.rev ?? 0 })
+    }
     try {
-      return await Promise.race([handled, timeout])
+      const value = await Promise.race([handled, timeout])
+      logEnd('ok')
+      return value
     } catch (error) {
-      if (error instanceof WidgetError) throw error
+      if (error instanceof WidgetError) {
+        logEnd(error.code)
+        throw error
+      }
       ctx.logger.warn(`widgets: ${entry.slug}.${action.name} threw`, error)
+      logEnd('handler-error')
       throw new WidgetError('handler-error', errorText(error))
     } finally {
       clearTimeout(timer)
@@ -2336,6 +2402,8 @@ export function apply(ctx: Context, config: Config): void {
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     changes,
     cursor,
+    listen,
+    listening: () => listeners.size,
   }
   new WidgetsService(ctx, runtime)
   new WidgetRecordsService(ctx, runtime)

@@ -14,7 +14,8 @@
     "src/page-gate.ts",
     "src/seed.ts",
     "src/page-build-child.ts",
-    "src/adapter.ts"
+    "src/adapter.ts",
+    "src/hold.ts"
   ],
   "references": [
     {

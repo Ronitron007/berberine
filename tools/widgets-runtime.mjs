@@ -468,7 +468,8 @@ const ATOM_WIDGETS = `
   await wc.atomFiber
   wc.call = (action, extra = {}) => wc.ctx2.widgets.call('atom', action, {}, { caller: 'check', ...extra })
     .then((o) => ({ ok: true, result: o.result, rev: o.rev, replayed: o.replayed }), (error) => ({ ok: false, code: error.code, rev: error.rev, wrote: error.wrote }))
-  wc.own = (cursor, slug = 'atom') => wc.ctx2.widgets.changes(cursor).changes.filter((c) => c.slug === slug).map(({ kind, action, by, rev }) => ({ kind, action, by, rev }))
+  // The cases of commit_at_end count state records. callRecord checks the call records of turn_delivery.call_record.
+  wc.own = (cursor, slug = 'atom') => wc.ctx2.widgets.changes(cursor).changes.filter((c) => c.slug === slug && c.kind === 'state').map(({ kind, action, by, rev }) => ({ kind, action, by, rev }))
   return wc.ctx2.widgets.list().map((w) => w.slug)
 `
 
@@ -648,6 +649,181 @@ async function commitAtEnd(host) {
   await host.inspector.run('await wc.atomFiber.dispose()')
 }
 
+/**
+ * turn_delivery.call_record: the test widget of the call records, a listener that reads the log in a microtask when it
+ * gets a state record, and a listener that throws.
+ */
+const CALL_WIDGET = `
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  wc.turn = {
+    slug: 'turn', title: 'Turn', program: 'root = Card([])', initialState: { n: 0 }, timeoutMs: 5000,
+    actions: [
+      { name: 'twice', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, n: s.n + 1 })); await pause(20); return w.update((s) => ({ ...s, n: s.n + 1 })) } },
+      { name: 'writeThrow', kind: 'mutation', handler: async (_args, w) => { await w.update((s) => ({ ...s, n: s.n + 100 })); throw new Error('after a write on purpose') } },
+      { name: 'noWrite', kind: 'mutation', handler: (_args, w) => w.state.n },
+      { name: 'hang', kind: 'mutation', timeoutMs: 200, handler: async () => { await pause(500); return 'late' } },
+      { name: 'slow', kind: 'mutation', handler: async (_args, w) => { await pause(800); return w.update((s) => ({ ...s, slow: true })) } },
+      { name: 'quick', kind: 'mutation', timeoutMs: 200, handler: (_args, w) => w.update((s) => ({ ...s, quick: true })) },
+      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+    ],
+  }
+  wc.turnOther = { slug: 'turn-other', title: 'Turn other', program: 'root = Card([])', initialState: { m: 0 }, actions: [{ name: 'get', kind: 'query', handler: (_args, w) => w.state }] }
+  wc.turnFiber = wc.loader.ctx.plugin({ name: 'widgets-check-turn', inject: ['widgets'], apply(ctx) { wc.ctx3 = ctx; ctx.widgets.register(wc.turn); ctx.widgets.register(wc.turnOther) } })
+  await wc.turnFiber
+  const w = wc.ctx3.widgets
+  wc.turnOwn = (cursor) => w.changes(cursor).changes.filter((c) => c.slug === 'turn').map(({ kind, action, by, outcome, rev }) => ({ kind, action, by, outcome, rev }))
+  wc.turnCall = async (action) => {
+    const from = w.cursor()
+    wc.turnFrom = from
+    wc.micro = []
+    const answer = await w.call('turn', action, {}, { caller: 'turn-check' }).then((o) => ({ ok: true, rev: o.rev }), (error) => ({ ok: false, code: error.code, rev: error.rev }))
+    await pause(50)
+    return { answer, changes: wc.turnOwn(from), micro: wc.micro }
+  }
+  wc.listeningBefore = w.listening()
+  wc.turnSeen = []
+  // The listener that throws comes first, so a throw must not stop the listeners after it.
+  wc.badOff = w.listen(() => { throw new Error('a listener throws on purpose') })
+  wc.turnOff = w.listen((change) => {
+    if (change.slug !== 'turn') return
+    wc.turnSeen.push(change.kind)
+    if (change.kind === 'state') queueMicrotask(() => { wc.micro.push(wc.turnOwn(wc.turnFrom).map((c) => c.kind).join(',')) })
+  })
+  return { before: wc.listeningBefore, after: w.listening() }
+`
+
+/** turn_delivery.call_record: one call record when a mutation call ends, and the listeners of the service. */
+async function callRecord(host) {
+  const counts = await host.inspector.run(CALL_WIDGET)
+  check('call record: listen adds two listeners, and listening() counts them', counts?.after === counts?.before + 2, JSON.stringify(counts))
+  const run = (action) => host.inspector.run(`return wc.turnCall(${JSON.stringify(action)})`)
+  const kinds = (changes) => (changes ?? []).map((c) => c.kind).join(',')
+  const text = (value) => JSON.stringify(value)
+
+  // Seed the records of the slug, so no case waits on the seed write.
+  await run('get')
+
+  const twice = await run('twice')
+  const [state, call] = twice?.changes ?? []
+  check('call record: an action that calls w.update two times gives one state record and then one call record with outcome ok, while a listener added before the good one throws',
+    twice?.answer?.ok === true && kinds(twice.changes) === 'state,call' && call.outcome === 'ok' && call.action === 'twice' && call.by === 'turn-check'
+      && state.action === 'twice' && call.rev === state.rev && call.rev === twice.answer.rev, text(twice))
+  check('call record: the listener after the listener that throws gets the state record, and its microtask read of the log finds the call record',
+    text(twice?.micro) === text(['state,call']), text(twice?.micro))
+
+  const thrown = await run('writeThrow')
+  check('call record: an action that writes and then throws gives a call record with outcome handler-error and no state record',
+    thrown?.answer?.code === 'handler-error' && kinds(thrown.changes) === 'call' && thrown.changes[0].outcome === 'handler-error' && thrown.changes[0].rev === twice?.answer?.rev, text(thrown))
+
+  const none = await run('noWrite')
+  check('call record: an action with no w.update gives a call record with outcome ok alone',
+    none?.answer?.ok === true && kinds(none.changes) === 'call' && none.changes[0].outcome === 'ok' && none.changes[0].rev === none.answer.rev, text(none))
+
+  const hang = await run('hang')
+  await sleep(500)
+  const hangAfter = await host.inspector.run(`return wc.turnOwn(${JSON.stringify(await host.inspector.run('return wc.turnFrom'))})`)
+  check('call record: an action that runs past its limit gives a call record with outcome timeout, and nothing more after the handler ends',
+    hang?.answer?.code === 'timeout' && kinds(hangAfter) === 'call' && hangAfter[0].outcome === 'timeout', text({ hang, hangAfter }))
+
+  const query = await run('get')
+  check('call record: a query gives no call record', query?.answer?.ok === true && kinds(query.changes) === '', text(query))
+
+  const refused = await host.inspector.run(`
+    const from = wc.ctx3.widgets.cursor()
+    const code = await wc.ctx3.widgets.call('turn', 'nope', {}, { caller: 'turn-check' }).then(() => 'ok', (error) => error.code)
+    return { code, changes: wc.turnOwn(from) }`)
+  check('call record: a refused call (unknown-action) gives no call record', refused?.code === 'unknown-action' && kinds(refused.changes) === '', text(refused))
+
+  const busy = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const from = w.cursor()
+    const slow = w.call('turn', 'slow', {}, { caller: 'turn-check' }).then(() => 'ok', (error) => error.code)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const quick = await w.call('turn', 'quick', {}, { caller: 'turn-check' }).then(() => 'ok', (error) => error.code)
+    const slowEnd = await slow
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return { quick, slow: slowEnd, changes: wc.turnOwn(from).map(({ kind, action, outcome }) => kind + ':' + action + ':' + (outcome ?? '')) }`)
+  check('call record: a call that ends busy gives no call record; the call before it gives its own',
+    busy?.quick === 'busy' && busy.slow === 'ok' && text(busy.changes) === text(['state:slow:', 'call:slow:ok']), text(busy))
+
+  const timer = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const from = w.cursor()
+    await new Promise((resolve) => setTimeout(() => { w.update('turn', (s) => ({ ...s, tick: (s.tick ?? 0) + 1 }), { by: 'turn-timer' }).then(resolve, resolve) }, 10))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    return wc.turnOwn(from)`)
+  check('call record: a timer write gives a state record and no call record', kinds(timer) === 'state' && timer[0].by === 'turn-timer', text(timer))
+
+  // A listener runs outside the async context of the writer (listener_runs_in_call_context).
+  const outside = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const from = w.cursor()
+    const got = []
+    const jobs = []
+    let once = false
+    const off = w.listen((c) => {
+      if (c.slug === 'turn' && c.kind === 'call' && c.outcome === 'timeout') {
+        jobs.push(w.update('turn-other', (s) => ({ ...s, m: s.m + 1 }), { by: 'turn-listener' }).then(() => 'wrote', (e) => e.code))
+      }
+      if (c.slug === 'turn' && c.kind === 'state' && c.by === 'turn-outside' && !once) {
+        once = true
+        jobs.push(w.update('turn', (s) => ({ ...s, n: s.n + 1 }), { by: 'turn-listener' }).then(() => 'wrote', (e) => e.code))
+      }
+    })
+    const hang = await w.call('turn', 'hang', {}, { caller: 'turn-check' }).then(() => 'ok', (e) => e.code)
+    await w.update('turn', (s) => ({ ...s, n: s.n + 1 }), { by: 'turn-outside' })
+    got.push(...(await Promise.all(jobs)))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    off()
+    const recs = w.changes(from).changes.filter((c) => c.slug === 'turn' || c.slug === 'turn-other').map((c) => c.slug + ':' + c.kind + ':' + c.by + (c.outcome ? ':' + c.outcome : ''))
+    return { hang, got, recs }`)
+  check('call record: a listener that writes another widget at the call record of a timed-out call gets its own write with its own by',
+    outside?.hang === 'timeout' && outside.got?.[0] === 'wrote' && outside.recs.includes('turn-other:state:turn-listener'), text(outside))
+  check('call record: a listener that writes the same widget at the state record of a write outside a call gets its own write with its own by',
+    outside?.got?.[1] === 'wrote' && text(outside.recs.filter((r) => r.startsWith('turn:state:'))) === text(['turn:state:turn-outside', 'turn:state:turn-listener']), text(outside))
+
+  // A listener of a plugin leaves when the fiber of the plugin ends (listener_outlives_plugin).
+  const leak = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    let got = 0
+    const before = w.listening()
+    const fiber = wc.loader.ctx.plugin({ name: 'widgets-check-listen', inject: ['widgets'], apply(ctx) { wc.leakOff = ctx.widgets.listen(() => { got += 1 }) } })
+    await fiber
+    const during = w.listening()
+    await fiber.dispose()
+    const afterDispose = w.listening()
+    got = 0
+    await w.call('turn', 'noWrite', {}, { caller: 'turn-check' })
+    const calledAfter = got
+    wc.leakOff()
+    wc.leakOff()
+    const twice = w.listening()
+    const off = w.listen(() => {})
+    const added = w.listening()
+    off()
+    off()
+    return { before, during, afterDispose, calledAfter, twice, added, after: w.listening() }`)
+  check('call record: a listener leaves when the fiber of its plugin ends, and two runs of a disposer are safe',
+    leak?.during === leak?.before + 1 && leak.afterDispose === leak.before && leak.calledAfter === 0 && leak.twice === leak.before
+      && leak.added === leak.before + 1 && leak.after === leak.before, text(leak))
+
+  // An async listener that rejects (async_listener_kills_host). Last, because without the fix it ends the host.
+  const rejects = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const off = w.listen(async () => { throw new Error('an async listener rejects on purpose') })
+    const answer = await w.call('turn', 'twice', {}, { caller: 'turn-check' }).then(() => 'ok', (e) => e.code)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    off()
+    return { answer }`).catch((error) => ({ inspectorError: String(error) }))
+  await sleep(300)
+  const alive = await host.post('/api/widgets/turn/call', { action: 'get' }).then((r) => r.status, (e) => `fetch failed: ${e.message}`)
+  check('call record: an async listener that rejects does not fail the write and does not end the host', rejects?.answer === 'ok' && alive === 200, text({ rejects, alive }))
+
+  const seen = await host.inspector.run(`wc.turnOff(); wc.badOff(); return { seen: wc.turnSeen.length, before: wc.listeningBefore, after: wc.ctx3.widgets.listening() }`)
+  check('call record: after the disposers run, listening() gives the count from before', seen?.seen > 0 && seen.after === seen.before, text(seen))
+  await host.inspector.run('await wc.turnFiber.dispose()')
+}
+
 async function main() {
   const port = await freePort()
   const inspectPort = await freePort()
@@ -657,6 +833,7 @@ async function main() {
   try {
     // commit_at_end runs first, while requestTtlMs has its default, so a request record can not expire during a case.
     await commitAtEnd(host)
+    await callRecord(host)
     await firstHost(host)
     replay = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 5 }, requestId: 'restart-1' })
   } finally {
