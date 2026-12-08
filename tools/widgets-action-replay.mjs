@@ -22,6 +22,11 @@
  *   mutation of the slug runs, the later write of the hung handler is refused, and a retry runs
  *   the handler again.
  *
+ * - `lateCall`: the commit is on a slow disk when the timeout fires. The change log has the `state` record and then
+ *   the `call` record with `outcome: timeout-after-write`, the code that the call gives (turn_delivery.call_record).
+ * - `failCall`: the storage write of the commit fails. The change log has no `state` record and one `call` record
+ *   with `outcome: handler-error`, the code that the call gives (turn_delivery.call_record).
+ *
  * Set WIDGETS_ACTION_REPLAY to a comma list of replay names to run only those.
  * Prints `widgets-action-replay: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
@@ -472,7 +477,78 @@ async function nested() {
   }
 }
 
-const REPLAYS = { late, natural, overlap, crash, precommit, nested, hang }
+/** turn_delivery.call_record: one call on the replay widget, with its answer and the records of `fv` that it logged. */
+const CALL_RECORDS = (action) => `
+  const w = wc.ctx.widgets
+  const from = w.cursor()
+  const answer = await w.call('fv', ${JSON.stringify(action)}, {}, { caller: 'replay' }).then((o) => ({ ok: true, rev: o.rev }), (error) => ({ ok: false, code: error.code, rev: error.rev }))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  return { answer, changes: w.changes(from).changes.filter((c) => c.slug === 'fv').map(({ kind, action, outcome, rev }) => ({ kind, action, outcome, rev })), rev: w.get('fv').rev }
+`
+
+/** turn_delivery.call_record, slow disk: the call record of a commit that lands after the timeout. */
+async function lateCall() {
+  const host = await startHost(join(work, 'lateCall'))
+  try {
+    await host.inspector.run(WIDGET)
+    await seeded(host)
+    await host.inspector.run(SLOW_DISK)
+    await host.inspector.run('globalThis.__fvSlow = 1000')
+    let out
+    try {
+      out = await host.inspector.run(CALL_RECORDS('quickWrite'))
+    } finally {
+      await host.inspector.run('globalThis.__fvSlow = 0')
+    }
+    const [state, call] = out?.changes ?? []
+    check('lateCall: a commit on a slow disk at the timeout gives the state record and then the call record with outcome timeout-after-write, the code of the call',
+      out?.answer?.code === 'timeout-after-write' && out.changes.length === 2 && state.kind === 'state' && call.kind === 'call' && call.action === 'quickWrite'
+        && call.outcome === 'timeout-after-write' && call.rev === state.rev && call.rev === out.answer.rev, JSON.stringify(out))
+  } finally {
+    await host.close()
+  }
+}
+
+/**
+ * turn_delivery.call_record, failed storage write: the next rename of the json backend throws, as a full disk does.
+ * The json backend removes its temp file and keeps the record as it was.
+ */
+async function failCall() {
+  const host = await startHost(join(work, 'failCall'))
+  try {
+    await host.inspector.run(WIDGET)
+    await seeded(host)
+    await host.inspector.run(`
+      const fsp = process.getBuiltinModule('node:fs/promises')
+      if (!globalThis.__fvFailRename) {
+        globalThis.__fvFailRename = fsp.rename
+        fsp.rename = async (...args) => {
+          if (globalThis.__fvFail > 0) {
+            globalThis.__fvFail -= 1
+            throw Object.assign(new Error('ENOSPC: the replay fails this rename on purpose'), { code: 'ENOSPC' })
+          }
+          return globalThis.__fvFailRename(...args)
+        }
+        process.getBuiltinModule('node:module').syncBuiltinESMExports()
+      }
+      globalThis.__fvFail = 1
+      return true`)
+    let out
+    try {
+      out = await host.inspector.run(CALL_RECORDS('writeOnce'))
+    } finally {
+      await host.inspector.run('globalThis.__fvFail = 0')
+    }
+    const after = await state(host)
+    check('failCall: a failed storage write of the commit gives no state record and one call record with outcome handler-error, the code of the call',
+      out?.answer?.code === 'handler-error' && out.changes.length === 1 && out.changes[0].kind === 'call' && out.changes[0].action === 'writeOnce'
+        && out.changes[0].outcome === 'handler-error' && out.changes[0].rev === 0 && after.rev === 0 && after.n === 0, JSON.stringify({ out, after }))
+  } finally {
+    await host.close()
+  }
+}
+
+const REPLAYS = { late, natural, overlap, crash, precommit, nested, hang, lateCall, failCall }
 
 let exitCode = 1
 try {

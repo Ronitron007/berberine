@@ -664,7 +664,6 @@ const CALL_WIDGET = `
       { name: 'hang', kind: 'mutation', timeoutMs: 200, handler: async () => { await pause(500); return 'late' } },
       { name: 'slow', kind: 'mutation', handler: async (_args, w) => { await pause(800); return w.update((s) => ({ ...s, slow: true })) } },
       { name: 'quick', kind: 'mutation', timeoutMs: 200, handler: (_args, w) => w.update((s) => ({ ...s, quick: true })) },
-      { name: 'quickWrite', kind: 'mutation', timeoutMs: 200, handler: (_args, w) => w.update((s) => ({ ...s, n: s.n + 1 })) },
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },
     ],
   }
@@ -752,31 +751,6 @@ async function callRecord(host) {
     await new Promise((resolve) => setTimeout(resolve, 50))
     return wc.turnOwn(from)`)
   check('call record: a timer write gives a state record and no call record', kinds(timer) === 'state' && timer[0].by === 'turn-timer', text(timer))
-
-  // The commit is on a slow disk when the time limit ends: the same slow rename as the replay `late` of
-  // tools/widgets-action-replay.mjs, only for this case.
-  await host.inspector.run(`
-    const fsp = process.getBuiltinModule('node:fs/promises')
-    if (!globalThis.__turnRename) {
-      globalThis.__turnRename = fsp.rename
-      fsp.rename = async (...args) => {
-        if (globalThis.__turnSlow > 0) await new Promise((r) => setTimeout(r, globalThis.__turnSlow))
-        return globalThis.__turnRename(...args)
-      }
-      process.getBuiltinModule('node:module').syncBuiltinESMExports()
-    }
-    globalThis.__turnSlow = 1000
-    return true`)
-  let late
-  try {
-    late = await run('quickWrite')
-  } finally {
-    await host.inspector.run('globalThis.__turnSlow = 0; return true')
-  }
-  const [lateState, lateCall] = late?.changes ?? []
-  check('call record: a call whose commit lands after its time limit gives a state record and then a call record with outcome timeout-after-write',
-    late?.answer?.code === 'timeout-after-write' && kinds(late.changes) === 'state,call' && lateCall.outcome === 'timeout-after-write'
-      && lateCall.rev === lateState.rev && lateCall.rev === late.answer.rev, text(late))
 
   const seen = await host.inspector.run(`wc.turnOff(); wc.badOff(); return { seen: wc.turnSeen.length, before: wc.listeningBefore, after: wc.ctx3.widgets.listening() }`)
   check('call record: after the disposers run, listening() gives the count from before', seen?.seen > 0 && seen.after === seen.before, text(seen))
