@@ -41,10 +41,11 @@ import type { WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
-import type { CallToolResult, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
+import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
+import { ServerStoppedError } from './hold.ts'
 import { seedWidgets } from './seed.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
@@ -52,6 +53,9 @@ export type { CreationErrorCode } from './creation.ts'
 // The check tools/page-rebuild.mjs runs the page gates with no host (`kit.gates`).
 export { runPageGates } from './page-gate.ts'
 export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
+// The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
+export { hold, ServerStoppedError } from './hold.ts'
+export type { HoldEvent, HoldInput } from './hold.ts'
 import { LIBRARY_GUIDE } from './library-guide.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
@@ -109,7 +113,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -127,6 +131,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'widget-failed': 'The widget crashed the host and is quarantined. Do not retry. Change its files to bring it back, or tell the user the message.',
   'stale-cursor': 'The change feed was reset (a host restart or a gap). Call widget_list for the current state and use its cursor.',
   'internal-error': 'The host failed. Tell the user the message. Do not retry in a loop.',
+  'server-stopped': 'The MCP server stopped or reloaded while it held this call. Call the same tool again with the same input.',
   'bad-source': 'Pass the absolute path of a folder that holds src/index.ts. widget_template gives the files.',
   'gate-failed': 'Fix the code at each diagnostic, then call widget_install again with the same folder. Nothing was installed.',
   'slug-taken': 'A built-in widget has this slug. Change the slug in ctx.widgets.register, then call widget_install again.',
@@ -415,6 +420,14 @@ function toolError(code: ToolErrorCode, message: string, extra: { rev?: number |
   if (extra.setting !== undefined) error.setting = extra.setting
   if (extra.settingsFile !== undefined) error.settingsFile = extra.settingsFile
   return { isError: true, content: [{ type: 'text', text: JSON.stringify({ error }) }], structuredContent: { error } }
+}
+
+/**
+ * The answer of a held call that the stop of the MCP plugin ended (`turn_delivery.ends`): the tool error
+ * `server-stopped` with the next step of the tool, else the entry of `NEXT_STEP`.
+ */
+export function serverStopped(error: ServerStoppedError): CallToolResult {
+  return toolError('server-stopped', error.message, { nextStep: error.nextStep })
 }
 
 function send(res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}): void {
@@ -959,9 +972,19 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return row === undefined || row.epoch !== epoch ? undefined : { ...row, token }
   }
 
+  /**
+   * The stop signal of the plugin scope (`turn_delivery.hold`). A stop and a reload of the plugin abort it, so each held
+   * call ends with `server-stopped`.
+   */
+  const stopping = new AbortController()
+  ctx.effect(() => () => {
+    stopping.abort()
+  }, 'mcp: end the held calls')
+
   /** The answer of a failed tool call. A runtime error keeps its code; any other error is `internal-error`. */
   function failure(error: unknown): CallToolResult {
     if (error instanceof ModeOffError) return modeOff(error.mode)
+    if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
     if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
@@ -986,15 +1009,16 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   /**
    * Parse the tool input with `schema`, then run the tool body through {@link guarded}. With `mode`, the call first
-   * reads the settings file and does nothing when that mode is off (`modes.refusal`).
+   * reads the settings file and does nothing when that mode is off (`modes.refusal`). The body gets the abort signal of
+   * the request as its second input (`turn_delivery.hold`).
    */
-  function tool<S extends z.ZodType>(schema: S, run: (input: z.infer<S>) => Record<string, unknown> | Promise<Record<string, unknown>>, options: { mode?: GatedMode, invalidNextStep?: string } = {}): (input: unknown) => Promise<CallToolResult> {
-    return async (input) => {
+  function tool<S extends z.ZodType>(schema: S, run: (input: z.infer<S>, signal: AbortSignal) => Record<string, unknown> | Promise<Record<string, unknown>>, options: { mode?: GatedMode, invalidNextStep?: string } = {}): (input: unknown, context: ServerContext) => Promise<CallToolResult> {
+    return async (input, context) => {
       const { mode } = options
       if (mode !== undefined && !(await readSettings(settingsFile)).on[mode]) return modeOff(mode)
       const parsed = schema.safeParse(input ?? {})
       if (!parsed.success) return toolError('invalid-args', z.prettifyError(parsed.error), { nextStep: options.invalidNextStep })
-      return guarded(() => run(parsed.data))
+      return guarded(() => run(parsed.data, context.mcpReq.signal))
     }
   }
 

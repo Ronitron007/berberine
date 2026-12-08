@@ -161,6 +161,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/in-host-pin.mjs` checks the pin wrappers of `tools/in-host.mjs` with no host.
 
+- `tools/mcp-hold.mjs` checks the held-call helper of the MCP server with no host (spec `turn_delivery.hold`). It loads `berberine/mcp/lib/index.js`. Each of the four events must end a round: the end function, the time limit, an abort of the request, and the stop. The helper must give that event. After each event, the signals must have no abort listener of the helper, and the timer of the round must be gone. The stop must give the tool error `server-stopped`, with the next step of the tool or the entry of `NEXT_STEP`. Run `build:artifacts` before it.
+
 - `node --test tools/smoke-capture.test.mjs` checks the capture helper of `tools/smoke-capture.mjs` with no app. A capture that fails two times must give the image at the third try. A capture that always fails must give the error of its last try. The helper must also work when the check builds it again from its source text, as the smoke does in Electron main.
 
 - `tools/kit-service.mjs` checks the widget kit with a host and a new `DSH_HOME`: the kit versions, `add` and `remove`, `kit.refuseBuilds`, one React, the offline install at the start, and the page gates with an extra. It needs the npm registry. The host gets the pnpm of the app through `tools/fixtures/kit-host.mjs`.
@@ -295,6 +297,7 @@ node tools/widgets-crash-replay.mjs
 node tools/widget-kit-imports.mjs
 node tools/ui-sdk-load.mjs
 node tools/in-host-pin.mjs
+node tools/mcp-hold.mjs
 node tools/kit-service.mjs
 node tools/canvas.mjs
 node tools/kit-charts.mjs
