@@ -1256,7 +1256,9 @@ export function apply(ctx: Context, config: Config): void {
       try {
         // An async listener gives a promise. Its rejection is logged as a throw is, so it does not reach
         // `unhandledRejection`, which ends the host.
-        const result = fn(logged)
+        // turn_delivery.call_record: a listener runs outside the async context of the writer. Thus a write of the
+        // listener is its own write, with its own `by`, and the timeout of the call of the writer does not refuse it.
+        const result = slot.exit(() => fn(logged))
         if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') Promise.resolve(result).catch(listenerFailed)
       } catch (error) {
         listenerFailed(error)

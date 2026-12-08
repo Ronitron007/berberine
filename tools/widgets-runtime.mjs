@@ -667,7 +667,8 @@ const CALL_WIDGET = `
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },
     ],
   }
-  wc.turnFiber = wc.loader.ctx.plugin({ name: 'widgets-check-turn', inject: ['widgets'], apply(ctx) { wc.ctx3 = ctx; ctx.widgets.register(wc.turn) } })
+  wc.turnOther = { slug: 'turn-other', title: 'Turn other', program: 'root = Card([])', initialState: { m: 0 }, actions: [{ name: 'get', kind: 'query', handler: (_args, w) => w.state }] }
+  wc.turnFiber = wc.loader.ctx.plugin({ name: 'widgets-check-turn', inject: ['widgets'], apply(ctx) { wc.ctx3 = ctx; ctx.widgets.register(wc.turn); ctx.widgets.register(wc.turnOther) } })
   await wc.turnFiber
   const w = wc.ctx3.widgets
   wc.turnOwn = (cursor) => w.changes(cursor).changes.filter((c) => c.slug === 'turn').map(({ kind, action, by, outcome, rev }) => ({ kind, action, by, outcome, rev }))
@@ -751,6 +752,34 @@ async function callRecord(host) {
     await new Promise((resolve) => setTimeout(resolve, 50))
     return wc.turnOwn(from)`)
   check('call record: a timer write gives a state record and no call record', kinds(timer) === 'state' && timer[0].by === 'turn-timer', text(timer))
+
+  // A listener runs outside the async context of the writer (listener_runs_in_call_context).
+  const outside = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const from = w.cursor()
+    const got = []
+    const jobs = []
+    let once = false
+    const off = w.listen((c) => {
+      if (c.slug === 'turn' && c.kind === 'call' && c.outcome === 'timeout') {
+        jobs.push(w.update('turn-other', (s) => ({ ...s, m: s.m + 1 }), { by: 'turn-listener' }).then(() => 'wrote', (e) => e.code))
+      }
+      if (c.slug === 'turn' && c.kind === 'state' && c.by === 'turn-outside' && !once) {
+        once = true
+        jobs.push(w.update('turn', (s) => ({ ...s, n: s.n + 1 }), { by: 'turn-listener' }).then(() => 'wrote', (e) => e.code))
+      }
+    })
+    const hang = await w.call('turn', 'hang', {}, { caller: 'turn-check' }).then(() => 'ok', (e) => e.code)
+    await w.update('turn', (s) => ({ ...s, n: s.n + 1 }), { by: 'turn-outside' })
+    got.push(...(await Promise.all(jobs)))
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    off()
+    const recs = w.changes(from).changes.filter((c) => c.slug === 'turn' || c.slug === 'turn-other').map((c) => c.slug + ':' + c.kind + ':' + c.by + (c.outcome ? ':' + c.outcome : ''))
+    return { hang, got, recs }`)
+  check('call record: a listener that writes another widget at the call record of a timed-out call gets its own write with its own by',
+    outside?.hang === 'timeout' && outside.got?.[0] === 'wrote' && outside.recs.includes('turn-other:state:turn-listener'), text(outside))
+  check('call record: a listener that writes the same widget at the state record of a write outside a call gets its own write with its own by',
+    outside?.got?.[1] === 'wrote' && text(outside.recs.filter((r) => r.startsWith('turn:state:'))) === text(['turn:state:turn-outside', 'turn:state:turn-listener']), text(outside))
 
   // An async listener that rejects (async_listener_kills_host). Last, because without the fix it ends the host.
   const rejects = await host.inspector.run(`
