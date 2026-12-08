@@ -606,7 +606,7 @@ interface Runtime {
   committed(slug: string): string | undefined
   changes(since: string | undefined): { cursor: string, changes: WidgetChange[], reset?: true }
   cursor(): string
-  listen(fn: (change: WidgetChange) => void): () => void
+  listen(fn: (change: WidgetChange) => unknown): () => void
   listening(): number
 }
 
@@ -846,10 +846,11 @@ export class WidgetsService extends Service {
 
   /**
    * Call `fn` with each new change of the feed, in the write that makes it (`turn_delivery.call_record`). `fn` must only
-   * note the change: it runs inside the write. An error of `fn` is logged and does not fail the write.
+   * note the change: it runs inside the write. An error of `fn`, also the rejection of an async `fn`, is logged and
+   * does not fail the write.
    * @returns the disposer that removes `fn`.
    */
-  listen(fn: (change: WidgetChange) => void): () => void {
+  listen(fn: (change: WidgetChange) => unknown): () => void {
     return runtimeOf(this).listen(fn)
   }
 
@@ -1243,7 +1244,8 @@ export function apply(ctx: Context, config: Config): void {
   const epoch = randomUUID().slice(0, 8)
   const log: WidgetChange[] = []
   let seq = 0
-  const listeners = new Set<(change: WidgetChange) => void>()
+  const listeners = new Set<(change: WidgetChange) => unknown>()
+  const listenerFailed = (error: unknown): void => { ctx.logger.warn('widgets: a change listener threw', error) }
   function logChange(change: Omit<WidgetChange, 'seq' | 'at'>): void {
     seq += 1
     const logged = { seq, at: Date.now(), ...change }
@@ -1252,15 +1254,18 @@ export function apply(ctx: Context, config: Config): void {
     if (change.slug !== MAIN_SLUG) signalMain()
     for (const fn of [...listeners]) {
       try {
-        fn(logged)
+        // An async listener gives a promise. Its rejection is logged as a throw is, so it does not reach
+        // `unhandledRejection`, which ends the host.
+        const result = fn(logged)
+        if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function') Promise.resolve(result).catch(listenerFailed)
       } catch (error) {
-        ctx.logger.warn('widgets: a change listener threw', error)
+        listenerFailed(error)
       }
     }
   }
-  function listen(fn: (change: WidgetChange) => void): () => void {
+  function listen(fn: (change: WidgetChange) => unknown): () => void {
     // A wrapper of its own, so one function that listens two times has two disposers that each remove one.
-    const own = (change: WidgetChange): void => { fn(change) }
+    const own = (change: WidgetChange): unknown => fn(change)
     listeners.add(own)
     return () => { listeners.delete(own) }
   }

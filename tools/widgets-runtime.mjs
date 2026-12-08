@@ -752,6 +752,18 @@ async function callRecord(host) {
     return wc.turnOwn(from)`)
   check('call record: a timer write gives a state record and no call record', kinds(timer) === 'state' && timer[0].by === 'turn-timer', text(timer))
 
+  // An async listener that rejects (async_listener_kills_host). Last, because without the fix it ends the host.
+  const rejects = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    const off = w.listen(async () => { throw new Error('an async listener rejects on purpose') })
+    const answer = await w.call('turn', 'twice', {}, { caller: 'turn-check' }).then(() => 'ok', (e) => e.code)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    off()
+    return { answer }`).catch((error) => ({ inspectorError: String(error) }))
+  await sleep(300)
+  const alive = await host.post('/api/widgets/turn/call', { action: 'get' }).then((r) => r.status, (e) => `fetch failed: ${e.message}`)
+  check('call record: an async listener that rejects does not fail the write and does not end the host', rejects?.answer === 'ok' && alive === 200, text({ rejects, alive }))
+
   const seen = await host.inspector.run(`wc.turnOff(); wc.badOff(); return { seen: wc.turnSeen.length, before: wc.listeningBefore, after: wc.ctx3.widgets.listening() }`)
   check('call record: after the disposers run, listening() gives the count from before', seen?.seen > 0 && seen.after === seen.before, text(seen))
   await host.inspector.run('await wc.turnFiber.dispose()')
