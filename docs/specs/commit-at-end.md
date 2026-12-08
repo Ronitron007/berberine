@@ -79,15 +79,17 @@ These facts come from the report of the spike session. This spec did not run the
 
 - `w.update(fn)` runs `fn` at once on the draft. The promise resolves with the new draft. The runtime stores nothing, logs no record, and sends no page frame.
 
-- At the first `w.update` of a call, the draft starts as a deep copy (`structuredClone`) of the stored state. Thus a transform that changes its input in place changes only the draft.
+- The first `w.state` read or the first `w.update` of a call makes the draft, a deep copy (`structuredClone`) of the stored state. Thus a transform that changes its input in place changes only the draft.
 
-- `w.state` gives the draft when the draft exists. Else it gives the stored state.
+- In a mutation, `w.state` gives the draft. After the handler ended or after the timeout, `w.state` gives a deep copy of the stored state. In a query, `w.state` gives the stored state.
 
 - A `ctx.widgets.update` of the slug of the call does the same as `w.update`. This applies to a write from the async context of the call before the handler ends.
 
-- When the handler returns with success and a draft exists, the runtime stores the draft in the commit. The commit adds 1 to the revision and holds the write mark of a keyed call. It logs one `state` record and sends one page frame.
+- When the handler returns with success and a `w.update` changed the draft, the runtime stores the draft in the commit. The commit adds 1 to the revision and holds the write mark of a keyed call. It logs one `state` record and sends one page frame.
 
-- A handler that returns with success and has no draft stores nothing. The call logs no `state` record and answers with the current revision.
+- A handler that returns with success and calls no `w.update` stores nothing. The call logs no `state` record and answers with the current revision.
+
+- An in-place change of the object of `w.state` with no `w.update` changes only the draft. The runtime drops that draft. To store a change, a handler calls `w.update`.
 
 - The call answers after the commit settles, with the result of the handler and the revision of the commit.
 
@@ -125,9 +127,9 @@ A handler can have an effect outside its state, such as a `fetch` that posts. A 
 
 The test gate runs each action of a new widget one time in `deepwidgets/mcp/src/testrun-child.ts`. Its stand-in for the service `widgets` must obey `commit_at_end.rules`. Thus a gate run sees the behavior of the host.
 
-- Each mutation call of the stand-in has a draft. `w.update` changes the draft, and `w.state` reads it. The first `w.update` makes a deep copy of the stored state.
+- Each mutation call of the stand-in has a draft. `w.update` changes the draft, and `w.state` reads it. The first `w.state` read or the first `w.update` makes a deep copy of the stored state. After the handler ended or ran past its limit, `w.state` gives a deep copy of the state map.
 
-- When the handler returns with success, the stand-in puts the draft into its state map in one step.
+- When the handler returns with success and a `w.update` changed the draft, the stand-in stores the draft in one step.
 
 - When the handler throws or runs past the limit of the stand-in, the stand-in drops the draft.
 
@@ -147,7 +149,7 @@ This spec defers atomic writes across two slugs (`commit_at_end.deferred`). No h
 
 ## Changes to `widget_fv.action` `commit_at_end.widget_fv`
 
-The unit `commit.docs` puts the new text into `docs/specs/widget-fv.md`. Until then, this table wins over that section.
+The unit `commit.docs` put the new text into `docs/specs/widget-fv.md`.
 
 | Old text | New text |
 |---|---|
@@ -245,7 +247,7 @@ The operator did not decide these details. The author settled each one, and the 
 
 | Detail | Choice | Reason |
 |---|---|---|
-| The start of the draft | A deep copy at the first `w.update` | The domain gives the live object (`packages/storage/storage-domain/src/domain.ts`, `get`). Without a copy, a transform that changes its input in place changes the stored object before the commit (read). |
+| The start of the draft | A deep copy at the first `w.state` read or `w.update` | The domain gives the live object (`packages/storage/storage-domain/src/domain.ts`, `get`). Without a copy, a transform that changes its input in place changes the stored object before the commit (read). A read before the first `w.update` gave the live object too (finding `draft_aliases_live` of [Ronitron007/deepWidgets#284](https://github.com/Ronitron007/deepWidgets/pull/284)). |
 | A `ctx.widgets.update` of the slug of the call, in the handler | It changes the draft | The same write must not have two meanings in one handler. The spike does the same (read). |
 | A `ctx.widgets.update` from the async context of the call, after the handler ended | A write outside a call | A timer that the handler starts must still write. The spike does the same (read). |
 | The promise of `w.update` | It resolves at once with the new draft | No storage write occurs. `canvas` reads the resolved value (read, `deepwidgets/mcp/widget/seed/canvas/src/index.ts:450`). |
@@ -280,6 +282,7 @@ The operator did not decide these details. The author settled each one, and the 
 | A mutation writes and then hangs past its limit | `timeout`. Nothing stored, also 1 s after the answer. A `w.update` after the answer gets `timeout`. |
 | The disk is slow at the commit when the limit passes | `timeout-after-write` with the revision of the commit. A retry with the same `requestId` gives the same answer and does not run the handler. |
 | `w.state` after a `w.update` in the same call | It gives the draft. |
+| A mutation changes the object of `w.state` in place and calls no `w.update` | Nothing stored. The next action does not see the change. |
 | A mutation that does not call `w.update` | The revision does not change, and no `state` record. |
 | A transform changes its input in place, and the handler then throws | The stored state does not change. |
 | A keyed mutation throws, and the agent retries with the same `requestId` | The handler runs a second time. |
@@ -294,9 +297,18 @@ The operator did not decide these details. The author settled each one, and the 
 | The model `action_contract` | Each run gives the new baseline. The mutant `commit_each_write` breaks `OneCommitPerCall`, and the mutant `commit_on_throw` breaks `ThrowStoresNothing`. |
 | The product widgets `sample`, `canvas`, and `main` | `tools/canvas.mjs` and `tools/widgets-main.mjs` pass with no change to their assertions. |
 
-## Open points `commit_at_end.open`
+## Accepted limits `commit_at_end.limits`
 
-- A handler can change the object of `w.state` in place before its first `w.update`. That change reaches the stored object at once. Today the same holds. This spec does not design a defense.
+The reviews of [Ronitron007/deepWidgets#284](https://github.com/Ronitron007/deepWidgets/pull/284) found these limits. The operator accepted each one with no code change. Each label comes from the review.
+
+| Finding | Limit | Label |
+|---|---|---|
+| `timer_dead_after_taw` | A call that gives `timeout-after-write` committed, but the runtime aborted its signal. Each later `ctx.widgets.update` from a timer of that call gets `timeout`. With the pattern for slow work of `commit_at_end.author`, the widget then stays at its `working` status. This needs a slow disk at the commit. | inferred |
+| `clone_throws` | A state that holds a function stays in memory after its commit, because the domain keeps the object. The next deep copy of that state throws. Each mutation call of that slug that reads `w.state` or calls `w.update` then fails until the host starts again. Only a handler that misuses the state can cause this. | inferred |
+| `late_read_untested` | No check covers the deep copy of `w.state` after the handler ended or after the timeout (commit `bda0596321`). The fix is one deep copy in one place. | read |
+| `held_draft_ref` | The commit stores the object of the draft, not a copy. A handler that keeps the object of `w.state` and changes it after its end could change the stored state. This is the same kind of misuse as `clone_throws`. | a guess |
+
+## Open points `commit_at_end.open`
 
 - A query can change the object of `w.state` in place. Today the same holds.
 
