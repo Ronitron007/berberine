@@ -177,7 +177,7 @@ No tool gives the full list of plugins. The app has 230 host rows, and the opera
 
 - When the time limit comes first, the tool gives the state of now (`previewing`, `waiting`, or `applying`) and the request id. The agent calls the tool again with `{ id }`, and the tool waits again.
 
-- The wait uses the parts of `turn.await` (`docs/plans/widget-turn-delivery.md`). The wrapper `tool()` gives the handler the abort signal. When the client closes the connection, the wait ends and removes its listener. When the MCP plugin stops, each held wait ends with the tool error `server-stopped`, and its next step is to call again with `{ id }`.
+- The wait uses the helper of the unit `turn.hold` (`turn_delivery.hold` in `docs/specs/widget-turn-delivery.md`). The wrapper `tool()` gives the handler the abort signal. When the client closes the connection, the wait ends and removes its listener. When the MCP plugin stops, each held wait ends with the tool error `server-stopped`. The tool gives the helper its own next step: call again with `{ id }`.
 
 - A held call of 45 s must pass the stdio adapter and the forwarder of Electron main. The unit `turn.desktop_path` checks this path.
 
@@ -442,7 +442,7 @@ The package half, `grants.packages`, has four units. Each unit is one PR with a 
 | Unit | What it builds | Check | What it needs first |
 |---|---|---|---|
 | `grants.kit_preview` | The calls `preview(spec)` and `applyPreview(preview)` of the service `kit`, the preview folders, and the code `preview-stale` (`grants.preview`, `grants.apply`) | `node tools/kit-service.mjs` gets the cases of the spike: `date-fns@^4`, `esbuild@^0.25` with its install script, a name that npm does not have, a package of `kit.refuseBuilds`, a move of the current version, and a removed tarball. The apply must install the version of the preview. | Nothing |
-| `grants.requests` | The service `grants` of `@berberine/mcp` with the request file and the states. The mode `kit` with `kit_request`, its wait, and the call with `id`. The mutations Allow and Deny of `main`, with no page. | `node tools/widgets-mcp.mjs` and `node tools/widgets-main.mjs` get the cases of `grants.request.states`, `grants.tools.wait`, `grants.tools.answers`, and `grants.tools.refusals`, also a host start in `previewing` and in `applying`. | `grants.kit_preview`, `turn.await` |
+| `grants.requests` | The service `grants` of `@berberine/mcp` with the request file and the states. The mode `kit` with `kit_request`, its wait, and the call with `id`. The mutations Allow and Deny of `main`, with no page. | `node tools/widgets-mcp.mjs` and `node tools/widgets-main.mjs` get the cases of `grants.request.states`, `grants.tools.wait`, `grants.tools.answers`, and `grants.tools.refusals`, also a host start in `previewing` and in `applying`. | `grants.kit_preview`, `turn.hold` |
 | `grants.card` | The section "Requests" and the package card in the Widgets tab, and the switch of the mode `kit` | `DSH_SMOKE_MAIN=1` gets steps: a `kit_request` shows a card with the exact version, Allow adds the package, Deny gives `denied`, and Allow is off while a kit change runs. | `grants.requests` |
 | `grants.signal` | The menu bar mark and the notification | `DSH_SMOKE_MAIN=1` gets steps for the mark and for one notification for two requests. | `grants.card`, the spike `grants.spikes.notification`, and `turn.desktop_path` for a held call through the app |
 
@@ -452,7 +452,7 @@ The package half, `grants.packages`, has four units. Each unit is one PR with a 
 
 The package half comes first, because the kit exists and each spike of `grants.plugins` is open. The plan goes in `docs/plans/grants.md`.
 
-`widget_await` is not in the code on 2026-12-08. Its units `turn.call_record`, `turn.await`, and `turn.desktop_path` (`docs/plans/widget-turn-delivery.md`) have task files and no merged code. `grants.requests` needs only the parts of `turn.await` that pass the abort signal and end held waits with `server-stopped`.
+`widget_await` is not in the code on 2026-12-08. Its units `turn.call_record`, `turn.hold`, `turn.await`, and `turn.desktop_path` (`docs/plans/widget-turn-delivery.md`) have task files and no merged code. `grants.requests` needs only `turn.hold`. That unit passes the abort signal, ends held waits with `server-stopped`, and gives one helper that `kit_request` uses. It needs no unit of the runtime, so `grants.requests` does not wait for `turn.call_record` or `turn.await`.
 
 ## Checked facts `grants.checked`
 

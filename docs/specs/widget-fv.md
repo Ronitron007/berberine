@@ -8,17 +8,19 @@ This spec adds rules to `widget_mvp.runtime.contract` and `widget_phase2`. When 
 
 These rules add to `widget_mvp.runtime.contract`.
 
-- A call that gives `timeout` wrote nothing. After the write of a call starts, the timeout does not stop the call. The call gives its real result when the write settles.
+On 8 December 2026, the unit `commit.docs` put the text of `commit_at_end.widget_fv` into six rules of this section. A mutation call now stores its state in one commit at its end (`commit_at_end`).
 
-- The queue slot of a call frees only after its write settles. Thus two writes of one slug never overlap.
+- A call that gives `timeout` stored nothing. The timeout stops a call at each moment before its commit point. After the commit point, the timeout does not stop the call. The call gives its real result when the commit settles.
 
-- The state record and the request record of a mutation land in one storage write. A crash between two writes can not occur. One way to do this is to keep the request records of a slug in its state record.
+- The queue slot of a call frees only after its commit settles. Thus two commits of one slug never overlap.
 
-- A call that wrote gives a request record. A retry of that call gives `replayed: true` and does not write again.
+- The state and the write mark of a keyed call land in the commit, in one storage write. The state record of the slug keeps the write marks.
 
-- When the timeout fires after the write of a call started, the call waits only for its started writes to settle. Then the call gives the code `timeout-after-write`, HTTP status 504, and the new revision. Its request record holds that answer. The slot frees at that time.
+- A call that committed gives a request record. A retry of that call gives `replayed: true` and does not run again. A call that stored nothing gives no request record. A retry of that call runs the handler again.
 
-- After a call gives its answer, each later write of that call is refused. Thus a handler that hangs after its write never holds the slot.
+- When the timeout fires after the commit point, the call waits only for the commit to settle. Then the call gives the code `timeout-after-write`, HTTP status 504, and the new revision. Its request record holds that answer. The slot frees at that time.
+
+- After the timeout, the runtime refuses each later `w.update` of the call with `timeout`. After the handler ends, it refuses each later `w.update` with `handler-error`. Thus a handler that hangs never holds the slot past its limit.
 
 - Code before `widget.action_settle` can not open a state record that holds request records. A downgrade past this unit is not supported.
 

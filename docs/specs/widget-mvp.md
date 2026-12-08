@@ -67,7 +67,7 @@ The runtime opens the storage domain `widgets`, version 1, with the json backend
 
 - A job that waits in the queue longer than its timeout fails with `busy` and does not run.
 
-- Each action has a timeout: the action value, else the widget value, else 5 s. At the timeout, the runtime aborts `w.signal` and refuses each later write of that call.
+- Each action has a timeout: the action value, else the widget value, else 5 s. At the timeout, the runtime aborts `w.signal` and refuses each later write of that call. A call that gives `timeout` stored nothing.
 
 - The runtime checks `args` with zod before the queue.
 
