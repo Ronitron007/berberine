@@ -86,10 +86,17 @@ A mutation call can end with no `state` record. The call fails, or its handler s
 | The handler throws | `call` with `outcome: handler-error` |
 | The time limit of the call ends before the commit | `call` with `outcome: timeout` |
 | The time limit of the call ends during the commit | `state`, then `call` with `outcome: timeout-after-write` |
+| The storage write of the commit fails | `call` with `outcome: handler-error`. When the time limit ended during that commit, `call` with `outcome: timeout`. |
+
+The author read the row for a failed storage write from `execute` and `writeNow` in `berberine/widgets/src/index.ts`. The runtime logs the `state` record only after the storage write resolves.
 
 Rules:
 
 - For a call that stores state, the runtime logs the `state` record and then the `call` record with no `await` between them. No reader of the log gets the `state` record of a call without its `call` record.
+
+- For a call that stores state, the outcome is `ok` or `timeout-after-write`. The runtime fixes it when the commit settles, at the place of the `state` record. It reads the abort flag of the call there. With no abort, the outcome is `ok`. After an abort, the outcome is `timeout-after-write`.
+
+- The answer of the call reads the same abort flag after the commit settles. No timer can run between the two reads, because only microtasks come between them. Thus the `call` record and the answer give the same outcome (inferred from `execute`).
 
 - A query gives no `call` record, because it changes nothing.
 
@@ -119,25 +126,53 @@ Rules:
 | `{status: "reset", cursor}` | The log can not answer from `since`. Read `widget_list` and the widgets again, then wait from `cursor`. |
 | A tool error | Bad input, the mode refusal, or `server-stopped` (`turn_delivery.ends`). |
 
+Notes on the result shape `turn_delivery.tool.shape`:
+
+- `widget_changes` gives an old cursor as `error.code: stale-cursor` in its result. `widget_await` gives `status: reset`. Both shapes stay, so no consumer of `widget_changes` breaks.
+
+- A cursor that does not parse gives `reset`, as the method `changes` of the runtime does.
+
+- A slug with a typo waits until its time limit, because a slug with no widget yet is valid. This spec accepts that cost.
+
 Rules, each with its reason:
 
 - The tool gives each match, not only the first one. A wait that starts after a burst gives the whole burst in one result.
 
 - A held wait ends at its first match. The tool has no rule that holds a wait during a call. With `commit_at_end`, no record of the log shows a call that still runs.
 
-- The listener does no work in the write. It only ends the held round. The tool then examines the log again, after the synchronous step of the write. Thus the `state` record and the `call` record of one call come in one result.
+- The listener does almost no work in the write. It moves the examined place past a record that does not match. At a match, it ends the held round. The tool then examines the log again, after the synchronous step of the write. Thus the `state` record and the `call` record of one call come in one result.
 
-- A reload needs no rule. A reload, and an install over a widget that exists, log `removed` and `added` in one synchronous step (`widgets/src/index.ts`, `entry.end` and `promote`). Thus one result has both. A Turn off and a `widget_remove` log `removed` alone.
+- Each round examines the log from the last place that the host examined, not from `since` (`turn_delivery.tool.place`). The listener gets each record in order, so the examined place stays in the log. Without this rule, 1000 records that do not match in 45 s give `reset`. Then a later `call` match is lost.
+
+- A standby can take the slug at a reload, and at an install over a widget that exists. Then the runtime logs `removed` and `added` in one synchronous step (`widgets/src/index.ts`, `entry.end` and `promote`). One result has both.
+
+- A same-row HMR of a built-in widget has no standby. It logs `removed` and `added` apart, so a wait can end with `removed` alone (review finding `reload.hmr`, not run). A Turn off and a `widget_remove` log `removed` alone. In each case, a consumer reads `widget_list` before it ends a workflow (`turn_delivery.consumer`).
 
 - The host applies the `main` exclusion before it matches. Today `widget_changes` filters after the read, which can leave an empty result that advances no workflow.
 
 - The host examines the log first and adds a listener second, in one synchronous block. The host runs on one thread, so no record can land between the two steps.
 
-- A slow reader can not delay a write, because the listener only ends the round.
+- A slow reader can not delay a write, because the listener only moves a place or ends the round.
 
 - The tool holds no place in the queue of a widget.
 
 - The description of the tool names the filter for one action: `kinds: ["call"]` with `actions`. The description is the one text that each model reads. In the runs of `turn_delivery.runs`, the model that did not read the guide used no filter.
+
+### The examined place `turn_delivery.tool.place`
+
+A held wait keeps one examined place. The place is a cursor `<epoch>:<seq>`.
+
+1. The first round examines the log from `since`. When no record matches, the place becomes the cursor of that read.
+
+2. The listener gets each new record in the write that logs it. When the record does not match, the listener sets the place to the `seq` of that record.
+
+3. When the record matches, the listener ends the round. It does not move the place.
+
+4. The next round examines the log from the place. It finds the match and each record after it in the same synchronous step.
+
+5. At the time limit, the tool examines the log from the place one more time. With no match, it gives `timeout` with the cursor of that read.
+
+Thus a writer of another widget can not push the place of a held wait out of the log. A consumer can still get `reset` between two calls, after a long model turn (`turn_delivery.costs`).
 
 ## What ends a wait `turn_delivery.ends`
 
@@ -149,9 +184,36 @@ Rules, each with its reason:
 | The client closes the connection | Nothing. The handler gets an abort signal about 300 ms later and removes the listener. | ran, SDK 2.2.0 probe |
 | A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts` and `berberine-mcp-port.ts` |
 | A direct HTTP client sends only `notifications/cancelled` | The wait stays until its time limit. Each request builds its own server, so the message does not reach the held handler. | ran, SDK 2.2.0 probe |
-| The host stops during a wait | An error `outcome-unknown` from the adapter, not `reset`. A wait is read-only, so the client calls again with the same cursor and then gets `reset`. | read, `berberine-mcp-port.ts` and `adapter.ts` |
+| The host stops during a wait | The forwarder of Electron main gives 502 to the adapter. The adapter gives the error `outcome-unknown`, not `reset`. A wait is read-only. The client calls again with the same cursor and gets `reset`. | read, `berberine-mcp-port.ts` and `adapter.ts` |
 
 The abort signal is `ctx.mcpReq.signal`. The wrapper `tool()` of `mcp/src/index.ts` drops the second argument of a handler today. It must pass the signal on.
+
+### The held-call helper `turn_delivery.hold`
+
+The unit `turn.hold` adds one helper for a tool that holds its call. The tools `widget_await` and `kit_request` use it (`grants.tools.wait` of [the spec `grants`](grants.md)). The helper does not use the service `widgets`.
+
+- The wrapper `tool()` gives the handler `ctx.mcpReq.signal` as its second argument.
+
+- The MCP plugin has one stop signal for its scope. An `AbortController` aborts it when the plugin stops or reloads.
+
+- The helper takes four inputs: the request signal, the stop signal, a time limit, and an end function. The tool calls the end function to end the round. The helper combines the two signals with `AbortSignal.any`, as `adapter.ts` does.
+
+- A held round ends at the first of four events. These are a call of the end function, the time limit, an abort of the request, and the stop. The helper gives the event to the tool.
+
+- At each end, the helper removes its abort listener and clears its timer. Thus the count of listeners returns to its value before the hold.
+
+- At the stop, the tool gives the tool error `server-stopped`. The helper takes a `nextStep` for that error, and `toolError` already accepts one. With no `nextStep`, the error gives the entry `server-stopped` of `NEXT_STEP`. That entry tells the agent to call again with the same input. The tool `kit_request` tells the agent to call again with `{ id }`.
+
+Prior art, read on 8 December 2026:
+
+| Part | Where | Choice |
+|---|---|---|
+| `AbortSignal.any` of two signals, and an abort listener with `{ once: true }` | `berberine/mcp/src/adapter.ts`, `apps/desktop/src/file-actions.ts` | Adopted |
+| `ctx.mcpReq.signal` | SDK 2.2.0, the context of a request handler | Adopted |
+| The set `heldWaits` and the error `ServerStoppedError` | The experiment commit `e5e9670165` | A source of parts. One stop signal takes the place of the set. |
+| Progress notifications through `ctx.mcpReq.notify` | SDK 2.2.0 | Not adopted. Progress resets a client time limit only when the client sets `resetTimeoutOnProgress`. No checked client documents that for a tool call. |
+
+No package or SDK part holds a tool call until an event of the app.
 
 ## How a consumer uses it `turn_delivery.consumer`
 
@@ -216,7 +278,7 @@ Codex did not run. The runs had no failed submit and no slow person.
 
 ## Costs that stay `turn_delivery.costs`
 
-- The log is one ring for all widgets. A widget that writes 30 times each second fills it in about 33 s (inferred). A consumer of a quiet widget then gets `reset` after each long model turn. The snapshot recovers the state. The unit `perf.live_frames` of the [performance roadmap](../explore/perf/roadmap.md) lowers the write rate of such a widget.
+- The log is one ring for all widgets. A widget that writes 30 times each second fills it in about 33 s (inferred). A consumer of a quiet widget then gets `reset` after each long model turn. A held wait does not get `reset` from such a widget (`turn_delivery.tool.place`). The snapshot recovers the state. The unit `perf.live_frames` of the [performance roadmap](../explore/perf/roadmap.md) lowers the write rate of such a widget.
 
 - A match costs one model turn. A filter that is too wide costs many turns.
 
@@ -244,28 +306,41 @@ Codex did not run. The runs had no failed submit and no slow person.
 
 ## Acceptance `turn_delivery.acceptance`
 
-| Case | Result |
-|---|---|
-| A write lands before the wait starts, after the cursor | `changed` at once |
-| A submit action calls `w.update` two times and ends `ok`, during a held wait with no `kinds` filter | One `state` record and one `call` record with `outcome: ok`, in one `changed` result |
-| A listener gets the `state` record of a call | The log already has the `call` record of that call when the listener returns to the event loop |
-| A submit action calls `w.update` and then throws | A `call` record with `outcome: handler-error` and no `state` record |
-| A mutation that calls no `w.update` ends | A `call` record with `outcome: ok` and no `state` record |
-| A submit action throws, during a held wait with `kinds: ["state"]` and its action name | No match |
-| A timer of the same widget writes, during a held wait with no `kinds` filter | `changed` with one `state` record that has no action name |
-| A timer of a second widget writes | No match for a filter on the first widget |
-| An agent writes and waits with `excludeSelf` | Its own records do not match. A write of the page matches, with `by: page`. |
-| A reload of the widget during a held wait | `removed` and then `added` in one result |
-| A Turn off of the widget during a held wait | `removed` alone |
-| The MCP row turns off during a held wait | The wait ends in at most 2 s with `server-stopped`, and the count of listeners returns to its value before the wait |
-| A call ends `busy` | No `call` record |
-| No change in the time limit | `timeout` with a cursor that a next call accepts |
-| A cursor from before a host start | `reset` |
-| A wait of 30 s through the stdio adapter and the forwarder | The result arrives. The 10 s send budget of the adapter does not end it. |
-| The client closes during a wait | The count of listeners returns to its value before the wait |
-| A `widget_call` during a held wait of the same agent | It answers with no delay |
-| The slug `main` | `unknown-widget`, and no record of `main` is in a result |
-| The description of `widget_await` in `tools/list` | It names `kinds: ["call"]` with `actions` as the filter for one action |
+The column "Check" names the script that runs each case. The plan gives the unit of each script.
+
+| Case | Result | Check |
+|---|---|---|
+| A write lands before the wait starts, after the cursor | `changed` at once | `tools/widgets-mcp.mjs` |
+| A submit action calls `w.update` two times and ends `ok`, during a held wait with no `kinds` filter | One `state` record and one `call` record with `outcome: ok`, in one `changed` result | `tools/widgets-mcp.mjs` |
+| A listener gets the `state` record of a call | The log already has the `call` record of that call when the listener returns to the event loop | `tools/widgets-runtime.mjs` |
+| A submit action calls `w.update` and then throws | A `call` record with `outcome: handler-error` and no `state` record | `tools/widgets-mcp.mjs` |
+| A mutation that calls no `w.update` ends | A `call` record with `outcome: ok` and no `state` record | `tools/widgets-mcp.mjs` |
+| A mutation runs past its time limit before its commit | A `call` record with `outcome: timeout` and no `state` record | `tools/widgets-runtime.mjs` |
+| The disk is slow at the commit when the time limit passes | A `state` record, then a `call` record with `outcome: timeout-after-write`. The call gives the same code. | `tools/widgets-action-replay.mjs` |
+| The storage write of the commit fails | A `call` record with `outcome: handler-error` and no `state` record. The call gives the same code. | `tools/widgets-action-replay.mjs` |
+| A submit action throws, during a held wait with `kinds: ["state"]` and its action name | No match | `tools/widgets-mcp.mjs` |
+| A timer of the same widget writes, during a held wait with no `kinds` filter | `changed` with one `state` record that has no action name | `tools/widgets-mcp.mjs` |
+| A timer of a second widget writes | No match for a filter on the first widget | `tools/widgets-mcp.mjs` |
+| During a held wait on the first widget, a second widget writes 1100 times. Then a submit of the first widget ends. | `changed` with the `call` record of the submit, not `reset` | `tools/widgets-mcp.mjs` |
+| During a held wait on the first widget, a second widget writes 1100 times. The first widget does not change. | `timeout` with a cursor that a next call accepts, not `reset` | `tools/widgets-mcp.mjs` |
+| An agent writes and waits with `excludeSelf` | Its own records do not match. A write of the page matches, with `by: page`. | `tools/widgets-mcp.mjs` |
+| An install over the widget, with a standby, during a held wait | `removed` and then `added` in one result | `tools/widgets-mcp.mjs` |
+| A Turn off of the widget during a held wait | `removed` alone | `tools/widgets-mcp.mjs` |
+| The MCP row turns off during a held wait | The wait ends in at most 2 s with `server-stopped`, and the count of listeners returns to its value before the wait | `tools/widgets-mcp.mjs` |
+| The helper of `turn.hold` gets one of its four events | It gives that event. After each event, the two signals have no abort listener of the helper. | `tools/mcp-hold.mjs` |
+| The stop of the helper with a `nextStep`, and with no `nextStep` | `server-stopped` with that next step, and with the entry of `NEXT_STEP` | `tools/mcp-hold.mjs` |
+| A call ends `busy` | No `call` record | `tools/widgets-mcp.mjs` |
+| No change in the time limit | `timeout` with a cursor that a next call accepts | `tools/widgets-mcp.mjs` |
+| A cursor from before a host start | `reset` | `tools/widgets-mcp.mjs` |
+| The client closes during a wait | The count of listeners returns to its value before the wait | `tools/widgets-mcp.mjs` |
+| A `widget_call` during a held wait of the same agent | It answers in at most 200 ms | `tools/widgets-mcp.mjs` |
+| The slug `main` | `unknown-widget`, and no record of `main` is in a result | `tools/widgets-mcp.mjs` |
+| The description of `widget_await` in `tools/list` | It names `kinds: ["call"]` with `actions` as the filter for one action | `tools/widgets-mcp.mjs` |
+| Behind the forwarder of Electron main, a fake host holds a POST for 45 s. Then it answers. | The answer arrives | `tools/widgets-mcp-port.mjs` |
+| Behind the forwarder, a fake host holds a POST for 45 s. Then it resets the connection. | 502 with no `Retry-After`, not before 45 s | `tools/widgets-mcp-port.mjs` |
+| A wait of 45 s with no change, through the stdio adapter and a CLI host | `timeout`. The 10 s send budget of the adapter does not end it. | `tools/connect-adapter.mjs` |
+| A cancel on standard input during a wait through the stdio adapter | The count of listeners in the host returns to its old value | `tools/connect-adapter.mjs` |
+| A kill of the CLI host during a wait through the stdio adapter | The error `outcome-unknown`. After the host starts again, a call with the same cursor gives `reset`. | `tools/connect-adapter.mjs` |
 
 ## Open points `turn_delivery.open`
 
@@ -290,3 +365,22 @@ On 3 December 2026 an independent reviewer ran the experiment branch. On 4 and 5
 | The value `user` of `by` became `page` ([Ronitron007/deepWidgets#260](https://github.com/Ronitron007/deepWidgets/pull/260)) | The rows that name `page` |
 
 The first draft of this spec said that a burst of five writes costs one model turn. That holds only for a wait that starts after the burst.
+
+## The review of 8 December 2026 `turn_delivery.review_fable`
+
+A Fable reviewer read this spec, its plan, and its task files at `origin/main` `53c95156ab`. The table maps each finding to its change.
+
+| Finding | Change |
+|---|---|
+| `stale.lock`: the task files named the old machine lock | The task files name `/tmp/berberine-smoke.lock`. The commit `f29dae62d7` made this change. |
+| `stale.paths`: the plan and the task files named the old folders | The plan and the task files name `berberine/`, `berberine-mcp-port.ts`, and `@berberine/mcp`. The commit `f29dae62d7` made most of this change. The `git diff` commands of the experiment keep the old paths. |
+| `desktop_path.mutant`: no check could fail on its mutant | The forwarder case moves to the proxy part of `tools/widgets-mcp-port.mjs`. The `outcome-unknown` case stays in `tools/connect-adapter.mjs`. Each check has its own mutant (`turn_delivery.plan.units`). |
+| `await.ring_reset`: 1000 records that do not match gave `reset` to a held wait | `turn_delivery.tool.place`, and two rows of `turn_delivery.acceptance` |
+| `grants.reuse` and `grants.order`: `grants.requests` needed all of `turn.await` | The new unit `turn.hold` and `turn_delivery.hold`. `grants.units` names `turn.hold`. |
+| `desktop_path.45s`: the check held 30 s, but the maximum is 45 s | Each held case of `turn.desktop_path` holds 45 s. |
+| `call_record.untested`: no case for `timeout`, `timeout-after-write`, or a failed storage write | Three rows of `turn_delivery.acceptance`, and a row of the table in `turn_delivery.call_record` |
+| `call_record.outcome_source`: no rule said where the outcome comes from | Two rules in `turn_delivery.call_record` |
+| `acceptance.soft`: a delay with no bound, and a row that was not an MCP case | The bound of 200 ms, and the column "Check" of `turn_delivery.acceptance` |
+| `await.shape`: two shapes for an old cursor, and no rule for a bad cursor or a typo | `turn_delivery.tool.shape` |
+| `reload.hmr`: a same-row HMR logs `removed` and `added` apart | The reload rule of `turn_delivery.tool`. This finding corrects the row `await.split_reload` of `turn_delivery.review`. |
+| `scope.wording`: "commit" was in scope and out of scope of `turn.call_record` | `turn.call_record.scope` |

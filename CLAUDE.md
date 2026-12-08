@@ -149,6 +149,8 @@ These scripts run with no app, unless the item says otherwise:
 
 - `tools/widgets-row-toggle.mjs` turns the row of an agent widget off and on with `setPluginEnabled` on a host. The widget must come back with its state, and a call must work.
 
+- `tools/widgets-describe-stall.mjs` checks the event-loop delay of `widget_describe` with a host. `monitorEventLoopDelay` runs in the host, over the inspector. First the check holds the loop of the host for 100 ms, and the monitor must see it. Then the check reads the longest delay of each call, for three batches of 20 calls: `widget_list` (the control), `widget_describe` of `sample`, and `widget_describe` of an installed agent widget. In each batch, the median of the delays must be at most 20 ms. One long delay does not fail the check, because the load of the machine can give one. Thus the check does not see a describe that holds the loop at some calls only. A describe that reads each bundle with `listBundles()` fails, and so does a describe with a busy wait of 20 ms. The check also reads `source` of the answer. `sample` must have none, and the agent widget must have its install folder. It must have the same folder after `widget_reload`, and the new folder after a `widget_install` from another folder. After `widget_remove`, `widget_describe` must give `unknown-widget`.
+
 - `tools/widgets-change-calls.mjs` checks the widget calls after a widget change with a host. The plugin manager installs a widget, installs changed sources of it, turns it off, turns it on, and removes it. After each change, the check times one `widget_call` of another widget every 100 ms for 4 s. No call may take more than 60 ms, and no profile reconcile may start. The check counts the calls of `hmr.reconcileProfile` over the inspector of the host. An outside edit of the profile patch file must still start a reconcile and turn the widget off and on again. It needs the machine lock.
 
 - `tools/widgets-crash-replay.mjs` checks the crash records of `widget_fv.crash` and `safe_host`, and the cleanup at a crash. First it runs the replays and the specs with vitest and no host. Then it runs the crash cases with a host.
@@ -287,6 +289,7 @@ WIDGETS_ACTION_REPLAY=crash node tools/widgets-action-replay.mjs
 node tools/widgets-install-replay.mjs
 node tools/widgets-hmr-guards.mjs
 node tools/widgets-row-toggle.mjs
+node tools/widgets-describe-stall.mjs
 node tools/widgets-change-calls.mjs
 node tools/widgets-crash-replay.mjs
 node tools/widget-kit-imports.mjs
