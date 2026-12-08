@@ -4111,6 +4111,24 @@ function mainReadExpression() {
 })`
 }
 
+/**
+ * main_widget.smoke_main_flaky: the state of the panel page for the failure text of a step that waits on the row of
+ * sample. The page drops each change frame while it is hidden (main_widget.refresh.open), and gets no frame while its
+ * stream is down. Gives the visibility of the page, the state of its stream, its last 20 events, and the shown state of
+ * the panel window.
+ */
+async function mainPanelState(target, deadline) {
+  const page = await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({
+    visibility: document.visibilityState,
+    stream: window.__dw?.stream ?? null,
+    streamOpens: window.__dw?.streamOpens ?? null,
+    events: window.__dw?.events.slice(-20) ?? null,
+  })`, deadline).then((text) => JSON.parse(String(text))).catch((error) => ({ pageError: error instanceof Error ? error.message : String(error) }))
+  const bar = await withMenuBar(deadline, menuBarReadDeclaration()).catch((error) => ({ error: error instanceof Error ? error.message : String(error) }))
+  const panel = bar.panel === undefined ? { error: bar.error ?? 'no menu bar read' } : bar.panel === null ? null : { visible: bar.panel.visible, focused: bar.panel.focused }
+  return { ...page, panel }
+}
+
 /** Whether the floating window of `slug` shows in Electron main, or null when it has no window. */
 function windowShown(slug, deadline) {
   return withWidgetWindows(deadline, `function () {
@@ -5284,8 +5302,12 @@ async function checkMainPage(target, closed, deadline) {
   if (pillClosed?.failed !== undefined) return `main: ${String(pillClosed.failed)}`
   const closedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'hidden' && sampleRow(value)?.windowText === 'Hidden' && sampleRow(value)?.show === true)
   note(`main pill close=${JSON.stringify({ window: pillClosed?.ok, row: sampleRow(closedRow.value) })}`)
-  if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}`
-  if (!closedRow.ok) return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}`
+  if (pillClosed?.ok !== true || !closedRow.ok) {
+    const panelState = await mainPanelState(target, deadline)
+    note(`main pill close panel=${JSON.stringify(panelState)}`)
+    if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}; panel ${JSON.stringify(panelState)}`
+    return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}; panel ${JSON.stringify(panelState)}`
+  }
   if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
