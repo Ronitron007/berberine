@@ -847,11 +847,14 @@ export class WidgetsService extends Service {
   /**
    * Call `fn` with each new change of the feed, in the write that makes it (`turn_delivery.call_record`). `fn` must only
    * note the change: it runs inside the write. An error of `fn`, also the rejection of an async `fn`, is logged and
-   * does not fail the write.
-   * @returns the disposer that removes `fn`.
+   * does not fail the write. The caller fiber owns the listener, as {@link register} owns a registration: the listener
+   * leaves when the fiber ends.
+   * @returns the disposer that removes `fn`. A second run of it does nothing.
    */
   listen(fn: (change: WidgetChange) => unknown): () => void {
-    return runtimeOf(this).listen(fn)
+    const runtime = runtimeOf(this)
+    const dispose = this.ctx.effect(() => runtime.listen(fn), 'widgets: listen')
+    return () => { void dispose() }
   }
 
   /** @returns the count of functions that {@link listen} added and that are not removed. */

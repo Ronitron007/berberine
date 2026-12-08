@@ -781,6 +781,31 @@ async function callRecord(host) {
   check('call record: a listener that writes the same widget at the state record of a write outside a call gets its own write with its own by',
     outside?.got?.[1] === 'wrote' && text(outside.recs.filter((r) => r.startsWith('turn:state:'))) === text(['turn:state:turn-outside', 'turn:state:turn-listener']), text(outside))
 
+  // A listener of a plugin leaves when the fiber of the plugin ends (listener_outlives_plugin).
+  const leak = await host.inspector.run(`
+    const w = wc.ctx3.widgets
+    let got = 0
+    const before = w.listening()
+    const fiber = wc.loader.ctx.plugin({ name: 'widgets-check-listen', inject: ['widgets'], apply(ctx) { wc.leakOff = ctx.widgets.listen(() => { got += 1 }) } })
+    await fiber
+    const during = w.listening()
+    await fiber.dispose()
+    const afterDispose = w.listening()
+    got = 0
+    await w.call('turn', 'noWrite', {}, { caller: 'turn-check' })
+    const calledAfter = got
+    wc.leakOff()
+    wc.leakOff()
+    const twice = w.listening()
+    const off = w.listen(() => {})
+    const added = w.listening()
+    off()
+    off()
+    return { before, during, afterDispose, calledAfter, twice, added, after: w.listening() }`)
+  check('call record: a listener leaves when the fiber of its plugin ends, and two runs of a disposer are safe',
+    leak?.during === leak?.before + 1 && leak.afterDispose === leak.before && leak.calledAfter === 0 && leak.twice === leak.before
+      && leak.added === leak.before + 1 && leak.after === leak.before, text(leak))
+
   // An async listener that rejects (async_listener_kills_host). Last, because without the fix it ends the host.
   const rejects = await host.inspector.run(`
     const w = wc.ctx3.widgets
