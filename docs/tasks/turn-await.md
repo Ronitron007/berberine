@@ -13,7 +13,7 @@ Implement the unit `turn.await` of `docs/plans/widget-turn-delivery.md`. The MCP
 | Base | Branch from `origin/main`. The log of `origin/main` must have the merge of the unit `turn.call_record`. If it does not, stop and report. Write the base SHA in the PR, in the section `Base`. |
 | Branch | `rohan/turn-await` |
 | Worktree | `.worktrees/rohan-turn-await` |
-| Temporary files | `$TMPDIR/deepwidgets-turn-await/` |
+| Temporary files | `$TMPDIR/berberine-turn-await/` |
 
 Read these files before you edit code:
 
@@ -23,13 +23,13 @@ Read these files before you edit code:
 
 - `docs/plans/widget-turn-delivery.md`: the row `turn.await`, `turn_delivery.plan.files`, and `turn_delivery.plan.parts`
 
-- `deepwidgets/mcp/src/index.ts`: `tool()`, `guarded`, `failure`, `MODES`, `NEXT_STEP`, `INTERACT_GUIDE`, and the tools `widget_changes` and `widget_call`
+- `berberine/mcp/src/index.ts`: `tool()`, `guarded`, `failure`, `MODES`, `NEXT_STEP`, `INTERACT_GUIDE`, and the tools `widget_changes` and `widget_call`
 
-- `deepwidgets/mcp/README.md`
+- `berberine/mcp/README.md`
 
-- `deepwidgets/widgets/src/index.ts`: `listen`, `listening`, `changes`, and `cursor`
+- `berberine/widgets/src/index.ts`: `listen`, `listening`, `changes`, and `cursor`
 
-- The experiment diff: `git diff f0f0b7f3f5 e5e9670165 -- deepwidgets/mcp tools/widgets-mcp.mjs`. It is a source of parts, not the authority. `turn_delivery.plan.parts` lists where the spec differs from it.
+- The experiment diff: `git diff f0f0b7f3f5 e5e9670165 -- deepwidgets/mcp tools/widgets-mcp.mjs`. It is a source of parts, not the authority. `turn_delivery.plan.parts` lists where the spec differs from it. The experiment has the old folder name `deepwidgets/`. On `main` the folder is `berberine/`.
 
 - `tools/widgets-mcp.mjs` and `tools/in-host.mjs`
 
@@ -41,9 +41,9 @@ Search for code that already does the job before you write new code. Start with 
 
 You can change these files:
 
-- `deepwidgets/mcp/src/index.ts`: the new tool, `tool()`, `failure`, `MODES`, `INTERACT_GUIDE`, the type of the error codes, and one new entry `server-stopped` of `NEXT_STEP`
+- `berberine/mcp/src/index.ts`: the new tool, `tool()`, `failure`, `MODES`, `INTERACT_GUIDE`, the type of the error codes, and one new entry `server-stopped` of `NEXT_STEP`
 
-- `deepwidgets/mcp/README.md`
+- `berberine/mcp/README.md`
 
 - `tools/widgets-mcp.mjs`: new cases
 
@@ -53,11 +53,11 @@ You can change these files:
 
 These items are out of scope:
 
-- `deepwidgets/widgets/src/index.ts`. If the tool needs a change there, stop and report.
+- `berberine/widgets/src/index.ts`. If the tool needs a change there, stop and report.
 
 - The entries `handler-error`, `timeout`, and `timeout-after-write` of `NEXT_STEP`. The spec `commit_at_end` owns them.
 
-- `deepwidgets/mcp/src/adapter.ts` and `apps/desktop/src/deepwidgets-mcp-port.ts`. The unit `turn.desktop_path` owns them.
+- `berberine/mcp/src/adapter.ts` and `apps/desktop/src/berberine-mcp-port.ts`. The unit `turn.desktop_path` owns them.
 
 - A hold rule, a filter on `outcome`, and each item of `turn_delivery.deferred`
 
@@ -117,11 +117,11 @@ Under machine load, the watchdog can stop a healthy host. Run a failed host chec
 
 Each `node tools/...` command above starts a host. Do these steps for each one:
 
-1. Take the lock with `until mkdir /tmp/deepwidgets-smoke.lock 2>/dev/null; do sleep 15; done`.
+1. Take the lock with `until mkdir /tmp/berberine-smoke.lock 2>/dev/null; do sleep 15; done`.
 
 2. Run the command, and capture its exit code.
 
-3. Remove the lock with `rmdir /tmp/deepwidgets-smoke.lock`.
+3. Remove the lock with `rmdir /tmp/berberine-smoke.lock`.
 
 ## Pull request `turn.await.pr`
 

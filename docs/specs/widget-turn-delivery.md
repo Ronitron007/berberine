@@ -147,9 +147,9 @@ Rules, each with its reason:
 | The MCP plugin stops or reloads | The wait ends with the tool error `server-stopped`, and its listener is gone. The next step of the error is to call again with the same cursor. | ran on the experiment branch, 517 ms after the row turned off |
 | The time limit | `timeout` | |
 | The client closes the connection | Nothing. The handler gets an abort signal about 300 ms later and removes the listener. | ran, SDK 2.2.0 probe |
-| A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts` and `deepwidgets-mcp-port.ts` |
+| A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts` and `berberine-mcp-port.ts` |
 | A direct HTTP client sends only `notifications/cancelled` | The wait stays until its time limit. Each request builds its own server, so the message does not reach the held handler. | ran, SDK 2.2.0 probe |
-| The host stops during a wait | An error `outcome-unknown` from the adapter, not `reset`. A wait is read-only, so the client calls again with the same cursor and then gets `reset`. | read, `deepwidgets-mcp-port.ts` and `adapter.ts` |
+| The host stops during a wait | An error `outcome-unknown` from the adapter, not `reset`. A wait is read-only, so the client calls again with the same cursor and then gets `reset`. | read, `berberine-mcp-port.ts` and `adapter.ts` |
 
 The abort signal is `ctx.mcpReq.signal`. The wrapper `tool()` of `mcp/src/index.ts` drops the second argument of a handler today. It must pass the signal on.
 

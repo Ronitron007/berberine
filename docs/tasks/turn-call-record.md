@@ -13,7 +13,7 @@ Implement the unit `turn.call_record` of `docs/plans/widget-turn-delivery.md`. T
 | Base | Branch from `origin/main`. The log of `origin/main` must have the merge of the unit `commit.runtime`. If it does not, stop and report. Write the base SHA in the PR, in the section `Base`. |
 | Branch | `rohan/turn-call-record` |
 | Worktree | `.worktrees/rohan-turn-call-record` |
-| Temporary files | `$TMPDIR/deepwidgets-turn-call-record/` |
+| Temporary files | `$TMPDIR/berberine-turn-call-record/` |
 
 Read these files before you edit code:
 
@@ -25,9 +25,9 @@ Read these files before you edit code:
 
 - `docs/plans/widget-turn-delivery.md`: the row `turn.call_record`, `turn_delivery.plan.files`, and `turn_delivery.plan.parts`
 
-- `deepwidgets/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, `changes`, `writeNow`, `execute`, `runAction`, and the commit of a call
+- `berberine/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, `changes`, `writeNow`, `execute`, `runAction`, and the commit of a call
 
-- The experiment diff: `git diff f0f0b7f3f5 origin/rohan/spike-widget-await -- deepwidgets/widgets/src/index.ts tools/widgets-runtime.mjs`. It is a source of parts, not the authority.
+- The experiment diff: `git diff f0f0b7f3f5 origin/rohan/spike-widget-await -- deepwidgets/widgets/src/index.ts tools/widgets-runtime.mjs`. It is a source of parts, not the authority. The experiment has the old folder name `deepwidgets/`. On `main` the folder is `berberine/`.
 
 - `.agents/skills/widget-state-models/SKILL.md` and the model `action_contract`. Use the skill `widget-state-models`.
 
@@ -41,7 +41,7 @@ Search for code that already does the job before you write new code. Start with 
 
 You can change these files:
 
-- `deepwidgets/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, the place of the commit of a call, and the end of a call in `execute`
+- `berberine/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, the place of the commit of a call, and the end of a call in `execute`
 
 - `tools/widgets-runtime.mjs`: new cases
 
@@ -53,7 +53,7 @@ These items are out of scope:
 
 - How a call stores state: `write`, the draft, the commit, the request record, and the errors `timeout` and `timeout-after-write`. The spec `commit_at_end` owns them. If the `call` record needs a change there, stop and report.
 
-- The tool `widget_await`, the interact guide, and the README of `@deepwidgets/mcp`. The unit `turn.await` changes them.
+- The tool `widget_await`, the interact guide, and the README of `@berberine/mcp`. The unit `turn.await` changes them.
 
 - The files under `docs/`, and `CLAUDE.md`
 
@@ -106,11 +106,11 @@ Under machine load, the watchdog can stop a healthy host. Run a failed host chec
 
 Each `node tools/...` command above starts a host. Do these steps for each one:
 
-1. Take the lock with `until mkdir /tmp/deepwidgets-smoke.lock 2>/dev/null; do sleep 15; done`.
+1. Take the lock with `until mkdir /tmp/berberine-smoke.lock 2>/dev/null; do sleep 15; done`.
 
 2. Run the command, and capture its exit code.
 
-3. Remove the lock with `rmdir /tmp/deepwidgets-smoke.lock`.
+3. Remove the lock with `rmdir /tmp/berberine-smoke.lock`.
 
 ## Pull request `turn.call_record.pr`
 
