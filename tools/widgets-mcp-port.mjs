@@ -18,6 +18,8 @@
  * - proxy: the port owner of Electron main (`McpPortOwner`) with a fake host. A request that never reaches a
  *   host (no host, or the connect is refused) gets 503 with Retry-After: 1. When the host connection resets after
  *   the request was sent, a POST gets 502 with no Retry-After, and a GET gets 503 with Retry-After: 1. A WebSocket upgrade gets 400 and does not reach the host.
+ *   Held cases (`turn_delivery.acceptance`): a fake host holds a POST for 45 s and answers, and the answer arrives;
+ *   it holds another POST for 45 s and resets, and the POST gets 502 with no Retry-After, not before 45 s.
  * - clean_stop: SIGTERM of the host removes its port file.
  * - pid_reuse: a file whose pid is alive but whose start time differs is not owned; a new host replaces it.
  * - epoch: a token of an earlier host start gets 401 after a restart.
@@ -27,8 +29,8 @@
  * - crash_cleanup: the desktop app fails on P while its home holds a port file of a dead host (its pid
  *   reused by a live process with another start time); Electron main removes the file at its start.
  * Prints `widgets-mcp-port: pass` and exits 0 only when every check passes.
- * WIDGETS_MCP_PORT_SKIP_DESKTOP=1 skips second_instance, restart, and crash_cleanup (for quick mutant runs;
- * the run then does not pass).
+ * WIDGETS_MCP_PORT_SKIP_DESKTOP=1 skips second_instance, restart, and crash_cleanup, so the run starts no desktop app
+ * (for mutant runs; the held proxy cases still take about 45 s; the run then does not pass).
  * Needs `corepack pnpm run build:artifacts` and the desktop build first. It starts the desktop
  * app, so run it under the machine smoke lock.
  */
@@ -230,12 +232,14 @@ async function settingChecks() {
   check('Electron main reads BERBERINE_MCP_PORT from the environment, then the profile .env, then $DSH_HOME/.env', layered.join() === '48000,48001,48002,47615', layered.join())
 }
 
-/** One raw request to `port`. Gives status and headers, or the error text. */
-function rawAsk(port, { method = 'POST', path = '/mcp', headers = {}, body = '{}' } = {}) {
+/** One raw request to `port`. Gives status, headers, and the body text, or the error text. `timeout` is the idle time limit of the socket. */
+function rawAsk(port, { method = 'POST', path = '/mcp', headers = {}, body = '{}', timeout = 10_000 } = {}) {
   return new Promise((resolve) => {
-    const req = httpRequest({ host: '127.0.0.1', port, method, path, agent: false, timeout: 10_000, headers: { 'content-type': 'application/json', connection: 'close', ...headers } }, (res) => {
-      res.resume()
-      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers }))
+    const req = httpRequest({ host: '127.0.0.1', port, method, path, agent: false, timeout, headers: { 'content-type': 'application/json', connection: 'close', ...headers } }, (res) => {
+      let text = ''
+      res.setEncoding('utf8')
+      res.on('data', (chunk) => { text += chunk })
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
     })
     req.once('timeout', () => req.destroy(new Error('timed out')))
     req.once('error', (error) => resolve({ error: error.message }))
@@ -281,9 +285,66 @@ async function proxyChecks() {
       resetGet.status === 503 && retry(resetGet) === '1' && seen[1]?.startsWith('GET ') === true, `${JSON.stringify(resetGet.status ?? resetGet.error)} retry-after ${String(retry(resetGet))}, host saw ${JSON.stringify(seen[1])}`)
     check('proxy: a WebSocket upgrade gets 400 from Electron main and does not reach the host',
       upgrade.status === 400 && upgrade.headers?.['x-berberine-answer'] === 'electron-main' && seen.length === before, `${JSON.stringify(upgrade.status ?? upgrade.error)}, host saw ${String(seen.length - before)}`)
+    await heldProxyChecks(port, link, mcp)
   } finally {
     owner.close()
     await new Promise((resolve) => fake.close(resolve))
+  }
+}
+
+/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. Each held case holds a POST this long. */
+const HELD_MS = 45_000
+
+/**
+ * turn_delivery.acceptance, the rows of the forwarder: a fake host holds a POST for 45 s, then answers or resets the
+ * connection. The two cases run at the same time on one held host; the header `x-held` names the end of each one.
+ */
+async function heldProxyChecks(port, link, mcp) {
+  const heldSeen = []
+  const answerText = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { status: 'timeout', cursor: 'held:1' } })
+  const heldSockets = new Set()
+  const held = createServer((socket) => {
+    heldSockets.add(socket)
+    socket.once('close', () => { heldSockets.delete(socket) })
+    let text = ''
+    let started = false
+    socket.on('data', (chunk) => {
+      text += chunk
+      if (started || !text.includes('\r\n\r\n')) return
+      started = true
+      const head = text.split('\r\n\r\n')[0]
+      const end = /^x-held: *(\S+)/imu.exec(head)?.[1]
+      heldSeen.push({ line: head.split('\r\n')[0], end })
+      setTimeout(() => {
+        if (end === 'answer') {
+          socket.end(`HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: ${String(Buffer.byteLength(answerText))}\r\nconnection: close\r\n\r\n${answerText}`)
+        } else {
+          socket.resetAndDestroy()
+        }
+      }, HELD_MS)
+    })
+    socket.on('error', () => {})
+  })
+  await new Promise((resolve) => held.listen(0, '127.0.0.1', resolve))
+  try {
+    link.update(mcp(held.address().port))
+    const timed = async (end) => {
+      const started = Date.now()
+      const answer = await rawAsk(port, { headers: { 'x-held': end }, timeout: HELD_MS + 30_000 })
+      return { ...answer, ms: Date.now() - started }
+    }
+    const [answered, reset] = await Promise.all([timed('answer'), timed('reset')])
+    const sawPost = (end) => heldSeen.some((item) => item.end === end && item.line.startsWith('POST '))
+    check('proxy: a fake host holds a POST for 45 s and then answers, and the answer arrives',
+      answered.status === 200 && answered.text === answerText && answered.ms >= HELD_MS - 50 && sawPost('answer'),
+      `${JSON.stringify(answered.status ?? answered.error)} after ${String(answered.ms)} ms, body ${JSON.stringify(answered.text?.slice(0, 120))}`)
+    check('proxy: a fake host holds a POST for 45 s and then resets the connection, and the POST gets 502 with no Retry-After, not before 45 s',
+      reset.status === 502 && reset.headers?.['retry-after'] === undefined && reset.headers?.['x-berberine-answer'] === 'electron-main' && reset.ms >= HELD_MS - 50 && sawPost('reset'),
+      `${JSON.stringify(reset.status ?? reset.error)} after ${String(reset.ms)} ms, retry-after ${String(reset.headers?.['retry-after'])}`)
+  } finally {
+    // A failed case must not wait for the 45 s timers of the fake host.
+    for (const socket of heldSockets) socket.destroy()
+    await new Promise((resolve) => held.close(resolve))
   }
 }
 
