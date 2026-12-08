@@ -422,7 +422,7 @@ process.send({ type: 'starting', runId: randomUUID() })
     await expect.poll(() => failure.mock.calls.length).toBe(1)
     await host.stop()
     expect(failure).toHaveBeenCalledTimes(1)
-    // deepwidgets-trim: widget_fv.crash. Each failure carries the pid of the child (host-process.ts `fail`).
+    // berberine-trim: widget_fv.crash. Each failure carries the pid of the child (host-process.ts `fail`).
     // expect(failure).toHaveBeenCalledWith(expect.objectContaining({ message: 'plugin unavailable', hostRunId:
     //   'c254ab28-97c9-4382-95e6-2db9c66f98c8' }))
     expect(failure).toHaveBeenCalledWith(expect.objectContaining({
@@ -437,7 +437,7 @@ process.send({ type: 'starting', runId: randomUUID() })
     const { url } = await host.start()
     await fetch(new URL('/crash', url))
     await expect.poll(() => failure.mock.calls.length).toBe(1)
-    // deepwidgets-trim: widget_phase2.isolation.blame and widget_phase2.isolation.watchdog. The exit failure also carries
+    // berberine-trim: widget_phase2.isolation.blame and widget_phase2.isolation.watchdog. The exit failure also carries
     // the pid, the code, and the signal of the child (host-process.ts, the `close` listener).
     // expect(failure).toHaveBeenCalledWith(expect.objectContaining({ message: 'dsh desktop host exited with 7: plugin crashed',
     //   hostRunId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' }))

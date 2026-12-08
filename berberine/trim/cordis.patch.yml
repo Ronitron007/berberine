@@ -1,0 +1,803 @@
+# berberine trim layer. It applies after dsh-base, dsh-web-app, @berberine/probe, and @berberine/trace.
+# Each entry turns off one DSH row. The row and its package stay in the tree.
+# The last entry inserts the row logger-console (safe_host.log).
+# Spec: fork_trim.method in docs/specs/fork-trim.md.
+
+# area: cordis-boot
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: authorization
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: command-compact
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: command-feedback
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: command-goal
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: commands
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: entry-customization
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: file-reference-local
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: goal
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: goal-round-driver
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: harness-dev-context
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: image-offload
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: jobs
+  disabled: true
+
+# berberine-trim: upstream removed the row office-to-pdf after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: cordis boot row that the probe does not use
+# - id: office-to-pdf
+#   disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: open-in-app
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: otel
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: permission
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: plugin-inventory
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: plugin-package-inventory-deepseek
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: resources
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: schedule
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: spill-local
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: spill-policy
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: subprocess
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: timeout-policy
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: token-meter
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: tools
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: typert-loader
+  disabled: true
+
+# berberine-trim: cordis boot row that the probe does not use
+- id: user-questions
+  disabled: true
+
+# area: host-web-transport
+
+# berberine-trim: host web transport that the probe does not use
+- id: web
+  disabled: true
+
+# berberine-trim: host web transport that the probe does not use
+- id: web-deepseek-api
+  disabled: true
+
+# berberine-trim: host web transport that the probe does not use
+- id: web-fetch-http
+  disabled: true
+
+# berberine-trim: host web transport that the probe does not use
+- id: web-search-deepseek
+  disabled: true
+
+# area: client-ui
+
+# berberine-trim: DSH workspace screen
+- id: approval
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-approval
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-brand-official
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-chat
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-commands
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after 22ddee3 (upstream_sync.plan).
+- id: ui-context-menu
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-conversation
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-cordis
+  disabled: true
+
+# berberine-trim: upstream removed the row ui-deepseek-model-label-1017 after 22ddee3 (upstream_sync.plan). Old lines:
+# # berberine-trim: DSH workspace screen
+# - id: ui-deepseek-model-label-1017
+#   disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after 22ddee3 (upstream_sync.plan).
+- id: ui-file-actions
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-file-drag
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-goal
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-input-trigger
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-jobs
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-model-selection
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-open-in-app
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-permission
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-plugin-manager
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-reference
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-schedule
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-secret-mask
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-settings-general
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-settings-models
+  disabled: true
+
+# berberine-trim: upstream removed the row ui-settings-plugin-inventory after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: DSH workspace screen
+# - id: ui-settings-plugin-inventory
+#   disabled: true
+
+# berberine-trim: upstream removed the row ui-settings-plugins after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: DSH workspace screen
+# - id: ui-settings-plugins
+#   disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-settings-web-search
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-shortcuts
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-sidebar
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-sidebar-browser
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-sidebar-documentpreview
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-sidebar-files
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-sidebar-right
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-tool
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-user-questions
+  disabled: true
+
+# berberine-trim: DSH workspace screen
+- id: ui-workflow-run
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-dockkit
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-responsive
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-session-panel
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-session-status
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: remote-connection
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: script-realm
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: script-realm-iframe
+  disabled: true
+
+# berberine-trim: DSH workspace screen. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: shared-texture
+  disabled: true
+
+# area: api-controllers
+
+# area: session-storage-workspace
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: attachment-local
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: compaction-basic
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: deliverable-file-references
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: message-feedback
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: message-quotes
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: plan-mode
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-checkpoint-policy
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-log-deepseek
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-log-download
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-persistence-jsonl
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-projection
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-projection-cache
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-query-sqlite
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-reference
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-stats
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-title
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: session-turn-outline
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-attachment
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-deliverables
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-message-feedback
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-plan
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-settings-session-log
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-trajectory
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: ui-workspace
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: workspace
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: workspace-changes
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: workspace-controller
+  disabled: true
+
+# berberine-trim: session/storage/workspace, not needed for boot
+- id: workspace-files
+  disabled: true
+
+# area: sandbox-shell-fs
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: directory-picker
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: fs-observation-policy
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: fs-sandbox
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: pwsh-sandbox
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: sandbox
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: sandbox-policy
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: shell-env
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: ui-settings-shell
+  disabled: true
+
+# berberine-trim: sandbox/shell/fs, out of scope
+- id: working-directory
+  disabled: true
+
+# area: telemetry-account-credentials
+
+# berberine-trim: upstream removed the row account-controller after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: telemetry or account, not needed for boot
+# - id: account-controller
+#   disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot
+- id: deepseek-account
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot
+- id: desktop-product-telemetry
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot
+- id: product-analytics
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot
+- id: session-telemetry-otel
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot
+- id: ui-settings-account
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: cli-account
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: deepseek-auth
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: mcp-account
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-account-notifications
+  disabled: true
+
+# berberine-trim: telemetry or account, not needed for boot. Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-connector-account
+  disabled: true
+
+# area: agent-llm-tools
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: agent
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: agent-default-model
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: agent-instructions
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: agent-loop
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: agent-preset-registry
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: bash-sandbox
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: deepseek-llm-api-extensions
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: job-controller
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: llm
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: llm-deepseek
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: llm-deepseek-account
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: llm-pi-ai
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: llm-retry
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: preset-minimal
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ptc-runtime
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: repeat-tool-reminder
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: session-title-llm
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: skill
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: skill-filesystem
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: subagent
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: subagent-fork-in-process
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: subagent-model-selection-settings
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: subagent-spawn-in-process
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: system-prompt
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: terminal-controller
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-bash
+  disabled: true
+
+# berberine-trim: upstream removed the row tool-executor-native after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-executor-native
+#   disabled: true
+
+# berberine-trim: upstream removed the row tool-executor-ptc after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-executor-ptc
+#   disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-fs
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-fs-search
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-goal
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-jobs
+  disabled: true
+
+# berberine-trim: DSH turns it off. The presets give the tool to agents (decisions.trim_creation).
+- id: tool-plugin-manager
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-pwsh
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-result-pruner
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-skill
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-subagent
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-subagent-control
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-subagent-fork
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-todo
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-web
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: tool-workflow
+  disabled: true
+
+# berberine-trim: upstream removed the row tool-working-directory after ce7073d5 (upstream_sync.plan). Old lines:
+# # berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+# - id: tool-working-directory
+#   disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-agent-preset
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-settings-agent-loop
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-settings-subagent
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-sidebar-terminal
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-skill
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: ui-subagent
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope)
+- id: workflow-ptc
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: agent-team
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: tool-agent-team
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: ui-agent-team
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: tool-registry-native
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: upstream-skills
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: skill-office
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: office-kit
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: workspace-dependencies
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: action-cards
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-action-cards
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: creation-recommendations
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-creation-recommendations
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: plugin-recommendations
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: client-ui-plugin-recommendations
+  disabled: true
+
+# berberine-trim: agent plane, out of scope (fork_trim.out_of_scope). Upstream row added after ce7073d5 (upstream_sync.plan).
+- id: mcp-manager
+  disabled: true
+
+# area: settle
+
+# berberine-trim: not needed: the boot test passes without it
+- id: client-hmr
+  disabled: true
+
+# berberine-trim: on again for the widget system (widget_rows)
+# - id: hmr
+#   disabled: true
+# - id: timer
+#   disabled: true
+
+# area: host log
+
+# berberine-trim: added row; safe_host.log. It writes each ctx.logger line of the host to the stdout of the host.
+- insert:
+    - id: logger-console
+      name: '@deepseek-ai/cordis-plugin-logger-console'

@@ -1,32 +1,32 @@
-> **deepWidgets is an unofficial fork of DeepSeek Harness (DSH).** It is not affiliated with DeepSeek and is not endorsed by DeepSeek. The upstream source, the imported commits, and the license are in [UPSTREAM.md](UPSTREAM.md).
+> **berberine is an unofficial fork of DeepSeek Harness (DSH).** It is not affiliated with DeepSeek and is not endorsed by DeepSeek. The upstream source, the imported commits, and the license are in [UPSTREAM.md](UPSTREAM.md).
 
-# deepWidgets
+# berberine
 
-deepWidgets is a desktop app that shows small floating widget windows. Each widget is a plugin that runs on [Cordis](https://github.com/cordiverse/cordis), the plugin framework that DSH is built on.
+berberine is a desktop app that shows small floating widget windows. Each widget is a plugin that runs on [Cordis](https://github.com/cordiverse/cordis), the plugin framework that DSH is built on.
 
 The project is in early development. There are no published installers, and the interfaces change without notice.
 
 ## What it is
 
-deepWidgets starts from the DSH Electron desktop app. DSH already has three parts that the widgets need: a Node host process that runs a Cordis Context, a Cordis client in the renderer, and an Electron shell. deepWidgets keeps those parts and turns off most of the other DSH plugins.
+berberine starts from the DSH Electron desktop app. DSH already has three parts that the widgets need: a Node host process that runs a Cordis Context, a Cordis client in the renderer, and an Electron shell. berberine keeps those parts and turns off most of the other DSH plugins.
 
 What the app does today:
 
-- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `deepwidgets/widgets`. There are two built-in widgets: `sample`, a counter (`deepwidgets/widget-sample`), and `main`, the main widget (`deepwidgets/widget-main`).
+- **Widgets.** A widget is a Cordis plugin that calls `ctx.widgets.register`. It has a slug, a state, and named actions (queries and mutations). The runtime is `berberine/widgets`. There are two built-in widgets: `sample`, a counter (`berberine/widget-sample`), and `main`, the main widget (`berberine/widget-main`).
 
-- **Floating windows.** Electron main opens one frameless, always-on-top window for each widget, except `main`. The window shows on all workspaces. A widget draws its UI in one of two ways: the shared shell (`deepwidgets/shell`) renders an OpenUI Lang program, or an agent-written React page replaces the shell for that widget.
+- **Floating windows.** Electron main opens one frameless, always-on-top window for each widget, except `main`. The window shows on all workspaces. A widget draws its UI in one of two ways: the shared shell (`berberine/shell`) renders an OpenUI Lang program, or an agent-written React page replaces the shell for that widget.
 
-- **MCP server for agents.** The host runs an MCP server (`deepwidgets/mcp`). In the desktop app, Electron main binds a fixed local port, 47615 by default. It forwards each request to the host. An agent can list widgets, read their state, and call their actions. The server does not show `main` to agents. See [deepwidgets/mcp/README.md](deepwidgets/mcp/README.md) for the port, the port file, and the token handshake.
+- **MCP server for agents.** The host runs an MCP server (`berberine/mcp`). In the desktop app, Electron main binds a fixed local port, 47615 by default. It forwards each request to the host. An agent can list widgets, read their state, and call their actions. The server does not show `main` to agents. See [berberine/mcp/README.md](berberine/mcp/README.md) for the port, the port file, and the token handshake.
 
-- **MCP modes.** The server groups its tools in three modes. The mode `interact` is always on. In the mode `create`, an agent can also install, reload, and remove widgets. In the mode `library`, an agent can write the page of a widget with components of the agent. The settings file `$DSH_HOME/deepwidgets/settings.json`, or the Settings tab of `main`, can turn `create` and `library` off. The tools are `deepwidgets_modes`, `widget_list`, `widget_describe`, `widget_call`, `widget_changes`, `widget_guide`, `widget_template`, `widget_install`, `widget_reload`, `widget_remove`, and `library_template`.
+- **MCP modes.** The server groups its tools in three modes. The mode `interact` is always on. In the mode `create`, an agent can also install, reload, and remove widgets. In the mode `library`, an agent can write the page of a widget with components of the agent. The settings file `$DSH_HOME/berberine/settings.json`, or the Settings tab of `main`, can turn `create` and `library` off. The tools are `berberine_modes`, `widget_list`, `widget_describe`, `widget_call`, `widget_changes`, `widget_guide`, `widget_template`, `widget_install`, `widget_reload`, `widget_remove`, and `library_template`.
 
 - **Crash handling.** The host restarts after a crash. A crash watchdog stops a widget that loops, and a widget that crashes the host is quarantined until its files change.
 
-- **Menu bar app.** On macOS, deepWidgets is a menu bar app with no Dock icon. A click on the menu bar icon opens a panel with the page of `main`. The Widgets tab lists the other widgets, with Turn off, Turn on, and Remove for each one. The Settings tab has the switches of the modes `create` and `library`, the MCP port, and the launch-at-login switch. A second click on the icon, or a loss of focus, closes the panel. The spec is [docs/specs/main-widget.md](docs/specs/main-widget.md).
+- **Menu bar app.** On macOS, berberine is a menu bar app with no Dock icon. A click on the menu bar icon opens a panel with the page of `main`. The Widgets tab lists the other widgets, with Turn off, Turn on, and Remove for each one. The Settings tab has the switches of the modes `create` and `library`, the MCP port, and the launch-at-login switch. A second click on the icon, or a loss of focus, closes the panel. The spec is [docs/specs/main-widget.md](docs/specs/main-widget.md).
 
 - **DSH window.** The app also opens the DSH window, which shows only a `hello` text and the `probe` text. On macOS, the app keeps this window hidden. On Windows and Linux, the app shows it.
 
-Most of the DSH code stays in the tree and does not run. It is turned off with `disabled: true` rows in [deepwidgets/trim/cordis.patch.yml](deepwidgets/trim/cordis.patch.yml), and the code is kept on purpose as a reference for writing Cordis plugins. `git grep deepwidgets-trim` lists the DSH files that were edited. The method is in [docs/specs/fork-trim.md](docs/specs/fork-trim.md).
+Most of the DSH code stays in the tree and does not run. It is turned off with `disabled: true` rows in [berberine/trim/cordis.patch.yml](berberine/trim/cordis.patch.yml), and the code is kept on purpose as a reference for writing Cordis plugins. `git grep berberine-trim` lists the DSH files that were edited. The method is in [docs/specs/fork-trim.md](docs/specs/fork-trim.md).
 
 ## Run
 
@@ -56,13 +56,13 @@ The launcher uses its own state folder, `apps/desktop/.desktop-build/development
 
 ### macOS
 
-Run from source as above. This is the main platform of the project: the smoke checks in `tools/` and the widget window code (`apps/desktop/src/deepwidgets-windows.ts`) were written and run on macOS.
+Run from source as above. This is the main platform of the project: the smoke checks in `tools/` and the widget window code (`apps/desktop/src/berberine-windows.ts`) were written and run on macOS.
 
-To build a local app instead of running from source, the DSH packaging scripts are still in the tree, for example `pnpm run package:desktop:mac:arm64:unsigned` and `pnpm run package:desktop:mac:x64:unsigned`. They are described in [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md). They come from DSH, and deepWidgets has no signed or published build.
+To build a local app instead of running from source, the DSH packaging scripts are still in the tree, for example `pnpm run package:desktop:mac:arm64:unsigned` and `pnpm run package:desktop:mac:x64:unsigned`. They are described in [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md). They come from DSH, and berberine has no signed or published build.
 
 ### Windows
 
-Run from source as above, with native Windows tools or with WSL 2. [docs/development.md](docs/development.md) explains the two setups. The DSH packaging scripts are in the tree (`pnpm run package:desktop:win:x64:unsigned`; see [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md)). They are not tested for deepWidgets, and there is no published installer.
+Run from source as above, with native Windows tools or with WSL 2. [docs/development.md](docs/development.md) explains the two setups. The DSH packaging scripts are in the tree (`pnpm run package:desktop:win:x64:unsigned`; see [apps/desktop/packaging/README.md](apps/desktop/packaging/README.md)). They are not tested for berberine, and there is no published installer.
 
 ### Linux
 
@@ -101,13 +101,13 @@ node tools/widgets-mcp.mjs                           # MCP server, with a host
 
 | Path | Content |
 |---|---|
-| `deepwidgets/` | The `@deepwidgets/*` packages: `widgets` (runtime), `widget-sample`, `widget-main` (main widget), `shell` (widget page, built with Vite), `widget-kit` (core of the widget page), `mcp` (MCP server), `trim` (the row patch that turns DSH plugins off), `probe` and `trace` (diagnostic plugins) |
+| `berberine/` | The `@berberine/*` packages: `widgets` (runtime), `widget-sample`, `widget-main` (main widget), `shell` (widget page, built with Vite), `widget-kit` (core of the widget page), `mcp` (MCP server), `trim` (the row patch that turns DSH plugins off), `probe` and `trace` (diagnostic plugins) |
 | `apps/desktop` | Electron main: windows, widget windows, the menu bar app, the spawn of the host |
 | `apps/desktop-host` | The Node host process that runs the Cordis plugins |
 | `apps/cli`, `apps/web` | DSH CLI and Web app, inherited |
 | `packages/` | DSH packages, inherited. Most of them are turned off |
 | `vendor/` | Vendored Cordis and its foundation libraries |
-| `tools/` | deepWidgets check scripts and their fixtures |
+| `tools/` | berberine check scripts and their fixtures |
 | `docs/specs/`, `docs/plans/` | Specs and plans of the widget work |
 | `docs/explore/widget-system/` | Widget design decisions and open points. Start with [where-we-stand.md](docs/explore/widget-system/where-we-stand.md) |
 | `docs/canvas/` | JSON Canvas diagrams of how the processes work |
@@ -116,15 +116,15 @@ More documents:
 
 - [docs/architecture.md](docs/architecture.md) and [docs/cordis-primer.md](docs/cordis-primer.md): the DSH architecture and Cordis, inherited. Both apply to the code that runs.
 - [CLAUDE.md](CLAUDE.md): the entry file for agents. It says which code runs, how the trim works, and which checks exist.
-- [AGENTS.md](AGENTS.md): the DSH code conventions, with a deepWidgets header. Use it for the style of DSH code. The process rules in it come from upstream.
+- [AGENTS.md](AGENTS.md): the DSH code conventions, with a berberine header. Use it for the style of DSH code. The process rules in it come from upstream.
 - [docs/tasks/README.md](docs/tasks/README.md): the protocol for task files.
 - [SAFETY.md](SAFETY.md): the DSH safety notice. It applies here too: the app runs plugins, and an MCP agent can install code that runs in the host.
 
 ## Upstream
 
-This section is about DeepSeek Harness, not deepWidgets. The `npx @deepseek-ai/dsh web` command, the DeepSeek Discord, the GitHub Discussions, the `dsh-plugin` topic, and the DSH citation belong to the upstream project, which has its own README: <https://github.com/deepseek-ai/deepseek-harness>. Its documentation is at <https://deepseek-harness.github.io/deepseek-harness/>. Do not use those channels for deepWidgets problems.
+This section is about DeepSeek Harness, not berberine. The `npx @deepseek-ai/dsh web` command, the DeepSeek Discord, the GitHub Discussions, the `dsh-plugin` topic, and the DSH citation belong to the upstream project, which has its own README: <https://github.com/deepseek-ai/deepseek-harness>. Its documentation is at <https://deepseek-harness.github.io/deepseek-harness/>. Do not use those channels for berberine problems.
 
-[README.zh.md](README.zh.md) is the unchanged Chinese README of DSH. It does not describe deepWidgets.
+[README.zh.md](README.zh.md) is the unchanged Chinese README of DSH. It does not describe berberine.
 
 ## Credits and license
 

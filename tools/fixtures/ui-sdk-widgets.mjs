@@ -9,7 +9,7 @@
  *   `value` `$size` and no action: a filter of the page.
  * - `writeSelectPage(dir, slug, files)` writes a widget with a page from the files of `library_template`. Its library
  *   (`PAGE_LIBRARY`) extends the shell library, keeps the example `Note`, and adds `Picker`, which imports the part
- *   `@deepwidgets/shell/ui/select.tsx` directly. Its program (`PAGE_PROGRAM`) uses the Tone Select of the catalog,
+ *   `@berberine/shell/ui/select.tsx` directly. Its program (`PAGE_PROGRAM`) uses the Tone Select of the catalog,
  *   `Picker`, and `Note`.
  * - `CONTROLS_PROGRAM` uses the Combobox, the Slider, the Dialog, and the Popover of the catalog. Tone is a Combobox of
  *   host state (`s.tone`, choice `$tone`, action `setTone`). Level is a Slider of host state (`s.level`, choice `$level`,
@@ -31,7 +31,7 @@ export const INITIAL_STATE = { tone: 'neutral', mode: 'auto', level: 2, bumps: 0
 
 /** The source `src/index.ts` of a test widget. `catalog` is the catalog id of its page, or undefined for the shell. */
 export function widgetSource(slug, program, catalog) {
-  return `import type { WidgetContext } from 'deepwidgets:widget'
+  return `import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
 const PROGRAM = \`${program}\`
@@ -112,15 +112,15 @@ tones = ${tonesText}
 export const PAGE_LIBRARY = `import { useState } from 'react'
 import { defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
-import { widgetLibrary } from '@deepwidgets/shell/library'
-import { Select } from '@deepwidgets/shell/ui/select.tsx'
+import { widgetLibrary } from '@berberine/shell/library'
+import { Select } from '@berberine/shell/ui/select.tsx'
 
 const Note = defineComponent({
   name: 'Note',
   description: 'One short line of text. tone: "info" | "warn".',
   props: z.object({ text: z.string(), tone: z.enum(['info', 'warn']).optional() }),
   component: ({ props }) => (
-    <p className={props.tone === 'warn' ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'} data-dw="note">
+    <p className={props.tone === 'warn' ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'} data-brne="note">
       {props.text}
     </p>
   ),
@@ -135,7 +135,7 @@ const Picker = defineComponent({
     return (
       <div className="flex flex-col gap-1">
         <Select label={props.label} options={props.options.map((option) => ({ value: option, label: option }))} value={value} onValueChange={setValue} />
-        <p className="text-xs" data-dw="picked">picked {value}</p>
+        <p className="text-xs" data-brne="picked">picked {value}</p>
       </div>
     )
   },

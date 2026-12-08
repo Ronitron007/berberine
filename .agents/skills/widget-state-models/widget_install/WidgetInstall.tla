@@ -1,10 +1,10 @@
 ---------------------------- MODULE WidgetInstall ----------------------------
 (***************************************************************************)
 (* The agent tools widget_install, widget_reload, and widget_remove of     *)
-(* deepWidgets at commit c254b9df (spec widget_fv.replace is in).       *)
+(* berberine at commit c254b9df (spec widget_fv.replace is in).       *)
 (*                                                                         *)
-(* Code: deepwidgets/mcp/src/creation.ts (C), deepwidgets/widgets/src/     *)
-(* index.ts (W), deepwidgets/widgets/src/isolation.ts (I),                 *)
+(* Code: berberine/mcp/src/creation.ts (C), berberine/widgets/src/     *)
+(* index.ts (W), berberine/widgets/src/isolation.ts (I),                 *)
 (* packages/boot/plugin-manager/src/index.ts (PM).                          *)
 (* Each await of WidgetInstaller.installNow / remove / reload is one step. *)
 (* WidgetInstaller.serial (C:453-457) runs one job at a time, so the model *)
@@ -26,9 +26,9 @@ CONSTANTS AgentSlugs,   \* slugs that only agent code registers, e.g. {"a"}
           Mutant        \* "none" for the code; a broken variant proves that a rule can fail
 
 None    == "none"
-BuiltIn == "sample"                     \* deepwidgets/widget-sample registers slug "sample"
+BuiltIn == "sample"                     \* berberine/widget-sample registers slug "sample"
 Slugs   == AgentSlugs \cup {BuiltIn}    \* slugs that agent code can register
-(* C:169-176: A is deepwidgets-agent-<slug> in <root>/<slug>, B is deepwidgets-agent-<slug>.b in <root>/<slug>.b. *)
+(* C:169-176: A is berberine-agent-<slug> in <root>/<slug>, B is berberine-agent-<slug>.b in <root>/<slug>.b. *)
 Names   == {"A", "B"}
 Other(n) == IF n = "A" THEN "B" ELSE "A"
 
@@ -221,7 +221,7 @@ Step(R, s, n, c, sm, holding, blv, own, failsNow) ==
   IF s = BuiltIn /\ Mutant # "builtinRow"
     \* Not reached by the code: widget.builtin_slugs refuses the slug of a built-in before a load
     \* (CheckInstalled). Only the mutants offAllowed and builtinRow install the slug sample. This branch
-    \* is the behavior at aa7cd518: the agent row deepwidgets-widget-sample never started.
+    \* is the behavior at aa7cd518: the agent row berberine-widget-sample never started.
     THEN R
   ELSE IF Held(R, n, blv)
     \* W hold: a held row shows a failed entry, only when the slug has no entry and the row is not deferred.
@@ -712,8 +712,8 @@ SameSeedKeepsProgram ==
 
 (* builtin.untouched: "A built-in widget is never replaced or removed by an agent tool." spec creation.rows: *)
 (* "an agent bundle cannot use the row id of a built-in widget". At aa7cd518 the agent bundle of slug      *)
-(* sample had the row id deepwidgets-widget-sample. Since widget.agent_rows, bundleName (C:169) gives       *)
-(* deepwidgets-agent-sample. The BuiltIn branch of Step still describes aa7cd518 (SKILL.md, open point).    *)
+(* sample had the row id berberine-widget-sample. Since widget.agent_rows, bundleName (C:169) gives       *)
+(* berberine-agent-sample. The BuiltIn branch of Step still describes aa7cd518 (SKILL.md, open point).    *)
 BuiltInUntouched == reg[BuiltIn] = "none"   \* no agent registration of the built-in slug ever runs
 
 (* slug.one_bundle: "At most one live bundle per slug": at most one running row registers the slug. *)

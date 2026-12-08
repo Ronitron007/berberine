@@ -2,7 +2,7 @@
 /**
  * Host check of the watchdog (unit widget.isolation_watchdog, spec widget_phase2.isolation.watchdog).
  * It boots the CLI host (web profile) on free loopback ports and installs two fixture bundles from
- * deepwidgets/widgets/fixtures: the widget `deepwidgets-widget-watchdog` and the host plugin `deepwidgets-watchdoghost`.
+ * berberine/widgets/fixtures: the widget `berberine-widget-watchdog` and the host plugin `berberine-watchdoghost`.
  * - parse: a 150 MB JSON.parse in host code does not kill the host, and writes no record.
  * - suspend: SIGSTOP for 4 s, then SIGCONT, 10 times. The host lives each time. In every second cycle, the stop
  *   comes during CPU work in a widget action, so the watchdog thread runs before the heartbeat after the SIGCONT.
@@ -16,21 +16,21 @@
  *   widget with `native-stack`.
  * - native-off: the same loop on a host where a module hook refuses to load the module. The host dies after about
  *   10 s, and the record blames no widget.
- * - native-slow: each native stack read takes 1.5 s more (the test hook DEEPWIDGETS_WATCHDOG_TEST_READ_DELAY_MS).
+ * - native-slow: each native stack read takes 1.5 s more (the test hook BERBERINE_WATCHDOG_TEST_READ_DELAY_MS).
  *   Host code holds the event loop with slot 0. The reads are not poll gaps, so the stall clock goes on, and the host
  *   dies after about 10 s with no blame. A read that counts as a suspend would keep the host alive.
  * - host-await: a widget awaits host work that holds the event loop for 3 s. That work has the store of the widget,
  *   but its frames are host code. The host lives, and no record blames the widget.
  * - as-host (host_work_counts_against_main_slot): an action of the built-in widget `main` runs host work through
  *   `widgetRecords.asHost`, and that host work holds the event loop for 3 s (the test hook
- *   DEEPWIDGETS_TEST_AS_HOST_STALL_MS). The host work is outside the running slot of `main`, so the host lives, the
+ *   BERBERINE_TEST_AS_HOST_STALL_MS). The host work is outside the running slot of `main`, so the host lives, the
  *   action answers, and no record blames or quarantines `main`.
  * - as-host-guard (as_host_guard_bypass): the watchdog widget, which is not built in, calls `widgetRecords.asHost`
  *   through each path: the service, a `runtime` property of the service `widgetRecords` or `widgets`, and the service
  *   through the context of the `main` row. Each path refuses it. Then, for each path, it gives a loop to that path, and
  *   runs the loop itself after the refusal: the host dies within 2.5 s, and the record blames the widget by its slot.
  * - main-loop (as_host_covers_main_handlers): the query `widgets` of `main` loops in its own code, outside its host
- *   calls (the test hook DEEPWIDGETS_TEST_MAIN_STALL_MS). The host dies within 2.5 s, and the record blames `main` by
+ *   calls (the test hook BERBERINE_TEST_MAIN_STALL_MS). The host dies within 2.5 s, and the record blames `main` by
  *   its slot (decision `widget.watchdog_rule`).
  * - oom: a stall, then fast allocation. The out-of-memory abort (provisional record) and the stall kill (crash record)
  *   both blame the widget. The case checks the result: the host died, a record blames the widget, and the next host
@@ -53,14 +53,14 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const FIXTURES = join(ROOT, 'deepwidgets/widgets/fixtures')
+const FIXTURES = join(ROOT, 'berberine/widgets/fixtures')
 const work = await mkdtemp(join(process.env.WIDGETS_WATCHDOG_TMP ?? tmpdir(), 'widgets-watchdog-'))
 const home = join(work, 'home')
-const state = join(home, 'deepwidgets')
+const state = join(home, 'berberine')
 const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
-const WIDGET = 'deepwidgets-widget-watchdog'
+const WIDGET = 'berberine-widget-watchdog'
 /** The spec bound: a loop in an action ends the host within this time. */
 const KILL_WITHIN_MS = 2_500
 /** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
@@ -108,7 +108,7 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [...nodeArgs, `--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)
@@ -427,7 +427,7 @@ async function main() {
   // native-slow: safe_host.watchdog, the time of the stack read is not a poll gap.
   if (runs('native-slow')) {
     clearState()
-    host = await startHost(port, inspectPort, [], { DEEPWIDGETS_WATCHDOG_TEST_READ_DELAY_MS: '1500' })
+    host = await startHost(port, inspectPort, [], { BERBERINE_WATCHDOG_TEST_READ_DELAY_MS: '1500' })
     try {
       await live(host)
       const pid = host.child.pid
@@ -465,7 +465,7 @@ async function main() {
   // as-host (host_work_counts_against_main_slot): host work that `main` starts with asHost has the limit of the host.
   if (runs('as-host')) {
     clearState()
-    host = await startHost(port, inspectPort, [], { DEEPWIDGETS_TEST_AS_HOST_STALL_MS: '3000' })
+    host = await startHost(port, inspectPort, [], { BERBERINE_TEST_AS_HOST_STALL_MS: '3000' })
     try {
       await live(host)
       const pid = host.child.pid
@@ -479,7 +479,7 @@ async function main() {
       check('as-host: 3 s of host work inside asHost of main does not kill the host, and the action answers',
         answer.status === 200 && answer.body?.ok === true && Array.isArray(answer.body.result?.widgets) && ms >= 3_000 && alive(host), detail)
       check('as-host: no record blames main, and main is not in the quarantine',
-        crash?.pid !== pid && !(Array.isArray(quarantine) && quarantine.some((item) => isRow(item?.row, 'deepwidgets-widget-main'))), detail)
+        crash?.pid !== pid && !(Array.isArray(quarantine) && quarantine.some((item) => isRow(item?.row, 'berberine-widget-main'))), detail)
     } finally {
       await host.stop()
     }
@@ -520,7 +520,7 @@ async function main() {
   // main-loop (as_host_covers_main_handlers): the code of an action of main, outside its host calls, is in its call.
   if (runs('main-loop')) {
     clearState()
-    host = await startHost(port, inspectPort, [], { DEEPWIDGETS_TEST_MAIN_STALL_MS: '60000' })
+    host = await startHost(port, inspectPort, [], { BERBERINE_TEST_MAIN_STALL_MS: '60000' })
     try {
       await live(host)
       const sent = Date.now()
@@ -529,7 +529,7 @@ async function main() {
       const record = readState('crash.json')
       const detail = JSON.stringify({ exit: exit === null ? 'alive after 20 s' : exit.signal ?? exit.code, ms: exit === null ? null : exit.at - sent, row: record?.row, method: record?.method, message: record?.error?.message })
       check(`main-loop: a loop in the code of an action of main kills the host within ${String(KILL_WITHIN_MS)} ms and is blamed on main by its slot`,
-        exit !== null && exit.signal === 'SIGKILL' && exit.at - sent <= KILL_WITHIN_MS && isRow(record?.row, 'deepwidgets-widget-main') && record?.method === 'slot' && record?.pid === host.child.pid, detail)
+        exit !== null && exit.signal === 'SIGKILL' && exit.at - sent <= KILL_WITHIN_MS && isRow(record?.row, 'berberine-widget-main') && record?.method === 'slot' && record?.pid === host.child.pid, detail)
     } finally {
       await host.stop()
     }

@@ -13,7 +13,7 @@ const { check, done } = checks('replay reserved')
 const toggle = (on) => `const m = wc.ctx.get('pluginManager'); const hmr = wc.ctx.get('hmr')
   if (hmr !== undefined && typeof hmr.executing?.exit !== 'function') throw new Error('the hmr service has no executing.exit')
   const run = (fn) => hmr === undefined ? fn() : hmr.executing.exit(fn)
-  const r = (await run(() => m.listPlugins())).filter((x) => x.moduleName === '@deepwidgets/widget-sample'); if (r.length !== 1) return { rows: r.length }
+  const r = (await run(() => m.listPlugins())).filter((x) => x.moduleName === '@berberine/widget-sample'); if (r.length !== 1) return { rows: r.length }
   const out = await run(() => m.setPluginEnabled(r[0].entryId, ${on})); return { application: out.application, error: out.error ?? null }`
 try {
   await host.start()

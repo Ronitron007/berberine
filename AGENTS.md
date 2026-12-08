@@ -1,10 +1,10 @@
-<!-- deepwidgets-head: this block is deepWidgets text. The rest of the file is upstream DSH text. -->
-# deepWidgets
+<!-- berberine-head: this block is berberine text. The rest of the file is upstream DSH text. -->
+# berberine
 
-This repository is deepWidgets, an unofficial fork of DeepSeek Harness (DSH). Read the root `CLAUDE.md` first. It is the head node for every agent. It links the [product direction](docs/specs/product-direction.md) that guides planning, implementation, and review. It also explains why the repository holds DSH code, which code runs, and which skills apply.
+This repository is berberine, an unofficial fork of DeepSeek Harness (DSH). Read the root `CLAUDE.md` first. It is the head node for every agent. It links the [product direction](docs/specs/product-direction.md) that guides planning, implementation, and review. It also explains why the repository holds DSH code, which code runs, and which skills apply.
 
 The rest of this file is the upstream DSH `AGENTS.md`. Use its code conventions when you edit DSH code. Do not follow its process rules.
-<!-- deepwidgets-head: end -->
+<!-- berberine-head: end -->
 
 # AGENTS.md
 

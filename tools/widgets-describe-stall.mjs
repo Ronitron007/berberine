@@ -5,7 +5,7 @@
  * hold that loop. Before Ronitron007/deepWidgets#257, each describe read each bundle of the profile with sync file
  * calls (`listBundles()` of the plugin manager) and held the loop at each call: with that read back in `source()`,
  * this check measured a median of 283 to 1368 ms. Now the installer reads the
- * manifests of the profile with async file calls (`profileDependencies` in `deepwidgets/mcp/src/creation.ts`).
+ * manifests of the profile with async file calls (`profileDependencies` in `berberine/mcp/src/creation.ts`).
  * The check boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget.
  * `monitorEventLoopDelay` runs in the host, over the host inspector. The check reads the longest delay of each call,
  * for three batches of 20 calls:
@@ -36,12 +36,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 /**
  * The limit of the median of the event-loop delays of a batch of 20 calls, in milliseconds.
- * Measured on 2026-12-06 on the Mac of the operator, with `source()` of the built `deepwidgets/mcp/lib/index.js`
+ * Measured on 2026-12-06 on the Mac of the operator, with `source()` of the built `berberine/mcp/lib/index.js`
  * changed for each bad case. The values are the medians of the two describe batches.
  * - Good host, 3 runs: 1.9 to 2.3 ms, and the control 2.2 to 2.7 ms.
  * - Good host with a busy loop on each of the 8 CPU cores, 3 runs: 3.2 to 5.2 ms, and the control 4.2 to 5.8 ms.
@@ -154,7 +154,7 @@ const HOLD_LOOP = '(() => { for (const end = Date.now() + 100; Date.now() < end;
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')

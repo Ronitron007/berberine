@@ -4,11 +4,11 @@ import { isAbsolute, join, resolve } from 'node:path'
 
 const APP_ROOT = resolve(import.meta.dirname, '..')
 const BUILD_ROOT = join(APP_ROOT, '.desktop-build')
-// deepwidgets-trim: linux-x64 development target; old line:
+// berberine-trim: linux-x64 development target; old line:
 // const SUPPORTED_TARGETS = new Set(['mac-arm64', 'mac-x64', 'win-x64'])
 const SUPPORTED_TARGETS = new Set(['mac-arm64', 'mac-x64', 'win-x64', 'linux-x64'])
 
-// deepwidgets-trim: linux-x64 development target; old JSDoc line:
+// berberine-trim: linux-x64 development target; old JSDoc line:
 //  * @returns {'mac-arm64' | 'mac-x64' | 'win-x64'} Supported Desktop target name.
 /**
  * Resolve the fixed build target selected by a packaging environment.
@@ -30,7 +30,7 @@ export function resolveDesktopBuildTarget(
   if (!SUPPORTED_TARGETS.has(target)) {
     throw new Error(`desktop build paths: unsupported target ${target}`)
   }
-  // deepwidgets-trim: linux-x64 development target; old line:
+  // berberine-trim: linux-x64 development target; old line:
   // return /** @type {'mac-arm64' | 'mac-x64' | 'win-x64'} */ (target)
   return /** @type {'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64'} */ (target)
 }
@@ -41,7 +41,7 @@ function assertSupportedTarget(target) {
   }
 }
 
-// deepwidgets-trim: linux-x64 development target; old JSDoc line:
+// berberine-trim: linux-x64 development target; old JSDoc line:
 //  * @param {'mac-arm64' | 'mac-x64' | 'win-x64'} target - Supported Desktop target name.
 /**
  * Return the mutable preparation and artifact directories owned by one release target.
@@ -75,7 +75,7 @@ export function desktopTargetBuildPaths(target, environment = process.env) {
   }
 }
 
-// deepwidgets-trim: linux-x64 development target; old JSDoc lines:
+// berberine-trim: linux-x64 development target; old JSDoc lines:
 //  * @param {'mac-arm64' | 'mac-x64' | 'win-x64'} target - Supported Desktop target name.
 //  * @returns {{ platform: 'darwin' | 'win32', arch: 'arm64' | 'x64' }} Platform and architecture of the prepared payload.
 /**
@@ -90,7 +90,7 @@ export function desktopTargetPlatform(target) {
     'mac-arm64': { platform: 'darwin', arch: 'arm64' },
     'mac-x64': { platform: 'darwin', arch: 'x64' },
     'win-x64': { platform: 'win32', arch: 'x64' },
-    // deepwidgets-trim: linux-x64 development target; added row, no old line.
+    // berberine-trim: linux-x64 development target; added row, no old line.
     'linux-x64': { platform: 'linux', arch: 'x64' },
   })
   return targets[target]

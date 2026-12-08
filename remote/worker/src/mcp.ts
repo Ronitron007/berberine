@@ -13,7 +13,7 @@ import { MAX_ARGS_BYTES, TOOL_SPECS } from './tools.ts'
 const NEXT_STEP: Record<string, string> = {
   'remote-disabled': 'The owner turned remote access off. Tell the user.',
   'grant-revoked': 'This grant was revoked. Ask the user to connect again.',
-  'device-offline': 'The device is not connected. Ask the user to start the deepWidgets bridge.',
+  'device-offline': 'The device is not connected. Ask the user to start the berberine bridge.',
   'device-timeout': 'The device did not answer in time. Try again.',
   'outcome-unknown': 'The action may or may not have run. Retry with the same requestId and the same args: the device applies a requestId once and returns the first answer. Without a requestId, check with widget_describe first.',
   'idempotency-conflict': 'This requestId was used for a different call. Use a new requestId for a new operation.',
@@ -51,7 +51,7 @@ async function runTool(env: Env, props: GrantProps, clientId: string, tool: Inte
 
 /** One server per request. Props are checked at runtime: anything malformed gets a server with zero tools. */
 export function buildServer(env: Env, rawProps: unknown): McpServer {
-  const server = new McpServer({ name: 'deepwidgets-remote', version: '0.0.0' })
+  const server = new McpServer({ name: 'berberine-remote', version: '0.0.0' })
   const props = parseGrantProps(rawProps)
   if (props === null || props.deviceId !== env.DEVICE_ID) return server
   const rawClient = (rawProps as Record<string, unknown>).clientId

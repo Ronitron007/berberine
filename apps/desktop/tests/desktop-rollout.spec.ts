@@ -190,7 +190,7 @@ it('requires initial publication evidence and prepares approval without installe
   } finally { await rm(f.root, { recursive: true, force: true }) }
 })
 
-// deepwidgets-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
+// berberine-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
 // it('keeps rollout approval and website recovery separate without tag creation or full package verification', async () => {
 it.skip('keeps rollout approval and website recovery separate without tag creation or full package verification', async () => {
   const text = await readFile('.github/workflows/desktop-rollout.yml', 'utf8')
@@ -448,7 +448,7 @@ it.each(['missing-yaml', 'wrong-approval', 'not-uploaded', 'wrong-zone', 'not-se
     } finally { vi.restoreAllMocks(); await rm(f.root, { recursive: true, force: true }) }
   })
 
-// deepwidgets-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
+// berberine-trim: the fork has no `.github` folder (36aa163595), so the workflow file to read is gone.
 // it('executes the master guard and keeps all rollout preflights ahead of dependency installation', async () => {
 it.skip('executes the master guard and keeps all rollout preflights ahead of dependency installation', async () => {
   const workflow = load(await readFile('.github/workflows/desktop-rollout.yml', 'utf8')) as {

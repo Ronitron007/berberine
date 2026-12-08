@@ -91,7 +91,7 @@ const baselineIntro = 'The following workspace instructions may be relevant to y
 const additionalGuidance = 'Use them as guidance when relevant; more specific instructions take precedence. '
   + 'They do not override system, developer, or direct user instructions.'
 
-// deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+// berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
 // /** Five 5,000-byte project files from the root down four 10-character directories, with a long budget marker. */
 /** Five 5,000-byte project files from the root down four directories (the deepest of 18 characters), with a long budget marker. */
 const deepProjectFiles = [
@@ -99,7 +99,7 @@ const deepProjectFiles = [
   'aaaaaaaaaa/AGENTS.md',
   'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md',
   'aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md',
-  // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+  // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
   // 'aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md',
   'aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddddddddddd/AGENTS.md',
 ].map(displayPath => ({ absolutePath: `/repo/${displayPath}`, displayPath, content: 'p'.repeat(5000) }))
@@ -108,7 +108,7 @@ const deepProjectFiles = [
 function deepProjectMarker(maxBytes: number): string {
   return `Workspace instruction budget ${String(maxBytes)} bytes: omitted AGENTS.md, aaaaaaaaaa/AGENTS.md, `
     + 'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md, aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md; '
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md from 5000 to 0 bytes'
     + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddddddddddd/AGENTS.md from 5000 to 0 bytes'
 }
@@ -883,15 +883,15 @@ describe('workspace context instruction discovery', () => {
     }
   })
 
-  // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+  // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
   // it('labels the default DSH home as ~/.dsh when HOME points at the configured default', async () => {
-  it('labels the default DSH home as ~/.deepwidgets when HOME points at the configured default', async () => {
+  it('labels the default DSH home as ~/.berberine when HOME points at the configured default', async () => {
     const root = await tempRepo()
     const home = await tempRepo()
     try {
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // await write(join(home, '.dsh/AGENTS.md'), 'global default rule')
-      await write(join(home, '.deepwidgets/AGENTS.md'), 'global default rule')
+      await write(join(home, '.berberine/AGENTS.md'), 'global default rule')
 
       // A set DSH_HOME would override the homedir default and relabel the home.
       vi.stubEnv('DSH_HOME', '')
@@ -900,9 +900,9 @@ describe('workspace context instruction discovery', () => {
       const isolated = await import('@deepseek-ai/dsh-agent-instructions')
       const files = await isolated.discoverBaselineInstructionFiles({ cwd: root })
 
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // expect(files.map(file => file.displayPath)).toEqual(['~/.dsh/AGENTS.md'])
-      expect(files.map(file => file.displayPath)).toEqual(['~/.deepwidgets/AGENTS.md'])
+      expect(files.map(file => file.displayPath)).toEqual(['~/.berberine/AGENTS.md'])
     } finally {
       vi.unstubAllEnvs()
       vi.doUnmock('node:os')
@@ -912,27 +912,27 @@ describe('workspace context instruction discovery', () => {
     }
   })
 
-  // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+  // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
   // it('expands a ~/.dsh DSH_HOME to the operating-system home directory', async () => {
-  it('expands a ~/.deepwidgets DSH_HOME to the operating-system home directory', async () => {
+  it('expands a ~/.berberine DSH_HOME to the operating-system home directory', async () => {
     const root = await tempRepo()
     const home = await tempRepo()
     try {
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // await write(join(home, '.dsh/AGENTS.md'), 'global tilde rule')
-      await write(join(home, '.deepwidgets/AGENTS.md'), 'global tilde rule')
+      await write(join(home, '.berberine/AGENTS.md'), 'global tilde rule')
 
       vi.resetModules()
       vi.doMock('node:os', () => ({ homedir: () => home }))
       const isolated = await import('@deepseek-ai/dsh-agent-instructions')
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // pinHarnessHome('~/.dsh')
-      pinHarnessHome('~/.deepwidgets')
+      pinHarnessHome('~/.berberine')
       const files = await isolated.discoverBaselineInstructionFiles({ cwd: root })
 
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // expect(files).toEqual([{ absolutePath: join(home, '.dsh/AGENTS.md'), displayPath: '~/.dsh/AGENTS.md' }])
-      expect(files).toEqual([{ absolutePath: join(home, '.deepwidgets/AGENTS.md'), displayPath: '~/.deepwidgets/AGENTS.md' }])
+      expect(files).toEqual([{ absolutePath: join(home, '.berberine/AGENTS.md'), displayPath: '~/.berberine/AGENTS.md' }])
     } finally {
       vi.unstubAllEnvs()
       vi.doUnmock('node:os')
@@ -1266,9 +1266,9 @@ describe('workspace context rendering', () => {
 
   it('renders a user-global file and project files that fit one budget as one unmarked chain', () => {
     const rendered = renderAgentInstructions([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'Prefer pnpm.' },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'Prefer pnpm.' },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'Prefer pnpm.' },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rules' },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'package rules' },
     ], { maxBytes: 65536 })
@@ -1278,9 +1278,9 @@ describe('workspace context rendering', () => {
         '<system-reminder>',
         baselineIntro,
         '',
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // 'Instructions from: ~/.dsh/AGENTS.md',
-        'Instructions from: ~/.deepwidgets/AGENTS.md',
+        'Instructions from: ~/.berberine/AGENTS.md',
         '',
         'Prefer pnpm.',
         '',
@@ -1301,15 +1301,15 @@ describe('workspace context rendering', () => {
   it.each([
     {
       layout: '20/30/20 KiB',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // files: [kibInstruction('~/.dsh/AGENTS.md', 20), kibInstruction('AGENTS.md', 30), kibInstruction('pkg/AGENTS.md', 20)],
-      files: [kibInstruction('~/.deepwidgets/AGENTS.md', 20), kibInstruction('AGENTS.md', 30), kibInstruction('pkg/AGENTS.md', 20)],
+      files: [kibInstruction('~/.berberine/AGENTS.md', 20), kibInstruction('AGENTS.md', 30), kibInstruction('pkg/AGENTS.md', 20)],
     },
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // { layout: '40/30 KiB', files: [kibInstruction('~/.dsh/AGENTS.md', 40), kibInstruction('AGENTS.md', 30)] },
     // { layout: '63.5/8 KiB', files: [kibInstruction('~/.dsh/AGENTS.md', 63.5), kibInstruction('AGENTS.md', 8)] },
-    { layout: '40/30 KiB', files: [kibInstruction('~/.deepwidgets/AGENTS.md', 40), kibInstruction('AGENTS.md', 30)] },
-    { layout: '63.5/8 KiB', files: [kibInstruction('~/.deepwidgets/AGENTS.md', 63.5), kibInstruction('AGENTS.md', 8)] },
+    { layout: '40/30 KiB', files: [kibInstruction('~/.berberine/AGENTS.md', 40), kibInstruction('AGENTS.md', 30)] },
+    { layout: '63.5/8 KiB', files: [kibInstruction('~/.berberine/AGENTS.md', 63.5), kibInstruction('AGENTS.md', 8)] },
   ])('keeps every file of the $layout layout when each chain fits its own budget', ({ files }) => {
     const { rendered, included } = renderAgentInstructionSet(files, { maxBytes: 65536 })
 
@@ -1323,9 +1323,9 @@ describe('workspace context rendering', () => {
 
   it('omits the harness-home file before the shared-root file when only the user-global chain exceeds its budget', () => {
     const files = [
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'home '.repeat(100) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'home '.repeat(100) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'home '.repeat(100) },
       { absolutePath: '/home/user/.agents/AGENTS.md', displayPath: '~/.agents/AGENTS.md', content: 'shared rule' },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root '.repeat(40) },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'package rule' },
@@ -1335,9 +1335,9 @@ describe('workspace context rendering', () => {
 
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Workspace instruction budget 600 bytes: omitted ~/.dsh/AGENTS.md',
-      'Workspace instruction budget 600 bytes: omitted ~/.deepwidgets/AGENTS.md',
+      'Workspace instruction budget 600 bytes: omitted ~/.berberine/AGENTS.md',
       '',
       baselineIntro,
       '',
@@ -1354,9 +1354,9 @@ describe('workspace context rendering', () => {
       'package rule',
       '</system-reminder>',
     ].join('\n'))
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // expect(rendered.omitted).toEqual([{ absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md' }])
-    expect(rendered.omitted).toEqual([{ absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md' }])
+    expect(rendered.omitted).toEqual([{ absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md' }])
     expect(rendered.truncated).toEqual([])
     expect(included).toEqual(files.slice(1))
     expect(Buffer.byteLength(rendered.text, 'utf8')).toBeGreaterThan(600)
@@ -1364,34 +1364,34 @@ describe('workspace context rendering', () => {
   })
 
   it('truncates an oversized user-global file within its own budget while the project chain renders whole', () => {
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // const userGlobal = kibInstruction('~/.dsh/AGENTS.md', 70)
-    const userGlobal = kibInstruction('~/.deepwidgets/AGENTS.md', 70)
+    const userGlobal = kibInstruction('~/.berberine/AGENTS.md', 70)
     const files = [
       userGlobal,
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rule' },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'package rule' },
     ]
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // const truncated = [{ displayPath: '~/.dsh/AGENTS.md', originalBytes: 71680, includedBytes: 65129 }]
-    const truncated = [{ displayPath: '~/.deepwidgets/AGENTS.md', originalBytes: 71680, includedBytes: 65113 }]
+    const truncated = [{ displayPath: '~/.berberine/AGENTS.md', originalBytes: 71680, includedBytes: 65113 }]
 
     const { rendered, included } = renderAgentInstructionSet(files, { maxBytes: 65536 })
 
     expect(rendered).toEqual({
       text: [
         '<system-reminder>',
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // 'Workspace instruction budget 65536 bytes: truncated ~/.dsh/AGENTS.md from 71680 to 65129 bytes',
-        'Workspace instruction budget 65536 bytes: truncated ~/.deepwidgets/AGENTS.md from 71680 to 65113 bytes',
+        'Workspace instruction budget 65536 bytes: truncated ~/.berberine/AGENTS.md from 71680 to 65113 bytes',
         '',
         baselineIntro,
         '',
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // 'Instructions from: ~/.dsh/AGENTS.md',
-        'Instructions from: ~/.deepwidgets/AGENTS.md',
+        'Instructions from: ~/.berberine/AGENTS.md',
         '',
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
         // userGlobal.content.slice(0, 65129),
         userGlobal.content.slice(0, 65113),
         '',
@@ -1420,9 +1420,9 @@ describe('workspace context rendering', () => {
     const projectAlone = renderAgentInstructions(project, { maxBytes: 600 })
 
     const rendered = renderAgentInstructions([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'Prefer pnpm.' },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'Prefer pnpm.' },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'Prefer pnpm.' },
       ...project,
     ], { maxBytes: 600 })
 
@@ -1435,9 +1435,9 @@ describe('workspace context rendering', () => {
       '',
       baselineIntro,
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
       'Prefer pnpm.',
       '',
@@ -1450,9 +1450,9 @@ describe('workspace context rendering', () => {
   })
 
   it('keeps a user-global file that fills its budget exactly while the project chain fits only its notice and empty heading', () => {
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // const userGlobal = { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'Use pnpm.' }
-    const userGlobal = { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'U' }
+    const userGlobal = { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'U' }
     const project = [
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'r'.repeat(1000) },
       { absolutePath: '/repo/packages/app/AGENTS.md', displayPath: 'packages/app/AGENTS.md', content: 'a'.repeat(1000) },
@@ -1474,11 +1474,11 @@ describe('workspace context rendering', () => {
       '',
       baselineIntro,
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // 'Use pnpm.',
       'U',
       '',
@@ -1493,77 +1493,77 @@ describe('workspace context rendering', () => {
   })
 
   it('keeps a user-global file that fills its budget exactly while the project chain fits only its bare notice', () => {
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // const userGlobal = { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(5) }
-    const userGlobal = { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(5) }
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    const userGlobal = { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(5) }
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(Buffer.byteLength(renderAgentInstructions([userGlobal], { maxBytes: 316 }).text, 'utf8')).toBe(316)
     expect(Buffer.byteLength(renderAgentInstructions([userGlobal], { maxBytes: 324 }).text, 'utf8')).toBe(324)
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 316 }).text).toBe(deepProjectMarker(316))
     expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 324 }).text).toBe(deepProjectMarker(324))
 
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const { rendered, included } = renderAgentInstructionSet([userGlobal, ...deepProjectFiles], { maxBytes: 316 })
     const { rendered, included } = renderAgentInstructionSet([userGlobal, ...deepProjectFiles], { maxBytes: 324 })
 
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // deepProjectMarker(316),
       deepProjectMarker(324),
       '',
       baselineIntro,
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
       'g'.repeat(5),
       '</system-reminder>',
     ].join('\n'))
     expect(included).toEqual([userGlobal])
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 316)
     expect(Buffer.byteLength(rendered.text, 'utf8')).toBeLessThanOrEqual(2 * 324)
   })
 
   it('merges a frameless project chain at exactly twice the budget and falls back to one budget one byte above', () => {
     const userGlobal = (bytes: number): { absolutePath: string; displayPath: string; content: string } => (
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(bytes) }
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(bytes) }
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(bytes) }
     )
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const deepestHeading = 'Instructions from: aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md'
     const deepestHeading = 'Instructions from: aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddddddddddd/AGENTS.md'
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 318 }).text).toBe(`${deepProjectMarker(318)}\n\n${deepestHeading}\n\n`)
     expect(renderAgentInstructions(deepProjectFiles, { maxBytes: 334 }).text).toBe(`${deepProjectMarker(334)}\n\n${deepestHeading}\n\n`)
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(renderAgentInstructions([userGlobal(6)], { maxBytes: 318 })).toMatchObject({ omitted: [], truncated: [] })
     expect(renderAgentInstructions([userGlobal(14)], { maxBytes: 334 })).toMatchObject({ omitted: [], truncated: [] })
 
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const atBound = renderAgentInstructionSet([userGlobal(5), ...deepProjectFiles], { maxBytes: 318 })
     const atBound = renderAgentInstructionSet([userGlobal(13), ...deepProjectFiles], { maxBytes: 334 })
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const overBound = renderAgentInstructionSet([userGlobal(6), ...deepProjectFiles], { maxBytes: 318 })
     const overBound = renderAgentInstructionSet([userGlobal(14), ...deepProjectFiles], { maxBytes: 334 })
 
     expect(atBound.rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // deepProjectMarker(318),
       deepProjectMarker(334),
       '',
       baselineIntro,
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // 'g'.repeat(5),
       'g'.repeat(13),
       '',
@@ -1572,31 +1572,31 @@ describe('workspace context rendering', () => {
       '',
       '</system-reminder>',
     ].join('\n'))
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(Buffer.byteLength(atBound.rendered.text, 'utf8')).toBe(2 * 318)
     expect(Buffer.byteLength(atBound.rendered.text, 'utf8')).toBe(2 * 334)
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(atBound.included).toEqual([userGlobal(5)])
     expect(atBound.included).toEqual([userGlobal(13)])
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // expect(overBound.rendered.text).toBe('Workspace instruction budget 318 bytes: omitted ~/.dsh/AGENTS.md, AGENTS.md,
     //   aaaaaaaaaa/AGENTS.md, '
-    expect(overBound.rendered.text).toBe('Workspace instruction budget 334 bytes: omitted ~/.deepwidgets/AGENTS.md, AGENTS.md, aaaaaaaaaa/AGENTS.md, '
+    expect(overBound.rendered.text).toBe('Workspace instruction budget 334 bytes: omitted ~/.berberine/AGENTS.md, AGENTS.md, aaaaaaaaaa/AGENTS.md, '
       + 'aaaaaaaaaa/bbbbbbbbbb/AGENTS.md, aaaaaaaaaa/bbbbbbbbbb/cccccccccc/AGENTS.md; '
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddd/AGENTS.md from 5000 to 0 bytes')
       + 'truncated aaaaaaaaaa/bbbbbbbbbb/cccccccccc/dddddddddddddddddd/AGENTS.md from 5000 to 0 bytes')
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
     // expect(overBound.rendered.omitted[0]).toEqual({ absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md' })
-    expect(overBound.rendered.omitted[0]).toEqual({ absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md' })
+    expect(overBound.rendered.omitted[0]).toEqual({ absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md' })
     expect(overBound.included).toEqual([])
   })
 
   it('keeps both chains whole when each fills its budget exactly and truncates both one byte lower', () => {
     const files = [
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(289) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(281) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(281) },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'p'.repeat(296) },
     ]
     for (const file of files) {
@@ -1610,9 +1610,9 @@ describe('workspace context rendering', () => {
     expect(Buffer.byteLength(exact.rendered.text, 'utf8')).toBe(928)
     expect(exact.included).toEqual(files)
     expect(below.rendered.text.split('\n')[1]).toBe(
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Workspace instruction budget 599 bytes: truncated ~/.dsh/AGENTS.md from 289 to 198 bytes, AGENTS.md from 296 to 212 bytes',
-      'Workspace instruction budget 599 bytes: truncated ~/.deepwidgets/AGENTS.md from 281 to 182 bytes, AGENTS.md from 296 to 212 bytes',
+      'Workspace instruction budget 599 bytes: truncated ~/.berberine/AGENTS.md from 281 to 182 bytes, AGENTS.md from 296 to 212 bytes',
     )
     expect(below.rendered.omitted).toEqual([])
     expect(below.included).toEqual(files)
@@ -1621,25 +1621,25 @@ describe('workspace context rendering', () => {
 
   it('frames both chains under the compact intro when neither chain fits the full intro', () => {
     const rendered = renderAgentInstructions([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(1000) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(1000) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(1000) },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
     ], { maxBytes: 300 })
 
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Workspace instruction budget 300 bytes: truncated ~/.dsh/AGENTS.md from 1000 to 51 bytes, pkg/AGENTS.md from 1000 to 57 bytes',
-      'Workspace instruction budget 300 bytes: truncated ~/.deepwidgets/AGENTS.md from 1000 to 35 bytes, pkg/AGENTS.md from 1000 to 57 bytes',
+      'Workspace instruction budget 300 bytes: truncated ~/.berberine/AGENTS.md from 1000 to 35 bytes, pkg/AGENTS.md from 1000 to 57 bytes',
       '',
       'Workspace instructions were omitted or truncated to fit the configured byte budget.',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // 'g'.repeat(51),
       'g'.repeat(35),
       '',
@@ -1653,21 +1653,21 @@ describe('workspace context rendering', () => {
 
   it('frames the budget notices of both chains without an intro when neither chain fits a frame of its own', () => {
     const { rendered, included } = renderAgentInstructionSet([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(1000) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(1000) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(1000) },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
     ], { maxBytes: 150 })
 
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Workspace instruction budget 150 bytes: truncated ~/.dsh/AGENTS.md from 1000 to 0 bytes, pkg/AGENTS.md from 1000 to 0 bytes',
-      'Workspace instruction budget 150 bytes: truncated ~/.deepwidgets/AGENTS.md from 1000 to 0 bytes, pkg/AGENTS.md from 1000 to 0 bytes',
+      'Workspace instruction budget 150 bytes: truncated ~/.berberine/AGENTS.md from 1000 to 0 bytes, pkg/AGENTS.md from 1000 to 0 bytes',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
       '',
       '',
@@ -1682,26 +1682,26 @@ describe('workspace context rendering', () => {
 
   it('falls back to the single-budget notice when the merged chain notices would exceed twice the budget', () => {
     const rendered = renderAgentInstructions([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(1000) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(1000) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(1000) },
       { absolutePath: '/repo/pkg/AGENTS.md', displayPath: 'pkg/AGENTS.md', content: 'p'.repeat(1000) },
     ], { maxBytes: 50 })
 
     expect(rendered).toEqual({
       text: 'Workspace instruction budget 50 bytes: omitted ~/.',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // omitted: [{ absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md' }],
-      omitted: [{ absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md' }],
+      omitted: [{ absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md' }],
       truncated: [{ displayPath: 'pkg/AGENTS.md', originalBytes: 1000, includedBytes: 0 }],
     })
   })
 
   it('keeps every two-chain baseline and change batch within twice the budget at every limit', () => {
     const files = [
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'home '.repeat(200) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'home '.repeat(200) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'home '.repeat(200) },
       { absolutePath: '/home/user/.agents/AGENTS.md', displayPath: '~/.agents/AGENTS.md', content: 'shared '.repeat(30) },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root '.repeat(200) },
       { absolutePath: '/repo/packages/app/AGENTS.md', displayPath: 'packages/app/AGENTS.md', content: 'app '.repeat(100) },
@@ -1720,28 +1720,28 @@ describe('workspace context rendering', () => {
 
   it('truncates multibyte content in both chains on code point boundaries near the limit', () => {
     const files = [
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: '规'.repeat(400) },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: '规'.repeat(400) },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: '规'.repeat(400) },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: '😀'.repeat(300) },
     ]
 
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const rendered = renderAgentInstructions(files, { maxBytes: 700 })
     const rendered = renderAgentInstructions(files, { maxBytes: 701 })
 
     expect(rendered.truncated).toEqual([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { displayPath: '~/.dsh/AGENTS.md', originalBytes: 1200, includedBytes: 297 },
-      { displayPath: '~/.deepwidgets/AGENTS.md', originalBytes: 1200, includedBytes: 282 },
+      { displayPath: '~/.berberine/AGENTS.md', originalBytes: 1200, includedBytes: 282 },
       { displayPath: 'AGENTS.md', originalBytes: 1200, includedBytes: 312 },
     ])
     expect(rendered.text).toContain([
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Instructions from: ~/.dsh/AGENTS.md',
-      'Instructions from: ~/.deepwidgets/AGENTS.md',
+      'Instructions from: ~/.berberine/AGENTS.md',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // '规'.repeat(99),
       '规'.repeat(94),
       '',
@@ -1759,9 +1759,9 @@ describe('workspace context rendering', () => {
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('renders nothing from either chain when the budget %s disables loading', (maxBytes) => {
     const files = [
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'global rule' },
-      { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'global rule' },
+      { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'global rule' },
       { absolutePath: '/repo/AGENTS.md', displayPath: 'AGENTS.md', content: 'root rule' },
     ]
     const items = files.map(file => ({
@@ -1776,12 +1776,12 @@ describe('workspace context rendering', () => {
   it('retains a user-global change beside project changes when each chain fits its own budget', () => {
     const items = [
       {
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.dsh/AGENTS.md', digest:
         //   'global' },
         // file: { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'Prefer pnpm.' },
-        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.deepwidgets/AGENTS.md', digest: 'global' },
-        file: { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'Prefer pnpm.' },
+        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.berberine/AGENTS.md', digest: 'global' },
+        file: { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'Prefer pnpm.' },
       },
       {
         change: { action: 'set' as const, scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
@@ -1797,9 +1797,9 @@ describe('workspace context rendering', () => {
     expect(rendered.changes).toEqual(items.map(item => item.change))
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Additional instructions from: ~/.dsh/AGENTS.md',
-      'Additional instructions from: ~/.deepwidgets/AGENTS.md',
+      'Additional instructions from: ~/.berberine/AGENTS.md',
       '',
       `These user-global instructions apply to all work. ${additionalGuidance}`,
       '',
@@ -1825,12 +1825,12 @@ describe('workspace context rendering', () => {
   it('drops a user-global change that cannot fit its own budget while retaining the project changes', () => {
     const items = [
       {
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.dsh/AGENTS.md', digest:
         //   'global' },
         // file: { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(1000) },
-        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.deepwidgets/AGENTS.md', digest: 'global' },
-        file: { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(1000) },
+        change: { action: 'set' as const, scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.berberine/AGENTS.md', digest: 'global' },
+        file: { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(1000) },
       },
       {
         change: { action: 'replace' as const, scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
@@ -1847,9 +1847,9 @@ describe('workspace context rendering', () => {
     expect(rendered.changes).toEqual([items[1]!.change, items[2]!.change])
     expect(rendered.text).toBe([
       '<system-reminder>',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Workspace instruction budget 330 bytes: truncated ~/.dsh/AGENTS.md from 1000 to 0 bytes',
-      'Workspace instruction budget 330 bytes: truncated ~/.deepwidgets/AGENTS.md from 1000 to 0 bytes',
+      'Workspace instruction budget 330 bytes: truncated ~/.berberine/AGENTS.md from 1000 to 0 bytes',
       '',
       'Updated instructions from: a/AGENTS.md',
       '',
@@ -1872,11 +1872,11 @@ describe('workspace context rendering', () => {
         file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'a'.repeat(bytes) },
       },
       {
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.dsh/AGENTS.md', digest: 'global' },
         // file: { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(bytes) },
-        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.deepwidgets/AGENTS.md', digest: 'global' },
-        file: { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(bytes) },
+        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.berberine/AGENTS.md', digest: 'global' },
+        file: { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(bytes) },
       },
     ]
     const batchText = (marker: string[], projectBytes: number, userGlobalBytes: number): string => [
@@ -1888,9 +1888,9 @@ describe('workspace context rendering', () => {
       '',
       'a'.repeat(projectBytes),
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Additional instructions from: ~/.dsh/AGENTS.md',
-      'Additional instructions from: ~/.deepwidgets/AGENTS.md',
+      'Additional instructions from: ~/.berberine/AGENTS.md',
       '',
       `These user-global instructions apply to all work. ${additionalGuidance}`,
       '',
@@ -1908,10 +1908,10 @@ describe('workspace context rendering', () => {
     expect(split).toEqual(fits)
     expect(Buffer.byteLength(split.text, 'utf8')).toBeGreaterThan(400)
     expect(truncated).toEqual({
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // text: batchText(['Workspace instruction budget 400 bytes: truncated a/AGENTS.md from 1000 to 41 bytes, ~/.dsh/AGENTS.md from
       //   1000 to 25 bytes', ''], 41, 25),
-      text: batchText(['Workspace instruction budget 400 bytes: truncated a/AGENTS.md from 1000 to 41 bytes, ~/.deepwidgets/AGENTS.md from 1000 to 9 bytes', ''], 41, 9),
+      text: batchText(['Workspace instruction budget 400 bytes: truncated a/AGENTS.md from 1000 to 41 bytes, ~/.berberine/AGENTS.md from 1000 to 9 bytes', ''], 41, 9),
       changes: large.map(item => item.change),
     })
   })
@@ -1919,26 +1919,26 @@ describe('workspace context rendering', () => {
   it('retains a user-global change beside a frameless project batch at exactly twice the budget and drops it one byte above', () => {
     const items = (globalBytes: number): ChangeRenderItem[] => [
       {
-        // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+        // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
         // change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.dsh/AGENTS.md', digest: 'global' },
         // file: { absolutePath: '/home/user/.dsh/AGENTS.md', displayPath: '~/.dsh/AGENTS.md', content: 'g'.repeat(globalBytes) },
-        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.deepwidgets/AGENTS.md', digest: 'global' },
-        file: { absolutePath: '/home/user/.deepwidgets/AGENTS.md', displayPath: '~/.deepwidgets/AGENTS.md', content: 'g'.repeat(globalBytes) },
+        change: { action: 'set', scope: sk(USER_GLOBAL_DIRECTORY, USER_GLOBAL_FILE), path: '~/.berberine/AGENTS.md', digest: 'global' },
+        file: { absolutePath: '/home/user/.berberine/AGENTS.md', displayPath: '~/.berberine/AGENTS.md', content: 'g'.repeat(globalBytes) },
       },
       {
         change: { action: 'set', scope: sk('a', 'AGENTS.md'), path: 'a/AGENTS.md', digest: 'a' },
         file: { absolutePath: '/repo/a/AGENTS.md', displayPath: 'a/AGENTS.md', content: 'p'.repeat(5000) },
       },
     ]
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const atBoundItems = items(34)
     const atBoundItems = items(26)
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // expect(renderInstructionChanges(items(35).slice(0, 1), 321).changes).toHaveLength(1)
     expect(renderInstructionChanges(items(27).slice(0, 1), 321).changes).toHaveLength(1)
 
     const atBound = renderInstructionChanges(atBoundItems, 321)
-    // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+    // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
     // const overBound = renderInstructionChanges(items(35), 321)
     const overBound = renderInstructionChanges(items(27), 321)
 
@@ -1947,13 +1947,13 @@ describe('workspace context rendering', () => {
       '<system-reminder>',
       'Workspace instruction budget 321 bytes: truncated a/AGENTS.md from 5000 to 0 bytes',
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // 'Additional instructions from: ~/.dsh/AGENTS.md',
-      'Additional instructions from: ~/.deepwidgets/AGENTS.md',
+      'Additional instructions from: ~/.berberine/AGENTS.md',
       '',
       `These user-global instructions apply to all work. ${additionalGuidance}`,
       '',
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets: 8 more bytes for each label.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine: 8 more bytes for each label.
       // 'g'.repeat(34),
       'g'.repeat(26),
       '',
@@ -1966,9 +1966,9 @@ describe('workspace context rendering', () => {
     ].join('\n'))
     expect(Buffer.byteLength(atBound.text, 'utf8')).toBe(2 * 321)
     expect(overBound).toEqual({
-      // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+      // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
       // text: 'Workspace instruction budget 321 bytes: omitted ~/.dsh/AGENTS.md; truncated a/AGENTS.md from 5000 to 0 bytes',
-      text: 'Workspace instruction budget 321 bytes: omitted ~/.deepwidgets/AGENTS.md; truncated a/AGENTS.md from 5000 to 0 bytes',
+      text: 'Workspace instruction budget 321 bytes: omitted ~/.berberine/AGENTS.md; truncated a/AGENTS.md from 5000 to 0 bytes',
       changes: [],
     })
   })
@@ -4309,9 +4309,9 @@ describe('workspace context request injection', () => {
     }
   })
 
-  // deepwidgets-trim: packaged_app.rebrand. Default home ~/.deepwidgets.
+  // berberine-trim: packaged_app.rebrand. Default home ~/.berberine.
   // it('labels a custom DSH_HOME as $DSH_HOME instead of pretending it is ~/.dsh', async () => {
-  it('labels a custom DSH_HOME as $DSH_HOME instead of pretending it is ~/.deepwidgets', async () => {
+  it('labels a custom DSH_HOME as $DSH_HOME instead of pretending it is ~/.berberine', async () => {
     const root = await tempRepo()
     const home = await tempRepo()
     try {

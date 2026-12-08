@@ -1,10 +1,12 @@
 # Listening for widget changes `turn_delivery`
 
-**Proposed. 2 December 2026.** This spec is not a decision. The operator decides.
+**Final version. 6 December 2026.** On that date the operator chose `commit_at_end` with the words "ok go with commit_at_end". He also asked for this final spec of `widget_await` and for its implementation. This version replaces the proposal of 2 December 2026.
 
 An agent that connects over MCP must learn when a widget changes. A person submits a form, a worker writes progress, or a widget appears. The agent then takes its turn. The plan is in [the plan](../plans/widget-turn-delivery.md).
 
-A review on 2 December 2026 corrected the first draft of this spec. One reviewer read the code at `94a4cc59aa`. One checker read the MCP specification and the client documents on the web. A row with "ran" has a script behind it. A row with "read" names a file. A row with "web" names a page that the checker read on that date.
+This spec builds on the spec [`commit_at_end`](commit-at-end.md). The two specs meet in `turn_delivery.boundary`.
+
+A row with "ran" has a script behind it. A row with "read" names a file. A row with "web" names a page that a checker read on 2 December 2026. A row with "inferred" has no run behind it.
 
 ## Goal `turn_delivery.goal`
 
@@ -19,6 +21,8 @@ This spec makes no claim about an idle chat. Codex documents no path for a serve
 - Add one read-only tool, `widget_await`, to the mode `interact`. It holds the call until one or more changes match, or until its time limit. Then it gives each match after the cursor.
 
 - Add one change kind, `call`. The runtime records it when a mutation call ends, with the outcome of the call.
+
+- Build on `commit_at_end`. A mutation call stores its state one time, at its end. Thus this spec has no rule that holds a wait during a call.
 
 - Add no resource subscription, no channel, and no table.
 
@@ -44,38 +48,48 @@ Thus a tool result is the one path that reaches the model in each client. A noti
 
 The time limit of `widget_await` must stay below the lowest client limit, which is 60 s.
 
-## How the runtime records a change today `turn_delivery.today`
+## What the runtime gives this spec `turn_delivery.today`
 
-Each row is read from the code at `94a4cc59aa`.
+Each row is read from the code at `0cca016d07`, unless it names `commit_at_end`.
 
-- The runtime keeps one log of 1000 changes for all widgets, the operator widget `main` included (`widgets/src/index.ts:34,1155`).
+- The runtime keeps one log of 1000 changes for all widgets, the operator widget `main` included (`widgets/src/index.ts`, `logChange`).
 
-- A cursor is `<epoch>:<seq>`. Each host process has a new epoch. A cursor from another epoch, or one older than the log, gives `reset` (`:1149,1177`).
+- A cursor is `<epoch>:<seq>`. Each host process has a new epoch. A cursor from another epoch, or one older than the log, gives `reset`.
 
-- The kinds are `added`, `removed`, `state`, and `program` (`:416`).
+- The kinds are `added`, `removed`, `state`, and `program`.
 
-- The runtime records a `state` change at each write of a call, before the handler ends (`:1369`). A call with two writes gives two records. A call that writes and then fails gives a record too.
+- A mutation call that stores state gives exactly one `state` record, at its commit. A call that stores nothing gives no `state` record (`commit_at_end`, not in the code at `0cca016d07`).
 
-- A reinstall, and a Turn off with a Turn on, give `removed` and then `added`. The state stays (`:1883,1899`).
+- A reinstall, and a Turn off with a Turn on, give `removed` and then `added`. The state stays.
 
-- A write from a timer has no action name (`:1389`).
+- A write from a timer has no action name.
 
-- The field `by` of an agent write is the agent id of its token (`mcp/src/index.ts:1071`).
+- The field `by` names the door of a write. A call through the page of the widget has `page`. A call of an agent has the agent id of its token. A write of host code has `plugin:<name>`.
 
-- The MCP server builds one server object for each request and keeps no session (`mcp/src/index.ts:1274`).
+- The MCP server builds one server object for each request and keeps no session.
 
 ## The record of a call that ends `turn_delivery.call_record`
 
-A `state` record does not show that an action is complete. Thus the runtime adds one record when a mutation call ends.
+A mutation call can end with no `state` record. The call fails, or its handler stores nothing. Thus the runtime adds one record when a mutation call ends.
 
 | Field | Value |
 |---|---|
 | `kind` | `call` |
 | `slug`, `by`, `action` | The widget, the caller, and the action name |
-| `outcome` | `ok`, or the error code of the call, such as `handler-error` or `timeout-after-write` |
+| `outcome` | `ok`, or the error code of the call |
 | `rev` | The state revision when the call ends |
 
+| The call | Its records, in order |
+|---|---|
+| The handler stores state and ends | `state`, then `call` with `outcome: ok` |
+| The handler stores nothing and ends | `call` with `outcome: ok` |
+| The handler throws | `call` with `outcome: handler-error` |
+| The time limit of the call ends before the commit | `call` with `outcome: timeout` |
+| The time limit of the call ends during the commit | `state`, then `call` with `outcome: timeout-after-write` |
+
 Rules:
+
+- For a call that stores state, the runtime logs the `state` record and then the `call` record with no `await` between them. No reader of the log gets the `state` record of a call without its `call` record.
 
 - A query gives no `call` record, because it changes nothing.
 
@@ -83,7 +97,7 @@ Rules:
 
 - A timer write gives no `call` record, because no call exists.
 
-- A consumer that waits for a submission waits for `kind: call` with `outcome: ok`. It does not use the `state` record of the action.
+- A `state` record with an action name means that the call of that action stored state. A `call` record means that the call ended. A consumer reads `outcome` to learn how.
 
 ## The tool `turn_delivery.tool`
 
@@ -91,8 +105,8 @@ Rules:
 
 | Input | Rule |
 |---|---|
-| `since` | A cursor from `widget_list`, `widget_changes`, or an earlier `widget_await`. |
-| `slugs` | No list: each widget that the agent can see, also one that registers later. A slug with no widget yet is valid. The tool refuses the slug `main`. |
+| `since` | Required. A cursor from `widget_list`, `widget_changes`, or an earlier `widget_await`. |
+| `slugs` | No list: each widget that the agent can see, also one that registers later. A slug with no widget yet is valid. The tool gives `unknown-widget` for the slug `main`. |
 | `kinds` | No list: each kind. A list selects from `added`, `removed`, `state`, `program`, `call`. |
 | `actions` | Narrows `state` and `call` records to these action names. Other kinds in `kinds` still match. |
 | `excludeSelf` | With `true`, a record whose `by` is the agent id of the caller does not match. |
@@ -103,13 +117,15 @@ Rules:
 | `{status: "changed", cursor, changes}` | Each match after `since`, in order. `cursor` is the place after the last record that the host examined. |
 | `{status: "timeout", cursor}` | No match up to `cursor`. Call again from it. |
 | `{status: "reset", cursor}` | The log can not answer from `since`. Read `widget_list` and the widgets again, then wait from `cursor`. |
-| A tool error | Bad input, or the mode refusal. |
+| A tool error | Bad input, the mode refusal, or `server-stopped` (`turn_delivery.ends`). |
 
 Rules, each with its reason:
 
 - The tool gives each match, not only the first one. A wait that starts after a burst gives the whole burst in one result.
 
-- A held wait does not end in the middle of a call. A `state` record with an action name comes from a call that still runs. The wait then ends when the `call` record of that widget lands, or at the time limit. A `state` record with no action name comes from a timer. It ends the wait at once, unless a call that the wait already saw still runs. In that case the wait ends with that call.
+- A held wait ends at its first match. The tool has no rule that holds a wait during a call. With `commit_at_end`, no record of the log shows a call that still runs.
+
+- The listener does no work in the write. It only ends the held round. The tool then examines the log again, after the synchronous step of the write. Thus the `state` record and the `call` record of one call come in one result.
 
 - A reload needs no rule. A reload, and an install over a widget that exists, log `removed` and `added` in one synchronous step (`widgets/src/index.ts`, `entry.end` and `promote`). Thus one result has both. A Turn off and a `widget_remove` log `removed` alone.
 
@@ -117,9 +133,11 @@ Rules, each with its reason:
 
 - The host examines the log first and adds a listener second, in one synchronous block. The host runs on one thread, so no record can land between the two steps.
 
-- The listener does no work in the write. It only resolves the held call. A slow reader can not delay a write.
+- A slow reader can not delay a write, because the listener only ends the round.
 
 - The tool holds no place in the queue of a widget.
+
+- The description of the tool names the filter for one action: `kinds: ["call"]` with `actions`. The description is the one text that each model reads. In the runs of `turn_delivery.runs`, the model that did not read the guide used no filter.
 
 ## What ends a wait `turn_delivery.ends`
 
@@ -129,11 +147,11 @@ Rules, each with its reason:
 | The MCP plugin stops or reloads | The wait ends with the tool error `server-stopped`, and its listener is gone. The next step of the error is to call again with the same cursor. | ran on the experiment branch, 517 ms after the row turned off |
 | The time limit | `timeout` | |
 | The client closes the connection | Nothing. The handler gets an abort signal about 300 ms later and removes the listener. | ran, SDK 2.2.0 probe |
-| A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts:577`, `deepwidgets-mcp-port.ts:302` |
+| A stdio client cancels | The adapter aborts its own request, and the forwarder ends the request to the host. | read, `adapter.ts` and `deepwidgets-mcp-port.ts` |
 | A direct HTTP client sends only `notifications/cancelled` | The wait stays until its time limit. Each request builds its own server, so the message does not reach the held handler. | ran, SDK 2.2.0 probe |
-| The host stops during a wait | An error `outcome-unknown` from the adapter, not `reset`. A wait is read-only, so the client calls again with the same cursor and then gets `reset`. | read, `deepwidgets-mcp-port.ts:299`, `adapter.ts:427` |
+| The host stops during a wait | An error `outcome-unknown` from the adapter, not `reset`. A wait is read-only, so the client calls again with the same cursor and then gets `reset`. | read, `deepwidgets-mcp-port.ts` and `adapter.ts` |
 
-The abort signal is `ctx.mcpReq.signal`. The wrapper `tool()` drops the second argument of a handler today (`mcp/src/index.ts:980-987`). It must pass the signal on.
+The abort signal is `ctx.mcpReq.signal`. The wrapper `tool()` of `mcp/src/index.ts` drops the second argument of a handler today. It must pass the signal on.
 
 ## How a consumer uses it `turn_delivery.consumer`
 
@@ -145,17 +163,56 @@ The abort signal is `ctx.mcpReq.signal`. The wrapper `tool()` drops the second a
 
 4. On `changed`, read the widget again and act. Keep the new cursor.
 
-5. On `reset`, read `widget_list` and the widget again. Then wait from the new cursor.
+5. On `timeout`, call `widget_await` again from the cursor of the result.
+
+6. On `reset`, read `widget_list` and the widget again. Then wait from the new cursor.
 
 Rules:
 
 - Get the cursor before the read. A change between the two steps is then in the next wait.
 
-- An agent that writes and then waits on the same widget sets `excludeSelf`. Without it, the agent wakes on its own write.
+- To wait for one action, set `kinds` to `["call"]` and `actions` to the name of the action. Then read `outcome`. With `ok`, read the widget. With an error code, wait again.
+
+- To get no result for a failed call, set `kinds` to `["state"]` with the same `actions`. This filter does not match a call that stores nothing.
+
+- An agent that writes and then waits on the same widget sets `excludeSelf`. Without it, the agent gets its own write.
 
 - `removed` does not mean that the widget is gone. A reload gives `removed` and then `added`. A consumer reads `widget_list` before it ends a workflow.
 
 - The same record can come two times when a consumer waits again from an old cursor. A consumer that writes back checks its own condition first, such as the expected turn.
+
+## Where this spec meets `commit_at_end` `turn_delivery.boundary`
+
+The spec `commit_at_end` has the same rules in `commit_at_end.boundary`.
+
+- `commit_at_end` owns how a mutation call stores state. That is the draft, `w.update` and `w.state` in a call, and the one commit. It also owns the errors `timeout` and `timeout-after-write`, and the request record of a `requestId`. It owns the test gate stand-in, and the rules and models of `widget_fv.action`.
+
+- This spec owns the change kind `call`, the service methods `listen` and `listening` of `widgets`, and the tool `widget_await`. `commit_at_end` adds no change kind, no listener, and no hold.
+
+- A mutation call that stores state gives exactly one `state` record, logged at its commit. A call that stores nothing gives no `state` record.
+
+- The commit is one place in the code. This spec logs the `call` record of a call that committed at that place, after the `state` record, with no `await` between the two records.
+
+- The unit of `commit_at_end` that changes the runtime merges first. Each unit of this spec bases on it.
+
+A unit of this spec does not change how a call stores state. A unit of `commit_at_end` does not log a `call` record. A change that needs both stops, and its implementer reports it.
+
+## What ran `turn_delivery.runs`
+
+The experiment branch `rohan/spike-widget-await` (`03bdb67d2d`) has the tool and the `call` record with per-write commits. It is a source of parts for the units, and it is not the authority. Its hold rule is not in this spec.
+
+On 3 December 2026, Claude Code 2.1.330 ran against a host of that branch. A script was the person: a draft save, and a submit 2 s later. The instruction was to wait for the submit and to give the choice. Each value is from the request log and the result event of the run.
+
+| Measure | Sonnet 5.5, two runs | Haiku 5.5, one run |
+|---|---|---|
+| Read the guide of the mode | yes | no |
+| Filter of the first wait | `kinds: ["call"]`, `actions: ["submit"]` | none, only the slug |
+| The draft save ended the wait | no | yes |
+| Waits | 1 | 2 |
+| Answer | correct | correct |
+| Time from the submit to the result of the wait | 4 ms | 4 ms |
+
+Codex did not run. The runs had no failed submit and no slow person.
 
 ## Costs that stay `turn_delivery.costs`
 
@@ -163,7 +220,9 @@ Rules:
 
 - A match costs one model turn. A filter that is too wide costs many turns.
 
-- Each mutation call adds one `call` record to the log. A widget whose calls write one time each fills the log two times as fast (inferred).
+- Each mutation call adds one `call` record to the log. A call gives at most two records, for any count of `w.update` calls in its handler.
+
+- A wait for a slow person ends at its time limit, and the agent calls again. Each such call costs one model turn (inferred).
 
 - 32 held calls of 1 s ended in 1036 ms in one process (ran). The host needs no limit on the count for a first release. Each wait ends at its time limit.
 
@@ -171,6 +230,9 @@ Rules:
 
 | Item | Reason | What opens it again |
 |---|---|---|
+| A filter on `outcome` | The filter `kinds: ["state"]` with `actions` already skips a failed call. | A consumer that must wait for a failed call only |
+| A kind that means "the widget is gone", apart from a reload | A consumer reads `widget_list`, which costs one call. | A workflow that this read makes wrong |
+| Progress of a call before its commit | `commit_at_end` defers generator handlers. | The row for generator handlers in the deferred table of `commit_at_end` |
 | A request id from the page | It solves a lost answer of a page call, which is another goal. | Its own spec |
 | A durable decision with a `decisionId` | It needs a storage change and its own model. `ephemeral-surface-design.md` holds the design. | Its own spec |
 | MCP resource subscriptions | An update carries only a URI, and no checked client acts on it. | A client that documents what it does with an update |
@@ -185,42 +247,46 @@ Rules:
 | Case | Result |
 |---|---|
 | A write lands before the wait starts, after the cursor | `changed` at once |
-| A submit action writes two times and ends `ok`, during a held wait with no `kinds` filter | Two `state` records and one `call` record with `outcome: ok`, in one `changed` result |
-| A submit action writes and then throws | A `call` record with `outcome: handler-error` |
+| A submit action calls `w.update` two times and ends `ok`, during a held wait with no `kinds` filter | One `state` record and one `call` record with `outcome: ok`, in one `changed` result |
+| A listener gets the `state` record of a call | The log already has the `call` record of that call when the listener returns to the event loop |
+| A submit action calls `w.update` and then throws | A `call` record with `outcome: handler-error` and no `state` record |
+| A mutation that calls no `w.update` ends | A `call` record with `outcome: ok` and no `state` record |
+| A submit action throws, during a held wait with `kinds: ["state"]` and its action name | No match |
+| A timer of the same widget writes, during a held wait with no `kinds` filter | `changed` with one `state` record that has no action name |
 | A timer of a second widget writes | No match for a filter on the first widget |
-| An agent writes and waits with `excludeSelf` | Its own records do not match. A write of the page matches. |
+| An agent writes and waits with `excludeSelf` | Its own records do not match. A write of the page matches, with `by: page`. |
 | A reload of the widget during a held wait | `removed` and then `added` in one result |
 | A Turn off of the widget during a held wait | `removed` alone |
-| The MCP row turns off during a held wait | The wait ends in at most 2 s, and the count of listeners returns to its value before the wait |
+| The MCP row turns off during a held wait | The wait ends in at most 2 s with `server-stopped`, and the count of listeners returns to its value before the wait |
 | A call ends `busy` | No `call` record |
 | No change in the time limit | `timeout` with a cursor that a next call accepts |
 | A cursor from before a host start | `reset` |
 | A wait of 30 s through the stdio adapter and the forwarder | The result arrives. The 10 s send budget of the adapter does not end it. |
 | The client closes during a wait | The count of listeners returns to its value before the wait |
 | A `widget_call` during a held wait of the same agent | It answers with no delay |
-| The slug `main` | Refused, and no record of `main` is in a result |
+| The slug `main` | `unknown-widget`, and no record of `main` is in a result |
+| The description of `widget_await` in `tools/list` | It names `kinds: ["call"]` with `actions` as the filter for one action |
 
 ## Open points `turn_delivery.open`
 
-- A kind that means "the widget is gone", apart from a reload. Today a consumer must read `widget_list`.
-
-- A filter on `outcome`, so a failed call does not wake a consumer.
-
-- Which clients the operator names as checked. The plan has a unit that runs Claude Code and Codex against the tool.
+- Which clients the operator names as checked. Claude Code ran on the experiment branch (`turn_delivery.runs`). Codex did not run. The plan has a unit that runs both against the final tool.
 
 ## Evidence that this spec does not use `turn_delivery.evidence`
 
 The first draft had two rows from a live install: eleven tools, and a chess widget. The build at `94a4cc59aa` registers 14 tools, and the repository has no chess widget. Those rows describe an older install and are not in this spec.
 
-## What the review of the experiment changed `turn_delivery.review`
+## What changed from the proposal `turn_delivery.review`
 
-On 3 December 2026 an independent reviewer ran the experiment branch `rohan/spike-widget-await`. Three findings changed this spec, and one did not.
+On 3 December 2026 an independent reviewer ran the experiment branch. On 4 and 5 December 2026 a spike compared three ways to store the state of a call. The table gives what each result changed.
 
-| Finding | Change |
+| Finding or result | Change in this version |
 |---|---|
-| `await.split_wake`: a held wait ended after the first write of a call | The rule "a held wait does not end in the middle of a call" in `turn_delivery.tool` |
-| `await.split_reload`: a held wait ended with `removed` alone during a reload | None. The proof disposed a plugin by hand and added it again, which no product flow does. A verifier ran each real path: no path logs `removed` and `added` apart. A first version of this section added a rule for it, and that rule is gone. |
+| `await.split_wake`: a held wait ended after the first write of a call | The proposal added a hold rule. This version has no hold rule. `commit_at_end` removes the cause, and `turn_delivery.call_record` puts the two records of a call in one step. |
+| `await.split_reload`: a held wait ended with `removed` alone during a reload | None. The proof disposed a plugin by hand and added it again, which no product flow does. A verifier ran each real path: no path logs `removed` and `added` apart. |
 | `await.mcp_off`: a held wait stayed open after the MCP row turned off | The row for the MCP plugin in `turn_delivery.ends` |
 | `call_record.busy`: a call that ended `busy` had no `call` record | The rule "a call that never runs gives no `call` record" |
+| The spike: with per-write commits, a reader saw the state between two writes of one call (ran) | The decision to build on `commit_at_end` |
+| The Haiku run used no filter (`turn_delivery.runs`) | The rule for the description of the tool |
+| The value `user` of `by` became `page` ([Ronitron007/deepWidgets#260](https://github.com/Ronitron007/deepWidgets/pull/260)) | The rows that name `page` |
 
 The first draft of this spec said that a burst of five writes costs one model turn. That holds only for a wait that starts after the burst.

@@ -4,7 +4,7 @@
  * gives it its helpers. An MCP client installs the test widgets of tools/fixtures/ui-sdk-widgets.mjs with
  * widget_install, and the check drives each window with the DevTools protocol: Input.dispatchKeyEvent,
  * Input.dispatchMouseEvent with the button down for 80 ms, and Runtime.evaluate for each read. It finds each part by
- * its data-dw names and its ARIA roles. A key needs focus in the window, so the check turns on the focus emulation of
+ * its data-brne names and its ARIA roles. A key needs focus in the window, so the check turns on the focus emulation of
  * DevTools before the first key. It reads the host state with widget_describe and writes it with widget_call.
  * - The widget uisdk-shell renders in the shared shell with three Selects: Tone for host state, Mode for a $variable
  *   with an action, and Size for a filter of the page. Each bound value must show. The window must be 320 by 300.
@@ -16,7 +16,7 @@
  *   trigger. A widget_call write must show in Tone within 1 s. A choice in Mode must run its action. The list of Size,
  *   near the bottom of the window, must open above its trigger, inside the window.
  * - The widget uisdk-page has a page from library_template. Its library extends the shell library and adds Picker,
- *   which imports @deepwidgets/shell/ui/select.tsx. The install must pass the page gates with 0 warnings. A choice
+ *   which imports @berberine/shell/ui/select.tsx. The install must pass the page gates with 0 warnings. A choice
  *   with the keys must write the host state, a widget_call write must show within 1 s, and a click must choose in
  *   Picker.
  * - The widgets uisdk-controls (shared shell) and uisdk-controls-page (a page from library_template, as it is) render the
@@ -33,7 +33,7 @@
  *   `new Function("")`.
  * A failed install of the test gate with a stall (`widget.gate_stall`) runs one more time. The reload of a page, which
  * installs the listeners of the check, waits for the first load of the window.
- * The check writes results.json and the screenshots in $TMPDIR/deepwidgets-ui-sdk-parts/. It gives undefined when
+ * The check writes results.json and the screenshots in $TMPDIR/berberine-ui-sdk-parts/. It gives undefined when
  * each step passes, or the reason of the first failed step.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -44,12 +44,12 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { INITIAL_STATE, writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
 /** The folder of results.json and the screenshots. */
-const OUT = join(tmpdir(), 'deepwidgets-ui-sdk-parts')
+const OUT = join(tmpdir(), 'berberine-ui-sdk-parts')
 const SHELL_SLUG = 'uisdk-shell'
 const PAGE_SLUG = 'uisdk-page'
 const CONTROLS_SLUG = 'uisdk-controls'
 const CONTROLS_PAGE_SLUG = 'uisdk-controls-page'
-/** The size of a widget window in points (`WINDOW_DEFAULTS` of deepwidgets/widgets). */
+/** The size of a widget window in points (`WINDOW_DEFAULTS` of berberine/widgets). */
 const WINDOW = { w: 320, h: 300 }
 /** The time limit of a host write: from the start of widget_call to the new text in the trigger. */
 const HOST_WRITE_MS = 1000
@@ -61,17 +61,17 @@ const READ = `JSON.stringify((() => {
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } }
   const active = document.activeElement
   const activeOption = active?.getAttribute('role') === 'option' ? active : (active?.getAttribute('aria-activedescendant') ? document.getElementById(active.getAttribute('aria-activedescendant')) : null)
-  const selects = [...document.querySelectorAll('[data-dw=select]')].map((root) => {
-    const trigger = root.querySelector('[data-dw=select-trigger]')
-    return { label: root.firstElementChild?.textContent ?? null, text: root.querySelector('[data-dw=select-value]')?.textContent ?? null,
+  const selects = [...document.querySelectorAll('[data-brne=select]')].map((root) => {
+    const trigger = root.querySelector('[data-brne=select-trigger]')
+    return { label: root.firstElementChild?.textContent ?? null, text: root.querySelector('[data-brne=select-value]')?.textContent ?? null,
       expanded: trigger?.getAttribute('aria-expanded') ?? null, role: trigger?.getAttribute('role') ?? null, focused: active === trigger, box: box(trigger) }
   })
-  const lists = [...document.querySelectorAll('[data-dw=select-content]')]
+  const lists = [...document.querySelectorAll('[data-brne=select-content]')]
     .filter((el) => getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0)
     .map((el) => ({ box: box(el), role: el.getAttribute('role'),
       items: [...el.querySelectorAll('[role=option]')].map((item) => ({ text: item.textContent, selected: item.getAttribute('aria-selected') === 'true', current: item === activeOption, box: box(item) })) }))
-  const stats = Object.fromEntries([...document.querySelectorAll('[data-dw=stat]')].map((el) => [el.firstElementChild?.textContent ?? '', el.querySelector('[data-dw=stat-value]')?.textContent ?? '']))
-  return { selects, lists, active: active === document.body ? 'body' : (active?.getAttribute('data-dw') ?? active?.getAttribute('role') ?? active?.tagName ?? null),
+  const stats = Object.fromEntries([...document.querySelectorAll('[data-brne=stat]')].map((el) => [el.firstElementChild?.textContent ?? '', el.querySelector('[data-brne=stat-value]')?.textContent ?? '']))
+  return { selects, lists, active: active === document.body ? 'body' : (active?.getAttribute('data-brne') ?? active?.getAttribute('role') ?? active?.tagName ?? null),
     activeText: active?.textContent?.slice(0, 40) ?? null, text: document.body.innerText, vw: innerWidth, vh: innerHeight, scrollY: Math.round(scrollY),
     dw: window.__dw ? { state: window.__dw.state, errors: window.__dw.errors } : null, errors: window.__uisdkErrors ?? null, stats }
 })())`
@@ -108,29 +108,29 @@ const CONTROLS_READ = `JSON.stringify((() => {
   const box = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } }
   const shown = (el) => el !== null && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().height > 0
   const active = document.activeElement
-  const combos = [...document.querySelectorAll('[data-dw=combobox]')].map((root) => {
-    const input = root.querySelector('[data-dw=combobox-input]')
+  const combos = [...document.querySelectorAll('[data-brne=combobox]')].map((root) => {
+    const input = root.querySelector('[data-brne=combobox-input]')
     return { label: root.firstElementChild?.textContent ?? null, value: input?.value ?? null, role: input?.getAttribute('role') ?? null, expanded: input?.getAttribute('aria-expanded') ?? null,
-      focused: input !== null && active === input, box: box(input), trigger: box(root.querySelector('[data-dw=combobox-trigger]')) }
+      focused: input !== null && active === input, box: box(input), trigger: box(root.querySelector('[data-brne=combobox-trigger]')) }
   })
   const highlighted = active?.getAttribute('aria-activedescendant') ? document.getElementById(active.getAttribute('aria-activedescendant')) : null
-  const lists = [...document.querySelectorAll('[data-dw=combobox-content]')].filter(shown).map((el) => ({ box: box(el),
+  const lists = [...document.querySelectorAll('[data-brne=combobox-content]')].filter(shown).map((el) => ({ box: box(el),
     items: [...el.querySelectorAll('[role=option]')].filter((item) => item.getBoundingClientRect().height > 0).map((item) => ({ text: item.textContent, highlighted: item === highlighted || item.hasAttribute('data-highlighted'), box: box(item) })) }))
-  const sliderRoot = document.querySelector('[data-dw=slider]')
+  const sliderRoot = document.querySelector('[data-brne=slider]')
   const thumbInput = sliderRoot?.querySelector('[role=slider]') ?? null
-  const thumb = sliderRoot?.querySelector('[data-dw=slider-thumb]') ?? null
-  const slider = sliderRoot ? { value: thumbInput?.getAttribute('aria-valuetext') ?? null, shown: sliderRoot.querySelector('[data-dw=slider-value]')?.textContent ?? null,
+  const thumb = sliderRoot?.querySelector('[data-brne=slider-thumb]') ?? null
+  const slider = sliderRoot ? { value: thumbInput?.getAttribute('aria-valuetext') ?? null, shown: sliderRoot.querySelector('[data-brne=slider-value]')?.textContent ?? null,
     focused: thumbInput !== null && active === thumbInput, thumb: box(thumb), track: box(thumb?.parentElement ?? null), name: thumbInput?.getAttribute('aria-labelledby') ? document.getElementById(thumbInput.getAttribute('aria-labelledby'))?.textContent ?? null : null } : null
   const popup = (name) => {
-    const trigger = document.querySelector('[data-dw=' + name + '-trigger]')
-    const content = [...document.querySelectorAll('[data-dw=' + name + '-content]')].find(shown) ?? null
+    const trigger = document.querySelector('[data-brne=' + name + '-trigger]')
+    const content = [...document.querySelectorAll('[data-brne=' + name + '-content]')].find(shown) ?? null
     return { trigger: box(trigger), triggerText: trigger?.textContent ?? null, triggerFocused: trigger !== null && active === trigger, open: content !== null, box: box(content),
       role: content?.getAttribute('role') ?? null, text: content?.innerText ?? '', focusInside: content !== null && content.contains(active),
-      buttons: content === null ? [] : [...content.querySelectorAll('[data-dw=button]')].map((el) => ({ text: el.textContent, box: box(el) })) }
+      buttons: content === null ? [] : [...content.querySelectorAll('[data-brne=button]')].map((el) => ({ text: el.textContent, box: box(el) })) }
   }
-  const stats = Object.fromEntries([...document.querySelectorAll('[data-dw=stat]')].map((el) => [el.firstElementChild?.textContent ?? '', el.querySelector('[data-dw=stat-value]')?.textContent ?? '']))
+  const stats = Object.fromEntries([...document.querySelectorAll('[data-brne=stat]')].map((el) => [el.firstElementChild?.textContent ?? '', el.querySelector('[data-brne=stat-value]')?.textContent ?? '']))
   return { combos, lists, slider, dialog: popup('dialog'), popover: popup('popover'), stats,
-    active: active === document.body ? 'body' : (active?.getAttribute('data-dw') ?? active?.getAttribute('role') ?? active?.tagName ?? null),
+    active: active === document.body ? 'body' : (active?.getAttribute('data-brne') ?? active?.getAttribute('role') ?? active?.tagName ?? null),
     text: document.body.innerText, vw: innerWidth, vh: innerHeight, scrollY: Math.round(scrollY),
     dw: window.__dw ? { state: window.__dw.state, errors: window.__dw.errors } : null, errors: window.__uisdkErrors ?? null }
 })())`
@@ -335,7 +335,7 @@ export async function checkUiSdkParts(h) {
     const start = await describe(slug)
 
     // The Combobox: typed text filters the options by label, and Enter chooses the first match.
-    await c.evalValue("window.scrollTo(0, 0); const input = document.querySelector('[data-dw=combobox-input]'); input.focus(); input.select(); true")
+    await c.evalValue("window.scrollTo(0, 0); const input = document.querySelector('[data-brne=combobox-input]'); input.focus(); input.select(); true")
     await c.type('fo')
     const filtered = await until((value) => value.lists.length === 1 && value.lists[0].items.map((item) => item.text).join() === 'Formal', 3000)
     expect(`${tag}: typed text filters the options of the Tone Combobox, and its list stays in the window`,
@@ -355,7 +355,7 @@ export async function checkUiSdkParts(h) {
       { ms: toneShown.ok ? toneShown.at - started : null, value: toneShown.value?.combos?.[0]?.value, error: toneWrite.body?.error })
 
     // The Slider: each arrow key is one commit and one run of the action.
-    await c.evalValue("document.querySelector('[data-dw=slider] [role=slider]').focus(); true")
+    await c.evalValue("document.querySelector('[data-brne=slider] [role=slider]').focus(); true")
     let before = await describe(slug)
     await c.key('ArrowRight')
     const right = await until((value) => value.slider.value === String(before.level + 1) && value.stats.Level === String(before.level + 1), 8000)
@@ -421,7 +421,7 @@ export async function checkUiSdkParts(h) {
     await c.click(state.dialog.trigger)
     await until((value) => value.dialog.open, 3000)
     await delay(200)
-    await c.evalValue("document.querySelector('[data-dw=dialog-close]').focus(); true")
+    await c.evalValue("document.querySelector('[data-brne=dialog-close]').focus(); true")
     await c.key('Enter')
     const dialogClosed = await until((value) => !value.dialog.open, 3000)
     state = await read()
@@ -479,7 +479,7 @@ export async function checkUiSdkParts(h) {
     c.session.close()
   }
 
-  const work = await mkdtemp(join(tmpdir(), 'deepwidgets-ui-sdk-parts-'))
+  const work = await mkdtemp(join(tmpdir(), 'berberine-ui-sdk-parts-'))
   try {
     // The widget in the shared shell.
     let started = Date.now()
@@ -558,7 +558,7 @@ export async function checkUiSdkParts(h) {
       { item: warm?.box ?? null, text: mouseChose.value?.selects?.[0]?.text, active: mouseChose.value?.active, state: afterClick })
 
     // Tab in the open list closes it and moves the focus to the next trigger, in the order of the page.
-    await a.evalValue("document.querySelector('[data-dw=select-trigger]').focus(); true")
+    await a.evalValue("document.querySelector('[data-brne=select-trigger]').focus(); true")
     await a.key('Enter')
     const tabOpen = await a.until((value) => openList(value) !== undefined, 3000)
     await a.key('Tab')
@@ -576,7 +576,7 @@ export async function checkUiSdkParts(h) {
       { ms: refreshed.ok ? refreshed.at - started : null, text: refreshed.value?.selects?.[0]?.text, error: written.body?.error })
 
     // The Mode Select binds $mode, with an action: a choice runs setMode.
-    await a.evalValue("document.querySelectorAll('[data-dw=select-trigger]')[1].focus(); true")
+    await a.evalValue("document.querySelectorAll('[data-brne=select-trigger]')[1].focus(); true")
     await a.key('Enter')
     const modeOpen = await a.until((value) => openList(value) !== undefined && current(value) === 'auto', 3000)
     await a.key('ArrowDown')
@@ -628,7 +628,7 @@ export async function checkUiSdkParts(h) {
     await b.send('Emulation.setFocusEmulationEnabled', { enabled: true })
     let focused = false
     for (let index = 0; index < 3 && !focused; index += 1) {
-      await b.evalValue("document.querySelector('[data-dw=select-trigger]').focus(); true")
+      await b.evalValue("document.querySelector('[data-brne=select-trigger]').focus(); true")
       await delay(100)
       focused = (await b.read()).selects[0].focused
     }

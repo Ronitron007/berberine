@@ -4,7 +4,7 @@
  *
  * It boots the CLI host (web profile) with a new DSH_HOME on a free loopback port. An MCP client does the token
  * handshake with the proof check of mcp.json, then:
- * - widget_install of the seed folder deepwidgets/mcp/widget/seed/canvas installs the slug canvas with its page. The CLI
+ * - widget_install of the seed folder berberine/mcp/widget/seed/canvas installs the slug canvas with its page. The CLI
  *   host has no Electron, so the only warning is the skipped render check;
  * - widget_describe gives each call of canvas.board;
  * - add makes the records of simple input at once: two shapes, a text, and an arrow with a label between the shapes;
@@ -28,13 +28,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const SEED = join(ROOT, 'deepwidgets/mcp/widget/seed/canvas')
+const SEED = join(ROOT, 'berberine/mcp/widget/seed/canvas')
 const SLUG = 'canvas'
 const CALL_LIMIT_MS = 500
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
-const work = await mkdtemp(join(process.env.CANVAS_CHECK_TMP ?? tmpdir(), 'deepwidgets-canvas-'))
+const work = await mkdtemp(join(process.env.CANVAS_CHECK_TMP ?? tmpdir(), 'berberine-canvas-'))
 const home = join(work, 'home')
 const results = []
 let child
@@ -60,7 +60,7 @@ async function startHost(port) {
   const out = createWriteStream(join(work, 'host.log'), { flags: 'a' })
   child = spawn(process.execPath, [BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -93,7 +93,7 @@ async function connect(base) {
     answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Canvas Check', challenge }) }).catch(() => undefined)
     if (answer?.status === 200) {
       const issued = await answer.json()
-      const { nonce } = JSON.parse(readFileSync(join(home, 'deepwidgets', 'mcp.json'), 'utf8'))
+      const { nonce } = JSON.parse(readFileSync(join(home, 'berberine', 'mcp.json'), 'utf8'))
       if (createHmac('sha256', nonce).update(challenge).digest('hex') !== issued.proof) throw new Error('the server did not prove the nonce of mcp.json')
       const client = new Client({ name: 'canvas-check', version: '0.0.0' })
       await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${issued.token}` } } }))

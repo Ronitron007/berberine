@@ -11,7 +11,7 @@ const SYSTEM = '/Library/Keychains/System.keychain'
 /** A temporary Mac: a tmp folder, a work folder, and a runner temp folder. */
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'release-run-cleanup-'))
-  const machine = { root, tmpDir: join(root, 'tmp'), workspace: join(root, 'work'), runnerTemp: join(root, 'runner-temp'), lockDir: join(root, 'deepwidgets-smoke.lock') }
+  const machine = { root, tmpDir: join(root, 'tmp'), workspace: join(root, 'work'), runnerTemp: join(root, 'runner-temp'), lockDir: join(root, 'berberine-smoke.lock') }
   for (const dir of [machine.tmpDir, join(machine.workspace, 'apps/desktop'), machine.runnerTemp]) mkdirSync(dir, { recursive: true })
   return machine
 }
@@ -37,7 +37,7 @@ const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/C
 const SEPARATOR = '-'.repeat(80)
 
 /** One `lsregister -dump Bundle` record, in the layout of macOS. */
-const record = (id, path) => `${SEPARATOR}\nbundle id:                  deepWidgets (0x6c5c)\npath:                       ${path} (0x89d8)\nidentifier:                 ${id}\nversion:                    0.3.0\n`
+const record = (id, path) => `${SEPARATOR}\nbundle id:                  berberine (0x6c5c)\npath:                       ${path} (0x89d8)\nidentifier:                 ${id}\nversion:                    0.3.0\n`
 
 /** Answer the keychain list with the login keychain and the dump with `dump`. */
 const macWith = dump => (command, args) => {
@@ -108,34 +108,34 @@ test('when one part throws, the other parts still run and the exit code is not 0
 
 test('a record of a bundle that is not on the disk does not fail', () => {
   const machine = fixture()
-  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets', join(machine.workspace, 'apps/desktop/.desktop-build/gone/deepWidgets.app'))))
+  const fake = fakeRun(macWith(record('com.rohanmalik.berberine', join(machine.workspace, 'apps/desktop/.desktop-build/gone/berberine.app'))))
   const { code, lines } = runCleanup(machine, 'after', fake.run)
   assert.equal(code, 0, lines.join('\n'))
 })
 
 test('a record of a bundle that exists in the work folder fails', () => {
   const machine = fixture()
-  const app = join(machine.workspace, 'elsewhere/deepWidgets.app')
+  const app = join(machine.workspace, 'elsewhere/berberine.app')
   mkdirSync(app, { recursive: true })
-  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets.dev.abc', app) + record('com.rohanmalik.deepwidgets', app)))
+  const fake = fakeRun(macWith(record('com.rohanmalik.berberine.dev.abc', app) + record('com.rohanmalik.berberine', app)))
   for (const mode of ['after', 'preflight']) {
     const { code, lines } = runCleanup(machine, mode, fake.run)
     assert.equal(code, 1)
-    assert.ok(lines.some(line => /has 1 record\(s\) of com\.rohanmalik\.deepwidgets/u.test(line)), lines.join('\n'))
+    assert.ok(lines.some(line => /has 1 record\(s\) of com\.rohanmalik\.berberine/u.test(line)), lines.join('\n'))
   }
 })
 
 test('a record of a bundle outside the work folder does not count', () => {
   const machine = fixture()
-  const app = join(machine.root, 'outside/deepWidgets.app')
+  const app = join(machine.root, 'outside/berberine.app')
   mkdirSync(app, { recursive: true })
-  const fake = fakeRun(macWith(record('com.rohanmalik.deepwidgets', app)))
+  const fake = fakeRun(macWith(record('com.rohanmalik.berberine', app)))
   assert.equal(runCleanup(machine, 'after', fake.run).code, 0)
 })
 
 test('each app bundle of the build folder is unregistered and removed, and a failed unregister does not fail', () => {
   const machine = fixture()
-  const apps = ['mac-arm64/deepWidgets.app', 'mac-arm64/notarization-1/zip/deepWidgets.app'].map(path => join(machine.workspace, 'apps/desktop/.desktop-build', path))
+  const apps = ['mac-arm64/berberine.app', 'mac-arm64/notarization-1/zip/berberine.app'].map(path => join(machine.workspace, 'apps/desktop/.desktop-build', path))
   for (const app of apps) mkdirSync(join(app, 'Contents'), { recursive: true })
   const answer = macWith('')
   const fake = fakeRun((command, args) => command === LSREGISTER && args[0] === '-u' ? { status: 1, stdout: '' } : answer(command, args))
@@ -263,7 +263,7 @@ function seedRunFiles(machine, workspace = machine.workspace, temp = machine.run
   mkdirSync(join(workspace, 'apps/desktop'), { recursive: true })
   mkdirSync(temp, { recursive: true })
   for (const file of files) writeFileSync(file, 'fixture')
-  const app = join(workspace, 'apps/desktop/.desktop-build/mac-arm64/deepWidgets.app')
+  const app = join(workspace, 'apps/desktop/.desktop-build/mac-arm64/berberine.app')
   mkdirSync(app, { recursive: true })
   return [...files, app]
 }

@@ -1,10 +1,10 @@
 --------------------------- MODULE crash_lifecycle ---------------------------
 (***************************************************************************)
-(* crash_lifecycle: the outermost state machine of deepWidgets, synced at   *)
+(* crash_lifecycle: the outermost state machine of berberine, synced at   *)
 (* widget.crash_records (the fix of widget_fv.crash, safe_host.watchdog,     *)
 (* safe_host.cleanup). Line refs before that unit are at c254b9df.          *)
 (* host.hmr_guards (safe_host.hmr) added HostWork: agent rows load through  *)
-(* the agent-row gate (deepwidgets/widgets/src/gate.ts) after IsolationStart, *)
+(* the agent-row gate (berberine/widgets/src/gate.ts) after IsolationStart, *)
 (* so RunWidget needs Started also at boot. The slot never spans an await.  *)
 (* supervisor.replacement_restart added the update path: UpdatePrepare,     *)
 (* UpdateStop (main disarms the supervisor, then stops the Host on purpose), *)
@@ -13,12 +13,12 @@
 (* Host process + crash.json/provisional.json + quarantine.json + the       *)
 (* watchdog thread + the Electron-main supervisor (HostCrashPolicy).        *)
 (* Code refs (path, function):                                              *)
-(*   SUP  = apps/desktop/src/deepwidgets-supervisor.ts                      *)
-(*   POL  = apps/desktop/src/deepwidgets-crash-policy.ts                    *)
-(*   ISO  = deepwidgets/widgets/src/isolation.ts                            *)
-(*   WD   = deepwidgets/widgets/src/watchdog.ts                             *)
-(*   WDW  = deepwidgets/widgets/src/watchdog-worker.ts                      *)
-(*   IDX  = deepwidgets/widgets/src/index.ts                                *)
+(*   SUP  = apps/desktop/src/berberine-supervisor.ts                      *)
+(*   POL  = apps/desktop/src/berberine-crash-policy.ts                    *)
+(*   ISO  = berberine/widgets/src/isolation.ts                            *)
+(*   WD   = berberine/widgets/src/watchdog.ts                             *)
+(*   WDW  = berberine/widgets/src/watchdog-worker.ts                      *)
+(*   IDX  = berberine/widgets/src/index.ts                                *)
 (*   HP   = apps/desktop/src/host-process.ts                                *)
 (*   SPEC = docs/specs/widget-phase2.md, docs/specs/safe-host.md            *)
 (*   PB   = apps/cli/src/profile-boot.ts (the fail-loud release)            *)
@@ -28,7 +28,7 @@ EXTENDS Integers, FiniteSets
 
 CONSTANTS
   Agents,     \* agent widget rows, e.g. {"a1","a2"}
-  Sample,     \* the built-in row deepwidgets-widget-sample
+  Sample,     \* the built-in row berberine-widget-sample
   MaxHosts,   \* bound on host pids (one pid per spawned host, pids never reused)
   MaxLaunch,  \* bound on app launches (the user starts the app again after a dialog)
   MaxHash,    \* bound on package-hash versions per agent widget
@@ -66,9 +66,9 @@ VARIABLES
   provAt,     \* WDW:143 provisionalAt !== undefined
   registered, \* ISO:381 track(): agent rows whose package folder the Host knows
   loaded,     \* per row: "absent" | "live" | "held" (quarantined) | "off" (safe mode)
-  crash,      \* $DSH_HOME/deepwidgets/crash.json (+ ghost death/running of its Host)
-  prov,       \* $DSH_HOME/deepwidgets/provisional.json (+ ghost death/running)
-  quar,       \* $DSH_HOME/deepwidgets/quarantine.json, per row
+  crash,      \* $DSH_HOME/berberine/crash.json (+ ghost death/running of its Host)
+  prov,       \* $DSH_HOME/berberine/provisional.json (+ ghost death/running)
+  quar,       \* $DSH_HOME/berberine/quarantine.json, per row
   hash,       \* current package-hash version of each row's files
   unbl,       \* ghost: ages of the crashes the supervisor decided were unblamed
   lastCount,  \* ghost: |unbl| at the last decision

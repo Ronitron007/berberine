@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Host-free check of the stall rule of the test run gate (unit widget.gate_stall, spec widget_phase2.creation.stall).
- * It runs the real gates, `runGates` of deepwidgets/mcp/lib/types/creation.js, on the widget source of
+ * It runs the real gates, `runGates` of berberine/mcp/lib/types/creation.js, on the widget source of
  * tools/fixtures/page-widget.mjs with no page/. A wrapper of child_process.spawn sees the stdout of the test process.
  * - With no stop, the test gate passes.
  * - Right after the test process prints `STEP timers`, a busy wait stops the event loop of this process for 1 s: in a
@@ -11,6 +11,8 @@
  *   gate passes.
  * - An action that spins 1.5 s, and a ctx.timeout callback that spins 1.5 s: the test gate refuses each widget with a
  *   stall that names the action or `timers`.
+ * - The widget of tools/fixtures/commit-gate-widget.mjs (unit commit.gate, spec commit_at_end.gate): the stand-in commits
+ *   a mutation call at its end. The report gives `threw` for `writeThenThrow`, and `ok` for `seeWrite` and `draft`.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -20,6 +22,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -29,7 +32,10 @@ const SPIN = 'const end = Date.now() + 1_500; while (Date.now() < end) { /* spin
 
 /** The stop of the current test run: the phase of the callback and the milliseconds. Undefined for no stop. */
 let stop
-/** What the wrapper saw of the current test run: how long the stop held, and the first stdout chunk after it. */
+/**
+ * What the wrapper saw of the current test run: how long the stop held, the first stdout chunk after it, and all the
+ * stdout text.
+ */
 let seen
 
 const spawn = childProcess.spawn
@@ -39,7 +45,7 @@ childProcess.spawn = function wrappedSpawn(...args) {
   return child
 }
 syncBuiltinESMExports()
-const { runGates } = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/types/creation.js')).href)
+const { runGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/creation.js')).href)
 
 const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
 const pages = { slugDir: (slug) => join(work, 'slugs', slug), stagingRoot: join(work, 'page-staging') }
@@ -59,11 +65,12 @@ function hold(ms) {
 
 /** Watch the stdout of the test process. At `STEP timers`, start the stop of the run in its phase. */
 function observe(child) {
-  const run = { held: 0, after: undefined }
+  const run = { held: 0, after: undefined, out: '' }
   seen = run
   const plan = stop
   let text = ''
   let state = 'before'
+  child.stdout.on('data', (chunk) => { run.out += String(chunk) })
   child.stdout.on('data', (chunk) => {
     if (plan === undefined || state === 'waiting' || state === 'done') return
     if (state === 'held') {
@@ -117,6 +124,12 @@ function describe({ gates, test, run }) {
   return `test=${String(test?.ok)} ms=${String(test?.ms)} held=${String(run?.held)} waited=${String(lineCount(run?.after))} lines${failed.length === 0 ? '' : ` failed: ${failed.join(' || ')}`}`
 }
 
+/** The `RESULT` report of the test process, or undefined. */
+function reportOf(run) {
+  const line = (run?.out ?? '').split('\n').find((entry) => entry.startsWith('RESULT '))
+  return line === undefined ? undefined : JSON.parse(line.slice(7))
+}
+
 const stalledIn = (test, step) => test?.ok === false && test.diagnostics.some((line) => line.startsWith('stall:') && line.includes(`during ${step}.`))
 
 let exitCode = 1
@@ -144,6 +157,61 @@ try {
   const timer = await testRun(bundle('spin-timer', insertAfter(source, 'export function apply(ctx: WidgetContext): void {\n', `  ctx.timeout(() => { ${SPIN} }, 300)\n`)), undefined)
   check('a ctx.timeout callback that spins 1.5 s: the test gate refuses the widget with a stall during timers',
     stalledIn(timer.test, 'timers'), describe(timer))
+
+  const commit = await testRun(bundle('commit-gate', commitGateSource('commit-gate')), undefined)
+  const report = reportOf(commit.run)
+  const outcome = (name) => report?.actions.find((entry) => entry.name === name)
+  const commitDetail = `${describe(commit)} actions=${JSON.stringify(report?.actions)} faults=${JSON.stringify(report?.faults)}`
+  check('commit.gate: an action that writes and then throws gives threw',
+    outcome('writeThenThrow')?.outcome === 'threw' && outcome('writeThenThrow')?.message === THROW_TEXT, commitDetail)
+  check('commit.gate: the next action does not see the write of the call that threw',
+    outcome('seeWrite')?.outcome === 'ok', commitDetail)
+  check('commit.gate: w.state gives the draft, a ctx.widgets.update of the slug of the call changes the draft, a w.update after the handler ended is refused, and the commit stores the draft',
+    outcome('draft')?.outcome === 'ok' && report?.faults.length === 0 && commit.test?.ok === true, commitDetail)
+
+  // commit.runtime: the draft starts at the first w.state read, and only a draft that w.update changed is stored, as in
+  // the host. An in-place change of w.state with no w.update stores nothing.
+  const readSlug = 'commit-read'
+  const readSource = `import type { WidgetContext } from 'berberine:widget'
+
+interface State { n: number }
+
+export const name = 'widget-${readSlug}'
+export const inject = ['widgets', 'timer']
+
+export function apply(ctx: WidgetContext): void {
+  ctx.widgets.register({
+    slug: '${readSlug}',
+    title: 'Commit read',
+    program: 'root = Stack([])',
+    initialState: { n: 0 } as State,
+    actions: [
+      {
+        name: 'changeInPlace',
+        kind: 'mutation',
+        handler: (_args, w) => {
+          w.state.n = 5
+          return 'changed'
+        },
+      },
+      {
+        name: 'seeInPlace',
+        kind: 'mutation',
+        handler: (_args, w) => {
+          if (w.state.n !== 0) throw new Error('seeInPlace sees an in-place change with no w.update')
+          return 'clean'
+        },
+      },
+    ],
+  })
+}
+`
+  const read = await testRun(bundle(readSlug, readSource), undefined)
+  const readReport = reportOf(read.run)
+  const readOutcome = (name) => readReport?.actions.find((entry) => entry.name === name)
+  check('commit.runtime: an in-place change of w.state with no w.update stores nothing in the test gate, as in the host',
+    readOutcome('changeInPlace')?.outcome === 'ok' && readOutcome('seeInPlace')?.outcome === 'ok' && read.test?.ok === true,
+    `${describe(read)} actions=${JSON.stringify(readReport?.actions)} faults=${JSON.stringify(readReport?.faults)}`)
 
   const failed = results.filter((ok) => !ok).length
   if (failed === 0 && results.length > 0) {

@@ -6,7 +6,7 @@
  * - main_widget.widget: widget_list does not list main; widget_describe and widget_call on main give the error of a
  *   slug that does not exist; widget_changes gives no change of main; widget_install of the slug main gives slug-taken;
  *   the hello frame of GET /api/widgets/events does not name main;
- * - main_widget.catalog: GET program of sample gives the catalog shadcn-widgets@1, and of main deepwidgets-main@1;
+ * - main_widget.catalog: GET program of sample gives the catalog shadcn-widgets@1, and of main berberine-main@1;
  * - main_widget.widgets: the query `widgets` of main lists sample and the test widget, and the query `widget` gives the
  *   other fields of the table, and no row for main; Turn off keeps the row with the status turned-off and the state; Turn on brings back the
  *   same state, for the built-in sample and for the test widget; Remove refuses sample; Remove removes the test
@@ -23,6 +23,11 @@
  *   calls sources() of the installer, so the answer is a new read. The bundles that the installer reads from the
  *   manifests are the same as the bundles of listBundles() for a legacy package with another name and a shipped
  *   dependency.
+ * - main_widget.widgets and main_widget.panel: widget_call of reload and quit of main gives unknown-widget. reload of the
+ *   second test widget runs the gates again and replaces its bundle: the row name changes, and the state stays. reload
+ *   refuses main with unknown-widget and the built-in sample with not-installed, the code of the installer. quit refuses
+ *   in a CLI host with no IPC channel (unavailable). With an IPC parent that never answers, quit sends the message
+ *   berberine-quit to the parent and refuses with unavailable after its limit, not a timeout of the action.
  * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
  *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
  *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
@@ -40,7 +45,7 @@
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
  *   With a position of POST /api/widget-windows/sample, setLayer and setLock keep it and its choice. resetPosition
  *   deletes it and its choice, and keeps the other choices.
- * - main_widget.widgets in safe mode: a second host start with DEEPWIDGETS_SAFE_MODE=1. An agent widget keeps the status
+ * - main_widget.widgets in safe mode: a second host start with BERBERINE_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
  * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 5 chat apps of the first set, and the
  *   preview of Cursor names the fixed path. connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and
@@ -80,7 +85,7 @@ import { pinnedFunction } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 const SLUG = 'main-check'
@@ -126,7 +131,7 @@ async function startHost(port, env = {}, { ipc = false } = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ipc ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -187,7 +192,7 @@ async function inHost(body, arg = null) {
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')
@@ -317,7 +322,7 @@ const LEGACY_SLUG = 'main-legacy'
 /**
  * main_widget.refresh.rows: the installer reads the bundles of the profile from the manifests, not with listBundles().
  * The check compares both answers for the fields that the installer reads, in this host, with two more dependencies in
- * the profile manifest: `deepwidgets-widget-main-legacy`, a link to the agent folder of main-legacy with a bundle patch
+ * the profile manifest: `berberine-widget-main-legacy`, a link to the agent folder of main-legacy with a bundle patch
  * and the widget record, a dependency of the installation that listBundles() lists (a shipped bundle), and one that it
  * does not list (a shipped package with no bundle patch), each with a link to the same folder. With the package name other-name, listBundles() gives the legacy dependency the source `<name>@link:<path>`,
  * so it is not an agent bundle. With the package name of the dependency, the source has no prefix, and it is an agent
@@ -337,8 +342,8 @@ async function profileDependenciesMatch() {
     const installation = Object.keys(JSON.parse(readFileSync(manager.profile.installAnchor, 'utf8')).dependencies ?? {})
     const shipped = installation.find((name) => listedBefore.has(name))
     const plain = installation.find((name) => !listedBefore.has(name))
-    const legacy = 'deepwidgets-widget-' + arg
-    const folder = join(dir, 'deepwidgets-widgets', arg)
+    const legacy = 'berberine-widget-' + arg
+    const folder = join(dir, 'berberine-widgets', arg)
     const link = join(dir, 'node_modules', legacy)
     const names = new Set([legacy, shipped, plain])
     const fields = (bundle) => ({ name: bundle.name, installed: bundle.installed, source: bundle.source ?? null })
@@ -347,7 +352,7 @@ async function profileDependenciesMatch() {
     try {
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, 'cordis.patch.yml'), '- insert:\\n    - id: ' + legacy + '\\n      name: ' + legacy + '\\n')
-      writeFileSync(join(folder, 'deepwidgets-widget.json'), JSON.stringify({ slug: arg, source: '/no/such/folder', installedAt: new Date(0).toISOString() }))
+      writeFileSync(join(folder, 'berberine-widget.json'), JSON.stringify({ slug: arg, source: '/no/such/folder', installedAt: new Date(0).toISOString() }))
       symlinkSync(folder, link, 'dir')
       const manifest = JSON.parse(original)
       manifest.dependencies = { ...manifest.dependencies, [legacy]: 'link:' + folder, [shipped]: 'link:' + folder, [plain]: 'link:' + folder }
@@ -365,12 +370,12 @@ async function profileDependenciesMatch() {
     }
     return out`, LEGACY_SLUG)
   const other = result.cases['other-name']
-  const same = result.cases[`deepwidgets-widget-${LEGACY_SLUG}`]
-  const legacySource = (rows) => rows?.find((row) => row.name === `deepwidgets-widget-${LEGACY_SLUG}`)?.source
+  const same = result.cases[`berberine-widget-${LEGACY_SLUG}`]
+  const legacySource = (rows) => rows?.find((row) => row.name === `berberine-widget-${LEGACY_SLUG}`)?.source
   check('main_widget.refresh.rows: the installer reads the same bundles as listBundles() for a renamed legacy package and a shipped dependency',
     typeof result.shipped === 'string' && typeof result.plain === 'string' && other !== undefined && same !== undefined && other.listed.length === 2 && same.listed.length === 2
       && JSON.stringify(other.read) === JSON.stringify(other.listed) && JSON.stringify(same.read) === JSON.stringify(same.listed)
-      && /^deepwidgets-widget-main-legacy@link:/.test(legacySource(other.listed) ?? '') && /^link:/.test(legacySource(same.listed) ?? '')
+      && /^berberine-widget-main-legacy@link:/.test(legacySource(other.listed) ?? '') && /^link:/.test(legacySource(same.listed) ?? '')
       && other.listed.find((row) => row.name === result.shipped)?.source === null,
     JSON.stringify(result))
   check('main_widget.refresh.rows: a legacy package with another name is not an agent bundle, and one with its own name is',
@@ -415,7 +420,7 @@ async function refreshReads() {
     const ms = Math.round(performance.now() - started)
     counted = await inHost('return { ...globalThis.__widgetsMainReads.counts }')
     row = rows.get('sample')
-    widgetRows = await inHost("return [...loader.entries()].filter((entry) => !entry.options.group && /^deepwidgets-(?:agent|widget)-/.test(entry.id.slice(entry.id.lastIndexOf(':') + 1))).length")
+    widgetRows = await inHost("return [...loader.entries()].filter((entry) => !entry.options.group && /^berberine-(?:agent|widget)-/.test(entry.id.slice(entry.id.lastIndexOf(':') + 1))).length")
     console.log(`INFO the first query widgets after a plugin change took ${String(ms)} ms: ${JSON.stringify(counted)}, ${String(widgetRows)} widget rows`)
     check('main_widget.refresh.rows: the first query widgets after a plugin change is a new read with the Turn off',
       off.body?.result?.ok === true && row?.status?.kind === 'turned-off' && counted.sources >= 1, JSON.stringify({ off: off.body?.result, row, counted }))
@@ -492,7 +497,7 @@ async function reloadKeepsTurnOff(call) {
   const row = (await mainRows()).get(SLUG)
   const listed = (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   check('a reload keeps a widget that the operator turned off off', turned.body?.result?.ok === true && !reloaded.isError && reloaded.body?.application === 'applied'
-    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `deepwidgets-agent-${SLUG}.b` && row.rows[0].enabled === false && !listed.includes(SLUG),
+    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `berberine-agent-${SLUG}.b` && row.rows[0].enabled === false && !listed.includes(SLUG),
     JSON.stringify({ turned: turned.body?.result, reloaded: reloaded.body?.error ?? reloaded.body?.application, row: { status: row?.status, rows: row?.rows }, listed }))
   check('the reload answer has the warning turned-off, and its next step asks for a Turn on in the main window',
     reloaded.body?.turnedOff?.code === 'turned-off' && /turn it on in the main window/.test(reloaded.body?.nextStep ?? ''), JSON.stringify({ turnedOff: reloaded.body?.turnedOff, nextStep: reloaded.body?.nextStep }))
@@ -502,9 +507,9 @@ async function reloadKeepsTurnOff(call) {
   check('Turn on after the reload brings the new version back with the same state', on.body?.result?.ok === true && onRow?.status?.kind === 'live' && JSON.stringify(onRow.state) === JSON.stringify(kept),
     JSON.stringify({ on: on.body?.result, status: onRow?.status, state: onRow?.state }))
   const again = await call('widget_reload', { slug: SLUG })
-  const againRow = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live' && rows.get(SLUG)?.rows?.[0]?.id === `deepwidgets-agent-${SLUG}`)).get(SLUG)
+  const againRow = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live' && rows.get(SLUG)?.rows?.[0]?.id === `berberine-agent-${SLUG}`)).get(SLUG)
   check('a reload after the Turn on gives a live widget under the first row name', !again.isError && again.body?.turnedOff === undefined && againRow?.status?.kind === 'live'
-    && againRow.rows?.length === 1 && againRow.rows[0].id === `deepwidgets-agent-${SLUG}` && JSON.stringify(againRow.state) === JSON.stringify(kept),
+    && againRow.rows?.length === 1 && againRow.rows[0].id === `berberine-agent-${SLUG}` && JSON.stringify(againRow.state) === JSON.stringify(kept),
     JSON.stringify({ again: again.body?.error ?? again.body?.application, status: againRow?.status, rows: againRow?.rows }))
 }
 
@@ -522,7 +527,7 @@ async function turnedOffReloadRunsNoCode(call) {
   const row = (await mainRows()).get(SLUG)
   check('a reload of a widget that is off starts no code, also under a row name with an old Turn on', turned.body?.result?.ok === true && !reloaded.isError && reloaded.body?.turnedOff?.code === 'turned-off'
     && Array.isArray(feed) && !feed.includes('added') && !(reloaded.body?.warnings ?? []).some((line) => line.includes('code ran once'))
-    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `deepwidgets-agent-${SLUG}.b` && row.rows[0].enabled === false,
+    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `berberine-agent-${SLUG}.b` && row.rows[0].enabled === false,
     JSON.stringify({ feed, turnedOff: reloaded.body?.turnedOff, error: reloaded.body?.error, warnings: reloaded.body?.warnings, row: { status: row?.status, rows: row?.rows } }))
 }
 
@@ -532,7 +537,7 @@ async function refusedTurnOffStoresNothing() {
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
   let stored = []
   try {
-    stored = JSON.parse(readFileSync(join(profileDir, 'deepwidgets-widgets', '.turned-off.json'), 'utf8'))
+    stored = JSON.parse(readFileSync(join(profileDir, 'berberine-widgets', '.turned-off.json'), 'utf8'))
   } catch (error) {
     if (error?.code !== 'ENOENT') stored = [`unreadable: ${String(error)}`]
   }
@@ -734,7 +739,7 @@ async function windowDataPart(call) {
 }
 
 /** The core of the kit (kit.terms), in the order of read(). */
-const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@deepwidgets/widget-kit', '@deepwidgets/shell', '@quickdrawjs/core', '@quickdrawjs/react']
+const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@berberine/widget-kit', '@berberine/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** The time that one change of the kit may take in this check. A change runs pnpm online. */
 const KIT_CHANGE_MS = 300_000
 
@@ -776,7 +781,7 @@ const refusedWith = (answer) => answer.body?.ok === true && answer.body.result?.
  * setRefuseBuilds with the refuse list of the kit (kit.settings). The settings file has the key modes from settingsPart.
  */
 async function kitPart(call) {
-  const settingsFile = join(home, 'deepwidgets', 'settings.json')
+  const settingsFile = join(home, 'berberine', 'settings.json')
   for (const [action, args] of [['kitAdd', { spec: 'ms@^2' }], ['kitRemove', { name: 'ms' }], ['setRefuseBuilds', { names: [] }]]) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
@@ -884,7 +889,7 @@ async function kitPart(call) {
   const toggle = (enabled) => inHost(`
     const manager = loader.ctx.get('pluginManager')
     const hmr = loader.ctx.get('hmr')
-    const rows = (await manager.listPlugins()).filter((row) => row.moduleName === '@deepwidgets/kit')
+    const rows = (await manager.listPlugins()).filter((row) => row.moduleName === '@berberine/kit')
     if (rows.length !== 1) throw new Error('plugin rows of the kit: ' + rows.length)
     const run = async () => (await manager.setPluginEnabled(rows[0].entryId, arg)).application
     return hmr === undefined ? await run() : await hmr.executing.exit(run)`, enabled)
@@ -908,7 +913,7 @@ async function kitPart(call) {
  */
 async function kitLockPart(port) {
   await stopHost()
-  const lockFile = join(home, 'deepwidgets', 'kit', 'current.lock')
+  const lockFile = join(home, 'berberine', 'kit', 'current.lock')
   const holder = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120_000)'], { stdio: 'ignore' })
   writeFileSync(lockFile, `${String(holder.pid)}\n`)
   try {
@@ -945,7 +950,7 @@ async function kitLockPart(port) {
  */
 async function kitUnavailablePart(port) {
   await stopHost()
-  const link = join(home, 'deepwidgets', 'kit', 'current')
+  const link = join(home, 'berberine', 'kit', 'current')
   const target = readlinkSync(link)
   unlinkSync(link)
   symlinkSync('versions/none', link, 'dir')
@@ -985,8 +990,8 @@ async function windowKeptPart() {
  * create on again: the install works.
  */
 async function settingsPart(call, dir) {
-  const settingsFile = join(home, 'deepwidgets', 'settings.json')
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const settingsFile = join(home, 'berberine', 'settings.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   for (const action of ['settings', 'setMode', 'setLoginItem']) {
     const hidden = await call('widget_call', { slug: 'main', action, args: action === 'setMode' ? { mode: 'create', on: false } : action === 'setLoginItem' ? { open: true } : {} })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
@@ -1018,8 +1023,8 @@ async function settingsPart(call, dir) {
       && JSON.stringify(written) === JSON.stringify({ note: 'kept', modes: { library: true, kit: false, create: false } }),
     JSON.stringify({ off: off.body, written }))
   const refused = await call('widget_install', { dir })
-  const modes = await call('deepwidgets_modes')
-  check('with create off from the Settings tab, widget_install gives mode-off, and deepwidgets_modes shows create off',
+  const modes = await call('berberine_modes')
+  check('with create off from the Settings tab, widget_install gives mode-off, and berberine_modes shows create off',
     refused.isError && refused.body?.error?.code === 'mode-off' && refused.body.error.mode === 'create' && modes.body?.modes?.find((mode) => mode.name === 'create')?.on === false,
     JSON.stringify({ refused: refused.body?.error ?? refused.body?.application, modes: modes.body?.modes }))
 
@@ -1100,7 +1105,7 @@ async function hostPart() {
   const sampleProgram = await program('sample')
   const mainProgram = await program('main')
   check('GET program of sample gives the catalog shadcn-widgets@1', sampleProgram.status === 200 && sampleProgram.body?.catalog === 'shadcn-widgets@1', JSON.stringify(sampleProgram.body?.catalog))
-  check('GET program of main gives the catalog deepwidgets-main@1', mainProgram.status === 200 && mainProgram.body?.catalog === 'deepwidgets-main@1', JSON.stringify(mainProgram.body?.catalog))
+  check('GET program of main gives the catalog berberine-main@1', mainProgram.status === 200 && mainProgram.body?.catalog === 'berberine-main@1', JSON.stringify(mainProgram.body?.catalog))
 
   // ---- main_widget.widgets: the query ----
   const rows = await mainRows()
@@ -1128,19 +1133,19 @@ async function hostPart() {
     JSON.stringify({ main: detailMain.body, none: detailNone.body }))
   console.log(`INFO the query widgets took ${JSON.stringify(times)} ms with ${String(rows.size)} rows`)
   check('the query of main has no row for main', !rows.has('main'), JSON.stringify([...rows.keys()]))
-  const sampleProblems = liveFields(rows.get('sample'), { title: 'Sample', agent: false, rowId: 'deepwidgets-widget-sample', packageName: '@deepwidgets/widget-sample', source: undefined })
+  const sampleProblems = liveFields(rows.get('sample'), { title: 'Sample', agent: false, rowId: 'berberine-widget-sample', packageName: '@berberine/widget-sample', source: undefined })
   check('the query of main lists sample with each field', sampleProblems.length === 0 && rows.get('sample')?.state?.data?.count === 2, `${sampleProblems.join('; ')} ${JSON.stringify(rows.get('sample'))}`)
-  const testProblems = liveFields(rows.get(SLUG), { title: 'Main Check', agent: true, rowId: `deepwidgets-agent-${SLUG}`, packageName: `deepwidgets-agent-${SLUG}`, source: dir })
+  const testProblems = liveFields(rows.get(SLUG), { title: 'Main Check', agent: true, rowId: `berberine-agent-${SLUG}`, packageName: `berberine-agent-${SLUG}`, source: dir })
   check('the query of main lists the test widget with each field', testProblems.length === 0 && rows.get(SLUG)?.state?.data?.count === 3, `${testProblems.join('; ')} ${JSON.stringify(rows.get(SLUG))}`)
   const text = await route('main', 'program', { slug: 'sample' })
   check('the query program of main gives the program text of sample', text.body?.ok === true && text.body.result?.ok === true && typeof text.body.result.text === 'string' && text.body.result.text.includes('Card') && text.body.result.rev === rows.get('sample')?.program?.rev,
     JSON.stringify(text.body).slice(0, 300))
 
   // ---- Turn off and Turn on ----
-  await offAndOn('sample', 'deepwidgets-widget-sample')
+  await offAndOn('sample', 'berberine-widget-sample')
   await refreshReads()
   await profileDependenciesMatch()
-  await offAndOn(SLUG, `deepwidgets-agent-${SLUG}`)
+  await offAndOn(SLUG, `berberine-agent-${SLUG}`)
   await reloadKeepsTurnOff(call)
   await turnedOffReloadRunsNoCode(call)
   await refusedTurnOffStoresNothing()
@@ -1173,7 +1178,7 @@ async function hostPart() {
   const restarted = await inHost(`
     const manager = loader.ctx.get('pluginManager')
     const hmr = loader.ctx.get('hmr')
-    const rows = (await manager.listPlugins()).filter((row) => row.moduleName === '@deepwidgets/widget-main')
+    const rows = (await manager.listPlugins()).filter((row) => row.moduleName === '@berberine/widget-main')
     if (rows.length !== 1) throw new Error('plugin rows of widget-main: ' + rows.length)
     const run = async () => [await manager.setPluginEnabled(rows[0].entryId, false), await manager.setPluginEnabled(rows[0].entryId, true)].map((result) => result.application)
     return hmr === undefined ? await run() : await hmr.executing.exit(run)`)
@@ -1188,6 +1193,7 @@ async function hostPart() {
     && !changes.isError && Array.isArray(changes.body?.changes) && !changes.body.changes.some((change) => change.slug === 'main'),
     JSON.stringify({ restarted, raw, tool: changes.body?.changes?.map((change) => change.slug) }))
 
+  await reloadQuitPart(call)
   await settingsPart(call, dir)
   await kitPart(call)
 
@@ -1199,6 +1205,35 @@ async function hostPart() {
   await kitLockPart(port)
   await kitUnavailablePart(port)
   await connectPart(port)
+}
+
+/**
+ * main_widget.widgets: the action reload of main reinstalls an agent widget from its source folder, as widget_reload
+ * does, and refuses main and a built-in widget. main_widget.panel: the action quit refuses in a host with no Electron
+ * main. The MCP server hides both actions, as each action of main.
+ */
+async function reloadQuitPart(call) {
+  for (const action of ['reload', 'quit']) {
+    const hidden = await call('widget_call', { slug: 'main', action, args: action === 'reload' ? { slug: SAFE_SLUG } : {} })
+    check(`widget_call of ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
+  }
+  const before = (await mainRows()).get(SAFE_SLUG)
+  await route(SAFE_SLUG, 'add', { by: 4 })
+  const kept = (await mainRows()).get(SAFE_SLUG)?.state
+  const reloaded = await route('main', 'reload', { slug: SAFE_SLUG })
+  const after = (await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'live' && rows.get(SAFE_SLUG)?.rows?.[0]?.id !== before?.rows?.[0]?.id)).get(SAFE_SLUG)
+  check('reload of main reinstalls an agent widget from its source: the row name changes, and the state stays',
+    reloaded.status === 200 && reloaded.body?.result?.ok === true && reloaded.body.result.application === 'applied' && reloaded.body.result.slug === SAFE_SLUG
+      && after?.status?.kind === 'live' && after.rows?.length === 1 && after.rows[0].id !== before?.rows?.[0]?.id && kept !== undefined && JSON.stringify(after.state) === JSON.stringify(kept),
+    JSON.stringify({ reloaded: reloaded.body, before: before?.rows, after: { status: after?.status, rows: after?.rows, state: after?.state }, kept }))
+  const reloadMain = await route('main', 'reload', { slug: 'main' })
+  check('reload of main refuses main with unknown-widget', reloadMain.body?.result?.ok === false && reloadMain.body.result.code === 'unknown-widget', JSON.stringify(reloadMain.body))
+  const reloadSample = await route('main', 'reload', { slug: 'sample' })
+  check('reload of main refuses the built-in sample with not-installed, the code of the installer',
+    reloadSample.body?.result?.ok === false && reloadSample.body.result.code === 'not-installed', JSON.stringify(reloadSample.body))
+  const quit = await route('main', 'quit')
+  check('quit of main refuses in a host with no Electron main', quit.status === 200 && quit.body?.result?.ok === false && quit.body.result.code === 'unavailable' && /no Electron main/.test(quit.body.result.message ?? ''),
+    JSON.stringify(quit.body))
 }
 
 /** The row of `app` in the answer of connectApps, polled until `test` holds, for at most `ms`. */
@@ -1233,7 +1268,7 @@ async function connectPart(port) {
     await new Promise((resolve) => setTimeout(resolve, 100))
     up = await route('main', 'connectApps').catch(() => undefined)
   }
-  const fixedPath = join(home, 'bin', 'deepwidgets-mcp')
+  const fixedPath = join(home, 'bin', 'berberine-mcp')
   const apps = up?.body?.result?.apps
   check('connect: connectApps gives the 5 chat apps of the first set in order',
     Array.isArray(apps) && JSON.stringify(apps.map((app) => app.id)) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex']), JSON.stringify(up?.body))
@@ -1244,13 +1279,13 @@ async function connectPart(port) {
   const file = join(osHome, '.cursor', 'mcp.json')
   const written = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
   check('connect: connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and --app cursor',
-    added.body?.result?.ok === true && addedRow?.change?.outcome?.ok === true && written?.mcpServers?.deepwidgets?.command === fixedPath && JSON.stringify(written.mcpServers.deepwidgets.args) === '["--app","cursor"]',
+    added.body?.result?.ok === true && addedRow?.change?.outcome?.ok === true && written?.mcpServers?.berberine?.command === fixedPath && JSON.stringify(written.mcpServers.berberine.args) === '["--app","cursor"]',
     JSON.stringify({ added: added.body, change: addedRow?.change, written }))
   check('connect: connectApps then shows the entry of Cursor', addedRow?.entry === true, JSON.stringify(addedRow))
   const removed = await route('main', 'disconnectApp', { app: 'cursor' })
   const removedRow = await waitConnect('cursor', (row) => changeDone(row) && row.change.kind === 'remove')
   const left = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : undefined
-  check('connect: disconnectApp removes the entry', removed.body?.result?.ok === true && removedRow?.change?.outcome?.ok === true && removedRow.entry === false && left !== undefined && left.mcpServers?.deepwidgets === undefined,
+  check('connect: disconnectApp removes the entry', removed.body?.result?.ok === true && removedRow?.change?.outcome?.ok === true && removedRow.entry === false && left !== undefined && left.mcpServers?.berberine === undefined,
     JSON.stringify({ removed: removed.body, change: removedRow?.change, left }))
   const refused = await route('main', 'connectApp', { app: 'not-an-app' })
   check('connect: connectApp refuses an app outside the first set with invalid-args', refused.status === 422 && refused.body?.ok === false && refused.body.error?.code === 'invalid-args', JSON.stringify(refused))
@@ -1272,14 +1307,14 @@ async function connectPart(port) {
   check('connect: after the change ends, connectApps gives its result in change, and the stub got the exact command',
     ended?.change?.state === 'done' && ended.change.kind === 'add' && ended.change.outcome?.ok === true && ended.change.startedAt === change?.startedAt
       && ended.change.endedAt >= ended.change.startedAt
-      && args === `mcp add --scope user deepwidgets -- ${fixedPath} --app claude-code`,
+      && args === `mcp add --scope user berberine -- ${fixedPath} --app claude-code`,
     JSON.stringify({ change: ended?.change, args }))
 
   const codex = await route('main', 'connectApp', { app: 'codex' })
   const failed = await waitConnect('codex', changeDone)
   const outcome = failed?.change?.outcome
   check('connect: connectApp of codex with no codex on the PATH ends with cli-not-found and the exact command in change',
-    codex.body?.result?.ok === true && outcome?.ok === false && outcome.code === 'cli-not-found' && outcome.command === `codex mcp add deepwidgets -- ${fixedPath} --app codex`
+    codex.body?.result?.ok === true && outcome?.ok === false && outcome.code === 'cli-not-found' && outcome.command === `codex mcp add berberine -- ${fixedPath} --app codex`
       && typeof outcome.message === 'string' && failed.entry === false,
     JSON.stringify({ answer: codex.body, change: failed?.change }))
 }
@@ -1311,6 +1346,18 @@ async function silentParentPart(port) {
   check('with a parent that never answers, setLoginItem gives login-item-failed, not a timeout of the action',
     set.status === 200 && set.body?.ok === true && set.body.result?.ok === false && set.body.result.code === 'login-item-failed' && setMs < 5_000,
     JSON.stringify({ status: set.status, ms: setMs, body: set.body }))
+  // main_widget.panel: quit asks the parent with the message berberine-quit. This parent never answers.
+  const asked = []
+  const listen = (message) => { if (message?.type === 'berberine-quit') asked.push(message) }
+  child.on('message', listen)
+  const quitAt = Date.now()
+  const quit = await route('main', 'quit')
+  const quitMs = Date.now() - quitAt
+  child.off('message', listen)
+  check('with a parent that never answers, quit sends berberine-quit to the parent and refuses with unavailable, not a timeout of the action',
+    asked.length === 1 && Number.isSafeInteger(asked[0].callId) && quit.status === 200 && quit.body?.ok === true && quit.body.result?.ok === false
+      && quit.body.result.code === 'unavailable' && quitMs < 5_000,
+    JSON.stringify({ asked, ms: quitMs, body: quit.body }))
 }
 
 /**
@@ -1319,7 +1366,7 @@ async function silentParentPart(port) {
  */
 async function safeModePart(port) {
   await stopHost()
-  await startHost(port, { DEEPWIDGETS_SAFE_MODE: '1' })
+  await startHost(port, { BERBERINE_SAFE_MODE: '1' })
   let up = await route('main', 'widgets').catch(() => undefined)
   for (let i = 0; i < 100 && up?.body?.ok !== true; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100))

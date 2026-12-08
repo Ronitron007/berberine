@@ -1,20 +1,20 @@
 #!/usr/bin/env node
 /**
- * End-to-end verification of the packaged macOS `deepWidgets.app` bundle (spec `packaged_app`).
+ * End-to-end verification of the packaged macOS `berberine.app` bundle (spec `packaged_app`).
  *
- * Verifies against a real built `deepWidgets.app`:
- * 1. Bundle structure, `Info.plist` (`com.rohanmalik.deepwidgets`, `deepWidgets`, `LSUIElement`, `deepwidgets://`),
+ * Verifies against a real built `berberine.app`:
+ * 1. Bundle structure, `Info.plist` (`com.rohanmalik.berberine`, `berberine`, `LSUIElement`, `berberine://`),
  *    `codesign --verify --deep --strict`, menu-bar template icons, `.d.ts` retention in `app.asar.unpacked`, and
  *    absence of unpacked `typescript`.
- * 2. Default data home `~/.deepwidgets` when `DSH_HOME` is unset.
+ * 2. Default data home `~/.berberine` when `DSH_HOME` is unset.
  * 3. Live packaged boot under an isolated `DSH_HOME`: `LSUIElement` accessory app (no Dock icon), menu-bar icon and
  *    panel (`dsh-app://w-main.widget/widget/main.html?slug=main`), floating `sample` widget window, and
  *    `loginItem.settable === true` (`app.isPackaged === true`, read-only check).
  * 4. Widget kit (`kit`) reaches `ready` with 10 locked core packages whose `core/<name>` symlinks resolve inside
- *    `deepWidgets.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/...`, plus online `kitAdd('date-fns@^4')`
+ *    `berberine.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/...`, plus online `kitAdd('date-fns@^4')`
  *    and `kitRemove('date-fns')`.
- * 5. MCP token handshake over `$DSH_HOME/deepwidgets/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
- *    gates) and of a custom-page widget importing `date-fns` + `@deepwidgets/shell` + `zod` (all 7/7 gates: `compile`,
+ * 5. MCP token handshake over `$DSH_HOME/berberine/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
+ *    gates) and of a custom-page widget importing `date-fns` + `@berberine/shell` + `zod` (all 7/7 gates: `compile`,
  *    `lint`, `test`, `page-files`, `page-types`, `page-build`, `page-render`, with 0 fence warnings and no skipped
  *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `library_template` with
  *    the Select of UI SDK (`ui_sdk.select`, tools/fixtures/ui-sdk-widgets.mjs) passes the same 7 gates with 0 warnings:
@@ -25,10 +25,10 @@
  *    `writeControlsPage` (`ui_sdk.controls`) install with 0 warnings, the page through the 7 gates. After a reload, each
  *    window loads the Combobox, the Slider, the Dialog, and the Popover from their lazy chunks, which the start load does
  *    not name, and shows their values. A `widget_call` write shows in the Combobox and in the Slider.
- * 6. `.app` relocation check: copies `deepWidgets.app` to a new folder, boots against the same `DSH_HOME`, verifies
+ * 6. `.app` relocation check: copies `berberine.app` to a new folder, boots against the same `DSH_HOME`, verifies
  *    `KitService` re-anchors all 10 `core/<name>` symlinks to the new `.app` path, and re-runs a 7-gate page install.
  *
- * Uses `/tmp/deepwidgets-smoke.lock` unless `DEEPWIDGETS_SMOKE_LOCK_HELD=1`.
+ * Uses `/tmp/berberine-smoke.lock` unless `BERBERINE_SMOKE_LOCK_HELD=1`.
  */
 
 import { execFile, execFileSync, spawn } from 'node:child_process'
@@ -55,16 +55,16 @@ import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
 
-import { readDeepwidgetsRelease } from '../apps/desktop/scripts/deepwidgets-release.mjs'
+import { readBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const DEFAULT_APP = join(
   ROOT,
-  'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/deepWidgets.app',
+  'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app',
 )
-const APP_PATH = resolve(process.env.DEEPWIDGETS_SMOKE_APP ?? DEFAULT_APP)
-const LOCK_DIR = '/tmp/deepwidgets-smoke.lock'
-const SCREENSHOT_DIR = process.env.DEEPWIDGETS_PACKAGED_SCREENSHOT_DIR ?? join(tmpdir(), 'deepwidgets-packaged-smoke')
+const APP_PATH = resolve(process.env.BERBERINE_SMOKE_APP ?? DEFAULT_APP)
+const LOCK_DIR = '/tmp/berberine-smoke.lock'
+const SCREENSHOT_DIR = process.env.BERBERINE_PACKAGED_SCREENSHOT_DIR ?? join(tmpdir(), 'berberine-packaged-smoke')
 
 const results = []
 function check(name, ok, detail = '') {
@@ -95,7 +95,7 @@ function freePort() {
 }
 
 async function acquireLock() {
-  if (process.env.DEEPWIDGETS_SMOKE_LOCK_HELD === '1') return () => {}
+  if (process.env.BERBERINE_SMOKE_LOCK_HELD === '1') return () => {}
   while (true) {
     try {
       mkdirSync(LOCK_DIR)
@@ -394,7 +394,7 @@ async function descendantPids(rootPid) {
 
 function writeHostOnlyWidget(dir, slug) {
   mkdirSync(join(dir, 'src'), { recursive: true })
-  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'deepwidgets:widget'
+  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
 export const name = 'widget-${slug}'
@@ -426,7 +426,7 @@ export function apply(ctx: WidgetContext): void {
 function writeCustomPageWidget(dir, slug, useDateFns = true) {
   mkdirSync(join(dir, 'src'), { recursive: true })
   mkdirSync(join(dir, 'page'), { recursive: true })
-  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'deepwidgets:widget'
+  writeFileSync(join(dir, 'src', 'index.ts'), `import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
 const PROGRAM = \`root = Stack([CardHeader("Packaged Page", s.note), Note(s.note)])
@@ -463,13 +463,13 @@ export function apply(ctx: WidgetContext): void {
   const extraSuffix = useDateFns ? " + ' [' + format(new Date(2026, 10, 28), 'yyyy-MM-dd') + ']'" : ''
   writeFileSync(join(dir, 'page', 'library.tsx'), `import { createLibrary, defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
-import { CardHeader } from '@deepwidgets/shell/components/card-header.tsx'
+import { CardHeader } from '@berberine/shell/components/card-header.tsx'
 ${extraImport}
 const Note = defineComponent({
   name: 'Note',
   description: 'One line of text.',
   props: z.object({ text: z.string() }),
-  component: ({ props }) => <p className="text-xs font-medium" data-dw="note">{props.text${extraSuffix}}</p>,
+  component: ({ props }) => <p className="text-xs font-medium" data-brne="note">{props.text${extraSuffix}}</p>,
 })
 
 const Stack = defineComponent({
@@ -484,7 +484,7 @@ export const pageLibrary = createLibrary({ root: 'Stack', components: [Stack, Ca
 }
 
 async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPath }) {
-  const executable = join(appBundlePath, 'Contents', 'MacOS', 'deepWidgets')
+  const executable = join(appBundlePath, 'Contents', 'MacOS', 'berberine')
   const mainInspectPort = await freePort()
   const rendererPort = await freePort()
   const logFd = openSync(logPath, 'a')
@@ -499,9 +499,9 @@ async function launchPackagedApp(appBundlePath, { home, userData, logsDir, logPa
       cwd: home,
       env: {
         ...process.env,
-        DSH_HOME: home,
-        DEEPWIDGETS_MCP_PORT: '0',
-        DEEPWIDGETS_LOGS_DIR: logsDir,
+        BERBERINE_HOME: home, DSH_HOME: home,
+        BERBERINE_MCP_PORT: '0',
+        BERBERINE_LOGS_DIR: logsDir,
       },
       stdio: ['ignore', logFd, logFd],
     },
@@ -536,14 +536,14 @@ async function quitPackagedApp(child) {
 }
 
 /**
- * connect.path and connect.adapter in the packaged app: Electron main writes `$DSH_HOME/bin/deepwidgets-mcp`, mode
+ * connect.path and connect.adapter in the packaged app: Electron main writes `$DSH_HOME/bin/berberine-mcp`, mode
  * 0755, with the current app binary in it. The script starts the adapter under ELECTRON_RUN_AS_NODE, and the
  * adapter answers `tools/list` through the token handshake and the proof check. The child gets a bare PATH, as a
  * chat app that the Finder starts.
  */
 async function checkAdapterPath(home, appPath, label) {
-  const script = join(home, 'bin', 'deepwidgets-mcp')
-  const writtenBy = join(realpathSync(appPath), 'Contents', 'MacOS', 'deepWidgets')
+  const script = join(home, 'bin', 'berberine-mcp')
+  const writtenBy = join(realpathSync(appPath), 'Contents', 'MacOS', 'berberine')
   const deadline = Date.now() + 15_000
   while (Date.now() < deadline && !(existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy))) await delay(250)
   check(`${label}: fixed path names this app binary`, existsSync(script) && readFileSync(script, 'utf8').includes(writtenBy), script)
@@ -609,22 +609,22 @@ function moveBack() {
 
 try {
   // 1. Static bundle & signature checks
-  check('deepWidgets.app exists', existsSync(APP_PATH), APP_PATH)
-  const executable = join(APP_PATH, 'Contents', 'MacOS', 'deepWidgets')
-  check('Contents/MacOS/deepWidgets executable exists', existsSync(executable), executable)
+  check('berberine.app exists', existsSync(APP_PATH), APP_PATH)
+  const executable = join(APP_PATH, 'Contents', 'MacOS', 'berberine')
+  check('Contents/MacOS/berberine executable exists', existsSync(executable), executable)
 
   const plistRes = await capture('/usr/bin/plutil', ['-convert', 'json', '-o', '-', join(APP_PATH, 'Contents', 'Info.plist')])
   check('Info.plist parses via plutil', plistRes.status === 0, plistRes.stderr)
   const plist = JSON.parse(plistRes.stdout)
-  check('CFBundleIdentifier is com.rohanmalik.deepwidgets', plist.CFBundleIdentifier === 'com.rohanmalik.deepwidgets', plist.CFBundleIdentifier)
-  check('CFBundleName is deepWidgets', plist.CFBundleName === 'deepWidgets', plist.CFBundleName)
-  check('CFBundleExecutable is deepWidgets', plist.CFBundleExecutable === 'deepWidgets', plist.CFBundleExecutable)
+  check('CFBundleIdentifier is com.rohanmalik.berberine', plist.CFBundleIdentifier === 'com.rohanmalik.berberine', plist.CFBundleIdentifier)
+  check('CFBundleName is berberine', plist.CFBundleName === 'berberine', plist.CFBundleName)
+  check('CFBundleExecutable is berberine', plist.CFBundleExecutable === 'berberine', plist.CFBundleExecutable)
   check('LSUIElement is true', plist.LSUIElement === true, String(plist.LSUIElement))
-  const release = readDeepwidgetsRelease()
+  const release = readBerberineRelease()
   check('native product version matches the release file', plist.CFBundleShortVersionString === release.version, plist.CFBundleShortVersionString)
   check('native build matches the release file', plist.CFBundleVersion === String(release.build), plist.CFBundleVersion)
   const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
-  check('URL scheme is deepwidgets://', JSON.stringify(schemes) === JSON.stringify(['deepwidgets']), JSON.stringify(schemes))
+  check('URL scheme is berberine://', JSON.stringify(schemes) === JSON.stringify(['berberine']), JSON.stringify(schemes))
 
   const codesignRes = await capture('/usr/bin/codesign', ['--verify', '--deep', '--strict', APP_PATH])
   check('codesign --verify --deep --strict passes', codesignRes.status === 0, `${codesignRes.stdout}${codesignRes.stderr}`)
@@ -635,18 +635,19 @@ try {
   check('no app-update.yml in standalone/unsigned build', !existsSync(join(resources, 'app-update.yml')))
 
   const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
-  check('unpacked @deepwidgets/mcp exists', existsSync(join(unpackedModules, '@deepwidgets', 'mcp', 'package.json')))
-  check('unpacked @deepwidgets/widget-kit/src exists', existsSync(join(unpackedModules, '@deepwidgets', 'widget-kit', 'src', 'index.tsx')))
-  check('unpacked @deepwidgets/shell/dist/tokens exists', existsSync(join(unpackedModules, '@deepwidgets', 'shell', 'dist', 'tokens', 'base.css')))
+  check('unpacked @berberine/mcp exists', existsSync(join(unpackedModules, '@berberine', 'mcp', 'package.json')))
+  check('unpacked @berberine/widget-kit/src exists', existsSync(join(unpackedModules, '@berberine', 'widget-kit', 'src', 'index.tsx')))
+  check('unpacked @berberine/shell/dist/tokens exists', existsSync(join(unpackedModules, '@berberine', 'shell', 'dist', 'tokens', 'base.css')))
   check('retained zod .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, 'zod', 'index.d.ts')))
   check('retained @types/react .d.ts in app.asar.unpacked', existsSync(join(unpackedModules, '@types', 'react', 'index.d.ts')))
   check('typescript is NOT unpacked into app.asar.unpacked', !existsSync(join(unpackedModules, 'typescript')))
 
-  // 2. Default home (~/.deepwidgets) check when DSH_HOME is unset
+  // 2. Default home (~/.berberine) check when BERBERINE_HOME and DSH_HOME are unset
   const fakeOsHome = join(work, 'fake-os-home')
   mkdirSync(fakeOsHome, { recursive: true })
   const homeEnv = { ...process.env, HOME: fakeOsHome, USERPROFILE: fakeOsHome, ELECTRON_RUN_AS_NODE: '1' }
   delete homeEnv.DSH_HOME
+  delete homeEnv.BERBERINE_HOME
   const homePathsEntry = join(resources, 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-home-paths', 'lib', 'index.js')
   const defaultHomeRes = await capture(executable, [
     '--input-type=module',
@@ -655,7 +656,7 @@ try {
   ], homeEnv)
   check('defaultDshHome executes under packaged binary', defaultHomeRes.status === 0, defaultHomeRes.stderr)
   const parsedHome = JSON.parse(defaultHomeRes.stdout.trim())
-  check('default home is ~/.deepwidgets', parsedHome.home === join(fakeOsHome, '.deepwidgets') && parsedHome.display === '~/.deepwidgets', JSON.stringify(parsedHome))
+  check('default home is ~/.berberine', parsedHome.home === join(fakeOsHome, '.berberine') && parsedHome.display === '~/.berberine', JSON.stringify(parsedHome))
 
   // 3. Live packaged app boot
   const home = join(work, 'dsh-home')
@@ -667,11 +668,11 @@ try {
   mkdirSync(logsDir, { recursive: true })
   // connect.wizard.first_start: with no marker, the panel opens by itself on the Connect tab. These checks expect the
   // Widgets tab.
-  mkdirSync(join(home, 'deepwidgets'), { recursive: true })
-  writeFileSync(join(home, 'deepwidgets', 'connect-seen'), '')
+  mkdirSync(join(home, 'berberine'), { recursive: true })
+  writeFileSync(join(home, 'berberine', 'connect-seen'), '')
 
   activeApp = await launchPackagedApp(APP_PATH, { home, userData, logsDir, logPath })
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   const portDeadline = Date.now() + 90_000
   while (Date.now() < portDeadline && !existsSync(portFile)) {
     if (activeApp.child.exitCode !== null) {
@@ -701,7 +702,7 @@ try {
   check('the seed install opens the canvas window at w-canvas.widget at the first start', Boolean(canvasTarget.url), canvasTarget.url || canvasTarget.error)
 
   // main_widget.refresh.open: the closed panel reads and paints nothing. Open it with a click on the menu bar icon, as
-  // DSH_SMOKE_MAIN does, wait until the page renders the sample row, and close it again. hideOnBlur is off while the
+  // DSH_SMOKE_MAIN does, wait until the page renders the tile of sample (main.tiles), and close it again. hideOnBlur is off while the
   // panel is open, so another app in front does not close it.
   const hideOnBlur = await withMenuBar(activeApp.mainInspectPort, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
@@ -709,14 +710,19 @@ try {
   let mainText = ''
   let sampleRow = false
   while (Date.now() < mainReadyDeadline) {
-    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, '({ text: document.body?.innerText ?? "", row: document.querySelector(\'[data-dw=widget-row][data-slug="sample"]\') !== null })').catch(() => undefined)
+    // The tile of sample: its article in the grid, with a face, and a body that shows the title Sample.
+    const page = await cdpEvaluate(mainTarget.webSocketDebuggerUrl, `(() => {
+      const tile = document.querySelector('[data-brne=grid] > [data-brne=widget-row][data-slug="sample"]')
+      const body = tile?.querySelector('[data-brne=row-toggle]')
+      return { text: document.body?.innerText ?? '', face: tile?.dataset.face ?? null, title: body?.innerText ?? '', label: body?.getAttribute('aria-label') ?? '' }
+    })()`).catch(() => undefined)
     mainText = String(page?.text ?? '')
-    sampleRow = page?.row === true
-    if (sampleRow && mainText.includes('sample')) break
+    sampleRow = ['shown', 'hidden', 'off'].includes(page?.face) && String(page?.title).includes('Sample') && page?.label === 'Open Sample'
+    if (sampleRow) break
     await delay(300)
   }
   check('main panel opens from the menu bar icon', await withMenuBar(activeApp.mainInspectPort, PANEL_SHOWN) === true)
-  check('main panel renders sample widget row', sampleRow && mainText.includes('sample'), mainText.slice(0, 200))
+  check('main panel renders the tile of sample', sampleRow, mainText.slice(0, 200))
   mkdirSync(SCREENSHOT_DIR, { recursive: true })
   await cdpScreenshot(mainTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-main-panel.png'))
   await withMenuBar(activeApp.mainInspectPort, CLICK_ICON)
@@ -739,7 +745,7 @@ try {
   const connectIds = (connect?.apps ?? []).map((app) => app.id)
   check('packaged app: connectApps gives the 5 chat apps with the fixed path in each preview',
     JSON.stringify(connectIds) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex'])
-      && connect.apps.every((app) => app.preview.includes(join(home, 'bin', 'deepwidgets-mcp'))), JSON.stringify(connect))
+      && connect.apps.every((app) => app.preview.includes(join(home, 'bin', 'berberine-mcp'))), JSON.stringify(connect))
 
   const kitDeadline = Date.now() + 90_000
   while (Date.now() < kitDeadline && settings.kit?.status === 'starting') {
@@ -751,7 +757,7 @@ try {
   check('widget kit reports 10 locked core packages', lockedCore.length === 10, lockedCore.map((p) => p.name).join(','))
 
   const realAppUnpacked = realpathSync(join(APP_PATH, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
-  const kitVersionDir = join(home, 'deepwidgets', 'kit', 'versions', String(settings.kit.version), 'core')
+  const kitVersionDir = join(home, 'berberine', 'kit', 'versions', String(settings.kit.version), 'core')
   for (const pkg of lockedCore) {
     const linkPath = join(kitVersionDir, ...pkg.name.split('/'))
     const stat = lstatSync(linkPath)
@@ -811,7 +817,7 @@ try {
   const noteDeadline = Date.now() + 30_000
   while (Date.now() < noteDeadline) {
     renderedNote = String(
-      await cdpEvaluate(pageTarget.webSocketDebuggerUrl, 'document.querySelector("[data-dw=note]")?.textContent ?? ""').catch(() => ''),
+      await cdpEvaluate(pageTarget.webSocketDebuggerUrl, 'document.querySelector("[data-brne=note]")?.textContent ?? ""').catch(() => ''),
     )
     if (renderedNote === expectedNote) break
     await delay(300)
@@ -823,7 +829,7 @@ try {
   check('widget_remove cleaned up custom-page widget', !removePageWidget.isError, removePageWidget.text)
 
   // ui_sdk.select: a page with the Select of UI SDK. The part and UI SDK come from app.asar.unpacked through
-  // @deepwidgets/shell (ui_sdk.placement). A failed test gate with a stall (widget.gate_stall) runs one more time.
+  // @berberine/shell (ui_sdk.placement). A failed test gate with a stall (widget.gate_stall) runs one more time.
   const selectTemplate = await mcp.callTool('library_template', { slug: 'pkg-select' })
   check('library_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
   const selectDir = writeSelectPage(join(work, 'pkg-select'), 'pkg-select', selectTemplate.parsed.files)
@@ -850,7 +856,7 @@ try {
     activeApp.rendererPort,
     (t) => String(t.url).startsWith('dsh-app://w-pkg-select.widget/widget/pkg-select/'),
   )
-  const selectTexts = 'JSON.stringify([...document.querySelectorAll("[data-dw=select]")].map((root) => root.querySelector("[data-dw=select-value]")?.textContent ?? ""))'
+  const selectTexts = 'JSON.stringify([...document.querySelectorAll("[data-brne=select]")].map((root) => root.querySelector("[data-brne=select-value]")?.textContent ?? ""))'
   const waitSelects = async (want) => {
     let texts = ''
     const deadline = Date.now() + 30_000
@@ -884,7 +890,7 @@ try {
     activeApp.rendererPort,
     (t) => String(t.url).startsWith('dsh-app://w-pkg-select-shell.widget/widget/') && !String(t.url).startsWith('dsh-app://w-pkg-select-shell.widget/widget/pkg-select-shell/'),
   )
-  const shellSelects = 'JSON.stringify({ triggers: document.querySelectorAll("[data-dw=select-trigger]").length, texts: [...document.querySelectorAll("[data-dw=select]")].map((root) => root.querySelector("[data-dw=select-value]")?.textContent ?? "") })'
+  const shellSelects = 'JSON.stringify({ triggers: document.querySelectorAll("[data-brne=select-trigger]").length, texts: [...document.querySelectorAll("[data-brne=select]")].map((root) => root.querySelector("[data-brne=select-value]")?.textContent ?? "") })'
   const shellWant = JSON.stringify({ triggers: 3, texts: ['Neutral', 'auto', 'M'] })
   const shellLoad = await cdpReloadUntil(selectShellTarget.webSocketDebuggerUrl, shellSelects, shellWant)
   check('the Select shell window renders three Select triggers with their values', shellLoad.value === shellWant, shellLoad.value)
@@ -907,7 +913,7 @@ try {
   // page from library_template as it is. Each window loads each control part from its own lazy chunk, which is not in
   // the start load of the served html, and shows the values of the host state. A widget_call write shows.
   const controlsWant = (tone, level) => JSON.stringify({ combos: [tone, 'M'], level, dialog: 'Details', popover: 'More' })
-  const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-dw=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-dw=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-dw=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-dw=popover-trigger]")?.textContent ?? null })'
+  const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-brne=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-brne=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-brne=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-brne=popover-trigger]")?.textContent ?? null })'
   for (const { slug, kind } of [{ slug: 'pkg-controls-shell', kind: 'shell' }, { slug: 'pkg-controls-page', kind: 'page' }]) {
     let controlsDir
     if (kind === 'shell') {
@@ -975,13 +981,13 @@ try {
   activeApp = null
   check('first packaged app exited cleanly with 0 survivor processes', firstShutdown.survivors.length === 0, JSON.stringify(firstShutdown))
 
-  // 6. Relocation check: move deepWidgets.app to a new location and boot against the same DSH_HOME. A move, not a
+  // 6. Relocation check: move berberine.app to a new location and boot against the same DSH_HOME. A move, not a
   // copy, so a link or a path that still names the old bundle fails the check. The finally block moves it back.
   const movedParent = join(work, 'Moved Location')
   mkdirSync(movedParent, { recursive: true })
-  const movedAppPath = join(movedParent, 'deepWidgets.app')
+  const movedAppPath = join(movedParent, 'berberine.app')
   const moveRes = await capture('/bin/mv', [APP_PATH, movedAppPath])
-  check('moved deepWidgets.app to relocated directory', moveRes.status === 0, moveRes.stderr)
+  check('moved berberine.app to relocated directory', moveRes.status === 0, moveRes.stderr)
   movedApp = movedAppPath
   // An interrupt skips the finally block, so each signal stops the app, moves the bundle back, and frees the lock.
   for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
@@ -992,7 +998,7 @@ try {
       process.exit(code)
     })
   }
-  check('original deepWidgets.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
+  check('original berberine.app path is gone during the relocated boot', !existsSync(APP_PATH), APP_PATH)
 
   rmSync(portFile, { force: true })
   activeApp = await launchPackagedApp(movedAppPath, { home, userData, logsDir, logPath })
@@ -1015,7 +1021,7 @@ try {
   check('relocated app kit reaches ready', movedSettings?.kit?.status === 'ready', JSON.stringify(movedSettings?.kit))
 
   const movedRealUnpacked = realpathSync(join(movedAppPath, 'Contents', 'Resources', 'app.asar.unpacked', 'dsh', 'node_modules'))
-  const movedKitCoreDir = join(home, 'deepwidgets', 'kit', 'versions', String(movedSettings.kit.version), 'core')
+  const movedKitCoreDir = join(home, 'berberine', 'kit', 'versions', String(movedSettings.kit.version), 'core')
   check('relocated app still reports 10 core packages', (movedSettings.kit?.core ?? []).length === 10, JSON.stringify(movedSettings.kit))
   for (const pkg of movedSettings.kit?.core ?? []) {
     const target = realpathSync(join(movedKitCoreDir, ...pkg.name.split('/')))

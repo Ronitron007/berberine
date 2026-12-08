@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-// deepwidgets-trim: packaged_app.runtime_smoke. Office conversion smoke is disabled with the trimmed office/skill rows.
+// berberine-trim: packaged_app.runtime_smoke. Office conversion smoke is disabled with the trimmed office/skill rows.
 // import { fileURLToPath } from 'node:url'
 // import { readPrimaryRuntime, workspaceDependencyPaths } from '../../../packages/skill/tool-workspace-dependencies/src/index.ts'
 import { DesktopHostProcess } from '../src/host-process.ts'
@@ -26,11 +26,11 @@ export function assertOfficeSkillsLoadable(results: ReadonlyArray<{ readonly nam
   }
 }
 
-// deepwidgets-trim: packaged_app.runtime_smoke; old JSDoc lines:
+// berberine-trim: packaged_app.runtime_smoke; old JSDoc lines:
 //  * Check CLI package operations, Host startup, its frontend, external plugins, packaged Office skill loading,
 //  * and real Office rendering, conversion, and recalculation.
 /**
- * Check CLI package operations, Host startup, its frontend, external plugins, and the deepWidgets services.
+ * Check CLI package operations, Host startup, its frontend, external plugins, and the berberine services.
  * @param root - Materialized dsh resources.
  * @param node - Prepared target Electron executable.
  * @param runtime - Verified resource descriptor.
@@ -45,7 +45,7 @@ export async function smokeDesktopRuntime(
   const profile = join(home, 'profiles', 'desktop')
   const hostEnvironment = {
     ...Object.fromEntries(Object.entries(environment).filter(([name]) => !/^(?:npm|pnpm|corepack)_/iu.test(name))),
-    DSH_HOME: home, HOME: home, USERPROFILE: home,
+    BERBERINE_HOME: home, DSH_HOME: home, HOME: home, USERPROFILE: home,
     XDG_CONFIG_HOME: home, XDG_CACHE_HOME: home, XDG_STATE_HOME: home,
     APPDATA: home, LOCALAPPDATA: home,
     npm_config_userconfig: join(home, 'npmrc'), npm_config_globalconfig: join(home, 'npmrc'),
@@ -88,7 +88,7 @@ export function apply(ctx) {
     await runCli(['remove', installedName])
     if (existsSync(installedEntry)) throw new Error('desktop runtime: CLI did not remove the local plugin')
     console.log('desktop runtime: CLI offline plugin installation and removal passed')
-    // deepwidgets-trim: packaged_app.runtime_smoke. Office and skill rows are disabled by deepwidgets/trim/cordis.patch.yml;
+    // berberine-trim: packaged_app.runtime_smoke. Office and skill rows are disabled by berberine/trim/cordis.patch.yml;
     // verify the active widget runtime, main/sample widgets, kit, and mcpSettings services instead.
     // const primary = join(resourcesRuntime, 'primary-runtime')
     // const dependencies = workspaceDependencyPaths(primary, await readPrimaryRuntime(primary))
@@ -103,8 +103,8 @@ export function apply(ctx) {
       name: pluginName, version: '1.0.0', type: 'module', exports: './index.js',
       peerDependencies: { '@deepseek-ai/cordis': cordis.version }, dsh: { bundle: { patch: './bundle.yml' } },
     }))
-    // deepwidgets-trim: packaged_app.runtime_smoke. The old plugin checked Office conversion and the Office skill CLI,
-    // whose rows deepwidgets/trim/cordis.patch.yml turns off. The new plugin below checks the deepWidgets services.
+    // berberine-trim: packaged_app.runtime_smoke. The old plugin checked Office conversion and the Office skill CLI,
+    // whose rows berberine/trim/cordis.patch.yml turns off. The new plugin below checks the berberine services.
     // Old lines (long lines split at a space):
     // writeFileSync(join(plugin, 'index.js'), `
     // import { Context } from '@deepseek-ai/cordis'
@@ -246,7 +246,7 @@ export function apply(ctx) {
     if (!installation.ok || !installed.ok || await installed.text() !== 'installed plugin ready') {
       throw new Error(`desktop runtime: bundled pnpm plugin installation failed: ${installationResult}`)
     }
-    // deepwidgets-trim: packaged_app.runtime_smoke. Office and skill rows are disabled by deepwidgets/trim/cordis.patch.yml.
+    // berberine-trim: packaged_app.runtime_smoke. Office and skill rows are disabled by berberine/trim/cordis.patch.yml.
     // const skills = await fetch(new URL('/desktop-smoke-skills', ready.url), { headers: { cookie }, signal:
     //   AbortSignal.timeout(120_000) })
     // if (!skills.ok) throw new Error(`desktop runtime: Office skill loading failed: ${await skills.text()}`)
@@ -278,7 +278,7 @@ export function apply(ctx) {
     //   }
     // }
     // console.log('desktop runtime: DOCX, XLSX, PPTX to PDF, image rendering, conversion, and recalculation passed')
-    console.log('desktop runtime: deepWidgets Host, built-in widgets, kit, and plugin installation passed')
+    console.log('desktop runtime: berberine Host, built-in widgets, kit, and plugin installation passed')
   } finally {
     clearTimeout(timer)
     try { await host.stop() } finally {

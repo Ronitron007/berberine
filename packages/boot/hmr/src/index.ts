@@ -260,6 +260,14 @@ class Hmr extends Service {
   private readonly files = new ModuleFiles()
   /** Every module statically reachable from the process entry point, including those under node_modules; collected on first use. */
   private hostModules!: () => Promise<Set<string>>
+  // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+  /** Reads the profile's selected bundles and patch files; undefined without a profile. */
+  private readProfileInputs: (() => ProfileInputs) | undefined
+  /**
+   * The profile inputs the last completed {@link reconcileProfile} read. A watcher refresh whose files still hold them
+   * returns without reconciling, including after a reconciliation that Plugin Manager started after its own write.
+   */
+  private appliedInputs: Partial<ProfileInputs> = {}
 
   /** Serialize a caller-owned mutation with all automatic reload paths.
    * @param operation Work that must not overlap module or configuration replacement.
@@ -390,24 +398,47 @@ class Hmr extends Service {
         canonicalFiles.add(canonical)
         return true
       })
-      let lastInputs: string | undefined
-      let lastBundles = JSON.stringify(profile.startedBundles)
-      const refresh = async (manifestOnly: boolean): Promise<void> => {
+      // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old lines:
+      // let lastInputs: string | undefined
+      // let lastBundles = JSON.stringify(profile.startedBundles)
+      // const refresh = async (manifestOnly: boolean): Promise<void> => {
+      //   const bundles = JSON.stringify(readProfileManifest('dsh', profile.dir).dsh?.profile?.bundles ?? [])
+      //   if (manifestOnly && bundles === lastBundles) return
+      //   const inputs = JSON.stringify([bundles, ...patchFiles.map((filename) => {
+      //     try { return readFileSync(filename, 'utf8') }
+      //     catch (error) {
+      //       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+      //       throw error
+      //     }
+      //   })])
+      //   if (inputs === lastInputs) return
+      //   const { warnings, pending, restartReason } = await this.reconcileProfile()
+      //   if (restartReason !== undefined) this.ctx.logger.warn('restart required: %s', restartReason)
+      //   if (pending.length > 0) this.ctx.logger.warn('changed modules keep running their previous code until a restart: %o', pending)
+      //   lastInputs = inputs
+      //   lastBundles = bundles
+      //   for (const diagnostic of warnings) this.ctx.logger.warn(diagnostic)
+      // }
+      const readInputs = (): ProfileInputs => {
         const bundles = JSON.stringify(readProfileManifest('dsh', profile.dir).dsh?.profile?.bundles ?? [])
-        if (manifestOnly && bundles === lastBundles) return
-        const inputs = JSON.stringify([bundles, ...patchFiles.map((filename) => {
+        const files = JSON.stringify([bundles, ...patchFiles.map((filename) => {
           try { return readFileSync(filename, 'utf8') }
           catch (error) {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
             throw error
           }
         })])
-        if (inputs === lastInputs) return
+        return { bundles, files }
+      }
+      this.readProfileInputs = readInputs
+      this.appliedInputs = { bundles: JSON.stringify(profile.startedBundles) }
+      const refresh = async (manifestOnly: boolean): Promise<void> => {
+        const inputs = readInputs()
+        if (manifestOnly && inputs.bundles === this.appliedInputs.bundles) return
+        if (inputs.files === this.appliedInputs.files) return
         const { warnings, pending, restartReason } = await this.reconcileProfile()
         if (restartReason !== undefined) this.ctx.logger.warn('restart required: %s', restartReason)
         if (pending.length > 0) this.ctx.logger.warn('changed modules keep running their previous code until a restart: %o', pending)
-        lastInputs = inputs
-        lastBundles = bundles
         for (const diagnostic of warnings) this.ctx.logger.warn(diagnostic)
       }
       for (const filename of patchFiles) await this.watchConfig(filename, () => refresh(false))
@@ -921,14 +952,18 @@ class Hmr extends Service {
     }
   }
 
+  // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write. Old JSDoc lines:
+  //  * recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. Callers run
+  //  * inside {@link runExclusive}.
   /**
    * Recompose the profile from its manifest and patch files, replacing running plugins whose loaded files below the
    * profile directory or its linked package targets changed on disk, and publishing its runtime resolution. Changed
    * modules are evicted and the Loader entries running them stop; app-boot's {@link recomposeProfile} then publishes the
    * resolution, applies the generation, starts the stopped entries with the current files and configuration,
    * imports entries whose import failed again, and judges activation. Afterwards the modules below the mappings the
-   * recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. Callers run
-   * inside {@link runExclusive}.
+   * recomposition dropped are evicted, so a removed or deselected package is imported afresh when it returns. When it
+   * returns, the profile manifest bundles and patch files it read become the record that the profile watches compare
+   * with, so the later watcher report of the same files does not recompose again. Callers run inside {@link runExclusive}.
    * @param requiredIds Entry ids whose inactive state is reported as a failure even when it predates this call.
    * @returns Inactive-entry diagnostics, the changed modules that load after a restart, and a profile-wide restart reason.
    * @throws The patch read, publication, preparation, apply, or activation failure of the recomposition, including a
@@ -945,6 +980,12 @@ class Hmr extends Service {
     let comparison: ProfileComparison | undefined
     let comparedAt = 0
     let pending: PendingModule[] = []
+    // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+    // Read before the recomposition reads the files, so a write made during it still differs from the record.
+    let inputs: Partial<ProfileInputs> = {}
+    try { inputs = this.readProfileInputs?.() ?? {} } catch (_error) {
+      // An empty record makes the next watcher refresh reconcile; its own read reports the unreadable file.
+    }
     try {
       const patches = readProfilePatches('dsh', profile)
       comparedAt = this.files.now()
@@ -980,6 +1021,8 @@ class Hmr extends Service {
       }, undefined)
       const result = await recomposeProfile(this.ownerContext[Context.root], patches, 'dsh', { requiredIds, running })
       const restartReason = compared === undefined || unavailable ? 'module-comparison' : result.restartReason
+      // berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+      this.appliedInputs = inputs
       return { warnings: result.warnings, pending, ...restartReason === undefined ? {} : { restartReason } }
     } finally {
       const recorded = comparison
@@ -995,6 +1038,15 @@ class Hmr extends Service {
       }, undefined)
     }
   }
+}
+
+// berberine-trim: a Plugin Manager reconcile records its inputs, so the watcher skips its write.
+/** What a profile reconciliation reads, serialized for comparison. */
+interface ProfileInputs {
+  /** The selected bundles of the profile manifest. */
+  bundles: string
+  /** The selected bundles and the text of every profile patch file, `null` for a missing file. */
+  files: string
 }
 
 /** Loaded profile modules compared with disk, with the roots that bound them. */

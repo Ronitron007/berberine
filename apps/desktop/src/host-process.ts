@@ -6,17 +6,19 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import type { PlatformSession } from '@deepseek-ai/dsh-deepseek-account'
 import { desktopNodeEnvironment } from './node-environment.ts'
-// deepwidgets-trim: safe_host.port. Electron main owns the MCP port file now, so a Host exit does not remove it.
-// import { removeDeadMcpPortFile } from './deepwidgets-port-file.ts'
-import { isHostMcp, type HostMcp } from './deepwidgets-mcp-port.ts'
-// deepwidgets-trim: added import; agent_library.build_gate.render. The Host asks Electron main for the render check of a page.
-import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from './deepwidgets-render-check.ts'
-// deepwidgets-trim: added import; agent_library.serving. The Host sends the page state of the widgets.
-import { parseWidgetPages, type WidgetPages } from './deepwidgets-origin.ts'
-// deepwidgets-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
-import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from './deepwidgets-login-item.ts'
-// deepwidgets-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
-import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './deepwidgets-screenshot.ts'
+// berberine-trim: safe_host.port. Electron main owns the MCP port file now, so a Host exit does not remove it.
+// import { removeDeadMcpPortFile } from './berberine-port-file.ts'
+import { isHostMcp, type HostMcp } from './berberine-mcp-port.ts'
+// berberine-trim: added import; agent_library.build_gate.render. The Host asks Electron main for the render check of a page.
+import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from './berberine-render-check.ts'
+// berberine-trim: added import; agent_library.serving. The Host sends the page state of the widgets.
+import { parseWidgetPages, type WidgetPages } from './berberine-origin.ts'
+// berberine-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
+import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from './berberine-login-item.ts'
+// berberine-trim: added import; main_widget.panel. The Host asks Electron main to quit.
+import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
+// berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
+import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 
 /** The parts of a spawned Host process a {@link DesktopHostChannel} uses; a `ChildProcess` satisfies it. */
@@ -58,34 +60,41 @@ interface PlatformSessionEvent {
   readonly session: PlatformSession | null
 }
 
-// deepwidgets-trim: safe_host.port. The MCP row tells Electron main its port, nonce, and forward secret, or null when it goes.
+// berberine-trim: safe_host.port. The MCP row tells Electron main its port, nonce, and forward secret, or null when it goes.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | {
 /**
- * The deepWidgets events: the MCP row state (`safe_host.port`), a request for the render check of a built page
+ * The berberine events: the MCP row state (`safe_host.port`), a request for the render check of a built page
  * (`agent_library.build_gate.render`), and the page state of the widgets (`agent_library.serving.changes`).
  */
-// deepwidgets-trim: agent_library.serving. The page state of the widgets is one more event.
-// type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
-//   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
-// deepwidgets-trim: main_widget.settings. The request of the login item is one more event.
-// type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
-//   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
-//   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
-// deepwidgets-trim: window_manager.tools. The request of the screenshot of a widget page is one more event.
-// type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
-//   | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
-//   | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
-//   | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
-type DeepwidgetsHostEvent = { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null }
-  | { readonly type: 'deepwidgets-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
-  | { readonly type: 'deepwidgets-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
-  | { readonly type: 'deepwidgets-login-item'; readonly callId: number; readonly open: boolean | null }
-  | { readonly type: 'deepwidgets-screenshot'; readonly callId: number; readonly slug: string }
+// berberine-trim: agent_library.serving. The page state of the widgets is one more event.
+// type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+// berberine-trim: main_widget.settings. The request of the login item is one more event.
+// type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+// berberine-trim: window_manager.tools. The request of the screenshot of a widget page is one more event.
+// type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+//   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
+// berberine-trim: main_widget.panel. The quit request of the Quit control of the panel is one more event.
+// type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+//   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
+//   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
+type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+  | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+  | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+  | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
+  | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
+  | { readonly type: 'berberine-quit'; readonly callId: number }
 
-// deepwidgets-trim: agent_library.build_gate.render. The deepWidgets events are one type, with the render check.
+// berberine-trim: agent_library.build_gate.render. The berberine events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
-//   | { readonly type: 'deepwidgets-mcp'; readonly mcp: HostMcp | null } | {
-type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | DeepwidgetsHostEvent | {
+//   | { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null } | {
+type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | BerberineHostEvent | {
   readonly type: 'starting'
   readonly runId: PluginOperationRunId
 } | { readonly type: 'shutdown-complete' } | {
@@ -141,21 +150,24 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
       return runIdSchema.safeParse(candidate.runId).success
     case 'shutdown-complete':
       return true
-    // deepwidgets-trim: added case; safe_host.port.
-    case 'deepwidgets-mcp':
+    // berberine-trim: added case; safe_host.port.
+    case 'berberine-mcp':
       return candidate.mcp === null || isHostMcp(candidate.mcp)
-    // deepwidgets-trim: added case; agent_library.build_gate.render.
-    case 'deepwidgets-render-check':
+    // berberine-trim: added case; agent_library.build_gate.render.
+    case 'berberine-render-check':
       return Number.isSafeInteger(candidate.checkId) && parseRenderCheckJob(candidate.check) !== undefined
-    // deepwidgets-trim: added case; agent_library.serving.
-    case 'deepwidgets-pages':
+    // berberine-trim: added case; agent_library.serving.
+    case 'berberine-pages':
       return parseWidgetPages(candidate) !== undefined
-    // deepwidgets-trim: added case; main_widget.settings.
+    // berberine-trim: added case; main_widget.settings.
     case LOGIN_ITEM_MESSAGE:
       return parseLoginItemRequest(candidate) !== undefined
-    // deepwidgets-trim: added case; window_manager.tools.
+    // berberine-trim: added case; window_manager.tools.
     case SCREENSHOT_MESSAGE:
       return parseScreenshotRequest(candidate) !== undefined
+    // berberine-trim: added case; main_widget.panel.
+    case QUIT_MESSAGE:
+      return parseQuitRequest(candidate) !== undefined
     case 'ready':
       return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
@@ -263,16 +275,18 @@ export interface DesktopHostProcessOptions {
   readonly onPluginOperation?: (record: PluginOperationRecord) => void
   /** Feature exchanges attached before the spawned Host sends its first message. */
   readonly channels?: readonly DesktopHostChannel[]
-  // deepwidgets-trim: added option; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
+  // berberine-trim: added option; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
   readonly onMcp?: (mcp: HostMcp | null) => void
-  // deepwidgets-trim: added option; agent_library.build_gate.render. Runs the render check that the Host asks for.
+  // berberine-trim: added option; agent_library.build_gate.render. Runs the render check that the Host asks for.
   readonly onRenderCheck?: (check: RenderCheckJob) => Promise<RenderCheckResult>
-  // deepwidgets-trim: added option; agent_library.serving. Receives the page state of the widgets.
+  // berberine-trim: added option; agent_library.serving. Receives the page state of the widgets.
   readonly onPages?: (pages: WidgetPages) => void
-  // deepwidgets-trim: added option; main_widget.settings. Reads or sets the login item that the Host asks for.
+  // berberine-trim: added option; main_widget.settings. Reads or sets the login item that the Host asks for.
   readonly onLoginItem?: (open: boolean | null) => LoginItemAnswer
-  // deepwidgets-trim: added option; window_manager.tools. Captures the page of the widget window that the Host asks for.
+  // berberine-trim: added option; window_manager.tools. Captures the page of the widget window that the Host asks for.
   readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>
+  // berberine-trim: added option; main_widget.panel. Quits through the same function as the menu item Quit.
+  readonly onQuit?: () => void
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -378,22 +392,24 @@ export class DesktopHostProcess {
         })
       }
       else if (message.type === 'platform-session') this.options.onPlatformSession?.(message.session)
-      // deepwidgets-trim: added branch; safe_host.port.
-      else if (message.type === 'deepwidgets-mcp') this.options.onMcp?.(message.mcp)
-      // deepwidgets-trim: added branch; agent_library.build_gate.render.
-      else if (message.type === 'deepwidgets-render-check') {
+      // berberine-trim: added branch; safe_host.port.
+      else if (message.type === 'berberine-mcp') this.options.onMcp?.(message.mcp)
+      // berberine-trim: added branch; agent_library.build_gate.render.
+      else if (message.type === 'berberine-render-check') {
         const check = parseRenderCheckJob(message.check)
         if (check !== undefined) this.renderCheck(child, message.checkId, check)
       }
-      // deepwidgets-trim: added branch; agent_library.serving.
-      else if (message.type === 'deepwidgets-pages') {
+      // berberine-trim: added branch; agent_library.serving.
+      else if (message.type === 'berberine-pages') {
         const pages = parseWidgetPages(message)
         if (pages !== undefined) this.options.onPages?.(pages)
       }
-      // deepwidgets-trim: added branch; main_widget.settings.
-      else if (message.type === 'deepwidgets-login-item') this.loginItem(child, message.callId, message.open)
-      // deepwidgets-trim: added branch; window_manager.tools.
-      else if (message.type === 'deepwidgets-screenshot') this.screenshot(child, message.callId, message.slug)
+      // berberine-trim: added branch; main_widget.settings.
+      else if (message.type === 'berberine-login-item') this.loginItem(child, message.callId, message.open)
+      // berberine-trim: added branch; window_manager.tools.
+      else if (message.type === 'berberine-screenshot') this.screenshot(child, message.callId, message.slug)
+      // berberine-trim: added branch; main_widget.panel.
+      else if (message.type === 'berberine-quit') this.quitApp(child, message.callId)
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true
         else this.fail(new Error('dsh desktop host acknowledged an unrequested shutdown'))
@@ -407,15 +423,15 @@ export class DesktopHostProcess {
     })
     child.once('error', (error) => { this.fail(error) })
     this.exitPromise = new Promise<void>((resolve) => {
-      // deepwidgets-trim: widget_phase2.isolation.watchdog. The exit failure also carries the code and the signal, so the
+      // berberine-trim: widget_phase2.isolation.watchdog. The exit failure also carries the code and the signal, so the
       // supervisor can tell an out-of-memory abort from another exit.
       // child.once('close', (code) => {
       child.once('close', (code, signal) => {
-        // deepwidgets-trim: safe_host.port. Electron main keeps the port file across a Host restart; the gap answers 503.
+        // berberine-trim: safe_host.port. Electron main keeps the port file across a Host restart; the gap answers 503.
         // removeDeadMcpPortFile(child.pid, this.environment)
         this.options.onMcp?.(null)
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
-        // deepwidgets-trim: widget_phase2.isolation.blame. The exit failure carries the child pid, so the supervisor
+        // berberine-trim: widget_phase2.isolation.blame. The exit failure carries the child pid, so the supervisor
         // matches only the crash record of this Host.
         // if (code !== 0 && code !== null) this.fail(new Error(`dsh desktop host exited with ${String(code)}${suffix}`))
         // else this.fail(new Error(`dsh desktop host stopped${suffix}`))
@@ -428,7 +444,7 @@ export class DesktopHostProcess {
   }
 
   /**
-   * deepWidgets `agent_library.build_gate.render`: run one render check and send its result to the Host. A Host with
+   * berberine `agent_library.build_gate.render`: run one render check and send its result to the Host. A Host with
    * no handler here gets a failed result, so its install stops with a diagnostic.
    * @param child - the Host process that asked.
    * @param checkId - the id of the request, echoed in the answer.
@@ -440,12 +456,12 @@ export class DesktopHostProcess {
       ok: false, diagnostics: [`load-failed: ${error instanceof Error ? error.message : String(error)}`], warnings: [],
     })).then((result) => {
       // A Host that exited during the check gets no answer.
-      if (child.connected) child.send({ type: 'deepwidgets-render-check', checkId, result }, (_error) => {})
+      if (child.connected) child.send({ type: 'berberine-render-check', checkId, result }, (_error) => {})
     })
   }
 
   /**
-   * deepWidgets `main_widget.settings`: read or set the login item and send the answer to the Host. A Host with no
+   * berberine `main_widget.settings`: read or set the login item and send the answer to the Host. A Host with no
    * handler here gets a refusal, so its Settings tab shows that the login item is not there.
    * @param child - the Host process that asked.
    * @param callId - the id of the request, echoed in the answer.
@@ -458,7 +474,20 @@ export class DesktopHostProcess {
   }
 
   /**
-   * deepWidgets `window_manager.tools`: capture the page of the widget window of `slug` and send the answer to the Host.
+   * berberine `main_widget.panel`: quit through `onQuit`, the same function as the menu item Quit of the menu bar icon,
+   * and answer the Host. The confirmation of `before-quit` stays in Electron main. A Host with no handler here gets a
+   * refusal.
+   * @param child - the Host process that asked.
+   * @param callId - the id of the request, echoed in the answer.
+   */
+  private quitApp(child: ChildProcess, callId: number): void {
+    const answer = runQuit(this.options.onQuit)
+    // A Host that exited during the call gets no answer.
+    if (child.connected) child.send({ type: QUIT_MESSAGE, callId, ...answer }, (_error) => {})
+  }
+
+  /**
+   * berberine `window_manager.tools`: capture the page of the widget window of `slug` and send the answer to the Host.
    * A Host with no handler here gets `no-window`, so the tool tells the agent that no window is there.
    * @param child - the Host process that asked.
    * @param callId - the id of the request, echoed in the answer.
@@ -573,7 +602,7 @@ export class DesktopHostProcess {
 
   private fail(error: Error): void {
     if (this.runId !== undefined) Object.assign(error, { hostRunId: this.runId })
-    // deepwidgets-trim: added lines; widget_fv.crash. Each failure of the child carries its pid, also the IPC `fatal`
+    // berberine-trim: added lines; widget_fv.crash. Each failure of the child carries its pid, also the IPC `fatal`
     // event that comes before the exit, so the supervisor matches the records of this Host and discards its provisional record.
     const hostPid = this.child?.pid
     if (hostPid !== undefined && !('hostPid' in error)) Object.assign(error, { hostPid })

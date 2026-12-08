@@ -1,4 +1,4 @@
-# deepWidgets remote access prototype
+# berberine remote access prototype
 
 This folder is a self-contained prototype of a Cloudflare relay that lets a remote agent reach widgets on one PC. It is **not** part of the repository pnpm workspace or the root build. Install and test it from this directory with npm (Node 24+):
 
@@ -17,13 +17,13 @@ The design writeup, product-direction gap map, real-app pilot report, and review
 
 Spec: `ARCHITECTURE.md` section 14. Facts about the real local server: `MAPPING.md` and `ref/` (read-only).
 
-## Stub of the local deepWidgets server
+## Stub of the local berberine server
 
 ```sh
 DSH_HOME=/tmp/dsh STUB_PORT=0 npx tsx stub/src/server.ts
 ```
 
-- Binds `127.0.0.1` (`STUB_PORT=0` picks a free port) and writes `$DSH_HOME/deepwidgets/mcp.json` `{ port, nonce, pid, started }` (0600 in a 0700 folder).
+- Binds `127.0.0.1` (`STUB_PORT=0` picks a free port) and writes `$DSH_HOME/berberine/mcp.json` `{ port, nonce, pid, started }` (0600 in a 0700 folder).
 - `POST /mcp/token { agent, challenge }` returns `{ token, agentId, proof }`, where `proof` = hex HMAC-SHA256 keyed by the nonce over the challenge.
 - `/mcp` is a stateless Streamable HTTP MCP server. It needs `Authorization: Bearer <token>` and registers the 11 real tool names. The fixture widget is `groceries` (actions `add {item}` and `list`). The tools refuse `main`.
 - Test hooks (loopback only): `GET /__stub/calls`, `POST /__stub/restart` (new nonce and epoch, earlier tokens void).
@@ -33,7 +33,7 @@ DSH_HOME=/tmp/dsh STUB_PORT=0 npx tsx stub/src/server.ts
 
 ```sh
 DW_WORKER_URL=https://dw-relay.<subdomain>.workers.dev \
-DW_DEVICE_CREDENTIAL_FILE=~/.deepwidgets-bridge/credential \
+DW_DEVICE_CREDENTIAL_FILE=~/.berberine-bridge/credential \
 DW_ASSERTION_PUBLIC_KEY='{"kty":"OKP","crv":"Ed25519","x":"..."}' \
 DSH_HOME=/tmp/dsh \
 npx tsx bridge/src/main.ts
@@ -48,8 +48,8 @@ npx tsx bridge/src/main.ts
 - Each call must have a valid Ed25519 assertion (`bridge/src/assertion.ts`). Only `widget_list`, `widget_describe`, `widget_call` and `widget_changes` can get through (`bridge/src/allowlist.ts`). The bridge takes the tool name from the assertion, never from the frame.
 - Grant deny-list: `DW_DENIED_GRANTS_FILE` (default `denied-grants` beside the kill file), one grant id per line; a listed grant gets `grant-denied-locally`. A missing file is empty; an unreadable one denies everything. The verifier also requires `sub: owner` and a non-empty `gid`.
 - Local failures leave the bridge only as a fixed message per code (`local-unavailable`, `local-error`); the detail stays in the local log.
-- Kill switch: while `DW_KILL_FILE` exists, the bridge refuses every call. The default is `~/.deepwidgets-bridge/KILL`. The file must not be under `$DSH_HOME/deepwidgets` and must not be `settings.json`.
-- Durable requestIds: `DW_JOURNAL_FILE` (unset: memory only). When set, `widget_call` runs with a `requestId` are at-most-once across a bridge restart: a pending row is written before the call is sent, and a retry gets the stored answer (or `outcome-unknown` when the call may have written) and is not applied again. It fails closed: if the file cannot be written, or it exists but is corrupt or over 8 MiB, the bridge does not send the call and answers `local-unavailable`. Results are stored in plaintext (mode 0600, atomic write) on the PC; an answer over 16 KiB is not kept and its replay says `resultLost`. The file must be outside `$DSH_HOME/deepwidgets`.
+- Kill switch: while `DW_KILL_FILE` exists, the bridge refuses every call. The default is `~/.berberine-bridge/KILL`. The file must not be under `$DSH_HOME/berberine` and must not be `settings.json`.
+- Durable requestIds: `DW_JOURNAL_FILE` (unset: memory only). When set, `widget_call` runs with a `requestId` are at-most-once across a bridge restart: a pending row is written before the call is sent, and a retry gets the stored answer (or `outcome-unknown` when the call may have written) and is not applied again. It fails closed: if the file cannot be written, or it exists but is corrupt or over 8 MiB, the bridge does not send the call and answers `local-unavailable`. Results are stored in plaintext (mode 0600, atomic write) on the PC; an answer over 16 KiB is not kept and its replay says `resultLost`. The file must be outside `$DSH_HOME/berberine`.
 - The bridge never logs the device credential, the local bearer tokens or the nonce.
 
 ## Relay Worker (`worker/`)

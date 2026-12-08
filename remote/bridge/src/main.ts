@@ -1,6 +1,6 @@
 /**
  * The bridge daemon: dial out to the relay Worker over a WebSocket, verify each call's signed assertion, check the
- * local kill file, and forward allowed calls to the local deepWidgets server.
+ * local kill file, and forward allowed calls to the local berberine server.
  * The device credential, the local bearer tokens and the nonce are never logged.
  * Run: DW_WORKER_URL=... DW_DEVICE_CREDENTIAL_FILE=... DW_ASSERTION_PUBLIC_KEY='{...}' DSH_HOME=... npx tsx bridge/src/main.ts
  */
@@ -35,7 +35,7 @@ export interface BridgeOptions {
    * the relay operator cannot mint or widen authority by signing. Missing or unreadable file: everything is refused. */
   approvedGrantsFile?: string
   /** Opt-in file that keeps the widget_call requestId journal across a bridge restart (env DW_JOURNAL_FILE).
-   * Unset: memory only. Must be outside `$DSH_HOME/deepwidgets`, like the kill file. */
+   * Unset: memory only. Must be outside `$DSH_HOME/berberine`, like the kill file. */
   journalFile?: string
   /** One line per event. Defaults to console.log. */
   log?: (line: string) => void
@@ -58,7 +58,7 @@ export interface Bridge { close(): Promise<void> }
 const MIN_BACKOFF_MS = 1_000
 const MAX_BACKOFF_MS = 30_000
 
-export const defaultKillFile = (): string => join(homedir(), '.deepwidgets-bridge', 'KILL')
+export const defaultKillFile = (): string => join(homedir(), '.berberine-bridge', 'KILL')
 
 /** The local grant deny-list: `denied-grants` beside the kill file, one grant id per line. */
 export const defaultDeniedGrantsFile = (killFile: string): string => join(dirname(killFile), 'denied-grants')
@@ -94,10 +94,10 @@ export async function isGrantDenied(file: string, gid: string): Promise<boolean>
   return text.split(/\r?\n/).some((line) => line.trim() === gid)
 }
 
-/** The kill file must not be writable through deepWidgets: never under $DSH_HOME/deepwidgets and never settings.json. */
+/** The kill file must not be writable through berberine: never under $DSH_HOME/berberine and never settings.json. */
 export function checkKillFile(killFile: string, dshHome: string): string {
   const real = (p: string): string => {
-    // Resolve symlinks of the deepest existing ancestor, so an alias into $DSH_HOME/deepwidgets is seen.
+    // Resolve symlinks of the deepest existing ancestor, so an alias into $DSH_HOME/berberine is seen.
     let head = resolve(p)
     const tail: string[] = []
     for (;;) {
@@ -109,10 +109,10 @@ export function checkKillFile(killFile: string, dshHome: string): string {
     }
   }
   const file = real(killFile)
-  const inside = relative(real(join(dshHome, 'deepwidgets')), file)
+  const inside = relative(real(join(dshHome, 'berberine')), file)
   if (basename(file) === 'settings.json') throw new Error('bridge: the kill file must not be settings.json')
   const outside = inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)
-  if (inside === '' || !outside) throw new Error('bridge: the kill file must be outside $DSH_HOME/deepwidgets')
+  if (inside === '' || !outside) throw new Error('bridge: the kill file must be outside $DSH_HOME/berberine')
   return file
 }
 
@@ -149,7 +149,7 @@ export async function startBridge(opts: BridgeOptions): Promise<Bridge> {
   const credential = (await readFile(opts.credentialFile, 'utf8')).trim()
   if (credential === '') throw new Error('bridge: the device credential file is empty')
   const killFile = checkKillFile(opts.killFile, opts.dshHome)
-  // The deny-list gets the same guard as the kill file: deepWidgets must not be able to edit it.
+  // The deny-list gets the same guard as the kill file: berberine must not be able to edit it.
   const deniedGrantsFile = opts.deniedGrantsFile === undefined ? defaultDeniedGrantsFile(killFile) : checkKillFile(opts.deniedGrantsFile, opts.dshHome)
   const url = deviceUrl(opts.workerUrl)
   const local = createLocal({ dshHome: opts.dshHome, log })
@@ -175,7 +175,7 @@ export async function startBridge(opts: BridgeOptions): Promise<Bridge> {
   pinger.unref()
 
   const event = (name: string, detail: Record<string, unknown> = {}): void => {
-    log(`deepwidgets-bridge ${JSON.stringify({ at: new Date().toISOString(), event: name, ...detail })}`)
+    log(`berberine-bridge ${JSON.stringify({ at: new Date().toISOString(), event: name, ...detail })}`)
   }
 
   async function handleCall(frame: Record<string, unknown>): Promise<ResultFrame | undefined> {
@@ -215,7 +215,7 @@ export async function startBridge(opts: BridgeOptions): Promise<Bridge> {
     if (answer === 'conflict') return reject('idempotency-conflict', 'this requestId was used for a different call; use a new requestId for a new operation')
     // A widget_call already sent may still commit after the deadline: say the outcome is unknown, not failed.
     if (answer === 'unavailable') return reject('local-unavailable', 'the bridge could not record this operation durably, so it did not send it')
-    if (answer === 'timeout') return reject(claims.tool === 'widget_call' ? 'outcome-unknown' : 'local-error', `the deepWidgets server did not answer within ${String(LOCAL_TIMEOUT_MS / 1000)} s`)
+    if (answer === 'timeout') return reject(claims.tool === 'widget_call' ? 'outcome-unknown' : 'local-error', `the berberine server did not answer within ${String(LOCAL_TIMEOUT_MS / 1000)} s`)
     if (!answer.ok) return reject(answer.code, answer.message)
     // Reads list only the widgets of the grant (widget_describe outside wid is refused by the verifier).
     return { type: 'result', id, ok: true, result: filterByWid(claims.tool, answer.result as Record<string, unknown>, wid) }
@@ -260,7 +260,7 @@ export async function startBridge(opts: BridgeOptions): Promise<Bridge> {
       const id = typeof frame.id === 'string' ? frame.id : ''
       gidOf.delete(id)
       event('call-failed', { error: error instanceof Error ? error.name : typeof error })
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'result', id, ok: false, error: { code: 'local-error', message: 'the local deepWidgets server failed' } }))
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'result', id, ok: false, error: { code: 'local-error', message: 'the local berberine server failed' } }))
     })
   }
 
@@ -335,7 +335,7 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
   process.on('SIGTERM', stop)
   // DW_REMOTE_HOURS (default 8): remote access ends when the bridge exits; start it again for more time.
   setTimeout(() => {
-    console.log(`deepwidgets-bridge ${JSON.stringify({ at: new Date().toISOString(), event: 'time-box-ended', hours: lifetimeMs / 3_600_000 })}`)
+    console.log(`berberine-bridge ${JSON.stringify({ at: new Date().toISOString(), event: 'time-box-ended', hours: lifetimeMs / 3_600_000 })}`)
     stop()
   }, lifetimeMs)
 }

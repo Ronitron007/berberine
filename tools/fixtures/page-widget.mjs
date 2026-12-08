@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template/page')
+const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template/page')
 
 /** The text that the render check shows: the answer of the query `get` in the test run. */
 export const PAGE_NOTE = 'ready from the test run'
@@ -20,7 +20,7 @@ export const PAGE_CATALOG = 'page-check@1'
 
 /** The widget source: a counter whose program shows the note of the query `get`. */
 export function pageSource(slug) {
-  return `import type { WidgetContext } from 'deepwidgets:widget'
+  return `import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
 const PROGRAM = \`root = Stack([CardHeader("Page check", s.note), Note(s.note)])
@@ -52,7 +52,7 @@ export function apply(ctx: WidgetContext): void {
 }
 
 export const CHILD = `import { Renderer } from '@openuidev/react-lang'
-import type { ChildProps } from '@deepwidgets/widget-kit'
+import type { ChildProps } from '@berberine/widget-kit'
 import { pageLibrary } from './library.tsx'
 
 export const CATALOG_ID = '${PAGE_CATALOG}'
@@ -65,7 +65,7 @@ export function Child({ root, children }: ChildProps) {
 /** The library text. `note` is the body of the Note component. */
 const library = (note) => `import { createLibrary, defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
-import { CardHeader } from '@deepwidgets/shell/components/card-header.tsx'
+import { CardHeader } from '@berberine/shell/components/card-header.tsx'
 
 const Note = defineComponent({
   name: 'Note',
@@ -85,10 +85,10 @@ export const pageLibrary = createLibrary({ root: 'Stack', components: [Stack, Ca
 `
 
 /** The good library: its components have zod schemas. */
-export const LIBRARY = library('<p className="text-xs" data-dw="note">{props.text}</p>')
+export const LIBRARY = library('<p className="text-xs" data-brne="note">{props.text}</p>')
 
 /** The good library with new page sources: its Note starts with `next: ` (`agent_library.serving`). */
-export const NEXT_LIBRARY = library('<p className="text-xs" data-dw="note">next: {props.text}</p>')
+export const NEXT_LIBRARY = library('<p className="text-xs" data-brne="note">next: {props.text}</p>')
 
 /**
  * A second HTML file of a page, with no `<meta>` CSP, that frames the page of the widget `sample`
@@ -115,8 +115,8 @@ export const THROWING_LIBRARY = library("{ throw new Error('the page component b
  */
 export const LOOPING_CHILD = `${CHILD}\nwhile (Date.now() > 0) document.title = 'spin'\n`
 
-/** Styles below the block that override a dw-core style in the dw-core layer: the render check finds the lost style. */
-export const LOST_STYLES = '@layer dw-core {\n  .dw-surface { padding: 0 !important; }\n}\n'
+/** Styles below the block that override a brne-core style in the brne-core layer: the render check finds the lost style. */
+export const LOST_STYLES = '@layer brne-core {\n  .brne-surface { padding: 0 !important; }\n}\n'
 
 /** Styles that give the body no height and make the content wider than the window: two warnings, no failure. */
 export const WARNING_STYLES = 'body { height: 0; }\n#root { width: 640px; }\n'

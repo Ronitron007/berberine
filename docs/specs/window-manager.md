@@ -18,7 +18,7 @@ The work has three stages, in this order:
 
 - **Lock:** a locked window can not move. It still takes clicks.
 
-- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu.
+- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill.
 
 - **Chip:** the small form of a minimised widget window. It shows the title and one live value.
 
@@ -115,11 +115,43 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
   - **Close:** it hides the window. This is the Hide of `main_widget.window_state`. Show in the panel brings the window back.
 
+- **Window buttons:** while the mouse is over the pill, the pill shows a Close button and a Minimise button to the left of the grip. `window_manager.pill.buttons` gives the rules.
+
 - **Chip:** a minimised window shows a small pill with the title and one live value. The chip is as wide as its text, up to a maximum width. A click opens the window again at its last size and place. A drag moves the chip, and the chip keeps that place as an operator choice. A chip with no stored place opens at the place of the window. Reset position clears the stored place of the window and of the chip.
 
 - The minimised state is window data, and an operator choice. It stays through a restart, as the other fields do (`wm_design.persistence`).
 
 - Each control of the pill and of the menu is an operator choice, as the controls of the strip were.
+
+### The window buttons `window_manager.pill.buttons`
+
+The operator decided this on 2026-12-08. The window buttons are a Close button and a Minimise button in the style of macOS. The operator let the side of the buttons follow the design with the fewest edge cases.
+
+- **Narrow pill:** the pill with only the grip and the more button. It shows while the mouse is over the window and not over the pill.
+
+- **Wide pill:** the narrow pill with the window buttons at its left. The Close button is red and comes first. The Minimise button is yellow and comes second, as on macOS.
+
+- The pill becomes wide when the mouse point goes into the narrow pill.
+
+- The pill stays wide while the mouse point is in the wide pill. It also stays wide while the more menu is open, and while a drag on the grip lasts. After that, it becomes narrow again.
+
+- The grip and the more button do not move when the pill changes its width. The pill keeps its top-right corner and grows to the left.
+
+- The buttons go to the left of the grip, because the pill touches the right edge of the window. The view of the bar already grows to the left for the more menu, and it keeps its top-right corner. Thus a change of width moves no control that is under the mouse.
+
+- Electron main decides the width from the mouse point of the hover check (`window_manager.bar`). When the pointer goes into the pill, the bar tells Electron main. Electron main then reads the mouse point at once. Thus the buttons show with no wait for the next hover check.
+
+- The Close button does the same as Close in the more menu. The Minimise button does the same as Minimise in the more menu. Each one is an operator choice.
+
+- The more menu keeps Minimise and Close.
+
+- A window that is too narrow for the wide pill keeps the narrow pill. Its more menu still has Minimise and Close.
+
+- The marks × and − show on the window buttons while the mouse is over one of them.
+
+- The window buttons also work on a locked window. A lock stops only a move.
+
+- The guide, the template, and `widget.d.ts` give agents the size of the narrow pill and of the wide pill.
 
 ## Move and resize `window_manager.move`
 
@@ -161,15 +193,15 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 ## The panel `window_manager.panel`
 
-- The row of each widget in the Widgets tab shows the layer, the lock, and the position. The field Window shows Minimised for a minimised widget.
+- The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows Minimised for a minimised widget.
 
-- The row gets three controls: the layer, the lock, and Reset position.
+- The detail gets three controls: the layer, the lock, and Reset position.
 
 - Each control is an action of `main`, as Show and Hide are. The MCP server hides these actions, as each action of `main`.
 
 - An action of `main` puts only its host call in `host(...)` (`main_widget.reviews`).
 
-- Each change on the bar shows in the row at once, and each change in the row shows on the window at once.
+- Each change on the bar shows in the detail at once, and each change in the detail shows on the window at once.
 
 ## The agent tools `window_manager.tools`
 
@@ -225,6 +257,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
+| The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |
 

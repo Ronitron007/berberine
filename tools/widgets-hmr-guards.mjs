@@ -2,7 +2,7 @@
 /**
  * Host check of the HMR guards (unit host.hmr_guards, spec safe_host.hmr in docs/specs/safe-host.md).
  * It ports the cases of the HMR safety spike (`plugins_spike.hmr`) that this unit closes. It boots the CLI host (web
- * profile) on free loopback ports, writes small agent bundles (`deepwidgets-agent-*`) into its work folder, and
+ * profile) on free loopback ports, writes small agent bundles (`berberine-agent-*`) into its work folder, and
  * installs and removes them over the host inspector with the plugin manager, as `widget_install` does after its gates.
  * - dispose-hang: a disposer that never ends. The row fiber has the limit. The remove ends after about 5 s, the row
  *   is quarantined, a no-op `hmr.runExclusive` and the install of another bundle run at once, and the same files show
@@ -43,10 +43,10 @@ const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const work = await mkdtemp(join(process.env.WIDGETS_HMR_GUARDS_TMP ?? tmpdir(), 'widgets-hmr-guards-'))
 /** Each case has its own DSH_HOME, so the bundles of one case do not load in the next. */
 let home = join(work, 'home')
-let state = join(home, 'deepwidgets')
+let state = join(home, 'berberine')
 function newHome(name) {
   home = join(work, `home-${name}`)
-  state = join(home, 'deepwidgets')
+  state = join(home, 'berberine')
 }
 const logPath = join(work, 'host.log')
 const results = []
@@ -83,9 +83,9 @@ function freePort() {
 
 // ---- bundles ----
 
-/** Write the agent bundle `deepwidgets-agent-<slug>` with the module text `code`. */
+/** Write the agent bundle `berberine-agent-<slug>` with the module text `code`. */
 function bundle(slug, code) {
-  const name = `deepwidgets-agent-${slug}`
+  const name = `berberine-agent-${slug}`
   const dir = join(work, 'bundles', slug)
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '1.0.0', private: true, type: 'module', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2))
@@ -110,7 +110,7 @@ async function startHost(port, inspectPort, { nodeArgs = [], env = {}, waitUrl =
   const out = createWriteStream(logPath, { flags: 'a' })
   const child = spawn(process.execPath, [...nodeArgs, `--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, OPENUI_TELEMETRY_DISABLED: '1', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)
@@ -338,7 +338,7 @@ export function apply() { appendFileSync(${JSON.stringify(marks)}, 'apply\\n') }
       await host.stop()
     }
     rmSync(marks, { force: true })
-    host = await startHost(port, inspectPort, { env: { DEEPWIDGETS_SAFE_MODE: '1' } })
+    host = await startHost(port, inspectPort, { env: { BERBERINE_SAFE_MODE: '1' } })
     try {
       const sample = await waitFor(async () => (await host.widgets()).some((w) => w.slug === 'sample' && w.failed === undefined && w.off === undefined), 20_000)
       const off = await waitFor(async () => (await host.widgets()).some((w) => w.slug === 'safe' && w.off?.reason === 'safe-mode'), 10_000)

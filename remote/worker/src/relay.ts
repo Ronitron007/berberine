@@ -33,8 +33,8 @@ const BRIDGE_MESSAGES: Record<string, string> = {
   'grant-denied-locally': 'the owner refused this grant on the device',
   'grant-not-approved-locally': 'the owner has not approved this on the device',
   'idempotency-conflict': 'this requestId was used for a different call',
-  'local-unavailable': 'deepWidgets is not reachable on the device right now',
-  'local-error': 'deepWidgets could not complete the call',
+  'local-unavailable': 'berberine is not reachable on the device right now',
+  'local-error': 'berberine could not complete the call',
   'outcome-unknown': 'the device sent the action but did not get its answer in time; it may or may not have run',
   'bad-frame': 'the device sent an unreadable answer',
 }

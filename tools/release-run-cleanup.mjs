@@ -18,10 +18,10 @@ import { parseArgs } from 'node:util'
 
 const SECURITY = '/usr/bin/security'
 const LSREGISTER = '/System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister'
-const BUNDLE_ID = 'com.rohanmalik.deepwidgets'
+const BUNDLE_ID = 'com.rohanmalik.berberine'
 const PS = '/bin/ps'
 // The machine lock of CLAUDE.md. The build step writes the owner file next to it and keeps the lock folder empty.
-const LOCK_DIR = '/tmp/deepwidgets-smoke.lock'
+const LOCK_DIR = '/tmp/berberine-smoke.lock'
 // `withMacOSSigningKeychain` of apps/desktop/scripts/macos-signing-keychain.mjs makes this keychain.
 const SIGNING_DIR_PREFIX = 'dsh-macos-signing-'
 const SIGNING_KEYCHAIN_NAME = 'signing.keychain-db'

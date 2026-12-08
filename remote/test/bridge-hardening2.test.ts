@@ -12,12 +12,12 @@ describe('bridge transport and kill-file checks (Codex review)', () => {
     expect(() => deviceUrl('https://user:pw@relay.example.com')).toThrow(/credentials/)
   })
 
-  it('sees a kill file reached through a symlink into $DSH_HOME/deepwidgets', () => {
+  it('sees a kill file reached through a symlink into $DSH_HOME/berberine', () => {
     const base = mkdtempSync(join(tmpdir(), 'dw-kill-'))
     const dsh = join(base, 'dsh')
-    mkdirSync(join(dsh, 'deepwidgets'), { recursive: true })
+    mkdirSync(join(dsh, 'berberine'), { recursive: true })
     mkdirSync(join(base, 'state'))
-    symlinkSync(join(dsh, 'deepwidgets'), join(base, 'state', 'alias'))
+    symlinkSync(join(dsh, 'berberine'), join(base, 'state', 'alias'))
     expect(() => checkKillFile(join(base, 'state', 'alias', 'KILL'), dsh)).toThrow(/outside/)
     expect(checkKillFile(join(base, 'state', 'KILL'), dsh)).toContain('KILL')
   })

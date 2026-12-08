@@ -1,7 +1,10 @@
 /** Harness home and persistent Electron browser data for unpackaged Desktop launches. */
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, renameSync, rmdirSync, rmSync } from 'node:fs'
+// berberine-trim: rename.migration. readlinkSync moved with profileInUse.
+// import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, renameSync, rmdirSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmdirSync, rmSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
-import { defaultDshHome, DSH_HOME_ENV, resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { BERBERINE_HOME_ENV, defaultDshHome, DSH_HOME_ENV, resolveDshHome } from '@deepseek-ai/dsh-home-paths'
+import { profileInUse } from '../src/profile-lock.ts'
 
 /** Development state locations selected for one launch. */
 export interface DevelopmentState {
@@ -9,28 +12,30 @@ export interface DevelopmentState {
   readonly userData: string
 }
 
-function running(pid: number): boolean {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return error instanceof Error && 'code' in error && error.code === 'EPERM'
-  }
-}
-
-/** Chromium links `SingletonLock` to `<host>-<pid>` while a browser process owns the profile on macOS and Linux. */
-function profileInUse(userData: string): boolean {
-  let target: string
-  try {
-    target = readlinkSync(join(userData, 'SingletonLock'))
-  } catch (error) {
-    // A missing lock or a non-link lock file means no live owner records itself this way.
-    if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'EINVAL')) return false
-    throw error
-  }
-  const pid = /-(\d+)$/.exec(target)?.[1]
-  return pid !== undefined && running(Number(pid))
-}
+// berberine-trim: rename.migration. running() and profileInUse() moved to src/profile-lock.ts, which Electron main
+// shares to find a running app of the old name.
+// function running(pid: number): boolean {
+//   try {
+//     process.kill(pid, 0)
+//     return true
+//   } catch (error) {
+//     return error instanceof Error && 'code' in error && error.code === 'EPERM'
+//   }
+// }
+//
+// /** Chromium links `SingletonLock` to `<host>-<pid>` while a browser process owns the profile on macOS and Linux. */
+// function profileInUse(userData: string): boolean {
+//   let target: string
+//   try {
+//     target = readlinkSync(join(userData, 'SingletonLock'))
+//   } catch (error) {
+//     // A missing lock or a non-link lock file means no live owner records itself this way.
+//     if (error instanceof Error && 'code' in error && (error.code === 'ENOENT' || error.code === 'EINVAL')) return false
+//     throw error
+//   }
+//   const pid = /-(\d+)$/.exec(target)?.[1]
+//   return pid !== undefined && running(Number(pid))
+// }
 
 function empty(path: string): boolean {
   try {
@@ -118,7 +123,10 @@ export function prepareDevelopmentState(
     return path
   }
   const userData = select(environment.DSH_DESKTOP_USER_DATA_DIR, 'electron-user-data')
-  if (environment[DSH_HOME_ENV]?.trim()) return { home: resolveDshHome(undefined, environment), userData }
+  // berberine-trim: rename.boundary. BERBERINE_HOME names the home too.
+  // if (environment[DSH_HOME_ENV]?.trim()) return { home: resolveDshHome(undefined, environment), userData }
+  const named = environment[BERBERINE_HOME_ENV]?.trim() || environment[DSH_HOME_ENV]?.trim()
+  if (named) return { home: resolveDshHome(undefined, environment), userData }
   // A launch with its own browser data must not move the local home from under a running default Harness Dev.
   const userDataDirs = [...new Set([join(appRoot, '.desktop-dev', 'electron-user-data'), userData])]
   return { home: selectHome(select(undefined, 'home'), defaultHome, userDataDirs), userData }

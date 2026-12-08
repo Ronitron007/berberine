@@ -1,5 +1,5 @@
 /**
- * The stdio adapter `deepwidgets-mcp` (`connect.adapter`) against a fake deepWidgets server: the proof check before any
+ * The stdio adapter `berberine-mcp` (`connect.adapter`) against a fake berberine server: the proof check before any
  * `/mcp` POST, JSON and SSE answers, 202, the 401 replay, a drop after send, no port file, a held SSE answer, the
  * modern headers, cancellation, stdin end, and `--app`.
  */
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { parseApp, proofMatches, runAdapter } from '../../../deepwidgets/mcp/src/adapter.ts'
+import { adapterHome, parseApp, proofMatches, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
 
 type Handler = (req: IncomingMessage, body: string, res: ServerResponse) => void
 
@@ -39,7 +39,7 @@ async function fake(handler: Handler): Promise<Fake> {
       if (req.url === '/mcp/token') {
         if (state.tokenBusy > 0) {
           state.tokenBusy -= 1
-          res.writeHead(503, { 'content-type': 'application/json', 'x-deepwidgets-answer': 'electron-main', 'retry-after': '0' })
+          res.writeHead(503, { 'content-type': 'application/json', 'x-berberine-answer': 'electron-main', 'retry-after': '0' })
           res.end('{}')
           return
         }
@@ -64,8 +64,8 @@ async function home(port?: number, nonce = 'test-nonce'): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'connect-adapter-'))
   cleanup.push(() => rm(dir, { recursive: true, force: true }))
   if (port !== undefined) {
-    await mkdir(join(dir, 'deepwidgets'), { recursive: true })
-    await writeFile(join(dir, 'deepwidgets', 'mcp.json'), JSON.stringify({ port, nonce, pid: 1, started: 0 }))
+    await mkdir(join(dir, 'berberine'), { recursive: true })
+    await writeFile(join(dir, 'berberine', 'mcp.json'), JSON.stringify({ port, nonce, pid: 1, started: 0 }))
   }
   return dir
 }
@@ -112,6 +112,12 @@ describe('connect.adapter', () => {
     expect(proofMatches('n', 'c', proof)).toBe(true)
     expect(proofMatches('n', 'c', proof.toUpperCase())).toBe(false)
     expect(proofMatches('m', 'c', proof)).toBe(false)
+  })
+
+  it('finds the home in BERBERINE_HOME, then DSH_HOME, then ~/.berberine (rename.boundary)', () => {
+    expect(adapterHome({ BERBERINE_HOME: '/b', DSH_HOME: '/d' }, '/u')).toBe('/b')
+    expect(adapterHome({ BERBERINE_HOME: ' ', DSH_HOME: '~/d' }, '/u')).toBe('/u/d')
+    expect(adapterHome({}, '/u')).toBe('/u/.berberine')
   })
 
   it('exits 2 with usage and no I/O when --app is missing', async () => {
@@ -325,7 +331,7 @@ describe('connect.adapter', () => {
     run.send({ jsonrpc: '2.0', method: 'notifications/initialized' })
     await until(() => server.posts.length === 2)
     expect(server.posts[1]?.headers['mcp-method']).toBeUndefined()
-    expect(server.posts[1]?.headers['x-deepwidgets-adapter-exchange']).toBeUndefined()
+    expect(server.posts[1]?.headers['x-berberine-adapter-exchange']).toBeUndefined()
     run.stdin.end()
     await run.exit
   })
@@ -371,7 +377,7 @@ describe('connect.adapter', () => {
     const server = await fake((_req, body, res) => {
       if (busy > 0) {
         busy -= 1
-        res.writeHead(503, { 'content-type': 'application/json', 'x-deepwidgets-answer': 'electron-main', 'retry-after': '0' })
+        res.writeHead(503, { 'content-type': 'application/json', 'x-berberine-answer': 'electron-main', 'retry-after': '0' })
         res.end('{}')
         return
       }

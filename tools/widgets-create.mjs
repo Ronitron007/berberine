@@ -19,20 +19,20 @@
  * file, widget_install, widget_reload, and widget_remove return mode-off and change no widget; true again works with
  * no restart; a file that does not parse turns no mode off.
  * Row names (unit widget.agent_rows, spec widget_phase2.creation.rows), read from the Loader over the host inspector:
- * - an agent bundle gets the row id deepwidgets-agent-<slug>;
+ * - an agent bundle gets the row id berberine-agent-<slug>;
  * - an install of the slug `sample` is refused with slug-taken, and the built-in sample stays live;
- * - a profile with an agent bundle of the older row id deepwidgets-widget-<slug> has one row after a
+ * - a profile with an agent bundle of the older row id berberine-widget-<slug> has one row after a
  *   reinstall of the slug, and the state stays;
- * - a bundle named deepwidgets-widget-<slug> from another folder is not the agent bundle: widget_remove keeps it;
- * - a crash in an agent widget is blamed on its deepwidgets-agent-<slug> row, and the next host start quarantines it.
+ * - a bundle named berberine-widget-<slug> from another folder is not the agent bundle: widget_remove keeps it;
+ * - a crash in an agent widget is blamed on its berberine-agent-<slug> row, and the next host start quarantines it.
  * Page gates (agent_library.build_gate), with the fixtures of tools/fixtures/page-widget.mjs:
  * - a bundle with a good page (components with zod schemas) installs in the CLI host with the warning that the render
- *   check was skipped. <profile>/deepwidgets-widgets/<slug>/page is a link to the build page-<hash>, with the base
+ *   check was skipped. <profile>/berberine-widgets/<slug>/page is a link to the build page-<hash>, with the base
  *   /widget/<slug>/;
  * - a replace with the same sources keeps the build; new sources get a new build, and a slug keeps its last 3 builds;
  * - a good page installs with no fence warning;
  * - the install refuses a page with a type error, an import of a package that is not on the list, a changed fixed
- *   file, a changed dw-core block, an @plugin, a postcss.config.mjs, and a symbolic link. The old bundle and its page
+ *   file, a changed brne-core block, an @plugin, a postcss.config.mjs, and a symbolic link. The old bundle and its page
  *   link stay, and no .tmp build or staging copy stays;
  * - the fences report (agent_library.fence_warn): a page that imports a file outside the page folder, and each page
  *   that pulls a secret file from outside page/ (a stylesheet @import, also with no space and with a comment, a bare
@@ -42,7 +42,7 @@
  *   logs a line too;
  * - a bundle with no page/ installs with the host gates only. The page link goes, and the builds stay.
  * The mode library (agent_library.guide), in the CLI host:
- * - deepwidgets_modes lists interact, create, library, and window. library_template gives five files: the fixed files of the
+ * - berberine_modes lists interact, create, library, and window. library_template gives five files: the fixed files of the
  *   template, and an example child with the catalog <slug>@1 and an example library that extends the shell library;
  * - a bundle from widget_template and library_template, with only catalog set in src/index.ts, passes each gate;
  * - with { "modes": { "library": false } }, library_template, widget_install of a bundle with page/, and widget_reload
@@ -52,7 +52,7 @@
  * of the shell and the kit only, so it does not hold a workspace package that only the theme names as one.
  * Window part: it runs tools/smoke-desktop.mjs with DSH_SMOKE_CREATE set to a bundle with a good page and
  * DSH_SMOKE_CREATE_CASES set to render cases that install first: a page that loops forever (not-ready), a page whose
- * component throws (render-error), a page that overrides a dw-core style (lost-core-styles), each with the next step of
+ * component throws (render-error), a page that overrides a brne-core style (lost-core-styles), each with the next step of
  * the gate page-render that tells the agent to fix the component or the styles, and a page with no body
  * height and wide content (two warnings), a bundle of widget_template and library_template with no catalog
  * (wrong-catalog, with a next step that names CATALOG_ID), and the same bundle with catalog set and a program that uses
@@ -78,7 +78,7 @@ import { CHILD, FRAME_CHILD, FRAME_HTML, LIBRARY, LOOPING_CHILD, NEXT_LIBRARY, L
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-const requireFromMcp = createRequire(join(ROOT, 'deepwidgets/mcp/package.json'))
+const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 const work = await mkdtemp(join(process.env.WIDGETS_CREATE_TMP ?? tmpdir(), 'widgets-create-'))
@@ -110,7 +110,7 @@ async function startHost(port, env = {}) {
   const out = createWriteStream(logPath, { flags: 'a' })
   child = spawn(process.execPath, [`--inspect=127.0.0.1:${String(inspectPort)}`, BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, DSH_HOME: home, ...env },
+    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home, ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   child.stderr.pipe(out)
@@ -189,7 +189,7 @@ async function inHost(body, arg = null) {
 }
 
 /** The Loader row ids of the bundles of `slug`: the agent row and the built-in (or older agent) row. */
-const rowsOf = (slug) => inHost('return [...loader.entries()].map((entry) => entry.options.id).filter((id) => id === `deepwidgets-agent-${arg}` || id === `deepwidgets-agent-${arg}.b` || id === `deepwidgets-widget-${arg}`).sort()', slug)
+const rowsOf = (slug) => inHost('return [...loader.entries()].map((entry) => entry.options.id).filter((id) => id === `berberine-agent-${arg}` || id === `berberine-agent-${arg}.b` || id === `berberine-widget-${arg}`).sort()', slug)
 
 /**
  * Install the local bundle folder `folder` with the plugin manager of the host. It runs outside the hmr transaction
@@ -206,7 +206,7 @@ const installInHost = (folder) => inHost(`
 
 /** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect(base) {
-  const portFile = join(home, 'deepwidgets', 'mcp.json')
+  const portFile = join(home, 'berberine', 'mcp.json')
   let answer
   for (let i = 0; i < 120; i += 1) {
     const challenge = randomBytes(16).toString('base64url')
@@ -265,8 +265,8 @@ async function hostPart() {
   const slugs = async () => (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   try {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
-    const want = ['deepwidgets_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
-    check('tools/list has deepwidgets_modes, the five interact tools, the five create tools, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
+    const want = ['berberine_modes', 'library_template', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
+    check('tools/list has berberine_modes, the five interact tools, the five create tools, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''
@@ -287,14 +287,14 @@ async function hostPart() {
       `${String(Date.now() - started)} ms ${JSON.stringify(installed.body)}`)
     check('widget_list shows the installed widget', (await slugs()).includes(SLUG), JSON.stringify(await slugs()))
     const agentRows = await rowsOf(SLUG)
-    check('an agent bundle gets the row id deepwidgets-agent-<slug>', JSON.stringify(agentRows) === JSON.stringify([`deepwidgets-agent-${SLUG}`]), JSON.stringify(agentRows))
+    check('an agent bundle gets the row id berberine-agent-<slug>', JSON.stringify(agentRows) === JSON.stringify([`berberine-agent-${SLUG}`]), JSON.stringify(agentRows))
 
-    // The built-in sample has the row deepwidgets-widget-sample. An agent bundle of the slug is refused.
+    // The built-in sample has the row berberine-widget-sample. An agent bundle of the slug is refused.
     const clash = await call('widget_install', { dir: writeWidget('create-sample', files, (text) => text.replaceAll(`'${SLUG}'`, "'sample'")) })
     const sampleRows = await rowsOf('sample')
     const sample = await call('widget_call', { slug: 'sample', action: 'get' })
     check('an install of the slug sample is refused with slug-taken', clash.isError && clash.body?.error?.code === 'slug-taken', JSON.stringify(clash.body))
-    check('the built-in sample stays live on its own row', JSON.stringify(sampleRows) === JSON.stringify(['deepwidgets-widget-sample']) && !sample.isError && typeof sample.body?.result?.count === 'number' && (await call('widget_describe', { slug: 'sample' })).body?.failed === undefined,
+    check('the built-in sample stays live on its own row', JSON.stringify(sampleRows) === JSON.stringify(['berberine-widget-sample']) && !sample.isError && typeof sample.body?.result?.count === 'number' && (await call('widget_describe', { slug: 'sample' })).body?.failed === undefined,
       `rows=${JSON.stringify(sampleRows)} get=${JSON.stringify(sample.body)}`)
     const described = await call('widget_describe', { slug: SLUG })
     const addArgs = described.body?.actions?.find((action) => action.name === 'add')?.args
@@ -407,8 +407,8 @@ async function hostPart() {
     await call('widget_call', { slug: crashSlug, action: 'crash', args: { now: true }, requestId: 'crash-1' }).catch(() => undefined)
     const ended = await Promise.race([exited.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 15_000))])
     let record = null
-    try { record = JSON.parse(readFileSync(join(home, 'deepwidgets', 'crash.json'), 'utf8')) } catch { /* no record */ }
-    check('a crash in an agent widget is blamed on its deepwidgets-agent-<slug> row', ended && isRow(record?.row, `deepwidgets-agent-${crashSlug}`), `exited=${String(ended)} record=${JSON.stringify(record)}`)
+    try { record = JSON.parse(readFileSync(join(home, 'berberine', 'crash.json'), 'utf8')) } catch { /* no record */ }
+    check('a crash in an agent widget is blamed on its berberine-agent-<slug> row', ended && isRow(record?.row, `berberine-agent-${crashSlug}`), `exited=${String(ended)} record=${JSON.stringify(record)}`)
   } finally {
     await client.close().catch(() => undefined)
   }
@@ -434,7 +434,7 @@ const GATED = 'create-gated'
  * After the file goes back to true, widget_install works with no restart. A file that does not parse turns no mode off.
  */
 async function modesPart(call, slugs, files, dir) {
-  const settingsFile = join(home, 'deepwidgets', 'settings.json')
+  const settingsFile = join(home, 'berberine', 'settings.json')
   const gatedDir = writeWidget(GATED, files, (text) => text.replaceAll(`'${SLUG}'`, `'${GATED}'`))
   const snapshot = async () => ({
     slugs: (await slugs()).sort(),
@@ -445,8 +445,8 @@ async function modesPart(call, slugs, files, dir) {
   const before = await snapshot()
 
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { create: false } })}\n`)
-  const modes = (await call('deepwidgets_modes')).body
-  check('with modes.create false, deepwidgets_modes shows create off', modes?.modes?.find((mode) => mode.name === 'create')?.on === false, JSON.stringify(modes?.modes))
+  const modes = (await call('berberine_modes')).body
+  check('with modes.create false, berberine_modes shows create off', modes?.modes?.find((mode) => mode.name === 'create')?.on === false, JSON.stringify(modes?.modes))
   const refused = {
     install: await call('widget_install', { dir: gatedDir }),
     reinstall: await call('widget_install', { dir }),
@@ -473,7 +473,7 @@ async function modesPart(call, slugs, files, dir) {
   // modes.settings: a missing key means that each mode is on.
   for (const content of [{}, { modes: {} }]) {
     writeFileSync(settingsFile, `${JSON.stringify(content)}\n`)
-    const shown = (await call('deepwidgets_modes')).body
+    const shown = (await call('berberine_modes')).body
     const again = await call('widget_install', { dir: gatedDir })
     check(`with the settings file ${JSON.stringify(content)}, create is on and widget_install is not refused`,
       shown?.modes?.find((mode) => mode.name === 'create')?.on === true && shown?.settingsError === undefined && !again.isError && again.body?.slug === GATED,
@@ -481,9 +481,9 @@ async function modesPart(call, slugs, files, dir) {
   }
 
   writeFileSync(settingsFile, '{ "modes": { "create": false')
-  const broken = (await call('deepwidgets_modes')).body
+  const broken = (await call('berberine_modes')).body
   const removed = await call('widget_remove', { slug: GATED })
-  check('a settings file that does not parse turns no mode off: deepwidgets_modes reports the error, and widget_remove works',
+  check('a settings file that does not parse turns no mode off: berberine_modes reports the error, and widget_remove works',
     broken?.modes?.every((mode) => mode.on === true) === true && typeof broken?.settingsError === 'string' && !removed.isError && !(await slugs()).includes(GATED),
     JSON.stringify([broken, removed.body]))
   rmSync(settingsFile)
@@ -492,22 +492,22 @@ async function modesPart(call, slugs, files, dir) {
 const LEGACY = 'create-legacy'
 
 /**
- * A profile with an agent bundle of the older row id deepwidgets-widget-<slug>. The check makes it from an install
+ * A profile with an agent bundle of the older row id berberine-widget-<slug>. The check makes it from an install
  * of the slug: it keeps a copy of the bundle folder, removes the bundle, renames the copy, and installs it with the
  * plugin manager. Then a reinstall of the slug leaves one row, and the state. The older bundle uses the folder of the
- * current name, so the new version goes under the second name deepwidgets-agent-<slug>.b (widget_fv.replace).
+ * current name, so the new version goes under the second name berberine-agent-<slug>.b (widget_fv.replace).
  */
 async function legacyPart(call, slugs) {
   const source = writeWidget(LEGACY, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8').replaceAll(`'${SLUG}'`, `'${LEGACY}'`) }])
   const first = await call('widget_install', { dir: source })
   if (first.isError) throw new Error(`the install of ${LEGACY} failed: ${JSON.stringify(first.body)}`)
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
-  const folder = join(profileDir, 'deepwidgets-widgets', LEGACY)
+  const folder = join(profileDir, 'berberine-widgets', LEGACY)
   const copy = join(work, 'legacy-bundle')
   cpSync(folder, copy, { recursive: true })
   const removed = await call('widget_remove', { slug: LEGACY })
   if (removed.isError) throw new Error(`the remove of ${LEGACY} failed: ${JSON.stringify(removed.body)}`)
-  const oldName = `deepwidgets-widget-${LEGACY}`
+  const oldName = `berberine-widget-${LEGACY}`
   rmSync(folder, { recursive: true, force: true })
   cpSync(copy, folder, { recursive: true })
   const manifest = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
@@ -528,7 +528,7 @@ async function legacyPart(call, slugs) {
   const rows = await rowsOf(LEGACY)
   const kept = await call('widget_call', { slug: LEGACY, action: 'get' })
   const dependencies = Object.keys(JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')).dependencies ?? {}).filter((name) => name.endsWith(`-${LEGACY}`) || name.endsWith(`-${LEGACY}.b`))
-  check('a reinstall over the older row id leaves one row, deepwidgets-agent-<slug>.b', !again.isError && again.body?.replaced === true && JSON.stringify(rows) === JSON.stringify([`deepwidgets-agent-${LEGACY}.b`]) && JSON.stringify(dependencies) === JSON.stringify([`deepwidgets-agent-${LEGACY}.b`]),
+  check('a reinstall over the older row id leaves one row, berberine-agent-<slug>.b', !again.isError && again.body?.replaced === true && JSON.stringify(rows) === JSON.stringify([`berberine-agent-${LEGACY}.b`]) && JSON.stringify(dependencies) === JSON.stringify([`berberine-agent-${LEGACY}.b`]),
     `install=${JSON.stringify(again.body?.error ?? again.body?.replaced)} rows=${JSON.stringify(rows)} dependencies=${JSON.stringify(dependencies)}`)
   check('a reinstall over the older row id keeps the state', kept.body?.result?.count === 5, JSON.stringify(kept.body))
 }
@@ -536,14 +536,14 @@ async function legacyPart(call, slugs) {
 const FOREIGN = 'create-foreign'
 
 /**
- * A bundle with the older row name deepwidgets-widget-<slug> that is not from the agent folder. It is a plain plugin
+ * A bundle with the older row name berberine-widget-<slug> that is not from the agent folder. It is a plain plugin
  * with no widget. widget_remove of the agent widget <slug> removes only the agent bundle.
  */
 async function foreignPart(call) {
   const source = writeWidget(FOREIGN, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8').replaceAll(`'${SLUG}'`, `'${FOREIGN}'`) }])
   const agent = await call('widget_install', { dir: source })
   if (agent.isError) throw new Error(`the install of ${FOREIGN} failed: ${JSON.stringify(agent.body)}`)
-  const foreignName = `deepwidgets-widget-${FOREIGN}`
+  const foreignName = `berberine-widget-${FOREIGN}`
   const folder = join(work, 'foreign-bundle')
   mkdirSync(folder, { recursive: true })
   writeFileSync(join(folder, 'package.json'), `${JSON.stringify({ name: foreignName, version: '1.0.0', private: true, type: 'module', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2)}\n`)
@@ -551,7 +551,7 @@ async function foreignPart(call) {
   writeFileSync(join(folder, 'cordis.patch.yml'), ['- insert:', `    - id: ${foreignName}`, `      name: ${foreignName}`, ''].join('\n'))
   const foreign = await installInHost(folder)
   const both = await rowsOf(FOREIGN)
-  check('the profile has the agent bundle and a foreign bundle with the older row name', foreign?.application === 'applied' && JSON.stringify(both) === JSON.stringify([`deepwidgets-agent-${FOREIGN}`, foreignName]),
+  check('the profile has the agent bundle and a foreign bundle with the older row name', foreign?.application === 'applied' && JSON.stringify(both) === JSON.stringify([`berberine-agent-${FOREIGN}`, foreignName]),
     `install=${JSON.stringify(foreign)} rows=${JSON.stringify(both)}`)
 
   const removed = await call('widget_remove', { slug: FOREIGN })
@@ -583,9 +583,9 @@ function linkTarget(pageDir) {
  */
 async function pagePart(call, slugs) {
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
-  const slugDir = join(profileDir, 'deepwidgets-widgets', PAGE)
+  const slugDir = join(profileDir, 'berberine-widgets', PAGE)
   const pageDir = join(slugDir, 'page')
-  const staging = join(profileDir, 'deepwidgets-widgets', '.page-staging')
+  const staging = join(profileDir, 'berberine-widgets', '.page-staging')
   const good = await call('widget_install', { dir: writePageWidget(join(work, 'agent', PAGE), PAGE) })
   const index = existsSync(join(pageDir, 'index.html')) ? readFileSync(join(pageDir, 'index.html'), 'utf8') : ''
   check('a bundle with a good page, whose components have zod schemas, passes the page gates in the CLI host', !good.isError && good.body?.application === 'applied' && good.body?.gates?.map((gate) => gate.gate).join() === PAGE_GATES && (await slugs()).includes(PAGE) && LIBRARY.includes('z.object('),
@@ -597,7 +597,7 @@ async function pagePart(call, slugs) {
   check('a good page installs with no fence warning', Array.isArray(goodFence) && goodFence.length === 0 && good.body?.warnings?.some((line) => line.includes('outside the page folder')) === false,
     JSON.stringify({ error: good.body?.error, fence: goodFence, warnings: good.body?.warnings }))
   const first = linkTarget(pageDir)
-  check('<profile>/deepwidgets-widgets/<slug>/page is a link to the build page-<hash>, with the base /widget/<slug>/', good.body?.page === pageDir && BUILD.test(first ?? '') && index.includes(`/widget/${PAGE}/assets/`),
+  check('<profile>/berberine-widgets/<slug>/page is a link to the build page-<hash>, with the base /widget/<slug>/', good.body?.page === pageDir && BUILD.test(first ?? '') && index.includes(`/widget/${PAGE}/assets/`),
     `page=${JSON.stringify(good.body?.error ?? good.body?.page)} link=${String(first)} index=${index.slice(0, 300)}`)
 
   // A replace puts the new version under the second name, in <slug>.b. The same sources keep their build.
@@ -619,7 +619,7 @@ async function pagePart(call, slugs) {
   const outside = join(work, 'outside.ts')
   writeFileSync(outside, 'export const outside = 1\n')
   // Secret files in the widget root. From the staging copy of page/, ../../../ is the widget root.
-  const widgetRoot = join(profileDir, 'deepwidgets-widgets')
+  const widgetRoot = join(profileDir, 'berberine-widgets')
   writeFileSync(join(widgetRoot, 'secret-page.css'), '.secret-leak { color: red; }\n')
   writeFileSync(join(widgetRoot, 'secret-page.txt'), 'SECRET-PAGE-TEXT')
   const sheet = (text) => ({ 'page/extra.css': `${text}\n.extra { color: blue; }\n`, 'page/child.tsx': `import './extra.css'\n${CHILD}` })
@@ -628,7 +628,7 @@ async function pagePart(call, slugs) {
     { name: 'a page with a type error', gate: 'page-types', files: { 'page/child.tsx': `${CHILD}\nexport const wrong: number = 'text'\n` }, find: (line) => line.startsWith('page/child.tsx:') && line.includes('TS2322') },
     { name: 'a page that imports a package that is not on the list', gate: 'page-types', files: { 'page/child.tsx': `import { BarChart } from 'recharts'\n${CHILD}\nexport const chart = BarChart\n` }, find: (line) => line.includes("'recharts'") && line.includes('TS2307') },
     { name: 'a page with a changed fixed file', gate: 'page-files', files: { 'page/main.tsx': `${templateText('main.tsx')}// changed\n` }, find: (line) => line.startsWith('page/main.tsx:') },
-    { name: 'a page with a changed dw-core block', gate: 'page-files', files: { 'page/styles.css': styles.replace('padding: 12px !important; box-sizing', 'padding: 0 !important; box-sizing') }, find: (line) => line.startsWith('page/styles.css:') && line.includes('dw-core') },
+    { name: 'a page with a changed brne-core block', gate: 'page-files', files: { 'page/styles.css': styles.replace('padding: 12px !important; box-sizing', 'padding: 0 !important; box-sizing') }, find: (line) => line.startsWith('page/styles.css:') && line.includes('brne-core') },
     { name: 'an @plugin in a page stylesheet', gate: 'page-build', files: { 'page/styles.css': `${styles}@plugin "@tailwindcss/typography";\n` }, find: (line) => line.startsWith('page/styles.css:') && line.includes('@plugin') },
     { name: 'a page with a postcss.config.mjs', gate: 'page-build', files: { 'page/postcss.config.mjs': 'export default { plugins: {} }\n' }, find: (line) => line.startsWith('page/postcss.config.mjs:') },
   ]
@@ -651,7 +651,7 @@ async function pagePart(call, slugs) {
     `link=${String(linkTarget(pageDir))} entries=${JSON.stringify(after)} staging=${JSON.stringify(existsSync(staging) ? readdirSync(staging) : [])} read=${JSON.stringify(read.body)}`)
   const offAnswer = await call('widget_install', { dir: join(work, 'agent', `${PAGE}-bad-1`) })
   const offList = offAnswer.body?.error?.nextStep ?? ''
-  check('the next step of a refused page names the allowed imports', offList.includes('@openuidev/react-lang') && offList.includes('zod') && offList.includes('@deepwidgets/shell/ui/*'), JSON.stringify(offAnswer.body))
+  check('the next step of a refused page names the allowed imports', offList.includes('@openuidev/react-lang') && offList.includes('zod') && offList.includes('@berberine/shell/ui/*'), JSON.stringify(offAnswer.body))
 
   // agent_library.fence_warn: a page that reaches a file outside page/ installs. Its answer has a warning of the gate
   // page-build that names the file, and the host log has one line for the install. The host log is the buffer of the
@@ -669,7 +669,7 @@ async function pagePart(call, slugs) {
     // react-dom has a staging link, so this import passes the type gate and resolves. It is not on the list.
     { name: 'an off-list import that resolves, react-dom/server', files: { 'page/child.tsx': `import { renderToString } from 'react-dom/server'\n${CHILD}\nexport const render = renderToString\n` }, file: '"react-dom/server"', page: 'page/child.tsx', text: 'is not on the list of allowed imports' },
   ]
-  const fenceSlugDir = join(profileDir, 'deepwidgets-widgets', FENCE)
+  const fenceSlugDir = join(profileDir, 'berberine-widgets', FENCE)
   const newLines = async (seen) => (await fenceLines()).filter((line) => line.sn > seen).map((line) => line.text)
   const lastSn = async () => Math.max(0, ...(await fenceLines()).map((line) => line.sn))
   for (const [index, item] of warned.entries()) {
@@ -701,8 +701,8 @@ async function pagePart(call, slugs) {
     const removed = await call('widget_remove', { slug: FENCE })
     if (removed.isError) throw new Error(`the remove of ${FENCE} failed: ${JSON.stringify(removed.body)}`)
   }
-  check('after the fence cases, the slug of the fence cases has no folder, and the page of the slug create-page stays', !existsSync(join(profileDir, 'deepwidgets-widgets', FENCE)) && linkTarget(pageDir) === last,
-    `fence=${String(existsSync(join(profileDir, 'deepwidgets-widgets', FENCE)))} link=${String(linkTarget(pageDir))}`)
+  check('after the fence cases, the slug of the fence cases has no folder, and the page of the slug create-page stays', !existsSync(join(profileDir, 'berberine-widgets', FENCE)) && linkTarget(pageDir) === last,
+    `fence=${String(existsSync(join(profileDir, 'berberine-widgets', FENCE)))} link=${String(linkTarget(pageDir))}`)
 
   // A bundle with no page/: the host gates only. The page link goes, and the builds stay.
   const plain = join(work, 'agent', `${PAGE}-plain`)
@@ -743,18 +743,18 @@ async function libraryBundle(call, slug, dir, { catalog = false, program = (text
 }
 
 /**
- * The mode library (agent_library.guide) in the CLI host. deepwidgets_modes lists it, library_template gives the five
+ * The mode library (agent_library.guide) in the CLI host. berberine_modes lists it, library_template gives the five
  * page files, and a bundle from widget_template and library_template with catalog set passes each page gate. With
  * modes.library false, library_template, widget_install of a bundle with page/, and widget_reload of a slug with
  * page/ return mode-off, a bundle with no page/ installs, and the page link of the installed page stays.
  */
 async function libraryPart(call, slugs) {
-  const settingsFile = join(home, 'deepwidgets', 'settings.json')
+  const settingsFile = join(home, 'berberine', 'settings.json')
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
-  const pageDir = join(profileDir, 'deepwidgets-widgets', LIBRARY_SLUG, 'page')
-  const modes = (await call('deepwidgets_modes')).body?.modes ?? []
+  const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
+  const modes = (await call('berberine_modes')).body?.modes ?? []
   const library = modes.find((mode) => mode.name === 'library')
-  check('deepwidgets_modes lists interact, create, library, and window; library has the setting modes.library and the tool library_template',
+  check('berberine_modes lists interact, create, library, and window; library has the setting modes.library and the tool library_template',
     JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && library?.on === true && library?.setting === 'modes.library' && JSON.stringify(library?.tools) === JSON.stringify(['library_template']),
     JSON.stringify(modes))
 
@@ -765,7 +765,7 @@ async function libraryPart(call, slugs) {
     !answer.isError && JSON.stringify(files.map((file) => file.path)) === JSON.stringify(LIBRARY_FILES) && ['index.html', 'main.tsx', 'styles.css'].every((name) => text(`page/${name}`) === templateText(name)),
     JSON.stringify(answer.body?.error ?? files.map((file) => file.path)))
   check('the example child names the catalog <slug>@1, and the example library extends the library of the shell with one component',
-    text('page/child.tsx')?.includes(`export const CATALOG_ID = '${LIBRARY_SLUG}@1'`) === true && text('page/library.tsx')?.includes("from '@deepwidgets/shell/library'") === true && text('page/library.tsx')?.includes('widgetLibrary.extend(') === true,
+    text('page/child.tsx')?.includes(`export const CATALOG_ID = '${LIBRARY_SLUG}@1'`) === true && text('page/library.tsx')?.includes("from '@berberine/shell/library'") === true && text('page/library.tsx')?.includes('widgetLibrary.extend(') === true,
     JSON.stringify(answer.body?.nextStep))
 
   const dir = await libraryBundle(call, LIBRARY_SLUG, join(work, 'agent', LIBRARY_SLUG), { catalog: true })
@@ -795,8 +795,8 @@ async function libraryPart(call, slugs) {
 
   // agent_library.guide.mode: the setting stops an install of a page, not a page.
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { library: false } })}\n`)
-  const shown = (await call('deepwidgets_modes')).body?.modes ?? []
-  check('with modes.library false, deepwidgets_modes shows library off and create on',
+  const shown = (await call('berberine_modes')).body?.modes ?? []
+  check('with modes.library false, berberine_modes shows library off and create on',
     shown.find((mode) => mode.name === 'library')?.on === false && shown.find((mode) => mode.name === 'create')?.on === true, JSON.stringify(shown))
   const refused = {
     library_template: await call('library_template', { slug: LIBRARY_SLUG }),
@@ -819,7 +819,7 @@ async function libraryPart(call, slugs) {
   const race = await racing
   const answeredAt = Date.now()
   const raceError = race.body?.error
-  const raceLink = join(profileDir, 'deepwidgets-widgets', raceSlug, 'page')
+  const raceLink = join(profileDir, 'berberine-widgets', raceSlug, 'page')
   check('with library off, a page/ written 400 ms after widget_install, while the host gates run, gives mode-off with the mode library, and no page link',
     answeredAt > wroteAt && race.isError && raceError?.code === 'mode-off' && raceError.mode === 'library' && raceError.setting === 'modes.library' && raceError.settingsFile === settingsFile
       && linkTarget(raceLink) === null && !(await slugs()).includes(raceSlug),
@@ -878,7 +878,7 @@ async function desktopPart() {
   smoke.stderr.on('data', (chunk) => { text += chunk })
   const code = await new Promise((resolve) => smoke.once('close', resolve))
   const last = text.trim().split('\n').slice(-3).join(' | ')
-  check('desktop: the render check refuses a page that loops (not-ready), a component that throws (render-error), a lost dw-core style (lost-core-styles), and a page whose catalog is not the catalog of the widget (wrong-catalog); it warns of no body height and wide content; the page of library_template with catalog set shows its example component in its window; then a good page passes, and its window opens at the widget origin of its slug and shows its component; its own program gives 200 and the program of sample 403; new page sources show the new page, no page/ shows the shared shell, two renderer ends in 60 s leave the shared shell with the notice, and a page change ends the notice in the same window; each widget response has the CSP header, and a second HTML file of a page can not frame the page of sample; widget_remove closes the window', code === 0, `smoke exit ${String(code)}: ${last}`)
+  check('desktop: the render check refuses a page that loops (not-ready), a component that throws (render-error), a lost brne-core style (lost-core-styles), and a page whose catalog is not the catalog of the widget (wrong-catalog); it warns of no body height and wide content; the page of library_template with catalog set shows its example component in its window; then a good page passes, and its window opens at the widget origin of its slug and shows its component; its own program gives 200 and the program of sample 403; new page sources show the new page, no page/ shows the shared shell, two renderer ends in 60 s leave the shared shell with the notice, and a page change ends the notice in the same window; each widget response has the CSP header, and a second HTML file of a page can not frame the page of sample; widget_remove closes the window', code === 0, `smoke exit ${String(code)}: ${last}`)
 }
 
 /**
@@ -888,9 +888,9 @@ async function desktopPart() {
  * does not reach that package. The walk before this unit did.
  */
 async function allowedPart() {
-  const { allowedFolders } = await import(pathToFileURL(join(ROOT, 'deepwidgets/mcp/lib/page-build-child.js')).href)
+  const { allowedFolders } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/page-build-child.js')).href)
   const modules = join(work, 'allowed', 'node_modules')
-  for (const [name, folder] of [['@deepwidgets/shell', 'deepwidgets/shell'], ['@deepwidgets/widget-kit', 'deepwidgets/widget-kit']]) {
+  for (const [name, folder] of [['@berberine/shell', 'berberine/shell'], ['@berberine/widget-kit', 'berberine/widget-kit']]) {
     mkdirSync(dirname(join(modules, name)), { recursive: true })
     symlinkSync(join(ROOT, folder), join(modules, name), 'dir')
   }
@@ -898,7 +898,7 @@ async function allowedPart() {
   const theme = real('packages/client/ui-theme')
   const primitives = real('packages/client/ui-primitives')
   const manifest = JSON.parse(readFileSync(join(theme, 'package.json'), 'utf8'))
-  const shellManifest = JSON.parse(readFileSync(join(ROOT, 'deepwidgets/shell/package.json'), 'utf8'))
+  const shellManifest = JSON.parse(readFileSync(join(ROOT, 'berberine/shell/package.json'), 'utf8'))
   const named = (field) => Object.keys(manifest[field] ?? {}).includes('@deepseek-ai/dsh-client-ui-primitives')
   const folders = allowedFolders(modules)
   const tailwind = folders.some((folder) => folder.split('/').includes('tailwindcss'))

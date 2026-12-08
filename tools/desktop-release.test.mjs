@@ -29,7 +29,7 @@ const settingOf = {
 
 test('signing env text parses back to the same settings', () => {
   assert.deepEqual(parseEnv(signingEnvText(inputs)), {
-    DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+    DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
     DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
     DSH_DESKTOP_MACOS_SIGNING_IDENTITY: inputs.SIGNING_IDENTITY,
     DSH_DESKTOP_MACOS_TEAM_ID: inputs.TEAM_ID,

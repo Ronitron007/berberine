@@ -5,7 +5,7 @@
  * It starts the CLI host (web profile) of this checkout four times with one profile. Through the host inspector, it
  * writes program records into storage as an older app wrote them, and reads them back with the service
  * `widgetRecords`. It reads the program of a widget with GET /api/widgets/<slug>/program, as a page does.
- * - First start: the record of `sample` has the seed program of `@deepwidgets/widget-sample` and its seed hash, and the
+ * - First start: the record of `sample` has the seed program of `@berberine/widget-sample` and its seed hash, and the
  *   record of `main` has the hash of its text. The check installs an agent widget over MCP, then writes an older
  *   program of `sample` with an older seed hash, and a record of the agent widget without a seed hash.
  * - Second start: GET program of `sample` gives the new seed program with the next rev, and the record has the new seed
@@ -26,14 +26,14 @@ import { Host, checks, outside, program, recordOf, short, writeWidget } from '..
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 /** The seed program in the code of this checkout. The host must store it. */
-const { PROGRAM: SEED } = await import(pathToFileURL(join(ROOT, 'deepwidgets/widget-sample/lib/index.js')).href)
+const { PROGRAM: SEED } = await import(pathToFileURL(join(ROOT, 'berberine/widget-sample/lib/index.js')).href)
 const AGENT = 'seed-agent'
 const OLDER_HASHED = 'root = Card([CardHeader("Sample", "OLDER SEED WITH A HASH")])'
 const OLDER_PLAIN = 'root = Card([CardHeader("Sample", "OLDER SEED WITHOUT A HASH")])'
 const EDIT = 'root = Card([CardHeader("Sample", "EDITED BY A PLUGIN")])'
 const AGENT_STORED = 'root = Card([CardHeader("Seed agent", "STORED WITHOUT A HASH")])'
 
-/** The seed hash as the runtime computes it (`seedHash` of @deepwidgets/widgets). */
+/** The seed hash as the runtime computes it (`seedHash` of @berberine/widgets). */
 const hashOf = (text) => createHash('sha256').update(text).digest('hex')
 const work = mkdtempSync(join(process.env.WIDGETS_SEED_REFRESH_TMP ?? tmpdir(), 'widgets-seed-refresh-'))
 const host = new Host(work)
@@ -42,7 +42,7 @@ const put = (ins, slug, record) => outside(ins, `await wc.ctx.get('widgetRecords
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 try {
-  check('the seed program of @deepwidgets/widget-sample is a string', typeof SEED === 'string' && SEED.length > 0, short(SEED))
+  check('the seed program of @berberine/widget-sample is a string', typeof SEED === 'string' && SEED.length > 0, short(SEED))
 
   // First start: a new profile.
   await host.start()

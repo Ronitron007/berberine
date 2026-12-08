@@ -183,8 +183,8 @@ describe('bridge release policy', () => {
     expect(fn(toolError('timeout-after-write'), undefined)).toBe(false)
     expect(fn(toolError('handler-error'), undefined)).toBe(false)
     expect(fn(toolError('internal-error'), undefined)).toBe(false)
-    expect(fn({ ok: false, code: 'local-unavailable', message: 'deepWidgets is not reachable on this device right now' }, undefined)).toBe(false)
-    expect(fn({ ok: false, code: 'local-error', message: 'deepWidgets could not complete the call' }, undefined)).toBe(false)
+    expect(fn({ ok: false, code: 'local-unavailable', message: 'berberine is not reachable on this device right now' }, undefined)).toBe(false)
+    expect(fn({ ok: false, code: 'local-error', message: 'berberine could not complete the call' }, undefined)).toBe(false)
     expect(fn(undefined, new Error('fetch failed'))).toBe(false)
     expect(fn({ ok: true, result: { structuredContent: { error: { code: 'busy' } }, isError: false } }, undefined)).toBe(false)
     expect(fn({ ok: true, result: { isError: true } }, undefined)).toBe(false)
@@ -263,7 +263,7 @@ describe('bridge with a fail-closed journal', () => {
 
   it('answers outcome-unknown to a retry after a widget_call ended local-unavailable', async () => {
     const nowhere = join(dir, 'nodsh')
-    mkdirSync(join(nowhere, 'deepwidgets'), { recursive: true })
+    mkdirSync(join(nowhere, 'berberine'), { recursive: true })
     const socket = await connect(nowhere)
     const argsJson = callArgs('milk', 'req-00000002')
     const first = await call(socket, 'widget_call', argsJson)

@@ -1,13 +1,19 @@
 ---- MODULE ActionContract ----
 (***************************************************************************)
-(* The action contract of the deepWidgets widget runtime, for one slug.   *)
-(* Code: deepwidgets/widgets/src/index.ts at c254b9df, after the unit     *)
-(* widget.action_settle (spec widget_fv.action). The mutant              *)
-(* slot_at_timeout is the timeout of the code before that unit.           *)
+(* The action contract of the berberine widget runtime, for one slug.     *)
+(* Code: berberine/widgets/src/index.ts at c254b9df, after the unit       *)
+(* widget.action_settle (spec widget_fv.action), with the draft and the   *)
+(* one commit of the unit commit.runtime (spec commit_at_end). The mutant *)
+(* slot_at_timeout is the timeout of the code before widget.action_settle.*)
+(* The mutant commit_each_write is the write of the code before           *)
+(* commit.runtime: each w.update of a call stores at once.                *)
 (* Spec: docs/specs/widget-mvp.md, widget_mvp.runtime.contract,          *)
-(*       widget_mvp.runtime.storage, widget_mvp.runtime.api, and          *)
-(*       docs/specs/widget-fv.md, widget_fv.action.                       *)
-(* Line refs: index.ts is deepwidgets/widgets/src/index.ts, domain.ts is  *)
+(*       widget_mvp.runtime.storage, widget_mvp.runtime.api,              *)
+(*       docs/specs/widget-fv.md, widget_fv.action, and                   *)
+(*       docs/specs/commit-at-end.md, commit_at_end.rules and .models.    *)
+(* Functions named below (stage, commitDraft, execute, runAction) are in  *)
+(* index.ts after commit.runtime; line numbers are at c254b9df.           *)
+(* Line refs: index.ts is berberine/widgets/src/index.ts, domain.ts is    *)
 (* packages/storage/storage-domain/src/domain.ts, both at c254b9df.       *)
 (*                                                                         *)
 (* Each step is one run of JS code between two awaits (or between an      *)
@@ -31,7 +37,8 @@ CONSTANTS Jobs,         \* subset of {"A1","A2","B1","C1","N1","U1","Q1"}
           MaxRestarts,  \* host restarts (crash, or start after a stop)
           MaxExpire,    \* TTL expiries of the record of k
           DisposeOn,    \* whether the runtime can be disposed
-          Mutant        \* "none", or one broken variant of the code (see the mutant table)
+          Mutant,       \* "none", or one broken variant of the code (see the mutant table)
+          MaxStage      \* the w.update calls that one handler can stage (1 or 2)
 
 Kind(j)  == CASE j = "U1" -> "upd" [] j = "Q1" -> "qry" [] OTHER -> "mut"
 Keyed(j) == j \in {"A1", "A2", "B1", "C1"}
@@ -46,8 +53,10 @@ Pending == {"seed", "dup", "queued", "run", "rec0", "rec"}
 
 VARIABLES
   pc,        \* per job: idle seed dup queued run rec0 rec answered dead
-  h,         \* per job: handler code still runs ("on"), also after a timeout
-  w,         \* per job: its state write: none pre chain io done refused lost
+  h,         \* per job: the handler: "off"; "on" (it runs, also after a timeout);
+             \*   "ok" (it returned); "threw" (it threw)
+  st,        \* per job: the w.update calls that the handler staged in its draft (commit_at_end.rules)
+  w,         \* per job: its state write (the commit of a call): none pre chain io done refused lost
   aborted,   \* per job: the run timer fired and aborted w.signal (index.ts:948-949):
              \*   "no"; "pre": run.committed was false then; "cmt": it was true (index.ts:950)
   wrote,     \* per job: run.wrote (index.ts:903)
@@ -67,6 +76,7 @@ VARIABLES
   restarts, expires,
   \* ghosts for the rules
   log,       \* each state write that landed, by job
+  threw,     \* per job: its handler threw
   cnt,       \* writes of key k that landed since the last TTL expiry
   okRevs,    \* revs of ok answers for key k since the last expiry
   okArgs,    \* args of ok answers for key k since the last expiry
@@ -77,15 +87,16 @@ VARIABLES
   base       \* per job: the rev a write read; used only by the stale_rev mutant. That mutant has
              \* no run: the slot keeps one write at a time, so a stale read can not occur here.
 
-vars == <<pc, h, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
-          inflight, rec, mk, rev, stopping, dom, restarts, expires, log, cnt, okRevs,
+vars == <<pc, h, st, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+          inflight, rec, mk, rev, stopping, dom, restarts, expires, log, threw, cnt, okRevs,
           okArgs, late, overlap, enqOrd, startOrd, afterStop, base>>
 
-ghosts == <<log, cnt, okRevs, okArgs, late, overlap, enqOrd, startOrd, afterStop, base>>
+ghosts == <<log, threw, cnt, okRevs, okArgs, late, overlap, enqOrd, startOrd, afterStop, base>>
 
 Init ==
   /\ pc = [j \in Jobs |-> "idle"]
   /\ h = [j \in Jobs |-> "off"]
+  /\ st = [j \in Jobs |-> 0]
   /\ w = [j \in Jobs |-> "none"]
   /\ aborted = [j \in Jobs |-> "no"]
   /\ wrote = [j \in Jobs |-> FALSE]
@@ -96,7 +107,7 @@ Init ==
   /\ queue = <<>> /\ holder = "none" /\ chain = <<>>
   /\ inflight = "none" /\ rec = NoRec /\ mk = NoMark /\ rev = 0
   /\ stopping = FALSE /\ dom = "open" /\ restarts = 0 /\ expires = 0
-  /\ log = <<>> /\ cnt = 0 /\ okRevs = {} /\ okArgs = {}
+  /\ log = <<>> /\ threw = [j \in Jobs |-> FALSE] /\ cnt = 0 /\ okRevs = {} /\ okArgs = {}
   /\ late = FALSE /\ overlap = FALSE /\ enqOrd = <<>> /\ startOrd = <<>>
   /\ afterStop = FALSE
   /\ base = [j \in Jobs |-> 0]
@@ -163,8 +174,8 @@ Admit(j) ==
                  /\ inflight' = j
                  /\ UNCHANGED <<queue, enqOrd, ans, waitOn, ran, h, okRevs, okArgs>>
   /\ afterStop' = (afterStop \/ (stopping /\ pc'[j] # "answered"))
-  /\ UNCHANGED <<w, aborted, wrote, pend, holder, chain, rec, mk, rev, stopping, dom,
-                 restarts, expires, log, cnt, late, overlap, startOrd, base>>
+  /\ UNCHANGED <<w, st, aborted, wrote, pend, holder, chain, rec, mk, rev, stopping, dom,
+                 restarts, expires, log, threw, cnt, late, overlap, startOrd, base>>
 
 (* runOnce after `await entry.seeded; await ready` (index.ts:1052-1054): *)
 (* read the outcome record, then the write mark, then replay, conflict,  *)
@@ -185,8 +196,8 @@ Lookup(j) ==
      ELSE /\ pc' = [pc EXCEPT ![j] = "queued"]                                                \* :1068, runAction :1013
           /\ queue' = Append(queue, j) /\ enqOrd' = Append(enqOrd, j)
           /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, pend, waitOn, holder, chain, rec, mk, rev,
-                 stopping, dom, restarts, expires, log, cnt, late, overlap,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, pend, waitOn, holder, chain, rec, mk, rev,
+                 stopping, dom, restarts, expires, log, threw, cnt, late, overlap,
                  startOrd, afterStop, base>>
 
 (* call() with no requestId: after `await entry.seeded` (index.ts:1027). *)
@@ -194,8 +205,8 @@ EnqueuePlain(j) ==
   /\ pc[j] = "seed" /\ ~Keyed(j)
   /\ pc' = [pc EXCEPT ![j] = "queued"]
   /\ queue' = Append(queue, j) /\ enqOrd' = Append(enqOrd, j)
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, ans, pend, waitOn, holder, chain, inflight,
-                 rec, mk, rev, stopping, dom, restarts, expires, log, cnt, okRevs, okArgs,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, ans, pend, waitOn, holder, chain, inflight,
+                 rec, mk, rev, stopping, dom, restarts, expires, log, threw, cnt, okRevs, okArgs,
                  late, overlap, startOrd, afterStop, base>>
 
 (* The wait timer fires before the turn (index.ts:830-834): busy.        *)
@@ -204,8 +215,8 @@ WaitTimeout(j) ==
   /\ pc[j] = "queued" /\ j \in Range(queue)
   /\ queue' = IF Mutant = "no_cancel" THEN queue ELSE Drop(queue, j)
   /\ Finish(j, Ans("busy", 0))
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, pend, waitOn, holder, chain, rec, mk, rev,
-                 stopping, dom, restarts, expires, log, cnt, late, overlap, enqOrd,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, pend, waitOn, holder, chain, rec, mk, rev,
+                 stopping, dom, restarts, expires, log, threw, cnt, late, overlap, enqOrd,
                  startOrd, afterStop, base>>
 
 (* turn() of the queue head after the slot frees (index.ts:835-840),    *)
@@ -221,21 +232,45 @@ Turn(j) ==
   /\ h' = [h EXCEPT ![j] = IF Kind(j) = "mut" THEN "on" ELSE "off"]
   /\ w' = [w EXCEPT ![j] = IF Kind(j) = "upd" THEN "pre" ELSE "none"]
   /\ startOrd' = Append(startOrd, j)
-  /\ UNCHANGED <<aborted, wrote, ans, pend, waitOn, chain, inflight, rec, mk, rev, stopping,
-                 dom, restarts, expires, log, cnt, okRevs, okArgs, late, overlap,
+  /\ UNCHANGED <<st, aborted, wrote, ans, pend, waitOn, chain, inflight, rec, mk, rev, stopping,
+                 dom, restarts, expires, log, threw, cnt, okRevs, okArgs, late, overlap,
                  enqOrd, afterStop, base>>
 
-(* The handler calls w.update(fn) (index.ts:939-941): write() starts and *)
-(* awaits entry.seeded and ready (index.ts:875-885). A handler that      *)
-(* timed out still runs and can do this too: its first write, or a       *)
-(* second write after its first write landed. Each such write is         *)
-(* refused (index.ts:876, 886).                                           *)
-HandlerWrites(j) ==
-  /\ Kind(j) = "mut" /\ h[j] = "on"
-  /\ w[j] = "none" \/ (w[j] = "done" /\ Ab(j))
-  /\ w' = [w EXCEPT ![j] = "pre"]
+(* commit_at_end.rules: the handler calls w.update(fn) (stage). fn runs *)
+(* at once on the draft of the call. Nothing is stored: a staged write   *)
+(* is not a storage step. The handler stages up to MaxStage writes. A    *)
+(* w.update after the timeout, or after the handler ended, is refused    *)
+(* (write, stage) and stores nothing, so the model leaves it out.        *)
+(* Mutant commit_each_write: the code before commit.runtime. Each        *)
+(* w.update starts a storage write at once, and the handler awaits it.   *)
+Stage(j) ==
+  /\ Kind(j) = "mut" /\ h[j] = "on" /\ ~Ab(j) /\ st[j] < MaxStage
+  /\ st' = [st EXCEPT ![j] = st[j] + 1]
+  /\ IF Mutant = "commit_each_write"
+     THEN /\ w[j] \in {"none", "done"}
+          /\ w' = [w EXCEPT ![j] = "pre"]
+     ELSE UNCHANGED w
   /\ UNCHANGED <<pc, h, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
                  inflight, rec, mk, rev, stopping, dom, restarts, expires, ghosts>>
+
+(* The handler ends: it returns, or it throws (execute). The handler can *)
+(* also end after the timeout: then its outcome does not count, and no   *)
+(* commit starts. On a return before the timeout, a call with a draft    *)
+(* starts its one commit (commitDraft, through writeNow): the storage    *)
+(* steps of one write, below. A throw drops the draft.                   *)
+(* Mutant commit_on_throw: a throw commits the draft too.                *)
+HandlerEnds(j) ==
+  /\ Kind(j) = "mut" /\ h[j] = "on"
+  /\ \E outcome \in {"ok", "threw"} :
+       /\ h' = [h EXCEPT ![j] = outcome]
+       /\ threw' = [threw EXCEPT ![j] = (outcome = "threw")]
+       /\ LET commits == ~Ab(j) /\ st[j] > 0 /\ Mutant # "commit_each_write"
+                         /\ (outcome = "ok" \/ Mutant = "commit_on_throw")
+          IN w' = IF commits THEN [w EXCEPT ![j] = "pre"] ELSE w
+  /\ IF Mutant = "commit_each_write" THEN w[j] \in {"none", "done"} ELSE TRUE
+  /\ UNCHANGED <<pc, st, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+                 inflight, rec, mk, rev, stopping, dom, restarts, expires, log, cnt, okRevs,
+                 okArgs, late, overlap, enqOrd, startOrd, afterStop, base>>
 
 (* write() after its awaits: the first abort check (index.ts:886), then  *)
 (* table.update queues on the domain chain (domain.ts:375-376).          *)
@@ -246,8 +281,8 @@ WriteQueues(j) ==
      ELSE /\ w' = [w EXCEPT ![j] = "chain"]
           /\ chain' = Append(chain, [t |-> "state", j |-> j])
   /\ base' = IF Mutant = "stale_rev" THEN [base EXCEPT ![j] = rev] ELSE base
-  /\ UNCHANGED <<pc, h, aborted, wrote, ran, ans, pend, waitOn, queue, holder, inflight,
-                 rec, mk, rev, stopping, dom, restarts, expires, log, cnt, okRevs, okArgs,
+  /\ UNCHANGED <<pc, h, st, aborted, wrote, ran, ans, pend, waitOn, queue, holder, inflight,
+                 rec, mk, rev, stopping, dom, restarts, expires, log, threw, cnt, okRevs, okArgs,
                  late, overlap, enqOrd, startOrd, afterStop>>
 
 (* The write reaches its chain slot: fn runs with the second abort check *)
@@ -259,7 +294,7 @@ WriteSlot(j) ==
      THEN /\ w' = [w EXCEPT ![j] = "refused"] /\ chain' = Tail(chain)
           /\ rev' = IF Mutant = "rev_on_refuse" THEN rev + 1 ELSE rev   \* mutant: the refused write bumps the rev
      ELSE /\ w' = [w EXCEPT ![j] = "io"] /\ UNCHANGED <<chain, rev>>
-  /\ UNCHANGED <<pc, h, aborted, wrote, ran, ans, pend, waitOn, queue, holder, inflight,
+  /\ UNCHANGED <<pc, h, st, aborted, wrote, ran, ans, pend, waitOn, queue, holder, inflight,
                  rec, mk, stopping, dom, restarts, expires, ghosts>>
 
 (* putRecord is durable; memory takes the new value (domain.ts:384-386).*)
@@ -277,19 +312,20 @@ WriteLands(j) ==
   /\ cnt' = IF Keyed(j) THEN cnt + 1 ELSE cnt
   /\ late' = (late \/ pc[j] \in {"answered", "rec0", "rec"})   \* a write after the call's answer
   /\ overlap' = (overlap \/ holder \notin {"none", j})
-  /\ UNCHANGED <<pc, h, aborted, ran, ans, pend, waitOn, queue, holder, inflight, rec,
-                 stopping, dom, restarts, expires, okRevs, okArgs, enqOrd, startOrd,
+  /\ UNCHANGED <<pc, h, st, aborted, ran, ans, pend, waitOn, queue, holder, inflight, rec,
+                 stopping, dom, restarts, expires, threw, okRevs, okArgs, enqOrd, startOrd,
                  afterStop, base>>
 
-(* The handler returns after its write settled; the job waits for its   *)
-(* started writes, reads rev, and settles; the slot frees                 *)
-(* (index.ts:974, 999-1000, 1009, 840). An update job settles when its   *)
-(* write lands. (A handler that returns with a write that is not awaited *)
-(* clears the run timer, index.ts:980. The model lets the timer fire     *)
-(* until the write settled: more paths, not fewer.)                       *)
+(* The handler returned and its commit settled; the job reads rev and    *)
+(* settles; the slot frees (execute, runAction, enqueue). A call with no *)
+(* draft stores nothing and answers with the current rev. An update job  *)
+(* settles when its write lands. (The code clears the run timer when the *)
+(* handler outcome wins the race. The model lets the timer fire until    *)
+(* the commit settled: more paths, not fewer.)                            *)
 Return(j) ==
   /\ pc[j] = "run" /\ ~Ab(j) /\ Kind(j) # "qry"
-  /\ IF Kind(j) = "upd" THEN w[j] = "done" ELSE w[j] \in {"none", "done"}
+  /\ IF Kind(j) = "upd" THEN w[j] = "done"
+     ELSE h[j] = "ok" /\ (w[j] = "done" \/ (w[j] = "none" /\ st[j] = 0))
   /\ holder' = "none"
   /\ h' = [h EXCEPT ![j] = "off"]
   /\ IF Keyed(j)
@@ -297,8 +333,27 @@ Return(j) ==
           /\ pend' = [pend EXCEPT ![j] = Ans("ok", rev)]
           /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
      ELSE /\ Finish(j, Ans("ok", rev)) /\ UNCHANGED pend
-  /\ UNCHANGED <<w, aborted, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping, dom,
-                 restarts, expires, log, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
+  /\ UNCHANGED <<w, st, aborted, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping, dom,
+                 restarts, expires, log, threw, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
+
+(* The handler threw before the timeout: the call gives handler-error    *)
+(* and the slot frees (execute, runAction). It stored nothing, so a      *)
+(* keyed call stores no request record, and a retry runs again           *)
+(* (commit_at_end.request). In the mutant commit_on_throw the call       *)
+(* committed: it waits for the commit, and its record keeps the answer.  *)
+Fails(j) ==
+  LET a == Ans("handler-error", IF wrote[j] THEN rev ELSE 0)
+  IN /\ pc[j] = "run" /\ ~Ab(j) /\ Kind(j) = "mut" /\ h[j] = "threw"
+     /\ w[j] \in {"none", "done"}
+     /\ holder' = "none"
+     /\ h' = [h EXCEPT ![j] = "off"]
+     /\ IF wrote[j] /\ Keyed(j)
+        THEN /\ pc' = [pc EXCEPT ![j] = "rec0"]
+             /\ pend' = [pend EXCEPT ![j] = a]
+             /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
+        ELSE /\ Finish(j, a) /\ UNCHANGED pend
+     /\ UNCHANGED <<w, st, aborted, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping, dom,
+                    restarts, expires, log, threw, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
 
 (* widget_fv.action: a write is committed once it passed the abort check *)
 (* at its storage slot (WriteSlot, index.ts:895).                          *)
@@ -311,7 +366,7 @@ Timeout(j) ==
   /\ Mutant # "slot_at_timeout"
   /\ pc[j] = "run" /\ Kind(j) = "mut" /\ ~Ab(j)
   /\ aborted' = [aborted EXCEPT ![j] = IF Committed(j) THEN "cmt" ELSE "pre"]
-  /\ UNCHANGED <<pc, h, w, wrote, ran, ans, pend, waitOn, queue, holder, chain, inflight,
+  /\ UNCHANGED <<pc, h, st, w, wrote, ran, ans, pend, waitOn, queue, holder, chain, inflight,
                  rec, mk, rev, stopping, dom, restarts, expires, ghosts>>
 
 (* The started writes of the timed-out run settled (index.ts:954, 999).  *)
@@ -332,8 +387,8 @@ TimeoutSettles(j) ==
              /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
         ELSE /\ Finish(j, a)
              /\ UNCHANGED pend
-     /\ UNCHANGED <<h, w, aborted, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping,
-                    dom, restarts, expires, log, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
+     /\ UNCHANGED <<h, st, w, aborted, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping,
+                    dom, restarts, expires, log, threw, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
 
 (* Mutant slot_at_timeout: the code before widget.action_settle. The run *)
 (* timer fires at any time: abort, reject timeout, the slot frees.       *)
@@ -347,8 +402,8 @@ TimeoutOld(j) ==
           /\ pend' = [pend EXCEPT ![j] = Ans("timeout", 0)]
           /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
      ELSE /\ Finish(j, Ans("timeout", 0)) /\ UNCHANGED pend
-  /\ UNCHANGED <<h, w, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping, dom,
-                 restarts, expires, log, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
+  /\ UNCHANGED <<h, st, w, wrote, ran, waitOn, queue, chain, rec, mk, rev, stopping, dom,
+                 restarts, expires, log, threw, cnt, late, overlap, enqOrd, startOrd, afterStop, base>>
 
 (* A query handler ends, by return or by timeout. It cannot write       *)
 (* (index.ts:940).                                                         *)
@@ -356,7 +411,7 @@ QueryEnds(j) ==
   /\ pc[j] = "run" /\ Kind(j) = "qry"
   /\ pc' = [pc EXCEPT ![j] = "answered"]
   /\ ans' = [ans EXCEPT ![j] = Ans("ok", rev)]
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, pend, waitOn, queue, holder, chain, inflight,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, pend, waitOn, queue, holder, chain, inflight,
                  rec, mk, rev, stopping, dom, restarts, expires, ghosts>>
 
 (* remember(): requests.put queues on the domain chain                   *)
@@ -368,8 +423,8 @@ Remember(j) ==
           /\ chain' = Append(chain, [t |-> "req", j |-> j])
           /\ UNCHANGED <<ans, inflight, okRevs, okArgs>>
      ELSE /\ Finish(j, Ans("closed", 0)) /\ UNCHANGED chain
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, pend, waitOn, queue, holder, rec, mk, rev,
-                 stopping, dom, restarts, expires, log, cnt, late, overlap, enqOrd,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, pend, waitOn, queue, holder, rec, mk, rev,
+                 stopping, dom, restarts, expires, log, threw, cnt, late, overlap, enqOrd,
                  startOrd, afterStop, base>>
 
 (* The record is durable (domain.ts:340-345); the call answers.          *)
@@ -378,8 +433,8 @@ RecordLands(j) ==
   /\ chain' = Tail(chain)
   /\ rec' = [args |-> Args(j), code |-> pend[j].code, rev |-> pend[j].rev]
   /\ Finish(j, pend[j])
-  /\ UNCHANGED <<h, w, aborted, wrote, ran, pend, waitOn, queue, holder, mk, rev, stopping,
-                 dom, restarts, expires, log, cnt, late, overlap, enqOrd, startOrd,
+  /\ UNCHANGED <<h, st, w, aborted, wrote, ran, pend, waitOn, queue, holder, mk, rev, stopping,
+                 dom, restarts, expires, log, threw, cnt, late, overlap, enqOrd, startOrd,
                  afterStop, base>>
 
 (* The host process ends (crash, kill, or a stop) and starts again. The  *)
@@ -393,13 +448,13 @@ HostRestart ==
   /\ h' = [x \in Jobs |-> "off"]
   /\ queue' = <<>> /\ holder' = "none" /\ chain' = <<>> /\ inflight' = "none"
   /\ stopping' = FALSE /\ dom' = "open"
-  /\ UNCHANGED <<aborted, wrote, ran, ans, pend, waitOn, rec, mk, rev, expires, ghosts>>
+  /\ UNCHANGED <<st, aborted, wrote, ran, ans, pend, waitOn, rec, mk, rev, expires, ghosts>>
 
 (* The runtime row disposes (index.ts:746-763).                          *)
 DisposeStarts ==
   /\ DisposeOn /\ ~stopping
   /\ stopping' = TRUE                                              \* index.ts:747
-  /\ UNCHANGED <<pc, h, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+  /\ UNCHANGED <<pc, h, st, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
                  inflight, rec, mk, rev, dom, restarts, expires, ghosts>>
 
 (* allSettled(running) resolved (index.ts:755-756): close begins; the    *)
@@ -410,14 +465,14 @@ DomainCloses ==
   /\ stopping /\ dom = "open"
   /\ Mutant = "no_drain" \/ \A x \in Jobs : pc[x] \notin Pending
   /\ dom' = "closing"
-  /\ UNCHANGED <<pc, h, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+  /\ UNCHANGED <<pc, h, st, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
                  inflight, rec, mk, rev, stopping, restarts, expires, ghosts>>
 
 (* The chain drained and the unit closed: dispose ends (domain.ts:260-263). *)
 DisposeEnds ==
   /\ dom = "closing" /\ chain = <<>>
   /\ dom' = "closed"
-  /\ UNCHANGED <<pc, h, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+  /\ UNCHANGED <<pc, h, st, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
                  inflight, rec, mk, rev, stopping, restarts, expires, ghosts>>
 
 (* The record of k grows older than requestTtlMs: it is void            *)
@@ -429,8 +484,8 @@ RecordExpires ==
   /\ rec' = NoRec /\ mk' = NoMark
   /\ expires' = expires + 1
   /\ cnt' = 0 /\ okRevs' = {} /\ okArgs' = {}
-  /\ UNCHANGED <<pc, h, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
-                 inflight, rev, stopping, dom, restarts, log, late, overlap, enqOrd,
+  /\ UNCHANGED <<pc, h, st, w, aborted, wrote, ran, ans, pend, waitOn, queue, holder, chain,
+                 inflight, rev, stopping, dom, restarts, log, threw, late, overlap, enqOrd,
                  startOrd, afterStop, base>>
 
 Quiet ==
@@ -445,11 +500,13 @@ Next ==
   \/ \E j \in Jobs : EnqueuePlain(j)
   \/ \E j \in Jobs : WaitTimeout(j)
   \/ \E j \in Jobs : Turn(j)
-  \/ \E j \in Jobs : HandlerWrites(j)
+  \/ \E j \in Jobs : Stage(j)
+  \/ \E j \in Jobs : HandlerEnds(j)
   \/ \E j \in Jobs : WriteQueues(j)
   \/ \E j \in Jobs : WriteSlot(j)
   \/ \E j \in Jobs : WriteLands(j)
   \/ \E j \in Jobs : Return(j)
+  \/ \E j \in Jobs : Fails(j)
   \/ \E j \in Jobs : Timeout(j)
   \/ \E j \in Jobs : TimeoutSettles(j)
   \/ \E j \in Jobs : TimeoutOld(j)
@@ -471,7 +528,8 @@ Spec == Init /\ [][Next]_vars
 \* rules.at_most_once. widget_mvp.runtime.storage: "This table makes a retried call
 \* idempotent after a host restart"; index.ts:260 "a retried mutation runs once (also
 \* after a host restart)". widget_fv.action: the state and the request record land in
-\* one write (index.ts:898-901), and a retry of a call that wrote does not write again.
+\* one write (index.ts:898-901). commit_at_end.models: a retried call with one request ID
+\* commits at most one time, also after a host restart.
 AtMostOnce == cnt <= 1
 
 \* rules.replay_recorded. index.ts:1038,1057: a replay gives the recorded
@@ -485,8 +543,8 @@ ConflictOnOtherArgs == Cardinality(okArgs) <= 1
 
 \* rules.no_late_write. widget_mvp.runtime.contract: "At the timeout, the runtime aborts
 \* w.signal and refuses each later write of that call"; index.ts:190, 876, 886, 890.
-\* widget_fv.action: a call that gives timeout wrote nothing, and no write of a call lands
-\* after the call gave its answer (timeout-after-write waits for its started writes).
+\* commit_at_end.models: a call that gives timeout stores nothing, and no commit of a call
+\* lands after the call gave its answer (timeout-after-write waits for its commit).
 NoLateWrite ==
   /\ ~late
   /\ \A j \in Jobs : (ans[j].code = "timeout" \/ pend[j].code = "timeout") => j \notin Range(log)
@@ -511,11 +569,21 @@ NoAdmitAfterStop == ~afterStop
 DrainBeforeClose == dom # "open" => \A j \in Jobs : pc[j] \notin Pending
 
 \* rules.rev_counts_writes. index.ts:896 `rev = current.rev + 1` in fn on the
-\* domain chain (domain.ts:101-102, 383).
+\* domain chain (domain.ts:101-102, 383). commit_at_end.models: the state revision counts
+\* the commits. Each call that stored state adds one, and each write outside a call adds one.
 RevCountsWrites == rev = Len(log)
+
+\* commit_at_end.models: a mutation call adds at most one entry to the log of state writes.
+OneCommitPerCall == \A j \in Jobs :
+  Kind(j) = "mut" => Cardinality({i \in 1..Len(log) : log[i] = j}) <= 1
+
+\* commit_at_end.models: a call whose handler throws adds no entry to the log of state writes.
+ThrowStoresNothing == \A j \in Jobs : threw[j] => j \notin Range(log)
 
 TypeOK ==
   /\ pc \in [Jobs -> {"idle", "seed", "dup", "queued", "run", "rec0", "rec", "answered", "dead"}]
+  /\ h \in [Jobs -> {"off", "on", "ok", "threw"}]
+  /\ st \in [Jobs -> 0..2]
   /\ w \in [Jobs -> {"none", "pre", "chain", "io", "done", "refused", "lost"}]
   /\ aborted \in [Jobs -> {"no", "pre", "cmt"}]
   /\ holder \in Jobs \cup {"none"}

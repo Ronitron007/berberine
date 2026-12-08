@@ -13,7 +13,7 @@ import {
 import {
   desktopUpdateMetadataFilename,
   resolveDesktopAutoUpdateConfig,
-  // deepwidgets-trim: packaged_app.rebrand. Added name.
+  // berberine-trim: packaged_app.rebrand. Added name.
   desktopAutoUpdateDisabled,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { verifyMacOSAppUpdateConfig } from './macos-app-update-config.mjs'
@@ -79,23 +79,23 @@ export async function packageMacOSArtifacts(
   const secrets = Object.entries(environment).filter(([name]) => /KEY|SECRET|TOKEN|PASSWORD|APPLE_ID/iu.test(name)).map(([, value]) => value ?? '')
   const expected = resolveMacOSSigningEnvironment(environment)
   const credentials = resolveMacOSNotarizationEnvironment(environment)
-  // deepwidgets-trim: packaged_app.rebrand. Support standalone signed builds (DSH_DESKTOP_AUTO_UPDATE_ENV=none) and deepWidgets.app naming.
+  // berberine-trim: packaged_app.rebrand. Support standalone signed builds (DSH_DESKTOP_AUTO_UPDATE_ENV=none) and berberine.app naming.
   // const update = resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
   // const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'DeepSeek Harness.app')
   const update = desktopAutoUpdateDisabled(environment) ? undefined : resolveDesktopAutoUpdateConfig(environment, 'darwin', arch)
-  const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'deepWidgets.app')
+  const appPath = join(artifactsRoot, arch === 'arm64' ? 'mac-arm64' : 'mac', 'berberine.app')
   const root = await mkdtemp(join(dirname(artifactsRoot), 'notarization-'))
   const zipApp = join(root, 'zip', basename(appPath))
   const dmgApp = join(root, 'dmg', basename(appPath))
   const zipOutput = join(root, 'zip-artifacts')
   const dmgOutput = join(root, 'dmg-artifacts')
   try {
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // await verifyMacOSAppUpdateConfig(appPath, update)
     if (update !== undefined) await verifyMacOSAppUpdateConfig(appPath, update)
     await apple.copyApp(appPath, zipApp)
     await apple.copyApp(appPath, dmgApp)
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // await verifyMacOSAppUpdateConfig(zipApp, update)
     // await verifyMacOSAppUpdateConfig(dmgApp, update)
     if (update !== undefined) {
@@ -118,7 +118,7 @@ export async function packageMacOSArtifacts(
     if (failures.length > 0) {
       throw new AggregateError(failures.map(result => result.reason), 'desktop macOS packaging: artifact lanes failed')
     }
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // await verifyMacOSAppUpdateConfig(zipApp, update)
     // await verifyMacOSAppUpdateConfig(dmgApp, update)
     if (update !== undefined) {
@@ -127,14 +127,14 @@ export async function packageMacOSArtifacts(
     }
     apple.verifySignature(zipApp, expected)
     apple.verifySignature(dmgApp, expected)
-    // deepwidgets-trim: packaged_app.rebrand.
+    // berberine-trim: packaged_app.rebrand.
     // const base = `deepseek-harness-${version}-mac-${arch}`
-    const base = `deepwidgets-${version}-mac-${arch}`
+    const base = `berberine-${version}-mac-${arch}`
     const artifacts = [
       [dmgOutput, `${base}.dmg`],
       [zipOutput, `${base}.zip`],
       [zipOutput, `${base}.zip.blockmap`],
-      // deepwidgets-trim: packaged_app.rebrand.
+      // berberine-trim: packaged_app.rebrand.
       // [zipOutput, desktopUpdateMetadataFilename(version, 'darwin', update.channel)],
       ...(update === undefined ? [] : [[zipOutput, desktopUpdateMetadataFilename(version, 'darwin', update.channel)] as const]),
     ] as const

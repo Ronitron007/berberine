@@ -114,9 +114,9 @@ describe('Desktop local packaging configuration', () => {
     const local = localMacOSPackageEnvironment(parent)
     expect(local).toEqual({
       PATH: parent.PATH, HTTPS_PROXY: parent.HTTPS_PROXY, DSH_DESKTOP_NPM_REGISTRY: parent.DSH_DESKTOP_NPM_REGISTRY,
-      // deepwidgets-trim: packaged_app.rebrand.
+      // berberine-trim: packaged_app.rebrand.
       // DSH_DESKTOP_APP_ID: 'com.deepseek.harness', DSH_DESKTOP_UNSIGNED: '1',
-      DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets', DSH_DESKTOP_UNSIGNED: '1',
+      DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine', DSH_DESKTOP_UNSIGNED: '1',
     })
     expect(() => { validateDesktopPackageEnvironment(local, MACOS, { unsigned: true }) }).not.toThrow()
     expect(parent.DSH_DESKTOP_UNSIGNED).toBe('0')
@@ -128,7 +128,7 @@ describe('Desktop local packaging configuration', () => {
       const certificate = join(directory, 'cert.p12')
       await writeFile(certificate, 'fixture-p12')
       const standalone = {
-        DSH_DESKTOP_APP_ID: 'com.rohanmalik.deepwidgets',
+        DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
         DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
         ...MAC_IDENTITY,
         CSC_LINK: certificate,

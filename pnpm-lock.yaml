@@ -348,6 +348,33 @@ importers:
 
   apps/cli:
     dependencies:
+      '@berberine/kit':
+        specifier: workspace:*
+        version: link:../../berberine/kit
+      '@berberine/mcp':
+        specifier: workspace:*
+        version: link:../../berberine/mcp
+      '@berberine/probe':
+        specifier: workspace:*
+        version: link:../../berberine/probe
+      '@berberine/shell':
+        specifier: workspace:*
+        version: link:../../berberine/shell
+      '@berberine/trace':
+        specifier: workspace:*
+        version: link:../../berberine/trace
+      '@berberine/trim':
+        specifier: workspace:*
+        version: link:../../berberine/trim
+      '@berberine/widget-main':
+        specifier: workspace:*
+        version: link:../../berberine/widget-main
+      '@berberine/widget-sample':
+        specifier: workspace:*
+        version: link:../../berberine/widget-sample
+      '@berberine/widgets':
+        specifier: workspace:*
+        version: link:../../berberine/widgets
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../vendor/cordis
@@ -627,33 +654,6 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: link:../../vendor/schemastery
         version: link:../../vendor/schemastery
-      '@deepwidgets/kit':
-        specifier: workspace:*
-        version: link:../../deepwidgets/kit
-      '@deepwidgets/mcp':
-        specifier: workspace:*
-        version: link:../../deepwidgets/mcp
-      '@deepwidgets/probe':
-        specifier: workspace:*
-        version: link:../../deepwidgets/probe
-      '@deepwidgets/shell':
-        specifier: workspace:*
-        version: link:../../deepwidgets/shell
-      '@deepwidgets/trace':
-        specifier: workspace:*
-        version: link:../../deepwidgets/trace
-      '@deepwidgets/trim':
-        specifier: workspace:*
-        version: link:../../deepwidgets/trim
-      '@deepwidgets/widget-main':
-        specifier: workspace:*
-        version: link:../../deepwidgets/widget-main
-      '@deepwidgets/widget-sample':
-        specifier: workspace:*
-        version: link:../../deepwidgets/widget-sample
-      '@deepwidgets/widgets':
-        specifier: workspace:*
-        version: link:../../deepwidgets/widgets
       commander:
         specifier: ^15.0.0
         version: 15.0.0
@@ -1419,20 +1419,20 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
 
-  deepwidgets/kit:
+  berberine/kit:
     dependencies:
+      '@berberine/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@berberine/widget-kit':
+        specifier: workspace:*
+        version: link:../widget-kit
       '@deepseek-ai/dsh-atomic-write':
         specifier: workspace:*
         version: link:../../packages/util/atomic-write
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../packages/util/home-paths
-      '@deepwidgets/shell':
-        specifier: workspace:*
-        version: link:../shell
-      '@deepwidgets/widget-kit':
-        specifier: workspace:*
-        version: link:../widget-kit
       execa:
         specifier: ^10.0.1
         version: 10.0.1
@@ -1453,20 +1453,20 @@ importers:
         specifier: workspace:*
         version: link:../../packages/subprocess/subprocess
 
-  deepwidgets/mcp:
+  berberine/mcp:
     dependencies:
+      '@berberine/shell':
+        specifier: workspace:*
+        version: link:../shell
+      '@berberine/widget-kit':
+        specifier: workspace:*
+        version: link:../widget-kit
       '@deepseek-ai/cordis-plugin-timer':
         specifier: workspace:~
         version: link:../../vendor/timer
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../packages/util/home-paths
-      '@deepwidgets/shell':
-        specifier: workspace:*
-        version: link:../shell
-      '@deepwidgets/widget-kit':
-        specifier: workspace:*
-        version: link:../widget-kit
       '@modelcontextprotocol/client':
         specifier: 2.2.0
         version: 2.2.0
@@ -1507,6 +1507,12 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@berberine/kit':
+        specifier: workspace:*
+        version: link:../kit
+      '@berberine/widgets':
+        specifier: workspace:*
+        version: link:../widgets
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../vendor/cordis
@@ -1519,17 +1525,11 @@ importers:
       '@deepseek-ai/dsh-plugin-manager':
         specifier: workspace:*
         version: link:../../packages/boot/plugin-manager
-      '@deepwidgets/kit':
-        specifier: workspace:*
-        version: link:../kit
-      '@deepwidgets/widgets':
-        specifier: workspace:*
-        version: link:../widgets
       '@types/validate-npm-package-name':
         specifier: 4.0.2
         version: 4.0.2
 
-  deepwidgets/probe:
+  berberine/probe:
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -1547,7 +1547,7 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1
 
-  deepwidgets/shell:
+  berberine/shell:
     dependencies:
       '@openuidev/lang-core':
         specifier: 1.0.1
@@ -1607,12 +1607,12 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@berberine/widget-kit':
+        specifier: workspace:*
+        version: link:../widget-kit
       '@deepseek-ai/dsh-client-ui-theme':
         specifier: workspace:*
         version: link:../../packages/client/ui-theme
-      '@deepwidgets/widget-kit':
-        specifier: workspace:*
-        version: link:../widget-kit
       '@tailwindcss/vite':
         specifier: 4.3.3
         version: 4.3.3(vite@6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.13)(yaml@2.9.0))
@@ -1632,7 +1632,7 @@ importers:
         specifier: 6.4.3
         version: 6.4.3(@types/node@22.20.1)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.13)(yaml@2.9.0)
 
-  deepwidgets/trace:
+  berberine/trace:
     devDependencies:
       '@deepseek-ai/cordis':
         specifier: workspace:~
@@ -1647,13 +1647,13 @@ importers:
         specifier: workspace:*
         version: link:../../packages/host/webserver
 
-  deepwidgets/trim:
+  berberine/trim:
     dependencies:
       '@deepseek-ai/cordis-plugin-logger-console':
         specifier: workspace:~
         version: link:../../vendor/logger-console
 
-  deepwidgets/widget-kit:
+  berberine/widget-kit:
     dependencies:
       '@openuidev/react-lang':
         specifier: 1.0.1
@@ -1677,7 +1677,7 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
 
-  deepwidgets/widget-main:
+  berberine/widget-main:
     dependencies:
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
@@ -1692,23 +1692,23 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@berberine/kit':
+        specifier: workspace:*
+        version: link:../kit
+      '@berberine/mcp':
+        specifier: workspace:*
+        version: link:../mcp
+      '@berberine/widgets':
+        specifier: workspace:*
+        version: link:../widgets
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../vendor/cordis
       '@deepseek-ai/dsh-plugin-manager':
         specifier: workspace:*
         version: link:../../packages/boot/plugin-manager
-      '@deepwidgets/kit':
-        specifier: workspace:*
-        version: link:../kit
-      '@deepwidgets/mcp':
-        specifier: workspace:*
-        version: link:../mcp
-      '@deepwidgets/widgets':
-        specifier: workspace:*
-        version: link:../widgets
 
-  deepwidgets/widget-sample:
+  berberine/widget-sample:
     dependencies:
       '@deepseek-ai/schemastery':
         specifier: link:../../vendor/schemastery
@@ -1717,17 +1717,17 @@ importers:
         specifier: 4.6.6
         version: 4.6.6
     devDependencies:
+      '@berberine/widgets':
+        specifier: workspace:*
+        version: link:../widgets
       '@deepseek-ai/cordis':
         specifier: workspace:~
         version: link:../../vendor/cordis
       '@deepseek-ai/cordis-plugin-timer':
         specifier: workspace:~
         version: link:../../vendor/timer
-      '@deepwidgets/widgets':
-        specifier: workspace:*
-        version: link:../widgets
 
-  deepwidgets/widgets:
+  berberine/widgets:
     dependencies:
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*

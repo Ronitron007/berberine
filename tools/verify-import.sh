@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Exit 0 only when the import commit equals the upstream commit in UPSTREAM.md,
-# except for the deepWidgets files listed in OWN, and that commit is on master.
+# except for the berberine files listed in OWN, and that commit is on master.
 set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 REV="${1:-HEAD}"

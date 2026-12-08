@@ -47,7 +47,7 @@ async function renderConsent(request: Request, env: Env): Promise<Response> {
   const scopes = SCOPES.map((scope) =>
     `<li><label><input type="checkbox" name="scope" value="${scope}"${requested.includes(scope) ? ' checked' : ''}> <code>${scope}</code>: ${escapeHtml(SCOPE_WORDS[scope] ?? scope)}</label></li>`).join('')
   const body = `
-<p>An agent asks to use widgets on your device through the deepWidgets relay.</p>
+<p>An agent asks to use widgets on your device through the berberine relay.</p>
 <dl>
   <dt>Client name (self-declared)</dt><dd>${escapeHtml(facts.clientName)}</dd>
   <dt>Client id</dt><dd><code>${escapeHtml(facts.clientId)}</code></dd>

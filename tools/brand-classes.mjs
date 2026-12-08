@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The class check of the brand look (PR #244, finding `undefined_palette_classes`). Each class that a part of
- * `deepwidgets/shell/src/ui` or a file of `deepwidgets/shell/src/main-widget` writes must give at least one CSS rule.
+ * `berberine/shell/src/ui` or a file of `berberine/shell/src/main-widget` writes must give at least one CSS rule.
  * A class that Tailwind can not resolve, such as `bg-hive` with no `--color-hive` in the theme, gives no rule and no
  * build error. Thus a part loses its look with no warning, and this check finds it.
  * - The classes: each string in a `className` attribute or property, and each string argument of `cva`, `clsx`, and
@@ -30,8 +30,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const SHELL = join(ROOT, 'deepwidgets/shell')
-const TEMPLATE = join(ROOT, 'deepwidgets/mcp/widget/template')
+const SHELL = join(ROOT, 'berberine/shell')
+const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
 const ts = createRequire(join(ROOT, 'package.json'))('typescript')
 
 /** Classes that give no CSS rule by design. */
@@ -59,7 +59,7 @@ const FORBIDDEN = [
 /** Functions whose string arguments are classes. */
 const CLASS_CALLS = new Set(['cva', 'clsx', 'cn'])
 
-const work = realpathSync(await mkdtemp(join(tmpdir(), 'deepwidgets-brand-classes-')))
+const work = realpathSync(await mkdtemp(join(tmpdir(), 'berberine-brand-classes-')))
 const results = []
 function check(name, ok, detail = '') {
   results.push({ name, ok: Boolean(ok) })
@@ -205,7 +205,7 @@ try {
 
   const staging = join(work, 'template', 'staging')
   mkdirSync(staging, { recursive: true })
-  const kit = join(ROOT, 'deepwidgets/widget-kit')
+  const kit = join(ROOT, 'berberine/widget-kit')
   const lang = folder(kit, '@openuidev/react-lang')
   stageWith(staging, TEMPLATE, {
     extras: {},
@@ -216,8 +216,8 @@ try {
       '@types/react-dom': folder(kit, '@types/react-dom'),
       '@openuidev/react-lang': lang,
       'zod': folder(lang, 'zod'),
-      '@deepwidgets/widget-kit': realpathSync(kit),
-      '@deepwidgets/shell': realpathSync(SHELL),
+      '@berberine/widget-kit': realpathSync(kit),
+      '@berberine/shell': realpathSync(SHELL),
     },
   })
   const pageOut = join(work, 'template', 'out')
