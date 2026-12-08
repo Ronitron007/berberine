@@ -799,6 +799,40 @@ async function awaitPart(client, base, token, agentId) {
       !firstRun.isError && replay.body?.replayed === true && replayAll.body?.status === 'changed' && replayAll.body.changes.length === 1 && replayAll.body.changes[0].outcome === 'ok',
       JSON.stringify({ first: firstRun.body, replay: replay.body, all: replayAll.body }))
 
+    // changed_cursor_untested: a consumer chain against a writer. Each next wait starts from the cursor of the result
+    // before, also of a changed result. Each record of the first widget must arrive one time, in order, with no reset.
+    const chainStart = await cursor()
+    await inspector.run(`
+      const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      mc.chainDone = false
+      mc.chain = (async () => {
+        for (let i = 0; i < 30; i += 1) {
+          const pick = i % 3
+          if (pick === 0) await mc.w.update(${JSON.stringify(AWAIT_A)}, (s) => ({ ...s, n: s.n + 1 }), { by: 'await-timer' })
+          else if (pick === 1) await mc.w.call(${JSON.stringify(AWAIT_A)}, 'poke', {}, { caller: 'await-chain' })
+          else await mc.w.call(${JSON.stringify(AWAIT_A)}, 'noWrite', {}, { caller: 'await-chain' })
+          await pause(Math.floor(Math.random() * 12))
+        }
+        mc.chainDone = true
+      })()
+      return true`)
+    const chainSeqs = []
+    let chainCursor = chainStart
+    let chainResets = 0
+    let chainChanged = 0
+    for (let round = 0; round < 200; round += 1) {
+      const doneBefore = await inspector.run('return mc.chainDone')
+      const answer = await tool('widget_await', { since: chainCursor, slugs: [AWAIT_A], timeoutMs: 400 })
+      if (answer.body?.status === 'reset') chainResets += 1
+      if (answer.body?.status === 'changed') { chainChanged += 1; chainSeqs.push(...answer.body.changes.map((change) => change.seq)) }
+      chainCursor = answer.body?.cursor
+      if (answer.body?.status === 'timeout' && doneBefore === true) break
+    }
+    const chainTruth = await inspector.run(`return mc.w.changes(${JSON.stringify(chainStart)}).changes.filter((change) => change.slug === ${JSON.stringify(AWAIT_A)}).map((change) => change.seq)`)
+    check('a consumer chain that waits from the cursor of each result, also of a changed result, gets each record of the widget one time, in order, with no reset',
+      chainTruth.length === 40 && chainChanged > 1 && chainResets === 0 && JSON.stringify(chainSeqs) === JSON.stringify(chainTruth),
+      JSON.stringify({ got: chainSeqs.length, truth: chainTruth.length, changed: chainChanged, resets: chainResets, missing: chainTruth.filter((seq) => !chainSeqs.includes(seq)).slice(0, 10), doubled: chainSeqs.filter((seq, index) => chainSeqs.indexOf(seq) !== index).slice(0, 10) }))
+
     await installedAwait(tool, base, holdWait, shape)
 
     // No change in the time limit.
