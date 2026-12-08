@@ -6,6 +6,9 @@
  * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
  * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
  * process B: a fake server with a wrong proof gets zero /mcp POSTs and id 3 gets -32001. No --app exits 2.
+ * process C (turn_delivery.acceptance): a widget_await of 45 s with no change gives timeout; a notifications/cancelled
+ * during a second wait brings the listener count of the host back; a SIGKILL of the host during a wait gives
+ * outcome-unknown, and after the host starts again the same cursor gives reset.
  * Prints `connect-adapter: pass` and exits 0 only when every check passes. Needs `corepack pnpm run build:artifacts` first.
  */
 import { spawn } from 'node:child_process'
@@ -228,6 +231,97 @@ async function main() {
   b.child.stdin.end()
   await b.exit
   fake.close()
+
+  host = await heldChecks(host, port, inspectPort)
+}
+
+/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
+const HELD_MS = 45_000
+/** A slug with no widget: no record matches it, and a slug with no widget yet is valid (`turn_delivery.tool`). */
+const QUIET_SLUG = 'connect-adapter-quiet'
+
+/** The listener count of the service `widgets` in the host (`listening()`), as `awaitPart` of tools/widgets-mcp.mjs reads it. */
+const LISTENING = `
+  if (mc.w === undefined) {
+    mc.wFiber = mc.loader.ctx.plugin({ name: 'connect-adapter-listening', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets } })
+    await mc.wFiber
+  }
+  return mc.w.listening()
+`
+
+/** The JSON body of a tools/call result line. */
+function toolBody(line) {
+  const result = line?.result
+  if (result?.structuredContent !== undefined) return result.structuredContent
+  try { return JSON.parse(result?.content?.[0]?.text ?? 'null') } catch { return null }
+}
+
+/**
+ * turn_delivery.acceptance, the rows of the stdio adapter with a CLI host: a wait of 45 s with no change gives timeout,
+ * a cancel on stdin ends the wait in the host, and a kill of the host during a wait gives outcome-unknown, then reset
+ * for the same cursor after the host starts again. The first two run at the same time.
+ * @returns the host that runs at the end.
+ */
+async function heldChecks(host, port, inspectPort) {
+  const env = { BERBERINE_HOME: home, DSH_HOME: home }
+  const c = adapter(env)
+  let id = 100
+  const call = (name, args) => {
+    id += 1
+    c.send({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } })
+    return id
+  }
+  const answer = (callId, ms = 30_000) => until(`the answer of id ${String(callId)}`, () => answerOf(c, callId), ms)
+  const cursor = async () => toolBody(await answer(call('widget_changes', {})))?.cursor
+  let inspector = await connectInspector(inspectPort)
+  const listening = () => inspector.run(LISTENING)
+  const heldUntil = async (count) => { await until(`${String(count)} listeners`, async () => (await listening()) === count, 10_000); return true }
+  try {
+    const idle = await listening()
+    const since = await cursor()
+
+    // A wait of 45 s with no change, and a cancel on stdin during a second wait, at the same time.
+    const started = Date.now()
+    const waitId = call('widget_await', { since, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    const waitAnswer = answer(waitId, HELD_MS + 30_000).then((line) => ({ line, ms: Date.now() - started }))
+    await heldUntil(idle + 1)
+    const cancelId = call('widget_await', { since, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    await heldUntil(idle + 2)
+    c.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: cancelId, reason: 'connect-adapter check' } })
+    let afterCancel
+    try { await heldUntil(idle + 1); afterCancel = idle + 1 } catch { afterCancel = await listening() }
+    const waited = await waitAnswer
+    const body = toolBody(waited.line)
+    check('a wait of 45 s with no change through the adapter gives timeout; the 10 s send budget does not end it',
+      body?.status === 'timeout' && typeof body.cursor === 'string' && waited.ms >= HELD_MS - 50,
+      `after ${String(waited.ms)} ms: ${JSON.stringify(waited.line).slice(0, 300)}`)
+    const settled = await listening()
+    check('a cancel on stdin during a wait ends the wait in the host: the listener count returns to its old value, and the cancelled id gets no line',
+      afterCancel === idle + 1 && settled === idle && answerOf(c, cancelId) === undefined,
+      JSON.stringify({ idle, afterCancel, settled, cancelled: answerOf(c, cancelId) }))
+
+    // A kill of the host during a wait.
+    const killSince = await cursor()
+    const killId = call('widget_await', { since: killSince, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    await heldUntil(idle + 1)
+    inspector.close()
+    host.kill('SIGKILL')
+    await new Promise((done) => { if (host.exitCode !== null || host.signalCode !== null) done(); else host.once('exit', done) })
+    const killed = await answer(killId, 15_000)
+    // The case starts the host again before the next case.
+    inspectPort = await freePort()
+    host = await startHost(port, inspectPort)
+    inspector = await connectInspector(inspectPort)
+    const again = toolBody(await answer(call('widget_await', { since: killSince, slugs: [QUIET_SLUG], timeoutMs: 2000 }), 30_000))
+    check('a kill of the host during a wait through the adapter gives outcome-unknown; after the host starts again, the same cursor gives reset',
+      killed.error?.code === -32002 && killed.error?.data?.reason === 'outcome-unknown' && again?.status === 'reset',
+      `${JSON.stringify({ killed: killed.error, again })} adapter log: ${c.err().trim().split('\n').at(-1) ?? ''}`.slice(0, 600))
+  } finally {
+    inspector.close()
+    c.child.stdin.end()
+    await c.exit
+  }
+  return host
 }
 
 try {
