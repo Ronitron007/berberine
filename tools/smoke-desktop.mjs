@@ -113,7 +113,13 @@
  * the menu and change no window data. After window_set of an agent changes the layer and the lock, the open menu shows
  * the new check marks. At 80 by 80 and at 200 by 120, the more button opens a native menu with the same items, and
  * each item works through its click function (a script can not drive the mouse in a native menu). The check saves
- * small-80.png. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
+ * small-80.png. The wide pill (window_manager.pill.buttons): with the hook point in the window and out of the pill,
+ * the bar view is the narrow pill and no window button shows. With the hook point in the narrow pill, the bar view
+ * becomes the wide pill, the Close button and the Minimise button show, and the screen rects of the grip and of the
+ * more button do not change. With the hook point on the Close button, the pill stays wide. With the hook point back on
+ * the page, the pill becomes narrow, and the grip stays in place. The check saves wide.png. A click of the Minimise
+ * button makes the chip, and the record has minimised true. A click of the Close button hides the window, and the
+ * record has shown false. At 80 by 80, the pill stays narrow. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
  * and the items: Lock position makes isMovable() false, then true again. Keep on top makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
  * closes the menu. The Host gets each choice: the next frame has it (wm.store). A drag on the grip (mouse down and up in
@@ -135,7 +141,8 @@
  * a release in the chip, with the hook point moved between them) moves the chip and not the window. A click on the
  * chip (a press and a release with no move) closes the chip and shows the window at its last size and place, and the
  * record has minimised false. After Minimise, Turn off, and Turn on, the new window of sample is still a chip. A
- * script in the page of sample finds no bar element, and its call of /api/widget-windows/sample gets 404.
+ * script in the page of sample finds no bar element and no window button, and its call of /api/widget-windows/sample
+ * gets 404.
  * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
  * of the page in device pixels, with pixels of more than one color. Its text item must give the size of the PNG. With
  * the bar shown, the top band of the image must be the same as with the bar hidden. Under a window that covers it, the
@@ -329,7 +336,10 @@ const TILES_SHOTS = join(tmpdir(), 'berberine-main-tiles')
 const SETTINGS_TAB = 2
 /** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
 const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
-/** The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, and with the menu (window_manager.pill). */
+/**
+ * The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, with the menu, and with the
+ * wide pill (window_manager.pill, window_manager.pill.buttons).
+ */
 const WM_PILL_SHOTS = join(tmpdir(), 'berberine-wm-pill')
 /** The folder of the screenshot of the chip of sample of DSH_SMOKE_WM (window_manager.pill). */
 const WM_CHIP_SHOTS = join(tmpdir(), 'berberine-wm-chip')
@@ -1178,6 +1188,14 @@ async function checkWindows(deadline) {
  * is the chip of the window, or null. `chipText()` gives the title and the value that the chip page shows.
  * `pressChip(delta)` puts the hook point at the center of the chip, sends a mouse down to the chip, moves the hook point
  * by `delta`, and sends a mouse up: a drag, or a click for no move. `captureChip()` gives the raw bitmap of the chip.
+ * `read().wide` is true while the pill is wide (window_manager.pill.buttons). `screenRect(name)` gives the screen rect
+ * of one control of the bar. `onGrip()` puts the hook point on the grip, waits for the width of the pill, and gives the
+ * grip point in screen points and in the view: the hook point in the narrow pill makes the pill wide, and the grip keeps
+ * its place on the screen while its place in the view changes. `windowButtons()` gives each window button of the bar
+ * page with its rect and whether it shows inside the view. `pressButton(name)` makes the pill wide, puts the hook point
+ * on the window button `name`, and clicks it. `onMore()` puts the hook point on the more button, as the mouse of the
+ * operator before a click, and waits for the wide pill when the window fits it. The more menu of `click(name)` opens
+ * after `onMore()`.
  */
 function wmMain(deadline, body) {
   return withWidgetWindows(deadline, `async function () {
@@ -1213,6 +1231,7 @@ function wmMain(deadline, body) {
         ownRenderer: contents.getOSProcessId() !== window.webContents.getOSProcessId(),
         bounds: window.getBounds(), barBounds: bar.view.getBounds(),
         menu: barEntry()?.menu === true,
+        wide: barEntry()?.wide === true,
         // The native menu of a small window while it is open: its items.
         popup: barEntry()?.popup?.items.map((item) => ({ label: item.label, type: item.type, checked: item.checked, enabled: item.enabled, visible: item.visible })) ?? null,
         movable: window.isMovable(), top: window.isAlwaysOnTop(), resizable: window.isResizable(),
@@ -1268,8 +1287,60 @@ function wmMain(deadline, body) {
       input([{ type: 'mouseMove', ...point }, { type: 'mouseDown', ...point, button: 'left', clickCount: 1 }, { type: 'mouseUp', ...point, button: 'left', clickCount: 1 }])
       return undefined
     }
-    const openMenu = async () => {
+    // The screen rect of one control of the bar: the window is frameless, so its content starts at its bounds.
+    const screenRect = async (name) => {
+      const box = await inView(name)
+      if (box === null) return null
+      const { bounds, barBounds } = read()
+      return { x: bounds.x + barBounds.x + box.x, y: bounds.y + barBounds.y + box.y, width: box.width, height: box.height }
+    }
+    const centerOf = (box) => ({ x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) })
+    // The hook point on the more button, as the mouse of the operator before a click. A window that fits the wide pill
+    // gets the wide pill (window_manager.pill.buttons).
+    const onMore = async () => {
       if (!(await hoverWindow()).ok) return 'the pill does not show with the hook point in the window'
+      const more = await screenRect('more')
+      if (more === null) return 'the pill has no more button inside its view'
+      hover(centerOf(more))
+      const fits = read().bounds.width >= 96
+      return (await until((wm) => wm.wide === fits, 1000)).ok ? undefined : 'the pill is not ' + (fits ? 'wide' : 'narrow') + ' with the hook point on the more button'
+    }
+    const onGrip = async () => {
+      const hovered = await hoverWindow()
+      if (!hovered.ok) return 'the pill does not show with the hook point in the window'
+      const grip = await screenRect('grip')
+      if (grip === null) return 'the pill has no grip inside its view'
+      const start = centerOf(grip)
+      hover(start)
+      // Two hover checks, then the bar page takes the width of its view.
+      await sleep(300)
+      const box = await inView('grip')
+      if (box === null) return 'the pill has no grip inside its view after the hook point went on it'
+      const { bounds, barBounds } = read()
+      const local = { x: start.x - bounds.x - barBounds.x, y: start.y - bounds.y - barBounds.y }
+      if (local.x < box.x || local.x >= box.x + box.width || local.y < box.y || local.y >= box.y + box.height) return 'the grip moved when the hook point went on it: ' + JSON.stringify({ start, barBounds, box })
+      return { before: bounds, start, local }
+    }
+    const windowButtons = async () => {
+      const boxes = JSON.parse(await contents.executeJavaScript('JSON.stringify(["close-button", "minimise-button"].map((name) => { const item = document.querySelector("[data-bar=" + name + "]"); const box = item?.getBoundingClientRect(); return { name, box: box === undefined ? null : { x: box.x, y: box.y, width: box.width, height: box.height }, color: item === null ? null : getComputedStyle(item).backgroundColor } }))'))
+      const view = read().barBounds
+      return boxes.map((item) => ({ ...item, shown: item.box !== null && item.box.width > 0 && item.box.height > 0 && item.box.x >= 0 && item.box.y >= 0 && item.box.x + item.box.width <= view.width && item.box.y + item.box.height <= view.height }))
+    }
+    const pressButton = async (name) => {
+      const grip = await onGrip()
+      if (typeof grip === 'string') return grip
+      if (!(await until((wm) => wm.wide, 3000)).ok) return 'the pill did not become wide with the hook point on the grip'
+      const button = await screenRect(name)
+      if (button === null) return 'the wide pill has no visible ' + name + ' inside its view'
+      // The hook point on the button keeps the pill wide, also when the press sends its hint.
+      hover(centerOf(button))
+      await sleep(200)
+      if (!read().wide) return 'the pill became narrow with the hook point on ' + name
+      return press(name)
+    }
+    const openMenu = async () => {
+      const onButton = await onMore()
+      if (onButton !== undefined) return onButton
       if (read().menu) return undefined
       const failed = await press('more')
       if (failed !== undefined) return failed
@@ -1345,16 +1416,9 @@ function wmMain(deadline, body) {
       return { page: { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }, bar: null }
     }
     const drag = async (delta) => {
-      const hovered = await hoverWindow()
-      if (!hovered.ok) return 'the bar does not show with the hook point in the window'
-      const box = await inView('grip')
-      if (box === null) return 'the pill has no grip inside its view'
-      const local = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
-      const before = hovered.value.bounds
-      // The control rectangle is in the bar view. The view sits at its bounds in the content of the window.
-      const view = hovered.value.barBounds
-      const start = { x: before.x + view.x + local.x, y: before.y + view.y + local.y }
-      hover(start)
+      const grip = await onGrip()
+      if (typeof grip === 'string') return grip
+      const { before, start, local } = grip
       input([{ type: 'mouseMove', ...local }, { type: 'mouseDown', ...local, button: 'left', clickCount: 1 }])
       // Electron main reads the hook point when the drag starts. Move the point only after that, or after 1 s.
       const started = await until((wm) => wm.dragging, 1000)
@@ -1406,6 +1470,7 @@ async function checkWmSteps(deadline) {
   const failed = await checkWmPill(deadline)
     ?? await checkWmAgentRaces(deadline)
     ?? await checkWmSmallWindow(deadline)
+    ?? await checkWmPillButtons(deadline)
     ?? await checkWmButtons(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
@@ -1423,7 +1488,7 @@ async function checkWmSteps(deadline) {
   if (page === undefined) return 'wm: no renderer page for the window of sample'
   const reach = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ bar: document.querySelector('[data-berberine-bar], [data-bar]') !== null, frames: window.frames.length })", deadline)))
   note(`wm page reach: ${JSON.stringify(reach)}`)
-  if (reach.bar !== false) return `wm: a script in the page of sample finds a bar element: ${JSON.stringify(reach)}`
+  if (reach.bar !== false) return `wm: a script in the page of sample finds a bar element or a window button: ${JSON.stringify(reach)}`
   const fromPage = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl,
     "fetch('/api/widget-windows/sample', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ layer: 'normal' }) }).then((answer) => JSON.stringify({ status: answer.status }))",
     deadline, true)))
@@ -1781,12 +1846,25 @@ async function checkWmAgentMarks(deadline) {
   return undefined
 }
 
+/** True for a rect of a control: an object with x, y, width, and height. */
+function isRect(value) {
+  return typeof value === 'object' && value !== null
+}
+
+/** True when two rects of a control are the same, to half a point. */
+function sameRect(a, b) {
+  return isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
+}
+
 /**
  * window_manager.pill (small_window_menu_clips_close): a window too small for the menu in the window opens the same
  * items as a native menu, which macOS draws outside the window. The check makes the window of sample 80 by 80, then 200
- * by 120. At each size, a click of the more button opens the native menu with Keep on top (a mark), Lock position (no
- * mark), Minimise, and Close, each enabled, and the view stays the pill. A script can not drive the mouse in a native
- * menu, so the check closes it with closePopup and runs each item with its click function, as a choice does: Keep on top
+ * by 120. At each size, the hook point goes on the more button, as the mouse of the operator before a click. A click of
+ * the more button then opens the native menu with Keep on top (a mark), Lock position (no mark), Minimise, and Close,
+ * each enabled. With the hook point on the native menu, out of the pill, the view stays the pill: the wide pill at 200
+ * by 120, and the narrow pill at 80 by 80, which is too narrow for the wide pill (window_manager.pill.buttons). The
+ * screen rects of the grip and of the more button are the same as before the hook point went on the pill. A script can
+ * not drive the mouse in a native menu, so the check closes it with closePopup and runs each item with its click function, as a choice does: Keep on top
  * makes isAlwaysOnTop() false, and Lock position makes isMovable() false, then each one goes back. Minimise makes the
  * window a chip, and a click on the chip shows the window again. Close hides the window, the record of the host has
  * shown false, and the action show of main shows it again. At 80 by 80, the check saves
@@ -1803,19 +1881,37 @@ async function checkWmSmallWindow(deadline) {
       if (!(await hoverWindow()).ok) return { failed: 'the pill does not show in the small window' }
       await sleep(300)
       const shot = ${size.width === 80 ? 'await capture()' : 'null'}
-      const failed = await press('more')
+      const narrow = { grip: await screenRect('grip'), more: await screenRect('more') }
+      const failed = await onMore() ?? await press('more')
       if (failed !== undefined) return { failed }
       const popped = await until((wm) => wm.popup !== null, 3000)
-      return { ok: popped.ok, popup: popped.value.popup, menu: popped.value.menu, barBounds: popped.value.barBounds, bounds: popped.value.bounds, shot }`)
+      // The mouse goes onto the native menu: in the window, under the pill, and out of the wide pill.
+      const { bounds, barBounds } = read()
+      hover({ x: bounds.x + barBounds.x + 20, y: bounds.y + barBounds.y + barBounds.height + 20 })
+      await sleep(400)
+      const open = read()
+      const rects = { grip: await screenRect('grip'), more: await screenRect('more') }
+      return { ok: popped.ok, popup: open.popup, menu: open.menu, wide: open.wide, barBounds: open.barBounds, bounds: open.bounds, narrow, rects, shot }`)
     note(`wm small ${String(size.width)}x${String(size.height)} more: ${JSON.stringify({ ...opened, shot: opened?.shot === null ? null : 'taken' })}`)
     if (opened?.failed !== undefined) return `wm: ${String(opened.failed)}: ${JSON.stringify(opened.value ?? null)}`
     if (opened?.shot) await saveWmShot('small-80.png', opened.shot)
-    const pill = { x: size.width - 6 - 52, y: 6, width: 52, height: 24 }
+    // The window of 200 by 120 fits the wide pill, and the window of 80 by 80 does not (window_manager.pill.buttons).
+    const wide = size.width >= 96
+    const pill = { x: size.width - 6 - (wide ? 90 : 52), y: 6, width: wide ? 90 : 52, height: 24 }
     const items = JSON.stringify((opened?.popup ?? []).map((item) => [item.label || item.type, item.checked, item.enabled, item.visible]))
     const want = JSON.stringify([['Keep on top', true, true, true], ['Lock position', false, true, true], ['separator', false, true, true], ['Minimise', false, true, true], ['Close', false, true, true]])
-    if (opened?.ok !== true || items !== want || opened.menu !== false || JSON.stringify(opened.barBounds) !== JSON.stringify(pill)) {
-      await wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } window.setSize(320, 300); return true').catch(() => undefined)
-      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with Keep on top, Lock position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu, barBounds: opened?.barBounds, pill })}`
+    const closeAndRestore = () => wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } window.setSize(320, 300); return true').catch(() => undefined)
+    if (opened?.ok !== true || items !== want || opened.menu !== false) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with Keep on top, Lock position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu })}`
+    }
+    if (opened.wide !== wide || JSON.stringify(opened.barBounds) !== JSON.stringify(pill)) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the pill is not ${wide ? 'wide' : 'narrow'} while the native menu is open and the hook point is on the menu: ${JSON.stringify({ wide: opened.wide, barBounds: opened.barBounds, pill })}`
+    }
+    if (!sameRect(opened.narrow?.grip, opened.rects?.grip) || !sameRect(opened.narrow?.more, opened.rects?.more)) {
+      await closeAndRestore()
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the grip or the more button moved on the screen when the native menu opened: ${JSON.stringify({ before: opened.narrow, open: opened.rects })}`
     }
     const chosen = await wmMain(deadline, `
       const steps = []
@@ -1865,6 +1961,159 @@ async function checkWmSmallWindow(deadline) {
     if (back?.ok !== true || shown !== true || restored?.ok !== true) return `wm: the window of sample did not come back at 320 by 300 after the native menu: ${JSON.stringify({ back, shown, restored: restored?.value?.bounds })}`
   }
   return undefined
+}
+
+/**
+ * window_manager.pill.buttons: the wide pill with the Close button and the Minimise button. The check gathers each
+ * finding, so a failed run names each one.
+ * - With the hook point in the window and out of the pill, the bar view is the narrow pill of 52 by 24 points, and no
+ *   window button shows.
+ * - With the hook point in the narrow pill (on the grip), the bar view becomes the wide pill, and both window buttons
+ *   show left of the grip: the red Close button first, the yellow Minimise button second. The screen rects of the grip
+ *   and of the more button do not change. The check saves wide.png. The marks × and − show with the mouse of the bar
+ *   view on the Close button, and they do not show with it on the gap between the buttons.
+ * - With the hook point on the Close button, in the wide pill and out of the narrow pill, the pill stays wide over four
+ *   hover checks.
+ * - With the hook point back on the page, the pill becomes narrow, and the grip stays in place.
+ * - A click of the Minimise button makes the chip, and the record of the host has minimised true. A click on the chip
+ *   shows the window again.
+ * - A click of the Close button hides the window, and the record has shown false. The action show of main shows it
+ *   again.
+ * - At 80 by 80, the hook point in the narrow pill keeps the narrow pill, and no window button shows.
+ */
+async function checkWmPillButtons(deadline) {
+  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
+  const widths = await wmMain(deadline, `
+    const hovered = await hoverWindow()
+    if (!hovered.ok) return { failed: 'the pill does not show with the hook point in the window' }
+    await sleep(300)
+    const rest = { value: read(), buttons: await windowButtons(), grip: await screenRect('grip'), more: await screenRect('more') }
+    if (rest.grip === null || rest.more === null) return { failed: 'the narrow pill has no grip or no more button inside its view', rest }
+    hover(centerOf(rest.grip))
+    const widened = await until((wm) => wm.wide, 3000)
+    // The bar page takes the width after the view does: wait for the Close button inside the view.
+    const closeBox = await inView('close-button')
+    await sleep(200)
+    const wide = { ok: widened.ok && closeBox !== null, value: read(), buttons: await windowButtons(), grip: await screenRect('grip'), more: await screenRect('more'), shot: await capture() }
+    if (closeBox === null) {
+      hover({ x: -100000, y: -100000 })
+      return { failed: 'the wide pill shows no Close button inside its view', rest, wide: { ...wide, shot: null } }
+    }
+    // The marks × and − show while the mouse is over a window button, and not over the gap between the buttons.
+    const marksAt = async (point) => {
+      input([{ type: 'mouseMove', ...point }])
+      await sleep(150)
+      return JSON.parse(await contents.executeJavaScript('JSON.stringify([...document.querySelectorAll("[data-bar=buttons] .mark")].map((mark) => getComputedStyle(mark).visibility))'))
+    }
+    wide.marks = {
+      gap: await marksAt({ x: Math.round(closeBox.x + closeBox.width + 4), y: Math.round(closeBox.y + closeBox.height / 2) }),
+      button: await marksAt(centerOf(closeBox)),
+    }
+    hover(centerOf(await screenRect('close-button')))
+    // Four hover checks with the hook point on the Close button.
+    await sleep(400)
+    const onClose = { value: read(), buttons: await windowButtons() }
+    await hoverWindow()
+    const narrowed = await until((wm) => !wm.wide, 3000)
+    await sleep(300)
+    const back = { ok: narrowed.ok, value: read(), buttons: await windowButtons(), grip: await screenRect('grip') }
+    hover({ x: -100000, y: -100000 })
+    return { rest, wide, onClose, back }`)
+  const shot = widths?.wide?.shot
+  note(`wm pill buttons: ${JSON.stringify({ ...widths, wide: widths?.wide === undefined ? undefined : { ...widths.wide, shot: shot ? 'taken' : null } })}`)
+  if (widths?.failed !== undefined) return `wm buttons: ${String(widths.failed)}`
+  if (shot) await saveWmShot('wide.png', shot)
+  const problems = []
+  const { rest, wide, onClose, back } = widths ?? {}
+  const width = rest?.value?.bounds?.width
+  const narrowPill = { x: width - 6 - 52, y: 6, width: 52, height: 24 }
+  const widePill = { x: width - 6 - 90, y: 6, width: 90, height: 24 }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const noneShown = (buttons) => buttons?.length === 2 && buttons.every((item) => !item.shown)
+  const bothShown = (buttons) => buttons?.length === 2 && buttons.every((item) => item.shown)
+  if (!same(rest?.value?.barBounds, narrowPill) || rest.value.wide || !noneShown(rest.buttons)) {
+    problems.push(`with the hook point out of the pill, the bar view is not the narrow pill of 52 by 24 points with no window button: ${JSON.stringify({ barBounds: rest?.value?.barBounds, narrowPill, buttons: rest?.buttons })}`)
+  }
+  const [close, minimise] = wide?.buttons ?? []
+  const view = wide?.value?.barBounds
+  const gripInView = isRect(wide?.grip) && view !== undefined ? wide.grip.x - wide.value.bounds.x - view.x : null
+  const ordered = isRect(close?.box) && isRect(minimise?.box) && gripInView !== null && close.box.x < minimise.box.x && minimise.box.x + minimise.box.width <= gripInView
+  const colored = close?.color === 'rgb(255, 95, 87)' && minimise?.color === 'rgb(254, 188, 46)'
+  if (wide?.ok !== true || !same(view, widePill) || !bothShown(wide.buttons) || !ordered || !colored) {
+    problems.push(`with the hook point in the narrow pill, the bar view is not the wide pill with the red Close button and the yellow Minimise button left of the grip: ${JSON.stringify({ ok: wide?.ok, barBounds: view, widePill, buttons: wide?.buttons, gripInView })}`)
+  }
+  if (!sameRect(wide?.grip, rest?.grip) || !sameRect(wide?.more, rest?.more)) {
+    problems.push(`the grip or the more button moved on the screen when the pill became wide: ${JSON.stringify({ narrow: { grip: rest?.grip, more: rest?.more }, wide: { grip: wide?.grip, more: wide?.more } })}`)
+  }
+  if (!same(wide?.marks?.gap, ['hidden', 'hidden']) || !same(wide?.marks?.button, ['visible', 'visible'])) {
+    problems.push(`the marks × and − do not show only while the mouse is over a window button: ${JSON.stringify(wide?.marks)}`)
+  }
+  if (onClose?.value?.wide !== true || !same(onClose.value.barBounds, widePill) || !bothShown(onClose.buttons)) {
+    problems.push(`with the hook point on the Close button, the pill did not stay wide with both window buttons: ${JSON.stringify({ wide: onClose?.value?.wide, barBounds: onClose?.value?.barBounds, buttons: onClose?.buttons })}`)
+  }
+  if (back?.ok !== true || !same(back.value.barBounds, narrowPill) || !noneShown(back.buttons) || !sameRect(back.grip, rest?.grip)) {
+    problems.push(`with the hook point back on the page, the pill did not become narrow with the grip in place: ${JSON.stringify({ ok: back?.ok, barBounds: back?.value?.barBounds, buttons: back?.buttons, grip: back?.grip, restGrip: rest?.grip })}`)
+  }
+
+  // A click of the Minimise button: the same command as Minimise in the menu.
+  const minimised = await wmMain(deadline, `
+    const failed = await pressButton('minimise-button')
+    if (failed !== undefined) return { failed }
+    const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.chip.loaded && wm.pending === null && wm.host?.minimised === true, 5000)
+    hover({ x: -100000, y: -100000 })
+    return { ok: chipped.ok, visible: chipped.value.visible, chip: chipped.value.chip, host: chipped.value.host }`)
+  const minimisedRecord = await recordOf()
+  const opened = await wmMain(deadline, `
+    const pressed = read().chip === null ? 'no chip' : await pressChip({ x: 0, y: 0 })
+    hover({ x: -100000, y: -100000 })
+    const back = await until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)
+    return { pressed, ok: back.ok, visible: back.value.visible }`)
+  note(`wm Minimise button: ${JSON.stringify({ minimised, record: minimisedRecord, opened })}`)
+  if (minimised?.failed !== undefined) problems.push(`the Minimise button: ${String(minimised.failed)}`)
+  else if (minimised?.ok !== true) problems.push(`a click of the Minimise button did not hide the window and show its chip: ${JSON.stringify(minimised)}`)
+  if (minimisedRecord?.minimised !== true) problems.push(`after a click of the Minimise button, the record of the host does not have minimised true: ${JSON.stringify(minimisedRecord)}`)
+  if (opened?.ok !== true) return `wm buttons: ${[...problems, `a click on the chip did not show the window again: ${JSON.stringify(opened)}`].join('; ')}`
+
+  // A click of the Close button: the same command as Close in the menu.
+  const closed = await wmMain(deadline, `
+    const failed = await pressButton('close-button')
+    if (failed !== undefined) return { failed }
+    const hidden = await until((wm) => !wm.visible && wm.pending === null, 5000)
+    hover({ x: -100000, y: -100000 })
+    return { ok: hidden.ok, visible: hidden.value.visible }`)
+  const closedRecord = await recordOf()
+  const showed = await mainWindowAction('show', 'sample', deadline)
+  const shown = await waitWindowShown('sample', true, soon())
+  note(`wm Close button: ${JSON.stringify({ closed, record: closedRecord, showed, shown })}`)
+  if (closed?.failed !== undefined) problems.push(`the Close button: ${String(closed.failed)}`)
+  else if (closed?.ok !== true) problems.push(`a click of the Close button did not hide the window: ${JSON.stringify(closed)}`)
+  if (closedRecord?.shown !== false) problems.push(`after a click of the Close button, the record of the host does not have shown false: ${JSON.stringify(closedRecord)}`)
+  if (showed?.ok !== true || shown !== true) return `wm buttons: ${[...problems, `the action show of main did not show the window again: ${JSON.stringify({ showed, shown })}`].join('; ')}`
+
+  // A window too narrow for the wide pill keeps the narrow pill.
+  const small = await wmMain(deadline, `
+    try {
+      window.setSize(80, 80)
+      const sized = await until((wm) => wm.bounds.width === 80 && wm.bounds.height === 80, 3000)
+      if (!sized.ok) return { failed: 'the window did not take the size 80 by 80' }
+      const grip = await onGrip()
+      if (typeof grip === 'string') return { failed: grip }
+      await sleep(400)
+      const value = read()
+      return { wide: value.wide, barShown: value.barShown, barBounds: value.barBounds, buttons: await windowButtons() }
+    } finally {
+      hover({ x: -100000, y: -100000 })
+      window.setSize(320, 300)
+      await until((wm) => wm.bounds.width === 320 && wm.bounds.height === 300, 3000)
+    }`)
+  note(`wm buttons at 80 by 80: ${JSON.stringify(small)}`)
+  const smallPill = { x: 80 - 6 - 52, y: 6, width: 52, height: 24 }
+  if (small?.failed !== undefined) problems.push(`at 80 by 80: ${String(small.failed)}`)
+  else if (small?.barShown !== true || small.wide !== false || !same(small.barBounds, smallPill) || !noneShown(small.buttons)) {
+    problems.push(`at 80 by 80, the hook point in the narrow pill did not keep the narrow pill with no window button: ${JSON.stringify(small)}`)
+  }
+  return problems.length === 0 ? undefined : `wm buttons: ${problems.join('; ')}`
 }
 
 /**
@@ -2258,16 +2507,9 @@ async function checkWmAgentRaces(deadline) {
   if (reset?.ok !== true) return `wm agent race: the reset after the page race did not put the window home: ${JSON.stringify(reset)}`
 
   const started = await wmMain(deadline, `
-    const hovered = await hoverWindow()
-    if (!hovered.ok) return { failed: 'the pill does not show with the hook point in the window' }
-    const box = await inView('grip')
-    if (box === null) return { failed: 'the pill has no grip inside its view' }
-    const local = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) }
-    const before = hovered.value.bounds
-    // The control rectangle is in the bar view. The view sits at its bounds in the content of the window.
-    const view = hovered.value.barBounds
-    const start = { x: before.x + view.x + local.x, y: before.y + view.y + local.y }
-    hover(start)
+    const grip = await onGrip()
+    if (typeof grip === 'string') return { failed: grip }
+    const { before, start, local } = grip
     input([{ type: 'mouseMove', ...local }, { type: 'mouseDown', ...local, button: 'left', clickCount: 1 }])
     const began = await until((wm) => wm.dragging, 1000)
     hover({ x: start.x + 50, y: start.y + 35 })

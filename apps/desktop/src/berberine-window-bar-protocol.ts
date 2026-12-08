@@ -18,9 +18,12 @@ export type WidgetLayer = 'top' | 'normal'
  * One message of the bar to Electron main. `drag-start` and `drag-end` frame one drag on the grip: Electron main reads
  * the mouse itself while the drag lasts. `more` opens or closes the more menu, and `dismiss` closes it with no choice
  * (Escape, or a press in the bar view outside the pill and the menu). `layer`, `lock`, `minimise`, and `close` are the
- * items Keep on top, Lock position, Minimise, and Close of the menu (`window_manager.pill`).
+ * items Keep on top, Lock position, Minimise, and Close of the menu (`window_manager.pill`). The Minimise button and
+ * the Close button of the wide pill send `minimise` and `close` too (`window_manager.pill.buttons`). `hover` tells
+ * Electron main that the pointer went into the pill: Electron main runs the hover check at once, and the width of the
+ * pill comes from the mouse point of that check, never from the message.
  */
-export type WidgetBarCommand = 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'minimise' | 'close'
+export type WidgetBarCommand = 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'minimise' | 'close' | 'hover'
 
 /**
  * One message of a chip to Electron main (`window_manager.pill`). `chip-press` and `chip-release` frame one press on the
@@ -40,12 +43,16 @@ export interface WidgetBarState {
   readonly locked: boolean
 }
 
-/** One state message of Electron main to the bar: the state of the window, and true while the more menu is open. */
+/**
+ * One state message of Electron main to the bar: the state of the window, true while the more menu is open, and true
+ * while the pill is wide (`window_manager.pill.buttons`).
+ */
 export interface WidgetBarMessage extends WidgetBarState {
   readonly menu: boolean
+  readonly wide: boolean
 }
 
-const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>(['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close'])
+const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>(['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close', 'hover'])
 const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
 
 /**
@@ -84,7 +91,7 @@ export function parseChipMessage(value: unknown): WidgetChipMessage | undefined 
  */
 export function parseBarMessage(value: unknown): WidgetBarMessage | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { layer, locked, menu } = value as { layer?: unknown; locked?: unknown; menu?: unknown }
-  if ((layer !== 'top' && layer !== 'normal') || typeof locked !== 'boolean' || typeof menu !== 'boolean') return undefined
-  return { layer, locked, menu }
+  const { layer, locked, menu, wide } = value as { layer?: unknown; locked?: unknown; menu?: unknown; wide?: unknown }
+  if ((layer !== 'top' && layer !== 'normal') || typeof locked !== 'boolean' || typeof menu !== 'boolean' || typeof wide !== 'boolean') return undefined
+  return { layer, locked, menu, wide }
 }

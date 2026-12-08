@@ -10,6 +10,12 @@
  * when the menu closes. A window too small for that menu gets the same items as a native menu, which macOS draws
  * outside the window (small_window_menu_clips_close).
  *
+ * When the mouse point goes into the pill, the pill becomes wide (`window_manager.pill.buttons`): it grows to the left
+ * and shows a red Close button and a yellow Minimise button left of the grip. Electron main decides the width from the
+ * mouse point of the hover check (the rule {@link pillWide}). The pill stays wide while the point is in the wide pill,
+ * while the more menu is open, or while a drag lasts. The view keeps its top-right corner, and the grip and the more
+ * button keep their distance from the right edge, so a change of width moves no control under the mouse.
+ *
  * A minimised window hides, and its chip shows in its place: a small pill window with the title and one live value
  * (`window_manager.pill`). The chip is a separate window, because a hidden window hides its views. Its static page has
  * the bar preload and the bar channel, and no page of an agent can reach it. A press on the chip and its release frame
@@ -27,8 +33,21 @@ import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 
 /** The height of the pill in points (`window_manager.provisional`). */
 export const WIDGET_BAR_HEIGHT = 24
-/** The width of the pill in points: the grip and the more button. */
+/** The width of the narrow pill in points: the grip and the more button. */
 export const WIDGET_PILL_WIDTH = 52
+/**
+ * The width of the wide pill in points: the Close button, the Minimise button, the grip, and the more button
+ * (`window_manager.pill.buttons`). A window narrower than this width plus {@link WIDGET_PILL_INSET} keeps the narrow
+ * pill.
+ */
+export const WIDGET_PILL_WIDE_WIDTH = 90
+/** The space between two controls of the pill, and between the controls and the border, in points. */
+const PILL_GAP = 2
+/** The diameter of a window button and the space between the two buttons, in points (`window_manager.provisional`). */
+const WINDOW_BUTTON_SIZE = 12
+const WINDOW_BUTTON_GAP = 8
+/** The space left of the Close button in points: the Close button has the center of the round left end of the pill. */
+const WINDOW_BUTTONS_INSET = 3
 /** The space between the pill and the top edge and the right edge of the window, in points. */
 export const WIDGET_PILL_INSET = 6
 /** The space between the pill and the menu under it, in points. */
@@ -62,21 +81,35 @@ const GRIP = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"
 const MORE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
   + [3, 8, 13].map(x => `<circle cx="${String(x)}" cy="8" r="1.4"/>`).join('') + '</svg>'
 const CHECK = '<svg class="check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+/** The marks × and − of the window buttons. They show while the mouse is over one of the buttons. */
+const CLOSE_MARK = '<svg class="mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.75 3.75l4.5 4.5M8.25 3.75l-4.5 4.5"/></svg>'
+const MINIMISE_MARK = '<svg class="mark" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6"/></svg>'
 
 /**
  * The page of the bar: static markup with no script. Its CSP allows no script, so only the isolated world of the bar
- * preload acts on it. The preload sets `data-layer`, `data-locked`, and `data-menu` on the bar, and the sheet shows the
- * check marks and the menu. The pill and the menu sit at the top-right corner of the view, and the view keeps its
- * top-right corner when it grows for the menu, so the pill does not move. The colors are the popover surface and the
- * hairline border of the widget page (`--popover` and `--border` of `berberine/shell/page.css`). The widget page sets
- * no dark theme (`data-ds-dark-theme`), so the pill uses the light values also when macOS is dark, as the page does.
+ * preload acts on it. The preload sets `data-layer`, `data-locked`, `data-menu`, and `data-wide` on the bar, and the
+ * sheet shows the check marks, the menu, and the window buttons. The pill and the menu sit at the top-right corner of
+ * the view, and the view keeps its top-right corner when it grows for the menu or the wide pill, so the pill does not
+ * move. In both widths the grip and the more button sit at the right end of the pill, so a view resize before or after
+ * the change of `data-wide` does not move them. The window buttons have the colors of macOS
+ * (`window_manager.provisional`). The other colors are the popover surface and the hairline border of the widget page
+ * (`--popover` and `--border` of `berberine/shell/page.css`). The widget page sets no dark theme (`data-ds-dark-theme`),
+ * so the pill uses the light values also when macOS is dark, as the page does.
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
 :root{--pop:rgb(255,255,255);--fg:rgb(15,17,21);--muted:rgb(129,133,140);--line:rgba(0,0,0,.1);--hover:rgba(38,49,72,.06)}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-[data-bar=pill]{position:fixed;top:0;right:0;box-sizing:border-box;width:${String(WIDGET_PILL_WIDTH)}px;height:${String(WIDGET_BAR_HEIGHT)}px;display:flex;align-items:center;justify-content:space-between;padding:0 2px;background:var(--pop);border:1px solid var(--line);border-radius:999px;fill:currentColor}
+[data-bar=pill]{position:fixed;top:0;right:0;box-sizing:border-box;width:${String(WIDGET_PILL_WIDTH)}px;height:${String(WIDGET_BAR_HEIGHT)}px;display:flex;align-items:center;justify-content:flex-end;gap:${String(PILL_GAP)}px;padding:0 ${String(PILL_GAP)}px;background:var(--pop);border:1px solid var(--line);border-radius:999px;fill:currentColor}
+[data-wide=true] [data-bar=pill]{width:${String(WIDGET_PILL_WIDE_WIDTH)}px}
+[data-bar=buttons]{display:none;flex:none;box-sizing:border-box;width:${String(WIDGET_PILL_WIDE_WIDTH - WIDGET_PILL_WIDTH - PILL_GAP)}px;height:100%;align-items:center;gap:${String(WINDOW_BUTTON_GAP)}px;padding-left:${String(WINDOW_BUTTONS_INSET)}px}
+[data-wide=true] [data-bar=buttons]{display:flex}
+[data-bar=close-button],[data-bar=minimise-button]{all:unset;flex:none;width:${String(WINDOW_BUTTON_SIZE)}px;height:${String(WINDOW_BUTTON_SIZE)}px;border-radius:50%;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.12);cursor:default}
+[data-bar=close-button]{background:#FF5F57;color:rgba(77,0,0,.8)}
+[data-bar=minimise-button]{background:#FEBC2E;color:rgba(153,87,0,.9)}
+.mark{width:${String(WINDOW_BUTTON_SIZE)}px;height:${String(WINDOW_BUTTON_SIZE)}px;fill:none;stroke:currentColor;stroke-width:1.2;stroke-linecap:round;visibility:hidden}
+[data-bar=buttons]:has(button:hover) .mark{visibility:visible}
 [data-bar=grip],[data-bar=more]{all:unset;width:22px;height:20px;border-radius:999px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 [data-bar=grip]{cursor:grab}
 [data-bar=grip]:active{cursor:grabbing}
@@ -89,8 +122,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .check{flex:none;width:14px;height:14px;visibility:hidden}
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
-</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false">
+</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-wide="false">
 <div data-bar="pill">
+<div data-bar="buttons">
+<button type="button" data-bar="close-button" title="Close" aria-label="Close">${CLOSE_MARK}</button>
+<button type="button" data-bar="minimise-button" title="Minimise" aria-label="Minimise">${MINIMISE_MARK}</button>
+</div>
 <div data-bar="grip" title="Drag to move">${GRIP}</div>
 <button type="button" data-bar="more" title="More" aria-label="More" aria-haspopup="menu" aria-expanded="false">${MORE}</button>
 </div>
@@ -134,18 +171,49 @@ export function chipWidth(width: number): number {
   return Math.min(WIDGET_CHIP_MAX_WIDTH, Math.max(WIDGET_CHIP_MIN_WIDTH, Math.ceil(width)))
 }
 
+/** The size of the content of a window, in points. */
+export interface ContentSize {
+  readonly width: number
+  readonly height: number
+}
+
 /**
- * The bounds of the bar view in the content of its window. At rest the view is the pill at the top-right corner. With
- * the menu open, the view grows to the left and down to hold the menu, and keeps its top-right corner.
+ * True when the wide pill fits in the content of the window (`window_manager.pill.buttons`). Else the pill stays narrow,
+ * and its more menu still has Minimise and Close.
+ * @param content - the size of the content of the window.
+ */
+function wideFits(content: ContentSize): boolean {
+  return content.width >= WIDGET_PILL_WIDE_WIDTH + WIDGET_PILL_INSET
+}
+
+/**
+ * The bounds of the pill in the content of its window: at the top-right corner, {@link WIDGET_PILL_INSET} points from
+ * the top edge and the right edge.
+ * @param content - the size of the content of the window.
+ * @param wide - true for the wide pill. A window too narrow for it gets the narrow pill.
+ */
+function pillBounds(content: ContentSize, wide: boolean): ScreenRect {
+  const right = content.width - WIDGET_PILL_INSET
+  const x = Math.max(0, right - (wide && wideFits(content) ? WIDGET_PILL_WIDE_WIDTH : WIDGET_PILL_WIDTH))
+  return { x, y: WIDGET_PILL_INSET, width: right - x, height: WIDGET_BAR_HEIGHT }
+}
+
+/**
+ * The bounds of the bar view in the content of its window. At rest the view is the pill at the top-right corner. The
+ * wide pill grows the view to the left. The open menu grows it to the left and down to hold the menu under the pill.
+ * The view keeps its top-right corner.
  * @param content - the size of the content of the window.
  * @param menu - true while the more menu is open.
+ * @param wide - true while the pill is wide. A window too narrow for the wide pill gets the narrow pill.
  */
-export function barBounds(content: { readonly width: number; readonly height: number }, menu: boolean): ScreenRect {
-  const right = content.width - WIDGET_PILL_INSET
-  const x = Math.max(0, right - (menu ? WIDGET_MENU_WIDTH : WIDGET_PILL_WIDTH))
-  const height = menu ? WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT : WIDGET_BAR_HEIGHT
+export function barBounds(content: ContentSize, menu: boolean, wide = false): ScreenRect {
+  const pill = pillBounds(content, wide)
+  if (!menu) return pill
+  const right = pill.x + pill.width
+  const x = Math.max(0, right - Math.max(WIDGET_MENU_WIDTH, pill.width))
   const room = content.height - WIDGET_PILL_INSET
-  return { x, y: WIDGET_PILL_INSET, width: right - x, height: Math.max(WIDGET_BAR_HEIGHT, Math.min(height, room)) }
+  const height = Math.max(WIDGET_BAR_HEIGHT, Math.min(WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT, room))
+  return { x, y: WIDGET_PILL_INSET, width: right - x, height }
 }
 
 /**
@@ -153,9 +221,38 @@ export function barBounds(content: { readonly width: number; readonly height: nu
  * native menu, so each item stays whole and usable.
  * @param content - the size of the content of the window.
  */
-export function menuFits(content: { readonly width: number; readonly height: number }): boolean {
+export function menuFits(content: ContentSize): boolean {
   return content.width >= WIDGET_PILL_INSET + WIDGET_MENU_WIDTH
     && content.height >= WIDGET_PILL_INSET + WIDGET_BAR_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT
+}
+
+/** What the width rule of the pill reads. */
+export interface PillWidthInput {
+  /** The size of the content of the window. */
+  readonly content: ContentSize
+  /** The mouse point in the content of the window, or undefined while the mouse is not over the shown window. */
+  readonly point: ScreenPoint | undefined
+  /** True while the pill is wide. */
+  readonly wide: boolean
+  /** True while the more menu is open, in the window or as the native menu. */
+  readonly menu: boolean
+  /** True while a drag on the grip lasts. */
+  readonly drag: boolean
+}
+
+/**
+ * The width rule of the pill (`window_manager.pill.buttons`). The pill becomes wide when the mouse point is in the
+ * narrow pill. It stays wide while the point is in the wide pill, while the more menu is open, or while a drag lasts.
+ * Thus the point on a window button, in the wide pill and outside the narrow pill, keeps the pill wide. A window too
+ * narrow for the wide pill keeps the narrow pill.
+ * @param input - the window, the mouse point, and the state of the bar.
+ * @returns true for the wide pill.
+ */
+export function pillWide(input: PillWidthInput): boolean {
+  const { content, point, wide, menu, drag } = input
+  if (!wideFits(content)) return false
+  if (point !== undefined && contains(pillBounds(content, false), point)) return true
+  return wide && ((point !== undefined && contains(pillBounds(content, true), point)) || menu || drag)
 }
 
 /** What the bar asks of the owner of the window data. */
@@ -231,6 +328,8 @@ interface BarEntry {
   state: WidgetBarState
   /** True while the more menu in the window is open. */
   menu: boolean
+  /** True while the pill is wide, with the window buttons (`window_manager.pill.buttons`). */
+  wide: boolean
   /** The native menu of a small window while it is open. The smoke check `DSH_SMOKE_WM` reads its items. */
   popup: Menu | undefined
   drag: BarDrag | undefined
@@ -279,16 +378,20 @@ export class WidgetWindowBars {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
     } })
     const contents = view.webContents
-    const entry: BarEntry = { slug, window, view, state, menu: false, popup: undefined, drag: undefined, chip: undefined }
+    const entry: BarEntry = { slug, window, view, state, menu: false, wide: false, popup: undefined, drag: undefined, chip: undefined }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
     view.setVisible(false)
     window.contentView.addChildView(view)
     this.fit(entry)
     window.on('resize', () => {
-      // A window that becomes too small for the open menu closes it. The next click opens the native menu.
-      if (entry.menu && !window.isDestroyed() && !menuFits(window.getContentBounds())) this.setMenu(entry, false)
-      else this.fit(entry)
+      if (window.isDestroyed()) return
+      // A window that becomes too small for the open menu closes it. The next click opens the native menu. A window
+      // that becomes too narrow for the wide pill gets the narrow pill.
+      const content = window.getContentBounds()
+      if (entry.menu && !menuFits(content)) this.setMenu(entry, false)
+      if (entry.wide && !wideFits(content)) this.setWide(entry, false)
+      this.fit(entry)
     })
     window.once('closed', () => {
       this.endDrag(entry, false)
@@ -384,6 +487,11 @@ export class WidgetWindowBars {
       console.warn(`berberine-window-bar: dropped an unknown bar message of ${entry.slug}`)
       return
     }
+    if (command === 'hover') {
+      // The pointer went into the pill: run the hover check now, so the buttons show with no wait for the next check.
+      this.check(entry, this.cursorPoint())
+      return
+    }
     if (command === 'more') {
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
       else this.popupMenu(entry)
@@ -415,7 +523,7 @@ export class WidgetWindowBars {
       { label: 'Minimise', click: () => { this.owner.minimise(slug) } },
       { label: 'Close', click: () => { this.owner.close(slug) } },
     ])
-    const pill = barBounds(window.getContentBounds(), false)
+    const pill = barBounds(window.getContentBounds(), false, entry.wide)
     entry.popup = menu
     menu.popup({
       window,
@@ -428,7 +536,18 @@ export class WidgetWindowBars {
   /** Put the view at the pill, or at the pill and the menu, in the content of its window. */
   private fit(entry: BarEntry): void {
     if (entry.window.isDestroyed()) return
-    entry.view.setBounds(barBounds(entry.window.getContentBounds(), entry.menu))
+    entry.view.setBounds(barBounds(entry.window.getContentBounds(), entry.menu, entry.wide))
+  }
+
+  /**
+   * Make the pill of one bar wide or narrow. The view keeps its top-right corner, and the bar page keeps the grip and
+   * the more button at the right end of the pill, so neither order of the resize and the page update moves them.
+   */
+  private setWide(entry: BarEntry, wide: boolean): void {
+    if (entry.wide === wide) return
+    entry.wide = wide
+    this.fit(entry)
+    this.send(entry)
   }
 
   /** Open or close the more menu of one bar. The view grows before the menu shows, and shrinks when it closes. */
@@ -441,30 +560,43 @@ export class WidgetWindowBars {
 
   private send(entry: BarEntry): void {
     const contents = entry.view.webContents
-    const message: WidgetBarMessage = { ...entry.state, menu: entry.menu }
+    const message: WidgetBarMessage = { ...entry.state, menu: entry.menu, wide: entry.wide }
     if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, message)
   }
 
-  /**
-   * Show the bar of each shown window that has the mouse over it, and of each window in a drag. The menu of a window
-   * closes when the mouse leaves the window.
-   */
+  /** The hover check of each bar. It stops when no widget window shows. */
   private tick(): void {
     const point = this.cursorPoint()
     let shown = false
-    for (const entry of this.bars.values()) {
-      const { window, view } = entry
-      if (window.isDestroyed()) continue
-      const visible = window.isVisible()
-      shown ||= visible
-      const over = entry.drag !== undefined || (visible && contains(window.getBounds(), point))
-      if (!over) this.setMenu(entry, false)
-      if (view.getVisible() !== over) view.setVisible(over)
-    }
+    for (const entry of this.bars.values()) shown = this.check(entry, point) || shown
     if (!shown) {
       clearInterval(this.hover)
       this.hover = undefined
     }
+  }
+
+  /**
+   * The hover check of one bar. The bar shows while its window shows with the mouse over it, and while a drag lasts. The
+   * menu closes when the mouse leaves the window. The width of the pill follows {@link pillWide}.
+   * @param point - the mouse point in screen points.
+   * @returns true when the window shows.
+   */
+  private check(entry: BarEntry, point: ScreenPoint): boolean {
+    const { window, view } = entry
+    if (window.isDestroyed()) return false
+    const visible = window.isVisible()
+    const over = entry.drag !== undefined || (visible && contains(window.getBounds(), point))
+    if (!over) this.setMenu(entry, false)
+    const content = window.getContentBounds()
+    this.setWide(entry, pillWide({
+      content,
+      point: over ? { x: point.x - content.x, y: point.y - content.y } : undefined,
+      wide: entry.wide,
+      menu: entry.menu || entry.popup !== undefined,
+      drag: entry.drag !== undefined,
+    }))
+    if (view.getVisible() !== over) view.setVisible(over)
+    return visible
   }
 
   /** Start a drag on the grip, unless the window is locked. */

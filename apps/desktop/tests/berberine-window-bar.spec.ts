@@ -88,9 +88,9 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, barBounds, chipWidth, menuFits, WIDGET_BAR_HEIGHT, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH,
-  WIDGET_CHIP_URL, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET, WIDGET_PILL_WIDTH,
-  HOVER_POLL_MS, DRAG_POLL_MS,
+  WidgetWindowBars, barBounds, chipWidth, menuFits, pillWide, WIDGET_BAR_HEIGHT, WIDGET_BAR_URL, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH,
+  WIDGET_CHIP_MIN_WIDTH, WIDGET_CHIP_URL, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_WIDTH, WIDGET_PILL_INSET, WIDGET_PILL_WIDE_WIDTH,
+  WIDGET_PILL_WIDTH, HOVER_POLL_MS, DRAG_POLL_MS,
 } = await import('../src/berberine-window-bar.ts')
 const {
   WIDGET_BAR_IPC, parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage,
@@ -196,9 +196,9 @@ describe('the bar channel', () => {
     const f = make()
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
     f.bar.setState({ layer: 'normal', locked: true })
-    expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, { layer: 'normal', locked: true, menu: false })
+    expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, { layer: 'normal', locked: true, menu: false, wide: false })
     f.send('more')
-    expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, { layer: 'normal', locked: true, menu: true })
+    expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, { layer: 'normal', locked: true, menu: true, wide: false })
   })
 })
 
@@ -297,6 +297,203 @@ describe('the more menu', () => {
     expect(barBounds({ width: 80, height: 80 }, true)).toEqual({ x: 0, y: WIDGET_PILL_INSET, width: inner, height: inner })
     expect(barBounds({ width: 80, height: 80 }, false))
       .toEqual({ x: inner - WIDGET_PILL_WIDTH, y: WIDGET_PILL_INSET, width: WIDGET_PILL_WIDTH, height: WIDGET_BAR_HEIGHT })
+  })
+})
+
+/** The wide pill at the top-right corner of a window 320 points wide: the narrow pill grown to the left. */
+const WIDE = {
+  x: 320 - WIDGET_PILL_INSET - WIDGET_PILL_WIDE_WIDTH, y: WIDGET_PILL_INSET, width: WIDGET_PILL_WIDE_WIDTH, height: WIDGET_BAR_HEIGHT,
+}
+
+describe('the width rule of the pill', () => {
+  const content = { width: 320, height: 300 }
+  // Points in the content of the window: on the grip (in the narrow pill), on the Close button (in the wide pill and
+  // outside the narrow pill), and on the page.
+  const grip = { x: PILL.x + 14, y: PILL.y + 12 }
+  const closeButton = { x: WIDE.x + 12, y: WIDE.y + 12 }
+  const page = { x: 50, y: 200 }
+  const rule = (point: { x: number; y: number } | undefined, wide: boolean, more: { menu?: boolean; drag?: boolean } = {}) =>
+    pillWide({ content, point, wide, menu: more.menu ?? false, drag: more.drag ?? false })
+
+  it('makes the pill wide only when the point is in the narrow pill', () => {
+    expect(rule(grip, false)).toBe(true)
+    expect(rule(closeButton, false)).toBe(false)
+    expect(rule(page, false)).toBe(false)
+    expect(rule(undefined, false)).toBe(false)
+    expect(rule(page, false, { menu: true })).toBe(false)
+    expect(rule(page, false, { drag: true })).toBe(false)
+  })
+
+  it('keeps the pill wide while the point is in the wide pill, the menu is open, or a drag lasts', () => {
+    expect(rule(grip, true)).toBe(true)
+    expect(rule(closeButton, true)).toBe(true)
+    expect(rule(page, true)).toBe(false)
+    expect(rule(undefined, true)).toBe(false)
+    expect(rule(page, true, { menu: true })).toBe(true)
+    expect(rule(undefined, true, { drag: true })).toBe(true)
+  })
+
+  it('keeps the narrow pill in a window too narrow for the wide pill', () => {
+    const narrow = { width: WIDGET_PILL_WIDE_WIDTH + WIDGET_PILL_INSET - 1, height: 300 }
+    const inPill = { x: narrow.width - WIDGET_PILL_INSET - 10, y: WIDGET_PILL_INSET + 10 }
+    expect(pillWide({ content: narrow, point: inPill, wide: false, menu: false, drag: false })).toBe(false)
+    expect(pillWide({ content: narrow, point: inPill, wide: true, menu: true, drag: true })).toBe(false)
+    const fits = { width: narrow.width + 1, height: 300 }
+    const fitsPoint = { x: fits.width - WIDGET_PILL_INSET - 10, y: WIDGET_PILL_INSET + 10 }
+    expect(pillWide({ content: fits, point: fitsPoint, wide: false, menu: false, drag: false })).toBe(true)
+  })
+})
+
+describe('the wide pill', () => {
+  // Screen points for the window of make() at 100, 100.
+  const onGrip = { x: 100 + PILL.x + 14, y: 100 + PILL.y + 12 }
+  const onClose = { x: 100 + WIDE.x + 12, y: 100 + WIDE.y + 12 }
+  const onPage = { x: 150, y: 300 }
+  const stateOf = (f: ReturnType<typeof make>) => {
+    const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
+    return contents.send.mock.lastCall?.[1] as { menu: boolean; wide: boolean } | undefined
+  }
+
+  it('has the bounds of the narrow pill grown to the left, with the same top-right corner', () => {
+    expect(barBounds({ width: 320, height: 300 }, false, true)).toEqual(WIDE)
+    expect(WIDE.x + WIDE.width).toBe(PILL.x + PILL.width)
+    expect(WIDE.width).toBeGreaterThan(PILL.width)
+  })
+
+  it('grows when the point goes into the narrow pill, stays with the point on the Close button, and shrinks on the page', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.bars.watch()
+    f.setCursor(onPage)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect([f.view.visible, f.view.bounds]).toEqual([true, PILL])
+    f.setCursor(onGrip)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(WIDE)
+    expect(stateOf(f)?.wide).toBe(true)
+    f.setCursor(onClose)
+    vi.advanceTimersByTime(HOVER_POLL_MS * 3)
+    expect(f.view.bounds).toEqual(WIDE)
+    expect(stateOf(f)?.wide).toBe(true)
+    f.setCursor(onPage)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(PILL)
+    expect(stateOf(f)?.wide).toBe(false)
+    f.setCursor(onGrip)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    f.setCursor({ x: 50, y: 50 })
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect([f.view.visible, f.view.bounds, stateOf(f)?.wide]).toEqual([false, PILL, false])
+  })
+
+  it('runs the hover check at once on the hint of the bar page, and takes the width only from the mouse point', () => {
+    const f = make()
+    f.setCursor(onPage)
+    f.send('hover')
+    expect([f.view.visible, f.view.bounds]).toEqual([true, PILL])
+    f.setCursor(onGrip)
+    f.send('hover')
+    expect(f.view.bounds).toEqual(WIDE)
+    expect(stateOf(f)).toMatchObject({ menu: false, wide: true })
+    f.setCursor(onPage)
+    f.send('hover')
+    expect(f.view.bounds).toEqual(PILL)
+    expect(f.owner.close).not.toHaveBeenCalled()
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+  })
+
+  it('holds the menu under the wide pill, and stays wide while the menu is open and while a drag lasts', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.bars.watch()
+    f.setCursor(onGrip)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    f.send('more')
+    expect(barBounds({ width: 320, height: 300 }, true, true)).toEqual(MENU)
+    expect(f.view.bounds).toEqual(MENU)
+    expect(stateOf(f)).toMatchObject({ menu: true, wide: true })
+    f.setCursor(onPage)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(MENU)
+    expect(stateOf(f)).toMatchObject({ menu: true, wide: true })
+    f.send('dismiss')
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(PILL)
+    expect(stateOf(f)).toMatchObject({ menu: false, wide: false })
+    // The owner of the fake does not move the window, so the point leaves the pill while the drag lasts.
+    f.setCursor(onGrip)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    f.send('drag-start')
+    f.setCursor(onPage)
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(WIDE)
+    f.send('drag-end')
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(PILL)
+  })
+
+  it('opens the native menu under the wide pill, and stays wide while the native menu is open', () => {
+    vi.useFakeTimers()
+    // The wide pill fits in this window, and the menu in the window does not.
+    const size = { width: 200, height: 120 }
+    expect(menuFits(size)).toBe(false)
+    const f = make(size)
+    f.bars.watch()
+    const narrow = barBounds(size, false)
+    const wide = barBounds(size, false, true)
+    // The mouse of the operator is on the more button when the operator clicks it.
+    f.setCursor({ x: 100 + narrow.x + narrow.width - 12, y: 100 + narrow.y + 12 })
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(wide)
+    f.send('more')
+    const menu = fake.menus.at(-1)!
+    const options = menu.popup.mock.calls[0]?.[0] as { x: number; y: number; callback: () => void }
+    expect({ x: options.x, y: options.y }).toEqual({ x: wide.x, y: wide.y + wide.height + WIDGET_MENU_GAP })
+    // The mouse goes onto the native menu: in the window, under the pill, and out of the wide pill.
+    f.setCursor({ x: 100 + wide.x + 20, y: 100 + wide.y + wide.height + WIDGET_MENU_GAP + 20 })
+    vi.advanceTimersByTime(HOVER_POLL_MS * 3)
+    expect(f.view.bounds).toEqual(wide)
+    expect(stateOf(f)?.wide).toBe(true)
+    // The native menu closes with no choice, and the next check makes the pill narrow.
+    options.callback()
+    vi.advanceTimersByTime(HOVER_POLL_MS)
+    expect(f.view.bounds).toEqual(narrow)
+    expect(stateOf(f)?.wide).toBe(false)
+  })
+
+  it('stays narrow in a window too narrow for it, and becomes narrow when its window becomes too narrow', () => {
+    const edge = WIDGET_PILL_WIDE_WIDTH + WIDGET_PILL_INSET
+    expect(barBounds({ width: edge - 1, height: 300 }, false, true)).toEqual(barBounds({ width: edge - 1, height: 300 }, false))
+    expect(barBounds({ width: edge, height: 300 }, false, true))
+      .toEqual({ x: 0, y: WIDGET_PILL_INSET, width: WIDGET_PILL_WIDE_WIDTH, height: WIDGET_BAR_HEIGHT })
+    const small = make({ width: 80, height: 80 })
+    small.setCursor({ x: 100 + 80 - WIDGET_PILL_INSET - 10, y: 100 + WIDGET_PILL_INSET + 10 })
+    small.send('hover')
+    // The bar sends no state when the width does not change.
+    expect([small.view.visible, small.view.bounds, stateOf(small)?.wide ?? false])
+      .toEqual([true, barBounds({ width: 80, height: 80 }, false), false])
+    const f = make()
+    f.setCursor(onGrip)
+    f.send('hover')
+    expect(f.view.bounds).toEqual(WIDE)
+    f.window.bounds = { ...f.window.bounds, width: edge - 1 }
+    f.window.emit('resize')
+    expect(f.view.bounds).toEqual(barBounds({ width: edge - 1, height: 300 }, false))
+    expect(stateOf(f)?.wide).toBe(false)
+  })
+})
+
+describe('the bar page', () => {
+  it('keeps its CSP with no script, and has the red Close button and the yellow Minimise button left of the grip', () => {
+    const page = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
+    expect(page).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
+    expect(page).not.toMatch(/<script/i)
+    const at = (name: string) => page.indexOf(`data-bar="${name}"`)
+    expect(at('pill')).toBeGreaterThan(-1)
+    expect([at('pill') < at('close-button'), at('close-button') < at('minimise-button'), at('minimise-button') < at('grip'), at('grip') < at('more')])
+      .toEqual([true, true, true, true])
+    expect(page).toContain('[data-bar=close-button]{background:#FF5F57')
+    expect(page).toContain('[data-bar=minimise-button]{background:#FEBC2E')
   })
 })
 
@@ -460,7 +657,7 @@ describe('the chip', () => {
 
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
-    const commands = ['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close']
+    const commands = ['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close', 'hover']
     expect(commands.map(parseBarCommand)).toEqual(commands)
     expect([undefined, 'hide', 'chip-press', 1, { kind: 'lock' }].map(parseBarCommand)).toEqual([undefined, undefined, undefined, undefined, undefined])
     expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])
@@ -468,10 +665,12 @@ describe('the bar protocol', () => {
     expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
     expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
     expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
-    expect(parseBarMessage({ layer: 'normal', locked: false, menu: true })).toEqual({ layer: 'normal', locked: false, menu: true })
+    expect(parseBarMessage({ layer: 'normal', locked: false, menu: true, wide: true })).toEqual({ layer: 'normal', locked: false, menu: true, wide: true })
     expect(parseBarMessage({ layer: 'normal', locked: false })).toBeUndefined()
-    expect(parseBarMessage({ layer: 'desktop', locked: false, menu: false })).toBeUndefined()
-    expect(parseBarMessage({ layer: 'top', locked: 'yes', menu: false })).toBeUndefined()
+    expect(parseBarMessage({ layer: 'normal', locked: false, menu: true })).toBeUndefined()
+    expect(parseBarMessage({ layer: 'normal', locked: false, menu: true, wide: 'yes' })).toBeUndefined()
+    expect(parseBarMessage({ layer: 'desktop', locked: false, menu: false, wide: false })).toBeUndefined()
+    expect(parseBarMessage({ layer: 'top', locked: 'yes', menu: false, wide: false })).toBeUndefined()
   })
 })
 

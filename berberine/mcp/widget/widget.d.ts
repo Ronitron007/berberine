@@ -35,9 +35,10 @@ declare module 'berberine:widget' {
    * The first window data of a new widget. The operator can change the layer, the lock, the place, and a size of a
    * resizable window. A reinstall, a reload, or a Turn on keeps the window as it is: a change here applies only to a
    * slug that has no window yet. In the app, a pill with the controls of the operator covers the top-right corner of
-   * the window while the mouse is over it: 52 by 24 points, 6 points from the top edge and the right edge. Its menu opens
-   * under it, 168 by 123 points. Keep the controls of the page out of that corner. Its menu can also make the window a
-   * chip: a small pill with the title and the value of the state key that `chip` names.
+   * the window while the mouse is over it: 52 by 24 points, 6 points from the top edge and the right edge. While the
+   * mouse is over the pill, it grows to the left to 90 by 24 points, with a Close button and a Minimise button. Its
+   * menu opens under it, 168 by 123 points. Keep the controls of the page out of that corner. Its menu can also make
+   * the window a chip: a small pill with the title and the value of the state key that `chip` names.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
