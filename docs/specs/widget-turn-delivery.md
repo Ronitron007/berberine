@@ -98,6 +98,16 @@ Rules:
 
 - The answer of the call reads the same abort flag after the commit settles. No timer can run between the two reads, because only microtasks come between them. Thus the `call` record and the answer give the same outcome (inferred from `execute`).
 
+- A run on 8 December 2026 agrees with that rule. The verify of [Ronitron007/deepWidgets#288](https://github.com/Ronitron007/deepWidgets/pull/288) made 160 calls near the time limit on a slow disk. Each `call` record gave the outcome of its answer.
+
+- Two cases break that rule after the commit. In each one, the record says `ok`, the state is stored, and the caller gets an error. This spec accepts both limits.
+
+  - The handler returns a value that JSON can not hold, such as a BigInt. The page route gives HTTP 500 with `handler-error` (ran, the review of the same pull request).
+
+  - The call has a `requestId`, and the storage write of its answer fails after the commit (read, `runOnce`).
+
+- A consumer that gets an error for a call reads the state with `widget_describe` before it acts again, as `commit_at_end` says for `timeout-after-write`.
+
 - A query gives no `call` record, because it changes nothing.
 
 - A call that never runs gives no `call` record. A call that ends `busy`, or that the host refuses for bad input or an unknown action, changes nothing. Its caller already has the error.
