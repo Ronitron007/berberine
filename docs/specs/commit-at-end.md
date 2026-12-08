@@ -137,6 +137,8 @@ The test gate runs each action of a new widget one time in `deepwidgets/mcp/src/
 
 - A `ctx.widgets.update` of the slug of the running call, from the async context of the call, changes the draft. The stand-in finds that context with `AsyncLocalStorage`, as the host does with its `slot`.
 
+- The stand-in refuses a write of a running query to its own slug, as the host does. It also refuses the late write of a query that ran past its limit. A query reads the stored state at each read and gets no draft.
+
 - Each other `ctx.widgets.update` writes the state map at once.
 
 - The format of the report of the gate does not change.

@@ -13,6 +13,12 @@
  *   stall that names the action or `timers`.
  * - The widget of tools/fixtures/commit-gate-widget.mjs (unit commit.gate, spec commit_at_end.gate): the stand-in commits
  *   a mutation call at its end. The report gives `threw` for `writeThenThrow`, and `ok` for `seeWrite` and `draft`.
+ * - The widget of tools/fixtures/query-write-widget.mjs (unit gate.query_write, spec commit_at_end.gate): the stand-in
+ *   refuses a write of a query to its own slug, as the host does. The report gives `threw` with the refusal text for
+ *   `writeCtx` and `writeScope`, `threw` for `writeAfterTimeout`, and `ok` for `writeLater`, `readTwice`, and
+ *   `readCount`. No write of a refused query is stored. The write of a `writeLater` timer is stored, the late write of
+ *   `writeAfterTimeout` is refused, and the report has no fault. `readTwice` reads the stored state at each read, so its
+ *   second read shows the write of the `writeLater` timer.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -24,6 +30,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
+import { queryWriteSource } from './fixtures/query-write-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'gate-stall'
@@ -168,6 +175,23 @@ try {
     outcome('seeWrite')?.outcome === 'ok', commitDetail)
   check('commit.gate: w.state gives the draft, a ctx.widgets.update of the slug of the call changes the draft, a w.update after the handler ended is refused, and the commit stores the draft',
     outcome('draft')?.outcome === 'ok' && report?.faults.length === 0 && commit.test?.ok === true, commitDetail)
+
+  const queries = await testRun(bundle('query-write', queryWriteSource('query-write')), undefined)
+  const queryReport = reportOf(queries.run)
+  const query = (name) => queryReport?.actions.find((entry) => entry.name === name)
+  const queryDetail = `${describe(queries)} actions=${JSON.stringify(queryReport?.actions)} faults=${JSON.stringify(queryReport?.faults)}`
+  check('gate.query_write: a query that awaits ctx.widgets.update of its own slug gives threw with the refusal text',
+    query('writeCtx')?.outcome === 'threw' && query('writeCtx')?.message === 'the query writeCtx cannot write', queryDetail)
+  check('gate.query_write: a query that awaits w.update gives threw with the refusal text',
+    query('writeScope')?.outcome === 'threw' && query('writeScope')?.message === 'the query writeScope cannot write', queryDetail)
+  check('gate.query_write: no write of a refused query is stored',
+    query('readCount')?.outcome === 'ok' && query('readCount')?.result?.state?.n === 0, queryDetail)
+  check('gate.query_write: a query reads the stored state at each w.state read, so it sees a write that lands while it runs',
+    query('readTwice')?.outcome === 'ok' && query('readTwice')?.result?.before === 0 && query('readTwice')?.result?.after === 1, queryDetail)
+  check('gate.query_write: a query that runs past the limit gives threw, and its late write is refused',
+    query('writeAfterTimeout')?.outcome === 'threw' && /^no answer in /.test(query('writeAfterTimeout')?.message ?? '') && queryReport?.faults.length === 0, queryDetail)
+  check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
+    query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
 
   // commit.runtime: the draft starts at the first w.state read, and only a draft that w.update changed is stored, as in
   // the host. An in-place change of w.state with no w.update stores nothing.
