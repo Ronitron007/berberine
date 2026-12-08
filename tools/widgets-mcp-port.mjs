@@ -29,8 +29,8 @@
  * - crash_cleanup: the desktop app fails on P while its home holds a port file of a dead host (its pid
  *   reused by a live process with another start time); Electron main removes the file at its start.
  * Prints `widgets-mcp-port: pass` and exits 0 only when every check passes.
- * WIDGETS_MCP_PORT_SKIP_DESKTOP=1 skips second_instance, restart, and crash_cleanup (for quick mutant runs;
- * the run then does not pass).
+ * WIDGETS_MCP_PORT_SKIP_DESKTOP=1 skips second_instance, restart, and crash_cleanup, so the run starts no desktop app
+ * (for mutant runs; the held proxy cases still take about 45 s; the run then does not pass).
  * Needs `corepack pnpm run build:artifacts` and the desktop build first. It starts the desktop
  * app, so run it under the machine smoke lock.
  */
@@ -302,7 +302,10 @@ const HELD_MS = 45_000
 async function heldProxyChecks(port, link, mcp) {
   const heldSeen = []
   const answerText = JSON.stringify({ jsonrpc: '2.0', id: 1, result: { status: 'timeout', cursor: 'held:1' } })
+  const heldSockets = new Set()
   const held = createServer((socket) => {
+    heldSockets.add(socket)
+    socket.once('close', () => { heldSockets.delete(socket) })
     let text = ''
     let started = false
     socket.on('data', (chunk) => {
@@ -339,7 +342,8 @@ async function heldProxyChecks(port, link, mcp) {
       reset.status === 502 && reset.headers?.['retry-after'] === undefined && reset.headers?.['x-berberine-answer'] === 'electron-main' && reset.ms >= HELD_MS - 50 && sawPost('reset'),
       `${JSON.stringify(reset.status ?? reset.error)} after ${String(reset.ms)} ms, retry-after ${String(reset.headers?.['retry-after'])}`)
   } finally {
-    held.closeAllConnections?.()
+    // A failed case must not wait for the 45 s timers of the fake host.
+    for (const socket of heldSockets) socket.destroy()
     await new Promise((resolve) => held.close(resolve))
   }
 }

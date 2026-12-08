@@ -18,12 +18,14 @@ import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
+/** The send budget of one adapter message: the kill case kills the host after it. */
+const { SEND_BUDGET_MS } = await import(pathToFileURL(ADAPTER).href)
 const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
 const home = join(work, 'home')
 const logPath = join(work, 'host.log')
@@ -304,6 +306,8 @@ async function heldChecks(host, port, inspectPort) {
     const killSince = await cursor()
     const killId = call('widget_await', { since: killSince, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
     await heldUntil(idle + 1)
+    // The kill lands after the send budget, so an adapter that gives outcome-unknown only inside the budget fails.
+    await sleep(SEND_BUDGET_MS + 1000)
     inspector.close()
     host.kill('SIGKILL')
     await new Promise((done) => { if (host.exitCode !== null || host.signalCode !== null) done(); else host.once('exit', done) })
