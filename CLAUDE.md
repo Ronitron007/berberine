@@ -327,15 +327,19 @@ Several agents share this Mac. Thus only one app or smoke run can occur at a tim
 
 3. Remove the lock with `rmdir /tmp/berberine-smoke.lock`.
 
-The operator controls app runs and smoke runs with the agent widget `smoke-queue`. Its files are in `~/berberine-widgets/smoke-queue`, outside this repository. Before an app run, a smoke run, or a packaged-app check, do these steps:
+The operator controls app runs and smoke runs with the agent widget `smoke-queue`. Its files are in `~/berberine-widgets/smoke-queue`, outside this repository. This rule covers each run that starts the app, such as a smoke run or a packaged-app check. It also covers `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`, because they boot the app by default. Do these steps before you take the lock:
 
 1. Call the tool `widget_call` of the MCP server `berberine`, with the slug `smoke-queue` and the action `status`.
 
-2. If `allowed` is false, do not start the run. The widget holds the lock, so a lock loop waits until the operator allows runs.
+2. If the call fails, ask the operator before the run.
 
-3. If `allowed` and `noAsk` are true, start the run with no question to the operator. The time is in a daily no-ask window of the operator.
+3. If `allowed` is false, do not start the run. The widget takes the lock, so each lock loop waits until the operator allows runs.
 
-4. If `allowed` is true and `noAsk` is false, ask the operator before the run. Or plan the run for a window in `windows`.
+4. If `allowed` and `noAsk` are true, start the run with no question to the operator. The time is in a daily no-ask window of the operator.
+
+5. If `allowed` is true and `noAsk` is false, ask the operator before the run.
+
+6. As an alternative to the question, plan the run for a window in `windows`.
 
 Only the operator calls the actions `allow`, `block`, `addWindow`, and `removeWindow`. The widget cannot tell an agent call from a call of its page, so an agent must not call them.
 
