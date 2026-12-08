@@ -4367,7 +4367,7 @@ function menuBarReadDeclaration() {
       items: this.contextMenu.items.filter((item) => item.type !== 'separator').map((item) => item.label),
       panel: panel === undefined || panel.isDestroyed() ? null : {
         visible: panel.isVisible(), focused: panel.isFocused(), bounds: panel.getBounds(), url: panel.webContents.getURL(),
-        allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
+        loading: panel.webContents.isLoading(), allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
       },
     }
   }`
@@ -4441,9 +4441,12 @@ async function launchAgain(execPath, until) {
 async function checkMain(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   if (await findWidgetPage('sample', deadline) === undefined) return 'main: no window of sample'
-  const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL)
+  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end. menubar emits `ready` only after its
+  // first load of the panel ends, and the swap to about:blank below stops a load that did not end. With no `ready`, the
+  // app shows the fatal dialog after READY_DEADLINE_MS. Thus the check waits for the end of the first load.
+  const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
-  if (!start.ok) return `main: no panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
+  if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
   const atStart = start.value
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
