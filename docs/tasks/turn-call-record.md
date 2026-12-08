@@ -41,19 +41,21 @@ Search for code that already does the job before you write new code. Start with 
 
 You can change these files:
 
-- `berberine/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, the place of the commit of a call, and the end of a call in `execute`
+- `berberine/widgets/src/index.ts`: `WidgetChange`, `Runtime`, `WidgetsService`, `logChange`, and the end of a call in `execute`. At the commit, add only one `logChange` call for the `call` record, right after the `state` record.
 
 - `tools/widgets-runtime.mjs`: new cases
 
-- `tools/widgets-action-replay.mjs`: only one new case for `timeout-after-write`, and only if `tools/widgets-runtime.mjs` can not make the disk slow
+- `tools/widgets-action-replay.mjs`: only two new cases. One makes the disk slow at the commit and expects `timeout-after-write`. One makes the storage write of the commit fail and expects `handler-error`.
 
 - `.agents/skills/widget-state-models/`: only when the `call` record changes a modeled step
 
 These items are out of scope:
 
-- How a call stores state: `write`, the draft, the commit, the request record, and the errors `timeout` and `timeout-after-write`. The spec `commit_at_end` owns them. If the `call` record needs a change there, stop and report.
+- How a call stores state. This is `write`, the draft, what the commit stores and when, the request record, and the errors `timeout` and `timeout-after-write`. The spec `commit_at_end` owns them. If the `call` record needs a change there, stop and report.
 
 - The tool `widget_await`, the interact guide, and the README of `@berberine/mcp`. The unit `turn.await` changes them.
+
+- `berberine/mcp/src/hold.ts` and `tool()`. The unit `turn.hold` changes them.
 
 - The files under `docs/`, and `CLAUDE.md`
 
@@ -64,6 +66,10 @@ These items are out of scope:
 - Log the `call` record of a call that stored nothing when the call ends: `ok`, `handler-error`, or `timeout`.
 
 - Give each `call` record the fields of the table in `turn_delivery.call_record`.
+
+- For a call that committed, set `outcome` when the commit settles, in the same synchronous step as the `state` record. Read the abort flag of the call there: `ok` with no abort, `timeout-after-write` after an abort.
+
+- When the storage write of the commit fails, log no `state` record. Log the `call` record at the end of the call, with the code that the call gives.
 
 - A query, a call that ends `busy`, a refused call, and a timer write give no `call` record.
 
