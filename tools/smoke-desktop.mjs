@@ -2120,8 +2120,11 @@ async function saveWmShot(name, shot, folder = WM_PILL_SHOTS) {
   const out = Buffer.from(page.data)
   if (shot.bar !== null) {
     const bar = decode(shot.bar)
-    const left = Math.round(shot.bar.bounds.x * shot.page.scale)
-    const top = Math.round(shot.bar.bounds.y * shot.page.scale)
+    // capturePage gives a 1x image of the device pixels, so `scale` is 1 on a Retina display. The bounds are in points:
+    // the bitmap width of the bar over its width in points gives the scale of the display.
+    const scale = bar.width / shot.bar.bounds.width
+    const left = Math.round(shot.bar.bounds.x * scale)
+    const top = Math.round(shot.bar.bounds.y * scale)
     for (let y = 0; y < bar.height; y += 1) {
       for (let x = 0; x < bar.width; x += 1) {
         const tx = left + x
