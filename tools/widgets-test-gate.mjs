@@ -15,9 +15,10 @@
  *   a mutation call at its end. The report gives `threw` for `writeThenThrow`, and `ok` for `seeWrite` and `draft`.
  * - The widget of tools/fixtures/query-write-widget.mjs (unit gate.query_write, spec commit_at_end.gate): the stand-in
  *   refuses a write of a query to its own slug, as the host does. The report gives `threw` with the refusal text for
- *   `writeCtx` and `writeScope`, `threw` for `writeAfterTimeout`, and `ok` for `writeLater` and `readCount`. No write of a
- *   refused query is stored. The write of a `writeLater` timer is stored, the late write of `writeAfterTimeout` is
- *   refused, and the report has no fault.
+ *   `writeCtx` and `writeScope`, `threw` for `writeAfterTimeout`, and `ok` for `writeLater`, `readTwice`, and
+ *   `readCount`. No write of a refused query is stored. The write of a `writeLater` timer is stored, the late write of
+ *   `writeAfterTimeout` is refused, and the report has no fault. `readTwice` reads the stored state at each read, so its
+ *   second read shows the write of the `writeLater` timer.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -185,6 +186,8 @@ try {
     query('writeScope')?.outcome === 'threw' && query('writeScope')?.message === 'the query writeScope cannot write', queryDetail)
   check('gate.query_write: no write of a refused query is stored',
     query('readCount')?.outcome === 'ok' && query('readCount')?.result?.state?.n === 0, queryDetail)
+  check('gate.query_write: a query reads the stored state at each w.state read, so it sees a write that lands while it runs',
+    query('readTwice')?.outcome === 'ok' && query('readTwice')?.result?.before === 0 && query('readTwice')?.result?.after === 1, queryDetail)
   check('gate.query_write: a query that runs past the limit gives threw, and its late write is refused',
     query('writeAfterTimeout')?.outcome === 'threw' && /^no answer in /.test(query('writeAfterTimeout')?.message ?? '') && queryReport?.faults.length === 0, queryDetail)
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
