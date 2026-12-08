@@ -50,7 +50,7 @@ const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(req
  * - A busy wait of 20 ms in `source()`, 1 run: 25.0 and 26.3 ms.
  * - A busy wait of 50 ms in `source()`, 3 runs: 52.0 to 52.2 ms.
  * - The `listBundles()` read in `source()`, 3 runs: 283 to 1368 ms.
- * - One busy wait of 170 ms at the first describe only, 1 run: 1.8 ms. The run passed, as the limit does not judge
+ * - One busy wait of 170 ms at the first describe only, 1 run: 1.8 and 1.7 ms. The run passed, as the limit does not judge
  *   one long delay.
  * The limit is more than 2 times the highest good median and less than the median of the 20 ms case.
  */
