@@ -1,0 +1,294 @@
+# Dock, looks, and the eye `dock`
+
+This spec builds three features that the operator asked for on 2026-12-09:
+
+- **The dock:** one place on the screen for each minimised widget. It takes the place of the chip of `window_manager.pill`.
+
+- **The look:** an icon and a colour for each widget. The dock and the panel show them.
+
+- **The eye:** the eye on each tile of the Widgets tab acts as a button.
+
+The spec uses the terms of `window_manager.terms`. The research is in `dock.research`.
+
+## Terms `dock.terms`
+
+| Term | Meaning |
+|---|---|
+| dock | One window of Electron main. It shows one item for each minimised widget. |
+| item | The part of the dock for one widget. It shows the icon of the widget on the colour of the widget. |
+| look | The icon and the colour of a widget |
+| icon | A Lucide icon or a glyph |
+| glyph | One or two characters, for example `Q` or `3D` |
+| chip value | The value of the state key that `window.chip` of the definition names. The chip showed it before this spec. The item shows it now. |
+| attention | A request of the widget code for the eye of the operator, through `w.attention()` |
+| jiggle | One short wobble of an item |
+| dot | A small Hive mark on an item. It stays after a jiggle until the operator opens the widget. |
+| open on screen | A widget window that is shown and not minimised |
+
+## The decisions `dock.decisions`
+
+The operator decided these points on 2026-12-09, in the ask widget:
+
+| Decision | Choice |
+|---|---|
+| The place of the dock | The right edge of the screen, in the middle, vertical |
+| The cause of a jiggle | Only an explicit call of `w.attention()` in the widget code. A state write and an agent call do not jiggle an item. |
+| The colours | Any colour, with a hex picker |
+
+These points follow from the request of the operator and from earlier decisions:
+
+- The dock takes the place of the chip. A widget has one minimised form only.
+
+- Each control that minimises a window writes `minimised: true` through the route of `window_manager.route`. This covers the pill, the more menu, the header of the window chrome, and the shortcut "Minimise all".
+
+- The shortcut "Bring all to front" keeps each item in the dock. The operator decided this for the chip on 2026-12-09, in the work on the shortcuts.
+
+- An operator choice of the look stays through each event, except the Remove of `main` (`wm_design.persistence`).
+
+- The look helps the operator to find a widget. It is not a security mark. A widget can choose any icon and any colour, also the look of another widget.
+
+## What the header gives `dock.header`
+
+Other work of 2026-12-09 adds a header bar on top of each widget window. The dock needs one thing from it:
+
+- The Minimise control of the header writes `minimised: true` through `POST /api/widget-windows/<slug>`, as the Minimise button of the pill does (`window_manager.pill.buttons`).
+
+The dock does not change the header, and the header does not draw the dock.
+
+## The eye `dock.eye`
+
+### What the eye does today `dock.eye.today`
+
+These facts come from a read of `berberine/shell/src/main-widget/widget-board.tsx`, `grid.ts`, and `main.css` on the base `56f5dd63f1` (verified):
+
+- The eye is a `button`. A click calls the action `show` or `hide` of `main` at once. It does not open the detail.
+
+- The icon shows the current state: an open eye for a shown window, and a closed eye for a hidden window. The second line of the tile shows the same state as text.
+
+- A minimised window is shown, because `shown` is true. Thus its tile shows an open eye, and a click calls `hide`. The chip goes away.
+
+- A second click calls `show`, and the window comes back as a chip. The eye never opens the window of a minimised widget.
+
+- The eye has no hover look, no pressed look, and no `aria-pressed`. Only the shape of the pointer changes.
+
+- The panel check clicks the eye with `element.click()` in the page (`clickMain` of `tools/smoke-desktop.mjs`). This click skips the hit test of a real pointer. Nobody checked that a real pointer click reaches the eye.
+
+- Electron main shows a window with `showInactive()`. Thus the panel keeps the focus after a click on the eye.
+
+Thus the eye works for a shown window and for a hidden window, but it does not look like a button (inferred from the facts). It repeats the status text, and it gives no feedback on hover or on a press. For a minimised window, it does the wrong thing.
+
+### The rules `dock.eye.rules`
+
+- The eye is a toggle button. It has `aria-pressed="true"` while the window is open on screen, and `aria-pressed="false"` at other times.
+
+- The eye uses the raised look and the pressed look of `design.terms`. It shows pressed while the window is open on screen. It also gets a hover look.
+
+- The icon is an open eye while the window is open on screen. At other times, it is a closed eye.
+
+- A click on the eye of a window that is open on screen calls `hide`.
+
+- A click on the eye of a hidden window, or of a minimised window, calls `show`.
+
+- The action `show` of `main` also sets `minimised` to false. Thus Show always puts the window on screen at its last size and place. This changes the Show of `main_widget.window_state`.
+
+- The runtime stores `minimised: false` of a Show as an operator choice, as a click on an item does.
+
+- Show all and Hide all keep their sets (`main_widget.widgets`). Show all does not open a minimised window.
+
+- The label of the eye names its action: "Hide <title>", "Show <title>", or "Open <title>". The `title` attribute gives the same text as a tooltip.
+
+- The eye of a tile that is off does nothing, as today.
+
+- The panel check clicks the eye with a real pointer event at the middle of the eye.
+
+## The look `dock.look`
+
+### The definition `dock.look.definition`
+
+- The field `window` of a widget definition gets two optional fields, `icon` and `color`.
+
+- `icon` is `{ lucide: '<name>' }` or `{ glyph: '<text>' }`.
+
+- The name is one of `iconNames` of `lucide-react/dynamic`, in the version of the shell. An example is `bell`.
+
+- The text of a glyph is one or two characters. An emoji is not a glyph (`docs/brand/README.md`).
+
+- `color` is a hex colour `#RRGGBB`.
+
+- The runtime checks both fields at registration. A bad value fails the test gate with a next step that names the field, as a bad `window` value does today.
+
+- The current definition gives the look at each registration, as `window.chip` does. Thus a reinstall can change the look. An operator choice wins over the definition.
+
+### The default look `dock.look.default`
+
+- With no `icon`, the glyph is the first letter or digit of the title, in capitals. A title with no letter and no digit gives the first letter of the slug.
+
+- With no `color`, the colour comes from a hash of the slug. `dock.provisional` gives the rule.
+
+- The icon and the glyph use Ink `#0A0A0B` or Flashbang `#F3F0E6`. The runtime uses the one with the higher WCAG 2 contrast ratio on the colour.
+
+### The record `dock.look.record`
+
+- The window record of the slug keeps an operator choice of `icon` and of `color` (`window_manager.data`). Each choice is in `chosen`.
+
+- The record keeps no value of the definition. Thus the look of a slug is the operator choice, else the value of the current definition, else the default look.
+
+- A reinstall, a reload, a Turn on, and an agent `widget_remove` keep the operator choice. The Remove of `main` deletes it with the record.
+
+- The frames `hello`, `added`, and `window` give the look: the icon, the colour, and the foreground colour.
+
+- The queries `widgets` and `widget` of `main` also give the look.
+
+- `window_get` gives the look. `window_set` does not change it. An agent changes the look through the definition.
+
+### The panel `dock.look.panel`
+
+- Each tile of the Widgets tab shows the icon on its colour, 20 points square, before the title. The detail shows it at 28 points.
+
+- The Settings tab gets the section "Icons and colours", after the section MCP modes. It has one row for each widget, except `main`.
+
+- A row shows the icon on its colour, the title, an icon button, a colour button, and Reset.
+
+- The icon button opens a picker with a search field, a grid of the Lucide icons, and a glyph field. The search matches the name of an icon.
+
+- The colour button opens the hex picker of `react-colorful`. It has a colour area, a hue slider, and a hex field.
+
+- Each change is an operator choice. The page calls the action `setLook` of `main` with the slug and the changed field.
+
+- Reset calls the action `resetLook` of `main`. It deletes both choices, so the look of the definition comes back.
+
+- The page does not use the native colour field `input type="color"`. On macOS, that field opens the colour panel in a separate window (inferred). The panel of berberine closes on a loss of focus (`main_widget.menu_bar`).
+
+- The picker loads the full set of icons only when it opens. The full set is not in the start load of the panel.
+
+## The dock `dock.window`
+
+### The place `dock.window.place`
+
+- The dock is one window of Electron main. It shows while at least one widget is minimised. With no minimised widget, the dock does not show.
+
+- The dock sits at the right edge of the work area of the primary display, in the middle of its height. A gap of 8 points separates it from the right edge.
+
+- The dock is a vertical column of items.
+
+- The dock stays above each app window, on each Space, also over an app in full screen, as the chip did.
+
+- The operator can not move the dock. After a change of the displays, Electron main puts the dock at its place again.
+
+- When the column is higher than 80% of the work area, the column scrolls.
+
+### The items `dock.window.items`
+
+- An item is a square of 28 points with rounded corners. It shows the icon on the colour of the widget, 16 points high.
+
+- The runtime writes the time of each write of `minimised: true` to `minimisedAt` in the record. The item of the oldest `minimisedAt` is at the top.
+
+- On hover, the dock grows to the left. Each item then also shows the title and the chip value. The right edge of the dock does not move.
+
+- A click on an item opens the window at its last size and place. Electron main writes `minimised: false` through the route, as the click on the chip did. The item leaves the dock.
+
+- A first click works also when another app is in front, as on a widget window (`window_manager.bar`).
+
+- The items come from the frames of the events route. The chip text of each frame gives the chip value.
+
+- The dock talks only to Electron main, over its own IPC channel, as the bar does (`window_manager.bar`). No widget origin can reach the dock.
+
+- The page of a widget can not find, change, or click the dock.
+
+### The end of the chip `dock.window.chip`
+
+- The dock replaces the chip window. Electron main opens no chip.
+
+- The fields `chipX` and `chipY` of the window data go. At its start, the runtime deletes them and their entries in `chosen` from each record. A second start finds none and changes nothing.
+
+- The route refuses `chipX` and `chipY` with `bad-request`, as it refuses each unknown field.
+
+- Reset position clears `x` and `y` only.
+
+- The field `window.chip` of the definition stays. It gives the chip value of the item.
+
+- Minimise in the pill, in the more menu, and in the header puts the window in the dock. This changes `window_manager.pill`.
+
+- The guide, the template, and `widget.d.ts` tell agents about the dock in place of the chip.
+
+## Attention `dock.attention`
+
+- The widget API gets `w.attention()` in a handler, and `ctx.widgets.attention(slug)` outside a call, for example in a timer. Each one asks for the eye of the operator.
+
+- Only a mutation can call `w.attention()`. In a query, it throws the refusal of a write (`commit_at_end`).
+
+- The runtime stores the attention of a call with the changes of the call, when the handler ends with success. A throw or a timeout stores no attention.
+
+- `ctx.widgets.attention(slug)` stores at once, as `ctx.widgets.update` does.
+
+- An attention has an effect only while the window of the slug is minimised. At other times, the runtime ignores it.
+
+- The runtime accepts an attention when the slug has no dot. It also accepts one when the last accepted attention is at least 10 s old. It ignores each other attention.
+
+- An accepted attention sets `attention` to true and `attentionAt` to the time in the window record. It is not an operator choice. The frame `window` gives both fields.
+
+- When `attentionAt` changes, the item jiggles one time. Then the item shows the dot.
+
+- With `prefers-reduced-motion`, the item does not jiggle. It shows the dot only.
+
+- The dot stays through a host restart. It goes when the window opens (`minimised` false) or hides (`shown` false).
+
+- A state write and an agent call do not jiggle an item (`dock.decisions`).
+
+- The guide, the template, and `widget.d.ts` tell agents about `w.attention()`, its limit, and its effect in the dock only.
+
+## Provisional choices `dock.provisional`
+
+The operator did not decide these items. A later decision can change each one.
+
+| Item | Choice |
+|---|---|
+| The size of an item | 28 points square, with corners of 6 points. A gap of 6 points separates two items. The column has a padding of 6 points. |
+| The width of the dock on hover | 220 points |
+| The jiggle | A rotation of 8 degrees to each side, three times in 600 ms |
+| The dot | A circle of 8 points, a Hive fill with a Bark rim, at the top-right corner of the item |
+| The limit of attention | 10 s for each slug |
+| The default colour | The FNV-1a hash of the slug, modulo 360, gives the hue. The saturation is 45%, and the lightness is 55%. |
+| The surface of the dock | The solid soft surface of the pill, with no material (`design.material`) |
+
+## Errors `dock.errors`
+
+| Code | When |
+|---|---|
+| `bad-look` | `setLook` gets an icon that is not a Lucide name or a glyph, or a colour that is not `#RRGGBB` |
+| `unknown-widget` | `setLook` or `resetLook` names `main`, or a slug that the host does not know |
+| `bad-request` | The route gets `chipX` or `chipY` |
+
+## Research `dock.research`
+
+The research of 2026-12-09 looked at these items:
+
+| Item | What it does | What this spec takes |
+|---|---|---|
+| The bounce of the macOS Dock (`NSApplication.requestUserAttention`) | The informational kind bounces for 1 s, and the request stays until the app becomes active. The critical kind bounces until then. A badge is a separate API. | One jiggle for each attention, and a dot that stays until the operator opens the widget |
+| `app.dock.bounce` and `BrowserWindow.flashFrame` of Electron | They work on the Dock icon and the taskbar button | Nothing. berberine has no Dock icon (`LSUIElement`). |
+| `FlashWindowEx` of Windows | It flashes a set number of times, or until the window comes to the front | A finite jiggle with a limit |
+| Stage Manager of macOS | A strip at one edge of the screen holds the recent windows. A click brings one back. | One fixed column at one edge |
+| `lucide-react` 0.575.0, already in the shell | `lucide-react/dynamic` gives `DynamicIcon` and 1936 names in `iconNames` (verified by an import) | The icon set and the check of a name |
+| `react-colorful` 5.9.0 | A small hex picker for React, changed on 2026-12-02 (verified with `npm view`) | The hex picker |
+| Dock parts for web pages, such as the dock of Magic UI | A dock inside one page | Nothing. The dock is a window of Electron main, and CSS gives the jiggle. |
+
+## Open points `dock.open`
+
+- **The list of names in the host:** the runtime runs in the host, not in the shell. It needs `iconNames` to check a name. The unit `dock.look` uses an import of `lucide-react/dynamic` or a list made at build time. Its PR body gives the reason.
+
+- **A click on the dock:** nobody checked if a click on an item makes berberine the active app. The unit `dock.window` records it.
+
+- **A real pointer on the eye:** nobody checked if a real pointer click reaches the eye today. The unit `dock.eye` records the result of its first real click.
+
+## Not in this spec `dock.later`
+
+- A drag of the dock, or a choice of its edge
+
+- A dock on a display other than the primary display
+
+- A dot or a jiggle on a window that is open on screen, or on a tile of the panel
+
+- A sound
+
+- A menu on an item
