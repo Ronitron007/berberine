@@ -101,6 +101,8 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 The operator chose this design on 2026-11-29, after the research of `wm_design.chrome`. A widget shows its content, and its window controls stay out of the way.
 
+On 2026-12-09, the operator replaced the chip with the dock (`dock.window`). The rules of the chip in this section stay true until the unit `dock.window` merges.
+
 - **At rest:** the window shows only the page. It has no chrome.
 
 - **On hover:** a small pill shows at the top-right corner, over the page. It has two parts: a grip and a more button.
