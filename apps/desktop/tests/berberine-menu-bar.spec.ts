@@ -245,7 +245,6 @@ describe('the panel (main_widget.panel)', () => {
   it('loads its page again after its renderer ends, and fails at a second end in the time window (panel_no_crash_recovery)', () => {
     const { menubar, options } = make()
     const panel = withPanel(menubar)
-    menubar.emit('ready')
     panel.webContents.emit('render-process-gone', {}, { reason: 'clean-exit' })
     expect(panel.webContents.loadURL).not.toHaveBeenCalled()
     panel.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
