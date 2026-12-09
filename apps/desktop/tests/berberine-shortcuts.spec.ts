@@ -249,7 +249,8 @@ function widgetWindows() {
   windows.data.set('chip', { minimised: true })
   windows.data.set('loading', { minimised: false })
   const minimised: string[] = []
-  const minimiseChosen = vi.fn((slug: string) => { minimised.push(slug) })
+  // Minimise all must minimise: a call with false would open a chip.
+  const minimiseChosen = vi.fn((slug: string, value: boolean) => { minimised.push(value ? slug : `${slug}:false`) })
   windows.minimiseChosen = minimiseChosen
   // Each write of window data goes through `choose` (window_manager.route).
   const choose = vi.fn()

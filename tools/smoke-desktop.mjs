@@ -3198,6 +3198,19 @@ async function checkKeys(deadline) {
     const reopened = await pollShortcuts(target, soon(), (v) => v.active === 'Settings' && v.busy === 'false' && v.recording === '')
     if (!reopened.ok) return `keys: after the close of the panel, the page still records: ${JSON.stringify(reopened.value)}`
 
+    // Change, then a blur of the panel window in Electron main only. The page gets no blur event, so only the handler
+    // of browser-window-blur in main.ts can end the recording of Electron main. Then Escape ends the recording of the page.
+    recording = await change()
+    if (!recording.ok) return `keys: Change before the blur of the panel did not start a recording: ${JSON.stringify(recording.value)}`
+    await withMenuBar(deadline, "function () { this.panel.emit('blur', { preventDefault () {} }); return true }")
+    const blurEnded = await recordingEnds()
+    note(`keys after panel blur=${JSON.stringify(blurEnded.value)}`)
+    if (!blurEnded.ok) return `keys: a blur of the panel did not end the recording of Electron main: ${JSON.stringify(blurEnded.value)}`
+    await pressMainKey(target, deadline, { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 })
+    // A refresh of the page can end its recording first, with no call. So the check waits only for the end.
+    const blurSettled = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '')
+    if (!blurSettled.ok) return `keys: after the blur of the panel, Escape did not end the recording of the page: ${JSON.stringify(blurSettled.value)}`
+
     // Change, then ⌃⌥⌘K.
     recording = await change()
     if (!recording.ok) return `keys: the second Change did not start a recording: ${JSON.stringify(recording.value)}`
