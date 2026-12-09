@@ -110,10 +110,21 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
     const late = make()
     vi.advanceTimersByTime(READY_DEADLINE_MS)
     expect(late.options.failed).toHaveBeenCalledOnce()
-    const ready = make()
-    ready.menubar.emit('ready')
+    // main_widget.menu_bar.start: `before-load` comes after the click and the menu of the icon. menubar emits `ready`
+    // only after a first load that ends, so a first load that fails or stops gives no `ready`.
+    const started = make()
+    withPanel(started.menubar)
     vi.advanceTimersByTime(READY_DEADLINE_MS)
-    expect(ready.options.failed).not.toHaveBeenCalled()
+    expect(started.options.failed).not.toHaveBeenCalled()
+  })
+
+  it('reports no failure when the renderer of the panel ends during the first load (menu_bar_fatal_on_aborted_first_load)', () => {
+    const { menubar, options } = make()
+    const panel = withPanel(menubar)
+    panel.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(panel.webContents.loadURL).toHaveBeenCalledWith(PANEL_URL)
+    vi.advanceTimersByTime(READY_DEADLINE_MS)
+    expect(options.failed).not.toHaveBeenCalled()
   })
 
   it('removes the panel and the icon, and reports no failure after that', () => {
@@ -257,7 +268,7 @@ describe('the first start (connect.wizard.first_start)', () => {
     const { menubar } = make({ connectSeen: file })
     const panel = withPanel(menubar)
     panel.visible = true
-    menubar.emit('ready')
+    panel.webContents.emit('did-finish-load')
     expect(menubar.showWindow).toHaveBeenCalledOnce()
     await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
     expect(PANEL_CONNECT_TAB_EVENT).toBe('berberine-panel-connect-tab')
@@ -268,7 +279,7 @@ describe('the first start (connect.wizard.first_start)', () => {
     const file = marker()
     const { bar, menubar } = make({ connectSeen: file })
     const panel = withPanel(menubar)
-    menubar.emit('ready')
+    panel.webContents.emit('did-finish-load')
     await vi.waitFor(() => { expect(panel.webContents.executeJavaScript.mock.calls.length).toBeGreaterThanOrEqual(2) })
     expect(existsSync(file)).toBe(false)
     panel.visible = true
@@ -282,11 +293,24 @@ describe('the first start (connect.wizard.first_start)', () => {
     const panel = withPanel(menubar)
     panel.visible = true
     panel.webContents.executeJavaScript.mockResolvedValue(false)
-    menubar.emit('ready')
+    panel.webContents.emit('did-finish-load')
     await vi.waitFor(() => { expect(panel.webContents.executeJavaScript).toHaveBeenCalled() })
     await Promise.resolve()
     expect(existsSync(file)).toBe(false)
     bar.dispose()
+  })
+
+  it('starts after the page loads again when the renderer ended during the first load, and starts once', async () => {
+    const file = marker()
+    const { menubar } = make({ connectSeen: file })
+    const panel = withPanel(menubar)
+    panel.visible = true
+    panel.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(menubar.showWindow).not.toHaveBeenCalled()
+    panel.webContents.emit('did-finish-load')
+    panel.webContents.emit('did-finish-load')
+    expect(menubar.showWindow).toHaveBeenCalledOnce()
+    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
   })
 
   it('opens nothing when the marker exists', () => {
@@ -295,7 +319,7 @@ describe('the first start (connect.wizard.first_start)', () => {
     writeFileSync(file, '')
     const { menubar } = make({ connectSeen: file })
     const panel = withPanel(menubar)
-    menubar.emit('ready')
+    panel.webContents.emit('did-finish-load')
     expect(menubar.showWindow).not.toHaveBeenCalled()
     expect(panel.webContents.executeJavaScript).not.toHaveBeenCalled()
   })

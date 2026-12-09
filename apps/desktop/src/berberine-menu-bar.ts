@@ -20,8 +20,10 @@ export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=
 const PANEL_WIDTH = 420
 const PANEL_HEIGHT = 600
 /**
- * menubar makes the panel and binds the click and the menu of the icon after it starts. A failure there only goes to
- * console.error in menubar. With no `ready` event in this time, the menu bar counts as failed.
+ * menubar binds the click and the menu of the icon after it starts, then makes the panel and emits `before-load`. A
+ * failure there only goes to console.error in menubar. With no `before-load` in this time, the menu bar counts as failed
+ * (`main_widget.menu_bar.start`). menubar emits `ready` only after a first load of the panel that ends, so the deadline
+ * does not wait for `ready`: a first load that an end of the renderer stops would count as a failure.
  */
 export const READY_DEADLINE_MS = 30_000
 /** A second end of the renderer of the panel in this time counts as a failure of the menu bar. */
@@ -132,12 +134,16 @@ export class DesktopMenuBar {
       },
     })
     this.readyDeadline = setTimeout(() => {
-      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(READY_DEADLINE_MS / 1000)} s; the icon has no click and no menu`))
+      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(READY_DEADLINE_MS / 1000)} s; the icon has no panel, or no click and no menu`))
     }, READY_DEADLINE_MS)
-    this.menubar.once('ready', () => {
+    this.menubar.once('before-load', () => {
       clearTimeout(this.readyDeadline)
+      const panel = this.menubar.window
       const marker = options.connectSeen
-      if (marker !== undefined && !existsSync(marker)) void this.firstStart(marker)
+      // The first start waits for a page that loaded: the first load, or the load after an end of the renderer.
+      if (panel !== undefined && marker !== undefined && !existsSync(marker)) {
+        panel.webContents.once('did-finish-load', () => { void this.firstStart(marker) })
+      }
     })
     // panel_close_takes_widget_focus: menubar emits `show` before the panel takes the focus.
     this.menubar.on('show', () => {
