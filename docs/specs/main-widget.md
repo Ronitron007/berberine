@@ -212,16 +212,17 @@ On 2026-12-08, `DSH_SMOKE_MAIN=1` failed in each run, also on `main` with no cha
 |---|---|---|---|
 | PR #283, run 1 | `cee5d74131` | After "Open berberine", the panel shows but has no focus. | Not checked |
 | PR #283, run 2 | `cee5d74131` | After the host restart of `smoke-failing`, the window of `sample` is hidden. | Not checked |
-| main, run 1 | `c5452dba7e` | The menu bar did not start in 30 s, and the host ended. The log has `ERR_ABORTED (-3)` for `about:blank`. | A race in the check: the start poll reads the panel before its first load ends (verified, log, code, and mutant) |
+| main, run 1 | `c5452dba7e` | The menu bar did not start in 30 s, and the host ended. The log has `ERR_ABORTED (-3)` for `about:blank`. | A race in the check: the start poll reads the panel before its first load ends (verified, log and code) |
 | main, run 2 | `c5452dba7e` | After 4 bundle installs, only the newest window shows. The panel shows "On screen · 1 of 5". | A click or a key from outside the check chose Hide all (inferred) |
 | main with the race fix | `51edfacac7` | After Close in the menu of the pill, the row of `sample` shows Shown for 15 s. The host stored `shown` false at 17:34:04. | Not verified. The page skips an update only while it is hidden. Thus the panel page was hidden, or its event stream was down (inferred). |
 | main, 05:00 runs 1 and 2 | `7adb3ccc9b` | None, exit 0 | Nobody used the Mac. |
-| PR #302, 05:00 runs 1 and 2 | `67bb46c570` | None, exit 0 | Nobody used the Mac. |
-| PR #302, mutant | The race fix taken out, and the first load of the panel delayed by 2 s | The menu bar start fails. The poll reads `loading: true`, and the log has `ERR_ABORTED (-3)`. | The mutant shows the race of main, run 1 (verified) |
+| PR #302, fix runs 1 and 2 | `ce1fd3fca0`, with the failure details not yet committed | None, exit 0 | Nobody used the Mac. |
+| PR #302, final runs 1 and 2 | `a00afdac7e` | None, exit 0 | Nobody used the Mac. |
+| PR #302, mutants A and C | The race fix taken out, and the first load of the panel held | The `about:blank` swap fails, because its `loadURL` throws. The menu bar start passes. | The mutants do not show the race of main, run 1. Mutant B passed. Why the swap of 2026-12-08 did not throw is not known. |
 
-On 2026-12-09 at 05:00, the unit `main.smoke_flaky` ran the check while nobody used the Mac. Each run passed, on `main` and on the fix. The other four failures of 2026-12-08 did not come back in six runs. Their cause is not verified. Input of the operator during those runs is a possible cause (inferred).
+On 2026-12-09 at 05:00, the unit `main.smoke_flaky` ran the check while nobody used the Mac. Each run passed, on `main` and on the fix. The other four failures of 2026-12-08 did not come back. The implementer of PR #302 counted the runs that reached each step: the menu bar start 9, Close in the menu of the pill 9, Hide all 8, the restart of `smoke-failing` 8, and Open berberine 8. Their cause is not verified. Input of the operator during those runs is a possible cause (inferred).
 
-PR #302 has the race fix and the failure details of the step "Close in the menu of the pill". With it, a failure of that step gives the state of the panel page. This is its visibility, its stream state, its last 20 events, and the shown state of the panel.
+PR #302 has the race fix and the failure details of the step "Close in the menu of the pill". Its start step also waits for the event `ready` of menubar, so a failed first load fails the step. With it, a failure of that step gives the state of the panel page. This is its visibility, its stream state, its last 20 events, and the shown state of the panel.
 
 The operator merged PR #283 on 2026-12-08 with no passing `DSH_SMOKE_MAIN` run.
 
