@@ -42,7 +42,8 @@ The work has three stages, in this order:
 | An operator choice stays through each event, except the Remove of `main`. An agent default applies only to a new widget. | `wm_design.persistence` |
 | The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. | `wm_design.derived` |
 | The first code unit adds the shown-state line to `head.status` in `CLAUDE.md`. | The operator, 2026-11-26 |
-| A header on top of each widget, with the title, one window button, and a more menu. Lock Position and Show on All Desktops are in the menu, with a mark while they are on. | The operator, 2026-12-09 (`window_manager.header`) |
+| A header on top of each widget, with the title, one window button, and a more menu. Show on All Desktops is in the menu, with a mark while it is on. | The operator, 2026-12-09 (`window_manager.header`) |
+| The lock is not a control of the header. It stays only in the panel (`window_manager.panel`) and in `window_set`. | The operator, 2026-12-09: "I really dont want to lock position on most days" (`window_manager.header`) |
 
 ## The window data `window_manager.data`
 
@@ -182,11 +183,13 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
 
-- **More menu:** the more button opens a menu with Lock Position, Show on All Desktops, Reset Position, Minimise, and Close. Lock Position and Show on All Desktops have a check mark. A right click or a Control-click on the header opens the same menu.
+- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, Minimise, and Close. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu.
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
-- **State marks:** while the window is locked, the header shows a pin mark. While the layer is `top`, the header shows an all-desktops mark. Each mark shows only while its setting is on, also at rest. A click on a mark turns its setting off.
+- **State mark:** while the layer is `top`, the header shows an all-desktops mark, also at rest. A click on the mark turns Show on All Desktops off.
+
+- **Lock:** the header has no lock control and no lock mark. The operator sets the lock in the panel (`window_manager.panel`). A drag on the header of a locked window does not move the window.
 
 - **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close."
 
@@ -438,7 +441,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
-| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `layers`. |
+| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, and `layers`. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |

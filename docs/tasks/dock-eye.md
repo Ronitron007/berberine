@@ -173,6 +173,8 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 - `tools/widgets-main.mjs`
 
+- `tools/widgets-windows.mjs`: only the checks that expect `minimised` true after a Show of `main`
+
 - `tools/smoke-desktop.mjs`
 
 - The files of the skill `widget-state-models` that its steps tell you to change
