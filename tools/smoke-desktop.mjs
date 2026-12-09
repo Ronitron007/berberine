@@ -4380,6 +4380,8 @@ function menuBarReadDeclaration() {
     return {
       pid: process.pid,
       execPath: process.execPath,
+      // DesktopMenuBar adds the only listener of 'ready', with once(). No listener: menubar emitted 'ready'.
+      started: this.menubar.listenerCount('ready') === 0,
       dock: this.menubar.app.dock?.isVisible() ?? null,
       tray: { destroyed: this.tray.isDestroyed(), bounds: this.tray.getBounds() },
       items: this.contextMenu.items.filter((item) => item.type !== 'separator').map((item) => item.label),
@@ -4465,6 +4467,13 @@ async function checkMain(deadline) {
   const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
   if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
+  // start_poll_proxy_not_ready: a first load that failed also ends, at the URL of the panel. Then menubar never emits
+  // 'ready'. menubar emits 'ready' in the task that ends a first load that succeeded, so 2 s covers a read in between.
+  const started = start.value.started === true ? start : await pollMenuBar(Math.min(deadline, Date.now() + 2000), (value) => value.started === true)
+  if (!started.ok) {
+    note(`main menu bar not started=${JSON.stringify(started.value)}`)
+    return `main: the first load of the panel ended, but menubar did not emit 'ready', so the first load failed: ${JSON.stringify(started.value?.panel ?? started.value)}`
+  }
   const atStart = start.value
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
