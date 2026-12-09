@@ -48,7 +48,7 @@ menubar binds the click and the menu of the icon. Then it makes the panel, emits
 
 - The first start (`connect.wizard.first_start`) starts at the first `did-finish-load` of the panel. That load can be the load after an end of the renderer.
 
-- The start step of `DSH_SMOKE_MAIN` still waits for `ready` (`main_widget.smoke_main_flaky`).
+- The start step of `DSH_SMOKE_MAIN` waits until the first load of the panel ends. The main frame of the panel must then have the origin `dsh-app://w-main.widget`. Before this rule, the step counted the listeners of `ready`. A failed load gives an error page with an opaque origin (inferred).
 
 Before this rule, the start counted only at `ready`. Thus one end of the renderer during the first load showed the fatal dialog after 30 s. The review of [Ronitron007/deepWidgets#302](https://github.com/Ronitron007/deepWidgets/pull/302) found this (`menu_bar_fatal_on_aborted_first_load`). The text of the dialog said that the icon had no click and no menu, but the icon had both.
 

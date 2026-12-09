@@ -34,19 +34,23 @@ Implement the unit `main.start_signal` of `docs/plans/main-widget.md`. The rule 
 
 4. In the same file, start the first start at the first `did-finish-load` of the panel.
 
-5. Run `corepack pnpm exec vitest run apps/desktop/tests`. It must exit with 0.
+5. In `tools/smoke-desktop.mjs`, replace the field `started` of `menuBarReadDeclaration`. The start step must read the origin of the main frame of the panel (`main_widget.menu_bar.start`). `DesktopMenuBar` has no listener of `ready` after this unit.
 
-6. Run the mutant of the plan row. The check must fail. Restore the code.
+6. Run `corepack pnpm exec vitest run apps/desktop/tests`. It must exit with 0.
 
-7. Run `DSH_SMOKE_MAIN=1` and `DSH_SMOKE_CONNECT=1` as `CLAUDE.md` says in `head.commands`. Ask the widget `smoke-queue` first. Each run must exit with 0.
+7. Run the mutant of the plan row. The check must fail. Restore the code.
 
-8. Commit, push, and open the PR as `docs/tasks/README.md` says.
+8. Run `DSH_SMOKE_MAIN=1` and `DSH_SMOKE_CONNECT=1` as `CLAUDE.md` says in `head.commands`. Ask the widget `smoke-queue` first. Each run must exit with 0.
+
+9. Commit, push, and open the PR as `docs/tasks/README.md` says.
 
 ## Files you can change `main.start_signal.files`
 
 - `apps/desktop/src/berberine-menu-bar.ts`
 
 - `apps/desktop/tests/berberine-menu-bar.spec.ts`
+
+- `tools/smoke-desktop.mjs`: only `menuBarReadDeclaration` and the start step of `checkMain`
 
 Do not change the docs, the Electron version, or the pnpm version.
 
