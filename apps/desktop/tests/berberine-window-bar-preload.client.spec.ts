@@ -46,7 +46,17 @@ beforeAll(async () => {
   window.dispatchEvent(new Event('DOMContentLoaded'))
 })
 
-beforeEach(() => { ipc.send.mockClear() })
+/** The state message of Electron main, with the base of a window on top, not locked, with the mouse over it. */
+const setState = (change: Record<string, unknown> = {}): void => {
+  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', locked: false, title: 'Sample', menu: false, hover: true, focused: true, ...change })
+}
+
+beforeEach(() => {
+  // The mouse leaves the header: each mark that kept its place after a click takes no space again.
+  at('header').dispatchEvent(new MouseEvent('pointerleave'))
+  setState()
+  ipc.send.mockClear()
+})
 
 describe('the header preload', () => {
   it('shows the title, the marks, the hover, the focus, and the menu that Electron main sends', () => {
@@ -73,16 +83,46 @@ describe('the header preload', () => {
   })
 
   it('turns a setting off with a click on its mark: the pin mark sends lock, and the all-desktops mark sends layer', () => {
+    setState({ locked: true })
     mouse(at('lock-mark'), 'click')
     mouse(at('layer-mark'), 'click')
     expect(commands()).toEqual(['lock', 'layer'])
   })
 
+  it('keeps a clicked mark in its place with no tooltip until the mouse leaves, and a second click on it does nothing', () => {
+    setState({ locked: true })
+    // A double click on the pin mark: the first click unlocks, and Electron main sends the state with no lock.
+    mouse(at('lock-mark'), 'click')
+    setState({ locked: false })
+    mouse(at('lock-mark'), 'click')
+    mouse(at('lock-mark'), 'dblclick')
+    // The second click does not reach the all-desktops mark or the drag area.
+    expect(commands()).toEqual(['lock'])
+    expect(at('lock-mark').dataset.ghost).toBe('')
+    expect(at('lock-mark').hasAttribute('title')).toBe(false)
+    expect(at('layer-mark').dataset.ghost).toBeUndefined()
+    // The mouse leaves the window: the mark takes no space again, and it gets its tooltip back.
+    setState({ locked: false, hover: false })
+    expect(at('lock-mark').dataset.ghost).toBeUndefined()
+    expect(at('lock-mark').getAttribute('title')).toMatch(/click to unlock/i)
+  })
+
+  it('does not minimise at a double click on the all-desktops mark', () => {
+    mouse(at('layer-mark'), 'click')
+    setState({ layer: 'normal' })
+    mouse(at('layer-mark'), 'click')
+    mouse(at('layer-mark'), 'dblclick')
+    expect(commands()).toEqual(['layer'])
+    // A leave of the header ends the place of the mark too.
+    at('header').dispatchEvent(new MouseEvent('pointerleave'))
+    expect(at('layer-mark').dataset.ghost).toBeUndefined()
+  })
+
   it('starts and ends a drag on the drag area, and not on a control, a right click, or a Control-click', () => {
     mouse(at('header'), 'pointerdown')
     mouse(at('header'), 'pointerup')
-    mouse(at('spacer'), 'pointerdown')
-    mouse(at('spacer'), 'pointerup')
+    mouse(at('end'), 'pointerdown')
+    mouse(at('end'), 'pointerup')
     expect(commands()).toEqual(['drag-start', 'drag-end', 'drag-start', 'drag-end'])
     ipc.send.mockClear()
     mouse(at('window-button'), 'pointerdown')
@@ -93,11 +133,12 @@ describe('the header preload', () => {
     expect(commands().filter(command => command === 'drag-start')).toEqual([])
   })
 
-  it('minimises on a double click on the drag area', () => {
-    mouse(at('spacer'), 'dblclick')
+  it('asks Electron main to minimise at a double click on the drag area, and not on a control', () => {
+    mouse(at('end'), 'dblclick')
     mouse(at('header'), 'dblclick')
     mouse(at('more'), 'dblclick')
-    expect(commands()).toEqual(['minimise', 'minimise'])
+    mouse(at('window-button'), 'dblclick')
+    expect(commands()).toEqual(['header-double-click', 'header-double-click'])
   })
 
   it('opens the menu from the more button, a right click, and a Control-click on the header', () => {

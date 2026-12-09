@@ -40,11 +40,13 @@ const HEADER_PADDING = 4
 const CONTROL_SIZE = 20
 /** The width of the pin mark and of the all-desktops mark, in points. */
 const MARK_WIDTH = 16
+/** The space between the title and the controls at its sides, in points. */
+const TITLE_GAP = 4
 /**
- * The space left and right of the title, in points: the widest side of the header, with the more button and both
- * marks. The title stays in the middle of the window, and no control covers it.
+ * A press on the drag area moves the window only after the mouse moves more than this many points in one direction
+ * from the press point. Thus a click, or a double click with a small jitter, does not move the window.
  */
-const TITLE_INSET = HEADER_PADDING + CONTROL_SIZE + 2 * MARK_WIDTH + 4
+export const HEADER_DRAG_SLOP = 3
 /** The space between the header and the menu under it, in points. */
 export const WIDGET_MENU_GAP = 2
 /** The space between the menu and the right edge of the window, in points. */
@@ -72,6 +74,10 @@ export const CHIP_CLICK_SLOP = 3
 
 /** The tooltip of the window button (`window_manager.header`). */
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise. Double-click to close.'
+/** The tooltip of the all-desktops mark. */
+const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
+/** The tooltip of the pin mark. */
+const LOCK_MARK_TOOLTIP = 'Locked. Click to unlock.'
 
 /** The bar preload, next to the main bundle. The path comes at the first use, so a page test can load this module. */
 const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
@@ -94,26 +100,35 @@ const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
  * The page of the header: static markup with no script. Its CSP allows no script, so only the isolated world of the
  * bar preload acts on it. The preload puts the title in it, and sets `data-layer`, `data-locked`, `data-menu`,
  * `data-hover`, and `data-focused` on the bar. The sheet shows the marks, the controls on hover, the check marks, and
- * the menu. The header has the colour of the page surface, `--card` of `berberine/shell/page.css` (white), with no
- * divider. The title has the secondary text colour, and the controls and the marks are grey while another window has
- * the focus (`window_manager.header`). The widget page sets no dark theme (`data-ds-dark-theme`), so the header uses
- * the light values also when macOS is dark, as the page does. The menu has the popover surface and the hairline border
- * of the widget page (`--popover` and `--border`).
+ * the menu. The header is a grid of three columns: the window button, the title, and the marks with the more button.
+ * The title takes the space that the other two columns leave, stays in the middle of the window while the space allows,
+ * and ends with an ellipsis when it is cut. At rest the window button takes no space. The more button keeps its place
+ * at rest, so the marks do not move when the controls show. A mark that the operator clicked off keeps its place, with
+ * no ink, until the mouse leaves the header (`data-ghost`, set by the preload): no other control moves under the mouse,
+ * and a second click there does nothing. The header has the colour of the page surface, `--card` of
+ * `berberine/shell/page.css` (white), with no divider. The title has the secondary text colour, and the controls and
+ * the marks are grey while another window has the focus (`window_manager.header`). The widget page sets no dark theme
+ * (`data-ds-dark-theme`), so the header uses the light values also when macOS is dark, as the page does. The menu has
+ * the popover surface and the hairline border of the widget page (`--popover` and `--border`).
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
 :root{--surface:rgb(255,255,255);--pop:rgb(255,255,255);--fg:rgb(15,17,21);--secondary:rgb(97,102,107);--muted:rgb(129,133,140);--line:rgba(0,0,0,.1);--hover:rgba(38,49,72,.06)}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-[data-bar=header]{position:fixed;top:0;left:0;right:0;box-sizing:border-box;height:${String(WIDGET_HEADER_HEIGHT)}px;display:flex;align-items:center;padding:0 ${String(HEADER_PADDING)}px;background:var(--surface);color:var(--secondary);cursor:default}
-[data-bar=title]{position:absolute;top:0;left:${String(TITLE_INSET)}px;right:${String(TITLE_INSET)}px;height:${String(WIDGET_HEADER_HEIGHT)}px;line-height:${String(WIDGET_HEADER_HEIGHT)}px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);pointer-events:none}
-[data-bar=spacer]{flex:1}
+[data-bar=header]{position:fixed;top:0;left:0;right:0;box-sizing:border-box;height:${String(WIDGET_HEADER_HEIGHT)}px;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);column-gap:${String(TITLE_GAP)}px;align-items:center;padding:0 ${String(HEADER_PADDING)}px;background:var(--surface);color:var(--secondary);cursor:default}
+[data-bar=start],[data-bar=end]{display:flex;align-items:center}
+[data-bar=end]{justify-content:flex-end}
+[data-bar=title]{min-width:0;height:${String(WIDGET_HEADER_HEIGHT)}px;line-height:${String(WIDGET_HEADER_HEIGHT)}px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);pointer-events:none}
 [data-bar=window-button],[data-bar=more],[data-bar=layer-mark],[data-bar=lock-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
-[data-bar=window-button],[data-bar=more]{width:${String(CONTROL_SIZE)}px;visibility:hidden}
+[data-bar=window-button]{width:${String(CONTROL_SIZE)}px;display:none}
+[data-hover=true] [data-bar=window-button]{display:flex}
+[data-bar=more]{width:${String(CONTROL_SIZE)}px;visibility:hidden}
+[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}
 [data-bar=layer-mark],[data-bar=lock-mark]{width:${String(MARK_WIDTH)}px;display:none}
-[data-hover=true] [data-bar=window-button],[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}
-[data-layer=top] [data-bar=layer-mark],[data-locked=true] [data-bar=lock-mark]{display:flex}
-[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:hover,[data-bar=lock-mark]:hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-layer=top] [data-bar=layer-mark],[data-locked=true] [data-bar=lock-mark],[data-bar=layer-mark][data-ghost],[data-bar=lock-mark][data-ghost]{display:flex}
+[data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
+[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
 [data-focused=false] [data-bar=header] button{color:var(--muted)}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
@@ -124,12 +139,9 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
 </style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
 <div data-bar="header">
-<button type="button" data-bar="window-button" title="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button>
+<span data-bar="start"><button type="button" data-bar="window-button" title="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="title"></span>
-<span data-bar="spacer"></span>
-<button type="button" data-bar="layer-mark" title="Shows on all desktops. Click to show it only on this desktop." aria-label="Show only on this desktop">${LAYERS}</button>
-<button type="button" data-bar="lock-mark" title="Locked. Click to unlock." aria-label="Unlock">${PIN}</button>
-<button type="button" data-bar="more" title="Click for the window menu." aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button>
+<span data-bar="end"><button type="button" data-bar="layer-mark" title="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${LAYERS}</button><button type="button" data-bar="lock-mark" title="${LOCK_MARK_TOOLTIP}" aria-label="Unlock">${PIN}</button><button type="button" data-bar="more" title="Click for the window menu." aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
 <div data-bar="menu" role="menu">
 <button type="button" role="menuitemcheckbox" data-bar="lock" aria-checked="false" title="Lock or unlock the place of the window.">${CHECK}<span>Lock Position</span></button>
@@ -313,12 +325,16 @@ interface ChipEntry {
   press: ChipPress | undefined
 }
 
-/** One drag on the header. */
+/** One drag on the header: a press on its drag area, from the press to the release. */
 interface BarDrag {
   /** The mouse point minus the window position at the start. */
   readonly grab: ScreenPoint
   /** The window position at the start. */
   readonly start: ScreenPoint
+  /** The mouse point at the press. */
+  readonly press: ScreenPoint
+  /** True after the mouse moved more than {@link HEADER_DRAG_SLOP} points: from then on, the window follows it. */
+  moved: boolean
   readonly timer: ReturnType<typeof setInterval>
 }
 
@@ -343,6 +359,10 @@ interface BarEntry {
   /** The native menu of a small window while it is open. The smoke check `DSH_SMOKE_WM` reads its items. */
   popup: Menu | undefined
   drag: BarDrag | undefined
+  /** The count of the presses on the drag area of the header. */
+  presses: number
+  /** The count of the last press on the drag area that moved the window, or undefined when none moved. */
+  movedPress: number | undefined
   /** The wait of a first click on the window button. */
   button: ButtonWait | undefined
   /** The chip while the window is minimised. */
@@ -394,7 +414,7 @@ export class WidgetWindowBars {
     const contents = view.webContents
     const entry: BarEntry = {
       slug, window, view, state, menu: false, hover: false, focused: window.isFocused(), popup: undefined, drag: undefined,
-      button: undefined, chip: undefined,
+      presses: 0, movedPress: undefined, button: undefined, chip: undefined,
     }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
@@ -408,6 +428,12 @@ export class WidgetWindowBars {
     })
     window.on('focus', () => { this.setFocused(entry, true) })
     window.on('blur', () => { this.setFocused(entry, false) })
+    // A window that hides, as at a Close, a Hide of the panel, or a Minimise, ends the drag and the click wait. Thus a
+    // first click before the hide does not minimise the window later.
+    window.on('hide', () => {
+      this.endDrag(entry, false)
+      this.endButton(entry)
+    })
     window.once('closed', () => {
       this.endDrag(entry, false)
       this.endButton(entry)
@@ -507,6 +533,10 @@ export class WidgetWindowBars {
       console.warn(`berberine-window-bar: dropped an unknown bar message of ${entry.slug}`)
       return
     }
+    // Each other command ends the click wait of the window button: a first click and then a drag, a choice, or another
+    // control does only that other thing. The release of a press, which comes between the two clicks of a double click,
+    // does not end it.
+    if (command !== 'window-button' && command !== 'drag-end') this.endButton(entry)
     if (command === 'more') {
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
       else this.popupMenu(entry)
@@ -524,6 +554,10 @@ export class WidgetWindowBars {
     else if (command === 'close') this.owner.close(entry.slug)
     else if (command === 'window-button') this.buttonStep(entry, windowButtonStep(entry.button?.ends, { kind: 'click', at: Date.now() }))
     else if (command === 'drag-start') this.startDrag(entry)
+    // A double click on the drag area minimises, unless one of its two presses moved the window.
+    else if (command === 'header-double-click' && (entry.movedPress === undefined || entry.movedPress < entry.presses - 1)) {
+      this.owner.minimise(entry.slug)
+    }
   }
 
   /**
@@ -543,7 +577,7 @@ export class WidgetWindowBars {
     else if (step.action === 'close') this.owner.close(entry.slug)
   }
 
-  /** End the wait of a first click with no command: the window closed, or the header page ended. */
+  /** End the wait of a first click with no command: another command came, the window hid or closed, or the header page ended. */
   private endButton(entry: BarEntry): void {
     clearTimeout(entry.button?.timer)
     entry.button = undefined
@@ -636,20 +670,32 @@ export class WidgetWindowBars {
     return visible
   }
 
-  /** Start a drag on the header, unless the window is locked. */
+  /**
+   * A press on the drag area of the header: count it, and start a drag, unless the window is locked. The window does not
+   * move until the mouse moves more than {@link HEADER_DRAG_SLOP} points from the press point.
+   */
   private startDrag(entry: BarEntry): void {
+    entry.presses += 1
     if (entry.drag !== undefined || entry.window.isDestroyed() || !this.owner.movable(entry.slug)) return
     const cursor = this.cursorPoint()
     const [x = 0, y = 0] = entry.window.getPosition()
     const timer = setInterval(() => { this.follow(entry, false) }, DRAG_POLL_MS)
-    entry.drag = { grab: { x: cursor.x - x, y: cursor.y - y }, start: { x, y }, timer }
+    entry.drag = { grab: { x: cursor.x - x, y: cursor.y - y }, start: { x, y }, press: cursor, moved: false, timer }
   }
 
-  /** Move the window to the mouse point minus the grab offset. */
+  /**
+   * Move the window to the mouse point minus the grab offset, once the mouse moved past the slop. A drag that never
+   * moved the window gives the owner nothing, so it stores no position.
+   */
   private follow(entry: BarEntry, done: boolean): void {
     const drag = entry.drag
     if (drag === undefined || entry.window.isDestroyed()) return
     const cursor = this.cursorPoint()
+    if (!drag.moved) {
+      if (Math.abs(cursor.x - drag.press.x) <= HEADER_DRAG_SLOP && Math.abs(cursor.y - drag.press.y) <= HEADER_DRAG_SLOP) return
+      drag.moved = true
+      entry.movedPress = entry.presses
+    }
     this.owner.drag(entry.slug, { x: Math.round(cursor.x - drag.grab.x), y: Math.round(cursor.y - drag.grab.y) }, done, drag.start)
   }
 

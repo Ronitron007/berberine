@@ -91,6 +91,7 @@ const {
   WidgetWindowBars, barBounds, chipWidth, menuFits, pageBounds, pageSize, windowButtonStep, windowSize, WIDGET_BAR_URL,
   WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH, WIDGET_CHIP_URL, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
   WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_TOOLTIP, WINDOW_BUTTON_WAIT_MS, HOVER_POLL_MS, DRAG_POLL_MS,
+  HEADER_DRAG_SLOP,
 } = await import('../src/berberine-window-bar.ts')
 const {
   WIDGET_BAR_IPC, parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage,
@@ -391,6 +392,71 @@ describe('the click rule of the window button', () => {
     vi.advanceTimersByTime(1000)
     expect(f.owner.minimise).not.toHaveBeenCalled()
   })
+
+  it('drops the wait at a drag that starts in the wait: the window does not minimise during the drag', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.setCursor({ x: 130, y: 110 })
+    f.send('window-button')
+    vi.advanceTimersByTime(100)
+    f.send('drag-start')
+    f.setCursor({ x: 190, y: 155 })
+    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    f.send('drag-end')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 160, y: 145 }, true, { x: 100, y: 100 })
+  })
+
+  it('drops the wait at Close in the wait: the window closes and does not minimise', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.send('window-button')
+    vi.advanceTimersByTime(100)
+    f.send('close')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.close.mock.calls).toEqual([['sample']])
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+  })
+
+  it('drops the wait at each other command in the wait', () => {
+    for (const command of ['more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'header-double-click']) {
+      vi.useFakeTimers()
+      const f = make()
+      f.send('window-button')
+      vi.advanceTimersByTime(100)
+      f.send(command)
+      vi.advanceTimersByTime(1000)
+      // Only the command itself can minimise: Minimise and the double click on the drag area, one time each.
+      expect(f.owner.minimise).toHaveBeenCalledTimes(command === 'minimise' || command === 'header-double-click' ? 1 : 0)
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the wait at the release of a press, which comes between the two clicks of a double click', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.send('window-button')
+    f.send('drag-end')
+    vi.advanceTimersByTime(100)
+    f.send('drag-end')
+    f.send('window-button')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.close.mock.calls).toEqual([['sample']])
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+  })
+
+  it('drops the wait when the window hides in the wait, as at a Hide of the panel', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.send('window-button')
+    vi.advanceTimersByTime(100)
+    f.window.emit('hide')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    expect(f.owner.close).not.toHaveBeenCalled()
+  })
 })
 
 describe('the header page', () => {
@@ -407,10 +473,34 @@ describe('the header page', () => {
 
   it('shows a mark only while its setting is on, and the controls only on hover or while the menu is open', () => {
     expect(PAGE).toContain('[data-bar=layer-mark],[data-bar=lock-mark]{width:16px;display:none}')
-    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],[data-locked=true] [data-bar=lock-mark]{display:flex}')
-    expect(PAGE).toContain('[data-bar=window-button],[data-bar=more]{width:20px;visibility:hidden}')
-    expect(PAGE).toContain('[data-hover=true] [data-bar=window-button],[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
+    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],[data-locked=true] [data-bar=lock-mark],')
+    expect(PAGE).toContain('[data-bar=window-button]{width:20px;display:none}')
+    expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
+    expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
+    expect(PAGE).toContain('[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
     expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:var(--muted)}')
+  })
+
+  it('keeps a mark that the operator clicked off in its place with no ink, so no other control moves under the mouse', () => {
+    // The preload sets data-ghost on a clicked mark until the mouse leaves the header (berberine-window-bar-preload).
+    expect(PAGE).toContain('[data-bar=layer-mark][data-ghost],[data-bar=lock-mark][data-ghost]{display:flex}')
+    expect(PAGE).toContain('[data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}')
+    // The more button keeps its place at rest (visibility, not display), so the marks do not move when the controls show.
+    expect(PAGE).not.toContain('[data-bar=more]{width:20px;display:none}')
+  })
+
+  it('gives the title the space that the controls and the marks leave, with an ellipsis when it is cut', () => {
+    expect(PAGE).toContain('display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr)')
+    const title = /\[data-bar=title\]\{([^}]*)\}/.exec(PAGE)?.[1] ?? ''
+    expect(title).toContain('min-width:0')
+    expect(title).toContain('overflow:hidden')
+    expect(title).toContain('text-overflow:ellipsis')
+    expect(title).toContain('white-space:nowrap')
+    expect(title).toContain('pointer-events:none')
+    expect(title).not.toMatch(/position:absolute|left:|right:/)
+    // The three columns: the window button, the title, and the marks with the more button.
+    const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
+    expect([at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]).toEqual([...[at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]].sort((a, b) => a - b))
   })
 
   it('gives each control and each mark a tooltip that says what a click does', () => {
@@ -453,6 +543,78 @@ describe('a drag on the header', () => {
     const f = make()
     f.owner.movable.mockReturnValue(false)
     f.send('drag-start')
+    vi.advanceTimersByTime(DRAG_POLL_MS * 5)
+    f.send('drag-end')
+    expect(f.owner.drag).not.toHaveBeenCalled()
+  })
+
+  it('does not move the window for a jitter of the slop, so a press and a release with a small move store no position', () => {
+    vi.useFakeTimers()
+    expect(HEADER_DRAG_SLOP).toBe(3)
+    const f = make()
+    f.setCursor({ x: 130, y: 110 })
+    f.send('drag-start')
+    f.setCursor({ x: 133, y: 107 })
+    vi.advanceTimersByTime(DRAG_POLL_MS * 3)
+    f.send('drag-end')
+    expect(f.owner.drag).not.toHaveBeenCalled()
+  })
+
+  it('moves the window by the full move of the mouse once the mouse passes the slop', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.setCursor({ x: 130, y: 110 })
+    f.send('drag-start')
+    f.setCursor({ x: 134, y: 110 })
+    vi.advanceTimersByTime(DRAG_POLL_MS)
+    expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 104, y: 100 }, false, { x: 100, y: 100 })
+    // Back inside the slop: the window still follows.
+    f.setCursor({ x: 131, y: 110 })
+    f.send('drag-end')
+    expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 101, y: 100 }, true, { x: 100, y: 100 })
+  })
+
+  it('minimises at a double click on the drag area, unless one of its two presses moved the window', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.setCursor({ x: 130, y: 110 })
+    const press = (to: { x: number; y: number }) => {
+      f.send('drag-start')
+      f.setCursor(to)
+      vi.advanceTimersByTime(DRAG_POLL_MS)
+      f.send('drag-end')
+    }
+    // Two presses with a jitter of one point: no move, so the double click minimises.
+    press({ x: 131, y: 110 })
+    press({ x: 131, y: 111 })
+    f.send('header-double-click')
+    expect(f.owner.drag).not.toHaveBeenCalled()
+    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
+    // A second press that moves the window: the double click does not minimise.
+    press({ x: 131, y: 111 })
+    press({ x: 170, y: 140 })
+    f.send('header-double-click')
+    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
+    // A first press that moved the window: the double click does not minimise either.
+    press({ x: 200, y: 160 })
+    press({ x: 200, y: 160 })
+    f.send('header-double-click')
+    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
+    // Two later presses with no move: the double click minimises again.
+    press({ x: 200, y: 160 })
+    press({ x: 200, y: 160 })
+    f.send('header-double-click')
+    expect(f.owner.minimise).toHaveBeenCalledTimes(2)
+  })
+
+  it('ends the drag when the window hides', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.setCursor({ x: 130, y: 110 })
+    f.send('drag-start')
+    f.window.emit('hide')
+    expect(f.bars.dragging('sample')).toBe(false)
+    f.setCursor({ x: 190, y: 155 })
     vi.advanceTimersByTime(DRAG_POLL_MS * 5)
     f.send('drag-end')
     expect(f.owner.drag).not.toHaveBeenCalled()
@@ -589,7 +751,9 @@ describe('the chip', () => {
 
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
-    const commands = ['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button']
+    const commands = [
+      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
+    ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
     expect([undefined, 'hide', 'hover', 'chip-press', 1, { kind: 'lock' }].map(parseBarCommand)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
     expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])

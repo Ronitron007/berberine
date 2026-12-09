@@ -1279,8 +1279,9 @@ function wmMain(deadline, body) {
       return until((wm) => wm.hover, 5000)
     }
     // An element inside the view that shows. After a change of the view bounds or of the state, the page of the header
-    // takes the change a little later, and until then a control can be hidden or sit outside the view.
-    const shownBox = async (name) => JSON.parse(await contents.executeJavaScript('JSON.stringify((() => { const item = document.querySelector(\\'[data-bar="' + name + '"]\\'); if (item === null) return null; const style = getComputedStyle(item); const box = item.getBoundingClientRect(); return style.visibility === "hidden" || style.display === "none" ? null : { x: box.x, y: box.y, width: box.width, height: box.height } })())'))
+    // takes the change a little later, and until then a control can be hidden or sit outside the view. A mark that keeps
+    // its place with no ink after a click (opacity 0) does not show.
+    const shownBox = async (name) => JSON.parse(await contents.executeJavaScript('JSON.stringify((() => { const item = document.querySelector(\\'[data-bar="' + name + '"]\\'); if (item === null) return null; const style = getComputedStyle(item); const box = item.getBoundingClientRect(); return style.visibility === "hidden" || style.display === "none" || style.opacity === "0" ? null : { x: box.x, y: box.y, width: box.width, height: box.height } })())'))
     const inView = async (name) => {
       for (const end = Date.now() + 3000; ; await sleep(50)) {
         const box = await shownBox(name)
@@ -1319,11 +1320,11 @@ function wmMain(deadline, body) {
       hover(centerOf(more))
       return undefined
     }
-    // The hook point on the drag area of the header: the middle of the spacer, under the title.
+    // The hook point on the drag area of the header: the middle of the title, which takes no pointer events.
     const onHeader = async () => {
       const hovered = await hoverWindow()
       if (!hovered.ok) return 'the header does not show its controls with the hook point in the window'
-      const area = await screenRect('spacer')
+      const area = await screenRect('title')
       if (area === null) return 'the header has no drag area inside its view'
       const start = centerOf(area)
       hover(start)

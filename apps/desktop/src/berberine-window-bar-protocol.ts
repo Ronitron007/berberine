@@ -21,12 +21,14 @@ export type WidgetLayer = 'top' | 'normal'
  * menu with no choice (Escape, or a press in the header view outside the header and the menu). `lock`, `layer`, `reset`,
  * `minimise`, and `close` are the items Lock Position, Show on All Desktops, Reset Position, Minimise, and Close of the
  * menu. A click on the pin mark sends `lock`, and a click on the all-desktops mark sends `layer`: a mark shows only
- * while its setting is on, so the click turns the setting off. A double click on the drag area sends `minimise`.
- * `window-button` is one click of the window button. Electron main holds the click wait, and the click rule
- * `windowButtonStep` of `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
+ * while its setting is on, so the click turns the setting off. A double click on the drag area sends
+ * `header-double-click`: Electron main minimises the window, unless one of the two presses moved it. `window-button` is
+ * one click of the window button. Electron main holds the click wait, and the click rule `windowButtonStep` of
+ * `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
  */
 export type WidgetBarCommand =
   | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'reset' | 'minimise' | 'close' | 'window-button'
+  | 'header-double-click'
 
 /**
  * One message of a chip to Electron main (`window_manager.pill`). `chip-press` and `chip-release` frame one press on the
@@ -63,6 +65,7 @@ export interface WidgetBarMessage extends WidgetBarState {
 
 const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
   'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button',
+  'header-double-click',
 ])
 const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
 

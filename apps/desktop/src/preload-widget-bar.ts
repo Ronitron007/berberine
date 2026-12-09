@@ -16,6 +16,22 @@ const control = (name: string): HTMLElement | null => document.querySelector<HTM
 /** True for a press on a control of the header, not on its drag area. */
 const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
 
+/** The two marks, with the command that turns their setting off, and their tooltip from the header page. */
+const MARKS = [
+  { name: 'layer-mark', command: 'layer', on: (value: WidgetBarMessage) => value.layer === 'top' },
+  { name: 'lock-mark', command: 'lock', on: (value: WidgetBarMessage) => value.locked },
+] as const
+const tips = new Map<string, string>()
+
+/**
+ * The marks keep their place after a click until the mouse leaves the header (`data-ghost`). Then the marks that are off
+ * take no space again.
+ */
+function clearGhosts(): void {
+  for (const { name } of MARKS) delete control(name)?.dataset.ghost
+  apply()
+}
+
 /** Show the title, the layer, the lock, the open menu, the hover, and the focus of the window on the header. */
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
@@ -30,11 +46,24 @@ function apply(): void {
   control('more')?.setAttribute('aria-expanded', String(state.menu))
   control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
   control('lock')?.setAttribute('aria-checked', String(state.locked))
+  for (const { name, on } of MARKS) {
+    const mark = control(name)
+    if (mark === null) continue
+    // A mark that keeps its place with no ink has no tooltip.
+    const tip = tips.get(name)
+    if (mark.dataset.ghost !== undefined && !on(state)) mark.removeAttribute('title')
+    else if (tip !== undefined) mark.setAttribute('title', tip)
+  }
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
-  state = parseBarMessage(value) ?? state
-  apply()
+  const next = parseBarMessage(value)
+  if (next === undefined) return
+  // The mouse left the window: the marks that kept their place after a click take no space again.
+  const left = state?.hover === true && !next.hover
+  state = next
+  if (left) clearGhosts()
+  else apply()
 })
 
 /** Show the title and the value of the chip. An empty value hides its part (`:empty` in the sheet of the chip). */
@@ -61,8 +90,9 @@ function wireChip(chip: HTMLElement): void {
 }
 
 /**
- * Wire the header: a press on the drag area and its release frame one drag, which Electron main follows. A double click
- * on the drag area minimises the window. A right click or a Control-click anywhere on the header opens the menu.
+ * Wire the header: a press on the drag area and its release frame one drag, which Electron main follows past a small
+ * slop. A double click on the drag area asks Electron main to minimise the window, which it does only when the two
+ * presses did not move the window. A right click or a Control-click anywhere on the header opens the menu.
  */
 function wireHeader(header: HTMLElement): void {
   header.addEventListener('pointerdown', (event) => {
@@ -73,12 +103,33 @@ function wireHeader(header: HTMLElement): void {
   })
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) header.addEventListener(type, () => { send('drag-end') })
   header.addEventListener('dblclick', (event) => {
-    if (!onControl(event.target)) send('minimise')
+    if (!onControl(event.target)) send('header-double-click')
   })
   header.addEventListener('contextmenu', (event) => {
     event.preventDefault()
     send('more')
   })
+  header.addEventListener('pointerleave', clearGhosts)
+}
+
+/**
+ * Wire the marks. A mark shows only while its setting is on, so its click turns the setting off. After the click, the
+ * mark keeps its place with no ink until the mouse leaves the header: no other mark moves under the mouse, and a second
+ * click on it, as in a double click, does nothing.
+ */
+function wireMarks(): void {
+  for (const { name, command } of MARKS) {
+    const mark = control(name)
+    if (mark === null) continue
+    const tip = mark.getAttribute('title')
+    if (tip !== null) tips.set(name, tip)
+    mark.addEventListener('click', () => {
+      if (mark.dataset.ghost !== undefined) return
+      mark.dataset.ghost = ''
+      send(command)
+      apply()
+    })
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -91,9 +142,7 @@ window.addEventListener('DOMContentLoaded', () => {
   if (header !== null) wireHeader(header)
   // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).
   control('window-button')?.addEventListener('click', () => { send('window-button') })
-  // A mark shows only while its setting is on: its click turns the setting off.
-  control('layer-mark')?.addEventListener('click', () => { send('layer') })
-  control('lock-mark')?.addEventListener('click', () => { send('lock') })
+  wireMarks()
   control('more')?.addEventListener('click', () => { send('more') })
   for (const name of ['lock', 'layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
   // A press in the view outside the header and the menu closes the menu.

@@ -20,7 +20,7 @@ interface State {
   count: number
 }
 
-const PROGRAM = `root = Card([CardHeader("__TITLE__", "A counter"), Stat("Count", s.count), Row([Button("Add 1", Action([@Run(add), @Run(s)])), Button("Reset", Action([@Run(reset), @Run(s)]), "outline")])])
+const PROGRAM = `root = Card([Stat("Count", s.count), Row([Button("Add 1", Action([@Run(add), @Run(s)])), Button("Reset", Action([@Run(reset), @Run(s)]), "outline")])])
 s = Query("get", {}, {count: 0})
 add = Mutation("add", {by: 1})
 reset = Mutation("reset", {})

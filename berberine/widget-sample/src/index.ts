@@ -14,8 +14,11 @@ export interface SampleState {
   count: number
 }
 
-/** The seed program: the count and a button that runs `add` with `{ by: 1 }`. */
-export const PROGRAM = `root = Card([CardHeader("Sample", "A counter"), Stat("Count", s.count), Button("Add 1", Action([@Run(add), @Run(s)]))])
+/**
+ * The seed program: the count and a button that runs `add` with `{ by: 1 }`. The header of the window shows the title
+ * (`window_manager.header`), so the program has no title row.
+ */
+export const PROGRAM = `root = Card([Stat("Count", s.count), Button("Add 1", Action([@Run(add), @Run(s)]))])
 s = Query("get", {}, {count: 0})
 add = Mutation("add", {by: 1})
 `
