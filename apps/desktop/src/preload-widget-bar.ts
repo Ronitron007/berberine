@@ -25,7 +25,8 @@ const tips = new Map<string, string>()
 
 /**
  * The marks keep their place after a click until the mouse leaves the header (`data-ghost`). Then the marks that are off
- * take no space again.
+ * take no space again. `data-ghost` is `clicked` from the click until the state of Electron main has the setting off,
+ * and `off` after that.
  */
 function clearGhosts(): void {
   for (const { name } of MARKS) delete control(name)?.dataset.ghost
@@ -49,6 +50,11 @@ function apply(): void {
   for (const { name, on } of MARKS) {
     const mark = control(name)
     if (mark === null) continue
+    if (mark.dataset.ghost !== undefined) {
+      if (!on(state)) mark.dataset.ghost = 'off'
+      // The setting came on again after the click turned it off, as by an agent: the mark shows and takes clicks at once.
+      else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
+    }
     // A mark that keeps its place with no ink has no tooltip.
     const tip = tips.get(name)
     if (mark.dataset.ghost !== undefined && !on(state)) mark.removeAttribute('title')
@@ -115,7 +121,8 @@ function wireHeader(header: HTMLElement): void {
 /**
  * Wire the marks. A mark shows only while its setting is on, so its click turns the setting off. After the click, the
  * mark keeps its place with no ink until the mouse leaves the header: no other mark moves under the mouse, and a second
- * click on it, as in a double click, does nothing.
+ * click on it, as in a double click, does nothing. When the setting comes on again before the mouse leaves, the mark
+ * takes clicks again at once.
  */
 function wireMarks(): void {
   for (const { name, command } of MARKS) {
@@ -125,7 +132,7 @@ function wireMarks(): void {
     if (tip !== null) tips.set(name, tip)
     mark.addEventListener('click', () => {
       if (mark.dataset.ghost !== undefined) return
-      mark.dataset.ghost = ''
+      mark.dataset.ghost = 'clicked'
       send(command)
       apply()
     })

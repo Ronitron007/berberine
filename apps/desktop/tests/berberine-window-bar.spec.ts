@@ -384,6 +384,54 @@ describe('the click rule of the window button', () => {
     expect(f.owner.close).not.toHaveBeenCalled()
   })
 
+  it('starts no wait for a third click of the double click that closed the window, so the hidden window does not minimise', () => {
+    vi.useFakeTimers()
+    const f = make()
+    // The owner hides the window at a Close, as the windows module does.
+    f.owner.close.mockImplementation(() => {
+      f.window.visible = false
+      f.window.emit('hide')
+    })
+    f.send('window-button')
+    vi.advanceTimersByTime(100)
+    f.send('window-button')
+    // The third click was in the queue of the header before the window hid.
+    f.send('window-button')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.close).toHaveBeenCalledTimes(1)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+  })
+
+  it('takes the further clicks of the gesture that closed the window as part of it, also while the window still shows', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.send('window-button')
+    vi.advanceTimersByTime(100)
+    f.send('window-button')
+    for (let click = 0; click < 3; click += 1) {
+      vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS - 50)
+      f.send('window-button')
+    }
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.close).toHaveBeenCalledTimes(1)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    // A click after the end of the gesture is a new single click.
+    f.send('window-button')
+    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS)
+    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts no wait for a click while the window is hidden', () => {
+    vi.useFakeTimers()
+    const f = make()
+    f.window.visible = false
+    f.send('window-button')
+    f.send('window-button')
+    vi.advanceTimersByTime(1000)
+    expect(f.owner.minimise).not.toHaveBeenCalled()
+    expect(f.owner.close).not.toHaveBeenCalled()
+  })
+
   it('drops the wait when the window closes', () => {
     vi.useFakeTimers()
     const f = make()

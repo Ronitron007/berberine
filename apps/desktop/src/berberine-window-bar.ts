@@ -365,6 +365,8 @@ interface BarEntry {
   movedPress: number | undefined
   /** The wait of a first click on the window button. */
   button: ButtonWait | undefined
+  /** The end of the gesture whose double click on the window button closed the window, or undefined. */
+  closedUntil: number | undefined
   /** The chip while the window is minimised. */
   chip: ChipEntry | undefined
 }
@@ -414,7 +416,7 @@ export class WidgetWindowBars {
     const contents = view.webContents
     const entry: BarEntry = {
       slug, window, view, state, menu: false, hover: false, focused: window.isFocused(), popup: undefined, drag: undefined,
-      presses: 0, movedPress: undefined, button: undefined, chip: undefined,
+      presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined, chip: undefined,
     }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
@@ -552,12 +554,26 @@ export class WidgetWindowBars {
     else if (command === 'reset') this.owner.reset(entry.slug)
     else if (command === 'minimise') this.owner.minimise(entry.slug)
     else if (command === 'close') this.owner.close(entry.slug)
-    else if (command === 'window-button') this.buttonStep(entry, windowButtonStep(entry.button?.ends, { kind: 'click', at: Date.now() }))
+    else if (command === 'window-button') this.buttonClick(entry)
     else if (command === 'drag-start') this.startDrag(entry)
     // A double click on the drag area minimises, unless one of its two presses moved the window.
     else if (command === 'header-double-click' && (entry.movedPress === undefined || entry.movedPress < entry.presses - 1)) {
       this.owner.minimise(entry.slug)
     }
+  }
+
+  /**
+   * One click of the window button. A click while the window is hidden, or a further click of the gesture whose double
+   * click closed the window, starts no wait. Such a click can come from the queue of the header after the Close, and
+   * its wait would minimise the hidden window, so the next Show would bring back a chip. A click less than
+   * {@link WINDOW_BUTTON_WAIT_MS} after the last click of that gesture is part of it.
+   */
+  private buttonClick(entry: BarEntry): void {
+    const at = Date.now()
+    const closing = entry.closedUntil !== undefined && at < entry.closedUntil
+    entry.closedUntil = closing ? at + WINDOW_BUTTON_WAIT_MS : undefined
+    if (closing || entry.window.isDestroyed() || !entry.window.isVisible()) return
+    this.buttonStep(entry, windowButtonStep(entry.button?.ends, { kind: 'click', at }))
   }
 
   /**
@@ -574,7 +590,10 @@ export class WidgetWindowBars {
       entry.button = { ends: step.waitEnds, timer }
     }
     if (step.action === 'minimise') this.owner.minimise(entry.slug)
-    else if (step.action === 'close') this.owner.close(entry.slug)
+    else if (step.action === 'close') {
+      entry.closedUntil = Date.now() + WINDOW_BUTTON_WAIT_MS
+      this.owner.close(entry.slug)
+    }
   }
 
   /** End the wait of a first click with no command: another command came, the window hid or closed, or the header page ended. */

@@ -98,13 +98,31 @@ describe('the header preload', () => {
     mouse(at('lock-mark'), 'dblclick')
     // The second click does not reach the all-desktops mark or the drag area.
     expect(commands()).toEqual(['lock'])
-    expect(at('lock-mark').dataset.ghost).toBe('')
+    expect(at('lock-mark').dataset.ghost).toBeDefined()
     expect(at('lock-mark').hasAttribute('title')).toBe(false)
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
     // The mouse leaves the window: the mark takes no space again, and it gets its tooltip back.
     setState({ locked: false, hover: false })
     expect(at('lock-mark').dataset.ghost).toBeUndefined()
     expect(at('lock-mark').getAttribute('title')).toMatch(/click to unlock/i)
+  })
+
+  it('takes a click on a mark at once when an agent turns its setting on again while the mouse is on the header', () => {
+    setState({ locked: true })
+    mouse(at('lock-mark'), 'click')
+    // The second click of a double click comes before the state of the unlock: it does nothing.
+    mouse(at('lock-mark'), 'click')
+    setState({ locked: false })
+    expect(commands()).toEqual(['lock'])
+    // An agent locks the window again: the mark shows with its tooltip, and its click unlocks again at once.
+    setState({ locked: true })
+    expect(at('lock-mark').dataset.ghost).toBeUndefined()
+    expect(at('lock-mark').getAttribute('title')).toMatch(/click to unlock/i)
+    mouse(at('lock-mark'), 'click')
+    // The guard against a double click still holds.
+    mouse(at('lock-mark'), 'click')
+    mouse(at('lock-mark'), 'dblclick')
+    expect(commands()).toEqual(['lock', 'lock'])
   })
 
   it('does not minimise at a double click on the all-desktops mark', () => {
