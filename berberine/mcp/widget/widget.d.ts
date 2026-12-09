@@ -37,7 +37,7 @@ declare module 'berberine:widget' {
    * slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
    * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
    * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 158 points. Its Minimise makes the window a chip: a small
+   * header opens over the top-right corner of the page, 184 by 132 points. Its Minimise makes the window a chip: a small
    * pill with the title and the value of the state key that `chip` names.
    */
   export interface WidgetWindow {

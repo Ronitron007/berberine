@@ -98,7 +98,7 @@ Its warnings: the body has no height, the content is wider than the window, and 
 - The install answer gives the gates, the warnings, and page, the folder of the built page.
 - widget_describe gives the state, and source, the folder of the files. widget_call changes the state, and the page shows the new state.
 - The app shows one window for each widget. A widget with a page loads it at dsh-app://w-<slug>.widget/widget/<slug>/. Ask the user to look at the window.
-- The app puts a header of 28 px on top of each window. The page starts under the header, and the header never covers the page. The size in window is the size of the page. The header shows the title of the widget, so the page does not show the title again. A click on the more button of the header opens a menu of 184 by 158 px over the top-right corner of the page, 2 px under the header and 4 px from the right edge.
+- The app puts a header of 28 px on top of each window. The page starts under the header, and the header never covers the page. The size in window is the size of the page. The header shows the title of the widget, so the page does not show the title again. A click on the more button of the header opens a menu of 184 by 132 px over the top-right corner of the page, 2 px under the header and 4 px from the right edge.
 - When the page fails two times in 60 s, its window shows the shared page with a notice. The shared page refuses the program of your catalog. Fix the page and install again.
 
 ## The mode library

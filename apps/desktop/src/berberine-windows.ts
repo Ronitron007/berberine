@@ -191,7 +191,7 @@ export class DesktopWidgetWindows {
   private readonly chipTexts = new Map<string, WidgetChipText>()
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
-    toggle: (slug, control) => { this.toggle(slug, control) },
+    toggleLayer: (slug) => { this.toggleLayer(slug) },
     reset: (slug) => { this.resetChosen(slug) },
     close: (slug) => { this.closeChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
@@ -409,7 +409,7 @@ export class DesktopWidgetWindows {
     page.setBounds(pageBounds(window.getContentBounds()))
     const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
-    const bar = this.bars.attach(slug, window, contents, { layer: data.layer, locked: data.locked, title: this.titleOf(slug) })
+    const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
     const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, page, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
     window.on('resize', () => {
@@ -605,7 +605,7 @@ export class DesktopWidgetWindows {
     if (prev.layer !== next.layer) this.setLayer(window, next.layer)
     if (prev.locked !== next.locked) window.setMovable(!next.locked)
     // The bar sends only a change. The title comes from the frame of the Host, and a reinstall can change it.
-    entry.bar.setState({ layer: next.layer, locked: next.locked, title: this.titleOf(slug) })
+    entry.bar.setState({ layer: next.layer, title: this.titleOf(slug) })
     if (prev.resizable !== next.resizable) window.setResizable(next.resizable)
     const sized = prev.width !== next.width || prev.height !== next.height
     if (sized) {
@@ -771,24 +771,18 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Show on All Desktops and Lock Position in the more menu of the header, and a click on a mark of the header
-   * (`window_manager.header`). Show on All Desktops is the layer `top`. A layer change does not move the window, so a
-   * locked window stays in place. A lock stops a move, and not a resize. Each change is an operator choice.
+   * Show on All Desktops in the more menu of the header, and a click on its all-desktops mark (`window_manager.header`):
+   * the layer `top` or `normal`. A layer change does not move the window, so a locked window stays in place. The change
+   * is an operator choice. The header has no lock control: the panel sets the lock.
    */
-  private toggle(slug: string, control: 'layer' | 'lock'): void {
+  private toggleLayer(slug: string): void {
     const entry = this.windows.get(slug)
     const data = this.data.get(slug)
     if (entry === undefined || data === undefined || entry.window.isDestroyed()) return
-    if (control === 'layer') {
-      data.layer = data.layer === 'top' ? 'normal' : 'top'
-      this.setLayer(entry.window, data.layer)
-      this.choose(slug, { layer: data.layer })
-    } else {
-      data.locked = !data.locked
-      entry.window.setMovable(!data.locked)
-      this.choose(slug, { locked: data.locked })
-    }
-    entry.bar.setState({ layer: data.layer, locked: data.locked, title: this.titleOf(slug) })
+    data.layer = data.layer === 'top' ? 'normal' : 'top'
+    this.setLayer(entry.window, data.layer)
+    this.choose(slug, { layer: data.layer })
+    entry.bar.setState({ layer: data.layer, title: this.titleOf(slug) })
   }
 
   /**

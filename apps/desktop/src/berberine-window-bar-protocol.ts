@@ -18,16 +18,16 @@ export type WidgetLayer = 'top' | 'normal'
  * One message of the header to Electron main (`window_manager.header`). `drag-start` and `drag-end` frame one drag on
  * the drag area of the header: Electron main reads the mouse itself while the drag lasts. `more` opens or closes the
  * more menu: the more button sends it, and so do a right click and a Control-click on the header. `dismiss` closes the
- * menu with no choice (Escape, or a press in the header view outside the header and the menu). `lock`, `layer`, `reset`,
- * `minimise`, and `close` are the items Lock Position, Show on All Desktops, Reset Position, Minimise, and Close of the
- * menu. A click on the pin mark sends `lock`, and a click on the all-desktops mark sends `layer`: a mark shows only
- * while its setting is on, so the click turns the setting off. A double click on the drag area sends
+ * menu with no choice (Escape, or a press in the header view outside the header and the menu). `layer`, `reset`,
+ * `minimise`, and `close` are the items Show on All Desktops, Reset Position, Minimise, and Close of the menu. A click
+ * on the all-desktops mark sends `layer`: the mark shows only while the layer is `top`, so the click turns it off. The
+ * header has no lock command: the panel sets the lock. A double click on the drag area sends
  * `header-double-click`: Electron main minimises the window, unless one of the two presses moved it. `window-button` is
  * one click of the window button. Electron main holds the click wait, and the click rule `windowButtonStep` of
  * `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
  */
 export type WidgetBarCommand =
-  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'reset' | 'minimise' | 'close' | 'window-button'
+  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'close' | 'window-button'
   | 'header-double-click'
 
 /**
@@ -43,19 +43,18 @@ export interface WidgetChipMessage {
 }
 
 /**
- * The layer, the lock, and the title of a window. The header shows the title, a pin mark for the lock, and an
- * all-desktops mark for the layer `top`. The menu shows a check mark for each of the two settings.
+ * The layer and the title of a window. The header shows the title, and an all-desktops mark for the layer `top`. The
+ * menu shows a check mark at Show on All Desktops for the layer `top`.
  */
 export interface WidgetBarState {
   readonly layer: WidgetLayer
-  readonly locked: boolean
   readonly title: string
 }
 
 /**
  * One state message of Electron main to the header: the state of the window, true while the more menu is open, true
  * while the mouse is over the window (the header then shows its controls), and true while the window has the focus
- * (else the controls and the marks are grey).
+ * (else the controls and the mark are grey).
  */
 export interface WidgetBarMessage extends WidgetBarState {
   readonly menu: boolean
@@ -64,7 +63,7 @@ export interface WidgetBarMessage extends WidgetBarState {
 }
 
 const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
-  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button',
+  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button',
   'header-double-click',
 ])
 const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
@@ -105,9 +104,8 @@ export function parseChipMessage(value: unknown): WidgetChipMessage | undefined 
  */
 export function parseBarMessage(value: unknown): WidgetBarMessage | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { layer, locked, title, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
-  if (layer !== 'top' && layer !== 'normal') return undefined
-  if (typeof locked !== 'boolean' || typeof title !== 'string') return undefined
+  const { layer, title, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
+  if ((layer !== 'top' && layer !== 'normal') || typeof title !== 'string') return undefined
   if (typeof menu !== 'boolean' || typeof hover !== 'boolean' || typeof focused !== 'boolean') return undefined
-  return { layer, locked, title, menu, hover, focused }
+  return { layer, title, menu, hover, focused }
 }

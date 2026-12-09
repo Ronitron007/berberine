@@ -1,5 +1,5 @@
 /**
- * The header of a widget window, its more menu, its window button, its marks, its chip, the window size, and the window
+ * The header of a widget window, its more menu, its window button, its all-desktops mark, its chip, the window size, and the window
  * place (window_manager.bar, window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron.
  */
 import { EventEmitter } from 'node:events'
@@ -124,7 +124,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 /** The header of a window with `size` of content, with the mouse far away and the state of a new widget. */
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
-    toggle: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(),
     dragChip: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
@@ -132,7 +132,7 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   bars.cursorPoint = () => cursor
   const window = fakeWindow({ x: 100, y: 100, ...size })
   const page = new EventEmitter()
-  const bar = bars.attach('sample', window as never, page as never, { layer: 'top', locked: false, title: 'Sample' })
+  const bar = bars.attach('sample', window as never, page as never, { layer: 'top', title: 'Sample' })
   const view = bar.view as unknown as View
   const sender = view.webContents as unknown as { id: number; mainFrame: unknown }
   const send = (value: unknown, from: { id: number; mainFrame: unknown } = sender, frame: unknown = from.mainFrame) => {
@@ -140,7 +140,7 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   }
   /** The last state message of Electron main to the header page. */
   const state = () => (view.webContents as unknown as { send: ReturnType<typeof vi.fn> }).send.mock.lastCall?.[1] as
-    { layer: string; locked: boolean; title: string; menu: boolean; hover: boolean; focused: boolean } | undefined
+    { layer: string; title: string; menu: boolean; hover: boolean; focused: boolean } | undefined
   return { owner, bars, window, page, bar, view, send, state, setCursor: (point: { x: number; y: number }) => { cursor = point } }
 }
 
@@ -193,7 +193,7 @@ describe('the header view', () => {
     expect(f.state()?.hover).toBe(false)
   })
 
-  it('tells the header the focus of the window, so the controls and the marks are grey in an inactive window', () => {
+  it('tells the header the focus of the window, so the controls and the mark are grey in an inactive window', () => {
     const f = make()
     f.window.emit('focus')
     expect(f.state()?.focused).toBe(true)
@@ -206,35 +206,37 @@ describe('the bar channel', () => {
   it('takes the commands only from the main frame of a header view', () => {
     const f = make()
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    f.send('lock', { id: 99_999, mainFrame: {} })
+    f.send('layer', { id: 99_999, mainFrame: {} })
     const sender = f.view.webContents as unknown as { id: number; mainFrame: unknown }
     f.send('layer', sender, { name: 'child' })
     f.send('close', sender, { name: 'child' })
     f.send('hover')
-    expect(f.owner.toggle).not.toHaveBeenCalled()
+    expect(f.owner.toggleLayer).not.toHaveBeenCalled()
     expect(f.owner.close).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(4)
+    // The header has no lock command (window_manager.header).
     f.send('lock')
+    expect(warn).toHaveBeenCalledTimes(5)
     f.send('layer')
     f.send('close')
-    expect(f.owner.toggle.mock.calls).toEqual([['sample', 'lock'], ['sample', 'layer']])
+    expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
     expect(f.owner.close.mock.calls).toEqual([['sample']])
     warn.mockRestore()
   })
 
-  it('sends the layer, the lock, the title, the menu, the hover, and the focus to the header, and only a change', () => {
+  it('sends the layer, the title, the menu, the hover, and the focus to the header, and only a change', () => {
     const f = make()
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
-    f.bar.setState({ layer: 'normal', locked: true, title: 'Counter' })
+    f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', locked: true, title: 'Counter', menu: false, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', menu: false, hover: false, focused: false,
     })
     const sends = contents.send.mock.calls.length
-    f.bar.setState({ layer: 'normal', locked: true, title: 'Counter' })
+    f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenCalledTimes(sends)
     f.send('more')
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', locked: true, title: 'Counter', menu: true, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', menu: true, hover: false, focused: false,
     })
   })
 })
@@ -251,13 +253,13 @@ describe('the more menu', () => {
   })
 
   it('closes on a choice, and the choice reaches the owner', () => {
-    for (const item of ['lock', 'layer', 'reset', 'minimise', 'close'] as const) {
+    for (const item of ['layer', 'reset', 'minimise', 'close'] as const) {
       const f = make()
       f.send('more')
       f.send(item)
       expect(f.view.bounds).toEqual(HEADER)
       expect(f.state()?.menu).toBe(false)
-      const called = item === 'close' ? f.owner.close : item === 'minimise' ? f.owner.minimise : item === 'reset' ? f.owner.reset : f.owner.toggle
+      const called = item === 'close' ? f.owner.close : item === 'minimise' ? f.owner.minimise : item === 'reset' ? f.owner.reset : f.owner.toggleLayer
       expect(called).toHaveBeenCalledTimes(1)
     }
   })
@@ -287,7 +289,7 @@ describe('the more menu', () => {
     vi.advanceTimersByTime(HOVER_POLL_MS)
     expect(f.view.bounds).toEqual(HEADER)
     expect(f.state()?.hover).toBe(false)
-    for (const called of [f.owner.toggle, f.owner.reset, f.owner.close, f.owner.minimise]) expect(called).not.toHaveBeenCalled()
+    for (const called of [f.owner.toggleLayer, f.owner.reset, f.owner.close, f.owner.minimise]) expect(called).not.toHaveBeenCalled()
   })
 
   it('opens the same items as a native menu when the menu does not fit the window', () => {
@@ -295,19 +297,19 @@ describe('the more menu', () => {
       expect(menuFits(size)).toBe(false)
       const f = make(size)
       const built = fake.menus.length
-      f.bar.setState({ layer: 'normal', locked: true, title: 'Sample' })
+      f.bar.setState({ layer: 'normal', title: 'Sample' })
       f.send('more')
       expect(fake.menus.length).toBe(built + 1)
       const menu = fake.menus.at(-1)!
       expect(menu.template.map(item => [item.label ?? item.type, item.checked])).toEqual([
-        ['Lock Position', true], ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined],
-        ['separator', undefined], ['Minimise', undefined], ['Close', undefined],
+        ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined], ['separator', undefined],
+        ['Minimise', undefined], ['Close', undefined],
       ])
       // The view stays the header, and the native menu opens under the more button.
       expect(f.view.bounds).toEqual(barBounds(size, false))
       expect(menu.popup.mock.calls[0]?.[0]).toMatchObject({ window: f.window, y: WIDGET_HEADER_HEIGHT })
       for (const item of menu.template) item.click?.()
-      expect(f.owner.toggle.mock.calls).toEqual([['sample', 'lock'], ['sample', 'layer']])
+      expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
       expect(f.owner.reset.mock.calls).toEqual([['sample']])
       expect(f.owner.minimise.mock.calls).toEqual([['sample']])
       expect(f.owner.close.mock.calls).toEqual([['sample']])
@@ -469,7 +471,7 @@ describe('the click rule of the window button', () => {
   })
 
   it('drops the wait at each other command in the wait', () => {
-    for (const command of ['more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'header-double-click']) {
+    for (const command of ['more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click']) {
       vi.useFakeTimers()
       const f = make()
       f.send('window-button')
@@ -508,20 +510,21 @@ describe('the click rule of the window button', () => {
 })
 
 describe('the header page', () => {
-  it('keeps its CSP with no script, and has the window button, the title, the marks, and the more button in order', () => {
+  it('keeps its CSP with no script, and has the window button, the title, the mark, and the more button in order', () => {
     expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
     expect(PAGE).not.toMatch(/<script/i)
     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    const order = ['header', 'window-button', 'title', 'layer-mark', 'lock-mark', 'more', 'menu', 'lock', 'layer', 'reset', 'minimise', 'close']
+    const order = ['header', 'window-button', 'title', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise', 'close']
     expect(order.map(at).every(index => index > -1)).toBe(true)
     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
-    // No red and yellow circles (window_manager.header).
+    // No red and yellow circles, and no lock control and no lock mark (window_manager.header).
     expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
+    expect(PAGE).not.toMatch(/lock-mark|data-bar="lock"|data-locked|Lock Position|unlock|M12 17v5/i)
   })
 
-  it('shows a mark only while its setting is on, and the controls only on hover or while the menu is open', () => {
-    expect(PAGE).toContain('[data-bar=layer-mark],[data-bar=lock-mark]{width:16px;display:none}')
-    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],[data-locked=true] [data-bar=lock-mark],')
+  it('shows the mark only while the layer is top, and the controls only on hover or while the menu is open', () => {
+    expect(PAGE).toContain('[data-bar=layer-mark]{width:16px;display:none}')
+    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],')
     expect(PAGE).toContain('[data-bar=window-button]{width:20px;display:none}')
     expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
     expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
@@ -529,15 +532,15 @@ describe('the header page', () => {
     expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:var(--muted)}')
   })
 
-  it('keeps a mark that the operator clicked off in its place with no ink, so no other control moves under the mouse', () => {
-    // The preload sets data-ghost on a clicked mark until the mouse leaves the header (berberine-window-bar-preload).
-    expect(PAGE).toContain('[data-bar=layer-mark][data-ghost],[data-bar=lock-mark][data-ghost]{display:flex}')
-    expect(PAGE).toContain('[data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}')
-    // The more button keeps its place at rest (visibility, not display), so the marks do not move when the controls show.
+  it('keeps the mark in its place with no ink after the operator clicks it off, so a second click does not reach the drag area', () => {
+    // The preload sets data-ghost on the clicked mark until the mouse leaves the header (berberine-window-bar-preload).
+    expect(PAGE).toContain('[data-bar=layer-mark][data-ghost]{display:flex}')
+    expect(PAGE).toContain('[data-layer=normal] [data-bar=layer-mark][data-ghost]{opacity:0}')
+    // The more button keeps its place at rest (visibility, not display), so the mark does not move when the controls show.
     expect(PAGE).not.toContain('[data-bar=more]{width:20px;display:none}')
   })
 
-  it('gives the title the space that the controls and the marks leave, with an ellipsis when it is cut', () => {
+  it('gives the title the space that the controls and the mark leave, with an ellipsis when it is cut', () => {
     expect(PAGE).toContain('display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr)')
     const title = /\[data-bar=title\]\{([^}]*)\}/.exec(PAGE)?.[1] ?? ''
     expect(title).toContain('min-width:0')
@@ -546,24 +549,24 @@ describe('the header page', () => {
     expect(title).toContain('white-space:nowrap')
     expect(title).toContain('pointer-events:none')
     expect(title).not.toMatch(/position:absolute|left:|right:/)
-    // The three columns: the window button, the title, and the marks with the more button.
+    // The three columns: the window button, the title, and the mark with the more button.
     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
     expect([at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]).toEqual([...[at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]].sort((a, b) => a - b))
   })
 
-  it('gives each control and each mark a tooltip that says what a click does', () => {
+  it('gives each control and the mark a tooltip that says what a click does', () => {
     const tip = (name: string) => new RegExp(`data-bar="${name}"[^>]* title="([^"]+)"`).exec(PAGE)?.[1]
     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise. Double-click to close.')
-    expect(tip('lock-mark')).toMatch(/click to unlock/i)
     expect(tip('layer-mark')).toMatch(/click to show it only on this desktop/i)
     expect(tip('more')).toMatch(/click/i)
   })
 
-  it('names the menu items Lock Position, Show on All Desktops, Reset Position, Minimise, and Close', () => {
+  it('names the four menu items Show on All Desktops, Reset Position, Minimise, and Close, with no Lock Position', () => {
     const item = /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
     const items = [...PAGE.matchAll(item)].map(match => [match[1], match[2]])
-    expect(items).toEqual([['lock', 'Lock Position'], ['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise'], ['close', 'Close']])
+    expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise'], ['close', 'Close']])
+    expect(WIDGET_MENU_HEIGHT).toBe(132)
   })
 })
 
@@ -800,22 +803,22 @@ describe('the chip', () => {
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
     const commands = [
-      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
+      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
-    expect([undefined, 'hide', 'hover', 'chip-press', 1, { kind: 'lock' }].map(parseBarCommand)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
+    const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
+    expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
     expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])
     expect(['minimise', 'drag-start', undefined].map(parseChipCommand)).toEqual([undefined, undefined, undefined])
     expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
     expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
     expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
-    const message = { layer: 'normal', locked: false, title: 'Sample', menu: true, hover: true, focused: false }
+    const message = { layer: 'normal', title: 'Sample', menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)
     expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, hover: 'yes' })).toBeUndefined()
     expect(parseBarMessage({ ...message, focused: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, layer: 'desktop' })).toBeUndefined()
-    expect(parseBarMessage({ ...message, locked: 'yes' })).toBeUndefined()
     expect(parseBarMessage(null)).toBeUndefined()
   })
 })

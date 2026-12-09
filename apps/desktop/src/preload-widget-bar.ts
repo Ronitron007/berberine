@@ -1,7 +1,7 @@
 /**
  * The preload of the header of a widget window and of the chip of a minimised window (`window_manager.bar`,
  * `window_manager.header`, `window_manager.pill`). The header page and the chip page have no script: this preload
- * wires the drag area, the window button, the marks, the more button, the items of the more menu, and the chip from the
+ * wires the drag area, the window button, the all-desktops mark, the more button, the items of the more menu, and the chip from the
  * isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
  */
 import { ipcRenderer } from 'electron'
@@ -16,59 +16,51 @@ const control = (name: string): HTMLElement | null => document.querySelector<HTM
 /** True for a press on a control of the header, not on its drag area. */
 const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
 
-/** The two marks, with the command that turns their setting off, and their tooltip from the header page. */
-const MARKS = [
-  { name: 'layer-mark', command: 'layer', on: (value: WidgetBarMessage) => value.layer === 'top' },
-  { name: 'lock-mark', command: 'lock', on: (value: WidgetBarMessage) => value.locked },
-] as const
-const tips = new Map<string, string>()
+/** The tooltip of the all-desktops mark, from the header page. */
+let markTip: string | null = null
 
 /**
- * The marks keep their place after a click until the mouse leaves the header (`data-ghost`). Then the marks that are off
- * take no space again. `data-ghost` is `clicked` from the click until the state of Electron main has the setting off,
- * and `off` after that.
+ * The all-desktops mark keeps its place after a click until the mouse leaves the header (`data-ghost`). Then it takes no
+ * space again while the layer is `normal`. `data-ghost` is `clicked` from the click until the state of Electron main has
+ * the layer `normal`, and `off` after that.
  */
-function clearGhosts(): void {
-  for (const { name } of MARKS) delete control(name)?.dataset.ghost
+function clearGhost(): void {
+  delete control('layer-mark')?.dataset.ghost
   apply()
 }
 
-/** Show the title, the layer, the lock, the open menu, the hover, and the focus of the window on the header. */
+/** Show the title, the layer, the open menu, the hover, and the focus of the window on the header. */
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
   bar.dataset.layer = state.layer
-  bar.dataset.locked = String(state.locked)
   bar.dataset.menu = String(state.menu)
   bar.dataset.hover = String(state.hover)
   bar.dataset.focused = String(state.focused)
   const title = control('title')
   if (title !== null && title.textContent !== state.title) title.textContent = state.title
   control('more')?.setAttribute('aria-expanded', String(state.menu))
-  control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
-  control('lock')?.setAttribute('aria-checked', String(state.locked))
-  for (const { name, on } of MARKS) {
-    const mark = control(name)
-    if (mark === null) continue
-    if (mark.dataset.ghost !== undefined) {
-      if (!on(state)) mark.dataset.ghost = 'off'
-      // The setting came on again after the click turned it off, as by an agent: the mark shows and takes clicks at once.
-      else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
-    }
-    // A mark that keeps its place with no ink has no tooltip.
-    const tip = tips.get(name)
-    if (mark.dataset.ghost !== undefined && !on(state)) mark.removeAttribute('title')
-    else if (tip !== undefined) mark.setAttribute('title', tip)
+  const top = state.layer === 'top'
+  control('layer')?.setAttribute('aria-checked', String(top))
+  const mark = control('layer-mark')
+  if (mark === null) return
+  if (mark.dataset.ghost !== undefined) {
+    if (!top) mark.dataset.ghost = 'off'
+    // The layer came back to `top` after the click turned it off, as by an agent: the mark shows and takes clicks at once.
+    else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
   }
+  // The mark that keeps its place with no ink has no tooltip.
+  if (mark.dataset.ghost !== undefined && !top) mark.removeAttribute('title')
+  else if (markTip !== null) mark.setAttribute('title', markTip)
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
   const next = parseBarMessage(value)
   if (next === undefined) return
-  // The mouse left the window: the marks that kept their place after a click take no space again.
+  // The mouse left the window: a mark that kept its place after a click takes no space again.
   const left = state?.hover === true && !next.hover
   state = next
-  if (left) clearGhosts()
+  if (left) clearGhost()
   else apply()
 })
 
@@ -115,28 +107,25 @@ function wireHeader(header: HTMLElement): void {
     event.preventDefault()
     send('more')
   })
-  header.addEventListener('pointerleave', clearGhosts)
+  header.addEventListener('pointerleave', clearGhost)
 }
 
 /**
- * Wire the marks. A mark shows only while its setting is on, so its click turns the setting off. After the click, the
- * mark keeps its place with no ink until the mouse leaves the header: no other mark moves under the mouse, and a second
- * click on it, as in a double click, does nothing. When the setting comes on again before the mouse leaves, the mark
- * takes clicks again at once.
+ * Wire the all-desktops mark. The mark shows only while the layer is `top`, so its click turns Show on All Desktops off.
+ * After the click, the mark keeps its place with no ink until the mouse leaves the header: a second click on it, as in a
+ * double click, does nothing and does not reach the drag area. When the layer comes back to `top` before the mouse
+ * leaves, the mark takes clicks again at once.
  */
-function wireMarks(): void {
-  for (const { name, command } of MARKS) {
-    const mark = control(name)
-    if (mark === null) continue
-    const tip = mark.getAttribute('title')
-    if (tip !== null) tips.set(name, tip)
-    mark.addEventListener('click', () => {
-      if (mark.dataset.ghost !== undefined) return
-      mark.dataset.ghost = 'clicked'
-      send(command)
-      apply()
-    })
-  }
+function wireMark(): void {
+  const mark = control('layer-mark')
+  if (mark === null) return
+  markTip = mark.getAttribute('title')
+  mark.addEventListener('click', () => {
+    if (mark.dataset.ghost !== undefined) return
+    mark.dataset.ghost = 'clicked'
+    send('layer')
+    apply()
+  })
 }
 
 window.addEventListener('DOMContentLoaded', () => {
@@ -149,9 +138,9 @@ window.addEventListener('DOMContentLoaded', () => {
   if (header !== null) wireHeader(header)
   // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).
   control('window-button')?.addEventListener('click', () => { send('window-button') })
-  wireMarks()
+  wireMark()
   control('more')?.addEventListener('click', () => { send('more') })
-  for (const name of ['lock', 'layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  for (const name of ['layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
   // A press in the view outside the header and the menu closes the menu.
   document.addEventListener('pointerdown', (event) => {
     if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')
