@@ -48,7 +48,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('electron-menubar', () => ({ Menubar: fake.FakeMenubar }))
 
-const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, READY_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
+const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, START_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
 
 type Item = { label?: string; type?: string; click?: () => void }
 
@@ -108,13 +108,13 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
 
   it('reports a failure when menubar does not start in time (menubar_ready_failure_silent)', () => {
     const late = make()
-    vi.advanceTimersByTime(READY_DEADLINE_MS)
+    vi.advanceTimersByTime(START_DEADLINE_MS)
     expect(late.options.failed).toHaveBeenCalledOnce()
     // main_widget.menu_bar.start: `before-load` comes after the click and the menu of the icon. menubar emits `ready`
     // only after a first load that ends, so a first load that fails or stops gives no `ready`.
     const started = make()
     withPanel(started.menubar)
-    vi.advanceTimersByTime(READY_DEADLINE_MS)
+    vi.advanceTimersByTime(START_DEADLINE_MS)
     expect(started.options.failed).not.toHaveBeenCalled()
   })
 
@@ -123,7 +123,7 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
     const panel = withPanel(menubar)
     panel.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
     expect(panel.webContents.loadURL).toHaveBeenCalledWith(PANEL_URL)
-    vi.advanceTimersByTime(READY_DEADLINE_MS)
+    vi.advanceTimersByTime(START_DEADLINE_MS)
     expect(options.failed).not.toHaveBeenCalled()
   })
 
@@ -132,7 +132,7 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
     bar.dispose()
     expect(menubar.destroy).toHaveBeenCalledOnce()
     expect((bar.tray as unknown as { destroy: ReturnType<typeof vi.fn> }).destroy).toHaveBeenCalledOnce()
-    vi.advanceTimersByTime(READY_DEADLINE_MS)
+    vi.advanceTimersByTime(START_DEADLINE_MS)
     expect(options.failed).not.toHaveBeenCalled()
   })
 })

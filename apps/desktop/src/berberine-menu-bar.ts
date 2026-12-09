@@ -25,7 +25,7 @@ const PANEL_HEIGHT = 600
  * (`main_widget.menu_bar.start`). menubar emits `ready` only after a first load of the panel that ends, so the deadline
  * does not wait for `ready`: a first load that an end of the renderer stops would count as a failure.
  */
-export const READY_DEADLINE_MS = 30_000
+export const START_DEADLINE_MS = 30_000
 /** A second end of the renderer of the panel in this time counts as a failure of the menu bar. */
 export const PANEL_CRASH_WINDOW_MS = 60_000
 /**
@@ -73,7 +73,7 @@ export class DesktopMenuBar {
   /** The menu of a right click on the icon. */
   readonly contextMenu: Menu
   private readonly menubar: Menubar
-  private readonly readyDeadline: ReturnType<typeof setTimeout>
+  private readonly startDeadline: ReturnType<typeof setTimeout>
   /** True from a click on the icon while the panel shows, until the panel hides: the operator closed the panel. */
   private closingByClick = false
   /** The window of this app that had the keys when the panel opened, such as a floating widget window. */
@@ -133,11 +133,11 @@ export class DesktopMenuBar {
         webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
       },
     })
-    this.readyDeadline = setTimeout(() => {
-      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(READY_DEADLINE_MS / 1000)} s; the icon has no panel, or no click and no menu`))
-    }, READY_DEADLINE_MS)
+    this.startDeadline = setTimeout(() => {
+      options.failed(new Error(`berberine-menu-bar: the menu bar did not start in ${String(START_DEADLINE_MS / 1000)} s; the icon has no panel, or no click and no menu`))
+    }, START_DEADLINE_MS)
     this.menubar.once('before-load', () => {
-      clearTimeout(this.readyDeadline)
+      clearTimeout(this.startDeadline)
       const panel = this.menubar.window
       const marker = options.connectSeen
       // The first start waits for a page that loaded: the first load, or the load after an end of the renderer.
@@ -256,7 +256,7 @@ export class DesktopMenuBar {
   /** Remove the panel and the icon; called once the quit is confirmed so no dead icon outlives the process. */
   dispose(): void {
     this.disposed = true
-    clearTimeout(this.readyDeadline)
+    clearTimeout(this.startDeadline)
     this.menubar.destroy()
     if (!this.tray.isDestroyed()) this.tray.destroy()
   }
