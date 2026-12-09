@@ -30,6 +30,8 @@ The work has three stages, in this order:
 
 - **Default position:** the place of a window that has no stored position. Both layers use the same default position.
 
+- **Shortcut:** a key with modifiers that runs one action of the window manager from any app (`window_manager.shortcuts`).
+
 ## The decisions `window_manager.decisions`
 
 | Decision | Source |
@@ -233,6 +235,128 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 - A hidden window gives the error `window-hidden`. Its next step tells the agent to ask the operator to show the widget.
 
+## Shortcuts `window_manager.shortcuts`
+
+The operator asked for two shortcuts on 2026-12-09. The operator also chose the default keys and the rule for minimised windows on that day. The research of that day is in `window_manager.checked` and `window_manager.shortcuts.parts`.
+
+| Shortcut | Default key | Accelerator | What it does |
+|---|---|---|---|
+| Bring all to front | ⌃⌥⌘B | `Control+Alt+Command+B` | Each shown window that is not minimised comes in front of the windows of the other apps. |
+| Minimise all | ⌃⌥⌘M | `Control+Alt+Command+M` | Each shown window that is not minimised becomes minimised. |
+
+- Each shortcut is a global shortcut. It works while another app is in front. A widget window and the panel do not keep the focus. Thus a key that works only in the app would almost never run.
+
+- Electron main owns the shortcuts. It registers each key with `globalShortcut` of Electron. The host and the pages register no key.
+
+- Neither shortcut changes the panel of `main`.
+
+- In this unit, only macOS gets the shortcuts. On Windows and Linux, Electron main registers no key, and the section Shortcuts says that the shortcuts need macOS.
+
+### Bring all to front `window_manager.shortcuts.front`
+
+- The shortcut acts on each shown widget window that is not minimised.
+
+- A hidden window stays hidden. Show all in the panel brings it back.
+
+- A minimised window stays minimised, and its chip does not change. The operator decided this on 2026-12-09.
+
+- A widget that is off has no window, so nothing changes for it.
+
+- The app in front keeps the focus. The shortcut does not make berberine the front app. Thus the keys of the operator stay in their app.
+
+- Each window stays on its desktop. The shortcut does not change the desktop.
+
+- The shortcut writes no window data. A later click in another app can cover the windows again.
+
+- A window whose page did not load yet shows when its load ends, as before.
+
+### Minimise all `window_manager.shortcuts.minimise`
+
+- The shortcut acts on each shown widget window that is not minimised.
+
+- For each such window, it runs the path of Minimise in the more menu of the pill. That path is `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Thus each window gets the minimised state as an operator choice, and its chip shows.
+
+- A later form of a minimised window, such as a dock, uses the same path. Thus the shortcut needs no change for it.
+
+- A hidden window stays hidden, and it does not get the minimised state.
+
+- A minimised window does not change.
+
+- A locked window also becomes minimised. A lock stops only a move.
+
+- While the host is down, the choices wait and go to the next host (`window_manager.route`).
+
+- Minimise all is not a toggle. A second press changes nothing. A click on a chip opens its window.
+
+### Change a shortcut `window_manager.shortcuts.change`
+
+- The Settings tab of `main` gets the section Shortcuts, after Launch at login (`main_widget.settings`).
+
+- Each shortcut has one row with its name, its key, and its status. The row has three controls: Change, Turn off, and Reset.
+
+- Change starts a recording. The next key press with its modifiers becomes the new key. Escape stops the recording and keeps the old key.
+
+- During a recording, Electron main stops each global shortcut with `globalShortcut.setSuspended(true)`. Thus a press of a current key goes to the recording, and its action does not run.
+
+- A recording ends at a new key, at Escape, or when the panel closes. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+
+- Turn off removes the key. The shortcut has no key until the next Change or Reset.
+
+- Reset gives the shortcut its default key again.
+
+- A change takes effect at once, with no restart.
+
+- The page talks only to the host (`widget.page_channel`). The host sends each request to Electron main with the IPC message `berberine-shortcuts`, as it does for the login item. Electron main answers with the state of both shortcuts.
+
+- A host with no Electron main, such as a CLI host, answers `unavailable`.
+
+- The MCP server hides each action of `main`. Thus an agent can not change a shortcut.
+
+### The key rules `window_manager.shortcuts.keys`
+
+Electron main checks each new key. A key that fails a rule does not change the shortcut, and the row shows the error.
+
+- A key must have ⌘ or ⌃. macOS 15 refuses a global key whose modifiers are only ⌥ or ⇧ (`window_manager.checked`). Another key gives `needs-modifier`.
+
+- A key must have exactly one key that is not a modifier. It can be a letter, a digit, a function key, an arrow, Space, or a punctuation key. Another key gives `bad-key`.
+
+- The two shortcuts can not have the same key. The key of the other shortcut gives `same-key`.
+
+- When another app holds the key, `globalShortcut.register` gives false. Then the shortcut keeps its old key, and the change gives `in-use`.
+
+- The page sends the physical key code (`KeyboardEvent.code`) and the modifiers. Electron main makes the accelerator from them. Electron maps a global key to its position on the US layout (electron/electron#19747). Thus the physical code is the key that works on each layout.
+
+The status of a shortcut is one of these values:
+
+| Status | Meaning |
+|---|---|
+| `on` | Electron main registered the key. |
+| `off` | The shortcut has no key. |
+| `in-use` | The stored key did not register at the start, because another app holds it. The row names the key. Change gives a new key. |
+
+### The shortcut file `window_manager.shortcuts.file`
+
+- Electron main keeps the keys in `<home>/berberine/shortcuts.json`. The home is the data home of `packages/util/home-paths`. Electron main is the only writer, and it writes the file in one rename.
+
+- The file has one field for each shortcut: `front` and `minimise`. A value is an accelerator, or `null` after Turn off. A missing field means the default key. Reset removes the field.
+
+- Electron main reads the file at its start, before the host starts. Thus the shortcuts also work while the host is down.
+
+- When the file does not parse, Electron main does not change it. It then registers the default keys. The section shows the error and the path of the file, and each change gives `bad-file`.
+
+- The shortcuts do not go into `keybindings.json`. That file holds the keys of the DSH window, and the DSH renderer owns its list of commands.
+
+### Parts from outside `window_manager.shortcuts.parts`
+
+| Part | Use |
+|---|---|
+| `globalShortcut` of Electron 44.7.0 | `register`, `unregister`, `isRegistered`, and `setSuspended` |
+| `@deepseek-ai/dsh-client-shortcuts/protocol` | `normalizeBinding` and `presentBinding` make the key label, such as ⌃⌥⌘B. The accelerator comes from the label, as `menuAccelerator` in `apps/desktop/src/keyboard.ts` does it. |
+| `useHotkeyRecorder` of `@tanstack/react-hotkeys` 0.35.0 | The recording in the section, if a spike shows that it gives `KeyboardEvent.code` while ⌥ is down, and that Escape stops it. Else the section uses a `keydown` handler, and the PR body says why. |
+| The login item path of the host (`apps/desktop/src/host-process.ts`, `apps/desktop/src/berberine-login-item.ts`) | The pattern of the IPC message `berberine-shortcuts` |
+
+The DSH shortcut service is not a part of this design. It acts only in the focused DSH window, and berberine keeps that window hidden.
+
 ## Errors `window_manager.errors`
 
 | Code | When |
@@ -246,6 +370,12 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 | `screenshot-unavailable` | The host has no Electron main, for example a CLI host |
 | `no-window` | The slug has no live or failed entry |
 | `mode-off` | The mode `window` is off (`modes.refusal`) |
+| `needs-modifier` | A new shortcut key has no ⌘ and no ⌃ (`window_manager.shortcuts.keys`) |
+| `bad-key` | A new shortcut key has no key that is not a modifier, or more than one |
+| `same-key` | A new shortcut key is the key of the other shortcut |
+| `in-use` | Another app holds the new shortcut key |
+| `bad-file` | The shortcut file does not parse (`window_manager.shortcuts.file`) |
+| `unavailable` | A shortcut request reaches a host with no Electron main, for example a CLI host |
 
 ## Provisional choices `window_manager.provisional`
 
@@ -260,6 +390,9 @@ The operator did not decide these items. A later decision can change each one.
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |
+| The time limit of a recording | 30 s with no key (`window_manager.shortcuts.change`) |
+| The place of the section Shortcuts | After Launch at login, in the Settings tab |
+| The shortcut file | `<home>/berberine/shortcuts.json`, written only by Electron main |
 
 ## Checked facts `window_manager.checked`
 
@@ -271,6 +404,12 @@ The operator did not decide these items. A later decision can change each one.
 | Electron 44.7.0 has `setBounds`, `setAlwaysOnTop`, `setMovable`, `setResizable`, `will-move`, `moved`, `resized`, the `screen` display events, and `webContents.capturePage`. | verified (`electron.d.ts`) |
 | A window of the type `desktop` gets no focus, no key events, and no mouse events. | verified (Electron docs) |
 | The MCP core 2.2.0 has `ImageContentSchema`. | verified (read the package) |
+| Electron 44.7.0 has `globalShortcut` with `register`, `registerAll`, `unregister`, `isRegistered`, `setSuspended`, and `isSuspended`. | verified (`electron.d.ts`) |
+| `globalShortcut.register` gives false when another app holds the key. `isRegistered` gives true only for a key of this app. | verified (the doc text in `electron.d.ts`), not run on macOS |
+| macOS 15 refuses a global key whose modifiers are only ⌥, only ⇧, or only ⌥ and ⇧. Reports do not agree if macOS 15.2 removed this rule. | inferred (Apple developer forums, thread 763878) |
+| No code of the repository calls `globalShortcut`. | verified (`git grep globalShortcut`) |
+| The DSH shortcut service catches keys only in the focused DSH window. | verified (read `apps/desktop/src/keyboard.ts`) |
+| A global key does not need the Accessibility permission on macOS, except a media key. | verified (the doc text in `electron.d.ts`) |
 
 ## Open points `window_manager.open`
 
@@ -281,6 +420,12 @@ The operator did not decide these items. A later decision can change each one.
 - **One Space for a widget window:** a window of the type `panel` ignores `setVisibleOnAllWorkspaces(false)` (spike of 2026-10-27). Our widget windows are not of that type. Nobody checked them yet. The unit `wm.store` checks it first. If it does not work, the unit stops and reports.
 
 - **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `clamp_misses_window_mostly_off_screen` and `check_misses_hide_and_poll_stop` also wait. The operator accepted `page_drag_area_takes_bar_clicks` on 2026-11-29 and does not want a fix now. The goal is a product that people like to use first, not a hardened one. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
+
+- **Bring to front with no focus:** nobody checked which Electron call puts a window of the layer `normal` in front of the front app, with no change of the front app. The candidates are `moveTop()`, `showInactive()`, and a short `setAlwaysOnTop(true)`. The unit `wm.shortcuts` checks it first. If no call works, the unit stops and reports.
+
+- **A key of another app:** nobody checked on macOS that `globalShortcut.register` gives false for a key that another app holds. The unit `wm.shortcuts` checks it first. If `register` gives true, the unit stops and reports.
+
+- **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 
 - **A capture of a window behind other windows:** nobody checked if `capturePage` gives the page of a window that another window covers. The unit `wm.screenshot` checks it.
 
@@ -295,3 +440,9 @@ The operator did not decide these items. A later decision can change each one.
 - One desktop only (`standing.waiting.main_desktop_only`)
 
 - The desktop level and click-through. The operator does not need them.
+
+- Shortcuts on Windows and Linux
+
+- Other shortcuts, such as Show all, Hide all, or a shortcut for one widget
+
+- A toggle for Minimise all, or a shortcut that opens each chip
