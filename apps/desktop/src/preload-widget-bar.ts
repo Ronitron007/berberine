@@ -1,8 +1,8 @@
 /**
- * The preload of the bar of a widget window and of the chip of a minimised window (`window_manager.bar`,
- * `window_manager.pill`, `window_manager.pill.buttons`). The bar page and the chip page have no script: this preload
- * wires the grip, the more button, the items of the more menu, the window buttons of the wide pill, and the chip from
- * the isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
+ * The preload of the header of a widget window and of the chip of a minimised window (`window_manager.bar`,
+ * `window_manager.header`, `window_manager.pill`). The header page and the chip page have no script: this preload
+ * wires the drag area, the window button, the marks, the more button, the items of the more menu, and the chip from the
+ * isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
  */
 import { ipcRenderer } from 'electron'
 import {
@@ -13,19 +13,23 @@ let state: WidgetBarMessage | undefined
 
 const send = (command: WidgetBarCommand | WidgetChipCommand): void => { ipcRenderer.send(WIDGET_BAR_IPC.command, command) }
 const control = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-bar="${name}"]`)
+/** True for a press on a control of the header, not on its drag area. */
+const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
 
-/** Show the layer, the lock, and the open menu of the window on the bar. */
+/** Show the title, the layer, the lock, the open menu, the hover, and the focus of the window on the header. */
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
   bar.dataset.layer = state.layer
   bar.dataset.locked = String(state.locked)
   bar.dataset.menu = String(state.menu)
-  bar.dataset.wide = String(state.wide)
+  bar.dataset.hover = String(state.hover)
+  bar.dataset.focused = String(state.focused)
+  const title = control('title')
+  if (title !== null && title.textContent !== state.title) title.textContent = state.title
   control('more')?.setAttribute('aria-expanded', String(state.menu))
   control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
   control('lock')?.setAttribute('aria-checked', String(state.locked))
-  control('grip')?.setAttribute('title', state.locked ? 'Locked' : 'Drag to move')
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
@@ -56,30 +60,45 @@ function wireChip(chip: HTMLElement): void {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) chip.addEventListener(type, () => { send('chip-release') })
 }
 
+/**
+ * Wire the header: a press on the drag area and its release frame one drag, which Electron main follows. A double click
+ * on the drag area minimises the window. A right click or a Control-click anywhere on the header opens the menu.
+ */
+function wireHeader(header: HTMLElement): void {
+  header.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.ctrlKey || onControl(event.target)) return
+    // The capture keeps the release in the header when the mouse leaves it during the drag.
+    try { header.setPointerCapture(event.pointerId) } catch { /* a pointer that is not active has no capture */ }
+    send('drag-start')
+  })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) header.addEventListener(type, () => { send('drag-end') })
+  header.addEventListener('dblclick', (event) => {
+    if (!onControl(event.target)) send('minimise')
+  })
+  header.addEventListener('contextmenu', (event) => {
+    event.preventDefault()
+    send('more')
+  })
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   const chip = control('chip')
   if (chip !== null) {
     wireChip(chip)
     return
   }
+  const header = control('header')
+  if (header !== null) wireHeader(header)
+  // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).
+  control('window-button')?.addEventListener('click', () => { send('window-button') })
+  // A mark shows only while its setting is on: its click turns the setting off.
+  control('layer-mark')?.addEventListener('click', () => { send('layer') })
+  control('lock-mark')?.addEventListener('click', () => { send('lock') })
   control('more')?.addEventListener('click', () => { send('more') })
-  for (const name of ['layer', 'lock', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
-  // The window buttons of the wide pill send the commands of the menu items Minimise and Close.
-  control('minimise-button')?.addEventListener('click', () => { send('minimise') })
-  control('close-button')?.addEventListener('click', () => { send('close') })
-  // A hint only: Electron main reads the mouse point at once and decides the width of the pill from it.
-  control('pill')?.addEventListener('pointerenter', () => { send('hover') })
-  const grip = control('grip')
-  grip?.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
-    // The capture keeps the release in the bar when the mouse leaves it during the drag.
-    try { grip.setPointerCapture(event.pointerId) } catch { /* a pointer that is not active has no capture */ }
-    send('drag-start')
-  })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip?.addEventListener(type, () => { send('drag-end') })
-  // A press in the view outside the pill and the menu closes the menu.
+  for (const name of ['lock', 'layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  // A press in the view outside the header and the menu closes the menu.
   document.addEventListener('pointerdown', (event) => {
-    if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=pill], [data-bar=menu]') !== null)) send('dismiss')
+    if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')
   })
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && state?.menu === true) send('dismiss')

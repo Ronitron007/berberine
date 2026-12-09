@@ -5,26 +5,39 @@
  * lists a page link for it, else the shared shell. This module also answers the requests of a widget origin.
  * The Host keeps the window data of each slug (`main_widget.window_state`, `window_manager.data`): each frame of the
  * events stream carries the shown state, the layer, the lock, the position, and the size, and this module makes the
- * window match it. Each window has the pill of `window_manager.pill` (`berberine-window-bar.ts`). The pill changes the
- * layer, the lock, and the position of the window (`window_manager.move`), its Close hides the window, and its Minimise
- * makes the window a chip. A click on the chip opens the window again. This module sends each such operator choice to
- * the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
+ * window match it. Each window has the header of `window_manager.header` (`berberine-window-bar.ts`) on top, and its
+ * page in a separate view under the header. The size in the window data is the size of the page, and the window is
+ * the height of the header higher. The header changes the layer, the lock, and the position of the window
+ * (`window_manager.move`), its Reset Position moves the window to the default position, its Close hides the window, and
+ * its Minimise makes the window a chip. A click on the chip opens the window again. This module sends each such
+ * operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
  * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
  * Host is down goes to the next Host.
  * @module berberine-windows
  */
 import { join } from 'node:path'
-import { BrowserWindow, screen } from 'electron'
+import { BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { isWidgetSlug, widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
 import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
-import { WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
+import {
+  pageBounds, pageSize, windowSize, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WidgetWindowBars, type WidgetBar,
+} from './berberine-window-bar.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
   choiceBody, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
   type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
 } from './berberine-window-place.ts'
+
+/**
+ * An operator choice that waits for the Host, with Reset Position of the header (`window_manager.header`). `reset` goes
+ * to the route alone, because the route refuses it with a position. It deletes the stored place of the window and of
+ * the chip, as the Reset position of the panel does (`window_manager.route`).
+ */
+interface WindowChoice extends PendingChoice {
+  readonly reset?: true
+}
 
 /** One slug of a frame and its window data. */
 interface WidgetFrameItem {
@@ -122,7 +135,9 @@ interface WidgetWindow {
   loaded?: true
   /** The place of the window in the default column. */
   readonly row: number
-  /** The bar over the page (`window_manager.bar`). */
+  /** The view of the page, under the header. Its webContents loads the page of the slug. */
+  readonly page: WebContentsView
+  /** The header over the top of the window (`window_manager.header`). */
   readonly bar: WidgetBar
   /**
    * True from a `will-move`, which comes only for a move by the operator, such as a drag area of the page. A move of
@@ -167,7 +182,7 @@ export class DesktopWidgetWindows {
   /** The window data of each slug in the last frame of the Host. */
   private readonly host = new Map<string, WidgetWindowData>()
   /** The operator choices of each slug that the Host does not have yet (`window_manager.route`). */
-  private readonly pending = new Map<string, PendingChoice>()
+  private readonly pending = new Map<string, WindowChoice>()
   /** The slugs with a send in progress. A slug sends one choice at a time, so the Host gets them in their order. */
   private readonly sending = new Set<string>()
   /** The slugs that the stream of the current Host listed. A send waits for its slug, so its route exists. */
@@ -177,6 +192,7 @@ export class DesktopWidgetWindows {
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggle: (slug, control) => { this.toggle(slug, control) },
+    reset: (slug) => { this.resetChosen(slug) },
     close: (slug) => { this.closeChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
     restore: (slug) => { this.minimiseChosen(slug, false) },
@@ -231,13 +247,13 @@ export class DesktopWidgetWindows {
 
   /**
    * The page of the window of `slug` for the tool `widget_screenshot` (`window_manager.tools`), or undefined when no
-   * window of the slug is open. The page is the webContents of the window. The bar is another view over it.
+   * window of the slug is open. The page is the webContents of the page view. The header is another view over the window.
    * @param slug - the slug of the request.
    */
   captureTarget(slug: string): CaptureTarget | undefined {
     const entry = this.windows.get(slug)
-    if (entry === undefined || entry.window.isDestroyed()) return undefined
-    return { page: entry.window.webContents, shown: entry.shown, loaded: entry.loaded === true }
+    if (entry === undefined || entry.window.isDestroyed() || entry.page.webContents.isDestroyed()) return undefined
+    return { page: entry.page.webContents, shown: entry.shown, loaded: entry.loaded === true }
   }
 
   /**
@@ -329,7 +345,7 @@ export class DesktopWidgetWindows {
   /**
    * Obey the window data of one frame: open the window of the slug, or make the open window match the data. Each choice
    * that waits for the Host wins over the frame, so a frame from before the choice does not undo it. This holds for a
-   * Close of the pill too: the window stays hidden. Then the choices of the slug go to the Host.
+   * Close of the header too: the window stays hidden. Then the choices of the slug go to the Host.
    * @param slug - the slug of the frame.
    * @param frame - the window data of the frame.
    */
@@ -340,7 +356,7 @@ export class DesktopWidgetWindows {
     this.host.set(slug, host)
     this.chipTexts.set(slug, chip)
     const pending = this.pending.get(slug)
-    const next = withPending(host, pending)
+    const next = shownData(host, pending)
     const shown = pending?.shown ?? hostShown
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) {
@@ -354,9 +370,11 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Open the panel window of one slug once: no frame, shown without focus, as the trace window. Each window has its own
-   * renderer, and the bar over it. The window data of the slug gives its layer, lock, place, and size
-   * (`window_manager.move`).
+   * Open the panel window of one slug once: no frame, shown without focus, as the trace window. The page of the slug
+   * loads in a view of its own renderer under the header (`window_manager.header`), so the header never covers the
+   * page. The window data of the slug gives its layer, lock, place, and the size of the page (`window_manager.move`).
+   * The window is the height of the header higher. The webContents of the window itself loads nothing: the header and
+   * the page cover it.
    * @param shown - false keeps the window hidden (`main_widget.window_state`).
    */
   private open(slug: string, shown: boolean): void {
@@ -364,32 +382,48 @@ export class DesktopWidgetWindows {
     const data = this.dataOf(slug)
     const row = this.windows.size
     const place = this.placeOf(data, row)
+    const size = windowSize(data)
     const window = new BrowserWindow({
       x: place.x,
       y: place.y,
-      width: data.width,
-      height: data.height,
+      width: size.width,
+      height: size.height,
       resizable: data.resizable,
       minWidth: WIDGET_SIZE_MIN,
-      minHeight: WIDGET_SIZE_MIN,
+      minHeight: WIDGET_SIZE_MIN + WIDGET_HEADER_HEIGHT,
       maxWidth: WIDGET_SIZE_MAX,
-      maxHeight: WIDGET_SIZE_MAX,
+      maxHeight: WIDGET_SIZE_MAX + WIDGET_HEADER_HEIGHT,
       movable: !data.locked,
       frame: false,
       alwaysOnTop: data.layer === 'top',
-      // A press on the bar of a window of an app that is not in front also reaches the bar, so one press starts a drag.
+      // A press on the header of a window of an app that is not in front also reaches the header, so one press starts a
+      // drag.
       acceptFirstMouse: true,
       show: false,
       title: `berberine ${slug}`,
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
     })
+    const page = new WebContentsView({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
+    page.setBackgroundColor('#FFFFFF')
+    window.contentView.addChildView(page)
+    page.setBounds(pageBounds(window.getContentBounds()))
+    const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
-    const bar = this.bars.attach(slug, window, { layer: data.layer, locked: data.locked })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, bar, nativeMove: false, nativeMoving: false }
+    const bar = this.bars.attach(slug, window, contents, { layer: data.layer, locked: data.locked, title: this.titleOf(slug) })
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, page, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
+    window.on('resize', () => {
+      if (!window.isDestroyed()) page.setBounds(pageBounds(window.getContentBounds()))
+    })
+    // panel_close_takes_widget_focus: a focus of the window, also from code, gives the keys to the page, not to the
+    // empty webContents of the window.
+    window.on('focus', () => {
+      if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
+    })
     window.once('closed', () => {
       clearTimeout(entry.nativeMoveTimer)
       if (this.windows.get(slug) === entry) this.windows.delete(slug)
+      if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
     })
     this.setLayer(window, data.layer)
     window.on('will-move', () => {
@@ -404,16 +438,16 @@ export class DesktopWidgetWindows {
       entry.nativeMoveTimer = setTimeout(() => { this.nativeMoved(slug, entry) }, NATIVE_MOVE_SETTLE_MS)
     })
     window.on('resized', () => { this.resized(slug, entry) })
-    // page_move_in_settle_window: a `window.moveTo` or `window.resizeTo` of the page comes here before the window moves.
-    // A page move is never an operator choice, so the mark of a native move and its settle end here. The page move still
-    // happens: to stop it is the open finding page_moves_locked_window.
-    window.webContents.on('content-bounds-updated', () => {
+    // page_move_in_settle_window: a `window.moveTo` or `window.resizeTo` of the page comes here. A page move is never an
+    // operator choice, so the mark of a native move and its settle end here. The page is in a view, not in the
+    // webContents of the window, so the window does not take the bounds that the page asks for (inferred from Electron 44).
+    contents.on('content-bounds-updated', () => {
       entry.nativeMove = false
       clearTimeout(entry.nativeMoveTimer)
     })
-    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    window.webContents.on('will-navigate', (event) => { event.preventDefault() })
-    window.webContents.on('render-process-gone', (_event, details) => {
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.on('will-navigate', (event) => { event.preventDefault() })
+    contents.on('render-process-gone', (_event, details) => {
       if (entry.mode === 'page' && !this.stopped && !window.isDestroyed()) this.pageFailed(slug, entry, entry.loads, `its renderer ended (${details.reason})`)
     })
     this.trackDocument(entry)
@@ -482,7 +516,8 @@ export class DesktopWidgetWindows {
       // count first, so the attempt counts one failure, not two.
       setTimeout(() => { if (!window.isDestroyed()) this.pageFailed(slug, entry, load, 'its load failed') }, LOAD_FAILURE_SETTLE_MS)
     }
-    void window.loadURL(url).then(ended, (error: unknown) => {
+    const contents = entry.page.webContents
+    void contents.loadURL(url).then(ended, (error: unknown) => {
       // A newer load stopped this one.
       if (window.isDestroyed() || load !== entry.loads) return
       if ((error as { errno?: unknown } | undefined)?.errno !== -3) { failed(error); return }
@@ -496,12 +531,12 @@ export class DesktopWidgetWindows {
         setTimeout(() => {
           if (window.isDestroyed() || this.stopped || load !== entry.loads) return
           const document = entry.document
-          if (window.webContents.isCrashed() || document?.url !== url || !document.done) { failed(error); return }
+          if (contents.isCrashed() || document?.url !== url || !document.done) { failed(error); return }
           console.info(`berberine-windows: the window of ${slug} loaded ${url}, though Electron rejected the load with errno -3`)
           ended()
         }, LOAD_FAILURE_SETTLE_MS)
       }
-      if (!window.webContents.isLoading()) entry.settle()
+      if (!contents.isLoading()) entry.settle()
     })
   }
 
@@ -510,7 +545,7 @@ export class DesktopWidgetWindows {
    * another render frame, such as the late abort (-3) of the document that a load replaced, does not change it.
    */
   private trackDocument(entry: WidgetWindow): void {
-    const contents = entry.window.webContents
+    const contents = entry.page.webContents
     const own = (processId: number, routingId: number): boolean =>
       entry.document?.processId === processId && entry.document.routingId === routingId
     contents.on('did-frame-navigate', (_event, url, _code, _text, isMainFrame, processId, routingId) => {
@@ -569,10 +604,14 @@ export class DesktopWidgetWindows {
     if (window.isDestroyed()) return
     if (prev.layer !== next.layer) this.setLayer(window, next.layer)
     if (prev.locked !== next.locked) window.setMovable(!next.locked)
-    if (prev.layer !== next.layer || prev.locked !== next.locked) entry.bar.setState({ layer: next.layer, locked: next.locked })
+    // The bar sends only a change. The title comes from the frame of the Host, and a reinstall can change it.
+    entry.bar.setState({ layer: next.layer, locked: next.locked, title: this.titleOf(slug) })
     if (prev.resizable !== next.resizable) window.setResizable(next.resizable)
     const sized = prev.width !== next.width || prev.height !== next.height
-    if (sized) window.setSize(next.width, next.height)
+    if (sized) {
+      const size = windowSize(next)
+      window.setSize(size.width, size.height)
+    }
     const moved = prev.position?.x !== next.position?.x || prev.position?.y !== next.position?.y
     const chipMoved = prev.chipPosition?.x !== next.chipPosition?.x || prev.chipPosition?.y !== next.chipPosition?.y
     if ((moved || sized) && !this.bars.dragging(slug) && !(entry.nativeMove && entry.nativeMoving)) {
@@ -595,7 +634,7 @@ export class DesktopWidgetWindows {
   }
 
   /** Keep one operator choice of `slug`, and send it to the Host. */
-  private choose(slug: string, choice: PendingChoice): void {
+  private choose(slug: string, choice: WindowChoice): void {
     this.pending.set(slug, { ...this.pending.get(slug), ...choice })
     this.flush(slug)
   }
@@ -611,7 +650,9 @@ export class DesktopWidgetWindows {
     const target = this.target
     if (pending === undefined || target === undefined || this.stopped || this.sending.has(slug) || !this.listed.has(slug)) return
     this.sending.add(slug)
-    void this.send(target, slug, pending).then((outcome) => {
+    // A reset goes alone and first: the route refuses it with a position, and a later choice goes after it.
+    const sent: WindowChoice = pending.reset === true ? { reset: true } : pending
+    void this.send(target, slug, sent).then((outcome) => {
       this.sending.delete(slug)
       if (outcome === 'later') {
         // retry_lost_across_host_swap: a send to a Host that is gone goes to the next Host at once. A `hello` of that
@@ -620,7 +661,7 @@ export class DesktopWidgetWindows {
         else setTimeout(() => { this.flush(slug) }, CHOICE_RETRY_MS)
         return
       }
-      const rest = settleChoice(this.pending.get(slug), pending)
+      const rest = settleWindowChoice(this.pending.get(slug), sent)
       if (rest === undefined) this.pending.delete(slug)
       else this.pending.set(slug, rest)
       if (outcome === 'refused') this.rematch(slug)
@@ -633,12 +674,12 @@ export class DesktopWidgetWindows {
    * @returns `stored` when the Host stored them, `refused` when the Host refused them for their values, and `later`
    *   when the send did not reach the Host or the Host could not take it now.
    */
-  private async send(target: WidgetHostTarget, slug: string, choice: PendingChoice): Promise<'stored' | 'refused' | 'later'> {
+  private async send(target: WidgetHostTarget, slug: string, choice: WindowChoice): Promise<'stored' | 'refused' | 'later'> {
     try {
       const response = await fetch(new URL(`/api/widget-windows/${slug}`, target.url), {
         method: 'POST',
         headers: { 'content-type': 'application/json', cookie: target.cookie },
-        body: JSON.stringify(choiceBody(choice)),
+        body: JSON.stringify(choice.reset === true ? { reset: true } : choiceBody(choice)),
         signal: AbortSignal.timeout(CHOICE_TIMEOUT_MS),
       })
       type Answer = { ok?: unknown; error?: { code?: unknown; message?: unknown } } | undefined
@@ -662,7 +703,7 @@ export class DesktopWidgetWindows {
     const host = this.host.get(slug)
     const entry = this.windows.get(slug)
     if (host === undefined || entry === undefined) return
-    this.apply(slug, entry, withPending(host, this.pending.get(slug)))
+    this.apply(slug, entry, shownData(host, this.pending.get(slug)))
   }
 
   /** The window data of a slug. A slug with no data gets the data of a new widget. */
@@ -675,9 +716,18 @@ export class DesktopWidgetWindows {
     return data
   }
 
-  /** The place of a window on the current displays (`window_manager.move`). */
+  /**
+   * The place of a window on the current displays (`window_manager.move`). The window is the height of the header higher
+   * than the page of its window data, so the place takes the size of the window.
+   */
   private placeOf(data: WidgetWindowData, row: number): ScreenPoint {
-    return placeWindow(data, row, screen.getPrimaryDisplay().workArea, screen.getAllDisplays().map(display => display.bounds))
+    const window = { ...data, ...windowSize(data) }
+    return placeWindow(window, row, screen.getPrimaryDisplay().workArea, screen.getAllDisplays().map(display => display.bounds))
+  }
+
+  /** The title of the widget of `slug` for its header: the title in the last frame of the Host, else the slug. */
+  private titleOf(slug: string): string {
+    return this.chipTexts.get(slug)?.title ?? slug
   }
 
   /** The place of a chip on the current displays (`window_manager.pill`). */
@@ -721,8 +771,9 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Keep on top and Lock position in the more menu of the pill (`window_manager.pill`). A layer change does not move the
-   * window, so a locked window stays in place. A lock stops a move, and not a resize. Each change is an operator choice.
+   * Show on All Desktops and Lock Position in the more menu of the header, and a click on a mark of the header
+   * (`window_manager.header`). Show on All Desktops is the layer `top`. A layer change does not move the window, so a
+   * locked window stays in place. A lock stops a move, and not a resize. Each change is an operator choice.
    */
   private toggle(slug: string, control: 'layer' | 'lock'): void {
     const entry = this.windows.get(slug)
@@ -737,11 +788,32 @@ export class DesktopWidgetWindows {
       entry.window.setMovable(!data.locked)
       this.choose(slug, { locked: data.locked })
     }
-    entry.bar.setState({ layer: data.layer, locked: data.locked })
+    entry.bar.setState({ layer: data.layer, locked: data.locked, title: this.titleOf(slug) })
   }
 
   /**
-   * Close in the more menu of the pill (`window_manager.pill`): the window hides at once, and the Host gets `shown` false
+   * Reset Position in the more menu of the header (`window_manager.header`), as Reset position in the panel: the stored
+   * place of the window and of the chip goes, and the window moves to the default position at once. A drop of a drag
+   * that waits for the Host goes with it. The Host gets `reset`, and it deletes the place and its operator choice.
+   */
+  private resetChosen(slug: string): void {
+    const entry = this.windows.get(slug)
+    const data = this.data.get(slug)
+    if (entry === undefined || data === undefined || entry.window.isDestroyed()) return
+    data.position = undefined
+    data.chipPosition = undefined
+    const { position: _position, chipPosition: _chip, ...rest } = this.pending.get(slug) ?? {}
+    this.pending.set(slug, { ...rest, reset: true })
+    const place = this.placeOf(data, entry.row)
+    const [x = 0, y = 0] = entry.window.getPosition()
+    if (place.x !== x || place.y !== y) this.moveTo(entry, place)
+    if (data.minimised) this.present(slug, entry)
+    this.flush(slug)
+  }
+
+  /**
+   * Close in the more menu of the header, and a double click of its window button (`window_manager.header`): the window
+   * hides at once, and the Host gets `shown` false
    * as an operator choice. This is the Hide of the panel (`main_widget.window_state`), so the window stays hidden through
    * a Host start and a Turn off and Turn on, until Show in the panel.
    */
@@ -753,10 +825,11 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Minimise in the more menu of the pill, and a click on the chip (`window_manager.pill`). Minimise hides the window
-   * and shows its chip. A click on the chip closes the chip and shows the window again: its size and place did not
-   * change while it was a chip. The Host gets `minimised` as an operator choice, so the chip stays through a Host
-   * start, a Turn off and Turn on, and an agent reinstall.
+   * Minimise in the more menu of the header, a click of its window button, a double click on its drag area, and a click
+   * on the chip (`window_manager.header`, `window_manager.pill`). Minimise hides the window and shows its chip. A click
+   * on the chip closes the chip and shows the window again: its size and place did not change while it was a chip. The
+   * Host gets `minimised` as an operator choice, so the chip stays through a Host start, a Turn off and Turn on, and an
+   * agent reinstall.
    * @param minimised - true for Minimise, false for a click on the chip.
    */
   private minimiseChosen(slug: string, minimised: boolean): void {
@@ -769,9 +842,9 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * A drag on the grip of the pill. At its end, the position that the window has is an operator choice: macOS can put
-   * the window at another place than the one asked (stored_position_not_window_position). A drag that did not move the
-   * window stores nothing (handle_click_stores_position). The bar starts a drag only on a window that is not locked
+   * A drag on the drag area of the header. At its end, the position that the window has is an operator choice: macOS can
+   * put the window at another place than the one asked (stored_position_not_window_position). A drag that did not move the
+   * window stores nothing (handle_click_stores_position). The header starts a drag only on a window that is not locked
    * (`movable`). A lock that comes during the drag, from an agent or the panel, does not stop it, so the drop of the
    * operator is stored (agent_write_drops_operator_drag).
    */
@@ -816,10 +889,41 @@ export class DesktopWidgetWindows {
   private resized(slug: string, entry: WidgetWindow): void {
     const data = this.data.get(slug)
     if (data === undefined || !data.resizable || entry.window.isDestroyed()) return
-    const [width = data.width, height = data.height] = entry.window.getSize()
+    const [windowWidth, windowHeight] = entry.window.getSize()
+    if (windowWidth === undefined || windowHeight === undefined) return
+    // The size in the window data is the size of the page, under the header (`window_manager.header`).
+    const { width, height } = pageSize({ width: windowWidth, height: windowHeight })
     if (width === data.width && height === data.height) return
     data.width = width
     data.height = height
     this.choose(slug, { size: { width, height } })
   }
+}
+
+/**
+ * The window data that a window shows: the data of the Host, with each choice that waits over it. A Reset Position that
+ * waits hides the stored place of the Host, unless a later drag gave a new place.
+ * @param host - the window data of the last frame.
+ * @param pending - the choices that the Host does not have yet.
+ */
+function shownData(host: WidgetWindowData, pending: WindowChoice | undefined): WidgetWindowData {
+  const shown = withPending(host, pending)
+  if (pending?.reset !== true) return shown
+  return { ...shown, position: pending.position, chipPosition: pending.chipPosition }
+}
+
+/**
+ * The choices that still wait after one send ended, with Reset Position (`window_manager.header`). A sent reset goes,
+ * and a reset that came during a send of other choices stays.
+ * @param pending - the choices that wait now.
+ * @param sent - the choices of the send.
+ */
+function settleWindowChoice(pending: WindowChoice | undefined, sent: WindowChoice): WindowChoice | undefined {
+  if (pending === undefined) return undefined
+  if (sent.reset === true) {
+    const { reset: _reset, ...rest } = pending
+    return Object.keys(rest).length === 0 ? undefined : rest
+  }
+  const rest = settleChoice(pending, sent)
+  return pending.reset === true ? { ...rest, reset: true } : rest
 }

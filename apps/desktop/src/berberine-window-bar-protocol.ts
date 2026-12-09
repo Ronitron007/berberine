@@ -1,12 +1,12 @@
 /**
- * berberine window bar protocol: the IPC channel between the bar of a widget window and Electron main
- * (`window_manager.bar` and `window_manager.pill` in `docs/specs/window-manager.md`). The chip of a minimised window
+ * berberine window bar protocol: the IPC channel between the header of a widget window and Electron main
+ * (`window_manager.bar` and `window_manager.header` in `docs/specs/window-manager.md`). The chip of a minimised window
  * uses the same preload and channel. The bar preload and Electron main both import this module, so it imports nothing.
  * @module berberine-window-bar-protocol
  */
 
 /**
- * The channels of the bar. Only the webContents of a bar view or of a chip may send on `command`. `chip` carries the
+ * The channels of the bar. Only the webContents of a header view or of a chip may send on `command`. `chip` carries the
  * text of a chip.
  */
 export const WIDGET_BAR_IPC = { command: 'berberine-bar:command', state: 'berberine-bar:state', chip: 'berberine-bar:chip' } as const
@@ -15,15 +15,18 @@ export const WIDGET_BAR_IPC = { command: 'berberine-bar:command', state: 'berber
 export type WidgetLayer = 'top' | 'normal'
 
 /**
- * One message of the bar to Electron main. `drag-start` and `drag-end` frame one drag on the grip: Electron main reads
- * the mouse itself while the drag lasts. `more` opens or closes the more menu, and `dismiss` closes it with no choice
- * (Escape, or a press in the bar view outside the pill and the menu). `layer`, `lock`, `minimise`, and `close` are the
- * items Keep on top, Lock position, Minimise, and Close of the menu (`window_manager.pill`). The Minimise button and
- * the Close button of the wide pill send `minimise` and `close` too (`window_manager.pill.buttons`). `hover` tells
- * Electron main that the pointer went into the pill: Electron main runs the hover check at once, and the width of the
- * pill comes from the mouse point of that check, never from the message.
+ * One message of the header to Electron main (`window_manager.header`). `drag-start` and `drag-end` frame one drag on
+ * the drag area of the header: Electron main reads the mouse itself while the drag lasts. `more` opens or closes the
+ * more menu: the more button sends it, and so do a right click and a Control-click on the header. `dismiss` closes the
+ * menu with no choice (Escape, or a press in the header view outside the header and the menu). `lock`, `layer`, `reset`,
+ * `minimise`, and `close` are the items Lock Position, Show on All Desktops, Reset Position, Minimise, and Close of the
+ * menu. A click on the pin mark sends `lock`, and a click on the all-desktops mark sends `layer`: a mark shows only
+ * while its setting is on, so the click turns the setting off. A double click on the drag area sends `minimise`.
+ * `window-button` is one click of the window button. Electron main holds the click wait, and the click rule
+ * `windowButtonStep` of `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
  */
-export type WidgetBarCommand = 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'minimise' | 'close' | 'hover'
+export type WidgetBarCommand =
+  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'lock' | 'reset' | 'minimise' | 'close' | 'window-button'
 
 /**
  * One message of a chip to Electron main (`window_manager.pill`). `chip-press` and `chip-release` frame one press on the
@@ -37,26 +40,34 @@ export interface WidgetChipMessage {
   readonly value: string
 }
 
-/** The layer and the lock of a window: the menu shows a check mark for the layer `top` and for the lock. */
+/**
+ * The layer, the lock, and the title of a window. The header shows the title, a pin mark for the lock, and an
+ * all-desktops mark for the layer `top`. The menu shows a check mark for each of the two settings.
+ */
 export interface WidgetBarState {
   readonly layer: WidgetLayer
   readonly locked: boolean
+  readonly title: string
 }
 
 /**
- * One state message of Electron main to the bar: the state of the window, true while the more menu is open, and true
- * while the pill is wide (`window_manager.pill.buttons`).
+ * One state message of Electron main to the header: the state of the window, true while the more menu is open, true
+ * while the mouse is over the window (the header then shows its controls), and true while the window has the focus
+ * (else the controls and the marks are grey).
  */
 export interface WidgetBarMessage extends WidgetBarState {
   readonly menu: boolean
-  readonly wide: boolean
+  readonly hover: boolean
+  readonly focused: boolean
 }
 
-const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>(['drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'minimise', 'close', 'hover'])
+const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
+  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'lock', 'reset', 'minimise', 'close', 'window-button',
+])
 const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
 
 /**
- * Parse one message of the bar at the boundary.
+ * Parse one message of the header at the boundary.
  * @param value - the argument of the IPC message.
  * @returns the command, or undefined for any other value.
  */
@@ -85,13 +96,15 @@ export function parseChipMessage(value: unknown): WidgetChipMessage | undefined 
 }
 
 /**
- * Parse one state message of Electron main in the bar.
+ * Parse one state message of Electron main in the header.
  * @param value - the argument of the IPC message.
  * @returns the message, or undefined for any other value.
  */
 export function parseBarMessage(value: unknown): WidgetBarMessage | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { layer, locked, menu, wide } = value as { layer?: unknown; locked?: unknown; menu?: unknown; wide?: unknown }
-  if ((layer !== 'top' && layer !== 'normal') || typeof locked !== 'boolean' || typeof menu !== 'boolean' || typeof wide !== 'boolean') return undefined
-  return { layer, locked, menu, wide }
+  const { layer, locked, title, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
+  if (layer !== 'top' && layer !== 'normal') return undefined
+  if (typeof locked !== 'boolean' || typeof title !== 'string') return undefined
+  if (typeof menu !== 'boolean' || typeof hover !== 'boolean' || typeof focused !== 'boolean') return undefined
+  return { layer, locked, title, menu, hover, focused }
 }
