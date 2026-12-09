@@ -4111,6 +4111,24 @@ function mainReadExpression() {
 })`
 }
 
+/**
+ * main_widget.smoke_main_flaky: the state of the panel page for the failure text of a step that waits on the row of
+ * sample. The page drops each change frame while it is hidden (main_widget.refresh.open), and gets no frame while its
+ * stream is down. Gives the visibility of the page, the state of its stream, its last 20 events, and the shown state of
+ * the panel window.
+ */
+async function mainPanelState(target, deadline) {
+  const page = await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({
+    visibility: document.visibilityState,
+    stream: window.__dw?.stream ?? null,
+    streamOpens: window.__dw?.streamOpens ?? null,
+    events: window.__dw?.events.slice(-20) ?? null,
+  })`, deadline).then((text) => JSON.parse(String(text))).catch((error) => ({ pageError: error instanceof Error ? error.message : String(error) }))
+  const bar = await withMenuBar(deadline, menuBarReadDeclaration()).catch((error) => ({ error: error instanceof Error ? error.message : String(error) }))
+  const panel = bar.panel === undefined ? { error: bar.error ?? 'no menu bar read' } : bar.panel === null ? null : { visible: bar.panel.visible, focused: bar.panel.focused }
+  return { ...page, panel }
+}
+
 /** Whether the floating window of `slug` shows in Electron main, or null when it has no window. */
 function windowShown(slug, deadline) {
   return withWidgetWindows(deadline, `function () {
@@ -4362,12 +4380,14 @@ function menuBarReadDeclaration() {
     return {
       pid: process.pid,
       execPath: process.execPath,
+      // DesktopMenuBar adds the only listener of 'ready', with once(). No listener: menubar emitted 'ready'.
+      started: this.menubar.listenerCount('ready') === 0,
       dock: this.menubar.app.dock?.isVisible() ?? null,
       tray: { destroyed: this.tray.isDestroyed(), bounds: this.tray.getBounds() },
       items: this.contextMenu.items.filter((item) => item.type !== 'separator').map((item) => item.label),
       panel: panel === undefined || panel.isDestroyed() ? null : {
         visible: panel.isVisible(), focused: panel.isFocused(), bounds: panel.getBounds(), url: panel.webContents.getURL(),
-        allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
+        loading: panel.webContents.isLoading(), allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
       },
     }
   }`
@@ -4441,9 +4461,19 @@ async function launchAgain(execPath, until) {
 async function checkMain(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   if (await findWidgetPage('sample', deadline) === undefined) return 'main: no window of sample'
-  const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL)
+  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end. menubar emits `ready` only after its
+  // first load of the panel ends, and the swap to about:blank below stops a load that did not end. With no `ready`, the
+  // app shows the fatal dialog after READY_DEADLINE_MS. Thus the check waits for the end of the first load.
+  const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
-  if (!start.ok) return `main: no panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
+  if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
+  // start_poll_proxy_not_ready: a first load that failed also ends, at the URL of the panel. Then menubar never emits
+  // 'ready'. menubar emits 'ready' in the task that ends a first load that succeeded, so 2 s covers a read in between.
+  const started = start.value.started === true ? start : await pollMenuBar(Math.min(deadline, Date.now() + 2000), (value) => value.started === true)
+  if (!started.ok) {
+    note(`main menu bar not started=${JSON.stringify(started.value)}`)
+    return `main: the first load of the panel ended, but menubar did not emit 'ready', so the first load failed: ${JSON.stringify(started.value?.panel ?? started.value)}`
+  }
   const atStart = start.value
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
@@ -5281,8 +5311,12 @@ async function checkMainPage(target, closed, deadline) {
   if (pillClosed?.failed !== undefined) return `main: ${String(pillClosed.failed)}`
   const closedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'hidden' && sampleRow(value)?.windowText === 'Hidden' && sampleRow(value)?.show === true)
   note(`main pill close=${JSON.stringify({ window: pillClosed?.ok, row: sampleRow(closedRow.value) })}`)
-  if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}`
-  if (!closedRow.ok) return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}`
+  if (pillClosed?.ok !== true || !closedRow.ok) {
+    const panelState = await mainPanelState(target, deadline)
+    note(`main pill close panel=${JSON.stringify(panelState)}`)
+    if (pillClosed?.ok !== true) return `main: Close in the menu of the pill did not hide the window of sample: ${JSON.stringify(pillClosed?.value ?? pillClosed)}; panel ${JSON.stringify(panelState)}`
+    return `main: after Close in the menu of the pill, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}; panel ${JSON.stringify(panelState)}`
+  }
   if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the pill'
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the pill and Show in the row, the window of sample does not show (${String(reshown)})`
