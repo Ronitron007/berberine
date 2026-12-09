@@ -19,6 +19,8 @@ import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from 
 import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
 // berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
+// berberine-trim: added import; window_manager.shortcuts. The Host passes the requests of the section Shortcuts.
+import { parseShortcutsRequest, SHORTCUTS_MESSAGE, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsRequest } from './berberine-shortcuts.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
 
 /** The parts of a spawned Host process a {@link DesktopHostChannel} uses; a `ChildProcess` satisfies it. */
@@ -84,12 +86,20 @@ interface PlatformSessionEvent {
 //   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
 //   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
 //   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
+// berberine-trim: window_manager.shortcuts. The request of the section Shortcuts is one more event.
+// type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
+//   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+//   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
+//   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
+//   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
+//   | { readonly type: 'berberine-quit'; readonly callId: number }
 type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
   | { readonly type: 'berberine-quit'; readonly callId: number }
+  | ({ readonly type: 'berberine-shortcuts' } & ShortcutsRequest)
 
 // berberine-trim: agent_library.build_gate.render. The berberine events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
@@ -168,6 +178,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // berberine-trim: added case; main_widget.panel.
     case QUIT_MESSAGE:
       return parseQuitRequest(candidate) !== undefined
+    // berberine-trim: added case; window_manager.shortcuts.
+    case SHORTCUTS_MESSAGE:
+      return parseShortcutsRequest(candidate) !== undefined
     case 'ready':
       return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
@@ -287,6 +300,8 @@ export interface DesktopHostProcessOptions {
   readonly onScreenshot?: (slug: string) => Promise<ScreenshotAnswer>
   // berberine-trim: added option; main_widget.panel. Quits through the same function as the menu item Quit.
   readonly onQuit?: () => void
+  // berberine-trim: added option; window_manager.shortcuts. Runs one request of the section Shortcuts.
+  readonly onShortcuts?: (request: ShortcutsOp) => Promise<ShortcutsAnswer>
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -410,6 +425,11 @@ export class DesktopHostProcess {
       else if (message.type === 'berberine-screenshot') this.screenshot(child, message.callId, message.slug)
       // berberine-trim: added branch; main_widget.panel.
       else if (message.type === 'berberine-quit') this.quitApp(child, message.callId)
+      // berberine-trim: added branch; window_manager.shortcuts.
+      else if (message.type === 'berberine-shortcuts') {
+        const request = parseShortcutsRequest(message)
+        if (request !== undefined) this.shortcuts(child, request)
+      }
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true
         else this.fail(new Error('dsh desktop host acknowledged an unrequested shutdown'))
@@ -471,6 +491,24 @@ export class DesktopHostProcess {
     const answer: LoginItemAnswer = this.options.onLoginItem?.(open) ?? { ok: false, code: 'login-item-failed', message: 'Electron main has no login item' }
     // A Host that exited during the call gets no answer.
     if (child.connected) child.send({ type: LOGIN_ITEM_MESSAGE, callId, answer }, (_error) => {})
+  }
+
+  /**
+   * berberine `window_manager.shortcuts.change`: run one request of the section Shortcuts and send the answer to the
+   * Host. A Host with no handler here gets a refusal, so the section shows that the shortcuts are not there.
+   * @param child - the Host process that asked.
+   * @param request - the parsed request, with the id that the answer echoes.
+   */
+  private shortcuts(child: ChildProcess, request: ShortcutsRequest): void {
+    const { callId, ...op } = request
+    const run = this.options.onShortcuts
+    const unavailable = { ok: false, code: 'unavailable', message: 'Electron main has no shortcuts' } as const
+    void (run === undefined ? Promise.resolve(unavailable) : run(op).catch((error: unknown) => ({
+      ...unavailable, message: `the shortcuts failed: ${error instanceof Error ? error.message : String(error)}`,
+    }))).then((answer) => {
+      // A Host that exited during the call gets no answer.
+      if (child.connected) child.send({ type: SHORTCUTS_MESSAGE, callId, answer }, (_error) => {})
+    })
   }
 
   /**

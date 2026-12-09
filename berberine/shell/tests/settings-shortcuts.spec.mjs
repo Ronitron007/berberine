@@ -1,0 +1,105 @@
+/**
+ * The section Shortcuts of the Settings tab of main (spec window_manager, part window_manager.shortcuts.change, unit
+ * wm.shortcuts). Change asks Electron main to stop the keys first, and only then the page records. The recorder of
+ * @tanstack/react-hotkeys gives the physical code with ⌥ down, so the page sends `KeyK` and the modifiers of the press,
+ * and Electron main checks them. Escape stops the recording and calls stopRecording. A recording does not start when
+ * Electron main refuses it.
+ * Run: corepack pnpm exec vitest run --root berberine/shell
+ */
+import { act, createElement as h } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => 0, usePageVisible: () => true }))
+
+let ShortcutsView
+let CallProvider
+beforeAll(async () => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  ;({ ShortcutsView } = await import('../src/main-widget/settings.tsx'))
+  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+})
+
+let mounted
+afterEach(() => {
+  act(() => { mounted?.root.unmount() })
+  mounted?.node.remove()
+  mounted = undefined
+})
+
+const row = (id, name, accelerator, keys) => ({ id, name, accelerator, keys, status: 'on', isDefault: true })
+const shortcuts = {
+  ok: true,
+  available: true,
+  rows: [row('front', 'Bring all to front', 'Control+Alt+Command+B', ['⌃', '⌥', '⌘', 'B']), row('minimise', 'Minimise all', 'Control+Alt+Command+M', ['⌃', '⌥', '⌘', 'M'])],
+  recording: null,
+  file: '/home/berberine/shortcuts.json',
+}
+
+/** Mount the section with a host stub that records each call and answers with `answer(name)`. */
+function mount(answer = () => ({ state: shortcuts })) {
+  const calls = []
+  const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: answer(name) }) } }
+  const node = document.createElement('div')
+  document.body.append(node)
+  const root = createRoot(node)
+  act(() => { root.render(h(CallProvider, { tools }, h(ShortcutsView, { shortcuts, refresh: () => {} }))) })
+  mounted = { root, node }
+  return { node, calls }
+}
+
+const tick = () => act(async () => { await new Promise((done) => { setTimeout(done, 0) }) })
+
+/** Dispatch one key press on the document, as the browser does with ⌥ down: `key` is the typed character. */
+function press(init) {
+  act(() => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+    document.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true, cancelable: true, ...init }))
+  })
+}
+
+describe('window_manager.shortcuts.change: the section Shortcuts', () => {
+  it('records ⌃⌥⌘K by its physical code after Electron main stops the keys', async () => {
+    const { node, calls } = mount()
+    node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
+    await tick()
+    expect(calls.map((call) => call.name)).toEqual(['recordShortcut'])
+    expect(calls[0].args).toEqual({ id: 'minimise' })
+    expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('minimise')
+    // On macOS, ⌥K types ˚: the recorder must still give the physical code.
+    press({ key: '˚', code: 'KeyK', keyCode: 75, ctrlKey: true, altKey: true, metaKey: true })
+    await tick()
+    expect(calls.map((call) => call.name)).toEqual(['recordShortcut', 'setShortcut'])
+    expect(calls[1].args).toEqual({ id: 'minimise', key: { code: 'KeyK', control: true, alt: true, shift: false, meta: true } })
+    expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('')
+  })
+
+  it('sends ⌥⇧K to Electron main, which checks it', async () => {
+    const { node, calls } = mount()
+    node.querySelector('[data-brne=shortcut][data-id=front] [data-brne=shortcut-change]').click()
+    await tick()
+    press({ key: '', code: 'KeyK', keyCode: 75, altKey: true, shiftKey: true })
+    await tick()
+    expect(calls[1]).toEqual({ name: 'setShortcut', args: { id: 'front', key: { code: 'KeyK', control: false, alt: true, shift: true, meta: false } } })
+  })
+
+  it('stops the recording at Escape and calls stopRecording', async () => {
+    const { node, calls } = mount()
+    node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
+    await tick()
+    press({ key: 'Escape', code: 'Escape', keyCode: 27 })
+    await tick()
+    expect(calls.map((call) => call.name)).toEqual(['recordShortcut', 'stopRecording'])
+    expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('')
+  })
+
+  it('does not record when Electron main refuses the recording', async () => {
+    const { node, calls } = mount(() => ({ ok: false, code: 'bad-file', message: 'the shortcut file does not parse' }))
+    node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
+    await tick()
+    press({ key: 'k', code: 'KeyK', keyCode: 75, ctrlKey: true, metaKey: true })
+    await tick()
+    expect(calls.map((call) => call.name)).toEqual(['recordShortcut'])
+    expect(node.querySelector('[data-brne=control-error]')?.textContent).toContain('does not parse')
+  })
+})

@@ -3,11 +3,14 @@
  * the MCP port, the widget kit and the approved agents under the closed line Advanced, and Quit as the last row. The data comes from the query `settings` of main. A switch
  * calls one action of main (`setMode`, `setLoginItem`), shows the answer at once, and then runs `refresh`, so the query
  * reads the files and Electron main again. The controls of the widget kit (`kit.pane.view`) call `kitAdd`, `kitRemove`,
- * and `setRefuseBuilds` the same way. The page talks only to the host (`widget.page_channel`).
+ * and `setRefuseBuilds` the same way. The rows of the section Shortcuts (`window_manager.shortcuts.change`) call
+ * `recordShortcut`, `setShortcut`, `stopRecording`, `turnOffShortcut`, and `resetShortcut`. The page talks only to the
+ * host (`widget.page_channel`).
  * @module @berberine/shell/main-widget/settings
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
+import { useHotkeyRecorder } from '@tanstack/react-hotkeys'
 import { usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
@@ -469,6 +472,143 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
         : shown.blocked === 'platform'
           ? <p className="brnem-section-note" data-brne="login-note">Launch at login works only on macOS.</p>
           : shown.status === undefined ? null : <p className="brnem-section-note" data-brne="login-hint">{STATUS_HINT[shown.status]}</p>}
+      <CallError message={control.error} />
+    </Section>
+  )
+}
+
+/** One row of the section Shortcuts. Same shape as `ShortcutRow` of `apps/desktop/src/berberine-shortcuts.ts`. */
+const ShortcutRowSchema = z.object({
+  id: z.enum(['front', 'minimise']),
+  name: z.string(),
+  accelerator: z.string().nullable(),
+  keys: z.array(z.string()),
+  status: z.enum(['on', 'off', 'in-use']),
+  isDefault: z.boolean(),
+})
+type ShortcutId = z.infer<typeof ShortcutRowSchema>['id']
+
+/** The part `shortcuts` of the query `settings`: the state of Electron main, or a refusal. */
+const ShortcutsAnswerSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    available: z.literal(true),
+    rows: z.array(ShortcutRowSchema),
+    recording: z.enum(['front', 'minimise']).nullable(),
+    file: z.string(),
+    fileError: z.string().optional(),
+  }),
+  z.object({ ok: z.literal(true), available: z.literal(false), reason: z.literal('platform') }),
+  z.object({ ok: z.literal(false), code: z.string(), message: z.string() }),
+])
+
+/**
+ * The section Shortcuts (`window_manager.shortcuts.change`): one row for Bring all to front and one for Minimise all,
+ * each with its key, its status, Change, Turn off, and Reset. Change asks Electron main to stop the keys first, and only
+ * then the page records the next key by its physical code. Escape, Tab, or a loss of focus stops the recording. Electron
+ * main checks each key, so the page shows its refusal.
+ */
+export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refresh: () => void }) {
+  const control = useSwitchCall()
+  const [recording, setRecording] = useState<ShortcutId | undefined>(undefined)
+  const target = useRef<ShortcutId | undefined>(undefined)
+  const recorder = useHotkeyRecorder({
+    recordBy: 'code',
+    platform: 'mac',
+    cancelOnBlur: true,
+    onRecord: (_hotkey, { event }) => {
+      const id = target.current
+      target.current = undefined
+      setRecording(undefined)
+      if (id === undefined) return
+      void control.run('setShortcut', { id, key: { code: event.code, control: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey } })
+        .then(() => { refresh() })
+    },
+    onCancel: () => {
+      if (target.current === undefined) return
+      target.current = undefined
+      setRecording(undefined)
+      void control.run('stopRecording', {}).then(() => { refresh() })
+    },
+  })
+  const parsed = shortcuts === null || shortcuts === undefined ? undefined : ShortcutsAnswerSchema.safeParse(shortcuts)
+  const mainRecording = parsed?.success === true && parsed.data.ok && parsed.data.available ? parsed.data.recording : null
+  // Electron main ends a recording after its time limit. The page then stops its recorder too.
+  useEffect(() => {
+    if (recording !== undefined && mainRecording === null && !control.busy && parsed?.success === true) {
+      target.current = undefined
+      setRecording(undefined)
+      recorder.stopRecording()
+    }
+  }, [mainRecording])
+  const extra = { 'data-done': String(control.done), 'data-busy': control.busy ? 'true' : 'false', 'data-recording': recording ?? '' }
+  if (parsed === undefined) return <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}><Loading /></Section>
+  if (!parsed.success) return <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}><SectionProblem text={`The host gave the shortcuts in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
+  if (!parsed.data.ok) {
+    return (
+      <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
+        <p className="brnem-section-note" data-brne="shortcuts-note">{parsed.data.message}</p>
+      </Section>
+    )
+  }
+  if (!parsed.data.available) {
+    return (
+      <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
+        <p className="brnem-section-note" data-brne="shortcuts-note">The shortcuts need macOS.</p>
+      </Section>
+    )
+  }
+  const state = parsed.data
+  async function record(id: ShortcutId): Promise<void> {
+    const result = await control.run('recordShortcut', { id })
+    if (result === undefined) { refresh(); return }
+    target.current = id
+    setRecording(id)
+    recorder.startRecording()
+    refresh()
+  }
+  function cancel(): void {
+    recorder.cancelRecording()
+  }
+  async function change(name: 'turnOffShortcut' | 'resetShortcut', id: ShortcutId): Promise<void> {
+    await control.run(name, { id })
+    refresh()
+  }
+  return (
+    <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
+      <p className="brnem-section-note">These keys work in any app. A key needs ⌘ or ⌃.</p>
+      {state.fileError === undefined ? null : (
+        <div className="brnem-callout" data-tone="error" role="alert" data-brne="shortcuts-file-error">
+          <strong>The shortcut file does not parse.</strong> {state.fileError} The default keys work. Fix or delete <code className="font-mono">{state.file}</code>, then restart berberine.
+        </div>
+      )}
+      <ul className="brnem-settings-list">
+        {state.rows.map((row) => {
+          const here = recording === row.id
+          return (
+            <li key={row.id} className="brnem-setting-row" data-brne="shortcut" data-id={row.id} data-status={row.status} data-accelerator={row.accelerator ?? ''}>
+              <span className="flex min-w-0 flex-col">
+                <span className="font-medium text-foreground">{row.name}</span>
+                <span className="text-[11px] text-muted-foreground" data-brne="shortcut-keys">
+                  {here
+                    ? 'Press the new key. Esc cancels.'
+                    : row.keys.length === 0 ? 'Off' : row.keys.map((key, index) => <kbd key={index} className="brnem-kind font-mono">{key}</kbd>)}
+                  {row.status === 'in-use' && !here ? <span className="text-destructive" data-brne="shortcut-in-use"> In use by another app</span> : null}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1">
+                {here
+                  ? <Button variant="ghost" size="xs" data-brne="shortcut-cancel" onClick={cancel}>Cancel</Button>
+                  : <Button variant="ghost" size="xs" data-brne="shortcut-change" disabled={control.busy || recording !== undefined || state.fileError !== undefined} onClick={() => { void record(row.id) }}>Change</Button>}
+                <Button variant="ghost" size="xs" data-brne="shortcut-off" disabled={control.busy || recording !== undefined || row.status === 'off' || state.fileError !== undefined}
+                  onClick={() => { void change('turnOffShortcut', row.id) }}>Turn off</Button>
+                <Button variant="ghost" size="xs" data-brne="shortcut-reset" disabled={control.busy || recording !== undefined || (row.isDefault && row.status === 'on') || state.fileError !== undefined}
+                  onClick={() => { void change('resetShortcut', row.id) }}>Reset</Button>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
       <CallError message={control.error} />
     </Section>
   )

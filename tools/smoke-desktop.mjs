@@ -96,6 +96,9 @@
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
+ * With DSH_SMOKE_KEYS=1, the check tests the global keys of the widget windows (window_manager.shortcuts): the default keys,
+ * Minimise all and Bring all to front through the function of each key, and the section Shortcuts of the Settings tab.
+ * It starts a second app (tools/fixtures/shortcut-holder.mjs) that holds a key and is the front app. checkKeys tells each step.
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
  * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
@@ -685,6 +688,7 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_INSTALL ?? '') !== '') failed = await checkInstall(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_WIDGET ?? '') !== '') failed = await checkWidget(page, deadline)
         if (failed === undefined && process.env.DSH_SMOKE_WM === '1') failed = await checkWm(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_KEYS === '1') failed = await checkKeys(deadline)
         // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
@@ -2921,6 +2925,302 @@ async function waitForNewHost(oldPid, until) {
   return false
 }
 
+/** The folder of the screenshot of the section Shortcuts of DSH_SMOKE_KEYS (window_manager.shortcuts). */
+const KEYS_SHOTS = join(tmpdir(), 'berberine-shortcuts')
+
+/** Run `declaration` with `this` set to the one DesktopShortcuts instance of Electron main. Its `shortcut` is globalShortcut. */
+function withShortcuts(deadline, declaration) {
+  return withMainInstance('DesktopShortcuts', 'answer', deadline, declaration)
+}
+
+/** The state of each test window of DSH_SMOKE_KEYS in Electron main: shown, minimised, visible, and the record of the Host. */
+function keysWindows(deadline, slugs) {
+  return withWidgetWindows(deadline, `function () {
+    const out = {}
+    for (const slug of ${JSON.stringify(slugs)}) {
+      const entry = this.windows.get(slug)
+      const window = entry?.window
+      out[slug] = entry === undefined || window.isDestroyed() ? null : {
+        shown: entry.shown, minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised === true,
+        visible: window.isVisible(), bounds: window.getBounds(), layer: this.data.get(slug)?.layer ?? null,
+      }
+    }
+    return { pid: process.pid, windows: out }
+  }`)
+}
+
+/** Poll keysWindows until `accept` takes the read value. */
+async function pollKeysWindows(deadline, slugs, until, accept) {
+  let last
+  while (Date.now() < until) {
+    try {
+      last = await keysWindows(deadline, slugs)
+      if (accept(last.windows)) return { value: last, ok: true }
+    } catch (error) {
+      last = { error: error instanceof Error ? error.message : String(error) }
+    }
+    await delay(150)
+  }
+  return { value: last, ok: false }
+}
+
+/** The front app and the on-screen windows of macOS, front to back, from CGWindowListCopyWindowInfo, read with JXA. */
+async function macWindows() {
+  const script = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
+const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)));
+JSON.stringify({ front, windows: list.map((w) => ({ pid: w.kCGWindowOwnerPID, layer: w.kCGWindowLayer, bounds: w.kCGWindowBounds })) })`
+  const output = await new Promise((resolve, reject) => {
+    execFile('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 10_000 }, (error, stdout) => { if (error) reject(error); else resolve(stdout) })
+  })
+  return JSON.parse(String(output))
+}
+
+/** The index of the first window of `pid` with the bounds `bounds` in the list of macWindows, front first, or -1. */
+function macIndex(list, pid, bounds) {
+  return list.windows.findIndex((w) => w.pid === pid && w.layer === 0 && Math.round(w.bounds.X) === bounds.x && Math.round(w.bounds.Y) === bounds.y
+    && Math.round(w.bounds.Width) === bounds.width && Math.round(w.bounds.Height) === bounds.height)
+}
+
+/** Start the second app of tools/fixtures/shortcut-holder.mjs. Gives its process and its ready line. */
+async function startHolder(deadline, holder) {
+  const electron = createRequire(join(root, 'apps', 'desktop', 'package.json'))('electron')
+  const env = { ...process.env, BERBERINE_SMOKE_HOLDER: JSON.stringify(holder) }
+  delete env.ELECTRON_RUN_AS_NODE
+  const process_ = spawn(electron, [join(root, 'tools', 'fixtures', 'shortcut-holder.mjs')], {
+    env,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  const ready = await new Promise((resolve) => {
+    let text = ''
+    const timer = setTimeout(() => { resolve({ ready: false, error: 'no ready line' }) }, Math.max(1, Math.min(deadline - Date.now(), 30_000)))
+    process_.stdout.on('data', (chunk) => {
+      text += String(chunk)
+      const line = text.split('\n').find((item) => item.startsWith('{'))
+      if (line === undefined) return
+      clearTimeout(timer)
+      try { resolve(JSON.parse(line)) } catch { resolve({ ready: false, error: line }) }
+    })
+    process_.once('exit', (code) => { clearTimeout(timer); resolve({ ready: false, error: `exit ${String(code)}` }) })
+  })
+  return { process: process_, ready }
+}
+
+/** Read the section Shortcuts of the Settings tab. */
+function shortcutsReadExpression() {
+  return `JSON.stringify((() => {
+  const section = document.querySelector('[data-brne=settings-shortcuts]')
+  return {
+    active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
+    done: Number(section?.dataset.done ?? 'NaN'), busy: section?.dataset.busy ?? null, recording: section?.dataset.recording ?? null,
+    rows: [...document.querySelectorAll('[data-brne=shortcut]')].map((row) => ({
+      id: row.dataset.id, status: row.dataset.status, accelerator: row.dataset.accelerator,
+      keys: row.querySelector('[data-brne=shortcut-keys]')?.textContent ?? null,
+      change: row.querySelector('[data-brne=shortcut-change]') !== null,
+    })),
+    error: section?.querySelector('[data-brne=control-error]')?.textContent ?? null,
+    note: section?.querySelector('[data-brne=shortcuts-note]')?.textContent ?? null,
+  }
+})())`
+}
+
+/** Poll the section Shortcuts until `accept` takes the read value. */
+async function pollShortcuts(target, until, accept) {
+  let last
+  while (Date.now() < until) {
+    try {
+      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, shortcutsReadExpression(), until)))
+      if (accept(last)) return { value: last, ok: true }
+    } catch (error) {
+      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
+    }
+    await delay(200)
+  }
+  return { value: last, ok: false }
+}
+
+/** Send one key press to the page of main as real input (CDP Input.dispatchKeyEvent): Alt 1, Control 2, Meta 4, Shift 8. */
+async function pressMainKey(target, deadline, { key, code, keyCode, modifiers }) {
+  const session = await cdpSession(target.webSocketDebuggerUrl, deadline)
+  try {
+    for (const type of ['keyDown', 'keyUp']) {
+      await cdpCall(session, 'Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers })
+    }
+  } finally {
+    session.close()
+  }
+}
+
+/** The shortcut file of the run, parsed, or the reason that it could not be read. */
+function shortcutsFileValue() {
+  try {
+    return JSON.parse(readFileSync(join(home, 'berberine', 'shortcuts.json'), 'utf8'))
+  } catch (error) {
+    return { unreadable: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+/**
+ * window_manager.shortcuts with DSH_SMOKE_KEYS=1. At the start, both default keys are registered. Three windows: sample
+ * shown, keys-closed hidden by Hide of main, and keys-chip minimised. A hook runs the function of the key of Minimise all:
+ * sample becomes a chip with minimised true in its record, keys-closed stays hidden with minimised false, and keys-chip
+ * stays a chip. After a click on the chip of sample, a second app (tools/fixtures/shortcut-holder.mjs) shows a window over
+ * sample, of the layer normal, and is the front app. The hook runs Bring all to front: the macOS window list has sample
+ * above the window of the second app, and the second app is still the front app. Then the section Shortcuts of the
+ * Settings tab: Change makes isSuspended() true and Escape false, a recorded ⌃⌥⌘K moves Minimise all to K in the file, a
+ * key that the second app holds gives in-use and K stays, ⌥⇧K gives needs-modifier, Turn off unregisters the key, and
+ * Reset registers ⌃⌥⌘M again with no field minimise in the file. It saves shortcuts.png in $TMPDIR/berberine-shortcuts/.
+ */
+async function checkKeys(deadline) {
+  const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
+  const registered = (accelerator) => withShortcuts(deadline, `function () { return this.shortcut.isRegistered(${JSON.stringify(accelerator)}) }`)
+  const start = await withShortcuts(deadline, `function () {
+    return { front: this.shortcut.isRegistered('Control+Alt+Command+B'), minimise: this.shortcut.isRegistered('Control+Alt+Command+M'), suspended: this.shortcut.isSuspended() }
+  }`)
+  note(`keys start=${JSON.stringify(start)}`)
+  if (start?.front !== true || start.minimise !== true || start.suspended !== false) return `keys: the default keys are not registered at the start: ${JSON.stringify(start)}`
+
+  const slugs = ['sample', 'keys-closed', 'keys-chip']
+  await hostWidgets(deadline, `(widgets) => {
+    globalThis.__berberineSmokeKeys = ['keys-closed', 'keys-chip'].map((slug) => widgets.register({ slug, title: slug, initialState: {},
+      program: 'root = Card([CardHeader("' + slug + '")])', actions: [] }))
+    return true
+  }`, [])
+  let holder
+  let target
+  let hideOnBlur
+  try {
+    const opened = await pollKeysWindows(deadline, slugs, soon(30_000), (w) => slugs.every((slug) => w[slug]?.visible === true))
+    if (!opened.ok) return `keys: the three windows do not show: ${JSON.stringify(opened.value)}`
+    // keys-closed: Hide of main (main_widget.window_state). keys-chip: Minimise of its pill.
+    await withWidgetWindows(deadline, `function () { this.closeChosen('keys-closed'); this.minimiseChosen('keys-chip', true); return true }`)
+    const set = await pollKeysWindows(deadline, slugs, soon(), (w) => w['keys-closed']?.visible === false && w['keys-chip']?.host === true)
+    if (!set.ok) return `keys: keys-closed did not hide, or keys-chip did not become a chip: ${JSON.stringify(set.value)}`
+
+    // Minimise all.
+    await withShortcuts(deadline, `function () { this.trigger('minimise'); return true }`)
+    const minimised = await pollKeysWindows(deadline, slugs, soon(), (w) => w.sample?.host === true && w.sample.visible === false)
+    note(`keys after Minimise all=${JSON.stringify(minimised.value)}`)
+    if (!minimised.ok) return `keys: Minimise all did not make sample a chip with minimised true in its record: ${JSON.stringify(minimised.value)}`
+    const closed = minimised.value.windows['keys-closed']
+    if (closed.shown !== false || closed.minimised !== false || closed.host !== false || closed.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(closed)}`
+    if (minimised.value.windows['keys-chip'].minimised !== true) return `keys: Minimise all changed the chip of keys-chip: ${JSON.stringify(minimised.value.windows['keys-chip'])}`
+
+    // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
+    await withWidgetWindows(deadline, `function () { this.minimiseChosen('sample', false); this.toggle('sample', 'layer'); return true }`)
+    const back = await pollKeysWindows(deadline, slugs, soon(), (w) => w.sample?.visible === true && w.sample.host === false && w.sample.layer === 'normal')
+    if (!back.ok) return `keys: the chip of sample did not open, or sample did not take the layer normal: ${JSON.stringify(back.value)}`
+    const sampleBounds = back.value.windows.sample.bounds
+    const mainPid = back.value.pid
+    holder = await startHolder(deadline, { key: 'Control+Alt+Command+J', ...sampleBounds })
+    note(`keys holder=${JSON.stringify(holder.ready)}`)
+    if (holder.ready.ready !== true || holder.ready.held !== true) return `keys: the second app did not start or did not hold its key: ${JSON.stringify(holder.ready)}`
+    await delay(1000)
+    const before = await macWindows()
+    const coverBefore = macIndex(before, holder.ready.pid, holder.ready.bounds)
+    const sampleBefore = macIndex(before, mainPid, sampleBounds)
+    note(`keys before front=${JSON.stringify({ front: before.front, cover: coverBefore, sample: sampleBefore })}`)
+    if (before.front !== holder.ready.pid || coverBefore < 0 || sampleBefore < 0 || coverBefore > sampleBefore) {
+      return `keys: the second app is not the front app with its window over sample: ${JSON.stringify({ front: before.front, holder: holder.ready.pid, cover: coverBefore, sample: sampleBefore })}`
+    }
+
+    // Bring all to front.
+    await withShortcuts(deadline, `function () { this.trigger('front'); return true }`)
+    await delay(800)
+    const after = await macWindows()
+    const coverAfter = macIndex(after, holder.ready.pid, holder.ready.bounds)
+    const sampleAfter = macIndex(after, mainPid, sampleBounds)
+    note(`keys after front=${JSON.stringify({ front: after.front, cover: coverAfter, sample: sampleAfter })}`)
+    if (after.front !== holder.ready.pid) return `keys: Bring all to front changed the front app from ${String(holder.ready.pid)} to ${String(after.front)}`
+    if (sampleAfter < 0 || coverAfter < 0 || sampleAfter > coverAfter) return `keys: Bring all to front did not put sample over the window of the front app: ${JSON.stringify({ cover: coverAfter, sample: sampleAfter })}`
+    const stay = await keysWindows(deadline, slugs)
+    if (stay.windows['keys-closed'].visible !== false || stay.windows['keys-chip'].visible !== false || stay.windows['keys-chip'].minimised !== true) {
+      return `keys: Bring all to front showed a hidden window or opened a chip: ${JSON.stringify(stay.windows)}`
+    }
+
+    // The section Shortcuts of the Settings tab.
+    hideOnBlur = await holdPanelOpen(soon())
+    await withMenuBar(deadline, 'function () { this.open(); return true }')
+    while (target === undefined && Date.now() < soon()) {
+      const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json().catch(() => [])
+      target = targets.find((item) => item?.type === 'page' && item.url === MAIN_PAGE_URL && typeof item.webSocketDebuggerUrl === 'string')
+      if (target === undefined) await delay(250)
+    }
+    if (target === undefined) return `keys: no page at ${MAIN_PAGE_URL}`
+    await pressMainTab(target, 2, deadline)
+    const first = await pollShortcuts(target, soon(), (v) => v.active === 'Settings' && v.rows?.length === 2)
+    note(`keys section=${JSON.stringify(first.value)}`)
+    if (!first.ok) return `keys: the Settings tab has no section Shortcuts with two rows: ${JSON.stringify(first.value)}`
+    const row = (value, id) => value.rows.find((item) => item.id === id)
+    if (row(first.value, 'front')?.accelerator !== 'Control+Alt+Command+B' || row(first.value, 'minimise')?.accelerator !== 'Control+Alt+Command+M'
+      || first.value.rows.some((item) => item.status !== 'on')) return `keys: the rows do not show the default keys as on: ${JSON.stringify(first.value.rows)}`
+    const change = async () => {
+      const done = (await pollShortcuts(target, soon(), () => true)).value.done
+      await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]', deadline)
+      return pollShortcuts(target, soon(), (v) => v.done > done && v.recording === 'minimise')
+    }
+    const settle = (done) => pollShortcuts(target, soon(), (v) => v.done > done && v.busy === 'false' && v.recording === '')
+
+    // Change, then Escape.
+    let recording = await change()
+    if (!recording.ok) return `keys: Change did not start a recording: ${JSON.stringify(recording.value)}`
+    if (await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== true) return 'keys: a recording did not suspend the shortcuts'
+    await pressMainKey(target, deadline, { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 })
+    const escaped = await settle(recording.value.done)
+    if (!escaped.ok || await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return `keys: Escape did not end the recording: ${JSON.stringify(escaped.value)}`
+
+    // Change, then ⌃⌥⌘K.
+    recording = await change()
+    if (!recording.ok) return `keys: the second Change did not start a recording: ${JSON.stringify(recording.value)}`
+    await pressMainKey(target, deadline, { key: 'k', code: 'KeyK', keyCode: 75, modifiers: 1 | 2 | 4 })
+    const moved = await pollShortcuts(target, soon(), (v) => row(v, 'minimise')?.accelerator === 'Control+Alt+Command+K' && v.busy === 'false')
+    const file = shortcutsFileValue()
+    note(`keys after K=${JSON.stringify({ row: moved.value?.rows, file })}`)
+    if (!moved.ok || await registered('Control+Alt+Command+K') !== true || await registered('Control+Alt+Command+M') !== false) {
+      return `keys: a recorded ⌃⌥⌘K did not move Minimise all to K: ${JSON.stringify(moved.value)}`
+    }
+    if (file.minimise !== 'Control+Alt+Command+K') return `keys: the shortcut file does not have the new key: ${JSON.stringify(file)}`
+
+    // A key that the second app holds.
+    recording = await change()
+    if (!recording.ok) return `keys: the third Change did not start a recording: ${JSON.stringify(recording.value)}`
+    await pressMainKey(target, deadline, { key: 'j', code: 'KeyJ', keyCode: 74, modifiers: 1 | 2 | 4 })
+    const inUse = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && typeof v.error === 'string' && v.error.includes('another app'))
+    note(`keys in use=${JSON.stringify(inUse.value)}`)
+    if (!inUse.ok || row(inUse.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K' || await registered('Control+Alt+Command+K') !== true) {
+      return `keys: a key of another app did not give in-use with the old key kept: ${JSON.stringify(inUse.value)}`
+    }
+
+    // ⌥⇧K.
+    recording = await change()
+    if (!recording.ok) return `keys: the fourth Change did not start a recording: ${JSON.stringify(recording.value)}`
+    await pressMainKey(target, deadline, { key: 'K', code: 'KeyK', keyCode: 75, modifiers: 1 | 8 })
+    const modifier = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && typeof v.error === 'string' && v.error.includes('⌘ or ⌃'))
+    note(`keys needs modifier=${JSON.stringify(modifier.value)}`)
+    if (!modifier.ok || row(modifier.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K') return `keys: ⌥⇧K did not give needs-modifier: ${JSON.stringify(modifier.value)}`
+    if (await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return 'keys: a refused key left the shortcuts suspended'
+    await shootMain('shortcuts.png', deadline, KEYS_SHOTS)
+
+    // Turn off, then Reset.
+    let done = (await pollShortcuts(target, soon(), () => true)).value.done
+    await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-off]', deadline)
+    const off = await pollShortcuts(target, soon(), (v) => v.done > done && row(v, 'minimise')?.status === 'off')
+    if (!off.ok || await registered('Control+Alt+Command+K') !== false || shortcutsFileValue().minimise !== null) return `keys: Turn off did not remove the key: ${JSON.stringify({ section: off.value, file: shortcutsFileValue() })}`
+    done = off.value.done
+    await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-reset]', deadline)
+    const reset = await pollShortcuts(target, soon(), (v) => v.done > done && row(v, 'minimise')?.accelerator === 'Control+Alt+Command+M' && row(v, 'minimise')?.status === 'on')
+    const resetFile = shortcutsFileValue()
+    if (!reset.ok || await registered('Control+Alt+Command+M') !== true || 'minimise' in resetFile) return `keys: Reset did not register the default key: ${JSON.stringify({ section: reset.value, file: resetFile })}`
+    return undefined
+  } finally {
+    holder?.process.kill()
+    if (target !== undefined) {
+      await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur ?? null)} ?? undefined); this.menubar.hideWindow(); return true }`).catch(() => undefined)
+    }
+    await hostWidgets(deadline, 'async () => { for (const remove of globalThis.__berberineSmokeKeys ?? []) await remove(); delete globalThis.__berberineSmokeKeys; return true }', []).catch(() => undefined)
+  }
+}
+
 /** Read the main window: a mark set before the restart, the probe text, and readyState. */
 async function readMainWindow(until) {
   const main = await waitForRenderer(until)
@@ -4954,14 +5254,14 @@ async function checkMainSettings(target, deadline) {
   // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-modes', 'settings-login', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-modes', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
