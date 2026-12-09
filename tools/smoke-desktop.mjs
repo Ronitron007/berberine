@@ -78,7 +78,8 @@
  * tab.
  * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
  * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
- * the eye and the switch of a tile, the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
+ * the eye and the switch of a tile, with real pointer clicks at the middle of the eye for a shown, a hidden, and a
+ * minimised window (dock.eye.rules), the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
  * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
  * failed.png in $TMPDIR/berberine-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
  * unless a later check of the run needs the app (main_widget.panel).
@@ -4169,6 +4170,39 @@ async function clickMain(target, selector, deadline) {
 }
 
 /**
+ * dock.eye.rules: a real pointer click at the middle of the first element at `selector` in the page of main. It scrolls
+ * the element into view, reads the element that the hit test of the page finds at its middle, and sends a mouse move, a
+ * press, and a release there with Input.dispatchMouseEvent of the DevTools protocol. Unlike clickMain, the click goes
+ * through the hit test, as a click of the operator does. Gives `{ x, y, hit }`, where `hit` names the element at the
+ * point (`data-brne` of its closest marked element) and `onTarget` is true when it is the element or inside it, or
+ * `{ failed }`. It sends no click when the hit test finds another element.
+ */
+async function pointerClickMain(target, selector, deadline) {
+  const at = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
+    const node = document.querySelector(${JSON.stringify(selector)})
+    if (node === null) return null
+    node.scrollIntoView({ block: 'center', inline: 'center' })
+    const box = node.getBoundingClientRect()
+    const x = box.left + box.width / 2
+    const y = box.top + box.height / 2
+    const hit = document.elementFromPoint(x, y)
+    return { x, y, hit: hit?.closest('[data-brne]')?.getAttribute('data-brne') ?? hit?.tagName ?? null, onTarget: hit !== null && (hit === node || node.contains(hit)) }
+  })())`, deadline)))
+  if (at === null) return { failed: `no element at ${selector}` }
+  if (!at.onTarget) return { ...at, failed: `the hit test at the middle of ${selector} (${String(Math.round(at.x))}, ${String(Math.round(at.y))}) finds ${String(at.hit)}, not the element` }
+  const session = await cdpSession(target.webSocketDebuggerUrl, deadline)
+  try {
+    const mouse = (type, extra = {}) => cdpCall(session, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'none', ...extra })
+    await mouse('mouseMoved')
+    await mouse('mousePressed', { button: 'left', buttons: 1, clickCount: 1 })
+    await mouse('mouseReleased', { button: 'left', buttons: 0, clickCount: 1 })
+  } finally {
+    session.close()
+  }
+  return at
+}
+
+/**
  * main_widget.refresh: a wrapper of fetch in the page of main that counts each call of an action of main by its name, in
  * window.__dwSmokeCalls. A second run of it keeps the wrapper and sets the counts to zero.
  */
@@ -5352,6 +5386,9 @@ function tilesReadExpression() {
   const face = (node) => ({
     slug: node.dataset.slug, face: node.dataset.face, lead: node.dataset.lead, open: node.dataset.open, hidden: node.hidden,
     eye: node.querySelector('[data-brne=eye]')?.dataset.action ?? null,
+    pressed: node.querySelector('[data-brne=eye]')?.getAttribute('aria-pressed') ?? null,
+    eyeLabel: node.querySelector('[data-brne=eye]')?.getAttribute('aria-label') ?? null,
+    eyeTitle: node.querySelector('[data-brne=eye]')?.getAttribute('title') ?? null,
     power: node.querySelector('[data-brne=power]')?.getAttribute('aria-checked') ?? null,
     strip: node.querySelector('[data-brne=tile-strip]') !== null,
     status: node.querySelector('[data-brne=status]')?.dataset.kind ?? null,
@@ -5448,9 +5485,11 @@ async function shootTiles(target, name, deadline) {
 
 /**
  * main_widget.widgets (unit main.tiles): the tiles of the Widgets tab. With only sample, the grid has one tile that
- * spans the row. The eye of sample hides and shows its window, and the switch turns it off and on. The eye of a tile that
- * is off calls nothing. With 5 tiles the grid has two columns and no lead tile; Hide all hides each window, and Show all
- * shows each one. With 8 tiles the grid has three compact columns. The detail of sample has its controls. An agent
+ * spans the row. A real pointer click at the middle of the eye of sample (dock.eye.rules) hides its window, shows it,
+ * and opens it after a Minimise; after each click, the window, aria-pressed, and the label of the eye match. The switch
+ * turns sample off and on. A pointer click on the eye of a tile that is off calls nothing. With 5 tiles the grid has
+ * two columns and no lead tile; Hide all hides each window, and Show all shows each one. With 8 tiles the grid has three
+ * compact columns. The detail of sample has its controls. An agent
  * widget whose timer throws crashes the host, and the next host shows it as a card with the reason. After a change of
  * its source, Reload in the card reinstalls it, and it is a tile again. The check saves grid-1.png, grid-5.png,
  * grid-8.png, detail.png, and failed.png in $TMPDIR/berberine-main-tiles/.
@@ -5473,23 +5512,52 @@ async function checkMainTiles(target, deadline) {
   }
   await shootTiles(target, 'grid-1.png', deadline)
 
-  // The eye hides and shows the window of sample.
-  for (const [face, action, visible] of [['hidden', 'show', false], ['shown', 'hide', true]]) {
-    if (await clickMain(target, inTile('sample', 'eye'), deadline) !== true) return 'main tiles: no eye on the tile of sample'
-    const changed = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === face && tile(value, 'sample').eye === action && !tile(value, 'sample').busy)
+  // dock.eye.rules: the eye is a toggle button. A real pointer click at its middle hides a window that is open on screen,
+  // and shows a hidden or a minimised window. After each click, the window and aria-pressed must match. The note of the
+  // first click tells if a real pointer click reaches the eye (dock.open).
+  const eyeIs = (value, action, pressed, label) => {
+    const item = tile(value, 'sample')
+    return item?.eye === action && item.pressed === pressed && item.eyeLabel === label && item.eyeTitle === label && !item.busy
+  }
+  if (!eyeIs(one.value, 'hide', 'true', 'Hide Sample')) return `main tiles: the eye of sample on screen is not pressed with the label Hide Sample: ${JSON.stringify(lone)}`
+  let firstClick = true
+  for (const [face, action, pressed, label, visible] of [['hidden', 'show', 'false', 'Show Sample', false], ['shown', 'hide', 'true', 'Hide Sample', true]]) {
+    const clicked = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
+    if (firstClick) note(`main tiles eye first pointer click (dock.open)=${JSON.stringify(clicked)}`)
+    firstClick = false
+    if (clicked.failed !== undefined) return `main tiles: a pointer click on the eye of sample: ${clicked.failed}`
+    const changed = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === face && eyeIs(value, action, pressed, label))
     const shown = await waitWindowShown('sample', visible, soon())
     note(`main tiles eye ${face}=${JSON.stringify({ tile: tile(changed.value, 'sample'), shown })}`)
-    if (!changed.ok || shown !== visible) return `main tiles: after a click of the eye, the tile of sample is not ${face} or its window ${visible ? 'does not show' : 'still shows'}: ${JSON.stringify({ tile: tile(changed.value, 'sample') ?? changed.value, shown })}`
+    if (!changed.ok || shown !== visible) return `main tiles: after a pointer click on the eye, the tile of sample is not ${face} with aria-pressed ${pressed} and the label ${label}, or its window ${visible ? 'does not show' : 'still shows'}: ${JSON.stringify({ tile: tile(changed.value, 'sample') ?? changed.value, shown })}`
     if (face === 'hidden' && (tile(changed.value, 'sample').strip || changed.value.onScreen !== 'On screen · 0 of 1')) return `main tiles: a hidden tile keeps its strip or the count: ${JSON.stringify(changed.value)}`
   }
+  // A minimised window is not open on screen: its eye is not pressed, and its label is Open Sample. A pointer click on the
+  // eye calls Show, which sets minimised to false: the window opens, the chip goes, and the eye is pressed again.
+  const chipped = await wmMain(deadline, `
+    const posted = await post({ minimised: true })
+    if (posted.status !== 200) return { failed: 'POST /api/widget-windows/sample with minimised true gave ' + String(posted.status) + ' ' + JSON.stringify(posted.body) }
+    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
+  if (chipped?.failed !== undefined || chipped?.ok !== true) return `main tiles: sample did not become a chip before the click of its eye: ${JSON.stringify(chipped?.failed ?? chipped?.value ?? chipped)}`
+  const asChip = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'shown' && eyeIs(value, 'show', 'false', 'Open Sample'))
+  note(`main tiles eye minimised=${JSON.stringify(tile(asChip.value, 'sample') ?? asChip.value)}`)
+  if (!asChip.ok) return `main tiles: while sample is minimised, its eye is not unpressed with the label Open Sample: ${JSON.stringify(tile(asChip.value, 'sample') ?? asChip.value)}`
+  const openClick = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
+  if (openClick.failed !== undefined) return `main tiles: a pointer click on the eye of minimised sample: ${openClick.failed}`
+  const opened = await wmMain(deadline, `return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
+  const openTile = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'shown' && eyeIs(value, 'hide', 'true', 'Hide Sample'))
+  note(`main tiles eye open=${JSON.stringify({ window: opened?.ok, value: opened?.value?.host ?? opened, tile: tile(openTile.value, 'sample') })}`)
+  if (opened?.ok !== true || !openTile.ok) return `main tiles: after a pointer click on the eye of minimised sample, its window is not open on screen, or the eye is not pressed with the label Hide Sample: ${JSON.stringify({ window: opened?.value ?? opened, tile: tile(openTile.value, 'sample') ?? openTile.value })}`
 
   // The switch turns sample off: the tile is off, and its eye calls nothing. Then the switch turns it on again.
   if (await clickMain(target, inTile('sample', 'power'), deadline) !== true) return 'main tiles: no switch on the tile of sample'
   const off = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'off' && tile(value, 'sample').power === 'false' && tile(value, 'sample').status === 'turned-off' && !tile(value, 'sample').busy)
   note(`main tiles off=${JSON.stringify(tile(off.value, 'sample') ?? off.value)}`)
   if (!off.ok) return `main tiles: the switch did not turn sample off: ${JSON.stringify(tile(off.value, 'sample') ?? off.value)}`
+  if (tile(off.value, 'sample').pressed !== 'false') return `main tiles: the eye of a tile that is off is pressed: ${JSON.stringify(tile(off.value, 'sample'))}`
   await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
-  if (await clickMain(target, inTile('sample', 'eye'), deadline) !== true) return 'main tiles: no eye on the tile of sample while it is off'
+  const offClick = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
+  if (offClick.failed !== undefined) return `main tiles: a pointer click on the eye of sample while it is off: ${offClick.failed}`
   await delay(1000)
   const offCalls = await countedCalls(target, deadline)
   const offWindow = await windowShown('sample', deadline)

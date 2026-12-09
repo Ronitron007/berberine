@@ -4,7 +4,8 @@
  * loopback port, with the host cookie, and an MCP SDK client with the token handshake of mcp.json. Then it checks:
  * - window_manager.route: POST /api/widget-windows/sample sets the layer, the lock, and a position. Each answer gives the
  *   whole window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Hide and a Show
- *   of main keep them. A size for sample gives not-resizable and changes nothing. A body with a lone x or an unknown
+ *   of main keep them, but a Show also sets minimised to false and keeps its choice (dock.eye.rules). A size for sample
+ *   gives not-resizable and changes nothing. A body with a lone x or an unknown
  *   field gives bad-request. The route refuses main with unknown-widget. A slug that is turned off or removed gets the
  *   JSON error no-window. A slug that this host never knew has no exact route, so it gets the 404 of the shared channel.
  * - window_manager.pill: the route takes shown false, the Close of the pill. It writes the shown state as the Hide of
@@ -349,8 +350,12 @@ async function samplePart() {
   const afterHide = await helloWindow('sample')
   const shown = await route('main', 'show', { slug: 'sample' })
   const afterShow = await helloWindow('sample')
-  check('a Hide and a Show of main keep the other window data of sample',
-    hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, { ...want, shown: false }) && hasWindow(afterShow, want),
+  // dock.eye.rules: a Hide keeps minimised. A Show also sets minimised to false, as an operator choice: chosen keeps
+  // minimised. The later checks expect the window data after the Show.
+  const hiddenWant = { ...want, shown: false }
+  want.minimised = false
+  check('a Hide of main keeps the other window data of sample, and a Show of main keeps it and sets minimised to false with its choice',
+    hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, hiddenWant) && hasWindow(afterShow, want),
     JSON.stringify({ afterHide, afterShow }))
 
   // window_manager.pill: Close of the pill is the Hide of main, through the route. It is an operator choice of the shown

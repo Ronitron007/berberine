@@ -52,13 +52,47 @@ export function tileFace(widget: { status: { kind: string }, turnedOff?: boolean
   return widget.window === 'shown' ? 'shown' : 'hidden'
 }
 
+/** The fields of a row that the eye reads: the status, the Turn off, the shown state, and the minimised state. */
+export interface EyeRow {
+  status: { kind: string }
+  turnedOff?: boolean | undefined
+  window?: string | undefined
+  windowData?: { minimised?: boolean | undefined } | undefined
+}
+
 /**
- * The action of the eye of a tile: `hide` for a window that shows, `show` for a hidden window, and none for a tile that
- * is off or a widget with no window. The eye of a tile that is off does nothing.
+ * True when the window of the widget is open on screen (`dock.terms`): it is shown and not minimised. A tile that is off
+ * and a widget with no window are not open on screen.
  */
-export function eyeAction(widget: { status: { kind: string }, turnedOff?: boolean | undefined, window?: string | undefined }): 'show' | 'hide' | undefined {
+export function openOnScreen(widget: EyeRow): boolean {
+  return !widgetOff(widget) && widget.window === 'shown' && widget.windowData?.minimised !== true
+}
+
+/**
+ * The action of the eye of a tile (`dock.eye.rules`): `hide` for a window that is open on screen, `show` for a hidden
+ * window and for a minimised window, and none for a tile that is off or a widget with no window. The eye of a tile that
+ * is off does nothing. The Show of main also sets `minimised` to false, so it opens a minimised window.
+ */
+export function eyeAction(widget: EyeRow): 'show' | 'hide' | undefined {
   if (widgetOff(widget) || widget.window === undefined) return undefined
-  return widget.window === 'shown' ? 'hide' : 'show'
+  return openOnScreen(widget) ? 'hide' : 'show'
+}
+
+/** The pressed state of the eye, its `aria-pressed` (`dock.eye.rules`): true only while the window is open on screen. */
+export function eyePressed(widget: EyeRow): boolean {
+  return openOnScreen(widget)
+}
+
+/**
+ * The label of the eye, and its tooltip (`dock.eye.rules`): the name of its action. "Hide" for a window that is open on
+ * screen, "Open" for a minimised window that is shown, and "Show" for a hidden window. A tile that is off, or a widget
+ * with no window, gets a label that says it has no window.
+ */
+export function eyeLabel(widget: EyeRow, name: string): string {
+  const action = eyeAction(widget)
+  if (action === undefined) return `${name} has no window`
+  if (action === 'hide') return `Hide ${name}`
+  return widget.window === 'shown' ? `Open ${name}` : `Show ${name}`
 }
 
 /**

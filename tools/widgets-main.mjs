@@ -45,6 +45,9 @@
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
  *   With a position of POST /api/widget-windows/sample, setLayer and setLock keep it and its choice. resetPosition
  *   deletes it and its choice, and keeps the other choices.
+ * - dock.eye.rules: a Show of main of a minimised sample sets minimised false in the same write as shown, with its
+ *   `chosen` entry: the answer, the first window frame after the Show, the row, and the records give it. A Show of a
+ *   window that is not minimised writes no minimised choice.
  * - main_widget.widgets in safe mode: a second host start with BERBERINE_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
  * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 5 chat apps of the first set, and the
@@ -738,6 +741,51 @@ async function windowDataPart(call) {
     JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, window: resetRow?.window, records: resetData }))
 }
 
+/**
+ * dock.eye.rules: a Show of main opens a minimised window. It writes `minimised` false in the same write as `shown`, as an
+ * operator choice that `chosen` names: the answer, the first `window` frame after the Show, the row of the query
+ * `widgets`, and the window data of the records service give it. A Show of a window that is not minimised writes no
+ * `minimised` choice. Sample is hidden with the choices layer and locked when this part starts. At the end, it is hidden
+ * again, for the check of the next host start.
+ */
+async function showMinimisedPart() {
+  const records = () => inHost("return loader.ctx.get('widgetRecords').windowData('sample')")
+  const stream = await openEvents()
+  await stream.next((frame) => frame.type === 'hello')
+  const shown = await route('main', 'show', { slug: 'sample' })
+  const shownData = await records()
+  check('a Show of main of sample that is not minimised writes no minimised choice',
+    shown.body?.result?.ok === true && shownData?.shown === true && shownData.minimised === false && JSON.stringify(shownData.chosen) === '["layer","locked"]',
+    JSON.stringify({ answer: shown.body, records: shownData }))
+
+  const minimised = await windowRoute('sample', { minimised: true })
+  const minimisedFrame = await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.minimised === true)
+  check('the route minimises sample with its choice',
+    minimised.status === 200 && minimised.body?.window?.minimised === true && JSON.stringify(minimised.body.window.chosen) === '["layer","locked","minimised"]' && minimisedFrame !== undefined,
+    JSON.stringify({ minimised: minimised.body, frame: minimisedFrame }))
+
+  // Only a frame after the Show can be its frame. The first one must already be open: a second write would give a frame
+  // with minimised true first.
+  const before = stream.frames.length
+  const opened = await route('main', 'show', { slug: 'sample' })
+  const openFrame = await stream.next((frame, index) => index >= before && frame.type === 'window' && frame.slug === 'sample' && frame.window?.minimised === false)
+  const firstFrame = stream.frames.slice(before).find((frame) => frame.type === 'window' && frame.slug === 'sample')
+  const openRow = (await waitRows((rows) => rows.get('sample')?.windowData?.minimised === false)).get('sample')
+  const openData = await records()
+  const open = (window) => window?.shown === true && window.minimised === false && JSON.stringify(window.chosen) === '["layer","locked","minimised"]'
+  check('a Show of main of minimised sample sets minimised false with its choice in the same write: the answer, the window frame, the row, and the records give it',
+    opened.body?.result?.ok === true && opened.body.result.window === 'shown' && openFrame?.shown === true && open(openFrame.window) && firstFrame === openFrame
+      && openRow?.window === 'shown' && open(openRow.windowData) && open(openData),
+    JSON.stringify({ answer: opened.body, frame: openFrame, first: firstFrame, row: openRow?.windowData, records: openData }))
+
+  const hidden = await route('main', 'hide', { slug: 'sample' })
+  const hiddenRow = (await waitRows((rows) => rows.get('sample')?.window === 'hidden')).get('sample')
+  await stream.close()
+  check('a Hide of main hides sample again and keeps minimised false',
+    hidden.body?.result?.ok === true && hiddenRow?.windowData?.shown === false && hiddenRow.windowData.minimised === false,
+    JSON.stringify({ hidden: hidden.body, row: hiddenRow?.windowData }))
+}
+
 /** The core of the kit (kit.terms), in the order of read(). */
 const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@berberine/widget-kit', '@berberine/shell', '@quickdrawjs/core', '@quickdrawjs/react']
 /** The time that one change of the kit may take in this check. A change runs pnpm online. */
@@ -1155,6 +1203,7 @@ async function hostPart() {
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir)
   await windowDataPart(call)
+  await showMinimisedPart()
 
   // ---- Remove ----
   const before = (await mainRows()).get(SLUG)?.state

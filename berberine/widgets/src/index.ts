@@ -954,9 +954,11 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
-   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. The other window
-   * data stays. The events route sends it to Electron main in a `window` frame, and Electron main shows or hides the
-   * window. The Show and Hide actions of the main widget call it.
+   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. The events route
+   * sends it to Electron main in a `window` frame, and Electron main shows or hides the window. The Show and Hide
+   * actions of the main widget call it. dock.eye.rules: a Show of a minimised window also sets `minimised` to false, in
+   * the same write, as an operator choice that `chosen` names, as a click on the chip does. Thus Show puts the window on
+   * screen at its last size and place. The other window data stays.
    * @throws {WidgetError} `unknown-widget` when `slug` has no widget window: it has no live or failed entry, or it is
    * the main widget.
    */
@@ -2247,7 +2249,16 @@ export function apply(ctx: Context, config: Config): void {
   }
   async function setWindowShown(slug: string, shown: boolean): Promise<void> {
     if (!windowed(slug) || !widgets.has(slug)) throw new WidgetError('unknown-widget', `${JSON.stringify(slug)} has no widget window: it is not live`)
-    await changeWindow(slug, (current) => ({ ...current, shown, updatedAt: Date.now() }))
+    await changeWindow(slug, (current) => {
+      const next: WindowRecord = { ...current, shown, updatedAt: Date.now() }
+      // dock.eye.rules: a Show of a minimised window opens it, with the choice of the operator in `chosen`.
+      if (shown && current?.minimised === true) {
+        next.minimised = false
+        const chosen = new Set<WindowChoice>([...(current.chosen ?? []), 'minimised'])
+        next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
+      }
+      return next
+    })
   }
   async function forgetWindow(slug: string): Promise<void> {
     await changeWindow(slug, () => null)
