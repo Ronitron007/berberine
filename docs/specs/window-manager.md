@@ -345,7 +345,9 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - During a recording, Electron main stops each global shortcut with `globalShortcut.setSuspended(true)`. Thus a press of a current key goes to the recording, and its action does not run.
 
-- A recording ends at a new key, at Escape, or when the panel closes. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+- A recording ends at a new key, at Escape, or when the panel closes. Backspace and Delete with no modifier also end it and keep the old key. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+
+- The page also ends a recording after 30 s. Electron main can not tell the page about its time limit.
 
 - Turn off removes the key. The shortcut has no key until the next Change or Reset.
 
@@ -422,6 +424,8 @@ The DSH shortcut service is not a part of this design. It acts only in the focus
 | `same-key` | A new shortcut key is the key of the other shortcut |
 | `in-use` | Another app holds the new shortcut key |
 | `bad-file` | The shortcut file does not parse (`window_manager.shortcuts.file`) |
+| `write-failed` | Electron main could not write the shortcut file. The shortcut keeps its old key. |
+| `platform` | A shortcut request reaches Electron main on Windows or Linux, which have no shortcuts |
 | `unavailable` | A shortcut request reaches a host with no Electron main, for example a CLI host |
 
 ## Provisional choices `window_manager.provisional`
@@ -477,6 +481,8 @@ The operator did not decide these items. A later decision can change each one.
 - **Bring to front with no focus:** nobody checked which Electron call puts a window of the layer `normal` in front of the front app, with no change of the front app. The candidates are `moveTop()`, `showInactive()`, and a short `setAlwaysOnTop(true)`. The unit `wm.shortcuts` checks it first. If no call works, the unit stops and reports.
 
 - **A key of another app:** nobody checked on macOS that `globalShortcut.register` gives false for a key that another app holds. The unit `wm.shortcuts` checks it first. If `register` gives true, the unit stops and reports.
+
+- **A recording of a key of another app:** macOS can send a press of that key to the other app, not to the panel. This is inferred in the review of `wm.shortcuts`. Then a recording never gets that key. Thus `in-use` shows only for a key that registers at the start. The smoke check sends its key with page input, so it does not show this. The spike of `wm.shortcuts` records the result.
 
 - **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 
