@@ -229,6 +229,7 @@ interface Shortcutted {
   windows: Map<string, { window: ReturnType<typeof fakeWindow>; shown: boolean }>
   data: Map<string, { minimised: boolean }>
   minimiseChosen(slug: string, minimised: boolean): void
+  choose(slug: string, choice: unknown): void
   minimiseAll(): void
   bringAllToFront(): void
 }
@@ -248,8 +249,12 @@ function widgetWindows() {
   windows.data.set('chip', { minimised: true })
   windows.data.set('loading', { minimised: false })
   const minimised: string[] = []
-  windows.minimiseChosen = vi.fn((slug: string) => { minimised.push(slug) })
-  return { windows, minimised, shown, hidden, chip, loading }
+  const minimiseChosen = vi.fn((slug: string) => { minimised.push(slug) })
+  windows.minimiseChosen = minimiseChosen
+  // Each write of window data goes through `choose` (window_manager.route).
+  const choose = vi.fn()
+  windows.choose = choose
+  return { windows, minimised, minimiseChosen, choose, shown, hidden, chip, loading }
 }
 
 describe('the two shortcuts on the widget windows', () => {
@@ -260,7 +265,7 @@ describe('the two shortcuts on the widget windows', () => {
   })
 
   it('Bring all to front orders only each visible open window to the front, with no focus', () => {
-    const { windows, shown, hidden, chip, loading } = widgetWindows()
+    const { windows, minimiseChosen, choose, shown, hidden, chip, loading } = widgetWindows()
     windows.bringAllToFront()
     expect(shown.showInactive).toHaveBeenCalledTimes(1)
     for (const other of [hidden, chip, loading]) expect(other.showInactive).not.toHaveBeenCalled()
@@ -268,5 +273,7 @@ describe('the two shortcuts on the widget windows', () => {
       expect(window.show).not.toHaveBeenCalled()
       expect(window.focus).not.toHaveBeenCalled()
     }
+    expect(minimiseChosen).not.toHaveBeenCalled()
+    expect(choose).not.toHaveBeenCalled()
   })
 })

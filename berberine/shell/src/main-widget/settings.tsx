@@ -488,6 +488,9 @@ const ShortcutRowSchema = z.object({
 })
 type ShortcutId = z.infer<typeof ShortcutRowSchema>['id']
 
+/** The time limit of a recording, the same as `RECORD_LIMIT_MS` of `apps/desktop/src/berberine-shortcuts.ts` (`window_manager.shortcuts.change`). */
+const RECORD_LIMIT_MS = 30_000
+
 /** The part `shortcuts` of the query `settings`: the state of Electron main, or a refusal. */
 const ShortcutsAnswerSchema = z.union([
   z.object({
@@ -505,39 +508,51 @@ const ShortcutsAnswerSchema = z.union([
 /**
  * The section Shortcuts (`window_manager.shortcuts.change`): one row for Bring all to front and one for Minimise all,
  * each with its key, its status, Change, Turn off, and Reset. Change asks Electron main to stop the keys first, and only
- * then the page records the next key by its physical code. Escape, Tab, or a loss of focus stops the recording. Electron
- * main checks each key, so the page shows its refusal.
+ * then the page records the next key by its physical code. Escape, Tab, Backspace, Delete, a loss of focus, or the time
+ * limit stops the recording. Electron main checks each key, so the row shows its refusal.
  */
 export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refresh: () => void }) {
   const control = useSwitchCall()
   const [recording, setRecording] = useState<ShortcutId | undefined>(undefined)
+  // The row of the last call: its refusal shows in that row (window_manager.shortcuts.keys).
+  const [errorRow, setErrorRow] = useState<ShortcutId | undefined>(undefined)
   const target = useRef<ShortcutId | undefined>(undefined)
+  const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  /** End the recording of the page. Gives the id that was recording, or undefined. */
+  function endRecording(): ShortcutId | undefined {
+    const id = target.current
+    target.current = undefined
+    clearTimeout(limit.current)
+    limit.current = undefined
+    setRecording(undefined)
+    return id
+  }
+  /** Escape, a press of Backspace or Delete with no modifier, a loss of focus, and the time limit stop the recording and keep the old key. */
+  function stopRecording(): void {
+    if (endRecording() === undefined) return
+    void control.run('stopRecording', {}).then(() => { refresh() })
+  }
   const recorder = useHotkeyRecorder({
     recordBy: 'code',
     platform: 'mac',
     cancelOnBlur: true,
     onRecord: (_hotkey, { event }) => {
-      const id = target.current
-      target.current = undefined
-      setRecording(undefined)
+      const id = endRecording()
       if (id === undefined) return
       void control.run('setShortcut', { id, key: { code: event.code, control: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey } })
         .then(() => { refresh() })
     },
-    onCancel: () => {
-      if (target.current === undefined) return
-      target.current = undefined
-      setRecording(undefined)
-      void control.run('stopRecording', {}).then(() => { refresh() })
-    },
+    onCancel: stopRecording,
+    // The recorder stops itself at Backspace or Delete with no modifier, and then calls only onClear.
+    onClear: stopRecording,
   })
+  useEffect(() => () => { clearTimeout(limit.current) }, [])
   const parsed = shortcuts === null || shortcuts === undefined ? undefined : ShortcutsAnswerSchema.safeParse(shortcuts)
   const mainRecording = parsed?.success === true && parsed.data.ok && parsed.data.available ? parsed.data.recording : null
-  // Electron main ends a recording after its time limit. The page then stops its recorder too.
+  // When Electron main gives no recording (its time limit, or the panel closed), the page stops its recorder too.
   useEffect(() => {
     if (recording !== undefined && mainRecording === null && !control.busy && parsed?.success === true) {
-      target.current = undefined
-      setRecording(undefined)
+      endRecording()
       recorder.stopRecording()
     }
   }, [mainRecording])
@@ -560,17 +575,21 @@ export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refr
   }
   const state = parsed.data
   async function record(id: ShortcutId): Promise<void> {
+    setErrorRow(id)
     const result = await control.run('recordShortcut', { id })
     if (result === undefined) { refresh(); return }
     target.current = id
     setRecording(id)
     recorder.startRecording()
+    // Electron main ends the recording after RECORD_LIMIT_MS and has no way to tell the page. The page ends it too.
+    limit.current = setTimeout(() => { recorder.cancelRecording() }, RECORD_LIMIT_MS)
     refresh()
   }
   function cancel(): void {
     recorder.cancelRecording()
   }
   async function change(name: 'turnOffShortcut' | 'resetShortcut', id: ShortcutId): Promise<void> {
+    setErrorRow(id)
     await control.run(name, { id })
     refresh()
   }
@@ -586,7 +605,7 @@ export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refr
         {state.rows.map((row) => {
           const here = recording === row.id
           return (
-            <li key={row.id} className="brnem-setting-row" data-brne="shortcut" data-id={row.id} data-status={row.status} data-accelerator={row.accelerator ?? ''}>
+            <li key={row.id} className="brnem-setting-row flex-wrap" data-brne="shortcut" data-id={row.id} data-status={row.status} data-accelerator={row.accelerator ?? ''}>
               <span className="flex min-w-0 flex-col">
                 <span className="font-medium text-foreground">{row.name}</span>
                 <span className="text-[11px] text-muted-foreground" data-brne="shortcut-keys">
@@ -605,11 +624,11 @@ export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refr
                 <Button variant="ghost" size="xs" data-brne="shortcut-reset" disabled={control.busy || recording !== undefined || (row.isDefault && row.status === 'on') || state.fileError !== undefined}
                   onClick={() => { void change('resetShortcut', row.id) }}>Reset</Button>
               </span>
+              {errorRow === row.id ? <span className="basis-full"><CallError message={control.error} /></span> : null}
             </li>
           )
         })}
       </ul>
-      <CallError message={control.error} />
     </Section>
   )
 }

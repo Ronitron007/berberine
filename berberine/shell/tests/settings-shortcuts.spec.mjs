@@ -2,8 +2,8 @@
  * The section Shortcuts of the Settings tab of main (spec window_manager, part window_manager.shortcuts.change, unit
  * wm.shortcuts). Change asks Electron main to stop the keys first, and only then the page records. The recorder of
  * @tanstack/react-hotkeys gives the physical code with ⌥ down, so the page sends `KeyK` and the modifiers of the press,
- * and Electron main checks them. Escape stops the recording and calls stopRecording. A recording does not start when
- * Electron main refuses it.
+ * and Electron main checks them. Escape, Backspace, and the time limit of 30 s each stop the recording and call
+ * stopRecording. A recording does not start when Electron main refuses it, and the refusal shows in the row.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -93,13 +93,42 @@ describe('window_manager.shortcuts.change: the section Shortcuts', () => {
     expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('')
   })
 
-  it('does not record when Electron main refuses the recording', async () => {
+  it('stops the recording at Backspace with no modifier, and the controls work again', async () => {
+    const { node, calls } = mount()
+    node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
+    await tick()
+    press({ key: 'Backspace', code: 'Backspace', keyCode: 8 })
+    await tick()
+    expect(calls.map((call) => call.name)).toEqual(['recordShortcut', 'stopRecording'])
+    expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('')
+    expect(node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').disabled).toBe(false)
+  })
+
+  it('stops the recording after the time limit of 30 s, as Electron main does', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { node, calls } = mount()
+      node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('minimise')
+      await act(async () => { await vi.advanceTimersByTimeAsync(29_999) })
+      expect(calls.map((call) => call.name)).toEqual(['recordShortcut'])
+      await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+      expect(calls.map((call) => call.name)).toEqual(['recordShortcut', 'stopRecording'])
+      expect(node.querySelector('[data-brne=settings-shortcuts]').dataset.recording).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not record when Electron main refuses the recording, and shows the refusal in the row', async () => {
     const { node, calls } = mount(() => ({ ok: false, code: 'bad-file', message: 'the shortcut file does not parse' }))
     node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]').click()
     await tick()
     press({ key: 'k', code: 'KeyK', keyCode: 75, ctrlKey: true, metaKey: true })
     await tick()
     expect(calls.map((call) => call.name)).toEqual(['recordShortcut'])
-    expect(node.querySelector('[data-brne=control-error]')?.textContent).toContain('does not parse')
+    expect(node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=control-error]')?.textContent).toContain('does not parse')
+    expect(node.querySelector('[data-brne=shortcut][data-id=front] [data-brne=control-error]')).toBe(null)
   })
 })

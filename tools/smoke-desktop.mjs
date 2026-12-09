@@ -3017,6 +3017,7 @@ function shortcutsReadExpression() {
       id: row.dataset.id, status: row.dataset.status, accelerator: row.dataset.accelerator,
       keys: row.querySelector('[data-brne=shortcut-keys]')?.textContent ?? null,
       change: row.querySelector('[data-brne=shortcut-change]') !== null,
+      error: row.querySelector('[data-brne=control-error]')?.textContent ?? null,
     })),
     error: section?.querySelector('[data-brne=control-error]')?.textContent ?? null,
     note: section?.querySelector('[data-brne=shortcuts-note]')?.textContent ?? null,
@@ -3074,10 +3075,24 @@ function shortcutsFileValue() {
 async function checkKeys(deadline) {
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
   const registered = (accelerator) => withShortcuts(deadline, `function () { return this.shortcut.isRegistered(${JSON.stringify(accelerator)}) }`)
+  const mainRecording = () => withShortcuts(deadline, 'function () { return { suspended: this.shortcut.isSuspended(), recording: this.recording?.id ?? null } }')
+  const recordingEnds = async () => {
+    let value
+    const until = soon()
+    while (Date.now() < until) {
+      value = await mainRecording()
+      if (value?.suspended === false && value.recording === null) return { ok: true, value }
+      await delay(100)
+    }
+    return { ok: false, value }
+  }
   const start = await withShortcuts(deadline, `function () {
-    return { front: this.shortcut.isRegistered('Control+Alt+Command+B'), minimise: this.shortcut.isRegistered('Control+Alt+Command+M'), suspended: this.shortcut.isSuspended() }
+    return { front: this.shortcut.isRegistered('Control+Alt+Command+B'), minimise: this.shortcut.isRegistered('Control+Alt+Command+M'), suspended: this.shortcut.isSuspended(),
+      rows: this.state().rows.map((row) => row.id + ':' + row.status) }
   }`)
   note(`keys start=${JSON.stringify(start)}`)
+  // An installed berberine holds the same default keys. Then this app gets in-use, and the check can not run.
+  if (start?.rows?.some((row) => row.endsWith(':in-use'))) return `keys: another app holds a default key. Quit each other berberine, then run the check again: ${JSON.stringify(start)}`
   if (start?.front !== true || start.minimise !== true || start.suspended !== false) return `keys: the default keys are not registered at the start: ${JSON.stringify(start)}`
 
   const slugs = ['sample', 'keys-closed', 'keys-chip']
@@ -3089,6 +3104,7 @@ async function checkKeys(deadline) {
   let holder
   let target
   let hideOnBlur
+  let layerChanged = false
   try {
     const opened = await pollKeysWindows(deadline, slugs, soon(30_000), (w) => slugs.every((slug) => w[slug]?.visible === true))
     if (!opened.ok) return `keys: the three windows do not show: ${JSON.stringify(opened.value)}`
@@ -3108,6 +3124,7 @@ async function checkKeys(deadline) {
 
     // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
     await withWidgetWindows(deadline, `function () { this.minimiseChosen('sample', false); this.toggle('sample', 'layer'); return true }`)
+    layerChanged = true
     const back = await pollKeysWindows(deadline, slugs, soon(), (w) => w.sample?.visible === true && w.sample.host === false && w.sample.layer === 'normal')
     if (!back.ok) return `keys: the chip of sample did not open, or sample did not take the layer normal: ${JSON.stringify(back.value)}`
     const sampleBounds = back.value.windows.sample.bounds
@@ -3141,7 +3158,8 @@ async function checkKeys(deadline) {
     // The section Shortcuts of the Settings tab.
     hideOnBlur = await holdPanelOpen(soon())
     await withMenuBar(deadline, 'function () { this.open(); return true }')
-    while (target === undefined && Date.now() < soon()) {
+    const pageUntil = soon()
+    while (target === undefined && Date.now() < pageUntil) {
       const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json().catch(() => [])
       target = targets.find((item) => item?.type === 'page' && item.url === MAIN_PAGE_URL && typeof item.webSocketDebuggerUrl === 'string')
       if (target === undefined) await delay(250)
@@ -3169,6 +3187,17 @@ async function checkKeys(deadline) {
     const escaped = await settle(recording.value.done)
     if (!escaped.ok || await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return `keys: Escape did not end the recording: ${JSON.stringify(escaped.value)}`
 
+    // Change, then the panel closes: the recording ends in Electron main and in the page.
+    recording = await change()
+    if (!recording.ok) return `keys: Change before the close of the panel did not start a recording: ${JSON.stringify(recording.value)}`
+    await withMenuBar(deadline, 'function () { this.menubar.hideWindow(); return true }')
+    const panelEnded = await recordingEnds()
+    note(`keys after panel close=${JSON.stringify(panelEnded.value)}`)
+    if (!panelEnded.ok) return `keys: the close of the panel did not end the recording: ${JSON.stringify(panelEnded.value)}`
+    await withMenuBar(deadline, 'function () { this.open(); return true }')
+    const reopened = await pollShortcuts(target, soon(), (v) => v.active === 'Settings' && v.busy === 'false' && v.recording === '')
+    if (!reopened.ok) return `keys: after the close of the panel, the page still records: ${JSON.stringify(reopened.value)}`
+
     // Change, then ⌃⌥⌘K.
     recording = await change()
     if (!recording.ok) return `keys: the second Change did not start a recording: ${JSON.stringify(recording.value)}`
@@ -3185,7 +3214,7 @@ async function checkKeys(deadline) {
     recording = await change()
     if (!recording.ok) return `keys: the third Change did not start a recording: ${JSON.stringify(recording.value)}`
     await pressMainKey(target, deadline, { key: 'j', code: 'KeyJ', keyCode: 74, modifiers: 1 | 2 | 4 })
-    const inUse = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && typeof v.error === 'string' && v.error.includes('another app'))
+    const inUse = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && row(v, 'minimise')?.error?.includes('another app') === true)
     note(`keys in use=${JSON.stringify(inUse.value)}`)
     if (!inUse.ok || row(inUse.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K' || await registered('Control+Alt+Command+K') !== true) {
       return `keys: a key of another app did not give in-use with the old key kept: ${JSON.stringify(inUse.value)}`
@@ -3195,7 +3224,7 @@ async function checkKeys(deadline) {
     recording = await change()
     if (!recording.ok) return `keys: the fourth Change did not start a recording: ${JSON.stringify(recording.value)}`
     await pressMainKey(target, deadline, { key: 'K', code: 'KeyK', keyCode: 75, modifiers: 1 | 8 })
-    const modifier = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && typeof v.error === 'string' && v.error.includes('⌘ or ⌃'))
+    const modifier = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && row(v, 'minimise')?.error?.includes('⌘ or ⌃') === true)
     note(`keys needs modifier=${JSON.stringify(modifier.value)}`)
     if (!modifier.ok || row(modifier.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K') return `keys: ⌥⇧K did not give needs-modifier: ${JSON.stringify(modifier.value)}`
     if (await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return 'keys: a refused key left the shortcuts suspended'
@@ -3211,9 +3240,27 @@ async function checkKeys(deadline) {
     const reset = await pollShortcuts(target, soon(), (v) => v.done > done && row(v, 'minimise')?.accelerator === 'Control+Alt+Command+M' && row(v, 'minimise')?.status === 'on')
     const resetFile = shortcutsFileValue()
     if (!reset.ok || await registered('Control+Alt+Command+M') !== true || 'minimise' in resetFile) return `keys: Reset did not register the default key: ${JSON.stringify({ section: reset.value, file: resetFile })}`
+
+    // Change, then the renderer of the panel ends. The page can send nothing, so Electron main must end the recording itself.
+    recording = await change()
+    if (!recording.ok) return `keys: Change before the end of the renderer did not start a recording: ${JSON.stringify(recording.value)}`
+    await withMenuBar(deadline, 'function () { this.panel.webContents.forcefullyCrashRenderer(); return true }')
+    const goneEnded = await recordingEnds()
+    note(`keys after renderer end=${JSON.stringify(goneEnded.value)}`)
+    if (!goneEnded.ok) return `keys: the end of the renderer of the panel did not end the recording: ${JSON.stringify(goneEnded.value)}`
+    // The panel loads its page again (berberine-menu-bar.ts). Wait for it, so a later check finds the page.
+    let loaded = false
+    const loadUntil = soon()
+    while (!loaded && Date.now() < loadUntil) {
+      loaded = await withMenuBar(deadline, 'function () { const contents = this.panel.webContents; return !contents.isCrashed() && !contents.isLoading() }')
+      if (!loaded) await delay(250)
+    }
+    if (!loaded) return 'keys: the panel did not load its page again after the end of its renderer'
     return undefined
   } finally {
     holder?.process.kill()
+    // A later check, such as DSH_SMOKE_MAIN, needs sample on its default layer.
+    if (layerChanged) await withWidgetWindows(deadline, "function () { this.toggle('sample', 'layer'); return true }").catch(() => undefined)
     if (target !== undefined) {
       await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur ?? null)} ?? undefined); this.menubar.hideWindow(); return true }`).catch(() => undefined)
     }
