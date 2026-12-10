@@ -100,3 +100,10 @@ body {
   html, body { background: transparent; margin: 0; }
   body { color: var(--foreground); font-family: var(--dsw-font-family); font-size: 13px; line-height: 18px; }
 }
+
+/* The native window is opaque white under the transparent body, so the card fills the window. Here and not in the
+   fixed brne-core block of the template, so a page built before this rule passes `page-files` and gets it at its
+   next build. */
+@layer brne-core {
+  .brne-surface { min-height: 100vh; }
+}

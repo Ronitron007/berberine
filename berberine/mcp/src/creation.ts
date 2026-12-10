@@ -29,8 +29,7 @@ import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deeps
 import type { ProgramRecord } from '@berberine/widgets'
 import { endlessLoops } from './loop-check.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, pageNextStep, runPageGates } from './page-gate.ts'
-import type { PageKit } from './page-gate.ts'
-import type { PageGateName, RenderAnswer, RenderCheck } from './page-gate.ts'
+import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
 import type { TestRunReport, TestRunWidget } from './testrun-child.ts'
 
 const require = createRequire(import.meta.url)
