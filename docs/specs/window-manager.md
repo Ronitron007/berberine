@@ -18,7 +18,7 @@ The work has three stages, in this order:
 
 - **Lock:** a locked window can not move. It still takes clicks.
 
-- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill.
+- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill. Since the decision of 2026-12-09 (`window_manager.header`), the bar is a header on top of each widget window.
 
 - **Chip:** the small form of a minimised widget window. It shows the title and one live value.
 
@@ -42,6 +42,7 @@ The work has three stages, in this order:
 | An operator choice stays through each event, except the Remove of `main`. An agent default applies only to a new widget. | `wm_design.persistence` |
 | The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. | `wm_design.derived` |
 | The first code unit adds the shown-state line to `head.status` in `CLAUDE.md`. | The operator, 2026-11-26 |
+| A header on top of each widget, with the title, one window button, and a more menu. Lock Position and Show on All Desktops are in the menu, with a mark while they are on. | The operator, 2026-12-09 (`window_manager.header`) |
 
 ## The window data `window_manager.data`
 
@@ -101,6 +102,10 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 The operator chose this design on 2026-11-29, after the research of `wm_design.chrome`. A widget shows its content, and its window controls stay out of the way.
 
+On 2026-12-09, the operator replaced the chip with the dock (`dock.window`). The rules of the chip in this section stay true until the unit `dock.window` merges.
+
+On 2026-12-09, the operator also replaced the pill with the header of `window_manager.header`. The rules of the pill in this section stay true until the unit `wm.header` merges.
+
 - **At rest:** the window shows only the page. It has no chrome.
 
 - **On hover:** a small pill shows at the top-right corner, over the page. It has two parts: a grip and a more button.
@@ -126,6 +131,8 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 - Each control of the pill and of the menu is an operator choice, as the controls of the strip were.
 
 ### The window buttons `window_manager.pill.buttons`
+
+The unit `wm.header` removes the wide pill and its window buttons (`window_manager.header`).
 
 The operator decided this on 2026-12-08. The window buttons are a Close button and a Minimise button in the style of macOS. The operator let the side of the buttons follow the design with the fewest edge cases.
 
@@ -154,6 +161,46 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 - The window buttons also work on a locked window. A lock stops only a move.
 
 - The guide, the template, and `widget.d.ts` give agents the size of the narrow pill and of the wide pill.
+
+## The header `window_manager.header`
+
+The operator decided the header on 2026-12-09, after research on the Human Interface Guidelines of Apple (`window_manager.checked`). The header replaces the pill of `window_manager.pill` and its window buttons. The chip stays until the dock of `docs/specs/dock.md` replaces it.
+
+- **Header:** a strip of 28 points at the top of each widget window. The page of the widget starts under the header. The header never covers the page.
+
+- **Look:** the header has the colour of the page surface, with no divider and no extra colour. Its text and its marks use the colours of the app (spec `design`).
+
+- **Drag area:** the whole header, except its controls, moves the window. A locked window does not move. Electron main moves the window, as it does for the grip (`window_manager.move`).
+
+- **At rest:** the header shows the title of the widget in the secondary text colour. It shows no control.
+
+- **On hover:** while the mouse is over the window, the header also shows the window button at the left and the more button at the right.
+
+- **Window button:** a plain minus mark, not a coloured circle. A single click minimises the window. A double click closes the window, as the Hide of `main_widget.window_state` does.
+
+- **Click wait:** after a first click on the window button, the header waits 300 ms. If no second click comes in that time, the click minimises.
+
+- **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
+
+- **More menu:** the more button opens a menu with Lock Position, Show on All Desktops, Reset Position, Minimise, and Close. Lock Position and Show on All Desktops have a check mark. A right click or a Control-click on the header opens the same menu.
+
+- **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
+
+- **State marks:** while the window is locked, the header shows a pin mark. While the layer is `top`, the header shows an all-desktops mark. Each mark shows only while its setting is on, also at rest. A click on a mark turns its setting off.
+
+- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close."
+
+- **Inactive window:** the controls and the marks are grey while another window has the focus.
+
+- **Title:** the header shows the `title` of the widget definition. The shared shell does not draw its own title row. The guide tells agents that the header shows the title, so that a page does not show it two times.
+
+- **Size:** the size in the window data is the size of the page. The window is 28 points higher than the page.
+
+- **Small window:** when the menu does not fit in the window, the more button and the right click open a native menu, as for the pill.
+
+- **Operator choices:** each control of the header is an operator choice, as each control of the pill was.
+
+- **Not in the header:** red and yellow circles. Apple says that an app must not copy the look of the system controls.
 
 ## Move and resize `window_manager.move`
 
@@ -298,7 +345,9 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - During a recording, Electron main stops each global shortcut with `globalShortcut.setSuspended(true)`. Thus a press of a current key goes to the recording, and its action does not run.
 
-- A recording ends at a new key, at Escape, or when the panel closes. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+- A recording ends at a new key, at Escape, or when the panel closes. Backspace and Delete with no modifier also end it and keep the old key. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+
+- The page also ends a recording after 30 s. Electron main can not tell the page about its time limit.
 
 - Turn off removes the key. The shortcut has no key until the next Change or Reset.
 
@@ -375,6 +424,8 @@ The DSH shortcut service is not a part of this design. It acts only in the focus
 | `same-key` | A new shortcut key is the key of the other shortcut |
 | `in-use` | Another app holds the new shortcut key |
 | `bad-file` | The shortcut file does not parse (`window_manager.shortcuts.file`) |
+| `write-failed` | Electron main could not write the shortcut file. The shortcut keeps its old key. |
+| `platform` | A shortcut request reaches Electron main on Windows or Linux, which have no shortcuts |
 | `unavailable` | A shortcut request reaches a host with no Electron main, for example a CLI host |
 
 ## Provisional choices `window_manager.provisional`
@@ -387,6 +438,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
+| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `layers`. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |
@@ -398,6 +450,11 @@ The operator did not decide these items. A later decision can change each one.
 
 | Fact | Label |
 |---|---|
+| Apple says: avoid custom window UI, and do not copy the look of the system controls. Controls are grey in an inactive window. | verified (read https://developer.apple.com/design/human-interface-guidelines/windows) |
+| Apple says: let people reveal controls with the pointer, and put each hidden control that people need in a context menu too. | verified (read https://developer.apple.com/design/human-interface-guidelines/pointing-devices) |
+| macOS names the Spaces choice of an app "Assign To": All Desktops, This Desktop, or None. | verified (read https://support.apple.com/guide/mac-help/mh14112/mac) |
+| The double-click interval of the Mac of the operator is 1.1 s. A button that waits for that interval holds back each single click by 1.1 s. | verified (ran `defaults read -g`, 2026-12-09) |
+| In Electron 44.7.0, a drag region of the page takes the clicks of a WebContentsView over it. Electron 44.11.5 fixes this. Thus Electron main moves the window, and the header uses no `app-region: drag`. | verified (read https://github.com/electron/electron/pull/55819) |
 | A widget origin forwards only `/api/widgets/<slug>/`. Another path under `/api/widgets/` gets 403 or 404. Any other path gets 404. | verified (read `widgetRoute`) |
 | Widget windows have no preload. | verified (read `deepwidgets-windows.ts`) |
 | No widget page has a drag area today. | verified (`git grep app-region`) |
@@ -424,6 +481,8 @@ The operator did not decide these items. A later decision can change each one.
 - **Bring to front with no focus:** nobody checked which Electron call puts a window of the layer `normal` in front of the front app, with no change of the front app. The candidates are `moveTop()`, `showInactive()`, and a short `setAlwaysOnTop(true)`. The unit `wm.shortcuts` checks it first. If no call works, the unit stops and reports.
 
 - **A key of another app:** nobody checked on macOS that `globalShortcut.register` gives false for a key that another app holds. The unit `wm.shortcuts` checks it first. If `register` gives true, the unit stops and reports.
+
+- **A recording of a key of another app:** macOS can send a press of that key to the other app, not to the panel. This is inferred in the review of `wm.shortcuts`. Then a recording never gets that key. Thus `in-use` shows only for a key that registers at the start. The smoke check sends its key with page input, so it does not show this. The spike of `wm.shortcuts` records the result.
 
 - **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 

@@ -4740,14 +4740,13 @@ function menuBarReadDeclaration() {
     return {
       pid: process.pid,
       execPath: process.execPath,
-      // DesktopMenuBar adds the only listener of 'ready', with once(). No listener: menubar emitted 'ready'.
-      started: this.menubar.listenerCount('ready') === 0,
       dock: this.menubar.app.dock?.isVisible() ?? null,
       tray: { destroyed: this.tray.isDestroyed(), bounds: this.tray.getBounds() },
       items: this.contextMenu.items.filter((item) => item.type !== 'separator').map((item) => item.label),
       panel: panel === undefined || panel.isDestroyed() ? null : {
         visible: panel.isVisible(), focused: panel.isFocused(), bounds: panel.getBounds(), url: panel.webContents.getURL(),
-        loading: panel.webContents.isLoading(), allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
+        loading: panel.webContents.isLoading(), origin: panel.webContents.mainFrame.origin,
+        allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
       },
     }
   }`
@@ -4821,18 +4820,15 @@ async function launchAgain(execPath, until) {
 async function checkMain(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   if (await findWidgetPage('sample', deadline) === undefined) return 'main: no window of sample'
-  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end. menubar emits `ready` only after its
-  // first load of the panel ends, and the swap to about:blank below stops a load that did not end. With no `ready`, the
-  // app shows the fatal dialog after READY_DEADLINE_MS. Thus the check waits for the end of the first load.
+  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end, and the swap to about:blank below stops
+  // a load that did not end. Thus the check waits for the end of the first load (main_widget.menu_bar.start).
   const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
   if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
-  // start_poll_proxy_not_ready: a first load that failed also ends, at the URL of the panel. Then menubar never emits
-  // 'ready'. menubar emits 'ready' in the task that ends a first load that succeeded, so 2 s covers a read in between.
-  const started = start.value.started === true ? start : await pollMenuBar(Math.min(deadline, Date.now() + 2000), (value) => value.started === true)
-  if (!started.ok) {
-    note(`main menu bar not started=${JSON.stringify(started.value)}`)
-    return `main: the first load of the panel ended, but menubar did not emit 'ready', so the first load failed: ${JSON.stringify(started.value?.panel ?? started.value)}`
+  // start_poll_proxy_not_ready: a first load that failed also ends at the URL of the panel, with an error page. The
+  // error page has the opaque origin "null", and the page of main has the widget origin of main.
+  if (start.value.panel.origin !== 'dsh-app://w-main.widget') {
+    return `main: the first load of the panel ended, but the panel has the origin ${JSON.stringify(start.value.panel.origin)}, so the first load failed: ${JSON.stringify(start.value.panel)}`
   }
   const atStart = start.value
   const dockStart = await checkNoDock(atStart, 'at start')
