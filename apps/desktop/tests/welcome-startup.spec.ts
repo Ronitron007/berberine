@@ -105,7 +105,9 @@ vi.mock('electron', () => ({
   Menu: { buildFromTemplate: state.menu, setApplicationMenu: vi.fn() },
   nativeImage: { createFromPath: (path: string) => ({ path }) },
   // berberine window_manager.shortcuts: Electron main registers the global keys of the widget windows at its start.
-  globalShortcut: { register: () => true, unregister: () => {}, isRegistered: () => false, setSuspended: () => {}, isSuspended: () => false },
+  globalShortcut: {
+    register: () => true, unregister: () => {}, isRegistered: () => false, setSuspended: () => {}, isSuspended: () => false,
+  },
 }))
 // The Windows tray relabels through Menu as well; keep the menu call counts below platform-neutral.
 vi.mock('../src/tray.ts', () => ({ DesktopTray: class { relabel() {} dispose() {} } }))
