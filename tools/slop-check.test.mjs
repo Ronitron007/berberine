@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -10,6 +10,7 @@ const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLOP_CHECK = join(REPO_ROOT, 'tools', 'slop-check.mjs')
 const SLOP_OXLINT = join(REPO_ROOT, 'tools', 'slop-oxlint.json')
 const SLOP_HOOK = join(REPO_ROOT, '.claude', 'hooks', 'slop-gate.sh')
+const PRE_COMMIT_HOOK = join(REPO_ROOT, '.githooks', 'pre-commit')
 const roots = []
 
 function makeFixtureRepo() {
@@ -146,14 +147,40 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     assert.equal(updated.singletons['berberine/demo/src/state.ts'], 1)
   })
 
-  it('slop-gate.sh ignores non-push commands, allows clean push, and denies violating gh pr create', () => {
+  it('slop-gate.sh ignores non-commit/push commands, allows clean commit/push, and denies violating commit/PR', () => {
     const dir = makeFixtureRepo()
     assert.equal(runHook(dir, 'git status'), null)
+    assert.equal(runHook(dir, 'git commit -m "ok"'), null)
     assert.equal(runHook(dir, 'git push -u origin rohan/test'), null)
 
     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let leaked = 0\nexport const get = () => leaked\n')
-    const denied = runHook(dir, 'gh pr create --base main --title test')
-    assert.equal(denied?.hookSpecificOutput?.permissionDecision, 'deny')
-    assert.match(denied?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+    const deniedCommit = runHook(dir, 'git commit -m "bad"')
+    assert.equal(deniedCommit?.hookSpecificOutput?.permissionDecision, 'deny')
+    assert.match(deniedCommit?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+
+    const deniedPr = runHook(dir, 'gh pr create --base main --title test')
+    assert.equal(deniedPr?.hookSpecificOutput?.permissionDecision, 'deny')
+    assert.match(deniedPr?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+  })
+
+  it('.githooks/pre-commit skips out-of-scope docs commits and blocks violating Tier-1 commits', () => {
+    const dir = makeFixtureRepo()
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
+    const nm = existsSync(join(REPO_ROOT, 'node_modules')) ? join(REPO_ROOT, 'node_modules') : join(dirname(resolve(REPO_ROOT, common)), 'node_modules')
+    symlinkSync(nm, join(dir, 'node_modules'))
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir })
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir })
+    mkdirSync(join(dir, 'docs'), { recursive: true })
+    writeFileSync(join(dir, 'docs', 'note.md'), '# Note\n')
+    execFileSync('git', ['add', 'docs/note.md'], { cwd: dir })
+    execFileSync('/bin/sh', [PRE_COMMIT_HOOK], { cwd: dir, encoding: 'utf8' })
+
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let leaked = 0\nexport const get = () => leaked\n')
+    execFileSync('git', ['add', 'berberine/demo/src/state.ts'], { cwd: dir })
+    assert.throws(
+      () => execFileSync('/bin/sh', [PRE_COMMIT_HOOK], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+      (err) => err.status === 1 && /R5 singletons/.test(`${err.stdout ?? ''}\n${err.stderr ?? ''}`),
+    )
   })
 })

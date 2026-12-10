@@ -1,11 +1,11 @@
 #!/bin/sh
-# PreToolUse hook for Bash. Before `git push` or `gh pr create` in a berberine
-# worktree, runs `node tools/slop-check.mjs`. Denies the tool call on failure.
-# Prints nothing and exits 0 for all other commands.
+# PreToolUse hook for Bash. Before `git commit`, `git push`, or `gh pr create`
+# in a berberine worktree, runs `node tools/slop-check.mjs`. Denies the tool
+# call on failure. Prints nothing and exits 0 for all other commands.
 
 input=$(cat)
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""' 2>/dev/null) || exit 0
-printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_-])(git([[:space:]][^;&|]*)?[[:space:]]push|gh([[:space:]][^;&|]*)?[[:space:]]pr[[:space:]]+create)([[:space:]]|$)' || exit 0
+printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_-])(git([[:space:]][^;&|]*)?[[:space:]](commit|push)|gh([[:space:]][^;&|]*)?[[:space:]]pr[[:space:]]+create)([[:space:]]|$)' || exit 0
 
 dir=$(printf '%s' "$input" | jq -r '.cwd // "."' 2>/dev/null)
 
@@ -21,7 +21,7 @@ root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || root="$dir"
 out=$(node "$root/tools/slop-check.mjs" --root "$root" 2>&1)
 status=$?
 if [ "$status" -ne 0 ]; then
-  jq -n --arg reason "berberine Tier-1 slop gate failed in $root. Fix all violations before pushing or opening a PR:\n$out" \
+  jq -n --arg reason "berberine Tier-1 slop gate failed in $root. Fix all violations before committing, pushing, or opening a PR:\n$out" \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: $reason}}'
   exit 0
 fi
