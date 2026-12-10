@@ -91,7 +91,7 @@ vi.mock('electron', () => ({
     on: () => {},
   },
 }))
-// The bar has its own spec (berberine-window-bar.spec.ts). The sizes of the header stay real.
+// The bar has its own spec (berberine-window-bar.spec.ts). The sizes of the header are real (berberine-window-header.ts).
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
@@ -108,9 +108,9 @@ const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
 const SLUG = 'sized'
 
 /** The Host: its stream, which the test feeds frame by frame, and each body of `POST /api/widget-windows/<slug>`. */
-const host = {
-  stream: undefined as ReadableStreamDefaultController<Uint8Array> | undefined,
-  posts: [] as unknown[],
+const host: { stream: ReadableStreamDefaultController<Uint8Array> | undefined; posts: unknown[] } = {
+  stream: undefined,
+  posts: [],
 }
 let open: InstanceType<typeof DesktopWidgetWindows> | undefined
 

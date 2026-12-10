@@ -80,7 +80,7 @@ import { DesktopTraceSteps, openTraceWindow } from './berberine-trace.ts'
 import { DesktopWidgetWindows } from './berberine-windows.ts'
 // berberine-trim: added imports; window_manager.shortcuts.
 import { globalShortcut } from 'electron'
-import { DesktopShortcuts, shortcutFileStore } from './berberine-shortcuts.ts'
+import { bringAllToFront, DesktopShortcuts, minimiseAll, shortcutFileStore } from './berberine-shortcuts.ts'
 // berberine-trim: widget_phase2.isolation.supervisor restarts a Host that exits unexpectedly.
 import { DesktopHostSupervisor } from './berberine-supervisor.ts'
 // berberine-trim: safe_host.port. Electron main owns the MCP port and forwards each request to the current Host.
@@ -556,7 +556,10 @@ async function main(): Promise<void> {
     shortcut: globalShortcut,
     platform: process.platform,
     ...shortcutFileStore(resolveDshHome(undefined, process.env)),
-    actions: { front: () => { widgetWindows.bringAllToFront() }, minimise: () => { widgetWindows.minimiseAll() } },
+    actions: {
+      front: () => { bringAllToFront(widgetWindows.shortcutWindows()) },
+      minimise: () => { minimiseAll(widgetWindows.shortcutWindows()) },
+    },
   })
   widgetShortcuts.start()
   app.on('will-quit', () => { widgetShortcuts.stop() })

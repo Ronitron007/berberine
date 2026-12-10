@@ -18,7 +18,8 @@ import { useAppQuit } from './call.tsx'
 import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
-import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, ShortcutsView, WidgetKitView } from './settings.tsx'
+import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { ShortcutsView } from './shortcuts.tsx'
 import { WidgetBoard } from './widget-board.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.

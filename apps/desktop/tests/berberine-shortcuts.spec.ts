@@ -1,22 +1,18 @@
 /** The global keys of the widget windows (window_manager.shortcuts), with stubs of globalShortcut, the file, and the windows. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({
-  BrowserWindow: vi.fn(),
-  WebContentsView: vi.fn(),
-  ipcMain: { on: vi.fn() },
-  screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
-}))
-
 const {
-  DesktopShortcuts, DEFAULT_KEYS, RECORD_LIMIT_MS, acceleratorOf, bindingOf, parseAccelerator, parseShortcutFile, parseShortcutsRequest,
+  DesktopShortcuts, DEFAULT_KEYS, RECORD_LIMIT_MS, acceleratorOf, bindingOf, bringAllToFront, minimiseAll, parseAccelerator,
+  parseShortcutFile, parseShortcutsRequest,
 } = await import('../src/berberine-shortcuts.ts')
-const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
 
-/** A stub of globalShortcut: `taken` holds the keys of another app, and a suspended registry refuses a register. */
-function registry(taken: string[] = []) {
+/**
+ * A stub of globalShortcut: macOS refuses each key of `refused`, and a suspended registry refuses a register. A key that
+ * another app also uses registers on macOS (`window_manager.shortcuts.keys`), so the stub has no such case.
+ */
+function registry(refused: string[] = []) {
   const keys = new Map<string, () => void>()
-  const held = new Set(taken)
+  const held = new Set(refused)
   let suspended = false
   return {
     keys,
@@ -32,10 +28,10 @@ function registry(taken: string[] = []) {
   }
 }
 
-interface SetupOptions { taken?: string[]; platform?: NodeJS.Platform; write?: (text: string) => Promise<void> }
+interface SetupOptions { refused?: string[]; platform?: NodeJS.Platform; write?: (text: string) => Promise<void> }
 
 function setup(initial: string | null = null, options: SetupOptions = {}) {
-  const shortcut = registry(options.taken)
+  const shortcut = registry(options.refused)
   let file = initial
   const writes: string[] = []
   const actions = { front: vi.fn(), minimise: vi.fn() }
@@ -110,19 +106,19 @@ describe('DesktopShortcuts', () => {
     expect(actions.front).not.toHaveBeenCalled()
   })
 
-  it('shows a stored key that another app holds as in-use, and a change gives it a new key', async () => {
-    const { shortcuts, shortcut } = setup(null, { taken: [DEFAULT_KEYS.front] })
+  it('shows a stored key that macOS refuses as refused, and a change gives it a new key', async () => {
+    const { shortcuts, shortcut } = setup(null, { refused: [DEFAULT_KEYS.front] })
     const first = await shortcuts.answer({ op: 'get' })
-    expect(first.ok && first.state.available && first.state.rows[0]).toMatchObject({ id: 'front', status: 'in-use', accelerator: DEFAULT_KEYS.front })
+    expect(first.ok && first.state.available && first.state.rows[0]).toMatchObject({ id: 'front', status: 'refused', accelerator: DEFAULT_KEYS.front })
     const changed = await shortcuts.answer({ op: 'set', id: 'front', key: hyper('KeyK') })
     expect(changed.ok && changed.state.available && changed.state.rows[0]).toMatchObject({ status: 'on', accelerator: 'Control+Alt+Command+K' })
     expect(shortcut.isRegistered('Control+Alt+Command+K')).toBe(true)
   })
 
-  it('keeps the old key when another app holds the new key (in-use)', async () => {
-    const { shortcuts, shortcut, writes } = setup(null, { taken: ['Control+Alt+Command+J'] })
+  it('keeps the old key when macOS refuses the new key (refused)', async () => {
+    const { shortcuts, shortcut, writes } = setup(null, { refused: ['Control+Alt+Command+J'] })
     const answer = await shortcuts.answer({ op: 'set', id: 'minimise', key: hyper('KeyJ') })
-    expect(answer).toMatchObject({ ok: false, code: 'in-use' })
+    expect(answer).toMatchObject({ ok: false, code: 'refused' })
     expect(shortcut.isRegistered(DEFAULT_KEYS.minimise)).toBe(true)
     expect(writes).toEqual([])
   })
@@ -224,57 +220,41 @@ function fakeWindow(visible: boolean) {
   }
 }
 
-/** The parts of the windows module that the two shortcuts read. */
-interface Shortcutted {
-  windows: Map<string, { window: ReturnType<typeof fakeWindow>; shown: boolean }>
-  data: Map<string, { minimised: boolean }>
-  minimiseChosen(slug: string, minimised: boolean): void
-  choose(slug: string, choice: unknown): void
-  minimiseAll(): void
-  bringAllToFront(): void
-}
-
+/** Four windows: sample shown, closed hidden, chip minimised, and loading shown with a page that did not load yet. */
 function widgetWindows() {
-  const windows = new DesktopWidgetWindows() as unknown as Shortcutted
   const shown = fakeWindow(true)
   const hidden = fakeWindow(false)
   const chip = fakeWindow(false)
   const loading = fakeWindow(false)
-  windows.windows.set('sample', { window: shown, shown: true })
-  windows.windows.set('closed', { window: hidden, shown: false })
-  windows.windows.set('chip', { window: chip, shown: true })
-  windows.windows.set('loading', { window: loading, shown: true })
-  windows.data.set('sample', { minimised: false })
-  windows.data.set('closed', { minimised: false })
-  windows.data.set('chip', { minimised: true })
-  windows.data.set('loading', { minimised: false })
   const minimised: string[] = []
-  // Minimise all must minimise: a call with false would open a chip.
-  const minimiseChosen = vi.fn((slug: string, value: boolean) => { minimised.push(value ? slug : `${slug}:false`) })
-  windows.minimiseChosen = minimiseChosen
-  // Each write of window data goes through `choose` (window_manager.route).
-  const choose = vi.fn()
-  windows.choose = choose
-  return { windows, minimised, minimiseChosen, choose, shown, hidden, chip, loading }
+  const windows = {
+    windows: [
+      { slug: 'sample', shown: true, minimised: false, window: shown },
+      { slug: 'closed', shown: false, minimised: false, window: hidden },
+      { slug: 'chip', shown: true, minimised: true, window: chip },
+      { slug: 'loading', shown: true, minimised: false, window: loading },
+    ],
+    minimise: vi.fn((slug: string) => { minimised.push(slug) }),
+  }
+  return { windows, minimised, shown, hidden, chip, loading }
 }
 
 describe('the two shortcuts on the widget windows', () => {
   it('Minimise all minimises only each shown window that is not minimised', () => {
     const { windows, minimised } = widgetWindows()
-    windows.minimiseAll()
+    minimiseAll(windows)
     expect(minimised).toEqual(['sample', 'loading'])
   })
 
   it('Bring all to front orders only each visible open window to the front, with no focus', () => {
-    const { windows, minimiseChosen, choose, shown, hidden, chip, loading } = widgetWindows()
-    windows.bringAllToFront()
+    const { windows, shown, hidden, chip, loading } = widgetWindows()
+    bringAllToFront(windows)
     expect(shown.showInactive).toHaveBeenCalledTimes(1)
     for (const other of [hidden, chip, loading]) expect(other.showInactive).not.toHaveBeenCalled()
     for (const window of [shown, hidden, chip, loading]) {
       expect(window.show).not.toHaveBeenCalled()
       expect(window.focus).not.toHaveBeenCalled()
     }
-    expect(minimiseChosen).not.toHaveBeenCalled()
-    expect(choose).not.toHaveBeenCalled()
+    expect(windows.minimise).not.toHaveBeenCalled()
   })
 })

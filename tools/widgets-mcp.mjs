@@ -305,7 +305,7 @@ async function main() {
     check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
-    check('the server instructions are exactly "Call berberine_modes first."', client.getInstructions() === 'Call berberine_modes first.', JSON.stringify(client.getInstructions()))
+    check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'Call berberine_modes first, then widget_guide for the mode you use. To monitor or wait continuously for widget changes, call widget_await in a loop passing the returned cursor as since on each timeout; do not poll or set external timers.', JSON.stringify(client.getInstructions()))
     const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
     check('berberine_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
     const settingsFile = join(home, 'berberine', 'settings.json')
@@ -684,9 +684,9 @@ async function awaitPart(client, base, token, agentId) {
 
     // The description of widget_await in tools/list.
     const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
-    check('widget_await has readOnlyHint, takes since, slugs, kinds, actions, excludeSelf, and timeoutMs, and its description names kinds ["call"] with actions as the filter for one action',
+    check('widget_await has readOnlyHint, takes since, slugs, kinds, actions, excludeSelf, and timeoutMs, and its description names kinds ["call"] with actions and looping on timeout with the returned cursor',
       awaitTool?.annotations?.readOnlyHint === true && ['since', 'slugs', 'kinds', 'actions', 'excludeSelf', 'timeoutMs'].every((key) => key in (awaitTool.inputSchema?.properties ?? {}))
-        && awaitTool.description.includes('set kinds to ["call"] and actions to its name'),
+        && awaitTool.description.includes('set kinds to ["call"] and actions to its name') && /call widget_await in a loop/.test(awaitTool.description) && /since/.test(awaitTool.description),
       JSON.stringify({ description: awaitTool?.description, schema: awaitTool?.inputSchema }))
 
     // A write lands before the wait starts, after the cursor.
@@ -839,14 +839,14 @@ async function awaitPart(client, base, token, agentId) {
     const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })
     const next = await tool('widget_await', { since: quiet.body?.cursor, slugs: [AWAIT_A], timeoutMs: 200 })
     const tooLong = await tool('widget_await', { since: quiet.body?.cursor, timeoutMs: 45_001 })
-    check('no change in the time limit gives timeout with a cursor that a next call accepts; timeoutMs above 45000 gives invalid-args',
-      quiet.body?.status === 'timeout' && quiet.ms >= 450 && typeof quiet.body.cursor === 'string' && next.body?.status === 'timeout' && tooLong.isError && tooLong.body?.error?.code === 'invalid-args',
+    check('no change in the time limit gives timeout with a cursor that a next call accepts and a nextStep to loop with since; timeoutMs above 45000 gives invalid-args',
+      quiet.body?.status === 'timeout' && quiet.ms >= 450 && typeof quiet.body.cursor === 'string' && /widget_await.*since/.test(quiet.body.nextStep ?? '') && next.body?.status === 'timeout' && tooLong.isError && tooLong.body?.error?.code === 'invalid-args',
       JSON.stringify({ quiet, next: next.body, tooLong: tooLong.body }))
 
     // A cursor from before a host start: a cursor of another epoch.
     const epoch = String(quiet.body?.cursor ?? '').split(':')[0]
     const old = await timed('widget_await', { since: `${epoch === 'deadbeef' ? 'feedface' : 'deadbeef'}:1`, timeoutMs: 2000 })
-    check('a cursor from before a host start gives reset at once with a cursor for now', old.body?.status === 'reset' && old.ms < 1000 && String(old.body.cursor).startsWith(`${epoch}:`),
+    check('a cursor from before a host start gives reset at once with a cursor for now and a nextStep to call widget_list', old.body?.status === 'reset' && old.ms < 1000 && String(old.body.cursor).startsWith(`${epoch}:`) && /widget_list/.test(old.body.nextStep ?? ''),
       JSON.stringify({ ms: old.ms, body: old.body }))
 
     // The client closes during a wait.

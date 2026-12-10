@@ -18,44 +18,23 @@
 import { join } from 'node:path'
 import { BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
-import { isWidgetSlug, widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
+import { widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
+import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
 import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
+import type { ShortcutWindows } from './berberine-shortcuts.ts'
 import {
-  pageBounds, pageSize, windowSize, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WidgetWindowBars, type WidgetBar,
-} from './berberine-window-bar.ts'
+  sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
+} from './berberine-window-choice.ts'
+import { WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
+import {
+  pageBounds, pageSize, windowSize, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT,
+} from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
-  choiceBody, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
-  type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
+  newWindowData, placeChip, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint, type WidgetChipText,
+  type WidgetWindowData,
 } from './berberine-window-place.ts'
-
-/**
- * An operator choice that waits for the Host, with Reset Position of the header (`window_manager.header`). `reset` goes
- * to the route alone, because the route refuses it with a position. It deletes the stored place of the window and of
- * the chip, as the Reset position of the panel does (`window_manager.route`).
- */
-interface WindowChoice extends PendingChoice {
-  readonly reset?: true
-}
-
-/** One slug of a frame and its window data. */
-interface WidgetFrameItem {
-  readonly slug: string
-  readonly data: HostWindowData
-}
-
-/** One frame of `GET /api/widgets/events` (`widget_mvp.runtime.routes`, `main_widget.window_state`, `window_manager.data`). */
-type WidgetEvent =
-  | { readonly type: 'hello'; readonly slugs: readonly WidgetFrameItem[] }
-  | ({ readonly type: 'added' | 'window' } & WidgetFrameItem)
-  | { readonly type: 'removed'; readonly slug: string }
-
-/** The ready Host that serves the events. */
-interface WidgetHostTarget {
-  readonly url: string
-  readonly cookie: string
-}
 
 const RETRY_FIRST_MS = 500
 const RETRY_MAX_MS = 10_000
@@ -67,42 +46,6 @@ const LOAD_FAILURE_SETTLE_MS = 250
 const NATIVE_MOVE_SETTLE_MS = 300
 /** The wait before a send of an operator choice that did not reach the Host goes again, while the same Host is ready. */
 const CHOICE_RETRY_MS = 1_000
-/** The time limit of one send of an operator choice. */
-const CHOICE_TIMEOUT_MS = 10_000
-
-/**
- * Check one slug against the Host pattern. An invalid slug writes one warning.
- * @param slug - slug from a frame.
- */
-function validSlug(slug: unknown): slug is string {
-  if (isWidgetSlug(slug)) return true
-  console.warn('berberine-windows: dropped an invalid slug', JSON.stringify(slug))
-  return false
-}
-
-/**
- * Parse one frame at the boundary. An unknown frame gives `undefined`. Invalid slugs are dropped.
- * @param data - the `data` field of one server-sent event.
- */
-function parseWidgetEvent(data: string): WidgetEvent | undefined {
-  let value: unknown
-  try { value = JSON.parse(data) } catch { return undefined }
-  if (typeof value !== 'object' || value === null) return undefined
-  type Frame = Partial<Record<'type' | 'slug' | 'slugs' | 'shown' | 'window' | 'windows' | 'chip' | 'chips', unknown>>
-  const frame = value as Frame
-  const record = (field: unknown): Record<string, unknown> => typeof field === 'object' && field !== null ? field as Record<string, unknown> : {}
-  if (frame.type === 'hello' && Array.isArray(frame.slugs)) {
-    const shown = record(frame.shown)
-    const windows = record(frame.windows)
-    const chips = record(frame.chips)
-    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], shown[slug], chips[slug]) })) }
-  }
-  if ((frame.type === 'added' || frame.type === 'window') && validSlug(frame.slug)) {
-    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.shown, frame.chip) }
-  }
-  if (frame.type === 'removed' && validSlug(frame.slug)) return { type: 'removed', slug: frame.slug }
-  return undefined
-}
 
 /**
  * The main-frame document of the current load of a window (`agent_library.serving.failures`). Each new document has
@@ -669,33 +612,9 @@ export class DesktopWidgetWindows {
     })
   }
 
-  /**
-   * One send of the choices of `slug` to `POST /api/widget-windows/<slug>`.
-   * @returns `stored` when the Host stored them, `refused` when the Host refused them for their values, and `later`
-   *   when the send did not reach the Host or the Host could not take it now.
-   */
-  private async send(target: WidgetHostTarget, slug: string, choice: WindowChoice): Promise<'stored' | 'refused' | 'later'> {
-    try {
-      const response = await fetch(new URL(`/api/widget-windows/${slug}`, target.url), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', cookie: target.cookie },
-        body: JSON.stringify(choice.reset === true ? { reset: true } : choiceBody(choice)),
-        signal: AbortSignal.timeout(CHOICE_TIMEOUT_MS),
-      })
-      type Answer = { ok?: unknown; error?: { code?: unknown; message?: unknown } } | undefined
-      const answer = await response.json().catch(() => undefined) as Answer
-      if (response.ok && answer?.ok === true) return 'stored'
-      const code = answer?.error?.code
-      if (code === 'not-resizable' || code === 'bad-request') {
-        console.warn(`berberine-windows: the Host refused a window choice of ${slug}: ${code}: ${JSON.stringify(answer?.error?.message)}`)
-        return 'refused'
-      }
-      console.warn(`berberine-windows: POST /api/widget-windows/${slug} answered ${String(response.status)} ${JSON.stringify(code)}; the choice waits`)
-      return 'later'
-    } catch (error) {
-      if (this.target === target) console.warn(`berberine-windows: POST /api/widget-windows/${slug} failed; the choice waits`, error)
-      return 'later'
-    }
+  /** One send of the choices of `slug` to the Host route ({@link sendWindowChoice}). */
+  private send(target: WidgetHostTarget, slug: string, choice: WindowChoice): Promise<'stored' | 'refused' | 'later'> {
+    return sendWindowChoice(target, slug, choice, () => this.target === target)
   }
 
   /** After a refused send, the window takes the data of the Host, with the choices that still wait. */
@@ -818,32 +737,11 @@ export class DesktopWidgetWindows {
     this.choose(slug, { shown: false })
   }
 
-  /**
-   * The shortcut Minimise all (`window_manager.shortcuts.minimise`): Minimise of the header for each shown window that
-   * is not minimised. A hidden window stays hidden and does not get the minimised state. Each window gets the minimised
-   * state as an operator choice through {@link minimiseChosen}, the path of the window button and of Minimise in the
-   * more menu of the header.
-   */
-  minimiseAll(): void {
-    for (const [slug, entry] of this.windows) {
-      if (!entry.shown || entry.window.isDestroyed() || this.data.get(slug)?.minimised === true) continue
-      this.minimiseChosen(slug, true)
-    }
-  }
-
-  /**
-   * The shortcut Bring all to front (`window_manager.shortcuts.front`): each shown window that is not minimised comes in
-   * front of the windows of the other apps. The app in front keeps the focus, and each window stays on its desktop. A
-   * window whose page did not load yet is not visible, and it shows when its load ends, as before. It writes no window
-   * data.
-   */
-  bringAllToFront(): void {
-    for (const [slug, entry] of this.windows) {
-      const { window } = entry
-      if (!entry.shown || window.isDestroyed() || !window.isVisible() || this.data.get(slug)?.minimised === true) continue
-      // showInactive orders a visible window to the front of its level with no activation of the app.
-      window.showInactive()
-    }
+  /** The windows and the Minimise of their header, for the two global keys of `window_manager.shortcuts`. */
+  shortcutWindows(): ShortcutWindows {
+    const minimised = (slug: string): boolean => this.data.get(slug)?.minimised === true
+    const windows = [...this.windows].map(([slug, { shown, window }]) => ({ slug, shown, window, minimised: minimised(slug) }))
+    return { windows, minimise: (slug) => { this.minimiseChosen(slug, true) } }
   }
 
   /**
@@ -920,32 +818,4 @@ export class DesktopWidgetWindows {
     data.height = height
     this.choose(slug, { size: { width, height } })
   }
-}
-
-/**
- * The window data that a window shows: the data of the Host, with each choice that waits over it. A Reset Position that
- * waits hides the stored place of the Host, unless a later drag gave a new place.
- * @param host - the window data of the last frame.
- * @param pending - the choices that the Host does not have yet.
- */
-function shownData(host: WidgetWindowData, pending: WindowChoice | undefined): WidgetWindowData {
-  const shown = withPending(host, pending)
-  if (pending?.reset !== true) return shown
-  return { ...shown, position: pending.position, chipPosition: pending.chipPosition }
-}
-
-/**
- * The choices that still wait after one send ended, with Reset Position (`window_manager.header`). A sent reset goes,
- * and a reset that came during a send of other choices stays.
- * @param pending - the choices that wait now.
- * @param sent - the choices of the send.
- */
-function settleWindowChoice(pending: WindowChoice | undefined, sent: WindowChoice): WindowChoice | undefined {
-  if (pending === undefined) return undefined
-  if (sent.reset === true) {
-    const { reset: _reset, ...rest } = pending
-    return Object.keys(rest).length === 0 ? undefined : rest
-  }
-  const rest = settleChoice(pending, sent)
-  return pending.reset === true ? { ...rest, reset: true } : rest
 }

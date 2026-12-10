@@ -98,9 +98,7 @@
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
- * With DSH_SMOKE_KEYS=1, the check tests the global keys of the widget windows (window_manager.shortcuts): the default keys,
- * Minimise all and Bring all to front through the function of each key, and the section Shortcuts of the Settings tab.
- * It starts a second app (tools/fixtures/shortcut-holder.mjs) that holds a key and is the front app. checkKeys tells each step.
+ * With DSH_SMOKE_KEYS=1, tools/smoke-desktop-keys.mjs checks the global keys of the widget windows (window_manager.shortcuts).
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
  * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
@@ -209,16 +207,15 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
-import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
-import { crc32, deflateSync } from 'node:zlib'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux.mjs'
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
-import { capturePageRetry } from './smoke-capture.mjs'
+import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { checkKeys } from './smoke-desktop-keys.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -695,7 +692,10 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_INSTALL ?? '') !== '') failed = await checkInstall(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_WIDGET ?? '') !== '') failed = await checkWidget(page, deadline)
         if (failed === undefined && process.env.DSH_SMOKE_WM === '1') failed = await checkWm(deadline)
-        if (failed === undefined && process.env.DSH_SMOKE_KEYS === '1') failed = await checkKeys(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_KEYS === '1') {
+          failed = await checkKeys({ deadline, note, pollUntil, pollPage, withMainInstance, withWidgetWindows, withMenuBar, holdPanelOpen, pressMainTab,
+            clickMain, shootMain, cdpSession, cdpCall, writeTileBundle, installBundle, removeBundle, root, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
+        }
         // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
@@ -1193,6 +1193,61 @@ async function checkWindows(deadline) {
 }
 
 /**
+ * The chip helpers of {@link wmMain} (window_manager.pill): chipOf, readChip, chipText, pressChip, and captureChip. They
+ * run in Electron main in the body of wmMain, and use its names barEntry, pageContents, hover, until, sleep, read, and raw.
+ */
+const WM_CHIP_HELPERS = `
+    const chipOf = () => {
+      const chip = barEntry()?.chip
+      return chip === undefined || chip.window.isDestroyed() ? undefined : chip
+    }
+    const readChip = () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      const page = chip.window.webContents
+      return {
+        shown: chip.window.isVisible(), loaded: !page.isLoading(), bounds: chip.window.getBounds(), pressing: chip.press !== undefined,
+        top: chip.window.isAlwaysOnTop(), ownRenderer: page.getOSProcessId() !== pageContents.getOSProcessId(),
+      }
+    }
+    const chipText = async () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      return JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=chip-title]")?.textContent ?? null, value: document.querySelector("[data-bar=chip-value]")?.textContent ?? null })'))
+    }
+    const pressChip = async (delta) => {
+      const first = read().chip
+      if (first === null || !first.shown) return 'the chip of sample does not show'
+      const chipPage = chipOf().window.webContents
+      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
+      let early = false
+      const send = (event) => {
+        if (chipPage.isDestroyed()) early = true
+        else chipPage.sendInputEvent(event)
+      }
+      const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
+      const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
+      hover(start)
+      send({ type: 'mouseMove', ...local })
+      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
+      // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
+      const started = await until((wm) => wm.chip?.pressing === true, 1000)
+      hover({ x: start.x + delta.x, y: start.y + delta.y })
+      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
+      await sleep(300)
+      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
+      const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
+      await sleep(200)
+      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
+    }
+    const captureChip = async () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      const { width, height } = chip.window.getContentBounds()
+      return { size: { width, height }, layers: [{ ...(await raw(chip.window.webContents)), bounds: { x: 0, y: 0, width, height } }] }
+    }`
+
+/**
  * Run `body` in Electron main for the window of sample (window_manager.bar, window_manager.header), in one inspector
  * call: each call finds the instance with Runtime.queryObjects, which is slow. The window has two views: the page of
  * sample (`entry.page`, its webContents `pageContents`) under the header (`bar.view`, its webContents `contents`). The
@@ -1229,19 +1284,7 @@ function wmMain(deadline, body) {
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
     ${capturePageRetry.toString()}
     const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
-    const chipOf = () => {
-      const chip = barEntry()?.chip
-      return chip === undefined || chip.window.isDestroyed() ? undefined : chip
-    }
-    const readChip = () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const page = chip.window.webContents
-      return {
-        shown: chip.window.isVisible(), loaded: !page.isLoading(), bounds: chip.window.getBounds(), pressing: chip.press !== undefined,
-        top: chip.window.isAlwaysOnTop(), ownRenderer: page.getOSProcessId() !== pageContents.getOSProcessId(),
-      }
-    }
+    ${WM_CHIP_HELPERS}
     const read = () => {
       const data = this.data.get('sample')
       const host = this.host.get('sample')
@@ -1408,42 +1451,6 @@ function wmMain(deadline, body) {
       const { width, height } = window.getContentBounds()
       return { size: { width, height }, layers: [{ ...(await raw(pageContents)), bounds: entry.page.getBounds() }, { ...(await raw(contents)), bounds: bar.view.getBounds() }] }
     }
-    const chipText = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      return JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=chip-title]")?.textContent ?? null, value: document.querySelector("[data-bar=chip-value]")?.textContent ?? null })'))
-    }
-    const pressChip = async (delta) => {
-      const first = read().chip
-      if (first === null || !first.shown) return 'the chip of sample does not show'
-      const chipPage = chipOf().window.webContents
-      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
-      let early = false
-      const send = (event) => {
-        if (chipPage.isDestroyed()) early = true
-        else chipPage.sendInputEvent(event)
-      }
-      const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
-      const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
-      hover(start)
-      send({ type: 'mouseMove', ...local })
-      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
-      // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
-      const started = await until((wm) => wm.chip?.pressing === true, 1000)
-      hover({ x: start.x + delta.x, y: start.y + delta.y })
-      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
-      await sleep(300)
-      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
-      const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
-      await sleep(200)
-      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
-    }
-    const captureChip = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const { width, height } = chip.window.getContentBounds()
-      return { size: { width, height }, layers: [{ ...(await raw(chip.window.webContents)), bounds: { x: 0, y: 0, width, height } }] }
-    }
     const drag = async (delta) => {
       const area = await onHeader()
       if (typeof area === 'string') return area
@@ -1543,51 +1550,6 @@ async function checkWmSteps(deadline) {
   note(`wm page route: ${JSON.stringify({ fromPage, host: afterPage?.host })}`)
   if (fromPage.status !== 404 || afterPage?.host?.layer !== 'top') return `wm: a call of /api/widget-windows/sample from the page of sample did not get 404: ${JSON.stringify({ fromPage, host: afterPage?.host })}`
   return checkWmScreenshot(deadline)
-}
-
-/** The pixels of one PNG in base64, with sharp of apps/desktop: the format, the size, and RGBA bytes. */
-async function decodePng(data) {
-  const sharp = createRequire(join(root, 'apps', 'desktop', 'package.json'))('sharp')
-  const bytes = Buffer.from(String(data), 'base64')
-  const { format } = await sharp(bytes).metadata()
-  const { data: pixels, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  return { format, width: info.width, height: info.height, pixels }
-}
-
-/** True when each pixel of a decoded image has the color of the first pixel. */
-function oneColor(image) {
-  const { pixels } = image
-  for (let at = 4; at < pixels.length; at += 1) if (pixels[at] !== pixels[at % 4]) return false
-  return true
-}
-
-/**
- * The rectangle `rect` of a decoded image, as a decoded image, or null when the rectangle leaves the image.
- * @param image - a result of decodePng.
- * @param rect - x, y, width, and height in pixels.
- */
-function cropImage(image, rect) {
-  if (rect.x < 0 || rect.y < 0 || rect.x + rect.width > image.width || rect.y + rect.height > image.height) return null
-  const pixels = new Uint8Array(rect.width * rect.height * 4)
-  for (let row = 0; row < rect.height; row += 1) {
-    const from = ((rect.y + row) * image.width + rect.x) * 4
-    pixels.set(image.pixels.subarray(from, from + rect.width * 4), row * rect.width * 4)
-  }
-  return { ...image, width: rect.width, height: rect.height, pixels }
-}
-
-/**
- * The part of the pixels in the top `rows` rows (all rows when undefined) that differ between two decoded images of one
- * width by more than 32 in a color channel.
- */
-function pixelDiff(a, b, rows) {
-  const end = Math.min(a.height, b.height, rows ?? a.height) * a.width
-  let differ = 0
-  for (let pixel = 0; pixel < end; pixel += 1) {
-    const at = pixel * 4
-    if (Math.max(Math.abs(a.pixels[at] - b.pixels[at]), Math.abs(a.pixels[at + 1] - b.pixels[at + 1]), Math.abs(a.pixels[at + 2] - b.pixels[at + 2])) > 32) differ += 1
-  }
-  return end === 0 ? 1 : differ / end
 }
 
 /**
@@ -1939,6 +1901,12 @@ function sameRect(a, b) {
   return isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
 }
 
+/** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
+const WM_NATIVE_MENU_ITEMS = JSON.stringify([
+  ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
+  ['Minimise', false, true, true], ['Close', false, true, true],
+])
+
 /**
  * window_manager.header (small window): a window too small for the menu in the window opens the same items as a
  * native menu, which macOS draws outside the window. The check makes the page of sample 80 by 80, then 200 by 120: the
@@ -1977,12 +1945,8 @@ async function checkWmSmallWindow(deadline) {
     if (opened?.shot) await saveWmShot('small-80.png', opened.shot)
     const headerRect = { x: 0, y: 0, width: size.width, height: WM_HEADER_HEIGHT }
     const items = JSON.stringify((opened?.popup ?? []).map((item) => [item.label || item.type, item.checked, item.enabled, item.visible]))
-    const want = JSON.stringify([
-      ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
-      ['Minimise', false, true, true], ['Close', false, true, true],
-    ])
     const closeAndRestore = () => wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } setPage(320, 300); return true').catch(() => undefined)
-    if (opened?.ok !== true || items !== want || opened.menu !== false) {
+    if (opened?.ok !== true || items !== WM_NATIVE_MENU_ITEMS || opened.menu !== false) {
       await closeAndRestore()
       return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with only Show on All Desktops, Reset Position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu })}`
     }
@@ -2433,64 +2397,7 @@ async function checkWmChipLongTitle(deadline) {
  * @param folder - the folder of the file, {@link WM_HEADER_SHOTS} by default.
  */
 async function saveWmShot(name, shot, folder = WM_HEADER_SHOTS) {
-  const decode = (raw) => {
-    const data = Buffer.from(raw.data, 'base64')
-    const ratio = raw.dip.height / raw.dip.width
-    for (const width of new Set([raw.size.width, Math.round(raw.dip.width * raw.scale), raw.dip.width])) {
-      const height = data.length / 4 / width
-      if (Number.isInteger(height) && Math.abs(height / width - ratio) < 0.05) return { data, width, height }
-    }
-    throw new Error(`wm: the capture of ${name} has no size that matches its bitmap: ${JSON.stringify({ bytes: data.length, dip: raw.dip, size: raw.size, scale: raw.scale })}`)
-  }
-  const scale = shot.layers[0]?.scale ?? 1
-  const width = Math.round(shot.size.width * scale)
-  const height = Math.round(shot.size.height * scale)
-  const out = Buffer.alloc(width * height * 4)
-  for (const layer of shot.layers) {
-    const image = decode(layer)
-    const left = Math.round(layer.bounds.x * scale)
-    const top = Math.round(layer.bounds.y * scale)
-    for (let y = 0; y < image.height; y += 1) {
-      for (let x = 0; x < image.width; x += 1) {
-        const tx = left + x
-        const ty = top + y
-        if (tx < 0 || ty < 0 || tx >= width || ty >= height) continue
-        const from = (y * image.width + x) * 4
-        const to = (ty * width + tx) * 4
-        const rest = 1 - image.data[from + 3] / 255
-        for (let channel = 0; channel < 4; channel += 1) out[to + channel] = Math.min(255, Math.round(image.data[from + channel] + out[to + channel] * rest))
-      }
-    }
-  }
-  // The PNG rows: RGBA with straight alpha, each row after one filter byte 0 (none).
-  const stride = width * 4 + 1
-  const rows = Buffer.alloc(stride * height)
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      const from = (y * width + x) * 4
-      const to = y * stride + 1 + x * 4
-      const alpha = out[from + 3]
-      const straight = (value) => (alpha === 0 ? 0 : Math.min(255, Math.round(value * 255 / alpha)))
-      rows[to] = straight(out[from + 2])
-      rows[to + 1] = straight(out[from + 1])
-      rows[to + 2] = straight(out[from])
-      rows[to + 3] = alpha
-    }
-  }
-  const chunk = (type, body) => {
-    const head = Buffer.alloc(8)
-    head.writeUInt32BE(body.length, 0)
-    head.write(type, 4, 'ascii')
-    const sum = Buffer.alloc(4)
-    sum.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), body])), 0)
-    return Buffer.concat([head, body, sum])
-  }
-  const header = Buffer.alloc(13)
-  header.writeUInt32BE(width, 0)
-  header.writeUInt32BE(height, 4)
-  header[8] = 8
-  header[9] = 6
-  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))])
+  const { png, width, height } = composeShot(name, shot)
   await mkdir(folder, { recursive: true })
   const path = join(folder, name)
   writeFileSync(path, png)
@@ -2998,362 +2905,6 @@ async function waitForNewHost(oldPid, until) {
     await delay(250)
   }
   return false
-}
-
-/** The folder of the screenshot of the section Shortcuts of DSH_SMOKE_KEYS (window_manager.shortcuts). */
-const KEYS_SHOTS = join(tmpdir(), 'berberine-shortcuts')
-
-/** Run `declaration` with `this` set to the one DesktopShortcuts instance of Electron main. Its `shortcut` is globalShortcut. */
-function withShortcuts(deadline, declaration) {
-  return withMainInstance('DesktopShortcuts', 'answer', deadline, declaration)
-}
-
-/** The state of each test window of DSH_SMOKE_KEYS in Electron main: shown, minimised, visible, and the record of the Host. */
-function keysWindows(deadline, slugs) {
-  return withWidgetWindows(deadline, `function () {
-    const out = {}
-    for (const slug of ${JSON.stringify(slugs)}) {
-      const entry = this.windows.get(slug)
-      const window = entry?.window
-      out[slug] = entry === undefined || window.isDestroyed() ? null : {
-        shown: entry.shown, minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised === true,
-        visible: window.isVisible(), bounds: window.getBounds(), layer: this.data.get(slug)?.layer ?? null,
-      }
-    }
-    return { pid: process.pid, windows: out }
-  }`)
-}
-
-/** Poll keysWindows until `accept` takes the read value. */
-async function pollKeysWindows(deadline, slugs, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = await keysWindows(deadline, slugs)
-      if (accept(last.windows)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : String(error) }
-    }
-    await delay(150)
-  }
-  return { value: last, ok: false }
-}
-
-/** The front app and the on-screen windows of macOS, front to back, from CGWindowListCopyWindowInfo, read with JXA. */
-async function macWindows() {
-  const script = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
-const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)));
-JSON.stringify({ front, windows: list.map((w) => ({ pid: w.kCGWindowOwnerPID, layer: w.kCGWindowLayer, bounds: w.kCGWindowBounds })) })`
-  const output = await new Promise((resolve, reject) => {
-    execFile('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 10_000 }, (error, stdout) => { if (error) reject(error); else resolve(stdout) })
-  })
-  return JSON.parse(String(output))
-}
-
-/** The index of the first window of `pid` with the bounds `bounds` in the list of macWindows, front first, or -1. */
-function macIndex(list, pid, bounds) {
-  return list.windows.findIndex((w) => w.pid === pid && w.layer === 0 && Math.round(w.bounds.X) === bounds.x && Math.round(w.bounds.Y) === bounds.y
-    && Math.round(w.bounds.Width) === bounds.width && Math.round(w.bounds.Height) === bounds.height)
-}
-
-/** Start the second app of tools/fixtures/shortcut-holder.mjs. Gives its process and its ready line. */
-async function startHolder(deadline, holder) {
-  const electron = createRequire(join(root, 'apps', 'desktop', 'package.json'))('electron')
-  const env = { ...process.env, BERBERINE_SMOKE_HOLDER: JSON.stringify(holder) }
-  delete env.ELECTRON_RUN_AS_NODE
-  const process_ = spawn(electron, [join(root, 'tools', 'fixtures', 'shortcut-holder.mjs')], {
-    env,
-    stdio: ['ignore', 'pipe', 'ignore'],
-  })
-  const ready = await new Promise((resolve) => {
-    let text = ''
-    const timer = setTimeout(() => { resolve({ ready: false, error: 'no ready line' }) }, Math.max(1, Math.min(deadline - Date.now(), 30_000)))
-    process_.stdout.on('data', (chunk) => {
-      text += String(chunk)
-      const line = text.split('\n').find((item) => item.startsWith('{'))
-      if (line === undefined) return
-      clearTimeout(timer)
-      try { resolve(JSON.parse(line)) } catch { resolve({ ready: false, error: line }) }
-    })
-    process_.once('exit', (code) => { clearTimeout(timer); resolve({ ready: false, error: `exit ${String(code)}` }) })
-  })
-  return { process: process_, ready }
-}
-
-/** Read the section Shortcuts of the Settings tab. */
-function shortcutsReadExpression() {
-  return `JSON.stringify((() => {
-  const section = document.querySelector('[data-brne=settings-shortcuts]')
-  return {
-    active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
-    done: Number(section?.dataset.done ?? 'NaN'), busy: section?.dataset.busy ?? null, recording: section?.dataset.recording ?? null,
-    rows: [...document.querySelectorAll('[data-brne=shortcut]')].map((row) => ({
-      id: row.dataset.id, status: row.dataset.status, accelerator: row.dataset.accelerator,
-      keys: row.querySelector('[data-brne=shortcut-keys]')?.textContent ?? null,
-      change: row.querySelector('[data-brne=shortcut-change]') !== null,
-      error: row.querySelector('[data-brne=control-error]')?.textContent ?? null,
-    })),
-    error: section?.querySelector('[data-brne=control-error]')?.textContent ?? null,
-    note: section?.querySelector('[data-brne=shortcuts-note]')?.textContent ?? null,
-  }
-})())`
-}
-
-/** Poll the section Shortcuts until `accept` takes the read value. */
-async function pollShortcuts(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, shortcutsReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(200)
-  }
-  return { value: last, ok: false }
-}
-
-/** Send one key press to the page of main as real input (CDP Input.dispatchKeyEvent): Alt 1, Control 2, Meta 4, Shift 8. */
-async function pressMainKey(target, deadline, { key, code, keyCode, modifiers }) {
-  const session = await cdpSession(target.webSocketDebuggerUrl, deadline)
-  try {
-    for (const type of ['keyDown', 'keyUp']) {
-      await cdpCall(session, 'Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers })
-    }
-  } finally {
-    session.close()
-  }
-}
-
-/** The shortcut file of the run, parsed, or the reason that it could not be read. */
-function shortcutsFileValue() {
-  try {
-    return JSON.parse(readFileSync(join(home, 'berberine', 'shortcuts.json'), 'utf8'))
-  } catch (error) {
-    return { unreadable: error instanceof Error ? error.message : String(error) }
-  }
-}
-
-/**
- * window_manager.shortcuts with DSH_SMOKE_KEYS=1. At the start, both default keys are registered. Three windows: sample
- * shown, keys-closed hidden by Hide of main, and keys-chip minimised. A hook runs the function of the key of Minimise all:
- * sample becomes a chip with minimised true in its record, keys-closed stays hidden with minimised false, and keys-chip
- * stays a chip. After a click on the chip of sample, a second app (tools/fixtures/shortcut-holder.mjs) shows a window over
- * sample, of the layer normal, and is the front app. The hook runs Bring all to front: the macOS window list has sample
- * above the window of the second app, and the second app is still the front app. Then the section Shortcuts of the
- * Settings tab: Change makes isSuspended() true and Escape false, a recorded ⌃⌥⌘K moves Minimise all to K in the file, a
- * key that the second app holds gives in-use and K stays, ⌥⇧K gives needs-modifier, Turn off unregisters the key, and
- * Reset registers ⌃⌥⌘M again with no field minimise in the file. It saves shortcuts.png in $TMPDIR/berberine-shortcuts/.
- */
-async function checkKeys(deadline) {
-  const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
-  const registered = (accelerator) => withShortcuts(deadline, `function () { return this.shortcut.isRegistered(${JSON.stringify(accelerator)}) }`)
-  const mainRecording = () => withShortcuts(deadline, 'function () { return { suspended: this.shortcut.isSuspended(), recording: this.recording?.id ?? null } }')
-  const recordingEnds = async () => {
-    let value
-    const until = soon()
-    while (Date.now() < until) {
-      value = await mainRecording()
-      if (value?.suspended === false && value.recording === null) return { ok: true, value }
-      await delay(100)
-    }
-    return { ok: false, value }
-  }
-  const start = await withShortcuts(deadline, `function () {
-    return { front: this.shortcut.isRegistered('Control+Alt+Command+B'), minimise: this.shortcut.isRegistered('Control+Alt+Command+M'), suspended: this.shortcut.isSuspended(),
-      rows: this.state().rows.map((row) => row.id + ':' + row.status) }
-  }`)
-  note(`keys start=${JSON.stringify(start)}`)
-  // An installed berberine holds the same default keys. Then this app gets in-use, and the check can not run.
-  if (start?.rows?.some((row) => row.endsWith(':in-use'))) return `keys: another app holds a default key. Quit each other berberine, then run the check again: ${JSON.stringify(start)}`
-  if (start?.front !== true || start.minimise !== true || start.suspended !== false) return `keys: the default keys are not registered at the start: ${JSON.stringify(start)}`
-
-  const slugs = ['sample', 'keys-closed', 'keys-chip']
-  await hostWidgets(deadline, `(widgets) => {
-    globalThis.__berberineSmokeKeys = ['keys-closed', 'keys-chip'].map((slug) => widgets.register({ slug, title: slug, initialState: {},
-      program: 'root = Card([CardHeader("' + slug + '")])', actions: [] }))
-    return true
-  }`, [])
-  let holder
-  let target
-  let hideOnBlur
-  let layerChanged = false
-  try {
-    const opened = await pollKeysWindows(deadline, slugs, soon(30_000), (w) => slugs.every((slug) => w[slug]?.visible === true))
-    if (!opened.ok) return `keys: the three windows do not show: ${JSON.stringify(opened.value)}`
-    // keys-closed: Hide of main (main_widget.window_state). keys-chip: Minimise of its header.
-    await withWidgetWindows(deadline, `function () { this.closeChosen('keys-closed'); this.minimiseChosen('keys-chip', true); return true }`)
-    const set = await pollKeysWindows(deadline, slugs, soon(), (w) => w['keys-closed']?.visible === false && w['keys-chip']?.host === true)
-    if (!set.ok) return `keys: keys-closed did not hide, or keys-chip did not become a chip: ${JSON.stringify(set.value)}`
-
-    // Minimise all.
-    await withShortcuts(deadline, `function () { this.trigger('minimise'); return true }`)
-    const minimised = await pollKeysWindows(deadline, slugs, soon(), (w) => w.sample?.host === true && w.sample.visible === false)
-    note(`keys after Minimise all=${JSON.stringify(minimised.value)}`)
-    if (!minimised.ok) return `keys: Minimise all did not make sample a chip with minimised true in its record: ${JSON.stringify(minimised.value)}`
-    const closed = minimised.value.windows['keys-closed']
-    if (closed.shown !== false || closed.minimised !== false || closed.host !== false || closed.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(closed)}`
-    if (minimised.value.windows['keys-chip'].minimised !== true) return `keys: Minimise all changed the chip of keys-chip: ${JSON.stringify(minimised.value.windows['keys-chip'])}`
-
-    // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
-    await withWidgetWindows(deadline, `function () { this.minimiseChosen('sample', false); this.toggleLayer('sample'); return true }`)
-    layerChanged = true
-    const back = await pollKeysWindows(deadline, slugs, soon(), (w) => w.sample?.visible === true && w.sample.host === false && w.sample.layer === 'normal')
-    if (!back.ok) return `keys: the chip of sample did not open, or sample did not take the layer normal: ${JSON.stringify(back.value)}`
-    const sampleBounds = back.value.windows.sample.bounds
-    const mainPid = back.value.pid
-    holder = await startHolder(deadline, { key: 'Control+Alt+Command+J', ...sampleBounds })
-    note(`keys holder=${JSON.stringify(holder.ready)}`)
-    if (holder.ready.ready !== true || holder.ready.held !== true) return `keys: the second app did not start or did not hold its key: ${JSON.stringify(holder.ready)}`
-    await delay(1000)
-    const before = await macWindows()
-    const coverBefore = macIndex(before, holder.ready.pid, holder.ready.bounds)
-    const sampleBefore = macIndex(before, mainPid, sampleBounds)
-    note(`keys before front=${JSON.stringify({ front: before.front, cover: coverBefore, sample: sampleBefore })}`)
-    if (before.front !== holder.ready.pid || coverBefore < 0 || sampleBefore < 0 || coverBefore > sampleBefore) {
-      return `keys: the second app is not the front app with its window over sample: ${JSON.stringify({ front: before.front, holder: holder.ready.pid, cover: coverBefore, sample: sampleBefore })}`
-    }
-
-    // Bring all to front.
-    await withShortcuts(deadline, `function () { this.trigger('front'); return true }`)
-    await delay(800)
-    const after = await macWindows()
-    const coverAfter = macIndex(after, holder.ready.pid, holder.ready.bounds)
-    const sampleAfter = macIndex(after, mainPid, sampleBounds)
-    note(`keys after front=${JSON.stringify({ front: after.front, cover: coverAfter, sample: sampleAfter })}`)
-    if (after.front !== holder.ready.pid) return `keys: Bring all to front changed the front app from ${String(holder.ready.pid)} to ${String(after.front)}`
-    if (sampleAfter < 0 || coverAfter < 0 || sampleAfter > coverAfter) return `keys: Bring all to front did not put sample over the window of the front app: ${JSON.stringify({ cover: coverAfter, sample: sampleAfter })}`
-    const stay = await keysWindows(deadline, slugs)
-    if (stay.windows['keys-closed'].visible !== false || stay.windows['keys-chip'].visible !== false || stay.windows['keys-chip'].minimised !== true) {
-      return `keys: Bring all to front showed a hidden window or opened a chip: ${JSON.stringify(stay.windows)}`
-    }
-
-    // The section Shortcuts of the Settings tab.
-    hideOnBlur = await holdPanelOpen(soon())
-    await withMenuBar(deadline, 'function () { this.open(); return true }')
-    const pageUntil = soon()
-    while (target === undefined && Date.now() < pageUntil) {
-      const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json().catch(() => [])
-      target = targets.find((item) => item?.type === 'page' && item.url === MAIN_PAGE_URL && typeof item.webSocketDebuggerUrl === 'string')
-      if (target === undefined) await delay(250)
-    }
-    if (target === undefined) return `keys: no page at ${MAIN_PAGE_URL}`
-    await pressMainTab(target, 2, deadline)
-    const first = await pollShortcuts(target, soon(), (v) => v.active === 'Settings' && v.rows?.length === 2)
-    note(`keys section=${JSON.stringify(first.value)}`)
-    if (!first.ok) return `keys: the Settings tab has no section Shortcuts with two rows: ${JSON.stringify(first.value)}`
-    const row = (value, id) => value.rows.find((item) => item.id === id)
-    if (row(first.value, 'front')?.accelerator !== 'Control+Alt+Command+B' || row(first.value, 'minimise')?.accelerator !== 'Control+Alt+Command+M'
-      || first.value.rows.some((item) => item.status !== 'on')) return `keys: the rows do not show the default keys as on: ${JSON.stringify(first.value.rows)}`
-    const change = async () => {
-      const done = (await pollShortcuts(target, soon(), () => true)).value.done
-      await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]', deadline)
-      return pollShortcuts(target, soon(), (v) => v.done > done && v.recording === 'minimise')
-    }
-    const settle = (done) => pollShortcuts(target, soon(), (v) => v.done > done && v.busy === 'false' && v.recording === '')
-
-    // Change, then Escape.
-    let recording = await change()
-    if (!recording.ok) return `keys: Change did not start a recording: ${JSON.stringify(recording.value)}`
-    if (await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== true) return 'keys: a recording did not suspend the shortcuts'
-    await pressMainKey(target, deadline, { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 })
-    const escaped = await settle(recording.value.done)
-    if (!escaped.ok || await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return `keys: Escape did not end the recording: ${JSON.stringify(escaped.value)}`
-
-    // Change, then the panel closes: the recording ends in Electron main and in the page.
-    recording = await change()
-    if (!recording.ok) return `keys: Change before the close of the panel did not start a recording: ${JSON.stringify(recording.value)}`
-    await withMenuBar(deadline, 'function () { this.menubar.hideWindow(); return true }')
-    const panelEnded = await recordingEnds()
-    note(`keys after panel close=${JSON.stringify(panelEnded.value)}`)
-    if (!panelEnded.ok) return `keys: the close of the panel did not end the recording: ${JSON.stringify(panelEnded.value)}`
-    await withMenuBar(deadline, 'function () { this.open(); return true }')
-    const reopened = await pollShortcuts(target, soon(), (v) => v.active === 'Settings' && v.busy === 'false' && v.recording === '')
-    if (!reopened.ok) return `keys: after the close of the panel, the page still records: ${JSON.stringify(reopened.value)}`
-
-    // Change, then a blur of the panel window in Electron main only. The page gets no blur event, so only the handler
-    // of browser-window-blur in main.ts can end the recording of Electron main. Then Escape ends the recording of the page.
-    recording = await change()
-    if (!recording.ok) return `keys: Change before the blur of the panel did not start a recording: ${JSON.stringify(recording.value)}`
-    await withMenuBar(deadline, "function () { this.panel.emit('blur', { preventDefault () {} }); return true }")
-    const blurEnded = await recordingEnds()
-    note(`keys after panel blur=${JSON.stringify(blurEnded.value)}`)
-    if (!blurEnded.ok) return `keys: a blur of the panel did not end the recording of Electron main: ${JSON.stringify(blurEnded.value)}`
-    await pressMainKey(target, deadline, { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 })
-    // A refresh of the page can end its recording first, with no call. So the check waits only for the end.
-    const blurSettled = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '')
-    if (!blurSettled.ok) return `keys: after the blur of the panel, Escape did not end the recording of the page: ${JSON.stringify(blurSettled.value)}`
-
-    // Change, then ⌃⌥⌘K.
-    recording = await change()
-    if (!recording.ok) return `keys: the second Change did not start a recording: ${JSON.stringify(recording.value)}`
-    await pressMainKey(target, deadline, { key: 'k', code: 'KeyK', keyCode: 75, modifiers: 1 | 2 | 4 })
-    const moved = await pollShortcuts(target, soon(), (v) => row(v, 'minimise')?.accelerator === 'Control+Alt+Command+K' && v.busy === 'false')
-    const file = shortcutsFileValue()
-    note(`keys after K=${JSON.stringify({ row: moved.value?.rows, file })}`)
-    if (!moved.ok || await registered('Control+Alt+Command+K') !== true || await registered('Control+Alt+Command+M') !== false) {
-      return `keys: a recorded ⌃⌥⌘K did not move Minimise all to K: ${JSON.stringify(moved.value)}`
-    }
-    if (file.minimise !== 'Control+Alt+Command+K') return `keys: the shortcut file does not have the new key: ${JSON.stringify(file)}`
-
-    // A key that the second app holds.
-    recording = await change()
-    if (!recording.ok) return `keys: the third Change did not start a recording: ${JSON.stringify(recording.value)}`
-    await pressMainKey(target, deadline, { key: 'j', code: 'KeyJ', keyCode: 74, modifiers: 1 | 2 | 4 })
-    const inUse = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && row(v, 'minimise')?.error?.includes('another app') === true)
-    note(`keys in use=${JSON.stringify(inUse.value)}`)
-    if (!inUse.ok || row(inUse.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K' || await registered('Control+Alt+Command+K') !== true) {
-      return `keys: a key of another app did not give in-use with the old key kept: ${JSON.stringify(inUse.value)}`
-    }
-
-    // ⌥⇧K.
-    recording = await change()
-    if (!recording.ok) return `keys: the fourth Change did not start a recording: ${JSON.stringify(recording.value)}`
-    await pressMainKey(target, deadline, { key: 'K', code: 'KeyK', keyCode: 75, modifiers: 1 | 8 })
-    const modifier = await pollShortcuts(target, soon(), (v) => v.busy === 'false' && v.recording === '' && row(v, 'minimise')?.error?.includes('⌘ or ⌃') === true)
-    note(`keys needs modifier=${JSON.stringify(modifier.value)}`)
-    if (!modifier.ok || row(modifier.value, 'minimise')?.accelerator !== 'Control+Alt+Command+K') return `keys: ⌥⇧K did not give needs-modifier: ${JSON.stringify(modifier.value)}`
-    if (await withShortcuts(deadline, 'function () { return this.shortcut.isSuspended() }') !== false) return 'keys: a refused key left the shortcuts suspended'
-    await shootMain('shortcuts.png', deadline, KEYS_SHOTS)
-
-    // Turn off, then Reset.
-    let done = (await pollShortcuts(target, soon(), () => true)).value.done
-    await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-off]', deadline)
-    const off = await pollShortcuts(target, soon(), (v) => v.done > done && row(v, 'minimise')?.status === 'off')
-    if (!off.ok || await registered('Control+Alt+Command+K') !== false || shortcutsFileValue().minimise !== null) return `keys: Turn off did not remove the key: ${JSON.stringify({ section: off.value, file: shortcutsFileValue() })}`
-    done = off.value.done
-    await clickMain(target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-reset]', deadline)
-    const reset = await pollShortcuts(target, soon(), (v) => v.done > done && row(v, 'minimise')?.accelerator === 'Control+Alt+Command+M' && row(v, 'minimise')?.status === 'on')
-    const resetFile = shortcutsFileValue()
-    if (!reset.ok || await registered('Control+Alt+Command+M') !== true || 'minimise' in resetFile) return `keys: Reset did not register the default key: ${JSON.stringify({ section: reset.value, file: resetFile })}`
-
-    // Change, then the renderer of the panel ends. The page can send nothing, so Electron main must end the recording itself.
-    recording = await change()
-    if (!recording.ok) return `keys: Change before the end of the renderer did not start a recording: ${JSON.stringify(recording.value)}`
-    await withMenuBar(deadline, 'function () { this.panel.webContents.forcefullyCrashRenderer(); return true }')
-    const goneEnded = await recordingEnds()
-    note(`keys after renderer end=${JSON.stringify(goneEnded.value)}`)
-    if (!goneEnded.ok) return `keys: the end of the renderer of the panel did not end the recording: ${JSON.stringify(goneEnded.value)}`
-    // The panel loads its page again (berberine-menu-bar.ts). Wait for it, so a later check finds the page.
-    let loaded = false
-    const loadUntil = soon()
-    while (!loaded && Date.now() < loadUntil) {
-      loaded = await withMenuBar(deadline, 'function () { const contents = this.panel.webContents; return !contents.isCrashed() && !contents.isLoading() }')
-      if (!loaded) await delay(250)
-    }
-    if (!loaded) return 'keys: the panel did not load its page again after the end of its renderer'
-    return undefined
-  } finally {
-    holder?.process.kill()
-    // A later check, such as DSH_SMOKE_MAIN, needs sample on its default layer.
-    if (layerChanged) await withWidgetWindows(deadline, "function () { this.toggleLayer('sample'); return true }").catch(() => undefined)
-    if (target !== undefined) {
-      await withMenuBar(deadline, `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(hideOnBlur ?? null)} ?? undefined); this.menubar.hideWindow(); return true }`).catch(() => undefined)
-    }
-    await hostWidgets(deadline, 'async () => { for (const remove of globalThis.__berberineSmokeKeys ?? []) await remove(); delete globalThis.__berberineSmokeKeys; return true }', []).catch(() => undefined)
-  }
 }
 
 /** Read the main window: a mark set before the restart, the probe text, and readyState. */
@@ -4583,19 +4134,29 @@ async function waitWindowShown(slug, want, until) {
   return shown
 }
 
-/** Poll the page of main until `accept` takes the read value. */
-async function pollMain(target, until, accept) {
-  let last
+/** Call `read` until `accept` takes its value or `until` passes. A read that throws gives `{ error }` and goes on. */
+async function pollUntil(read, accept, until, gap) {
+  let value
   while (Date.now() < until) {
     try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, mainReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
+      value = await read()
+      if (accept(value)) return { value, ok: true }
     } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
+      value = { error: error instanceof Error ? error.message : String(error) }
     }
-    await delay(250)
+    await delay(gap)
   }
-  return { value: last, ok: false }
+  return { value, ok: false }
+}
+
+/** Poll the page at `target` with `expression`, which gives JSON, until `accept` takes the read value. */
+function pollPage(target, expression, until, accept, gap = 250) {
+  return pollUntil(async () => JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, expression, until))), accept, until, gap)
+}
+
+/** Poll the page of main until `accept` takes the read value. */
+function pollMain(target, until, accept) {
+  return pollPage(target, mainReadExpression(), until, accept)
 }
 
 /** Click the first element at `selector` in the page of main. Gives false when there is none. */
@@ -5081,18 +4642,8 @@ function connectReadExpression() {
 }
 
 /** Poll the Connect tab until `accept` takes the read value. */
-async function pollConnect(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, connectReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(200)
-  }
-  return { value: last, ok: false }
+function pollConnect(target, until, accept) {
+  return pollPage(target, connectReadExpression(), until, accept, 200)
 }
 
 /** The row of `app` in a read of the Connect tab. */
@@ -5287,18 +4838,8 @@ function settingsReadExpression() {
 }
 
 /** Poll the Settings tab until `accept` takes the read value. */
-async function pollSettings(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, settingsReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollSettings(target, until, accept) {
+  return pollPage(target, settingsReadExpression(), until, accept)
 }
 
 /** Run `declaration` with `this` set to the one DesktopLoginItem instance of Electron main. Its `app` is the Electron app. */
@@ -5496,18 +5037,8 @@ function kitReadExpression() {
 }
 
 /** Poll the section "Widget kit" until `accept` takes the read value. */
-async function pollKit(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, kitReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollKit(target, until, accept) {
+  return pollPage(target, kitReadExpression(), until, accept)
 }
 
 /** Type `text` into the field at `selector` of the kit section, as a key press does: React reads the input event. */
@@ -5809,18 +5340,8 @@ function tilesReadExpression() {
 }
 
 /** Poll the Widgets tab of the page of main until `accept` takes the read value. */
-async function pollTiles(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, tilesReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollTiles(target, until, accept) {
+  return pollPage(target, tilesReadExpression(), until, accept)
 }
 
 /**

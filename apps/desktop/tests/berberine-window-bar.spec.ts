@@ -1,6 +1,7 @@
 /**
- * The header of a widget window, its more menu, its window button, its all-desktops mark, its chip, the window size, and the window
- * place (window_manager.bar, window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron.
+ * The header of a widget window, its more menu, its window button, its all-desktops mark, its drag, and its chip
+ * (window_manager.bar, window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron. The pure
+ * sizes and rules have their own specs: berberine-window-header.spec.ts and berberine-window-place.spec.ts.
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -88,18 +89,14 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, barBounds, chipWidth, menuFits, pageBounds, pageSize, windowButtonStep, windowSize, WIDGET_BAR_URL,
-  WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH, WIDGET_CHIP_URL, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
-  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_TOOLTIP, WINDOW_BUTTON_WAIT_MS, HOVER_POLL_MS, DRAG_POLL_MS,
+  WidgetWindowBars, WIDGET_BAR_URL, WIDGET_CHIP_URL, WINDOW_BUTTON_TOOLTIP, HOVER_POLL_MS, DRAG_POLL_MS,
   HEADER_DRAG_SLOP,
 } = await import('../src/berberine-window-bar.ts')
 const {
-  WIDGET_BAR_IPC, parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage,
-} = await import('../src/berberine-window-bar-protocol.ts')
-const {
-  choiceBody, defaultPosition, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, touchesDisplay,
-  withPending, WIDGET_GAP,
-} = await import('../src/berberine-window-place.ts')
+  barBounds, menuFits, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
+  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_WAIT_MS,
+} = await import('../src/berberine-window-header.ts')
+const { WIDGET_BAR_IPC } = await import('../src/berberine-window-bar-protocol.ts')
 
 type View = InstanceType<typeof import('electron').WebContentsView> & { visible: boolean; bounds: { width: number; height: number } }
 
@@ -152,19 +149,6 @@ const HEADER = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT }
 const MENU = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT }
 /** The header page, as its HTML. */
 const PAGE = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
-
-describe('the window size', () => {
-  it('makes the window 28 points higher than the page of the window data, and puts the page under the header', () => {
-    expect(WIDGET_HEADER_HEIGHT).toBe(28)
-    expect(windowSize({ width: 320, height: 300 })).toEqual({ width: 320, height: 328 })
-    expect(pageSize({ width: 320, height: 328 })).toEqual({ width: 320, height: 300 })
-    expect(pageSize(windowSize({ width: 80, height: 80 }))).toEqual({ width: 80, height: 80 })
-    expect(pageBounds({ width: 320, height: 328 })).toEqual({ x: 0, y: 28, width: 320, height: 300 })
-    // The header and the page do not overlap: the page starts where the header ends.
-    const header = barBounds({ width: 320, height: 328 }, false)
-    expect(header.y + header.height).toBe(pageBounds({ width: 320, height: 328 }).y)
-  })
-})
 
 describe('the header view', () => {
   it('sits over the top of the window as an isolated view 28 points high, the full width of the window', () => {
@@ -330,25 +314,9 @@ describe('the more menu', () => {
     f.window.emit('resize')
     expect(f.view.bounds).toEqual({ x: 0, y: 0, width: 80, height: WIDGET_HEADER_HEIGHT })
   })
-
-  it('stays inside a small window', () => {
-    expect(barBounds({ width: 80, height: 108 }, true)).toEqual({ x: 0, y: 0, width: 80, height: 108 })
-    expect(barBounds({ width: 80, height: 20 }, false)).toEqual({ x: 0, y: 0, width: 80, height: 20 })
-  })
 })
 
 describe('the click rule of the window button', () => {
-  it('waits 300 ms after a first click, closes on a second click in that time, and minimises when the wait ends', () => {
-    expect(WINDOW_BUTTON_WAIT_MS).toBe(300)
-    const first = windowButtonStep(undefined, { kind: 'click', at: 1000 })
-    expect(first).toEqual({ waitEnds: 1300, action: undefined })
-    expect(windowButtonStep(first.waitEnds, { kind: 'click', at: 1299 })).toEqual({ waitEnds: undefined, action: 'close' })
-    expect(windowButtonStep(first.waitEnds, { kind: 'wait-end' })).toEqual({ waitEnds: undefined, action: 'minimise' })
-    // A click after the end of a wait whose timer did not run yet: the first click minimises.
-    expect(windowButtonStep(first.waitEnds, { kind: 'click', at: 1300 })).toEqual({ waitEnds: undefined, action: 'minimise' })
-    expect(windowButtonStep(undefined, { kind: 'wait-end' })).toEqual({ waitEnds: undefined, action: undefined })
-  })
-
   it('minimises the window on a single click only after the wait of 300 ms', () => {
     vi.useFakeTimers()
     const f = make()
@@ -790,122 +758,5 @@ describe('the chip', () => {
     const { chip } = await open(f)
     f.window.emit('closed')
     expect(chip.destroyed).toBe(true)
-  })
-
-  it('clamps a measured chip width from the smallest to the largest width', () => {
-    expect(chipWidth(24)).toBe(WIDGET_CHIP_MIN_WIDTH)
-    expect(chipWidth(Number.NaN)).toBe(WIDGET_CHIP_MIN_WIDTH)
-    expect(chipWidth(182.1)).toBe(183)
-    expect(chipWidth(420)).toBe(WIDGET_CHIP_MAX_WIDTH)
-  })
-})
-
-describe('the bar protocol', () => {
-  it('parses only known commands and states', () => {
-    const commands = [
-      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
-    ]
-    expect(commands.map(parseBarCommand)).toEqual(commands)
-    const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
-    expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
-    expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])
-    expect(['minimise', 'drag-start', undefined].map(parseChipCommand)).toEqual([undefined, undefined, undefined])
-    expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
-    expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
-    expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
-    const message = { layer: 'normal', title: 'Sample', menu: true, hover: true, focused: false }
-    expect(parseBarMessage(message)).toEqual(message)
-    expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
-    expect(parseBarMessage({ ...message, hover: 'yes' })).toBeUndefined()
-    expect(parseBarMessage({ ...message, focused: undefined })).toBeUndefined()
-    expect(parseBarMessage({ ...message, layer: 'desktop' })).toBeUndefined()
-    expect(parseBarMessage(null)).toBeUndefined()
-  })
-})
-
-describe('the window place', () => {
-  const area = { x: 0, y: 30, width: 1440, height: 870 }
-  const displays = [{ x: 0, y: 0, width: 1440, height: 900 }]
-
-  it('gives one default column at the left edge of the primary display', () => {
-    expect(defaultPosition(0, area, { width: 320, height: 300 })).toEqual({ x: WIDGET_GAP, y: 30 + WIDGET_GAP })
-    expect(defaultPosition(1, area, { width: 320, height: 300 })).toEqual({ x: WIDGET_GAP, y: 30 + WIDGET_GAP + 316 })
-    expect(defaultPosition(9, area, { width: 320, height: 300 }).y).toBe(30 + 870 - 300)
-  })
-
-  it('keeps a stored position on a display, and uses the default position off the displays, for both layers', () => {
-    const data = { ...newWindowData(), position: { x: 500, y: 400 } }
-    expect(placeWindow(data, 0, area, displays)).toEqual({ x: 500, y: 400 })
-    expect(placeWindow({ ...data, position: { x: 3000, y: 400 } }, 0, area, displays)).toEqual({ x: WIDGET_GAP, y: 30 + WIDGET_GAP })
-    expect(placeWindow({ ...data, layer: 'normal', position: undefined }, 0, area, displays)).toEqual({ x: WIDGET_GAP, y: 30 + WIDGET_GAP })
-  })
-
-  it('counts a window that overlaps a display edge as on the display', () => {
-    expect(touchesDisplay({ x: 1430, y: 10, width: 320, height: 300 }, displays)).toBe(true)
-    expect(touchesDisplay({ x: 1440, y: 10, width: 320, height: 300 }, displays)).toBe(false)
-    expect(touchesDisplay({ x: -320, y: 10, width: 320, height: 300 }, displays)).toBe(false)
-  })
-
-  it('gives a new widget the layer top, no lock, no position, 320 by 300, no resize, and no chip', () => {
-    expect(newWindowData()).toEqual({
-      layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false, minimised: false,
-      chipPosition: undefined,
-    })
-  })
-
-  it('keeps a stored chip position on a display, and falls back to the window position off the displays', () => {
-    const size = { width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT }
-    expect(placeChip({ x: 600, y: 420 }, { x: 100, y: 100 }, displays, size)).toEqual({ x: 600, y: 420 })
-    expect(placeChip({ x: 3000, y: 420 }, { x: 100, y: 100 }, displays, size)).toEqual({ x: 100, y: 100 })
-    expect(placeChip(undefined, { x: 100, y: 100 }, displays, size)).toEqual({ x: 100, y: 100 })
-  })
-})
-
-describe('the window data of the Host', () => {
-  const host = {
-    layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true,
-    minimised: false, chipPosition: undefined,
-  }
-  const noChip = { title: undefined, value: undefined }
-
-  it('parses the window data of a frame, and gives the default for each missing or bad field', () => {
-    expect(parseWindowData({
-      shown: false, layer: 'normal', locked: true, x: -20, y: 60, chipX: 310, chipY: 220, width: 400, height: 200,
-      resizable: true, minimised: true, chosen: ['x', 'y', 'chipX', 'chipY'],
-    }, true, { title: 'Sample', value: '7' }))
-      .toEqual({
-        shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, chipPosition: { x: 310, y: 220 },
-        width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' },
-      })
-    expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false, chip: noChip })
-    expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes' }, undefined, { title: 4, value: '' }))
-      .toEqual({ ...newWindowData(), shown: true, chip: noChip })
-    expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
-  })
-
-  it('shows each choice that waits over the data of the Host', () => {
-    expect(withPending(host, undefined)).toEqual(host)
-    expect(withPending(host, { layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 9, y: 8 }, size: { width: 500, height: 300 } }))
-      .toEqual({ ...host, layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 9, y: 8 }, width: 500, height: 300 })
-    expect(withPending(host, { minimised: true })).toEqual({ ...host, minimised: true })
-    expect(withPending({ ...host, minimised: true }, { minimised: false })).toEqual(host)
-  })
-
-  it('sends a choice as the body of the route, and keeps only a choice that changed during the send', () => {
-    expect(choiceBody({ layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 7, y: 8 }, size: { width: 500, height: 300 } }))
-      .toEqual({ layer: 'normal', x: 1, y: 2, chipX: 7, chipY: 8, width: 500, height: 300 })
-    expect(choiceBody({ shown: false })).toEqual({ shown: false })
-    expect(choiceBody({ minimised: true })).toEqual({ minimised: true })
-    expect(choiceBody({ minimised: false })).toEqual({ minimised: false })
-    expect(settleChoice({ minimised: false, layer: 'normal' }, { minimised: true })).toEqual({ minimised: false, layer: 'normal' })
-    expect(settleChoice({ minimised: true }, { minimised: true })).toBeUndefined()
-    expect(settleChoice({ chipPosition: { x: 7, y: 8 } }, { chipPosition: { x: 7, y: 8 } })).toBeUndefined()
-    expect(settleChoice({ chipPosition: { x: 9, y: 8 } }, { chipPosition: { x: 7, y: 8 } })).toEqual({ chipPosition: { x: 9, y: 8 } })
-    expect(settleChoice({ shown: false, layer: 'normal' }, { shown: false })).toEqual({ layer: 'normal' })
-    expect(settleChoice({ shown: false }, { layer: 'top' })).toEqual({ shown: false })
-    expect(settleChoice({ layer: 'normal', position: { x: 1, y: 2 } }, { layer: 'normal', position: { x: 1, y: 2 } })).toBeUndefined()
-    expect(settleChoice({ layer: 'top' }, { layer: 'normal' })).toEqual({ layer: 'top' })
-    expect(settleChoice({ position: { x: 3, y: 2 } }, { position: { x: 1, y: 2 } })).toEqual({ position: { x: 3, y: 2 } })
-    expect(settleChoice(undefined, { layer: 'top' })).toBeUndefined()
   })
 })

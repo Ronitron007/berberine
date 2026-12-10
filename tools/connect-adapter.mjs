@@ -182,7 +182,7 @@ async function main() {
   let inspectPort = await freePort()
   let host = await startHost(port, inspectPort)
   const first = await until('the port file', () => portFile())
-  let inspector = await connectInspector(inspectPort)
+  const inspector = await connectInspector(inspectPort)
   const before = await inspector.run(LAST)
   check("lastRequests()['test-app'] is absent before", before['test-app'] === undefined, JSON.stringify(before))
 

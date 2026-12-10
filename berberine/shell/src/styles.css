@@ -107,7 +107,8 @@ body {
 }
 
 /* Shell chrome: loading/error/empty. Plain CSS, no Tailwind needed. */
-.brne-surface { background: var(--card); border-radius: var(--dsw-radius-xl); padding: 12px; box-sizing: border-box; width: 100%; }
+/* min-height: the native window is opaque white under the transparent body, so the card fills the window. */
+.brne-surface { background: var(--card); border-radius: var(--dsw-radius-xl); padding: 12px; box-sizing: border-box; width: 100%; min-height: 100vh; }
 .brne-state { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px; color: var(--muted-foreground); }
 .brne-state strong { color: var(--foreground); font-weight: 500; }
 .brne-state--error strong { color: var(--dsw-alias-state-error-primary); }

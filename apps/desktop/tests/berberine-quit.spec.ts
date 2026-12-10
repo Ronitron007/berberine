@@ -46,7 +46,8 @@ function projectWithHost(): string {
 
 async function answerOf(onQuit: (() => void) | undefined): Promise<unknown> {
   const runtime = projectWithHost()
-  const host = new DesktopHostProcess(process.execPath, runtime, runtime, { environment: process.env, ...(onQuit === undefined ? {} : { onQuit }) })
+  const options = { environment: process.env, ...(onQuit === undefined ? {} : { onQuit }) }
+  const host = new DesktopHostProcess(process.execPath, runtime, runtime, options)
   hosts.push(host)
   await host.start()
   const file = join(runtime, 'quit-answer.json')

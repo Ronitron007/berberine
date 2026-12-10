@@ -344,6 +344,8 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - Each shortcut has one row with its name, its key, and its status. The row has three controls: Change, Turn off, and Reset.
 
+- The section shows the note "If another app uses the same key, both react." (`window_manager.shortcuts.keys`).
+
 - Change starts a recording. The next key press with its modifiers becomes the new key. Escape stops the recording and keeps the old key.
 
 - During a recording, Electron main stops each global shortcut with `globalShortcut.setSuspended(true)`. Thus a press of a current key goes to the recording, and its action does not run.
@@ -374,7 +376,9 @@ Electron main checks each new key. A key that fails a rule does not change the s
 
 - The two shortcuts can not have the same key. The key of the other shortcut gives `same-key`.
 
-- When another app holds the key, `globalShortcut.register` gives false. Then the shortcut keeps its old key, and the change gives `in-use`.
+- When another app uses the same key, macOS gives each press to both apps. `globalShortcut.register` still gives true. Thus Electron main can not see the clash. The operator accepted this limit on 2026-12-10. A clash check is later work ([Ronitron07/deepWidgets#321](https://github.com/Ronitron007/deepWidgets/issues/321)).
+
+- When macOS refuses a key, `globalShortcut.register` gives false. Then the shortcut keeps its old key, and the change gives `refused`.
 
 - The page sends the physical key code (`KeyboardEvent.code`) and the modifiers. Electron main makes the accelerator from them. Electron maps a global key to its position on the US layout (electron/electron#19747). Thus the physical code is the key that works on each layout.
 
@@ -384,7 +388,7 @@ The status of a shortcut is one of these values:
 |---|---|
 | `on` | Electron main registered the key. |
 | `off` | The shortcut has no key. |
-| `in-use` | The stored key did not register at the start, because another app holds it. The row names the key. Change gives a new key. |
+| `refused` | macOS refused the stored key at the start. The row names the key. Change gives a new key. |
 
 ### The shortcut file `window_manager.shortcuts.file`
 
@@ -425,7 +429,7 @@ The DSH shortcut service is not a part of this design. It acts only in the focus
 | `needs-modifier` | A new shortcut key has no ⌘ and no ⌃ (`window_manager.shortcuts.keys`) |
 | `bad-key` | A new shortcut key has no key that is not a modifier, or more than one |
 | `same-key` | A new shortcut key is the key of the other shortcut |
-| `in-use` | Another app holds the new shortcut key |
+| `refused` | macOS refused the new shortcut key, so `globalShortcut.register` gave false |
 | `bad-file` | The shortcut file does not parse (`window_manager.shortcuts.file`) |
 | `write-failed` | Electron main could not write the shortcut file. The shortcut keeps its old key. |
 | `platform` | A shortcut request reaches Electron main on Windows or Linux, which have no shortcuts |
@@ -465,7 +469,8 @@ The operator did not decide these items. A later decision can change each one.
 | A window of the type `desktop` gets no focus, no key events, and no mouse events. | verified (Electron docs) |
 | The MCP core 2.2.0 has `ImageContentSchema`. | verified (read the package) |
 | Electron 44.7.0 has `globalShortcut` with `register`, `registerAll`, `unregister`, `isRegistered`, `setSuspended`, and `isSuspended`. | verified (`electron.d.ts`) |
-| `globalShortcut.register` gives false when another app holds the key. `isRegistered` gives true only for a key of this app. | verified (the doc text in `electron.d.ts`), not run on macOS |
+| `globalShortcut.register` gives true for a key that another app holds. `isRegistered` gives true only for a key of this app. | verified (spike of `wm.shortcuts`, two runs) |
+| `showInactive()` puts a window of the layer `normal` above the window of another app. The front app does not change. `moveTop()` and a short `setAlwaysOnTop(true)` do not move the window. | verified (spike of `wm.shortcuts`, one run on 2026-12-10). In that run, the second app was not the front app. |
 | macOS 15 refuses a global key whose modifiers are only ⌥, only ⇧, or only ⌥ and ⇧. Reports do not agree if macOS 15.2 removed this rule. | inferred (Apple developer forums, thread 763878) |
 | No code of the repository calls `globalShortcut`. | verified (`git grep globalShortcut`) |
 | The DSH shortcut service catches keys only in the focused DSH window. | verified (read `apps/desktop/src/keyboard.ts`) |
@@ -481,11 +486,11 @@ The operator did not decide these items. A later decision can change each one.
 
 - **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `clamp_misses_window_mostly_off_screen` and `check_misses_hide_and_poll_stop` also wait. The operator accepted `page_drag_area_takes_bar_clicks` on 2026-11-29 and does not want a fix now. The goal is a product that people like to use first, not a hardened one. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
 
-- **Bring to front with no focus:** nobody checked which Electron call puts a window of the layer `normal` in front of the front app, with no change of the front app. The candidates are `moveTop()`, `showInactive()`, and a short `setAlwaysOnTop(true)`. The unit `wm.shortcuts` checks it first. If no call works, the unit stops and reports.
+- **Bring to front with no focus:** closed on 2026-12-10. The spike of `wm.shortcuts` found that `showInactive()` works (`window_manager.checked`).
 
-- **A key of another app:** nobody checked on macOS that `globalShortcut.register` gives false for a key that another app holds. The unit `wm.shortcuts` checks it first. If `register` gives true, the unit stops and reports.
+- **A key of another app:** closed on 2026-12-10. `register` gives true. The operator accepted this limit (`window_manager.shortcuts.keys`).
 
-- **A recording of a key of another app:** macOS can send a press of that key to the other app, not to the panel. This is inferred in the review of `wm.shortcuts`. Then a recording never gets that key. Thus `in-use` shows only for a key that registers at the start. The smoke check sends its key with page input, so it does not show this. The spike of `wm.shortcuts` records the result.
+- **A recording of a key of another app:** macOS can send a press of that key to the other app, not to the panel. Then a recording does not get that key. The review of `wm.shortcuts` inferred this.
 
 - **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 

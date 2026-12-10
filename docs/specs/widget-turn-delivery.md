@@ -132,8 +132,8 @@ Rules:
 | Result | Meaning |
 |---|---|
 | `{status: "changed", cursor, changes}` | Each match after `since`, in order. `cursor` is the place after the last record that the host examined. |
-| `{status: "timeout", cursor}` | No match up to `cursor`. Call again from it. |
-| `{status: "reset", cursor}` | The log can not answer from `since`. Read `widget_list` and the widgets again, then wait from `cursor`. |
+| `{status: "timeout", cursor, nextStep}` | No match up to `cursor`. `nextStep` tells the agent to call `widget_await` again with `since` set to `cursor` if still waiting, instead of polling or external timers. |
+| `{status: "reset", cursor, nextStep}` | The log can not answer from `since`. `nextStep` tells the agent to call `widget_list` and `widget_describe`, then wait from the new cursor. |
 | A tool error | Bad input, the mode refusal, or `server-stopped` (`turn_delivery.ends`). |
 
 Notes on the result shape `turn_delivery.tool.shape`:
