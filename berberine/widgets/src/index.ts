@@ -18,7 +18,6 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { readJson, writeJsonSync } from './records.ts'
-
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -2408,3 +2407,4 @@ export function apply(ctx: Context, config: Config): void {
   new WidgetsService(ctx, runtime)
   new WidgetRecordsService(ctx, runtime)
 }
+export * from './storage-migrate.ts'

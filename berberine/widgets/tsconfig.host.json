@@ -10,6 +10,8 @@
     "src/index.ts",
     "src/isolation.ts",
     "src/records.ts",
+    "src/storage-migrate.ts",
+    "src/storage-writer.ts",
     "src/watchdog.ts",
     "src/watchdog-worker.ts"
   ],
