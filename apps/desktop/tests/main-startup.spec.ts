@@ -366,6 +366,10 @@ vi.mock('electron', () => ({
   powerMonitor: harness.powerMonitor,
   Tray: harness.FakeTray,
   nativeImage: { createFromPath: (path: string) => ({ path }) },
+  // berberine window_manager.shortcuts: Electron main registers the global keys of the widget windows at its start.
+  globalShortcut: {
+    register: () => true, unregister: () => {}, isRegistered: () => false, setSuspended: () => {}, isSuspended: () => false,
+  },
 }))
 vi.mock('../src/background-notice.ts', () => ({ DesktopBackgroundNotice: class {
   constructor(options: { markerPath: string }) { harness.backgroundNotice.markerPath = options.markerPath }

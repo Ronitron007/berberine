@@ -78,6 +78,9 @@ import { DesktopBackgroundNotice } from './background-notice.ts'
 import { DesktopTraceSteps, openTraceWindow } from './berberine-trace.ts'
 // berberine-trim: widget_mvp.windows opens one panel window for each widget.
 import { DesktopWidgetWindows } from './berberine-windows.ts'
+// berberine-trim: added imports; window_manager.shortcuts.
+import { globalShortcut } from 'electron'
+import { DesktopShortcuts, shortcutFileStore } from './berberine-shortcuts.ts'
 // berberine-trim: widget_phase2.isolation.supervisor restarts a Host that exits unexpectedly.
 import { DesktopHostSupervisor } from './berberine-supervisor.ts'
 // berberine-trim: safe_host.port. Electron main owns the MCP port and forwards each request to the current Host.
@@ -547,6 +550,19 @@ async function main(): Promise<void> {
   // berberine-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
   // calls it too, so both reach the confirmation of before-quit. Added line.
   const requestQuit = (): void => { app.quit() }
+  // berberine-trim: window_manager.shortcuts. The global keys Bring all to front and Minimise all of the widget
+  // windows; only macOS registers keys. The app is ready here, and the data home has its new name. Added lines.
+  const widgetShortcuts = new DesktopShortcuts({
+    shortcut: globalShortcut,
+    platform: process.platform,
+    ...shortcutFileStore(resolveDshHome(undefined, process.env)),
+    actions: { front: () => { widgetWindows.bringAllToFront() }, minimise: () => { widgetWindows.minimiseAll() } },
+  })
+  widgetShortcuts.start()
+  app.on('will-quit', () => { widgetShortcuts.stop() })
+  // A recording ends when the panel loses the focus, which a close of the panel also does, and when its page ends.
+  app.on('browser-window-blur', (_event, window) => { if (window === menuBar?.panel) widgetShortcuts.panelClosed() })
+  app.on('render-process-gone', (_event, contents) => { if (contents === menuBar?.panel?.webContents) widgetShortcuts.panelClosed() })
   /**
    * The operating system is ending the session: the quit skips its confirmation. Windows sets it
    * on the definitive session-end message. macOS sets it on the power-off notification, which
@@ -681,6 +697,8 @@ async function main(): Promise<void> {
       onLoginItem: open => loginItem.answer(open),
       onScreenshot: slug => captureWidget(slug, widgetWindows.captureTarget(slug)),
       onQuit: requestQuit,
+      // berberine-trim: added option; window_manager.shortcuts. The section Shortcuts of the Settings tab.
+      onShortcuts: request => widgetShortcuts.answer(request),
     })
     return {
       start: async () => {

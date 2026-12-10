@@ -72,7 +72,9 @@ export const CATALOG = 'berberine-main@1'
  * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `show`,
  * `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, and `program` with the slug
  * of the widget, then run `refresh`. Show all and Hide all call `show` or `hide` one time for each window. Quit in the
- * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`. The controls of
+ * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`.
+ * The rows of `Shortcuts` call `recordShortcut`, `stopRecording`, `setShortcut`, `turnOffShortcut`, and `resetShortcut`,
+ * then run `refresh` (`window_manager.shortcuts.change`). The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
  * one closed line (`main_widget.settings`). The query `connectApps` feeds the Connect tab (`connect.wizard`). The buttons of `ConnectApps` call
@@ -83,10 +85,10 @@ export const CATALOG = 'berberine-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null})
+s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null})
 c = Query("connectApps", {}, {apps: null})
 `
 
@@ -192,6 +194,11 @@ const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
+const shortcutIdInput = z.object({ id: z.enum(['front', 'minimise']) })
+const shortcutKeyInput = z.object({
+  id: z.enum(['front', 'minimise']),
+  key: z.object({ code: z.string().min(1).max(32), control: z.boolean(), alt: z.boolean(), shift: z.boolean(), meta: z.boolean() }),
+})
 
 /** An add or a removal of the entry `berberine` of one chat app. */
 export type ConnectKind = 'add' | 'remove'
@@ -302,6 +309,89 @@ function askLoginItem(next: { id: number }, open: boolean | null): Promise<Login
   })
 }
 
+/** One row of the section Shortcuts (`window_manager.shortcuts`). Same shape as `apps/desktop/src/berberine-shortcuts.ts`. */
+const shortcutRowSchema = z.object({
+  id: z.enum(['front', 'minimise']),
+  name: z.string(),
+  accelerator: z.string().nullable(),
+  keys: z.array(z.string()),
+  status: z.enum(['on', 'off', 'in-use']),
+  isDefault: z.boolean(),
+})
+
+/** The state of the shortcuts that Electron main gives. Same shape as `ShortcutsState` of `apps/desktop/src/berberine-shortcuts.ts`. */
+const shortcutsStateSchema = z.union([
+  z.object({
+    available: z.literal(true),
+    rows: z.array(shortcutRowSchema),
+    recording: z.enum(['front', 'minimise']).nullable(),
+    file: z.string(),
+    fileError: z.string().optional(),
+  }),
+  z.object({ available: z.literal(false), reason: z.literal('platform') }),
+])
+export type ShortcutsState = z.infer<typeof shortcutsStateSchema>
+
+/** The code of a refusal of Electron main for a shortcut (`window_manager.errors`). */
+type ShortcutRefusal = 'needs-modifier' | 'bad-key' | 'same-key' | 'in-use' | 'bad-file' | 'platform' | 'write-failed'
+const SHORTCUT_REFUSALS = ['needs-modifier', 'bad-key', 'same-key', 'in-use', 'bad-file', 'platform', 'write-failed', 'unavailable'] as const
+
+/** The answer of Electron main, parsed at this boundary. A refusal carries the state that stays. */
+const shortcutsAnswerSchema = z.union([
+  z.object({ ok: z.literal(true), state: shortcutsStateSchema }),
+  z.object({ ok: z.literal(false), code: z.enum(SHORTCUT_REFUSALS), message: z.string(), state: shortcutsStateSchema.optional() }),
+])
+type ShortcutsAnswer = z.infer<typeof shortcutsAnswerSchema>
+
+/** One request of the section Shortcuts to Electron main. */
+type ShortcutsOp =
+  | { op: 'get' } | { op: 'stop-record' }
+  | { op: 'off' | 'reset' | 'record', id: 'front' | 'minimise' }
+  | { op: 'set', id: 'front' | 'minimise', key: z.infer<typeof shortcutKeyInput>['key'] }
+
+/** The IPC message of the shortcuts between the host and Electron main. It is `SHORTCUTS_MESSAGE` of `apps/desktop/src/berberine-shortcuts.ts`. */
+const SHORTCUTS_MESSAGE = 'berberine-shortcuts'
+/**
+ * Electron main answers after at most one write of the shortcut file. The wait ends well before
+ * {@link SETTINGS_TIMEOUT_MS}, as the wait of the login item does.
+ */
+const SHORTCUTS_LIMIT_MS = 2_000
+
+/**
+ * Ask Electron main for the shortcuts: read them, or change one and read them back. A host with no IPC channel, such as
+ * a CLI host, has no Electron main and no shortcuts.
+ */
+function askShortcuts(next: { id: number }, request: ShortcutsOp): Promise<ShortcutsAnswer> {
+  return new Promise((resolve) => {
+    if (!process.connected || process.send === undefined) {
+      resolve({ ok: false, code: 'unavailable', message: 'this host has no Electron main, so it has no shortcuts' })
+      return
+    }
+    const callId = next.id++
+    const listen = (message: unknown): void => {
+      const value = message as { type?: unknown, callId?: unknown, answer?: unknown } | null
+      if (typeof value !== 'object' || value === null || value.type !== SHORTCUTS_MESSAGE || value.callId !== callId) return
+      done()
+      const parsed = shortcutsAnswerSchema.safeParse(value.answer)
+      resolve(parsed.success ? parsed.data : { ok: false, code: 'unavailable', message: `Electron main gave an answer in a shape that the host can not read: ${z.prettifyError(parsed.error)}` })
+    }
+    const timer = setTimeout(() => {
+      done()
+      resolve({ ok: false, code: 'unavailable', message: `Electron main did not answer in ${String(SHORTCUTS_LIMIT_MS)} ms; the shortcuts are unknown` })
+    }, SHORTCUTS_LIMIT_MS)
+    function done(): void {
+      clearTimeout(timer)
+      process.off('message', listen)
+    }
+    process.on('message', listen)
+    process.send({ type: SHORTCUTS_MESSAGE, callId, ...request }, (error: Error | null) => {
+      if (error === null) return
+      done()
+      resolve({ ok: false, code: 'unavailable', message: `the host could not ask Electron main: ${error.message}` })
+    })
+  })
+}
+
 /** The IPC message of a quit, from the host to Electron main. It is `QUIT_MESSAGE` of `apps/desktop/src/berberine-quit.ts`. */
 const QUIT_MESSAGE = 'berberine-quit'
 /** Electron main calls `app.quit()` and answers at once. The confirmation of `before-quit` stays in Electron main. */
@@ -359,6 +449,7 @@ export interface MainSettings {
   kit: MainAnswer<MainKit>
   port: MainAnswer<PortSetting>
   loginItem: MainAnswer<LoginItemSetting>
+  shortcuts: MainAnswer<ShortcutsState>
 }
 
 /**
@@ -367,7 +458,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy'
+  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -681,6 +772,7 @@ export function apply(ctx: Context): void {
   const loginCalls = { id: 1 }
   /** The ids of the quit calls to Electron main. */
   const quitCalls = { id: 1 }
+  const shortcutCalls = { id: 1 }
 
   /**
    * main_widget.widgets: reload the agent widget `slug` through the installer, the same call as `widget_reload`. A
@@ -719,13 +811,15 @@ export function apply(ctx: Context): void {
   /** Each section of the Settings tab that the host fills. A section that fails gives its refusal; the others still show. */
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kit, port, loginItem] = await Promise.all([
+    const [modes, kit, port, loginItem, shortcuts] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
       kitAnswer(),
       mcp === undefined ? noMcp() : host(() => mcp.port()).then((value): MainAnswer<PortSetting> => ({ ok: true, ...value })),
       askLoginItem(loginCalls, null).then(loginItemResult),
+      askShortcuts(shortcutCalls, { op: 'get' }).then((reply): MainAnswer<ShortcutsState> => reply.ok
+        ? { ok: true, ...reply.state } : { ok: false, code: reply.code, message: reply.message }),
     ])
-    return { modes, kit, port, loginItem }
+    return { modes, kit, port, loginItem, shortcuts }
   }
 
   /** The kit section for a host with no service `kit` (`kit.pane.actions`), as {@link noMcp} for the MCP sections. */
@@ -850,6 +944,16 @@ export function apply(ctx: Context): void {
     return { app: id, change }
   }
 
+  /**
+   * One change of the section Shortcuts through Electron main (`window_manager.shortcuts.change`). Electron main checks
+   * each key, so a refusal keeps its code.
+   */
+  async function changeShortcut(request: ShortcutsOp): Promise<{ state: ShortcutsState }> {
+    const reply = await askShortcuts(shortcutCalls, request)
+    if (!reply.ok) return refuse(reply.code, reply.message)
+    return { state: reply.state }
+  }
+
   /** Set the login item through Electron main, which reads its status back. A dev run refuses with `dev-run`. */
   async function setLoginItem(open: boolean): Promise<LoginItemSetting> {
     const reply = await askLoginItem(loginCalls, open)
@@ -882,6 +986,11 @@ export function apply(ctx: Context): void {
         timeoutMs: SETTINGS_TIMEOUT_MS,
         handler: ({ open }) => answer(() => setLoginItem(open)),
       },
+      { name: 'recordShortcut', kind: 'mutation', args: shortcutIdInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ id }) => answer(() => changeShortcut({ op: 'record', id })) },
+      { name: 'stopRecording', kind: 'mutation', timeoutMs: SETTINGS_TIMEOUT_MS, handler: () => answer(() => changeShortcut({ op: 'stop-record' })) },
+      { name: 'setShortcut', kind: 'mutation', args: shortcutKeyInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ id, key }) => answer(() => changeShortcut({ op: 'set', id, key })) },
+      { name: 'turnOffShortcut', kind: 'mutation', args: shortcutIdInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ id }) => answer(() => changeShortcut({ op: 'off', id })) },
+      { name: 'resetShortcut', kind: 'mutation', args: shortcutIdInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ id }) => answer(() => changeShortcut({ op: 'reset', id })) },
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
       { name: 'kitRemove', kind: 'mutation', args: kitRemoveInput, handler: ({ name }) => answer(() => startKitChange({ kind: 'remove', name })) },
       { name: 'setRefuseBuilds', kind: 'mutation', args: refuseBuildsInput, handler: ({ names }) => answer(() => setRefuseBuilds(names)) },

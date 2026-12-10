@@ -819,11 +819,39 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Minimise in the more menu of the header, a click of its window button, a double click on its drag area, and a click
-   * on the chip (`window_manager.header`, `window_manager.pill`). Minimise hides the window and shows its chip. A click
-   * on the chip closes the chip and shows the window again: its size and place did not change while it was a chip. The
-   * Host gets `minimised` as an operator choice, so the chip stays through a Host start, a Turn off and Turn on, and an
-   * agent reinstall.
+   * The shortcut Minimise all (`window_manager.shortcuts.minimise`): Minimise of the header for each shown window that
+   * is not minimised. A hidden window stays hidden and does not get the minimised state. Each window gets the minimised
+   * state as an operator choice through {@link minimiseChosen}, the path of the window button and of Minimise in the
+   * more menu of the header.
+   */
+  minimiseAll(): void {
+    for (const [slug, entry] of this.windows) {
+      if (!entry.shown || entry.window.isDestroyed() || this.data.get(slug)?.minimised === true) continue
+      this.minimiseChosen(slug, true)
+    }
+  }
+
+  /**
+   * The shortcut Bring all to front (`window_manager.shortcuts.front`): each shown window that is not minimised comes in
+   * front of the windows of the other apps. The app in front keeps the focus, and each window stays on its desktop. A
+   * window whose page did not load yet is not visible, and it shows when its load ends, as before. It writes no window
+   * data.
+   */
+  bringAllToFront(): void {
+    for (const [slug, entry] of this.windows) {
+      const { window } = entry
+      if (!entry.shown || window.isDestroyed() || !window.isVisible() || this.data.get(slug)?.minimised === true) continue
+      // showInactive orders a visible window to the front of its level with no activation of the app.
+      window.showInactive()
+    }
+  }
+
+  /**
+   * Minimise in the more menu of the header, a click of its window button, a double click on its drag area, the shortcut
+   * Minimise all, and a click on the chip (`window_manager.header`, `window_manager.shortcuts.minimise`,
+   * `window_manager.pill`). Minimise hides the window and shows its chip. A click on the chip closes the chip and shows
+   * the window again: its size and place did not change while it was a chip. The Host gets `minimised` as an operator
+   * choice, so the chip stays through a Host start, a Turn off and Turn on, and an agent reinstall.
    * @param minimised - true for Minimise, false for a click on the chip.
    */
   private minimiseChosen(slug: string, minimised: boolean): void {
