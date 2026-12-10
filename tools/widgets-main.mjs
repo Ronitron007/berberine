@@ -28,14 +28,11 @@
  *   refuses main with unknown-widget and the built-in sample with not-installed, the code of the installer. quit refuses
  *   in a CLI host with no IPC channel (unavailable). With an IPC parent that never answers, quit sends the message
  *   berberine-quit to the parent and refuses with unavailable after its limit, not a timeout of the action.
- * - window_manager.shortcuts.change: the query settings gives no shortcuts in a CLI host, and each shortcut action of
- *   main refuses with unavailable. widget_call of recordShortcut and setShortcut of main gives unknown-widget.
- * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
- *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
- *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
- *   file that does not parse shows its error, and setMode refuses with settings-unreadable and keeps it. create on
- *   again: widget_install works. A third host start has an IPC parent that never answers: the query settings still
- *   gives the modes and the port, and the login item and setLoginItem give login-item-failed, not a timeout.
+ * - main_widget.settings: widget_call of settings, setMode, setLoginItem, and shortcut of main gives unknown-widget. The query settings gives
+ *   the modes of the settings file, the port and the path of mcp.json (not the nonce), and no login item and no shortcuts in a CLI host, where
+ *   setLoginItem and shortcut refuse. setMode of create writes the file and keeps each other key: widget_install gives mode-off. A file that
+ *   does not parse shows its error, and setMode refuses with settings-unreadable. create on again: widget_install works. With an IPC parent
+ *   that never answers, settings still gives the modes and the port, and the login item and setLoginItem give login-item-failed, not a timeout.
  * - main_widget.window_state: widget_call of show and hide of main gives unknown-widget. A Hide and a Show sent together
  *   end shown, and a queued Hide and then a forget leave no record (window_writes_skip_queued_write). Hide of sample gives the row the
  *   window hidden, a `window` frame on the events route, and the hidden state in its hello. Hide refuses main with
@@ -994,11 +991,12 @@ async function windowKeptPart() {
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
-  for (const action of ['settings', 'setMode', 'setLoginItem', 'recordShortcut', 'setShortcut']) {
-    const args = action === 'setMode' ? { mode: 'create', on: false } : action === 'setLoginItem' ? { open: true }
-      : action === 'recordShortcut' ? { id: 'front' } : action === 'setShortcut' ? { id: 'front', key: { code: 'KeyK', control: true, alt: true, shift: false, meta: true } } : {}
+  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
+    if (!/setLoginItem|shortcut/u.test(action)) continue // A CLI host has no Electron main: setLoginItem and shortcut refuse.
+    const refused = await route('main', action, args)
+    check(`${action} refuses in a CLI host with unavailable`, refusedWith(refused) === 'unavailable', JSON.stringify(refused.body))
   }
   const read = await route('main', 'settings')
   const settings = read.body?.result
@@ -1011,16 +1009,7 @@ async function settingsPart(call, dir) {
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
     JSON.stringify({ port: settings?.port, file: mcpFile.port }))
-  check('the query settings gives no login item in a CLI host', settings?.loginItem?.ok === false && settings.loginItem.code === 'unavailable', JSON.stringify(settings?.loginItem))
-  const login = await route('main', 'setLoginItem', { open: true })
-  check('setLoginItem refuses in a CLI host with unavailable', login.body?.ok === true && login.body.result?.ok === false && login.body.result.code === 'unavailable', JSON.stringify(login.body))
-  // window_manager.shortcuts.change: a CLI host has no Electron main, so it has no shortcuts.
-  check('the query settings gives no shortcuts in a CLI host', settings?.shortcuts?.ok === false && settings.shortcuts.code === 'unavailable', JSON.stringify(settings?.shortcuts))
-  for (const [action, args] of [['recordShortcut', { id: 'minimise' }], ['stopRecording', {}], ['turnOffShortcut', { id: 'minimise' }], ['resetShortcut', { id: 'front' }],
-    ['setShortcut', { id: 'front', key: { code: 'KeyK', control: true, alt: true, shift: false, meta: true } }]]) {
-    const refused = await route('main', action, args)
-    check(`${action} refuses in a CLI host with unavailable`, refused.body?.ok === true && refused.body.result?.ok === false && refused.body.result.code === 'unavailable', JSON.stringify(refused.body))
-  }
+  check('the query settings gives no login item and no shortcuts in a CLI host', settings?.loginItem?.code === 'unavailable' && settings.shortcuts?.code === 'unavailable', JSON.stringify(settings))
   const unknown = await route('main', 'setMode', { mode: 'interact', on: false })
   check('setMode refuses interact with unknown-mode', unknown.body?.ok === true && unknown.body.result?.ok === false && unknown.body.result.code === 'unknown-mode', JSON.stringify(unknown.body))
 

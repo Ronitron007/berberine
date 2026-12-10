@@ -3,14 +3,11 @@
  * the MCP port, the widget kit and the approved agents under the closed line Advanced, and Quit as the last row. The data comes from the query `settings` of main. A switch
  * calls one action of main (`setMode`, `setLoginItem`), shows the answer at once, and then runs `refresh`, so the query
  * reads the files and Electron main again. The controls of the widget kit (`kit.pane.view`) call `kitAdd`, `kitRemove`,
- * and `setRefuseBuilds` the same way. The rows of the section Shortcuts (`window_manager.shortcuts.change`) call
- * `recordShortcut`, `setShortcut`, `stopRecording`, `turnOffShortcut`, and `resetShortcut`. The page talks only to the
- * host (`widget.page_channel`).
+ * and `setRefuseBuilds` the same way. The page talks only to the host (`widget.page_channel`).
  * @module @berberine/shell/main-widget/settings
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
-import { useHotkeyRecorder } from '@tanstack/react-hotkeys'
 import { usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
@@ -60,7 +57,7 @@ export function CallError({ message }: { message: string | undefined }) {
  * The call of one switch: the wait, the refusal, and the count of the calls that ended (`data-done`, for the smoke).
  * `run` gives the result of a call that worked, or undefined.
  */
-function useSwitchCall() {
+export function useSwitchCall() {
   const call = useCall()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
@@ -473,162 +470,6 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
           ? <p className="brnem-section-note" data-brne="login-note">Launch at login works only on macOS.</p>
           : shown.status === undefined ? null : <p className="brnem-section-note" data-brne="login-hint">{STATUS_HINT[shown.status]}</p>}
       <CallError message={control.error} />
-    </Section>
-  )
-}
-
-/** One row of the section Shortcuts. Same shape as `ShortcutRow` of `apps/desktop/src/berberine-shortcuts.ts`. */
-const ShortcutRowSchema = z.object({
-  id: z.enum(['front', 'minimise']),
-  name: z.string(),
-  accelerator: z.string().nullable(),
-  keys: z.array(z.string()),
-  status: z.enum(['on', 'off', 'in-use']),
-  isDefault: z.boolean(),
-})
-type ShortcutId = z.infer<typeof ShortcutRowSchema>['id']
-
-/** The time limit of a recording, the same as `RECORD_LIMIT_MS` of `apps/desktop/src/berberine-shortcuts.ts` (`window_manager.shortcuts.change`). */
-const RECORD_LIMIT_MS = 30_000
-
-/** The part `shortcuts` of the query `settings`: the state of Electron main, or a refusal. */
-const ShortcutsAnswerSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    available: z.literal(true),
-    rows: z.array(ShortcutRowSchema),
-    recording: z.enum(['front', 'minimise']).nullable(),
-    file: z.string(),
-    fileError: z.string().optional(),
-  }),
-  z.object({ ok: z.literal(true), available: z.literal(false), reason: z.literal('platform') }),
-  z.object({ ok: z.literal(false), code: z.string(), message: z.string() }),
-])
-
-/**
- * The section Shortcuts (`window_manager.shortcuts.change`): one row for Bring all to front and one for Minimise all,
- * each with its key, its status, Change, Turn off, and Reset. Change asks Electron main to stop the keys first, and only
- * then the page records the next key by its physical code. Escape, Tab, Backspace, Delete, a loss of focus, or the time
- * limit stops the recording. Electron main checks each key, so the row shows its refusal.
- */
-export function ShortcutsView({ shortcuts, refresh }: { shortcuts: unknown, refresh: () => void }) {
-  const control = useSwitchCall()
-  const [recording, setRecording] = useState<ShortcutId | undefined>(undefined)
-  // The row of the last call: its refusal shows in that row (window_manager.shortcuts.keys).
-  const [errorRow, setErrorRow] = useState<ShortcutId | undefined>(undefined)
-  const target = useRef<ShortcutId | undefined>(undefined)
-  const limit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  /** End the recording of the page. Gives the id that was recording, or undefined. */
-  function endRecording(): ShortcutId | undefined {
-    const id = target.current
-    target.current = undefined
-    clearTimeout(limit.current)
-    limit.current = undefined
-    setRecording(undefined)
-    return id
-  }
-  /** Escape, a press of Backspace or Delete with no modifier, a loss of focus, and the time limit stop the recording and keep the old key. */
-  function stopRecording(): void {
-    if (endRecording() === undefined) return
-    void control.run('stopRecording', {}).then(() => { refresh() })
-  }
-  const recorder = useHotkeyRecorder({
-    recordBy: 'code',
-    platform: 'mac',
-    cancelOnBlur: true,
-    onRecord: (_hotkey, { event }) => {
-      const id = endRecording()
-      if (id === undefined) return
-      void control.run('setShortcut', { id, key: { code: event.code, control: event.ctrlKey, alt: event.altKey, shift: event.shiftKey, meta: event.metaKey } })
-        .then(() => { refresh() })
-    },
-    onCancel: stopRecording,
-    // The recorder stops itself at Backspace or Delete with no modifier, and then calls only onClear.
-    onClear: stopRecording,
-  })
-  useEffect(() => () => { clearTimeout(limit.current) }, [])
-  const parsed = shortcuts === null || shortcuts === undefined ? undefined : ShortcutsAnswerSchema.safeParse(shortcuts)
-  const mainRecording = parsed?.success === true && parsed.data.ok && parsed.data.available ? parsed.data.recording : null
-  // When Electron main gives no recording (its time limit, or the panel closed), the page stops its recorder too.
-  useEffect(() => {
-    if (recording !== undefined && mainRecording === null && !control.busy && parsed?.success === true) {
-      endRecording()
-      recorder.stopRecording()
-    }
-  }, [mainRecording])
-  const extra = { 'data-done': String(control.done), 'data-busy': control.busy ? 'true' : 'false', 'data-recording': recording ?? '' }
-  if (parsed === undefined) return <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}><Loading /></Section>
-  if (!parsed.success) return <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}><SectionProblem text={`The host gave the shortcuts in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
-  if (!parsed.data.ok) {
-    return (
-      <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
-        <p className="brnem-section-note" data-brne="shortcuts-note">{parsed.data.message}</p>
-      </Section>
-    )
-  }
-  if (!parsed.data.available) {
-    return (
-      <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
-        <p className="brnem-section-note" data-brne="shortcuts-note">The shortcuts need macOS.</p>
-      </Section>
-    )
-  }
-  const state = parsed.data
-  async function record(id: ShortcutId): Promise<void> {
-    setErrorRow(id)
-    const result = await control.run('recordShortcut', { id })
-    if (result === undefined) { refresh(); return }
-    target.current = id
-    setRecording(id)
-    recorder.startRecording()
-    // Electron main ends the recording after RECORD_LIMIT_MS and has no way to tell the page. The page ends it too.
-    limit.current = setTimeout(() => { recorder.cancelRecording() }, RECORD_LIMIT_MS)
-    refresh()
-  }
-  function cancel(): void {
-    recorder.cancelRecording()
-  }
-  async function change(name: 'turnOffShortcut' | 'resetShortcut', id: ShortcutId): Promise<void> {
-    setErrorRow(id)
-    await control.run(name, { id })
-    refresh()
-  }
-  return (
-    <Section title="Shortcuts" dw="settings-shortcuts" extra={extra}>
-      <p className="brnem-section-note">These keys work in any app. A key needs ⌘ or ⌃.</p>
-      {state.fileError === undefined ? null : (
-        <div className="brnem-callout" data-tone="error" role="alert" data-brne="shortcuts-file-error">
-          <strong>The shortcut file does not parse.</strong> {state.fileError} The default keys work. Fix or delete <code className="font-mono">{state.file}</code>, then restart berberine.
-        </div>
-      )}
-      <ul className="brnem-settings-list">
-        {state.rows.map((row) => {
-          const here = recording === row.id
-          return (
-            <li key={row.id} className="brnem-setting-row flex-wrap" data-brne="shortcut" data-id={row.id} data-status={row.status} data-accelerator={row.accelerator ?? ''}>
-              <span className="flex min-w-0 flex-col">
-                <span className="font-medium text-foreground">{row.name}</span>
-                <span className="text-[11px] text-muted-foreground" data-brne="shortcut-keys">
-                  {here
-                    ? 'Press the new key. Esc cancels.'
-                    : row.keys.length === 0 ? 'Off' : row.keys.map((key, index) => <kbd key={index} className="brnem-kind font-mono">{key}</kbd>)}
-                  {row.status === 'in-use' && !here ? <span className="text-destructive" data-brne="shortcut-in-use"> In use by another app</span> : null}
-                </span>
-              </span>
-              <span className="flex shrink-0 items-center gap-1">
-                {here
-                  ? <Button variant="ghost" size="xs" data-brne="shortcut-cancel" onClick={cancel}>Cancel</Button>
-                  : <Button variant="ghost" size="xs" data-brne="shortcut-change" disabled={control.busy || recording !== undefined || state.fileError !== undefined} onClick={() => { void record(row.id) }}>Change</Button>}
-                <Button variant="ghost" size="xs" data-brne="shortcut-off" disabled={control.busy || recording !== undefined || row.status === 'off' || state.fileError !== undefined}
-                  onClick={() => { void change('turnOffShortcut', row.id) }}>Turn off</Button>
-                <Button variant="ghost" size="xs" data-brne="shortcut-reset" disabled={control.busy || recording !== undefined || (row.isDefault && row.status === 'on') || state.fileError !== undefined}
-                  onClick={() => { void change('resetShortcut', row.id) }}>Reset</Button>
-              </span>
-              {errorRow === row.id ? <span className="basis-full"><CallError message={control.error} /></span> : null}
-            </li>
-          )
-        })}
-      </ul>
     </Section>
   )
 }
