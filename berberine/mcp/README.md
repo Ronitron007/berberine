@@ -74,7 +74,7 @@ The host keeps the 64 newest tokens.
 
 ## Tools `mcp_readme.tools`
 
-The server `instructions` text is one line: "Call berberine_modes first." An MCP client reads that text only when it connects. Thus the text holds no facts that can change.
+The server `instructions` text is sent on connect: `"Call berberine_modes first, then widget_guide for the mode you use. To monitor or wait continuously for widget changes, call widget_await in a loop passing the returned cursor as since on each timeout; do not poll or set external timers."` An MCP client reads that text only when it connects. Thus the text holds only timeless protocol guidance and no mutable mode or settings facts.
 
 | Tool | Mode | Use |
 |---|---|---|
@@ -84,7 +84,7 @@ The server `instructions` text is one line: "Call berberine_modes first." An MCP
 | `widget_describe` | `interact` | Gives the actions of one widget, the argument schemas, and the state. For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
 | `widget_changes` | `interact` | Gives the changes after a cursor. |
-| `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match, `timeout`, or `reset`, and a cursor. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
+| `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
 | `widget_template` | `create` | Gives the files of the TypeScript widget template. |
 | `widget_install` | `create` | Runs the gates on a widget folder and installs the widget. A second install of one slug replaces the bundle. The state stays. |
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |

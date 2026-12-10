@@ -56,6 +56,7 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 // The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
+import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, SERVER_INSTRUCTIONS } from './interact-guide.ts'
 import { LIBRARY_GUIDE } from './library-guide.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
@@ -94,11 +95,6 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
  * widgets, so an agent never sees it (`main_widget.widget`).
  */
 const MAIN_SLUG = 'main'
-
-/** turn_delivery.tool: the time limit of `widget_await` with no `timeoutMs`, below the 60 s tool limit of Codex. */
-const AWAIT_DEFAULT_MS = 25_000
-/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
-const AWAIT_MAX_MS = 45_000
 
 /** The error of the runtime for a slug that does not exist, with the same code and text. The tools give it for `main`. */
 function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
@@ -292,37 +288,6 @@ class ModeOffError extends Error {
     this.name = 'ModeOffError'
   }
 }
-
-/** The guide of the mode `interact` (`modes.guide`): the rules that the server instructions held before the modes. */
-const INTERACT_GUIDE = `# Using widgets
-
-1. Call widget_list. It gives the live widgets and a cursor for widget_changes.
-2. Call widget_describe with a slug before you call an action of that widget. It gives the actions, their args JSON Schema, and the state.
-3. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
-4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`. A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
-5. A tool error gives code, message, and nextStep. Do what nextStep says.
-6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
-7. To read or change the window of a widget, use the mode window.
-8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A window that the user hid gives window-hidden.
-
-## Waiting for a change
-
-widget_await holds the call until a change after the cursor matches, or until timeoutMs (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). Filter with slugs, kinds (added, removed, state, program, call), and actions. It gives status changed with each match, timeout, or reset, and a cursor.
-
-1. Get a cursor from widget_list or widget_changes.
-2. Read the widget with widget_describe. If its state already satisfies your task, act now.
-3. Call widget_await from the cursor.
-4. On changed, read the widget again and act. Keep the new cursor.
-5. On timeout, call widget_await again from the cursor of the result.
-6. On reset, call widget_list and read the widget again. Then wait from the new cursor.
-
-- Get the cursor before you read the widget. A change between the two steps is then in the next wait.
-- To wait for one action, set kinds to ["call"] and actions to the name of the action. Then read outcome. With ok, read the widget. With an error code, wait again.
-- To get no result for a failed call, set kinds to ["state"] with the same actions. This filter does not match a call that stores nothing.
-- If you write and then wait on the same widget, set excludeSelf. Without it, you get your own write.
-- removed does not mean that the widget is gone: a reload gives removed and then added. Call widget_list before you end a workflow.
-- A wait from an old cursor can give the same change again. Before you write back, check your own condition, such as the expected turn.
-`
 
 /** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
 const WINDOW_GUIDE = `# Changing widget windows
@@ -1099,8 +1064,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }).strict()
     const mcp = new McpServer(
       { name: 'berberine', version: '0.0.0' },
-      // modes.instructions: Claude Code reads this text once, at connect, so it holds no fact that can go stale.
-      { instructions: 'Call berberine_modes first.' },
+      // modes.instructions: clients read this text once, at connect, so it holds no mutable mode or settings state.
+      { instructions: SERVER_INSTRUCTIONS },
     )
     mcp.registerTool('berberine_modes', {
       description: 'List the modes of this server: for each mode its goal, whether it is on, the setting that turns it off, its tools, and its guide. Also gives the path of the settings file. Call it first.',
@@ -1153,7 +1118,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_await', {
-      description: `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. It holds the call until a change matches slugs, kinds, and actions, or until timeoutMs (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). To wait for one action, set kinds to ["call"] and actions to its name, then read outcome of the call change. With excludeSelf true, your own changes do not match. It gives status changed with each match and a cursor, timeout with a cursor to wait from again, or reset: then call widget_list and wait from the new cursor.`,
+      description: AWAIT_DESCRIPTION,
       inputSchema: lenient(awaitInput),
       annotations: { readOnlyHint: true },
     }, tool(awaitInput, async ({ since, slugs, kinds, actions, excludeSelf, timeoutMs }, signal) => {
@@ -1169,12 +1134,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       let place = since
       for (;;) {
         const read = widgets.changes(place)
-        if (read.reset === true) return { status: 'reset', cursor: read.cursor }
+        if (read.reset === true) return { status: 'reset', cursor: read.cursor, nextStep: AWAIT_RESET_NEXT_STEP }
         const found = read.changes.filter(matches)
         if (found.length > 0) return { status: 'changed', cursor: read.cursor, changes: found }
         place = read.cursor
         const left = deadline - Date.now()
-        if (left <= 0) return { status: 'timeout', cursor: read.cursor }
+        if (left <= 0) return { status: 'timeout', cursor: read.cursor, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
         const epoch = read.cursor.split(':')[0] ?? ''
         // turn_delivery.tool: the read above and the listener below are in one synchronous block, so no record lands
         // between them. The listener runs inside the write: it moves the place past a record that does not match, and
@@ -1197,7 +1162,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
           },
         })
         // The client is gone, so no one reads this answer.
-        if (event === 'abort') return { status: 'timeout', cursor: place }
+        if (event === 'abort') return { status: 'timeout', cursor: place, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
       }
     }))
 
