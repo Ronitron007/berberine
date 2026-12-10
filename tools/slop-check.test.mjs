@@ -1,0 +1,186 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { afterEach, describe, it } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url))
+const SLOP_CHECK = join(REPO_ROOT, 'tools', 'slop-check.mjs')
+const SLOP_OXLINT = join(REPO_ROOT, 'tools', 'slop-oxlint.json')
+const SLOP_HOOK = join(REPO_ROOT, '.claude', 'hooks', 'slop-gate.sh')
+const PRE_COMMIT_HOOK = join(REPO_ROOT, '.githooks', 'pre-commit')
+const roots = []
+
+function makeFixtureRepo() {
+  const dir = mkdtempSync(join(tmpdir(), 'berberine-slop-test-'))
+  roots.push(dir)
+  mkdirSync(join(dir, 'berberine', 'demo', 'src'), { recursive: true })
+  mkdirSync(join(dir, 'apps', 'desktop', 'src'), { recursive: true })
+  mkdirSync(join(dir, 'apps', 'desktop', 'tests'), { recursive: true })
+  mkdirSync(join(dir, 'tools'), { recursive: true })
+  copyFileSync(SLOP_OXLINT, join(dir, 'tools', 'slop-oxlint.json'))
+  copyFileSync(SLOP_CHECK, join(dir, 'tools', 'slop-check.mjs'))
+  writeFileSync(join(dir, 'CLAUDE.md'), '# berberine\n\nShort index.\n')
+  writeFileSync(join(dir, 'berberine', 'demo', 'src', 'index.ts'), 'export function add(a: number, b: number): number { return a + b }\n')
+  writeFileSync(join(dir, 'tools', 'sample.mjs'), 'export function ok(v) { return v === 1 }\n')
+  runCheck(dir, ['--write-baseline'])
+  return dir
+}
+
+function runCheck(root, extra = []) {
+  try {
+    const stdout = execFileSync(process.execPath, [SLOP_CHECK, '--root', root, ...extra], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+    return { status: 0, output: stdout }
+  } catch (error) {
+    return { status: error.status ?? 1, output: `${error.stdout ?? ''}\n${error.stderr ?? ''}` }
+  }
+}
+
+function runHook(cwd, command) {
+  const payload = JSON.stringify({ cwd, tool_input: { command } })
+  const stdout = execFileSync('/bin/sh', [SLOP_HOOK], { input: payload, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+  return stdout.trim() === '' ? null : JSON.parse(stdout)
+}
+
+afterEach(() => {
+  for (const dir of roots.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+describe('tools/slop-check.mjs Tier-1 gates', () => {
+  it('passes on a clean fixture repo', () => {
+    const dir = makeFixtureRepo()
+    const res = runCheck(dir)
+    assert.equal(res.status, 0, res.output)
+  })
+
+  it('R1: rejects unused variables in tools/*.mjs and duplicate imports in berberine/', () => {
+    const dir = makeFixtureRepo()
+    writeFileSync(join(dir, 'tools', 'sample.mjs'), 'const dead = 1\nexport function ok(v) { return v === 1 }\n')
+    const res = runCheck(dir, ['--skip-dup'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R1 lint/)
+    assert.match(res.output, /no-unused-vars/)
+  })
+
+  it('R2: rejects files >400 lines, functions >80 lines, and +1 line growth on baselined files', () => {
+    const dir = makeFixtureRepo()
+    const big = Array.from({ length: 405 }, (_, i) => `export const v${i} = ${i}`).join('\n') + '\n'
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'big.ts'), big)
+    const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R2 file-size/)
+
+    runCheck(dir, ['--write-baseline', '--skip-lint', '--skip-dup'])
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'big.ts'), `${big}export const extra = 1\n`)
+    const grew = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(grew.status, 1)
+    assert.match(grew.output, /has 407 > limit 406/)
+
+    const longFn = `export function huge() {\n${Array.from({ length: 82 }, (_, i) => `  const a${i} = ${i}; void a${i}`).join('\n')}\n}\n`
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'fn.ts'), longFn)
+    const fnRes = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(fnRes.status, 1)
+    assert.match(fnRes.output, /R2 fn-size/)
+  })
+
+  it('R3: rejects new cross-file duplication in tools/*.mjs', () => {
+    const dir = makeFixtureRepo()
+    const block = [
+      'export function bootHost(port, token, home) {',
+      '  const env = { PORT: String(port), TOKEN: String(token), HOME: String(home) }',
+      '  const list = Object.entries(env).map(([k, v]) => `${k}=${v}`)',
+      '  if (list.length === 0) throw new Error("empty env")',
+      '  const header = list.join(";")',
+      '  const digest = header.split("").reverse().join("")',
+      '  return { env, list, header, digest, ready: true }',
+      '}',
+      '',
+    ].join('\n')
+    writeFileSync(join(dir, 'tools', 'dup-a.mjs'), block)
+    writeFileSync(join(dir, 'tools', 'dup-b.mjs'), block)
+    const res = runCheck(dir, ['--skip-lint'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R3 duplication \(tools\./)
+  })
+
+  it('R4: rejects new type escapes and unannotated silent catches, but allows // ignore-error:', () => {
+    const dir = makeFixtureRepo()
+    const cast = ['as', 'unknown'].join(' ')
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'bad.ts'), `export const x = (1 ${cast} as number)\nexport const y = Promise.resolve().catch(() => undefined)\n`)
+    const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R4 type-escapes/)
+    assert.match(res.output, /R4 silent-catches/)
+
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'bad.ts'), 'export const y = Promise.resolve().catch(() => undefined) // ignore-error: intentional cleanup\n')
+    const ok = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(ok.status, 0, ok.output)
+  })
+
+  it('R5/R6/R7/R8: rejects singletons, test backdoors, cross-package test imports, CLAUDE.md growth, and inline HTML', () => {
+    const dir = makeFixtureRepo()
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let globalCount = 0\nexport const next = () => ++globalCount\n')
+    writeFileSync(join(dir, 'tools', 'probe.mjs'), `export const p = () => globalThis.${'__dw'}Probe\n`)
+    writeFileSync(join(dir, 'apps', 'desktop', 'tests', 'berberine-cross.spec.ts'), "export const u = new URL('../../../berberine/shell/src/a.ts', import.meta.url)\n")
+    writeFileSync(join(dir, 'apps', 'desktop', 'src', 'berberine-bar.ts'), `export const u = '${'data:text'}/html,hi'\n`)
+    writeFileSync(join(dir, 'CLAUDE.md'), `# berberine\n\n${'x'.repeat(400)}\n`)
+
+    const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R5 singletons/)
+    assert.match(res.output, /R5 test-backdoors/)
+    assert.match(res.output, /R6 cross-package-test/)
+    assert.match(res.output, /R7 claude-md-budget/)
+    assert.match(res.output, /R8 inline-html/)
+  })
+
+  it('--ratchet lowers baseline ceilings when debt decreases', () => {
+    const dir = makeFixtureRepo()
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let a = 1\nlet b = 2\nexport const sum = () => a + b\n')
+    runCheck(dir, ['--write-baseline', '--skip-lint', '--skip-dup'])
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let a = 1\nexport const sum = () => a\n')
+    const rat = runCheck(dir, ['--ratchet', '--skip-lint', '--skip-dup'])
+    assert.equal(rat.status, 0, rat.output)
+    const updated = JSON.parse(readFileSync(join(dir, 'tools', 'slop-baseline.json'), 'utf8'))
+    assert.equal(updated.singletons['berberine/demo/src/state.ts'], 1)
+  })
+
+  it('slop-gate.sh ignores non-commit/push commands, allows clean commit/push, and denies violating commit/PR', () => {
+    const dir = makeFixtureRepo()
+    assert.equal(runHook(dir, 'git status'), null)
+    assert.equal(runHook(dir, 'git commit -m "ok"'), null)
+    assert.equal(runHook(dir, 'git push -u origin rohan/test'), null)
+
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let leaked = 0\nexport const get = () => leaked\n')
+    const deniedCommit = runHook(dir, 'git commit -m "bad"')
+    assert.equal(deniedCommit?.hookSpecificOutput?.permissionDecision, 'deny')
+    assert.match(deniedCommit?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+
+    const deniedPr = runHook(dir, 'gh pr create --base main --title test')
+    assert.equal(deniedPr?.hookSpecificOutput?.permissionDecision, 'deny')
+    assert.match(deniedPr?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+  })
+
+  it('.githooks/pre-commit skips out-of-scope docs commits and blocks violating Tier-1 commits', () => {
+    const dir = makeFixtureRepo()
+    const common = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim()
+    const nm = existsSync(join(REPO_ROOT, 'node_modules')) ? join(REPO_ROOT, 'node_modules') : join(dirname(resolve(REPO_ROOT, common)), 'node_modules')
+    symlinkSync(nm, join(dir, 'node_modules'))
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir })
+    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir })
+    mkdirSync(join(dir, 'docs'), { recursive: true })
+    writeFileSync(join(dir, 'docs', 'note.md'), '# Note\n')
+    execFileSync('git', ['add', 'docs/note.md'], { cwd: dir })
+    execFileSync('/bin/sh', [PRE_COMMIT_HOOK], { cwd: dir, encoding: 'utf8' })
+
+    writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let leaked = 0\nexport const get = () => leaked\n')
+    execFileSync('git', ['add', 'berberine/demo/src/state.ts'], { cwd: dir })
+    assert.throws(
+      () => execFileSync('/bin/sh', [PRE_COMMIT_HOOK], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+      (err) => err.status === 1 && /R5 singletons/.test(`${err.stdout ?? ''}\n${err.stderr ?? ''}`),
+    )
+  })
+})

@@ -1,0 +1,43 @@
+{
+  "plugins": ["typescript", "import", "react"],
+  "categories": {
+    "correctness": "off"
+  },
+  "env": {
+    "builtin": true,
+    "node": true
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/lib/**",
+    "**/dist/**",
+    "**/.desktop-build/**"
+  ],
+  "rules": {
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_"
+      }
+    ],
+    "no-dupe-keys": "error",
+    "no-unreachable": "error",
+    "no-debugger": "error",
+    "no-async-promise-executor": "error",
+    "no-duplicate-case": "error",
+    "no-unsafe-finally": "error",
+    "eqeqeq": [
+      "error",
+      "always",
+      {
+        "null": "ignore"
+      }
+    ],
+    "import/no-duplicates": "error",
+    "react/exhaustive-deps": "error"
+  }
+}

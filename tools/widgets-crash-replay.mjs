@@ -200,11 +200,6 @@ const readState = (file) => {
   try { return JSON.parse(readFileSync(join(state, file), 'utf8')) } catch { return undefined }
 }
 const clearState = () => { for (const file of ['crash.json', 'provisional.json', 'quarantine.json']) rmSync(join(state, file), { force: true }) }
-const widgetIn = async (host, slug, test) => {
-  const list = await host.getJson('/api/widgets')
-  return list.body?.widgets?.some((widget) => widget.slug === slug && test(widget)) === true
-}
-const alive = (host) => host.child.exitCode === null && host.child.signalCode === null
 
 /** Stop each worker thread of the host over the inspector. Gives the number of workers. */
 async function stopWorkers(inspectPort) {
