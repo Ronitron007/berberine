@@ -2,7 +2,7 @@
  * A second app for the smoke check DSH_SMOKE_KEYS (`window_manager.shortcuts`). It runs with the Electron of the
  * repository and shows one window at the place that the check gives, and it tries to take the front. Thus the check can
  * see that Bring all to front puts a widget window over the window of another app with no change of the front app. The
- * check gives the place, and a key to hold if it wants one, in BERBERINE_SMOKE_HOLDER as JSON:
+ * check gives the place, and the spike of wm.shortcuts also a key to hold, in BERBERINE_SMOKE_HOLDER as JSON:
  * `{ key?, x, y, width, height }`. The app writes one JSON line when it is ready, and it ends when the check ends it.
  */
 import { app, BrowserWindow, globalShortcut } from 'electron'

@@ -1,6 +1,7 @@
 /**
  * The rejected loads of a widget window (agent_library.serving.failures), with fakes of Electron and of the Host
- * stream. The fake window emits the document events in the order of a standalone test of Electron 44.7.0.
+ * stream. The fake window emits the document events in the order of a standalone test of Electron 44.7.0. Also the
+ * windows that the global keys act on (window_manager.shortcuts).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WidgetPages } from '../src/berberine-origin.ts'
@@ -48,7 +49,9 @@ const fake = await vi.hoisted(async () => {
     getPosition() { return [0, 0] }
     getSize() { return [320, 300] }
   }
-  return { FakeWindow, windows }
+  /** Each chip that a bar shows, or undefined for no chip. */
+  const chips: Array<object | undefined> = []
+  return { FakeWindow, windows, chips }
 })
 
 vi.mock('electron', () => ({
@@ -61,8 +64,11 @@ vi.mock('electron', () => ({
 }))
 // The bar has its own spec (berberine-window-bar.spec.ts).
 vi.mock('../src/berberine-window-bar.ts', () => ({
+  // The chip sizes of berberine-window-bar.ts, for the place of a chip.
+  WIDGET_CHIP_HEIGHT: 28,
+  WIDGET_CHIP_MIN_WIDTH: 64,
   WidgetWindowBars: class {
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, setChip: (chip: object | undefined) => { fake.chips.push(chip) } } }
     watch() {}
     stop() {}
   },
@@ -187,6 +193,7 @@ async function abortedButLoaded(window: FakeWindow, error: Error): Promise<void>
 beforeEach(() => {
   vi.useFakeTimers()
   fake.windows.length = 0
+  fake.chips.length = 0
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -287,5 +294,25 @@ describe('a load of the shared shell', () => {
     window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', SHELL))
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(window.destroyed).toBe(true)
+  })
+})
+
+describe('the windows of the global keys (window_manager.shortcuts)', () => {
+  it('gives each window with its shown state, and their Minimise makes the window a chip', async () => {
+    serveHello(true)
+    const windows = new DesktopWidgetWindows()
+    open = windows
+    windows.setPages(NO_PAGE)
+    windows.hostReady('http://127.0.0.1:1', 'cookie')
+    await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
+    const window = fake.windows[0]!
+    window.visible = true
+    const before = windows.shortcutWindows()
+    expect(before.windows).toEqual([{ slug: SLUG, shown: true, minimised: false, window }])
+    // Minimise all must minimise: a Minimise with false would open a chip, and this window would stay as it is.
+    before.minimise(SLUG)
+    expect(windows.shortcutWindows().windows[0]!.minimised).toBe(true)
+    expect(window.visible).toBe(false)
+    expect(fake.chips.at(-1)).toMatchObject({ title: SLUG })
   })
 })
