@@ -1,0 +1,31 @@
+repo,stars,category,linters,config_path,presets,explicit_rules_on,explicit_rules_off_only
+anomalyco/opencode,231728,ai-devtool,oxlint,.oxlintrc.json,all oxlint categories off (custom anti-slop JS plugin only),26,0
+cline/cline,72114,ai-devtool,biome,biome.json,biome recommended,27,21
+continuedev/continue,36637,ai-devtool,"eslint (eslintrc, shared root file)",.eslintrc.shared.json,none,8,2
+google-gemini/gemini-cli,109763,ai-devtool,eslint (flat),eslint.config.js,@eslint/js recommended; typescript-eslint recommended; react-hooks recommended-latest; react recommended; react jsx-runtime; import recommended+typescript; vitest recommended; eslint-config-prettier,40,8
+langchain-ai/langchainjs,18390,ai-devtool,oxlint,.oxlintrc.jsonc,oxlint category correctness=off (explicit rule list only),87,32
+mastra-ai/mastra,30081,ai-devtool,oxlint,oxlint.config.ts,oxlint category correctness=off (explicit rule list only),37,57
+microsoft/playwright,102061,ai-devtool,eslint (flat),eslint.config.mjs,"plugin:react/recommended + plugin:react-hooks/recommended (via FlatCompat, react files only)",74,2
+vercel/ai,28437,ai-devtool,oxlint,.oxlintrc.json,"ultracite core + react + next oxlint configs (shared, not expanded)",11,224
+CherryHQ/cherry-studio,54234,electron,oxlint,oxlint.config.mts,oxlint default categories (categories: {}),113,30
+Eugeny/tabby,75754,electron,eslint (eslintrc),.eslintrc.yml,plugin:@typescript-eslint/all (on *.ts); plugin:import/recommended; plugin:import/typescript,30,49
+Kong/insomnia,40207,electron,eslint (flat),eslint.config.mjs,@eslint/js recommended; typescript-eslint strict; typescript-eslint stylistic; unicorn unopinionated; react recommended; react jsx-runtime; react-hooks recommended; playwright recommended; eslint-config-prettier,33,45
+desktop/desktop,22195,electron,eslint (eslintrc),.eslintrc.yml,prettier; prettier/react; plugin:@typescript-eslint/recommended; prettier/@typescript-eslint; plugin:github/react,45,9
+laurent22/joplin,57519,electron,eslint (flat),eslint.config.js,@eslint/js recommended,75,6
+microsoft/vscode,195785,electron,"oxlint (rules written in eslint.config.js, converted by oxlint.config.ts)",eslint.config.js; oxlint.config.ts,none (local plugin only),110,3
+signalapp/Signal-Desktop,16777,electron,oxlint (typeAware),.oxlintrc.json,oxlint categories correctness+nursery+pedantic+perf+restriction+style+suspicious=warn,451,287
+toeverything/AFFiNE,82596,electron,oxlint (typeAware),.oxlintrc.json,"oxlint categories correctness=error, perf=error",162,3
+lobehub/lobehub,86517,electron/ai,oxlint,oxlint.config.mts,"@lobehub/oxlint-config (shared, not expanded)",2,18
+colinhacks/zod,44657,node,biome,biome.jsonc,biome recommended,2,15
+drizzle-team/drizzle-orm,36631,node,eslint (eslintrc),.eslintrc.yaml,eslint:recommended; plugin:@typescript-eslint/recommended; plugin:unicorn/recommended,16,30
+honojs/hono,33412,node,oxlint (via vite-plus 'vp lint'),vite.config.ts (lint block),oxlint category correctness=off (explicit rule list only),87,0
+nestjs/nest,77322,node,oxlint,.oxlintrc.json,oxlint category correctness=error,1,4
+prisma/orm,47848,node,biome,biome.jsonc,biome recommended,13,2
+trpc/trpc,41070,node,oxlint (typeAware),.oxlintrc.json,oxlint categories correctness=off (explicit rule list only),82,0
+vitejs/vite,84527,node,oxlint (typeAware),oxlint.config.ts,oxlint category correctness=error; eslint-plugin-regexp flat/recommended,70,28
+TanStack/query,50882,react,oxlint,oxlint.config.ts,"@tanstack/oxlint-config (shared, not expanded); vitest recommended; jest-dom flat/recommended; testing-library flat/dom",199,4
+ant-design/ant-design,100521,react,eslint (flat) + biome,eslint.config.mjs; biome.json,"@antfu/eslint-config (shared, not expanded); compat flat/recommended; jest flat/recommended; jsx-a11y recommended; biome recommended (default, inferred)",4,105
+excalidraw/excalidraw,137085,react,eslint (eslintrc),.eslintrc.json,"@excalidraw/eslint-config (shared, not expanded); react-app (shared, not expanded)",6,2
+pmndrs/zustand,59246,react,eslint (flat),eslint.config.mjs,@eslint/js recommended; import recommended; typescript-eslint recommended; react recommended; react jsx-runtime; react-hooks recommended; testing-library flat/react; jest-dom flat/recommended; vitest recommended,9,4
+shadcn-ui/ui,130221,react,eslint (eslintrc),.eslintrc.json,next/core-web-vitals; turbo; prettier; plugin:tailwindcss/recommended,1,2
+tldraw/tldraw,51771,react,oxlint (typeAware),.oxlintrc.json,oxlint categories correctness=off (explicit rule list only),144,2
