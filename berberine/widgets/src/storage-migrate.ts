@@ -1,26 +1,35 @@
 /**
  * Pre-startup migration of `storages/widgets.json` into `storages/widgets.db` (`perf_storage.migrate`).
  *
- * Validates the JSON file before creating `widgets.db`, writes the four record tables and one marker row
- * in one transaction, and renames `widgets.json` to `widgets.json.migrated` only after commit. The tables
- * match `@deepseek-ai/dsh-storage-sqlite` so `SqliteStorageBackend` can read them later. This module does
- * not mount that backend and does not change the live route. The lock is {@link acquireWidgetsWriter}.
+ * Validates the JSON file and every row against `widgetsDomain` before creating `widgets.db`, writes the
+ * four record tables and one marker row in one transaction, and publishes `widgets.json.migrated` with an
+ * atomic no-overwrite operation only after commit. The tables match `@deepseek-ai/dsh-storage-sqlite` so
+ * `SqliteStorageBackend` can read them later. This module does not mount that backend and does not change
+ * the live route. The lock is {@link acquireWidgetsWriter}.
  * @module @berberine/widgets/storage-migrate
  */
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, rename, stat } from 'node:fs/promises'
+import { mkdir, open, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { WidgetsStorageError, acquireWidgetsWriter, thisProcessHoldsWriter, type WidgetsStorageCode, type WidgetsWriter } from './storage-writer.ts'
+import {
+  WIDGET_TABLES,
+  parseLegacyWidgets,
+  publishLegacyBackup,
+  type LegacyDocument,
+  type WidgetTable,
+} from './storage-legacy.ts'
+import {
+  WidgetsStorageError,
+  acquireWidgetsWriter,
+  thisProcessHoldsWriter,
+  type WidgetsStorageCode,
+  type WidgetsWriter,
+} from './storage-writer.ts'
 
 export { WidgetsStorageError, acquireWidgetsWriter }
 export type { WidgetsStorageCode, WidgetsWriter }
-
-/** Record tables of the `widgets` unit, in import order. */
-const TABLES = ['state', 'program', 'requests', 'windows'] as const
-
-type WidgetTable = (typeof TABLES)[number]
 
 /** Physical names `recordTableName` builds for unit `widgets`: `u_widgets_<table>`. */
 const PHYSICAL: Record<WidgetTable, string> = {
@@ -36,14 +45,14 @@ const SQLITE_SCHEMA_VERSION = 1
 /** One row, written in the import transaction, so a later start can tell a committed import from an empty database. */
 const MIGRATION_TABLE = 'widgets_migration'
 
-/** Where a test stops the import. `before-commit` rolls back. `after-commit` leaves the rename undone. */
+/** Where a test stops the import. `before-commit` rolls back. `after-commit` leaves the backup publish undone. */
 export type MigrateInterrupt = 'before-commit' | 'after-commit'
 
 /** Thrown only when {@link MigrateOptions.interrupt} is set. The database is left as that point requires. */
 export class MigrateInterrupted extends Error {
   override readonly name = 'MigrateInterrupted'
 
-  /** @param at - `before-commit` rolls back. `after-commit` leaves the rename undone. */
+  /** @param at - `before-commit` rolls back. `after-commit` leaves the backup publish undone. */
   constructor(readonly at: MigrateInterrupt) {
     super(`widgets storage migration interrupted ${at}`)
   }
@@ -66,14 +75,9 @@ export interface MigrateResult {
 export interface MigrateOptions {
   /**
    * Stop at one point. `before-commit` throws after `ROLLBACK`. `after-commit` throws after the commit
-   * and the `user_version` stamp, before the rename.
+   * and the `user_version` stamp, before publishing the backup.
    */
   interrupt?: MigrateInterrupt
-}
-
-/** Validated `widgets.json` tables. */
-interface LegacyDocument {
-  tables: Record<WidgetTable, Record<string, unknown>>
 }
 
 /** Source identity stored in the marker row. */
@@ -120,7 +124,7 @@ async function migrateBody(home: string, options: MigrateOptions | undefined): P
       `${jsonPath} changed while it was read. Leave the file in place and start again. widgets.db was not created.`,
     )
   }
-  const document = parseLegacy(jsonPath, bytes)
+  const document = parseLegacyWidgets(jsonPath, bytes)
   if (existsSync(dbPath) && (await stat(dbPath)).size > 0) {
     const found = inspectExisting(dbPath)
     if (found !== undefined) {
@@ -136,7 +140,7 @@ async function migrateBody(home: string, options: MigrateOptions | undefined): P
       mtimeMs: Math.round(info.mtimeMs),
     }, options?.interrupt)
     if (options?.interrupt === 'after-commit') throw new MigrateInterrupted('after-commit')
-    await publishBackup(jsonPath, backupPath)
+    await publishLegacyBackup(jsonPath, backupPath, bytes)
   } finally {
     db.close()
   }
@@ -208,7 +212,7 @@ function importAll(
     if (!isVersionRow(existing)) {
       db.prepare(`INSERT INTO units (name, version) VALUES ('widgets', 1)`).run()
     }
-    for (const table of TABLES) insertTable(db, table, document.tables[table])
+    for (const table of WIDGET_TABLES) insertTable(db, table, document.tables[table])
     db.exec(`CREATE TABLE IF NOT EXISTS ${MIGRATION_TABLE} (
       id INTEGER PRIMARY KEY CHECK (id = 1),
       source_sha256 TEXT NOT NULL,
@@ -281,70 +285,6 @@ function configure(db: DatabaseSync): number {
   return version
 }
 
-function parseLegacy(jsonPath: string, bytes: Buffer): LegacyDocument {
-  const untouched = 'widgets.db was not created and widgets.json was not renamed.'
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(bytes.toString('utf8'))
-  } catch (error) {
-    throw new WidgetsStorageError('invalid-json', `${jsonPath} is not valid JSON. ${untouched}`, { cause: error })
-  }
-  if (!isRecord(parsed)) {
-    throw new WidgetsStorageError('invalid-json', `${jsonPath} is not a JSON object. ${untouched}`)
-  }
-  const unit = parsed['unit']
-  if (!isRecord(unit) || unit['name'] !== 'widgets' || unit['version'] !== 1) {
-    throw new WidgetsStorageError(
-      'invalid-json',
-      `${jsonPath} unit header must be { name: "widgets", version: 1 }. ${untouched}`,
-    )
-  }
-  if (parsed['global'] !== null && parsed['global'] !== undefined) {
-    throw new WidgetsStorageError(
-      'invalid-json',
-      `${jsonPath} global must be null. The widgets unit has no global slot. ${untouched}`,
-    )
-  }
-  const tables = parsed['tables']
-  if (!isRecord(tables)) {
-    throw new WidgetsStorageError('invalid-json', `${jsonPath} tables is not an object. ${untouched}`)
-  }
-  for (const key of Object.keys(tables)) {
-    if (!isWidgetTable(key)) {
-      throw new WidgetsStorageError(
-        'invalid-json',
-        `${jsonPath} has unexpected table "${key}". The migrator imports only state, program, requests, and windows. ${untouched}`,
-      )
-    }
-  }
-  const out = { state: {}, program: {}, requests: {}, windows: {} } satisfies LegacyDocument['tables']
-  for (const table of TABLES) {
-    const records = tables[table]
-    if (records === undefined) {
-      throw new WidgetsStorageError('invalid-json', `${jsonPath} is missing table "${table}". ${untouched}`)
-    }
-    if (!isRecord(records)) {
-      throw new WidgetsStorageError('invalid-json', `${jsonPath} table "${table}" is not an object. ${untouched}`)
-    }
-    out[table] = records
-  }
-  return { tables: out }
-}
-
-async function publishBackup(jsonPath: string, backupPath: string): Promise<void> {
-  try {
-    await rename(jsonPath, backupPath)
-  } catch (error) {
-    if (errno(error) === 'EEXIST') {
-      throw new WidgetsStorageError(
-        'backup-exists',
-        `${backupPath} already exists, so ${jsonPath} was left in place after the database commit. Move the backup aside and start again. The committed rows were not rewritten.`,
-      )
-    }
-    throw error
-  }
-}
-
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get()
   if (!isRecord(row) || typeof row['user_version'] !== 'number') {
@@ -362,7 +302,7 @@ function markerRow(db: DatabaseSync): { source_sha256: string, source_mtime_ms: 
 }
 
 function hasWidgetRows(db: DatabaseSync): boolean {
-  for (const table of TABLES) {
+  for (const table of WIDGET_TABLES) {
     const physical = PHYSICAL[table]
     const present = db.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`).get(physical)
     if (present === undefined) continue
@@ -373,10 +313,6 @@ function hasWidgetRows(db: DatabaseSync): boolean {
 
 function isVersionRow(value: unknown): value is { version: number } {
   return isRecord(value) && typeof value['version'] === 'number'
-}
-
-function isWidgetTable(value: string): value is WidgetTable {
-  return (TABLES as readonly string[]).includes(value)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

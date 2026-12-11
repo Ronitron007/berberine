@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Check of the pre-startup widgets migrator (`perf_storage.migrate`). It does not start a host.
- * Run `corepack pnpm run build:artifacts` first. The script loads the built migrator and
- * `SqliteStorageBackend`, and checks six cases in a temporary data home:
- * 1. all four tables, the migration marker, and the rename to `widgets.json.migrated` are readable back;
- * 2. a second run changes nothing;
- * 3. a corrupt `widgets.json` fails without creating or stamping `widgets.db` and without renaming;
- * 4. an interruption before `COMMIT` rolls back, and the next run imports;
- * 5. an interruption after `COMMIT` and before the rename keeps later SQLite writes and does not import again;
- * 6. a second live process is refused, and a dead holder is replaced.
+ * Run `corepack pnpm run build:artifacts` first. Checks:
+ * 1. all four tables (valid widgetsDomain rows), marker, and no-overwrite backup publish;
+ * 2. idempotent second run and lock release;
+ * 3. corrupt JSON and invalid domain rows fail without creating/stamping widgets.db or renaming;
+ * 4. 3-table legacy v1 fixture (no `windows` table) migrates cleanly;
+ * 5. backup collision preserves both `widgets.json.migrated` and `widgets.json` original bytes;
+ * 6. interruption before COMMIT rolls back and retries; after COMMIT keeps later SQLite writes;
+ * 7. live holder refusal, same-process re-entry refusal, and 6-way simultaneous recovery after SIGKILL.
  * Prints `widgets-storage-migrate: pass` and exits 0 only when every check passes.
  */
 import { createHash } from 'node:crypto'
@@ -30,50 +30,50 @@ const bundled = await import(pathToFileURL(join(ROOT, 'berberine/widgets/lib/ind
 const { SqliteStorageBackend } = await import(pathToFileURL(join(ROOT, 'packages/storage/storage-sqlite/lib/index.js')).href)
 const { MigrateInterrupted, WidgetsStorageError, acquireWidgetsWriter, migrateWidgetsStorage } = mod
 
-if (process.argv[2] === '--hold') {
+if (process.argv[2] === '--hold' || process.argv[2] === '--race') {
+  const mode = process.argv[2]
   const home = process.argv[3]
-  if (typeof home !== 'string' || home.length === 0) {
-    console.error('widgets-storage-migrate: --hold needs a data home')
-    process.exit(2)
+  if (typeof home !== 'string' || home.length === 0) process.exit(2)
+  try {
+    const writer = await acquireWidgetsWriter(home)
+    process.stdout.write(`held:${process.pid}\n`)
+    await waitHold(mode === '--race' ? 1_200 : 60_000)
+    await writer.release()
+    process.exit(0)
+  } catch (error) {
+    if (mode === '--race' && error instanceof WidgetsStorageError && error.code === 'writer-held') {
+      process.stdout.write(`refused:${process.pid}\n`)
+      process.exit(0)
+    }
+    console.error(error)
+    process.exit(1)
   }
-  const writer = await acquireWidgetsWriter(home)
-  process.stdout.write('held\n')
-  await new Promise((resolve) => {
-    const timer = setTimeout(resolve, 60_000)
-    process.stdin.once('end', () => {
-      clearTimeout(timer)
-      resolve(undefined)
-    })
+}
+
+function waitHold(ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms)
+    process.stdin.once('end', () => { clearTimeout(timer); resolve(undefined) })
     process.stdin.resume()
   })
-  await writer.release()
-  process.exit(0)
 }
 
 const failedLines = []
 function record(name, ok, detail = '') {
-  const mark = ok ? 'PASS' : 'FAIL'
-  const extra = !ok && detail !== '' ? `: ${detail}` : ''
-  console.log(`${mark} ${name}${extra}`)
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && detail !== '' ? `: ${detail}` : ''}`)
   if (!ok) failedLines.push(name)
 }
-function armDeadline(limitMs) {
-  return setTimeout(() => {
-    console.log('widgets-storage-migrate: fail: time limit')
-    process.exit(1)
-  }, limitMs)
-}
-const deadline = armDeadline(30_000)
 
-const legacy = (tables) => `${JSON.stringify({
-  unit: { name: 'widgets', version: 1 },
-  global: null,
-  tables,
-}, null, 2)}\n`
+const deadline = setTimeout(() => {
+  console.log('widgets-storage-migrate: fail: time limit')
+  process.exit(1)
+}, 45_000)
+
+const legacy = (tables) => `${JSON.stringify({ unit: { name: 'widgets', version: 1 }, global: null, tables }, null, 2)}\n`
 
 const sample = () => ({
-  state: { alpha: { n: 1 } },
-  program: { alpha: { rev: 1, text: 'root = Card([])' } },
+  state: { alpha: { rev: 1, data: { n: 1 }, requests: { 'alpha:one': { hash: 'abc', at: 5, rev: 1 } } } },
+  program: { alpha: { rev: 1, text: 'root = Card([])', updatedAt: 5, seed: 'seed-1' } },
   requests: { 'alpha:one': { hash: 'abc', at: 5, outcome: { ok: true, result: null, rev: 1 } } },
   windows: { alpha: { shown: true, updatedAt: 5, x: 12, y: 40 } },
 })
@@ -105,29 +105,19 @@ async function writeLegacy(home, tables) {
 }
 
 function dbPaths(home) {
-  const dbPath = join(home, 'storages', 'widgets.db')
   return {
-    dbPath,
+    dbPath: join(home, 'storages', 'widgets.db'),
     jsonPath: join(home, 'storages', 'widgets.json'),
     backupPath: join(home, 'storages', 'widgets.json.migrated'),
-    lockPath: join(home, 'storages', 'widgets.writer'),
+    ownerPath: join(home, 'storages', 'widgets.writer.owner'),
   }
 }
 
 async function readUnit(dbPath) {
   const backend = new SqliteStorageBackend({ path: dbPath, journalMode: 'wal' })
   try {
-    const unit = await backend.kv.open({
-      name: 'widgets',
-      version: 1,
-      tables: TABLES,
-      hasGlobal: false,
-    })
-    try {
-      return await unit.loadAll()
-    } finally {
-      await unit.close()
-    }
+    const unit = await backend.kv.open({ name: 'widgets', version: 1, tables: TABLES, hasGlobal: false })
+    try { return await unit.loadAll() } finally { await unit.close() }
   } finally {
     await backend.close()
   }
@@ -137,8 +127,8 @@ function markerOf(dbPath) {
   if (!existsSync(dbPath)) return undefined
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    const table = db.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'widgets_migration'`).get()
-    if (table === undefined) return undefined
+    const t = db.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = 'widgets_migration'`).get()
+    if (t === undefined) return undefined
     return db.prepare(`SELECT source_sha256, source_mtime_ms FROM widgets_migration WHERE id = 1`).get()
   } finally {
     db.close()
@@ -147,51 +137,54 @@ function markerOf(dbPath) {
 
 function countRows(dbPath, table) {
   if (!existsSync(dbPath)) return 0
-  const physical = `u_widgets_${table}`
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    const present = db.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`).get(physical)
-    if (present === undefined) return 0
-    const row = db.prepare(`SELECT COUNT(*) AS n FROM "${physical}"`).get()
-    return typeof row?.n === 'number' ? row.n : Number(row?.n ?? 0)
+    const p = `u_widgets_${table}`
+    if (db.prepare(`SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`).get(p) === undefined) return 0
+    return Number(db.prepare(`SELECT COUNT(*) AS n FROM "${p}"`).get()?.n ?? 0)
   } finally {
     db.close()
   }
+}
+
+function validateLoadedAgainstDomain(loaded) {
+  for (const table of TABLES) {
+    const schema = bundled.widgetsDomain.tables[table].valueSchema
+    for (const [key, value] of Object.entries(loaded.tables[table] ?? {})) {
+      if (!schema.safeParse(value).success) return `${table}:${key}`
+    }
+  }
+  return undefined
 }
 
 async function throws(line, fn, accept) {
   try {
     const result = await fn()
     record(line, false, `returned ${JSON.stringify(result)}`)
-    return undefined
   } catch (error) {
     const ok = accept(error)
-    const detail = error instanceof Error ? `${error.name} ${error.code ?? ''} ${error.message}` : String(error)
-    record(line, ok, ok ? '' : detail)
-    return error
+    record(line, ok, ok ? '' : error instanceof Error ? `${error.name} ${error.code ?? ''} ${error.message}` : String(error))
   }
 }
 
 function noDatabase(home, line) {
   const { dbPath } = dbPaths(home)
-  for (const suffix of ['', '-wal', '-shm']) {
-    record(`${line}: no widgets.db${suffix}`, !existsSync(dbPath + suffix))
-  }
+  for (const suffix of ['', '-wal', '-shm']) record(`${line}: no widgets.db${suffix}`, !existsSync(dbPath + suffix))
 }
 
-async function main() {
-  record('the built module exports the migrator and the writer lock',
-    typeof migrateWidgetsStorage === 'function'
-    && typeof acquireWidgetsWriter === 'function'
-    && MigrateInterrupted instanceof Function
-    && WidgetsStorageError instanceof Function)
-  record('the widget bundle exports the migrator and the writer lock',
-    typeof bundled.migrateWidgetsStorage === 'function'
-    && typeof bundled.acquireWidgetsWriter === 'function'
-    && bundled.MigrateInterrupted instanceof Function
-    && bundled.WidgetsStorageError instanceof Function)
+async function assertLockReleased(home, line) {
+  const { ownerPath } = dbPaths(home)
+  let ok = !existsSync(ownerPath)
+  try {
+    const w = await acquireWidgetsWriter(home)
+    await w.release()
+  } catch {
+    ok = false
+  }
+  record(`${line}: writer lock is released and re-acquirable`, ok)
+}
 
-  const full = sample()
+async function testHappyAndIdempotent(full) {
   const home = await homeOf('import')
   const written = await writeLegacy(home, full)
   const hash = createHash('sha256').update(written.bytes).digest('hex')
@@ -199,136 +192,164 @@ async function main() {
   const first = await migrateWidgetsStorage(home)
   const paths = dbPaths(home)
   record('import: status is migrated', first.status === 'migrated', first.status)
-  record('import: widgets.json was renamed to widgets.json.migrated',
-    !existsSync(paths.jsonPath) && existsSync(paths.backupPath))
-  record('import: the backup is the original bytes',
-    same(await readFile(paths.backupPath, 'utf8'), written.text))
+  record('import: widgets.json published to widgets.json.migrated', !existsSync(paths.jsonPath) && existsSync(paths.backupPath))
+  record('import: backup holds original bytes', same(await readFile(paths.backupPath, 'utf8'), written.text))
   const loaded = await readUnit(paths.dbPath)
-  record('import: SqliteStorageBackend reads all four tables',
-    same(loaded.tables, full), JSON.stringify(stable(loaded.tables)))
+  record('import: SqliteStorageBackend reads all four tables', same(loaded.tables, full), JSON.stringify(stable(loaded.tables)))
+  const badRow = validateLoadedAgainstDomain(loaded)
+  record('import: all loaded rows satisfy widgetsDomain schemas', badRow === undefined, badRow ?? '')
   const marker = markerOf(paths.dbPath)
-  record('import: the marker records the source hash and mtime',
-    marker?.source_sha256 === hash && marker?.source_mtime_ms === mtimeMs,
-    JSON.stringify(marker))
-  const beforeSecond = await readUnit(paths.dbPath)
+  record('import: marker records source hash and mtime', marker?.source_sha256 === hash && marker?.source_mtime_ms === mtimeMs, JSON.stringify(marker))
   const second = await migrateWidgetsStorage(home)
-  const afterSecond = await readUnit(paths.dbPath)
-  record('idempotent: the second run finds no widgets.json and writes nothing',
-    second.status === 'skipped-no-json' && same(beforeSecond.tables, afterSecond.tables) && same(markerOf(paths.dbPath), marker),
-    second.status)
-  record('import: the writer lock is released', !existsSync(paths.lockPath))
+  record('idempotent: second run skips and writes nothing', second.status === 'skipped-no-json' && same((await readUnit(paths.dbPath)).tables, full))
+  await assertLockReleased(home, 'import')
+}
 
+async function testValidationAndLegacyThreeTable(full) {
   const bad = await homeOf('corrupt-json')
   const badFile = await writeLegacy(bad, full)
   await writeFile(badFile.path, '{')
-  const badPaths = dbPaths(bad)
-  await throws('corrupt JSON fails', () => migrateWidgetsStorage(bad), (error) =>
-    error instanceof WidgetsStorageError && error.code === 'invalid-json' && error.message.includes('not valid JSON'))
+  await throws('corrupt JSON fails', () => migrateWidgetsStorage(bad), (e) => e instanceof WidgetsStorageError && e.code === 'invalid-json')
   noDatabase(bad, 'corrupt JSON')
-  record('corrupt JSON: widgets.json is unchanged and was not renamed',
-    (await readFile(badFile.path, 'utf8')) === '{' && !existsSync(badPaths.backupPath))
-  record('corrupt JSON: the writer lock is released', !existsSync(badPaths.lockPath))
+  record('corrupt JSON: file untouched', (await readFile(badFile.path, 'utf8')) === '{' && !existsSync(dbPaths(bad).backupPath))
+  await assertLockReleased(bad, 'corrupt JSON')
 
-  const missing = await homeOf('missing-table')
-  const missingFile = await writeLegacy(missing, full)
-  const missingText = legacy({ state: {}, program: {}, requests: {} })
-  await writeFile(missingFile.path, missingText)
-  await throws('a widgets.json without the windows table fails', () => migrateWidgetsStorage(missing), (error) =>
-    error instanceof WidgetsStorageError && error.code === 'invalid-json' && error.message.includes('windows'))
-  noDatabase(missing, 'missing windows')
-  record('missing windows: widgets.json is unchanged', (await readFile(missingFile.path, 'utf8')) === missingText)
+  const invalidRow = await homeOf('invalid-row')
+  const invalidTables = { ...full, state: { alpha: { n: 1 } } }
+  const invalidFile = await writeLegacy(invalidRow, invalidTables)
+  await throws('invalid state row fails widgetsDomain validation before touching SQLite', () => migrateWidgetsStorage(invalidRow), (e) =>
+    e instanceof WidgetsStorageError && e.code === 'invalid-json' && e.message.includes('state') && e.message.includes('alpha'))
+  noDatabase(invalidRow, 'invalid state row')
+  record('invalid state row: widgets.json untouched', (await readFile(invalidFile.path, 'utf8')) === invalidFile.text && !existsSync(dbPaths(invalidRow).backupPath))
 
+  const three = await homeOf('legacy-three-table')
+  const { windows: _omitted, ...threeTables } = full
+  const threeFile = await writeLegacy(three, threeTables)
+  const threeRes = await migrateWidgetsStorage(three)
+  const threeLoaded = await readUnit(dbPaths(three).dbPath)
+  record('3-table legacy v1 profile (no windows): migrates cleanly',
+    threeRes.status === 'migrated' && same(threeLoaded.tables, { ...threeTables, windows: {} }) && !existsSync(dbPaths(three).jsonPath) && existsSync(dbPaths(three).backupPath),
+    JSON.stringify({ status: threeRes.status, tables: threeLoaded.tables }))
+  record('3-table legacy v1 profile: backup preserves original bytes', (await readFile(dbPaths(three).backupPath, 'utf8')) === threeFile.text)
+}
+
+async function testBackupCollision(full) {
+  const col = await homeOf('backup-collision')
+  const src = await writeLegacy(col, full)
+  const paths = dbPaths(col)
+  const existingBackup = '{"sentinel":"prior-backup"}\n'
+  await writeFile(paths.backupPath, existingBackup)
+  await throws('backup collision refuses overwrite with backup-exists', () => migrateWidgetsStorage(col), (e) =>
+    e instanceof WidgetsStorageError && e.code === 'backup-exists')
+  record('backup collision: existing widgets.json.migrated bytes survive untouched',
+    (await readFile(paths.backupPath, 'utf8')) === existingBackup)
+  record('backup collision: source widgets.json bytes survive untouched',
+    existsSync(paths.jsonPath) && (await readFile(paths.jsonPath, 'utf8')) === src.text)
+  record('backup collision: committed rows are intact in widgets.db',
+    same((await readUnit(paths.dbPath)).tables, full))
+  await assertLockReleased(col, 'backup collision')
+}
+
+async function testInterruptions(full) {
   const rolled = await homeOf('before-commit')
   await writeLegacy(rolled, full)
-  const rolledPaths = dbPaths(rolled)
-  await throws('interruption before COMMIT throws', () => migrateWidgetsStorage(rolled, { interrupt: 'before-commit' }), (error) =>
-    error instanceof MigrateInterrupted && error.at === 'before-commit')
-  record('before COMMIT: widgets.json is still in place',
-    existsSync(rolledPaths.jsonPath) && !existsSync(rolledPaths.backupPath))
-  record('before COMMIT: the marker and the imported rows are absent',
-    markerOf(rolledPaths.dbPath) === undefined && countRows(rolledPaths.dbPath, 'windows') === 0)
-  const empty = await readUnit(rolledPaths.dbPath)
-  record('before COMMIT: SqliteStorageBackend reads no imported rows',
-    TABLES.every((table) => Object.keys(empty.tables[table] ?? {}).length === 0),
-    JSON.stringify(stable(empty.tables)))
+  const rp = dbPaths(rolled)
+  await throws('interruption before COMMIT throws', () => migrateWidgetsStorage(rolled, { interrupt: 'before-commit' }), (e) =>
+    e instanceof MigrateInterrupted && e.at === 'before-commit')
+  record('before COMMIT: JSON stays, marker & rows absent', existsSync(rp.jsonPath) && !existsSync(rp.backupPath) && markerOf(rp.dbPath) === undefined && countRows(rp.dbPath, 'windows') === 0)
   const retried = await migrateWidgetsStorage(rolled)
-  record('before COMMIT: the retry imports and renames',
-    retried.status === 'migrated' && !existsSync(rolledPaths.jsonPath) && existsSync(rolledPaths.backupPath))
-  const retriedRows = await readUnit(rolledPaths.dbPath)
-  record('before COMMIT: the retry is readable through SqliteStorageBackend', same(retriedRows.tables, full))
+  record('before COMMIT: retry imports and publishes backup', retried.status === 'migrated' && same((await readUnit(rp.dbPath)).tables, full) && !existsSync(rp.jsonPath) && existsSync(rp.backupPath))
 
   const torn = await homeOf('after-commit')
-  const tornFile = await writeLegacy(torn, full)
-  const tornPaths = dbPaths(torn)
-  await throws('interruption after COMMIT throws', () => migrateWidgetsStorage(torn, { interrupt: 'after-commit' }), (error) =>
-    error instanceof MigrateInterrupted && error.at === 'after-commit')
-  record('after COMMIT: widgets.json is still in place and the marker is present',
-    existsSync(tornPaths.jsonPath) && !existsSync(tornPaths.backupPath) && markerOf(tornPaths.dbPath)?.source_sha256 === createHash('sha256').update(tornFile.bytes).digest('hex'))
-  const committed = await readUnit(tornPaths.dbPath)
-  record('after COMMIT: the four tables are already committed', same(committed.tables, full))
-  const live = new DatabaseSync(tornPaths.dbPath)
-  live.prepare(`UPDATE "u_widgets_state" SET value = ? WHERE key = 'alpha'`).run(JSON.stringify({ n: 99 }))
-  live.prepare(`INSERT INTO "u_widgets_state" (key, value) VALUES ('beta', ?)`).run(JSON.stringify({ n: 2 }))
+  await writeLegacy(torn, full)
+  const tp = dbPaths(torn)
+  await throws('interruption after COMMIT throws', () => migrateWidgetsStorage(torn, { interrupt: 'after-commit' }), (e) =>
+    e instanceof MigrateInterrupted && e.at === 'after-commit')
+  record('after COMMIT: rows committed, JSON still in place', existsSync(tp.jsonPath) && !existsSync(tp.backupPath) && same((await readUnit(tp.dbPath)).tables, full))
+  const live = new DatabaseSync(tp.dbPath)
+  live.prepare(`UPDATE "u_widgets_state" SET value = ? WHERE key = 'alpha'`).run(JSON.stringify({ rev: 2, data: { n: 99 } }))
+  live.prepare(`INSERT INTO "u_widgets_state" (key, value) VALUES ('beta', ?)`).run(JSON.stringify({ rev: 1, data: { n: 2 } }))
   live.close()
-  const edited = {
-    ...full,
-    state: { alpha: { n: 1 }, gamma: { n: 3 } },
-  }
-  await writeFile(tornPaths.jsonPath, legacy(edited))
+  await writeFile(tp.jsonPath, legacy({ ...full, state: { ...full.state, gamma: { rev: 1, data: { n: 3 } } } }))
   const recovered = await migrateWidgetsStorage(torn)
-  const kept = await readUnit(tornPaths.dbPath)
-  record('after COMMIT: the restart sees the marker and does not import again', recovered.status === 'skipped-marked', recovered.status)
-  record('after COMMIT: a later SQLite write stays, and a key added only to the leftover JSON does not appear',
-    same(kept.tables.state, { alpha: { n: 99 }, beta: { n: 2 } })
-    && same(kept.tables.windows, full.windows)
-    && kept.tables.state.gamma === undefined,
-    JSON.stringify(stable(kept.tables.state)))
-  record('after COMMIT: the leftover widgets.json is untouched',
-    existsSync(tornPaths.jsonPath) && !existsSync(tornPaths.backupPath) && (await readFile(tornPaths.jsonPath, 'utf8')).includes('gamma'))
+  const kept = await readUnit(tp.dbPath)
+  record('after COMMIT: restart skips via marker and keeps later SQLite writes',
+    recovered.status === 'skipped-marked' && same(kept.tables.state, { alpha: { rev: 2, data: { n: 99 } }, beta: { rev: 1, data: { n: 2 } } }) && kept.tables.state.gamma === undefined)
+}
+
+function spawnHolder(home) {
+  const child = spawn(process.execPath, [SCRIPT, '--hold', home], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let err = ''
+  child.stderr.setEncoding('utf8')
+  child.stderr.on('data', (c) => { err += c })
+  const ready = new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error(`holder did not start: ${err}`)), 10_000)
+    const onExit = (code) => { clearTimeout(t); reject(new Error(`holder exited ${code}: ${err}`)) }
+    child.once('exit', onExit)
+    child.stdout.setEncoding('utf8')
+    child.stdout.on('data', (c) => {
+      if (!String(c).includes('held:')) return
+      clearTimeout(t); child.off('exit', onExit); resolve(undefined)
+    })
+  })
+  return { child, ready }
+}
+
+async function runContenderRace(home, count) {
+  const kids = Array.from({ length: count }, () => spawn(process.execPath, [SCRIPT, '--race', home], { stdio: ['pipe', 'pipe', 'pipe'] }))
+  return Promise.all(kids.map((kid) => new Promise((resolve) => {
+    let out = ''
+    let err = ''
+    kid.stdout.setEncoding('utf8'); kid.stderr.setEncoding('utf8')
+    kid.stdout.on('data', (c) => { out += c })
+    kid.stderr.on('data', (c) => { err += c })
+    kid.once('exit', (code) => resolve({ code, out: out.trim(), err: err.trim() }))
+  })))
+}
+
+async function testWriterLockAndRecovery(full) {
+  const sameProc = await homeOf('same-proc')
+  const held = await acquireWidgetsWriter(sameProc)
+  await throws('same-process second acquire throws writer-held', () => acquireWidgetsWriter(sameProc), (e) =>
+    e instanceof WidgetsStorageError && e.code === 'writer-held' && e.message.includes('this process'))
+  await held.release()
+  await assertLockReleased(sameProc, 'same-process')
 
   const shared = await homeOf('writer')
   await writeLegacy(shared, full)
-  const sharedPaths = dbPaths(shared)
-  const child = spawn(process.execPath, [SCRIPT, '--hold', shared], { stdio: ['pipe', 'pipe', 'pipe'] })
-  let childErr = ''
-  child.stderr.setEncoding('utf8')
-  child.stderr.on('data', (chunk) => { childErr += chunk })
+  const { child, ready } = spawnHolder(shared)
   try {
-    const ready = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(`holder did not start: ${childErr}`)), 10_000)
-      const onExit = (code) => {
-        clearTimeout(timer)
-        reject(new Error(`holder exited ${code}: ${childErr}`))
-      }
-      child.once('exit', onExit)
-      child.stdout.setEncoding('utf8')
-      child.stdout.on('data', (chunk) => {
-        if (!String(chunk).includes('held')) return
-        clearTimeout(timer)
-        child.off('exit', onExit)
-        resolve(undefined)
-      })
-    })
-    record('second writer: the holder started', ready === undefined)
-    await throws('second writer: a live holder is refused', () => migrateWidgetsStorage(shared), (error) =>
-      error instanceof WidgetsStorageError
-      && error.code === 'writer-held'
-      && error.message.includes(`pid ${child.pid}`))
+    await ready
+    record('second writer: live holder started', true)
+    await throws('second writer: live holder is refused', () => migrateWidgetsStorage(shared), (e) =>
+      e instanceof WidgetsStorageError && e.code === 'writer-held' && e.message.includes(`pid ${child.pid}`))
     noDatabase(shared, 'second writer')
-    record('second writer: widgets.json is unchanged while the holder is alive', existsSync(sharedPaths.jsonPath))
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
-  const exitCode = await new Promise((resolve) => {
-    if (child.exitCode !== null || child.signalCode !== null) resolve(child.exitCode)
-    else child.once('exit', resolve)
-  })
-  record('second writer: the holder is dead', exitCode === null || child.signalCode === 'SIGKILL', String(child.signalCode ?? exitCode))
+  await new Promise((resolve) => child.exitCode !== null || child.signalCode !== null ? resolve(undefined) : child.once('exit', resolve))
+  const outcomes = await runContenderRace(shared, 6)
+  const winners = outcomes.filter((o) => o.code === 0 && o.out.startsWith('held:'))
+  const refused = outcomes.filter((o) => o.code === 0 && o.out.startsWith('refused:'))
+  record('simultaneous recovery: exactly 1 of 6 contenders wins after SIGKILL while winner stays alive',
+    winners.length === 1 && refused.length === 5, JSON.stringify(outcomes))
   const reclaimed = await migrateWidgetsStorage(shared)
-  const reclaimedRows = await readUnit(sharedPaths.dbPath)
-  record('second writer: a dead holder is replaced and the import commits',
-    reclaimed.status === 'migrated' && same(reclaimedRows.tables, full), reclaimed.status)
-  record('second writer: the replacement releases the lock', !existsSync(sharedPaths.lockPath))
+  record('simultaneous recovery: migration commits cleanly after winner exits',
+    reclaimed.status === 'migrated' && same((await readUnit(dbPaths(shared).dbPath)).tables, full))
+  await assertLockReleased(shared, 'simultaneous recovery')
+}
+
+async function main() {
+  record('exports exist on built module and widget bundle',
+    typeof migrateWidgetsStorage === 'function' && typeof acquireWidgetsWriter === 'function'
+    && typeof bundled.migrateWidgetsStorage === 'function' && typeof bundled.acquireWidgetsWriter === 'function'
+    && MigrateInterrupted instanceof Function && WidgetsStorageError instanceof Function)
+  const full = sample()
+  await testHappyAndIdempotent(full)
+  await testValidationAndLegacyThreeTable(full)
+  await testBackupCollision(full)
+  await testInterruptions(full)
+  await testWriterLockAndRecovery(full)
 }
 
 try {

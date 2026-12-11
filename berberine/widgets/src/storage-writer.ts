@@ -1,27 +1,27 @@
 /**
  * Single-writer lock for the widgets storage directory (`perf_storage.migrate`).
  *
- * The file is `storages/widgets.writer`. It records the holder's pid and the process start time from
- * `ps`, so a reused pid does not count as the holder. A second live holder is refused. A holder whose
- * process is gone is replaced. The migrator takes this lock for one call and releases it.
+ * Uses an OS-managed exclusive SQLite lock on `storages/widgets.writer` (`fcntl` on POSIX,
+ * `LockFileEx` on Windows) so the kernel releases ownership immediately if a holder crashes or is
+ * killed. The lock file stays in place across acquisitions so contenders always lock the same inode.
+ * Because POSIX `fcntl` locks are per-process and dropped if any descriptor to the same inode closes,
+ * an in-process map guards same-process re-entry before opening the file. A sibling `widgets.writer.owner`
+ * file carries only the holder's pid for diagnostics.
  * @module @berberine/widgets/storage-writer
  */
-import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
-import { chmod, link, mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, open, readFile, realpath, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import { DatabaseSync } from 'node:sqlite'
 
-const execFileAsync = promisify(execFile)
-
-/** Exclusive owner file in the storage directory. */
+/** Persistent OS-locked file in the storage directory. Never unlinked once created. */
 const LOCK_FILE = 'widgets.writer'
 
-/** `ps` reports elapsed time in whole seconds, so two readings of one process can differ by this much. */
-const START_TOLERANCE_MS = 3_000
+/** Best-effort diagnostic file naming the holder's pid. Not the locking authority. */
+const OWNER_FILE = 'widgets.writer.owner'
 
-/** How many times a contending acquire replaces a dead owner's file before it gives up. */
-const LOCK_ATTEMPTS = 5
+/** SQLite error codes reported when another process holds the exclusive OS lock. */
+const SQLITE_BUSY = 5
+const SQLITE_LOCKED = 6
 
 /** Failure codes callers can switch on. */
 export type WidgetsStorageCode = 'invalid-json' | 'writer-held' | 'writer-unavailable' | 'unreadable-db' | 'backup-exists'
@@ -48,196 +48,190 @@ export class WidgetsStorageError extends Error {
   }
 }
 
-/** A held `storages/widgets.writer`. `release` drops it only when the file still names this hold. */
+/** A held `storages/widgets.writer` OS lock. `release` closes the lock connection and drops ownership. */
 export interface WidgetsWriter {
   /** Data home the lock covers. */
   readonly home: string
-  /** Pid recorded in the lock file. */
+  /** Pid of the holding process. */
   readonly pid: number
-  /** Drop the lock when the file still names this hold. A second call does nothing. */
+  /** Release the OS exclusive lock. A second call does nothing. */
   release(): Promise<void>
 }
 
-/** Pid and start time recorded in the lock file. */
-interface WriterIdentity {
-  pid: number
-  started: number
-}
+/** In-process registry of held lock keys so same-process calls never open or close a locked inode. */
+const heldLocks = new Set<string>()
 
 /**
- * Take the exclusive writer lock for `home`.
- * A live holder, including this process, makes the call throw {@link WidgetsStorageError} with code
- * `writer-held`. A holder whose process is gone is replaced.
+ * Take the exclusive OS-managed writer lock for `home`.
+ * A live holder in this process or another process throws {@link WidgetsStorageError} with code
+ * `writer-held`. If a previous holder crashed, the OS has already released its lock and acquisition
+ * succeeds immediately without unlinking the shared lock file.
  * @param home - Data home. The lock covers `home/storages`.
- * @returns the held lock. Call `release` on the way out of the process.
+ * @returns the held lock. Call `release` when leaving the host.
  */
 export async function acquireWidgetsWriter(home: string): Promise<WidgetsWriter> {
   const dir = join(home, 'storages')
   await mkdir(dir, { recursive: true, mode: 0o700 })
-  const path = join(dir, LOCK_FILE)
-  const started = await processStartMs(process.pid)
-  if (started === undefined) {
-    throw new WidgetsStorageError(
-      'writer-unavailable',
-      `ps could not read the start time of pid ${process.pid}, so the widgets writer lock at ${path} cannot be taken.`,
-    )
+  const key = await lockKey(dir)
+  if (heldLocks.has(key)) throw heldError(dir, 'this process')
+  const lockPath = join(dir, LOCK_FILE)
+  const ownerPath = join(dir, OWNER_FILE)
+  await ensureLockFile(lockPath)
+  const db = await openExclusiveLock(lockPath, dir, ownerPath)
+  heldLocks.add(key)
+  try {
+    await writeOwnerPid(ownerPath, process.pid)
+  } catch (error) {
+    heldLocks.delete(key)
+    closeQuietly(db)
+    throw error
   }
-  const identity: WriterIdentity = { pid: process.pid, started }
-  const tmp = join(dir, `widgets.writer.${process.pid}.${randomBytes(4).toString('hex')}.tmp`)
-  await writeFile(tmp, `${JSON.stringify(identity)}\n`, { mode: 0o600 })
-  await chmod(tmp, 0o600)
-  const taken = await takeLock(home, dir, path, tmp, identity)
-  await removeTemp(tmp, taken.failure)
-  if (taken.failure !== undefined) throw taken.failure
-  if (taken.writer === undefined) {
-    throw new WidgetsStorageError(
-      'writer-held',
-      `could not take the widgets writer lock at ${path} after ${LOCK_ATTEMPTS} attempts. Stop the other host and start again.`,
-    )
-  }
-  return taken.writer
+  return buildWriter(home, key, ownerPath, db)
 }
 
 /**
- * Whether the lock file already names this live process.
- * The migrator uses this so a call from a process that already holds the lock does not release it.
+ * Whether this process currently holds the writer lock for `home`.
+ * Checked in memory so POSIX `fcntl` locks are never perturbed by extra opens or closes.
  * @param home - Data home.
- * @returns true when `widgets.writer` names this process and the recorded start time still matches.
+ * @returns true when this process holds the lock for `home/storages`.
  */
 export async function thisProcessHoldsWriter(home: string): Promise<boolean> {
-  const current = await readIdentity(join(home, 'storages', LOCK_FILE))
-  return current !== undefined && current.pid === process.pid && await ownerAlive(current)
+  const dir = join(home, 'storages')
+  try {
+    return heldLocks.has(await lockKey(dir))
+  } catch (error) {
+    if (errno(error) === 'ENOENT') return false
+    throw error
+  }
 }
 
-async function takeLock(
-  home: string,
-  dir: string,
-  path: string,
-  tmp: string,
-  identity: WriterIdentity,
-): Promise<{ writer?: WidgetsWriter, failure?: unknown }> {
+async function lockKey(dir: string): Promise<string> {
+  const canonical = join(await realpath(dir), LOCK_FILE)
+  return process.platform === 'win32' ? canonical.toLowerCase() : canonical
+}
+
+async function ensureLockFile(lockPath: string): Promise<void> {
   try {
-    for (let attempt = 0; attempt < LOCK_ATTEMPTS; attempt += 1) {
-      try {
-        await link(tmp, path)
-        return { writer: hold(home, path, identity) }
-      } catch (error) {
-        if (errno(error) !== 'EEXIST') throw error
-      }
-      const current = await readIdentity(path)
-      if (current !== undefined && await ownerAlive(current)) {
-        const who = current.pid === process.pid ? 'this process' : `pid ${current.pid}`
-        throw new WidgetsStorageError(
-          'writer-held',
-          `${who} already owns widget storage at ${dir}. Stop that host before a second writer starts. Two hosts on one data home overwrite widget state from stale snapshots.`,
-        )
-      }
-      try {
-        await unlink(path)
-      } catch (error) {
-        if (errno(error) !== 'ENOENT') throw error
-      }
+    const handle = await open(lockPath, 'wx', 0o600)
+    await handle.close()
+  } catch (error) {
+    if (errno(error) !== 'EEXIST') throw error
+  }
+}
+
+async function openExclusiveLock(lockPath: string, dir: string, ownerPath: string): Promise<DatabaseSync> {
+  let db: DatabaseSync
+  try {
+    db = new DatabaseSync(lockPath)
+  } catch (error) {
+    throw unavailableError(lockPath, error)
+  }
+  try {
+    db.exec('PRAGMA busy_timeout = 0')
+    db.exec('PRAGMA journal_mode = DELETE')
+    db.exec('PRAGMA synchronous = OFF')
+    db.exec('PRAGMA locking_mode = EXCLUSIVE')
+    db.exec('BEGIN EXCLUSIVE')
+    db.exec('CREATE TABLE IF NOT EXISTS lock_owner (id INTEGER PRIMARY KEY CHECK (id = 1), pid INTEGER NOT NULL)')
+    db.prepare('INSERT OR REPLACE INTO lock_owner (id, pid) VALUES (1, ?)').run(process.pid)
+    db.exec('COMMIT')
+    return db
+  } catch (error) {
+    closeQuietly(db)
+    if (isBusy(error)) {
+      const pid = await readOwnerPid(ownerPath)
+      throw heldError(dir, pid === undefined ? 'another live process' : `pid ${pid}`)
     }
-    return {}
-  } catch (error) {
-    return { failure: error }
+    throw unavailableError(lockPath, error)
   }
 }
 
-/** Remove the temporary lock body. A failure of the acquire wins over a failure of this cleanup. */
-async function removeTemp(tmp: string, prior: unknown): Promise<void> {
-  try {
-    await unlink(tmp)
-  } catch (error) {
-    if (prior !== undefined) return
-    if (errno(error) !== 'ENOENT') throw error
-  }
-}
-
-function hold(home: string, path: string, identity: WriterIdentity): WidgetsWriter {
+function buildWriter(home: string, key: string, ownerPath: string, db: DatabaseSync): WidgetsWriter {
   let released = false
   return {
     home,
-    pid: identity.pid,
+    pid: process.pid,
     release: async () => {
       if (released) return
       released = true
-      const current = await readIdentity(path)
-      if (current === undefined || current.pid !== identity.pid || current.started !== identity.started) return
       try {
-        await unlink(path)
-      } catch (error) {
-        if (errno(error) !== 'ENOENT') throw error
+        await removeOwnerPid(ownerPath, process.pid)
+      } finally {
+        try {
+          db.close()
+        } finally {
+          heldLocks.delete(key)
+        }
       }
     },
   }
 }
 
-function errno(error: unknown): string | undefined {
-  return error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined
+async function writeOwnerPid(ownerPath: string, pid: number): Promise<void> {
+  await writeFile(ownerPath, `${pid}\n`, { mode: 0o600 })
+  if (process.platform !== 'win32') await chmod(ownerPath, 0o600)
 }
 
-function processAlive(pid: number): boolean {
+async function readOwnerPid(ownerPath: string): Promise<number | undefined> {
   try {
-    process.kill(pid, 0)
-    return true
+    const text = (await readFile(ownerPath, 'utf8')).trim()
+    const pid = Number(text)
+    return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined
   } catch (error) {
-    return errno(error) === 'EPERM'
-  }
-}
-
-/** Start of process `pid` in ms since the epoch, from `ps -o etime=`. Undefined when `ps` cannot tell. */
-async function processStartMs(pid: number): Promise<number | undefined> {
-  try {
-    const { stdout } = await execFileAsync('ps', ['-o', 'etime=', '-p', String(pid)], {
-      encoding: 'utf8',
-      env: { ...process.env, LC_ALL: 'C' },
-    })
-    const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(String(stdout))
-    if (match === null) return undefined
-    const days = Number(match[1] ?? '0')
-    const hours = Number(match[2] ?? '0')
-    const minutes = Number(match[3] ?? '0')
-    const seconds = Number(match[4] ?? '0')
-    return Date.now() - (((days * 24 + hours) * 60 + minutes) * 60 + seconds) * 1000
-  } catch (error) {
-    // ps is missing, or the process ended and ps exited non-zero. A live pid with no start time stays the owner.
+    // Missing or unreadable diagnostic owner file; lock authority is the OS kernel lock.
     void error
     return undefined
   }
 }
 
-async function ownerAlive(identity: WriterIdentity): Promise<boolean> {
-  if (!processAlive(identity.pid)) return false
-  const actual = await processStartMs(identity.pid)
-  if (actual === undefined) return true
-  return Math.abs(actual - identity.started) <= START_TOLERANCE_MS
+async function removeOwnerPid(ownerPath: string, pid: number): Promise<void> {
+  const current = await readOwnerPid(ownerPath)
+  if (current !== pid) return
+  try {
+    await unlink(ownerPath)
+  } catch (error) {
+    if (errno(error) !== 'ENOENT') throw error
+  }
 }
 
-async function readIdentity(path: string): Promise<WriterIdentity | undefined> {
-  let text: string
-  try {
-    text = await readFile(path, 'utf8')
-  } catch (error) {
-    if (errno(error) === 'ENOENT') return undefined
-    throw error
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch (error) {
-    // A torn or foreign lock file names no holder. The next acquire replaces it.
-    if (error instanceof SyntaxError) return undefined
-    throw error
-  }
-  if (!isRecord(parsed)) return undefined
-  const pid = parsed['pid']
-  const started = parsed['started']
-  if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0) return undefined
-  if (typeof started !== 'number' || !Number.isSafeInteger(started) || started < 0) return undefined
-  return { pid, started }
+function heldError(dir: string, who: string): WidgetsStorageError {
+  return new WidgetsStorageError(
+    'writer-held',
+    `${who} already owns widget storage at ${dir}. Stop that host before a second writer starts. Two hosts on one data home overwrite widget state from stale snapshots.`,
+  )
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+function unavailableError(lockPath: string, error: unknown): WidgetsStorageError {
+  const detail = error instanceof Error ? error.message : String(error)
+  return new WidgetsStorageError(
+    'writer-unavailable',
+    `cannot acquire the widgets writer lock at ${lockPath} (${detail}).`,
+    { cause: error },
+  )
+}
+
+function closeQuietly(db: DatabaseSync): void {
+  try {
+    if (db.isTransaction) db.exec('ROLLBACK')
+  } catch (error) {
+    // Best-effort rollback before closing a failed acquisition handle.
+    void error
+  }
+  try {
+    db.close()
+  } catch (error) {
+    // Best-effort close on failed acquisition; original acquisition error wins.
+    void error
+  }
+}
+
+function isBusy(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const code = 'errcode' in error && typeof error.errcode === 'number' ? error.errcode : undefined
+  if (code === SQLITE_BUSY || code === SQLITE_LOCKED) return true
+  return /database is locked|database table is locked/i.test(error.message)
+}
+
+function errno(error: unknown): string | undefined {
+  return error instanceof Error && 'code' in error && typeof error.code === 'string' ? error.code : undefined
 }
