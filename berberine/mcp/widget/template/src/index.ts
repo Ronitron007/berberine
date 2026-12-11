@@ -7,10 +7,9 @@
  * - window gives the first layer and size of a new widget, for example
  *   window: { layer: 'normal', width: 400, height: 200, resizable: true, chip: 'count' }. A reinstall keeps the window
  *   as it is. chip names one key of the state: a minimised window is a chip with the title and the value of that key.
- * - In the app, a pill covers the top-right corner of the window while the mouse is over it: 52 by 24 points, 6 points
- *   from the top edge and the right edge. While the mouse is over the pill, it grows to the left to 90 by 24 points,
- *   with a Close button and a Minimise button. Its menu opens under it, 168 by 123 points. Keep controls out of that
- *   corner.
+ * - In the app, a header of 28 points is on top of the window, and the page starts under it. The size in window is the
+ *   size of the page. The header shows the title, so the program does not show the title again. The menu of the header
+ *   opens over the top-right corner of the page: 184 by 132 points.
  */
 import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
@@ -21,7 +20,7 @@ interface State {
   count: number
 }
 
-const PROGRAM = `root = Card([CardHeader("__TITLE__", "A counter"), Stat("Count", s.count), Row([Button("Add 1", Action([@Run(add), @Run(s)])), Button("Reset", Action([@Run(reset), @Run(s)]), "outline")])])
+const PROGRAM = `root = Card([Stat("Count", s.count), Row([Button("Add 1", Action([@Run(add), @Run(s)])), Button("Reset", Action([@Run(reset), @Run(s)]), "outline")])])
 s = Query("get", {}, {count: 0})
 add = Mutation("add", {by: 1})
 reset = Mutation("reset", {})

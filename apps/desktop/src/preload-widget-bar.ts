@@ -1,8 +1,8 @@
 /**
- * The preload of the bar of a widget window and of the chip of a minimised window (`window_manager.bar`,
- * `window_manager.pill`, `window_manager.pill.buttons`). The bar page and the chip page have no script: this preload
- * wires the grip, the more button, the items of the more menu, the window buttons of the wide pill, and the chip from
- * the isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
+ * The preload of the header of a widget window and of the chip of a minimised window (`window_manager.bar`,
+ * `window_manager.header`, `window_manager.pill`). The header page and the chip page have no script: this preload
+ * wires the drag area, the window button, the all-desktops mark, the more button, the items of the more menu, and the chip from the
+ * isolated world, and sends each command on the bar channel. It exposes nothing to the main world.
  */
 import { ipcRenderer } from 'electron'
 import {
@@ -13,24 +13,55 @@ let state: WidgetBarMessage | undefined
 
 const send = (command: WidgetBarCommand | WidgetChipCommand): void => { ipcRenderer.send(WIDGET_BAR_IPC.command, command) }
 const control = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-bar="${name}"]`)
+/** True for a press on a control of the header, not on its drag area. */
+const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
 
-/** Show the layer, the lock, and the open menu of the window on the bar. */
+/** The tooltip of the all-desktops mark, from the header page. */
+let markTip: string | null = null
+
+/**
+ * The all-desktops mark keeps its place after a click until the mouse leaves the header (`data-ghost`). Then it takes no
+ * space again while the layer is `normal`. `data-ghost` is `clicked` from the click until the state of Electron main has
+ * the layer `normal`, and `off` after that.
+ */
+function clearGhost(): void {
+  delete control('layer-mark')?.dataset.ghost
+  apply()
+}
+
+/** Show the title, the layer, the open menu, the hover, and the focus of the window on the header. */
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
   bar.dataset.layer = state.layer
-  bar.dataset.locked = String(state.locked)
   bar.dataset.menu = String(state.menu)
-  bar.dataset.wide = String(state.wide)
+  bar.dataset.hover = String(state.hover)
+  bar.dataset.focused = String(state.focused)
+  const title = control('title')
+  if (title !== null && title.textContent !== state.title) title.textContent = state.title
   control('more')?.setAttribute('aria-expanded', String(state.menu))
-  control('layer')?.setAttribute('aria-checked', String(state.layer === 'top'))
-  control('lock')?.setAttribute('aria-checked', String(state.locked))
-  control('grip')?.setAttribute('title', state.locked ? 'Locked' : 'Drag to move')
+  const top = state.layer === 'top'
+  control('layer')?.setAttribute('aria-checked', String(top))
+  const mark = control('layer-mark')
+  if (mark === null) return
+  if (mark.dataset.ghost !== undefined) {
+    if (!top) mark.dataset.ghost = 'off'
+    // The layer came back to `top` after the click turned it off, as by an agent: the mark shows and takes clicks at once.
+    else if (mark.dataset.ghost === 'off') delete mark.dataset.ghost
+  }
+  // The mark that keeps its place with no ink has no tooltip.
+  if (mark.dataset.ghost !== undefined && !top) mark.removeAttribute('title')
+  else if (markTip !== null) mark.setAttribute('title', markTip)
 }
 
 ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
-  state = parseBarMessage(value) ?? state
-  apply()
+  const next = parseBarMessage(value)
+  if (next === undefined) return
+  // The mouse left the window: a mark that kept its place after a click takes no space again.
+  const left = state?.hover === true && !next.hover
+  state = next
+  if (left) clearGhost()
+  else apply()
 })
 
 /** Show the title and the value of the chip. An empty value hides its part (`:empty` in the sheet of the chip). */
@@ -56,30 +87,63 @@ function wireChip(chip: HTMLElement): void {
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) chip.addEventListener(type, () => { send('chip-release') })
 }
 
+/**
+ * Wire the header: a press on the drag area and its release frame one drag, which Electron main follows past a small
+ * slop. A double click on the drag area asks Electron main to minimise the window, which it does only when the two
+ * presses did not move the window. A right click or a Control-click anywhere on the header opens the menu.
+ */
+function wireHeader(header: HTMLElement): void {
+  header.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.ctrlKey || onControl(event.target)) return
+    // The capture keeps the release in the header when the mouse leaves it during the drag.
+    try { header.setPointerCapture(event.pointerId) } catch { /* a pointer that is not active has no capture */ }
+    send('drag-start')
+  })
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) header.addEventListener(type, () => { send('drag-end') })
+  header.addEventListener('dblclick', (event) => {
+    if (!onControl(event.target)) send('header-double-click')
+  })
+  header.addEventListener('contextmenu', (event) => {
+    event.preventDefault()
+    send('more')
+  })
+  header.addEventListener('pointerleave', clearGhost)
+}
+
+/**
+ * Wire the all-desktops mark. The mark shows only while the layer is `top`, so its click turns Show on All Desktops off.
+ * After the click, the mark keeps its place with no ink until the mouse leaves the header: a second click on it, as in a
+ * double click, does nothing and does not reach the drag area. When the layer comes back to `top` before the mouse
+ * leaves, the mark takes clicks again at once.
+ */
+function wireMark(): void {
+  const mark = control('layer-mark')
+  if (mark === null) return
+  markTip = mark.getAttribute('title')
+  mark.addEventListener('click', () => {
+    if (mark.dataset.ghost !== undefined) return
+    mark.dataset.ghost = 'clicked'
+    send('layer')
+    apply()
+  })
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   const chip = control('chip')
   if (chip !== null) {
     wireChip(chip)
     return
   }
+  const header = control('header')
+  if (header !== null) wireHeader(header)
+  // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).
+  control('window-button')?.addEventListener('click', () => { send('window-button') })
+  wireMark()
   control('more')?.addEventListener('click', () => { send('more') })
-  for (const name of ['layer', 'lock', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
-  // The window buttons of the wide pill send the commands of the menu items Minimise and Close.
-  control('minimise-button')?.addEventListener('click', () => { send('minimise') })
-  control('close-button')?.addEventListener('click', () => { send('close') })
-  // A hint only: Electron main reads the mouse point at once and decides the width of the pill from it.
-  control('pill')?.addEventListener('pointerenter', () => { send('hover') })
-  const grip = control('grip')
-  grip?.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
-    // The capture keeps the release in the bar when the mouse leaves it during the drag.
-    try { grip.setPointerCapture(event.pointerId) } catch { /* a pointer that is not active has no capture */ }
-    send('drag-start')
-  })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) grip?.addEventListener(type, () => { send('drag-end') })
-  // A press in the view outside the pill and the menu closes the menu.
+  for (const name of ['layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  // A press in the view outside the header and the menu closes the menu.
   document.addEventListener('pointerdown', (event) => {
-    if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=pill], [data-bar=menu]') !== null)) send('dismiss')
+    if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')
   })
   window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && state?.menu === true) send('dismiss')

@@ -148,7 +148,7 @@ async function checkMinimiseAll(k, bundles, state) {
   }
   const opened = await k.windows(k.soon(30_000), (w) => SLUGS.every((slug) => w[slug]?.visible === true))
   if (!opened.ok) return `keys: the three windows do not show: ${JSON.stringify(opened.value)}`
-  // smoke-tile-8: Hide of main (main_widget.window_state). smoke-tile-9: Minimise of its pill.
+  // smoke-tile-8: Hide of main (main_widget.window_state). smoke-tile-9: Minimise of its header.
   await k.h.withWidgetWindows(k.deadline, `function () { this.closeChosen('smoke-tile-8'); this.minimiseChosen('smoke-tile-9', true); return true }`)
   const set = await k.windows(k.soon(), (w) => w['smoke-tile-8']?.visible === false && w['smoke-tile-9']?.host === true)
   if (!set.ok) return `keys: smoke-tile-8 did not hide, or smoke-tile-9 did not become a chip: ${JSON.stringify(set.value)}`
@@ -167,7 +167,7 @@ async function checkMinimiseAll(k, bundles, state) {
   if (hidden.shown !== false || hidden.minimised !== false || hidden.host !== false || hidden.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(hidden)}`
   if (minimised.value.windows['smoke-tile-9'].minimised !== true) return `keys: Minimise all changed the chip of smoke-tile-9: ${JSON.stringify(minimised.value.windows['smoke-tile-9'])}`
   // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
-  await k.h.withWidgetWindows(k.deadline, `function () { this.minimiseChosen('sample', false); this.toggle('sample', 'layer'); return true }`)
+  await k.h.withWidgetWindows(k.deadline, `function () { this.minimiseChosen('sample', false); this.toggleLayer('sample'); return true }`)
   state.layerChanged = true
   const back = await k.windows(k.soon(), (w) => w.sample?.visible === true && w.sample.host === false && w.sample.layer === 'normal')
   if (!back.ok) return `keys: the chip of sample did not open, or sample did not take the layer normal: ${JSON.stringify(back.value)}`
@@ -235,7 +235,7 @@ async function cleanUp(k, state) {
   await stopHolder(state.holder)
   const log = (step) => (error) => { k.h.note(`keys clean-up ${step} failed: ${error instanceof Error ? error.message : String(error)}`) }
   // A later check, such as DSH_SMOKE_MAIN, needs sample on its default layer.
-  if (state.layerChanged) await k.h.withWidgetWindows(k.deadline, "function () { this.toggle('sample', 'layer'); return true }").catch(log('layer'))
+  if (state.layerChanged) await k.h.withWidgetWindows(k.deadline, "function () { this.toggleLayer('sample'); return true }").catch(log('layer'))
   if (state.target !== undefined) {
     const hide = `function () { this.menubar.setOption('hideOnBlur', ${JSON.stringify(state.hideOnBlur ?? null)} ?? undefined); this.menubar.hideWindow(); return true }`
     await k.h.withMenuBar(k.deadline, hide).catch(log('panel'))

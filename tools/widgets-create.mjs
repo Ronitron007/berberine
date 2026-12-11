@@ -306,7 +306,7 @@ async function hostPart() {
     await modesPart(call, slugs, files, dir)
 
     // A second install of the slug: a new action and a new seed program. The state stays.
-    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('"A counter"', '"A counter v2"')) })
+    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('Stat("Count"', 'Stat("Count v2"')) })
     const replacedDescribe = await call('widget_describe', { slug: SLUG })
     const replacedActions = replacedDescribe.body?.actions?.map((action) => action.name) ?? []
     const afterReplace = await call('widget_call', { slug: SLUG, action: 'get' })
@@ -372,11 +372,11 @@ async function hostPart() {
     const notAgent = await call('widget_remove', { slug: 'sample' })
     check('widget_remove refuses a widget that is not an agent bundle', notAgent.isError && notAgent.body?.error?.code === 'not-installed', JSON.stringify(notAgent.body))
     // The new install has a new seed program. The remove kept the stored program of the replace (v2).
-    const back = await call('widget_install', { dir: writeWidget(`${SLUG}-v3`, files, (text) => text.replace('"A counter"', '"A counter v3"')) })
+    const back = await call('widget_install', { dir: writeWidget(`${SLUG}-v3`, files, (text) => text.replace('Stat("Count"', 'Stat("Count v3"')) })
     const kept = await call('widget_call', { slug: SLUG, action: 'get' })
     check('a new install after the remove gets the stored state back', !back.isError && kept.body?.result?.count === 6, JSON.stringify([back.body?.error ?? back.body?.application, kept.body]))
     const servedV3 = await programText(port, SLUG)
-    check('a new install after the remove sets its new seed program', back.body?.programUpdated === true && servedV3.includes('A counter v3'), `install=${JSON.stringify(back.body?.error ?? { programUpdated: back.body?.programUpdated })} program=${servedV3.slice(0, 120)}`)
+    check('a new install after the remove sets its new seed program', back.body?.programUpdated === true && servedV3.includes('Count v3'), `install=${JSON.stringify(back.body?.error ?? { programUpdated: back.body?.programUpdated })} program=${servedV3.slice(0, 120)}`)
     const same = await call('widget_install', { dir: join(work, 'agent', `${SLUG}-v3`) })
     check('a reinstall of the same seed program leaves the stored program alone', !same.isError && same.body?.replaced === true && same.body?.programUpdated === false, JSON.stringify(same.body))
 
@@ -788,8 +788,8 @@ async function libraryPart(call, slugs) {
   libraryWindow.note = await libraryBundle(call, `${LIBRARY_SLUG}-note`, join(work, 'agent', `${LIBRARY_SLUG}-note`), {
     catalog: true,
     program: (text) => {
-      if (!text.includes('"A counter"), ')) throw new Error('the template changed: no CardHeader in the program')
-      return text.replace('"A counter"), ', `"A counter"), Note("${LIBRARY_NOTE}"), `)
+      if (!text.includes('root = Card([')) throw new Error('the template changed: its program has no root Card')
+      return text.replace('root = Card([', `root = Card([Note("${LIBRARY_NOTE}"), `)
     },
   })
 

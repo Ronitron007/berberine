@@ -283,10 +283,10 @@ export interface ShortcutWindow {
   readonly window: Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'showInactive'>
 }
 
-/** The widget windows and the Minimise of their pill, as `DesktopWidgetWindows.shortcutWindows` gives them. */
+/** The widget windows and the Minimise of their header, as `DesktopWidgetWindows.shortcutWindows` gives them. */
 export interface ShortcutWindows {
   readonly windows: readonly ShortcutWindow[]
-  /** Minimise of the pill: the window becomes a chip, as an operator choice. */
+  /** Minimise of the header: the window becomes a chip, as an operator choice. */
   readonly minimise: (slug: string) => void
 }
 
@@ -296,7 +296,7 @@ function openWindows(windows: readonly ShortcutWindow[]): ShortcutWindow[] {
 }
 
 /**
- * Minimise all (`window_manager.shortcuts.minimise`): Minimise of the pill for each shown window that is not
+ * Minimise all (`window_manager.shortcuts.minimise`): Minimise of the header for each shown window that is not
  * minimised. A hidden window stays hidden and does not get the minimised state.
  */
 export function minimiseAll({ windows, minimise }: ShortcutWindows): void {
