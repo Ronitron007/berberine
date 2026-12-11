@@ -183,7 +183,7 @@ interface WidgetPluginRow {
 /** The phase of each Cordis fiber state, as `readPluginInventory` of DSH names it. A disposed fiber has none. */
 const FIBER_PHASES: readonly WidgetPluginRow['fiberPhase'][] = ['pending', 'loading', 'active', 'failed', null, 'unloading']
 
-const slugInput = z.object({ slug: z.string() }), showInput = slugInput.extend({ keepMinimised: z.boolean().optional() })
+const slugInput = z.object({ slug: z.string() })
 const layerInput = z.object({ slug: z.string(), layer: z.enum(['top', 'normal']) })
 const lockInput = z.object({ slug: z.string(), locked: z.boolean() })
 const modeInput = z.object({ mode: z.string(), on: z.boolean() })
@@ -898,7 +898,7 @@ export function apply(ctx: Context): void {
           return { slug, rev: program.rev, text: program.text }
         }),
       },
-      { name: 'show', kind: 'mutation', args: showInput, handler: ({ slug, keepMinimised }) => answer(() => setShown(slug, true, keepMinimised === true)) },
+      { name: 'show', kind: 'mutation', args: slugInput.extend({ keepMinimised: z.boolean().optional() }), handler: ({ slug, keepMinimised }) => answer(() => setShown(slug, true, keepMinimised === true)) },
       { name: 'hide', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => setShown(slug, false)) },
       { name: 'setLayer', kind: 'mutation', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },
