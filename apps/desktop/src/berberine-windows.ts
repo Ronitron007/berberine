@@ -16,27 +16,17 @@
 import { join } from 'node:path'
 import { BrowserWindow, screen } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
-import { isWidgetSlug, widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
+import { widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
+import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
 import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
+import type { ShortcutWindows } from './berberine-shortcuts.ts'
 import { WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
-  choiceBody, newWindowData, parseWindowData, placeChip, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
+  choiceBody, newWindowData, placeChip, placeWindow, settleChoice, withPending, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN,
   type HostWindowData, type PendingChoice, type ScreenPoint, type WidgetChipText, type WidgetWindowData,
 } from './berberine-window-place.ts'
-
-/** One slug of a frame and its window data. */
-interface WidgetFrameItem {
-  readonly slug: string
-  readonly data: HostWindowData
-}
-
-/** One frame of `GET /api/widgets/events` (`widget_mvp.runtime.routes`, `main_widget.window_state`, `window_manager.data`). */
-type WidgetEvent =
-  | { readonly type: 'hello'; readonly slugs: readonly WidgetFrameItem[] }
-  | ({ readonly type: 'added' | 'window' } & WidgetFrameItem)
-  | { readonly type: 'removed'; readonly slug: string }
 
 /** The ready Host that serves the events. */
 interface WidgetHostTarget {
@@ -56,40 +46,6 @@ const NATIVE_MOVE_SETTLE_MS = 300
 const CHOICE_RETRY_MS = 1_000
 /** The time limit of one send of an operator choice. */
 const CHOICE_TIMEOUT_MS = 10_000
-
-/**
- * Check one slug against the Host pattern. An invalid slug writes one warning.
- * @param slug - slug from a frame.
- */
-function validSlug(slug: unknown): slug is string {
-  if (isWidgetSlug(slug)) return true
-  console.warn('berberine-windows: dropped an invalid slug', JSON.stringify(slug))
-  return false
-}
-
-/**
- * Parse one frame at the boundary. An unknown frame gives `undefined`. Invalid slugs are dropped.
- * @param data - the `data` field of one server-sent event.
- */
-function parseWidgetEvent(data: string): WidgetEvent | undefined {
-  let value: unknown
-  try { value = JSON.parse(data) } catch { return undefined }
-  if (typeof value !== 'object' || value === null) return undefined
-  type Frame = Partial<Record<'type' | 'slug' | 'slugs' | 'shown' | 'window' | 'windows' | 'chip' | 'chips', unknown>>
-  const frame = value as Frame
-  const record = (field: unknown): Record<string, unknown> => typeof field === 'object' && field !== null ? field as Record<string, unknown> : {}
-  if (frame.type === 'hello' && Array.isArray(frame.slugs)) {
-    const shown = record(frame.shown)
-    const windows = record(frame.windows)
-    const chips = record(frame.chips)
-    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], shown[slug], chips[slug]) })) }
-  }
-  if ((frame.type === 'added' || frame.type === 'window') && validSlug(frame.slug)) {
-    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.shown, frame.chip) }
-  }
-  if (frame.type === 'removed' && validSlug(frame.slug)) return { type: 'removed', slug: frame.slug }
-  return undefined
-}
 
 /**
  * The main-frame document of the current load of a window (`agent_library.serving.failures`). Each new document has
@@ -750,6 +706,13 @@ export class DesktopWidgetWindows {
     if (entry === undefined || entry.window.isDestroyed()) return
     this.show(slug, entry, false)
     this.choose(slug, { shown: false })
+  }
+
+  /** The windows and the Minimise of their pill, for the two global keys of `window_manager.shortcuts`. */
+  shortcutWindows(): ShortcutWindows {
+    const minimised = (slug: string): boolean => this.data.get(slug)?.minimised === true
+    const windows = [...this.windows].map(([slug, { shown, window }]) => ({ slug, shown, window, minimised: minimised(slug) }))
+    return { windows, minimise: (slug) => { this.minimiseChosen(slug, true) } }
   }
 
   /**

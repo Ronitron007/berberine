@@ -96,6 +96,7 @@
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
+ * With DSH_SMOKE_KEYS=1, tools/smoke-desktop-keys.mjs checks the global keys of the widget windows (window_manager.shortcuts).
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
  * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
@@ -211,6 +212,7 @@ import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { checkKeys } from './smoke-desktop-keys.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -685,6 +687,10 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_INSTALL ?? '') !== '') failed = await checkInstall(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_WIDGET ?? '') !== '') failed = await checkWidget(page, deadline)
         if (failed === undefined && process.env.DSH_SMOKE_WM === '1') failed = await checkWm(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_KEYS === '1') {
+          failed = await checkKeys({ deadline, note, pollUntil, pollPage, withMainInstance, withWidgetWindows, withMenuBar, holdPanelOpen, pressMainTab,
+            clickMain, shootMain, cdpSession, cdpCall, writeTileBundle, installBundle, removeBundle, root, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
+        }
         // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
@@ -4151,19 +4157,29 @@ async function waitWindowShown(slug, want, until) {
   return shown
 }
 
-/** Poll the page of main until `accept` takes the read value. */
-async function pollMain(target, until, accept) {
-  let last
+/** Call `read` until `accept` takes its value or `until` passes. A read that throws gives `{ error }` and goes on. */
+async function pollUntil(read, accept, until, gap) {
+  let value
   while (Date.now() < until) {
     try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, mainReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
+      value = await read()
+      if (accept(value)) return { value, ok: true }
     } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
+      value = { error: error instanceof Error ? error.message : String(error) }
     }
-    await delay(250)
+    await delay(gap)
   }
-  return { value: last, ok: false }
+  return { value, ok: false }
+}
+
+/** Poll the page at `target` with `expression`, which gives JSON, until `accept` takes the read value. */
+function pollPage(target, expression, until, accept, gap = 250) {
+  return pollUntil(async () => JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, expression, until))), accept, until, gap)
+}
+
+/** Poll the page of main until `accept` takes the read value. */
+function pollMain(target, until, accept) {
+  return pollPage(target, mainReadExpression(), until, accept)
 }
 
 /** Click the first element at `selector` in the page of main. Gives false when there is none. */
@@ -4649,18 +4665,8 @@ function connectReadExpression() {
 }
 
 /** Poll the Connect tab until `accept` takes the read value. */
-async function pollConnect(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, connectReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(200)
-  }
-  return { value: last, ok: false }
+function pollConnect(target, until, accept) {
+  return pollPage(target, connectReadExpression(), until, accept, 200)
 }
 
 /** The row of `app` in a read of the Connect tab. */
@@ -4855,18 +4861,8 @@ function settingsReadExpression() {
 }
 
 /** Poll the Settings tab until `accept` takes the read value. */
-async function pollSettings(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, settingsReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollSettings(target, until, accept) {
+  return pollPage(target, settingsReadExpression(), until, accept)
 }
 
 /** Run `declaration` with `this` set to the one DesktopLoginItem instance of Electron main. Its `app` is the Electron app. */
@@ -4953,14 +4949,14 @@ async function checkMainSettings(target, deadline) {
   // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-modes', 'settings-login', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-modes', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
@@ -5064,18 +5060,8 @@ function kitReadExpression() {
 }
 
 /** Poll the section "Widget kit" until `accept` takes the read value. */
-async function pollKit(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, kitReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollKit(target, until, accept) {
+  return pollPage(target, kitReadExpression(), until, accept)
 }
 
 /** Type `text` into the field at `selector` of the kit section, as a key press does: React reads the input event. */
@@ -5377,18 +5363,8 @@ function tilesReadExpression() {
 }
 
 /** Poll the Widgets tab of the page of main until `accept` takes the read value. */
-async function pollTiles(target, until, accept) {
-  let last
-  while (Date.now() < until) {
-    try {
-      last = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, tilesReadExpression(), until)))
-      if (accept(last)) return { value: last, ok: true }
-    } catch (error) {
-      last = { error: error instanceof Error ? error.message : 'evaluate failed' }
-    }
-    await delay(250)
-  }
-  return { value: last, ok: false }
+function pollTiles(target, until, accept) {
+  return pollPage(target, tilesReadExpression(), until, accept)
 }
 
 /**

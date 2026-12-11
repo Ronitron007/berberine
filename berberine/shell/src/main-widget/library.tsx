@@ -3,8 +3,8 @@
  * `Panel` holds the tabs Widgets, Connect, and Settings, and Quit at the end of the tab bar (`main_widget.panel`).
  * `WidgetTable` is the Widgets tab (`main_widget.widgets`): the tiles, the cards, and the detail view. The status badge,
  * the state viewer, and the actions list are parts of the detail, and a program can also use each one alone.
- * `ModeSwitches`, `LaunchAtLogin`, `McpPort`, `Advanced` (with `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the
- * sections of the Settings tab (`main_widget.settings`, `kit.pane.view`). `ConnectApps` is the Connect tab
+ * `ModeSwitches`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the
+ * sections of the Settings tab (`main_widget.settings`, `kit.pane.view`, `window_manager.shortcuts.change`). `ConnectApps` is the Connect tab
  * (`connect.wizard`).
  * @module @berberine/shell/main-widget/library
  */
@@ -19,6 +19,7 @@ import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
+import { ShortcutsView } from './shortcuts.tsx'
 import { WidgetBoard } from './widget-board.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
@@ -159,6 +160,17 @@ const LaunchAtLogin = defineComponent({
   component: ({ props }) => <LaunchAtLoginPart loginItem={props.loginItem} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
+function ShortcutsPart({ shortcuts, refresh }: { shortcuts: unknown, refresh: TriggerPlan | undefined }) {
+  return <ShortcutsView shortcuts={shortcuts} refresh={useRefresh(refresh)} />
+}
+
+const Shortcuts = defineComponent({
+  name: 'Shortcuts',
+  description: 'The section Shortcuts of the Settings tab: Bring all to front and Minimise all, each with its key, Change, Turn off, and Reset. shortcuts is null while the query loads. refresh runs after each control.',
+  props: z.object({ shortcuts: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <ShortcutsPart shortcuts={props.shortcuts} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
 function ConnectAppsPart({ apps, refresh }: { apps: unknown, refresh: TriggerPlan | undefined }) {
   return <ConnectAppsView apps={apps} refresh={useRefresh(refresh)} />
 }
@@ -184,7 +196,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -277,5 +289,5 @@ const Panel = defineComponent({
 /** The library of `berberine-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
 })
