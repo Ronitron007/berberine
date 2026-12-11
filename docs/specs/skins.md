@@ -136,7 +136,7 @@ flowchart LR
 
 - The Settings tab of the main widget gets the section "Appearance", before "MCP modes". It has the choices System, Light, and Dark.
 
-- The action `setSkin` of `main` writes the key `skin` of `settings.json` through `mcpSettings`, the only writer of that file. It keeps the other keys. It refuses each value that is not `system`, `light`, or `dark`.
+- The action `setSkin` of `main` writes the key `skin.mode` of `settings.json` through `mcpSettings`, the only writer of that file. It keeps the other keys. It refuses each value that is not `system`, `light`, or `dark`.
 
 - A missing key means `system`.
 
@@ -172,7 +172,7 @@ flowchart LR
 
 - The CSS of an agent page comes from its build. Thus a page built before this spec keeps the cream, and it stays light in the dark skin.
 
-- The unit raises the version of `@berberine/shell`. Then the next install of a page builds it again with both skin maps (`kit.gates`).
+- The name of a page build also hashes the skin sheets of the shell (`skins.foresight`). Then the next install of a page builds it again with both skin maps (`kit.gates`).
 
 - The operator or an agent runs `widget_reload` for each agent widget after the update. The seed widget `canvas` in a profile that exists needs the same step.
 
@@ -198,9 +198,23 @@ Each check can fail.
 
 - `tools/widgets-main.mjs` checks `setSkin`: each of the three values, a refused value, and the other keys of `settings.json`.
 
+- `tools/page-rebuild.mjs` checks that a change of a skin sheet gives a new page build for the same sources.
+
 - A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, the page of `sample`, its header, its chip, and the panel must have the dark card colour. With `light`, the card must be `rgb(255, 255, 255)` and the text must be Ink.
 
 - In the same run, a change of the setting must show with no reload. With `system`, the page must follow `nativeTheme.shouldUseDarkColors`. The check saves a screenshot of each surface in each skin in `$TMPDIR/berberine-skins/`.
+
+## Foresight `skins.foresight`
+
+The operator asked on 2026-12-12 for a little foresight in this version. The session chose these points. Each one keeps a later goal cheap, and each one is small.
+
+- One method of `mcpSettings` writes the skin setting, and `setSkin` calls it. A later tool for agents calls the same method.
+
+- The key is `skin.mode`, not `skin`. A later skin can have a light skin map and a dark skin map. Then a second key, `skin.name`, names the skin, and `skin.mode` stays.
+
+- The name of a page build hashes the content of the skin sheets of the shell. Today it hashes only the version of each core package (`berberine/mcp/src/page-gate.ts`, verified by a read). Thus each later change of a skin makes the next install build the page again, with no version to raise by hand.
+
+- The host keeps the source folder of each agent widget, which `widget_describe` gives as `source`. Thus a later action can run the build again for each slug. This version adds no such action.
 
 ## Later `skins.later`
 
