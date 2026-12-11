@@ -70,12 +70,16 @@ export function composeShot(name, shot) {
     }
     throw new Error(`wm: the capture of ${name} has no size that matches its bitmap: ${JSON.stringify({ bytes: data.length, dip: raw.dip, size: raw.size, scale: raw.scale })}`)
   }
-  const scale = shot.layers[0]?.scale ?? 1
+  const images = shot.layers.map((layer) => decode(layer))
+  // capturePage gives a 1x image of the device pixels, so `scale` is 1 on a Retina display. The bounds are in points:
+  // the bitmap width of the bottom layer over its width in points gives the scale of the display.
+  const bottom = shot.layers[0]
+  const scale = bottom === undefined || bottom.bounds.width === 0 ? 1 : images[0].width / bottom.bounds.width
   const width = Math.round(shot.size.width * scale)
   const height = Math.round(shot.size.height * scale)
   const out = Buffer.alloc(width * height * 4)
-  for (const layer of shot.layers) {
-    const image = decode(layer)
+  for (const [index, layer] of shot.layers.entries()) {
+    const image = images[index]
     const left = Math.round(layer.bounds.x * scale)
     const top = Math.round(layer.bounds.y * scale)
     for (let y = 0; y < image.height; y += 1) {

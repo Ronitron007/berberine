@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { capturePageRetry } from './smoke-capture.mjs'
+import { capturePageRetry, composeShot, decodePng } from './smoke-capture.mjs'
 
 const vizError = () => Object.assign(new Error('UnknownVizError'), { name: 'UnknownVizError' })
 
@@ -67,4 +67,25 @@ test('with the defaults, a capture that always rejects is tried 10 times, 200 ms
   t.mock.timers.tick(200)
   await settle()
   assert.equal(source.calls, 10)
+})
+
+/** One layer of a capture: a BGRA bitmap of one color, as capturePage gives it on a 2x display (`scale` 1). */
+function layer(bounds, bgra) {
+  const width = bounds.width * 2
+  const height = bounds.height * 2
+  const data = Buffer.alloc(width * height * 4)
+  for (let at = 0; at < data.length; at += 4) data.set(bgra, at)
+  return { data: data.toString('base64'), scale: 1, dip: { width, height }, size: { width, height }, bounds }
+}
+
+test('composeShot draws each layer at the scale of the display, not at the scale of capturePage', async () => {
+  const page = layer({ x: 0, y: 2, width: 4, height: 3 }, [255, 0, 0, 255])
+  const header = layer({ x: 0, y: 0, width: 4, height: 2 }, [0, 0, 255, 255])
+  const { png, width, height } = composeShot('retina.png', { size: { width: 4, height: 5 }, layers: [page, header] })
+  assert.deepEqual({ width, height }, { width: 8, height: 10 })
+  const image = await decodePng(png.toString('base64'))
+  const rgba = (x, y) => [...image.pixels.subarray((y * image.width + x) * 4, (y * image.width + x) * 4 + 4)]
+  assert.deepEqual(rgba(7, 3), [255, 0, 0, 255], 'the header fills its 2x rows')
+  assert.deepEqual(rgba(7, 4), [0, 0, 255, 255], 'the page starts under the header')
+  assert.deepEqual(rgba(7, 9), [0, 0, 255, 255], 'the page reaches the bottom right corner')
 })
