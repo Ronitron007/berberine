@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-12",
+    "notes": "Window header in place of the pill, global keys to bring all widgets to the front and to minimise all, dock eye toggle, faster storage, and screenshot fixes."
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-11",
     "notes": "Initial signed macOS release with menu bar widgets, local MCP server, custom React widget pages, and automatic updates."
