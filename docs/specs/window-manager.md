@@ -18,7 +18,7 @@ The work has three stages, in this order:
 
 - **Lock:** a locked window can not move. It still takes clicks.
 
-- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill.
+- **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill. Since the decision of 2026-12-09 (`window_manager.header`), the bar is a header on top of each widget window.
 
 - **Chip:** the small form of a minimised widget window. It shows the title and one live value.
 
@@ -32,6 +32,12 @@ The work has three stages, in this order:
 
 - **Shortcut:** a key with modifiers that runs one action of the window manager from any app (`window_manager.shortcuts`).
 
+- **Minimised form:** the form of a minimised widget window. It is the chip until the unit `dock.window` merges, and the item of the dock after it (`docs/specs/dock.md`).
+
+- **Auto-minimise:** an option of one widget window. While it is on, the window minimises when it loses the focus (`window_manager.auto_minimise`).
+
+- **Choice protection:** the setting `window.protectChoices`. While it is on, an agent can not change a field with an operator choice (`window_manager.agent_choices`).
+
 ## The decisions `window_manager.decisions`
 
 | Decision | Source |
@@ -40,8 +46,13 @@ The work has three stages, in this order:
 | Move, resize, size, layer, lock, reset position, and one display place. No snap, no opacity, no desktop level, no click-through. | `wm_design.operations` |
 | A bar on hover, with a drag handle, a layer button, and a lock button. No Hide button. | `wm_design.controls` |
 | An operator choice stays through each event, except the Remove of `main`. An agent default applies only to a new widget. | `wm_design.persistence` |
-| The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. | `wm_design.derived` |
+| The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. On 2026-12-10, the operator made this last rule a setting that is off by default (`window_manager.agent_choices`). | `wm_design.derived` |
 | The first code unit adds the shown-state line to `head.status` in `CLAUDE.md`. | The operator, 2026-11-26 |
+| A header on top of each widget, with the title, one window button, and a more menu. Show on All Desktops is in the menu, with a mark while it is on. | The operator, 2026-12-09 (`window_manager.header`) |
+| The lock is not a control of the header. It stays only in the panel (`window_manager.panel`) and in `window_set`. | The operator, 2026-12-09: "I really dont want to lock position on most days" (`window_manager.header`) |
+| An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
+| `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
+| Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
 ## The window data `window_manager.data`
 
@@ -55,7 +66,9 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 | `x`, `y` | Screen points | None. The window uses the default position. | The operator by a drag, and an agent |
 | `width`, `height` | Screen points | The agent default, else 320 by 300 | The operator at the window edges, and an agent. Only when `resizable` is true. |
 | `resizable` | `true`, `false` | The agent default, else `false` | Nobody after the first record |
-| `chosen` | The names of the fields with an operator choice | None | The runtime, at each operator change |
+| `minimised` | `true`, `false` | `false` | The operator (`window_manager.pill`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
+| `autoMinimise` | `true`, `false` | The agent default, else `false` | The operator, and an agent (`window_manager.auto_minimise`) |
+| `chosen` | The names of the fields with an operator choice | None | The runtime. An operator change adds the name of each field that it changes. An agent change removes the name of each field that it changes (`window_manager.agent_choices`). |
 
 - A write of the window data is one job on the domain write chain, as a Show or a Hide is today. The last request wins.
 
@@ -65,7 +78,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 ## The agent defaults `window_manager.defaults`
 
-- A widget definition gets the optional field `window`, with the optional fields `layer`, `width`, `height`, and `resizable`.
+- A widget definition gets the optional field `window`, with the optional fields `layer`, `width`, `height`, and `resizable`. The unit `wm.auto_minimise` adds the optional field `autoMinimise`.
 
 - The runtime checks the field at registration. A bad value fails the registration with a `TypeError`, as a bad `catalog` does.
 
@@ -103,6 +116,8 @@ The operator chose this design on 2026-11-29, after the research of `wm_design.c
 
 On 2026-12-09, the operator replaced the chip with the dock (`dock.window`). The rules of the chip in this section stay true until the unit `dock.window` merges.
 
+On 2026-12-09, the operator also replaced the pill with the header of `window_manager.header`. The rules of the pill in this section stay true until the unit `wm.header` merges.
+
 - **At rest:** the window shows only the page. It has no chrome.
 
 - **On hover:** a small pill shows at the top-right corner, over the page. It has two parts: a grip and a more button.
@@ -128,6 +143,8 @@ On 2026-12-09, the operator replaced the chip with the dock (`dock.window`). The
 - Each control of the pill and of the menu is an operator choice, as the controls of the strip were.
 
 ### The window buttons `window_manager.pill.buttons`
+
+The unit `wm.header` removes the wide pill and its window buttons (`window_manager.header`).
 
 The operator decided this on 2026-12-08. The window buttons are a Close button and a Minimise button in the style of macOS. The operator let the side of the buttons follow the design with the fewest edge cases.
 
@@ -157,6 +174,48 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 - The guide, the template, and `widget.d.ts` give agents the size of the narrow pill and of the wide pill.
 
+## The header `window_manager.header`
+
+The operator decided the header on 2026-12-09, after research on the Human Interface Guidelines of Apple (`window_manager.checked`). The header replaces the pill of `window_manager.pill` and its window buttons. The chip stays until the dock of `docs/specs/dock.md` replaces it.
+
+- **Header:** a strip of 28 points at the top of each widget window. The page of the widget starts under the header. The header never covers the page.
+
+- **Look:** the header has the colour of the page surface, with no divider and no extra colour. Its text and its marks use the colours of the app (spec `design`).
+
+- **Drag area:** the whole header, except its controls, moves the window. A locked window does not move. Electron main moves the window, as it does for the grip (`window_manager.move`).
+
+- **At rest:** the header shows the title of the widget in the secondary text colour. It shows no control.
+
+- **On hover:** while the mouse is over the window, the header also shows the window button at the left and the more button at the right.
+
+- **Window button:** a plain minus mark, not a coloured circle. A single click minimises the window. A double click closes the window, as the Hide of `main_widget.window_state` does.
+
+- **Click wait:** after a first click on the window button, the header waits 300 ms. If no second click comes in that time, the click minimises.
+
+- **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
+
+- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, Minimise, and Close. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`).
+
+- **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
+
+- **State mark:** while the layer is `top`, the header shows an all-desktops mark, also at rest. A click on the mark turns Show on All Desktops off.
+
+- **Lock:** the header has no lock control and no lock mark. The operator sets the lock in the panel (`window_manager.panel`). A drag on the header of a locked window does not move the window.
+
+- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close."
+
+- **Inactive window:** the controls and the marks are grey while another window has the focus.
+
+- **Title:** the header shows the `title` of the widget definition. The shared shell does not draw its own title row. The guide tells agents that the header shows the title, so that a page does not show it two times.
+
+- **Size:** the size in the window data is the size of the page. The window is 28 points higher than the page.
+
+- **Small window:** when the menu does not fit in the window, the more button and the right click open a native menu, as for the pill.
+
+- **Operator choices:** each control of the header is an operator choice, as each control of the pill was.
+
+- **Not in the header:** red and yellow circles. Apple says that an app must not copy the look of the system controls.
+
 ## Move and resize `window_manager.move`
 
 - After a drag, Electron main sends the new position to the host one time. It does not send the position during the drag.
@@ -183,7 +242,7 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 ## The host route `window_manager.route`
 
-- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice.
+- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.pill` added `shown`, and the unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
 
 - The route is not under `/api/widgets/<slug>/`. Thus a widget origin does not forward it, and an agent page can not call it (`widgetRoute` in `apps/desktop/src/deepwidgets-origin.ts`).
 
@@ -199,7 +258,7 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 - The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows Minimised for a minimised widget.
 
-- The detail gets three controls: the layer, the lock, and Reset position.
+- The detail gets three controls: the layer, the lock, and Reset position. The unit `wm.auto_minimise` adds a fourth control, the switch of auto-minimise.
 
 - Each control is an action of `main`, as Show and Hide are. The MCP server hides these actions, as each action of `main`.
 
@@ -215,7 +274,9 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 - `window_get` gives the window data of a slug, with `chosen`.
 
-- `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. A field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. A value that an agent sets is not an operator choice.
+- `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. The unit `wm.agent_minimise` adds `minimised`, and the unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
+
+- While choice protection is on, a field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. While choice protection is off, the field changes (`window_manager.agent_choices`).
 
 - A lock stops each move, also a move by an agent. `window_set` of `x` and `y` on a locked window gives the error `window-locked`, and its next step tells the agent to ask the operator to unlock the window. The operator decided this on 2026-11-29.
 
@@ -296,11 +357,15 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - Each shortcut has one row with its name, its key, and its status. The row has three controls: Change, Turn off, and Reset.
 
+- The section shows the note "If another app uses the same key, both react." (`window_manager.shortcuts.keys`).
+
 - Change starts a recording. The next key press with its modifiers becomes the new key. Escape stops the recording and keeps the old key.
 
 - During a recording, Electron main stops each global shortcut with `globalShortcut.setSuspended(true)`. Thus a press of a current key goes to the recording, and its action does not run.
 
-- A recording ends at a new key, at Escape, or when the panel closes. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+- A recording ends at a new key, at Escape, or when the panel closes. Backspace and Delete with no modifier also end it and keep the old key. It also ends after 30 s with no key. Electron main then starts the shortcuts again with `setSuspended(false)`.
+
+- The page also ends a recording after 30 s. Electron main can not tell the page about its time limit.
 
 - Turn off removes the key. The shortcut has no key until the next Change or Reset.
 
@@ -324,7 +389,9 @@ Electron main checks each new key. A key that fails a rule does not change the s
 
 - The two shortcuts can not have the same key. The key of the other shortcut gives `same-key`.
 
-- When another app holds the key, `globalShortcut.register` gives false. Then the shortcut keeps its old key, and the change gives `in-use`.
+- When another app uses the same key, macOS gives each press to both apps. `globalShortcut.register` still gives true. Thus Electron main can not see the clash. The operator accepted this limit on 2026-12-10. A clash check is later work ([Ronitron07/deepWidgets#321](https://github.com/Ronitron007/deepWidgets/issues/321)).
+
+- When macOS refuses a key, `globalShortcut.register` gives false. Then the shortcut keeps its old key, and the change gives `refused`.
 
 - The page sends the physical key code (`KeyboardEvent.code`) and the modifiers. Electron main makes the accelerator from them. Electron maps a global key to its position on the US layout (electron/electron#19747). Thus the physical code is the key that works on each layout.
 
@@ -334,7 +401,7 @@ The status of a shortcut is one of these values:
 |---|---|
 | `on` | Electron main registered the key. |
 | `off` | The shortcut has no key. |
-| `in-use` | The stored key did not register at the start, because another app holds it. The row names the key. Change gives a new key. |
+| `refused` | macOS refused the stored key at the start. The row names the key. Change gives a new key. |
 
 ### The shortcut file `window_manager.shortcuts.file`
 
@@ -359,12 +426,98 @@ The status of a shortcut is one of these values:
 
 The DSH shortcut service is not a part of this design. It acts only in the focused DSH window, and berberine keeps that window hidden.
 
+## Agent changes of operator choices `window_manager.agent_choices`
+
+The operator decided this on 2026-12-10, on the message board. Before this decision, `window_set` refused each field with an operator choice. Now an agent can change such a field, unless the operator turns on choice protection.
+
+- The setting is `window.protectChoices` in `$DSH_HOME/berberine/settings.json` (`modes.settings`). Its value is `true` or `false`. A missing key means `false`.
+
+- The service `mcpSettings` of `@berberine/mcp` is the only writer of the key. It writes the file in one rename, and it keeps each other key (`main_widget.settings`). It does not write a file that does not parse.
+
+- The section MCP modes of the Settings tab gets the switch "Protect my window choices", under the switch of the mode `window`. The switch is off by default.
+
+- The note of the switch says: "While this is on, agents can not change a window setting that you chose."
+
+- A click on the switch calls an action of `main`. The MCP server hides this action, as it hides each action of `main`.
+
+- The MCP server reads the setting at each call of `window_set`, as it reads the modes. It gives the value to the runtime with the change.
+
+- The runtime checks `chosen` on the domain write chain, as before. Thus an operator choice that lands just before an agent change still refuses the change while choice protection is on.
+
+- While choice protection is off, an agent change of a field with an operator choice writes the field. It also removes the name of the field from `chosen`, because the value is now the value of an agent.
+
+- Thus a later switch to on protects only the fields that the operator set after the last agent change.
+
+- While choice protection is on, `window_set` works as before. A field with an operator choice gives `operator-choice`, and the call changes no field.
+
+- A lock stops each move of an agent, also while choice protection is off. `window_set` of `x` and `y` on a locked window gives `window-locked`.
+
+- While choice protection is off, the next step of `window-locked` tells the agent that `window_set` with `locked` false unlocks the window. The agent then sends `x` and `y` in a second call.
+
+- `window_get` gives `protectChoices`, the value of the setting. Thus an agent knows if `chosen` stops a change.
+
+- The guide of the mode `window` and the descriptions of `window_get` and `window_set` tell agents these rules.
+
+## Minimise and restore by an agent `window_manager.agent_minimise`
+
+The operator asked for this on 2026-12-10, on the message board.
+
+- `window_set` takes `minimised`. The value `true` minimises the window. The value `false` restores the window at its last size and place.
+
+- An agent change of `minimised` is not an operator choice (`window_manager.agent_choices`).
+
+- Electron main obeys the change in the `window` frame, as it obeys a Minimise of the operator. The unit needs no new path in Electron main.
+
+- A restore by an agent shows the window with no focus, as `showInactive()` does. The app in front keeps the focus, and the keys of the operator stay in their app.
+
+- A change of `minimised` does not change `shown`. A hidden window stays hidden. The answer of `window_set` gives `shown` false, and the guide tells the agent to ask the operator to show the widget.
+
+- A lock does not stop a change of `minimised`. A lock stops only a move.
+
+- After the unit `dock.window`, a minimise by an agent puts the item of the widget in the dock and sets `minimisedAt` (`dock.window.items`). A restore by an agent removes the item and clears the dot (`dock.attention`).
+
+## Auto-minimise `window_manager.auto_minimise`
+
+The operator asked for this option on 2026-12-10, on the message board. A widget with auto-minimise acts as a pop-up. It stays in its minimised form, and it opens only while the operator uses it.
+
+- The window data gets the field `autoMinimise`, `true` or `false`. The default is the agent default, else `false`.
+
+- The operator sets the option with the item Minimise When Inactive in the more menu of the header. The detail of the panel also has a switch for it. Each one is an operator choice.
+
+- Minimise When Inactive has a check mark while the option is on. It comes after Show on All Desktops in the menu, and in the native menu of a small window.
+
+- An agent sets the option with `window_set`, or with `window.autoMinimise` in the definition. A value of the definition is an agent default, so only a new widget gets it (`window_manager.defaults`).
+
+- While the option is on, Electron main minimises the window when the window loses the focus. The signal is the `blur` event of the window.
+
+- This minimise uses the path of Minimise in the header, `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Thus the record gets `minimised` true as an operator choice, and the window goes to its minimised form.
+
+- The window loses the focus when the operator clicks another app, another widget window, or the menu bar icon. A switch of app with ⌘Tab also takes the focus.
+
+- The rule acts only on a shown window that is not minimised.
+
+- A click on the minimised form of a window with the option opens the window with the focus. Thus a later click outside the window minimises it again.
+
+- Without the option, a click on the minimised form opens the window with no focus, as before.
+
+- Each other open gives no focus: the Show of `main`, `window_set` of `minimised` false, and a start of the host. Such a window minimises only after the operator clicks in it and then outside it.
+
+- A switch of the option to on does not minimise an open window. The window minimises at its next loss of focus. A switch to off changes nothing at once.
+
+- A drag on the header and a resize at the edges keep the focus in the window. Thus they do not minimise the window (inferred).
+
+- A lock does not stop auto-minimise. A lock stops only a move.
+
+- Minimise all and Bring all to front do not change (`window_manager.shortcuts`).
+
+- The guide, the template, and `widget.d.ts` tell agents about `window.autoMinimise`. They also say that the window minimises when the operator clicks outside it.
+
 ## Errors `window_manager.errors`
 
 | Code | When |
 |---|---|
 | `not-resizable` | A size for a slug with `resizable` false |
-| `operator-choice` | `window_set` names a field with an operator choice |
+| `operator-choice` | `window_set` names a field with an operator choice while choice protection is on (`window_manager.agent_choices`) |
 | `window-locked` | `window_set` moves a locked window |
 | `window-hidden` | `widget_screenshot` names a hidden window |
 | `window-loading` | `widget_screenshot` names a window whose page loads, or whose renderer ended. The agent can try again in a moment. |
@@ -375,8 +528,10 @@ The DSH shortcut service is not a part of this design. It acts only in the focus
 | `needs-modifier` | A new shortcut key has no ⌘ and no ⌃ (`window_manager.shortcuts.keys`) |
 | `bad-key` | A new shortcut key has no key that is not a modifier, or more than one |
 | `same-key` | A new shortcut key is the key of the other shortcut |
-| `in-use` | Another app holds the new shortcut key |
+| `refused` | macOS refused the new shortcut key, so `globalShortcut.register` gave false |
 | `bad-file` | The shortcut file does not parse (`window_manager.shortcuts.file`) |
+| `write-failed` | Electron main could not write the shortcut file. The shortcut keeps its old key. |
+| `platform` | A shortcut request reaches Electron main on Windows or Linux, which have no shortcuts |
 | `unavailable` | A shortcut request reaches a host with no Electron main, for example a CLI host |
 
 ## Provisional choices `window_manager.provisional`
@@ -389,17 +544,26 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
+| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, and `layers`. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |
 | The time limit of a recording | 30 s with no key (`window_manager.shortcuts.change`) |
 | The place of the section Shortcuts | After Launch at login, in the Settings tab |
 | The shortcut file | `<home>/berberine/shortcuts.json`, written only by Electron main |
+| The switch of choice protection | "Protect my window choices", under the switch of the mode `window` in the section MCP modes |
+| The name of the menu item of auto-minimise | Minimise When Inactive |
+| A switch of auto-minimise to on | The window does not minimise at once. It minimises at its next loss of focus. |
 
 ## Checked facts `window_manager.checked`
 
 | Fact | Label |
 |---|---|
+| Apple says: avoid custom window UI, and do not copy the look of the system controls. Controls are grey in an inactive window. | verified (read https://developer.apple.com/design/human-interface-guidelines/windows) |
+| Apple says: let people reveal controls with the pointer, and put each hidden control that people need in a context menu too. | verified (read https://developer.apple.com/design/human-interface-guidelines/pointing-devices) |
+| macOS names the Spaces choice of an app "Assign To": All Desktops, This Desktop, or None. | verified (read https://support.apple.com/guide/mac-help/mh14112/mac) |
+| The double-click interval of the Mac of the operator is 1.1 s. A button that waits for that interval holds back each single click by 1.1 s. | verified (ran `defaults read -g`, 2026-12-09) |
+| In Electron 44.7.0, a drag region of the page takes the clicks of a WebContentsView over it. Electron 44.11.5 fixes this. Thus Electron main moves the window, and the header uses no `app-region: drag`. | verified (read https://github.com/electron/electron/pull/55819) |
 | A widget origin forwards only `/api/widgets/<slug>/`. Another path under `/api/widgets/` gets 403 or 404. Any other path gets 404. | verified (read `widgetRoute`) |
 | Widget windows have no preload. | verified (read `deepwidgets-windows.ts`) |
 | No widget page has a drag area today. | verified (`git grep app-region`) |
@@ -407,11 +571,17 @@ The operator did not decide these items. A later decision can change each one.
 | A window of the type `desktop` gets no focus, no key events, and no mouse events. | verified (Electron docs) |
 | The MCP core 2.2.0 has `ImageContentSchema`. | verified (read the package) |
 | Electron 44.7.0 has `globalShortcut` with `register`, `registerAll`, `unregister`, `isRegistered`, `setSuspended`, and `isSuspended`. | verified (`electron.d.ts`) |
-| `globalShortcut.register` gives false when another app holds the key. `isRegistered` gives true only for a key of this app. | verified (the doc text in `electron.d.ts`), not run on macOS |
+| `globalShortcut.register` gives true for a key that another app holds. `isRegistered` gives true only for a key of this app. | verified (spike of `wm.shortcuts`, two runs) |
+| `showInactive()` puts a window of the layer `normal` above the window of another app. The front app does not change. `moveTop()` and a short `setAlwaysOnTop(true)` do not move the window. | verified (spike of `wm.shortcuts`, one run on 2026-12-10). In that run, the second app was not the front app. |
 | macOS 15 refuses a global key whose modifiers are only ⌥, only ⇧, or only ⌥ and ⇧. Reports do not agree if macOS 15.2 removed this rule. | inferred (Apple developer forums, thread 763878) |
 | No code of the repository calls `globalShortcut`. | verified (`git grep globalShortcut`) |
 | The DSH shortcut service catches keys only in the focused DSH window. | verified (read `apps/desktop/src/keyboard.ts`) |
 | A global key does not need the Accessibility permission on macOS, except a media key. | verified (the doc text in `electron.d.ts`) |
+| Electron main obeys a change of `minimised` in a `window` frame. The frame handler calls `present()`, which hides or shows the window and its chip. | verified (read `apps/desktop/src/berberine-windows.ts` on `eae6f8fefe`) |
+| `present()` shows a window with `showInactive()`. Thus a click on the chip opens the window with no focus today. | verified (read `apps/desktop/src/berberine-windows.ts` on `eae6f8fefe`) |
+| `setWindow` with `by` `agent` checks `chosen` and the lock inside the job on the domain write chain. | verified (read `berberine/widgets/src/index.ts` on `eae6f8fefe`) |
+| The panel uses the package `menubar`, which hides the panel at a loss of focus. | verified (read `apps/desktop/src/berberine-menu-bar.ts`) |
+| On `eae6f8fefe`, no berberine code listens for `blur` on a widget window. The header of `wm.header` listens for `blur` to grey its controls (`berberine-window-bar.ts` on `31adeb9773`). The unit `wm.auto_minimise` uses that listener. | verified (`git grep blur` on both commits) |
 
 ## Open points `window_manager.open`
 
@@ -423,13 +593,23 @@ The operator did not decide these items. A later decision can change each one.
 
 - **The review of `wm.bar`:** these findings stay open. `page_moves_locked_window` (a page script moves a locked window) waits for the operator. `clamp_misses_window_mostly_off_screen` and `check_misses_hide_and_poll_stop` also wait. The operator accepted `page_drag_area_takes_bar_clicks` on 2026-11-29 and does not want a fix now. The goal is a product that people like to use first, not a hardened one. The operator closed `accept_first_mouse_reaches_page` on 2026-11-29: the first click reaches the page. The review is the comment on PR #154.
 
-- **Bring to front with no focus:** nobody checked which Electron call puts a window of the layer `normal` in front of the front app, with no change of the front app. The candidates are `moveTop()`, `showInactive()`, and a short `setAlwaysOnTop(true)`. The unit `wm.shortcuts` checks it first. If no call works, the unit stops and reports.
+- **Bring to front with no focus:** closed on 2026-12-10. The spike of `wm.shortcuts` found that `showInactive()` works (`window_manager.checked`).
 
-- **A key of another app:** nobody checked on macOS that `globalShortcut.register` gives false for a key that another app holds. The unit `wm.shortcuts` checks it first. If `register` gives true, the unit stops and reports.
+- **A key of another app:** closed on 2026-12-10. `register` gives true. The operator accepted this limit (`window_manager.shortcuts.keys`).
+
+- **A recording of a key of another app:** macOS can send a press of that key to the other app, not to the panel. Then a recording does not get that key. The review of `wm.shortcuts` inferred this.
 
 - **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 
 - **A capture of a window behind other windows:** nobody checked if `capturePage` gives the page of a window that another window covers. The unit `wm.screenshot` checks it.
+
+- **The focus of a widget window:** a click on a widget window gives it the focus (inferred from the grey controls of an inactive header, `window_manager.header`). The unit `wm.auto_minimise` checks this first. If a click gives no focus, the `blur` event never comes. The unit then stops and reports.
+
+- **The menus of the header:** nobody checked if the more menu, the native menu, or a tooltip takes the focus from the window. If one does, the unit `wm.auto_minimise` keeps the window open while the menu is open.
+
+- **The close of the panel:** the close gives the focus back to the widget window that had it (`panel_close_takes_widget_focus` in `apps/desktop/src/berberine-menu-bar.ts`). With auto-minimise, that window is minimised by then. A `focus()` of a hidden window can show it (a guess). The unit `wm.auto_minimise` checks that the close does not open it.
+
+- **A restore with the focus on another Space:** a window of the layer `normal` stays on its one Space. Nobody checked if a click on its minimised form, which gives the focus, moves the operator to that Space. The unit `wm.auto_minimise` records the result.
 
 ## Not in this spec `window_manager.later`
 

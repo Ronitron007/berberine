@@ -34,6 +34,24 @@ This spec moves the app from the Dock to the macOS menu bar. It adds the main wi
 
 - On Windows and Linux, the app keeps the behavior of today.
 
+### The start of the menu bar `main_widget.menu_bar.start`
+
+menubar binds the click and the menu of the icon. Then it makes the panel, emits `before-load`, and loads the page. It emits `ready` only after that first load ends. A first load that fails or stops gives no `ready` (verified, read `lib/index.mjs` of 11.1.1).
+
+- Electron main counts the menu bar as started at the event `before-load`. At that event, the icon has its click and its menu.
+
+- When `before-load` does not come in 30 s, Electron main shows the fatal dialog.
+
+- The first load of the panel is not part of the start. A first load that fails or stops does not show the fatal dialog.
+
+- When the renderer of the panel ends during the first load, the panel loads its page again. The same rule applies to each other end of the renderer. A second end in 60 s is a failure of the menu bar.
+
+- The first start (`connect.wizard.first_start`) starts at the first `did-finish-load` of the panel. That load can be the load after an end of the renderer.
+
+- The start step of `DSH_SMOKE_MAIN` waits until the first load of the panel ends. The main frame of the panel must then have the origin `dsh-app://w-main.widget`. Before this rule, the step counted the listeners of `ready`. A failed load gives an error page with an opaque origin (inferred).
+
+Before this rule, the start counted only at `ready`. Thus one end of the renderer during the first load showed the fatal dialog after 30 s. The review of [Ronitron007/deepWidgets#302](https://github.com/Ronitron007/deepWidgets/pull/302) found this (`menu_bar_fatal_on_aborted_first_load`). The text of the dialog said that the icon had no click and no menu, but the icon had both.
+
 ## Parts from outside `main_widget.parts`
 
 The research for this spec is in `main_widget.research`.

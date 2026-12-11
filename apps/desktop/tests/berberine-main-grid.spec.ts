@@ -5,7 +5,6 @@
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-/** The rules of `berberine/shell/src/main-widget/grid.ts` that this spec calls. */
 /** The fields of a row that the eye reads. */
 interface EyeRow {
   status: { kind: string }
@@ -14,17 +13,18 @@ interface EyeRow {
   windowData?: { minimised?: boolean }
 }
 
+/** The rules of `berberine/shell/src/main-widget/grid.ts` that this spec calls. */
 interface Grid {
   eyeAction: (widget: EyeRow) => 'show' | 'hide' | undefined
   eyeLabel: (widget: EyeRow, name: string) => string
   eyePressed: (widget: EyeRow) => boolean
-  hideAllSlugs: (widgets: readonly { slug: string, window?: string }[]) => string[]
-  matchesQuery: (widget: { slug: string, title?: string }, query: string) => boolean
-  partitionWidgets: <T extends { status: { kind: string } }>(widgets: readonly T[]) => { cards: T[], tiles: T[] }
-  showAllSlugs: (widgets: readonly { slug: string, window?: string }[]) => string[]
+  hideAllSlugs: (widgets: readonly { slug: string; window?: string }[]) => string[]
+  matchesQuery: (widget: { slug: string; title?: string }, query: string) => boolean
+  partitionWidgets: <T extends { status: { kind: string } }>(widgets: readonly T[]) => { cards: T[]; tiles: T[] }
+  showAllSlugs: (widgets: readonly { slug: string; window?: string }[]) => string[]
   showsFilter: (count: number) => boolean
-  tileFace: (widget: { status: { kind: string }, turnedOff?: boolean, window?: string }) => 'shown' | 'hidden' | 'off'
-  tileLayout: (count: number) => { columns: number, lead: boolean, compact: boolean }
+  tileFace: (widget: { status: { kind: string }; turnedOff?: boolean; window?: string }) => 'shown' | 'hidden' | 'off'
+  tileLayout: (count: number) => { columns: number; lead: boolean; compact: boolean }
 }
 
 // The shell is a client project, so the host type check does not see its files. The spec loads the rules at run time.
@@ -65,8 +65,8 @@ describe('the tile grid (main_widget.widgets)', () => {
   it('puts failed widgets and widgets of safe mode in cards, and keeps the order of each group', () => {
     const widgets = [row('a', 'live'), row('b', 'failed'), row('c', 'safe-mode'), row('d', 'turned-off'), row('e', 'live')]
     const split = partitionWidgets(widgets)
-    expect(split.cards.map((widget) => widget.slug)).toEqual(['b', 'c'])
-    expect(split.tiles.map((widget) => widget.slug)).toEqual(['a', 'd', 'e'])
+    expect(split.cards.map(widget => widget.slug)).toEqual(['b', 'c'])
+    expect(split.tiles.map(widget => widget.slug)).toEqual(['a', 'd', 'e'])
   })
 
   it('gives the eye of a tile that is off no action, and shows or hides the window of each other tile', () => {

@@ -18,7 +18,7 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { readJson, writeJsonSync } from './records.ts'
-
+import { shownRecord } from './window-shown.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -526,7 +526,7 @@ type WidgetsDomain = Domain<typeof widgetsDomain>
 export type ProgramRecord = z.infer<typeof programSchema>
 type StoredRequest = z.infer<typeof requestSchema>
 type WriteMark = z.infer<typeof writeMarkSchema>
-type WindowRecord = z.infer<typeof windowSchema>
+export type WindowRecord = z.infer<typeof windowSchema>
 
 /** A checked definition, as the runtime keeps it. */
 interface Registration {
@@ -954,13 +954,10 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
-   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. The events route
-   * sends it to Electron main in a `window` frame, and Electron main shows or hides the window. The Show and Hide
-   * actions of the main widget call it. dock.eye.rules: a Show of a minimised window also sets `minimised` to false, in
-   * the same write, as an operator choice that `chosen` names, as a click on the chip does. Thus Show puts the window on
-   * screen at its last size and place. The other window data stays.
-   * @throws {WidgetError} `unknown-widget` when `slug` has no widget window: it has no live or failed entry, or it is
-   * the main widget.
+   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. The events
+   * route sends it to Electron main in a `window` frame, and Electron main shows or hides the window. The Show and Hide
+   * actions of the main widget call it. `shownRecord` gives the record: a Show also opens a minimised window.
+   * @throws {WidgetError} `unknown-widget` when `slug` has no widget window: no live or failed entry, or the main widget.
    */
   setWindowShown(slug: string, shown: boolean): Promise<void> {
     return guard(() => runtimeOf(this).setWindowShown(slug, shown))
@@ -2249,16 +2246,7 @@ export function apply(ctx: Context, config: Config): void {
   }
   async function setWindowShown(slug: string, shown: boolean): Promise<void> {
     if (!windowed(slug) || !widgets.has(slug)) throw new WidgetError('unknown-widget', `${JSON.stringify(slug)} has no widget window: it is not live`)
-    await changeWindow(slug, (current) => {
-      const next: WindowRecord = { ...current, shown, updatedAt: Date.now() }
-      // dock.eye.rules: a Show of a minimised window opens it, with the choice of the operator in `chosen`.
-      if (shown && current?.minimised === true) {
-        next.minimised = false
-        const chosen = new Set<WindowChoice>([...(current.chosen ?? []), 'minimised'])
-        next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
-      }
-      return next
-    })
+    await changeWindow(slug, (current) => shownRecord(current, shown, WINDOW_CHOICES))
   }
   async function forgetWindow(slug: string): Promise<void> {
     await changeWindow(slug, () => null)
@@ -2419,3 +2407,4 @@ export function apply(ctx: Context, config: Config): void {
   new WidgetsService(ctx, runtime)
   new WidgetRecordsService(ctx, runtime)
 }
+export * from './storage-migrate.ts'

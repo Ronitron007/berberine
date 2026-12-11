@@ -78,8 +78,8 @@
  * tab.
  * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
  * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
- * the eye and the switch of a tile, with real pointer clicks at the middle of the eye for a shown, a hidden, and a
- * minimised window (dock.eye.rules), the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
+ * the eye and the switch of a tile, with real pointer clicks on the eye (dock.eye.rules, tools/smoke-main-eye.mjs),
+ * the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
  * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
  * failed.png in $TMPDIR/berberine-main-tiles/. At the end, Quit in the tab bar must end the app through before-quit,
  * unless a later check of the run needs the app (main_widget.panel).
@@ -212,6 +212,7 @@ import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -4170,39 +4171,6 @@ async function clickMain(target, selector, deadline) {
 }
 
 /**
- * dock.eye.rules: a real pointer click at the middle of the first element at `selector` in the page of main. It scrolls
- * the element into view, reads the element that the hit test of the page finds at its middle, and sends a mouse move, a
- * press, and a release there with Input.dispatchMouseEvent of the DevTools protocol. Unlike clickMain, the click goes
- * through the hit test, as a click of the operator does. Gives `{ x, y, hit }`, where `hit` names the element at the
- * point (`data-brne` of its closest marked element) and `onTarget` is true when it is the element or inside it, or
- * `{ failed }`. It sends no click when the hit test finds another element.
- */
-async function pointerClickMain(target, selector, deadline) {
-  const at = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const node = document.querySelector(${JSON.stringify(selector)})
-    if (node === null) return null
-    node.scrollIntoView({ block: 'center', inline: 'center' })
-    const box = node.getBoundingClientRect()
-    const x = box.left + box.width / 2
-    const y = box.top + box.height / 2
-    const hit = document.elementFromPoint(x, y)
-    return { x, y, hit: hit?.closest('[data-brne]')?.getAttribute('data-brne') ?? hit?.tagName ?? null, onTarget: hit !== null && (hit === node || node.contains(hit)) }
-  })())`, deadline)))
-  if (at === null) return { failed: `no element at ${selector}` }
-  if (!at.onTarget) return { ...at, failed: `the hit test at the middle of ${selector} (${String(Math.round(at.x))}, ${String(Math.round(at.y))}) finds ${String(at.hit)}, not the element` }
-  const session = await cdpSession(target.webSocketDebuggerUrl, deadline)
-  try {
-    const mouse = (type, extra = {}) => cdpCall(session, 'Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'none', ...extra })
-    await mouse('mouseMoved')
-    await mouse('mousePressed', { button: 'left', buttons: 1, clickCount: 1 })
-    await mouse('mouseReleased', { button: 'left', buttons: 0, clickCount: 1 })
-  } finally {
-    session.close()
-  }
-  return at
-}
-
-/**
  * main_widget.refresh: a wrapper of fetch in the page of main that counts each call of an action of main by its name, in
  * window.__dwSmokeCalls. A second run of it keeps the wrapper and sets the counts to zero.
  */
@@ -4414,14 +4382,13 @@ function menuBarReadDeclaration() {
     return {
       pid: process.pid,
       execPath: process.execPath,
-      // DesktopMenuBar adds the only listener of 'ready', with once(). No listener: menubar emitted 'ready'.
-      started: this.menubar.listenerCount('ready') === 0,
       dock: this.menubar.app.dock?.isVisible() ?? null,
       tray: { destroyed: this.tray.isDestroyed(), bounds: this.tray.getBounds() },
       items: this.contextMenu.items.filter((item) => item.type !== 'separator').map((item) => item.label),
       panel: panel === undefined || panel.isDestroyed() ? null : {
         visible: panel.isVisible(), focused: panel.isFocused(), bounds: panel.getBounds(), url: panel.webContents.getURL(),
-        loading: panel.webContents.isLoading(), allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
+        loading: panel.webContents.isLoading(), origin: panel.webContents.mainFrame.origin,
+        allSpaces: panel.isVisibleOnAllWorkspaces(), resizable: panel.isResizable(),
       },
     }
   }`
@@ -4495,18 +4462,15 @@ async function launchAgain(execPath, until) {
 async function checkMain(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   if (await findWidgetPage('sample', deadline) === undefined) return 'main: no window of sample'
-  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end. menubar emits `ready` only after its
-  // first load of the panel ends, and the swap to about:blank below stops a load that did not end. With no `ready`, the
-  // app shows the fatal dialog after READY_DEADLINE_MS. Thus the check waits for the end of the first load.
+  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end, and the swap to about:blank below stops
+  // a load that did not end. Thus the check waits for the end of the first load (main_widget.menu_bar.start).
   const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
   if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
-  // start_poll_proxy_not_ready: a first load that failed also ends, at the URL of the panel. Then menubar never emits
-  // 'ready'. menubar emits 'ready' in the task that ends a first load that succeeded, so 2 s covers a read in between.
-  const started = start.value.started === true ? start : await pollMenuBar(Math.min(deadline, Date.now() + 2000), (value) => value.started === true)
-  if (!started.ok) {
-    note(`main menu bar not started=${JSON.stringify(started.value)}`)
-    return `main: the first load of the panel ended, but menubar did not emit 'ready', so the first load failed: ${JSON.stringify(started.value?.panel ?? started.value)}`
+  // start_poll_proxy_not_ready: a first load that failed also ends at the URL of the panel, with an error page. The
+  // error page has the opaque origin "null", and the page of main has the widget origin of main.
+  if (start.value.panel.origin !== 'dsh-app://w-main.widget') {
+    return `main: the first load of the panel ended, but the panel has the origin ${JSON.stringify(start.value.panel.origin)}, so the first load failed: ${JSON.stringify(start.value.panel)}`
   }
   const atStart = start.value
   const dockStart = await checkNoDock(atStart, 'at start')
@@ -5485,11 +5449,9 @@ async function shootTiles(target, name, deadline) {
 
 /**
  * main_widget.widgets (unit main.tiles): the tiles of the Widgets tab. With only sample, the grid has one tile that
- * spans the row. A real pointer click at the middle of the eye of sample (dock.eye.rules) hides its window, shows it,
- * and opens it after a Minimise; after each click, the window, aria-pressed, and the label of the eye match. The switch
- * turns sample off and on. A pointer click on the eye of a tile that is off calls nothing. With 5 tiles the grid has
- * two columns and no lead tile; Hide all hides each window, and Show all shows each one. With 8 tiles the grid has three
- * compact columns. The detail of sample has its controls. An agent
+ * spans the row. Real pointer clicks on the eye of sample hide, show, and open its window (checkMainEye), and the switch
+ * turns it off and on. A pointer click on the eye of a tile that is off calls nothing. With 5 tiles the grid has two columns and no lead tile; Hide all hides each window, and Show all
+ * shows each one. With 8 tiles the grid has three compact columns. The detail of sample has its controls. An agent
  * widget whose timer throws crashes the host, and the next host shows it as a card with the reason. After a change of
  * its source, Reload in the card reinstalls it, and it is a tile again. The check saves grid-1.png, grid-5.png,
  * grid-8.png, detail.png, and failed.png in $TMPDIR/berberine-main-tiles/.
@@ -5512,42 +5474,10 @@ async function checkMainTiles(target, deadline) {
   }
   await shootTiles(target, 'grid-1.png', deadline)
 
-  // dock.eye.rules: the eye is a toggle button. A real pointer click at its middle hides a window that is open on screen,
-  // and shows a hidden or a minimised window. After each click, the window and aria-pressed must match. The note of the
-  // first click tells if a real pointer click reaches the eye (dock.open).
-  const eyeIs = (value, action, pressed, label) => {
-    const item = tile(value, 'sample')
-    return item?.eye === action && item.pressed === pressed && item.eyeLabel === label && item.eyeTitle === label && !item.busy
-  }
-  if (!eyeIs(one.value, 'hide', 'true', 'Hide Sample')) return `main tiles: the eye of sample on screen is not pressed with the label Hide Sample: ${JSON.stringify(lone)}`
-  let firstClick = true
-  for (const [face, action, pressed, label, visible] of [['hidden', 'show', 'false', 'Show Sample', false], ['shown', 'hide', 'true', 'Hide Sample', true]]) {
-    const clicked = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
-    if (firstClick) note(`main tiles eye first pointer click (dock.open)=${JSON.stringify(clicked)}`)
-    firstClick = false
-    if (clicked.failed !== undefined) return `main tiles: a pointer click on the eye of sample: ${clicked.failed}`
-    const changed = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === face && eyeIs(value, action, pressed, label))
-    const shown = await waitWindowShown('sample', visible, soon())
-    note(`main tiles eye ${face}=${JSON.stringify({ tile: tile(changed.value, 'sample'), shown })}`)
-    if (!changed.ok || shown !== visible) return `main tiles: after a pointer click on the eye, the tile of sample is not ${face} with aria-pressed ${pressed} and the label ${label}, or its window ${visible ? 'does not show' : 'still shows'}: ${JSON.stringify({ tile: tile(changed.value, 'sample') ?? changed.value, shown })}`
-    if (face === 'hidden' && (tile(changed.value, 'sample').strip || changed.value.onScreen !== 'On screen · 0 of 1')) return `main tiles: a hidden tile keeps its strip or the count: ${JSON.stringify(changed.value)}`
-  }
-  // A minimised window is not open on screen: its eye is not pressed, and its label is Open Sample. A pointer click on the
-  // eye calls Show, which sets minimised to false: the window opens, the chip goes, and the eye is pressed again.
-  const chipped = await wmMain(deadline, `
-    const posted = await post({ minimised: true })
-    if (posted.status !== 200) return { failed: 'POST /api/widget-windows/sample with minimised true gave ' + String(posted.status) + ' ' + JSON.stringify(posted.body) }
-    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
-  if (chipped?.failed !== undefined || chipped?.ok !== true) return `main tiles: sample did not become a chip before the click of its eye: ${JSON.stringify(chipped?.failed ?? chipped?.value ?? chipped)}`
-  const asChip = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'shown' && eyeIs(value, 'show', 'false', 'Open Sample'))
-  note(`main tiles eye minimised=${JSON.stringify(tile(asChip.value, 'sample') ?? asChip.value)}`)
-  if (!asChip.ok) return `main tiles: while sample is minimised, its eye is not unpressed with the label Open Sample: ${JSON.stringify(tile(asChip.value, 'sample') ?? asChip.value)}`
-  const openClick = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
-  if (openClick.failed !== undefined) return `main tiles: a pointer click on the eye of minimised sample: ${openClick.failed}`
-  const opened = await wmMain(deadline, `return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
-  const openTile = await pollTiles(target, soon(), (value) => tile(value, 'sample')?.face === 'shown' && eyeIs(value, 'hide', 'true', 'Hide Sample'))
-  note(`main tiles eye open=${JSON.stringify({ window: opened?.ok, value: opened?.value?.host ?? opened, tile: tile(openTile.value, 'sample') })}`)
-  if (opened?.ok !== true || !openTile.ok) return `main tiles: after a pointer click on the eye of minimised sample, its window is not open on screen, or the eye is not pressed with the label Hide Sample: ${JSON.stringify({ window: opened?.value ?? opened, tile: tile(openTile.value, 'sample') ?? openTile.value })}`
+  // dock.eye.rules: real pointer clicks on the eye of sample, for a shown, a hidden, and a minimised window.
+  const eye = { target, deadline, evaluate, cdpSession, cdpCall, wmMain, pollTiles, waitWindowShown, note }
+  const eyeFailed = await checkMainEye(eye)
+  if (eyeFailed !== undefined) return eyeFailed
 
   // The switch turns sample off: the tile is off, and its eye calls nothing. Then the switch turns it on again.
   if (await clickMain(target, inTile('sample', 'power'), deadline) !== true) return 'main tiles: no switch on the tile of sample'
@@ -5556,7 +5486,7 @@ async function checkMainTiles(target, deadline) {
   if (!off.ok) return `main tiles: the switch did not turn sample off: ${JSON.stringify(tile(off.value, 'sample') ?? off.value)}`
   if (tile(off.value, 'sample').pressed !== 'false') return `main tiles: the eye of a tile that is off is pressed: ${JSON.stringify(tile(off.value, 'sample'))}`
   await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
-  const offClick = await pointerClickMain(target, inTile('sample', 'eye'), deadline)
+  const offClick = await pointerClick(eye, inTile('sample', 'eye'))
   if (offClick.failed !== undefined) return `main tiles: a pointer click on the eye of sample while it is off: ${offClick.failed}`
   await delay(1000)
   const offCalls = await countedCalls(target, deadline)
