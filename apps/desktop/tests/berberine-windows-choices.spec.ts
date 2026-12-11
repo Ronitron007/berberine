@@ -198,6 +198,21 @@ describe('an operator choice that waits for the Host', () => {
     expect(window.shows, 'the window never showed after the Close').toBe(shows)
   })
 
+  it('shows no window again when a stored answer comes after the app quit', async () => {
+    const window = await start()
+    closeChosen()
+    await vi.waitFor(() => { expect(host.posts).toEqual([{ shown: false }]) })
+    push(windowFrame(false))
+    push(windowFrame(true))
+    await settled()
+    const shows = window.shows
+    open?.stop()
+    answer('stored')
+    await settled()
+    expect(window.visible, 'a quit hides each window').toBe(false)
+    expect(window.shows).toBe(shows)
+  })
+
   it('RemoveForgets: a Close that waited during the Remove of main does not reach the next widget of the slug', async () => {
     await start()
     closeChosen()

@@ -525,10 +525,7 @@ export class DesktopWidgetWindows {
     this.load(slug, entry)
   }
 
-  /**
-   * Close the window of a slug that the Host does not list. Its choices that wait go, and a send in progress settles
-   * nothing: after the Remove of `main`, the next install of the slug is a new widget (RemoveForgets).
-   */
+  /** Close the window of a slug that the Host does not list. Its choices go, and a send settles nothing (RemoveForgets). */
   private close(slug: string): void {
     this.pending.delete(slug)
     this.sending.get(slug)?.drop()
@@ -600,6 +597,7 @@ export class DesktopWidgetWindows {
     this.sending.set(slug, send)
     void this.send(target, slug, send.choice).then((outcome) => {
       this.sending.delete(slug)
+      if (this.stopped) return
       if (outcome === 'later') {
         // retry_lost_across_host_swap: a send to a Host that is gone goes to the next Host at once. A `hello` of that
         // Host found this send in progress, so its own flush did nothing. `flush` reads the current Host.
