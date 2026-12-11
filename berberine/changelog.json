@@ -2,7 +2,7 @@
   {
     "version": "0.3.2",
     "date": "2026-12-12",
-    "notes": "Window header in place of the pill, global keys to bring all widgets to the front and to minimise all, dock eye toggle, faster storage, and screenshot fixes."
+    "notes": "Window header in place of the pill, global keys to bring all widgets to the front and to minimise all, dock eye toggle, no white area below the widget card, and no false fatal dialog at start."
   },
   {
     "version": "0.3.1",
