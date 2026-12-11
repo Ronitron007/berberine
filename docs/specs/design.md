@@ -310,7 +310,7 @@ The master session settled these details on 2026-12-03, because the operator did
 
 ## Later `design.later`
 
-- A dark mode. The widget page has no dark theme today, and the HealForm values are for a light surface.
+- A dark mode for the window material. The spec `skins` gives the dark skin of the parts and the surfaces. The HealForm values are for a light surface.
 
 - Windows and Linux. No test on this Mac covers them.
 
