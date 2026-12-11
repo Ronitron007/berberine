@@ -32,6 +32,12 @@ The work has three stages, in this order:
 
 - **Shortcut:** a key with modifiers that runs one action of the window manager from any app (`window_manager.shortcuts`).
 
+- **Minimised form:** the form of a minimised widget window. It is the chip until the unit `dock.window` merges, and the item of the dock after it (`docs/specs/dock.md`).
+
+- **Auto-minimise:** an option of one widget window. While it is on, the window minimises when it loses the focus (`window_manager.auto_minimise`).
+
+- **Choice protection:** the setting `window.protectChoices`. While it is on, an agent can not change a field with an operator choice (`window_manager.agent_choices`).
+
 ## The decisions `window_manager.decisions`
 
 | Decision | Source |
@@ -40,10 +46,13 @@ The work has three stages, in this order:
 | Move, resize, size, layer, lock, reset position, and one display place. No snap, no opacity, no desktop level, no click-through. | `wm_design.operations` |
 | A bar on hover, with a drag handle, a layer button, and a lock button. No Hide button. | `wm_design.controls` |
 | An operator choice stays through each event, except the Remove of `main`. An agent default applies only to a new widget. | `wm_design.persistence` |
-| The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. | `wm_design.derived` |
+| The reset goes in the panel. One desktop only is not in scope. The screenshot tool goes in `interact`. The tools that change a window go in a new gated mode `window`. An agent can change only a field with no operator choice. On 2026-12-10, the operator made this last rule a setting that is off by default (`window_manager.agent_choices`). | `wm_design.derived` |
 | The first code unit adds the shown-state line to `head.status` in `CLAUDE.md`. | The operator, 2026-11-26 |
 | A header on top of each widget, with the title, one window button, and a more menu. Show on All Desktops is in the menu, with a mark while it is on. | The operator, 2026-12-09 (`window_manager.header`) |
 | The lock is not a control of the header. It stays only in the panel (`window_manager.panel`) and in `window_set`. | The operator, 2026-12-09: "I really dont want to lock position on most days" (`window_manager.header`) |
+| An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
+| `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
+| Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
 ## The window data `window_manager.data`
 
@@ -57,7 +66,9 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 | `x`, `y` | Screen points | None. The window uses the default position. | The operator by a drag, and an agent |
 | `width`, `height` | Screen points | The agent default, else 320 by 300 | The operator at the window edges, and an agent. Only when `resizable` is true. |
 | `resizable` | `true`, `false` | The agent default, else `false` | Nobody after the first record |
-| `chosen` | The names of the fields with an operator choice | None | The runtime, at each operator change |
+| `minimised` | `true`, `false` | `false` | The operator (`window_manager.pill`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
+| `autoMinimise` | `true`, `false` | The agent default, else `false` | The operator, and an agent (`window_manager.auto_minimise`) |
+| `chosen` | The names of the fields with an operator choice | None | The runtime. An operator change adds the name of each field that it changes. An agent change removes the name of each field that it changes (`window_manager.agent_choices`). |
 
 - A write of the window data is one job on the domain write chain, as a Show or a Hide is today. The last request wins.
 
@@ -67,7 +78,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 ## The agent defaults `window_manager.defaults`
 
-- A widget definition gets the optional field `window`, with the optional fields `layer`, `width`, `height`, and `resizable`.
+- A widget definition gets the optional field `window`, with the optional fields `layer`, `width`, `height`, and `resizable`. The unit `wm.auto_minimise` adds the optional field `autoMinimise`.
 
 - The runtime checks the field at registration. A bad value fails the registration with a `TypeError`, as a bad `catalog` does.
 
@@ -183,7 +194,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
 
-- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, Minimise, and Close. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu.
+- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, Minimise, and Close. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`).
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
@@ -231,7 +242,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 ## The host route `window_manager.route`
 
-- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice.
+- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.pill` added `shown`, and the unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
 
 - The route is not under `/api/widgets/<slug>/`. Thus a widget origin does not forward it, and an agent page can not call it (`widgetRoute` in `apps/desktop/src/deepwidgets-origin.ts`).
 
@@ -247,7 +258,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows Minimised for a minimised widget.
 
-- The detail gets three controls: the layer, the lock, and Reset position.
+- The detail gets three controls: the layer, the lock, and Reset position. The unit `wm.auto_minimise` adds a fourth control, the switch of auto-minimise.
 
 - Each control is an action of `main`, as Show and Hide are. The MCP server hides these actions, as each action of `main`.
 
@@ -263,7 +274,9 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - `window_get` gives the window data of a slug, with `chosen`.
 
-- `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. A field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. A value that an agent sets is not an operator choice.
+- `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. The unit `wm.agent_minimise` adds `minimised`, and the unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
+
+- While choice protection is on, a field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. While choice protection is off, the field changes (`window_manager.agent_choices`).
 
 - A lock stops each move, also a move by an agent. `window_set` of `x` and `y` on a locked window gives the error `window-locked`, and its next step tells the agent to ask the operator to unlock the window. The operator decided this on 2026-11-29.
 
@@ -413,12 +426,98 @@ The status of a shortcut is one of these values:
 
 The DSH shortcut service is not a part of this design. It acts only in the focused DSH window, and berberine keeps that window hidden.
 
+## Agent changes of operator choices `window_manager.agent_choices`
+
+The operator decided this on 2026-12-10, on the message board. Before this decision, `window_set` refused each field with an operator choice. Now an agent can change such a field, unless the operator turns on choice protection.
+
+- The setting is `window.protectChoices` in `$DSH_HOME/berberine/settings.json` (`modes.settings`). Its value is `true` or `false`. A missing key means `false`.
+
+- The service `mcpSettings` of `@berberine/mcp` is the only writer of the key. It writes the file in one rename, and it keeps each other key (`main_widget.settings`). It does not write a file that does not parse.
+
+- The section MCP modes of the Settings tab gets the switch "Protect my window choices", under the switch of the mode `window`. The switch is off by default.
+
+- The note of the switch says: "While this is on, agents can not change a window setting that you chose."
+
+- A click on the switch calls an action of `main`. The MCP server hides this action, as it hides each action of `main`.
+
+- The MCP server reads the setting at each call of `window_set`, as it reads the modes. It gives the value to the runtime with the change.
+
+- The runtime checks `chosen` on the domain write chain, as before. Thus an operator choice that lands just before an agent change still refuses the change while choice protection is on.
+
+- While choice protection is off, an agent change of a field with an operator choice writes the field. It also removes the name of the field from `chosen`, because the value is now the value of an agent.
+
+- Thus a later switch to on protects only the fields that the operator set after the last agent change.
+
+- While choice protection is on, `window_set` works as before. A field with an operator choice gives `operator-choice`, and the call changes no field.
+
+- A lock stops each move of an agent, also while choice protection is off. `window_set` of `x` and `y` on a locked window gives `window-locked`.
+
+- While choice protection is off, the next step of `window-locked` tells the agent that `window_set` with `locked` false unlocks the window. The agent then sends `x` and `y` in a second call.
+
+- `window_get` gives `protectChoices`, the value of the setting. Thus an agent knows if `chosen` stops a change.
+
+- The guide of the mode `window` and the descriptions of `window_get` and `window_set` tell agents these rules.
+
+## Minimise and restore by an agent `window_manager.agent_minimise`
+
+The operator asked for this on 2026-12-10, on the message board.
+
+- `window_set` takes `minimised`. The value `true` minimises the window. The value `false` restores the window at its last size and place.
+
+- An agent change of `minimised` is not an operator choice (`window_manager.agent_choices`).
+
+- Electron main obeys the change in the `window` frame, as it obeys a Minimise of the operator. The unit needs no new path in Electron main.
+
+- A restore by an agent shows the window with no focus, as `showInactive()` does. The app in front keeps the focus, and the keys of the operator stay in their app.
+
+- A change of `minimised` does not change `shown`. A hidden window stays hidden. The answer of `window_set` gives `shown` false, and the guide tells the agent to ask the operator to show the widget.
+
+- A lock does not stop a change of `minimised`. A lock stops only a move.
+
+- After the unit `dock.window`, a minimise by an agent puts the item of the widget in the dock and sets `minimisedAt` (`dock.window.items`). A restore by an agent removes the item and clears the dot (`dock.attention`).
+
+## Auto-minimise `window_manager.auto_minimise`
+
+The operator asked for this option on 2026-12-10, on the message board. A widget with auto-minimise acts as a pop-up. It stays in its minimised form, and it opens only while the operator uses it.
+
+- The window data gets the field `autoMinimise`, `true` or `false`. The default is the agent default, else `false`.
+
+- The operator sets the option with the item Minimise When Inactive in the more menu of the header. The detail of the panel also has a switch for it. Each one is an operator choice.
+
+- Minimise When Inactive has a check mark while the option is on. It comes after Show on All Desktops in the menu, and in the native menu of a small window.
+
+- An agent sets the option with `window_set`, or with `window.autoMinimise` in the definition. A value of the definition is an agent default, so only a new widget gets it (`window_manager.defaults`).
+
+- While the option is on, Electron main minimises the window when the window loses the focus. The signal is the `blur` event of the window.
+
+- This minimise uses the path of Minimise in the header, `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Thus the record gets `minimised` true as an operator choice, and the window goes to its minimised form.
+
+- The window loses the focus when the operator clicks another app, another widget window, or the menu bar icon. A switch of app with ⌘Tab also takes the focus.
+
+- The rule acts only on a shown window that is not minimised.
+
+- A click on the minimised form of a window with the option opens the window with the focus. Thus a later click outside the window minimises it again.
+
+- Without the option, a click on the minimised form opens the window with no focus, as before.
+
+- Each other open gives no focus: the Show of `main`, `window_set` of `minimised` false, and a start of the host. Such a window minimises only after the operator clicks in it and then outside it.
+
+- A switch of the option to on does not minimise an open window. The window minimises at its next loss of focus. A switch to off changes nothing at once.
+
+- A drag on the header and a resize at the edges keep the focus in the window. Thus they do not minimise the window (inferred).
+
+- A lock does not stop auto-minimise. A lock stops only a move.
+
+- Minimise all and Bring all to front do not change (`window_manager.shortcuts`).
+
+- The guide, the template, and `widget.d.ts` tell agents about `window.autoMinimise`. They also say that the window minimises when the operator clicks outside it.
+
 ## Errors `window_manager.errors`
 
 | Code | When |
 |---|---|
 | `not-resizable` | A size for a slug with `resizable` false |
-| `operator-choice` | `window_set` names a field with an operator choice |
+| `operator-choice` | `window_set` names a field with an operator choice while choice protection is on (`window_manager.agent_choices`) |
 | `window-locked` | `window_set` moves a locked window |
 | `window-hidden` | `widget_screenshot` names a hidden window |
 | `window-loading` | `widget_screenshot` names a window whose page loads, or whose renderer ended. The agent can try again in a moment. |
@@ -452,6 +551,9 @@ The operator did not decide these items. A later decision can change each one.
 | The time limit of a recording | 30 s with no key (`window_manager.shortcuts.change`) |
 | The place of the section Shortcuts | After Launch at login, in the Settings tab |
 | The shortcut file | `<home>/berberine/shortcuts.json`, written only by Electron main |
+| The switch of choice protection | "Protect my window choices", under the switch of the mode `window` in the section MCP modes |
+| The name of the menu item of auto-minimise | Minimise When Inactive |
+| A switch of auto-minimise to on | The window does not minimise at once. It minimises at its next loss of focus. |
 
 ## Checked facts `window_manager.checked`
 
@@ -475,6 +577,11 @@ The operator did not decide these items. A later decision can change each one.
 | No code of the repository calls `globalShortcut`. | verified (`git grep globalShortcut`) |
 | The DSH shortcut service catches keys only in the focused DSH window. | verified (read `apps/desktop/src/keyboard.ts`) |
 | A global key does not need the Accessibility permission on macOS, except a media key. | verified (the doc text in `electron.d.ts`) |
+| Electron main obeys a change of `minimised` in a `window` frame. The frame handler calls `present()`, which hides or shows the window and its chip. | verified (read `apps/desktop/src/berberine-windows.ts` on `eae6f8fefe`) |
+| `present()` shows a window with `showInactive()`. Thus a click on the chip opens the window with no focus today. | verified (read `apps/desktop/src/berberine-windows.ts` on `eae6f8fefe`) |
+| `setWindow` with `by` `agent` checks `chosen` and the lock inside the job on the domain write chain. | verified (read `berberine/widgets/src/index.ts` on `eae6f8fefe`) |
+| The panel uses the package `menubar`, which hides the panel at a loss of focus. | verified (read `apps/desktop/src/berberine-menu-bar.ts`) |
+| On `eae6f8fefe`, no berberine code listens for `blur` on a widget window. The header of `wm.header` listens for `blur` to grey its controls (`berberine-window-bar.ts` on `31adeb9773`). The unit `wm.auto_minimise` uses that listener. | verified (`git grep blur` on both commits) |
 
 ## Open points `window_manager.open`
 
@@ -495,6 +602,14 @@ The operator did not decide these items. A later decision can change each one.
 - **A key that macOS keeps:** a key of System Settings, such as ⌘Space, can register and never run. Electron main can not see this. The section can not show it.
 
 - **A capture of a window behind other windows:** nobody checked if `capturePage` gives the page of a window that another window covers. The unit `wm.screenshot` checks it.
+
+- **The focus of a widget window:** a click on a widget window gives it the focus (inferred from the grey controls of an inactive header, `window_manager.header`). The unit `wm.auto_minimise` checks this first. If a click gives no focus, the `blur` event never comes. The unit then stops and reports.
+
+- **The menus of the header:** nobody checked if the more menu, the native menu, or a tooltip takes the focus from the window. If one does, the unit `wm.auto_minimise` keeps the window open while the menu is open.
+
+- **The close of the panel:** the close gives the focus back to the widget window that had it (`panel_close_takes_widget_focus` in `apps/desktop/src/berberine-menu-bar.ts`). With auto-minimise, that window is minimised by then. A `focus()` of a hidden window can show it (a guess). The unit `wm.auto_minimise` checks that the close does not open it.
+
+- **A restore with the focus on another Space:** a window of the layer `normal` stays on its one Space. Nobody checked if a click on its minimised form, which gives the focus, moves the operator to that Space. The unit `wm.auto_minimise` records the result.
 
 ## Not in this spec `window_manager.later`
 
