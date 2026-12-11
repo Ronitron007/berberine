@@ -119,7 +119,21 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - `color` is a hex colour `#RRGGBB`.
 
-- The runtime checks both fields at registration. A bad value fails the test gate with a next step that names the field, as a bad `window` value does today.
+- The test run gate checks both fields, also each Lucide name against the list of `dock.look.names`. A bad value fails the test gate with a next step that names the field, as a bad `window` value does today.
+
+- The runtime checks the shape of both fields at registration. It keeps no list of names.
+
+- For a name that `DynamicIcon` can not draw, the panel and the dock draw the default glyph (`dock.look.default`).
+
+### The list of names `dock.look.names`
+
+On 2026-12-12 the unit `dock.look` closed the open point of the list. The test run gate runs in a child process that can not import `@berberine/widgets`.
+
+- One list of the Lucide names is a JSON file in `berberine/mcp/src/`. A script makes it from `iconNames` of `lucide-react/dynamic`.
+
+- The list is JSON, not TypeScript. `tools/slop-check.mjs` reads only `.ts`, `.tsx`, `.js`, and `.mjs` files. A list of 1936 lines in TypeScript breaks its file limit of 400 lines, and two copies break its rule on duplicates (verified by a read).
+
+- A vitest spec in `berberine/shell/tests/` fails when the list differs from `iconNames` of the `lucide-react` of the shell.
 
 - The current definition gives the look at each registration, as `window.chip` does. Thus a reinstall can change the look. An operator choice wins over the definition.
 
@@ -280,8 +294,6 @@ The research of 2026-12-09 looked at these items:
 | Dock parts for web pages, such as the dock of Magic UI | A dock inside one page | Nothing. The dock is a window of Electron main, and CSS gives the jiggle. |
 
 ## Open points `dock.open`
-
-- **The list of names in the host:** the runtime runs in the host, not in the shell. It needs `iconNames` to check a name. The unit `dock.look` uses an import of `lucide-react/dynamic` or a list made at build time. Its PR body gives the reason.
 
 - **A click on the dock:** nobody checked if a click on an item makes berberine the active app. The unit `dock.window` records it.
 

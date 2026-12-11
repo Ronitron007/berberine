@@ -79,7 +79,7 @@ Do these steps first:
 
 - Use `react-colorful` for the hex picker. Pin its exact version in `berberine/shell/package.json`. The shell must still have exactly one copy of React.
 
-- Settle the open point "the list of names in the host" of `dock.open`. Write the choice and its reason in the PR body.
+- Follow `dock.look.names` for the list of Lucide names. Write in Findings that the runtime checks only the shape of a name.
 
 ## Look Before You Build `dock.look.look_before_you_build`
 
@@ -193,7 +193,9 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 - `berberine/shell/package.json` and `pnpm-lock.yaml`: only `react-colorful`
 
-- `berberine/mcp/src/`: only the tool `window_get` and the text of the guides
+- `berberine/mcp/src/`: the tool `window_get`, the text of the guides, the check of `window` in `testrun-child.ts`, `WINDOW_NEXT_STEP` in `creation.ts`, and the new JSON list of names with its script
+
+- A new vitest spec in `berberine/shell/tests/` for the list of names
 
 - `berberine/mcp/widget/widget.d.ts` and `berberine/mcp/widget/template/src/index.ts`
 
