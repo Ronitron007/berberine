@@ -75,6 +75,22 @@ const EYE_STEPS = [['hidden', 'show', 'false', 'Show Sample', false], ['shown', 
 const soonOf = (deadline) => () => Math.min(deadline, Date.now() + 15_000)
 
 /**
+ * The body of a wait in Electron main (wmMain) for a settled chip of sample: `test` holds, the chip shows, its page
+ * loaded, and its bounds did not change for 300 ms. A chip that closes while it changes its size can end Electron main
+ * (wm.header, as `chipSettled` of tools/smoke-desktop-keys.mjs says), so each step that closes the chip waits for this.
+ * @param {string} test - a test of the read `wm`, as source text.
+ */
+const settledChip = (test) => `
+    let last
+    let same = 0
+    return until((wm) => {
+      const bounds = JSON.stringify(wm.chip?.bounds ?? null)
+      same = bounds === last ? same + 1 : 0
+      last = bounds
+      return ${test} && wm.chip?.shown === true && wm.chip.loaded === true && same >= 6
+    }, 5000)`
+
+/**
  * The checks of the eye of sample: a pointer click hides the window that is open on screen, and a second one shows it.
  * Then Space does the same, a Minimise and a click open the window, and Show all keeps the chip. Gives the failure text,
  * or undefined.
@@ -139,7 +155,7 @@ async function minimise({ target, deadline, wmMain, pollTiles, note }) {
   const chipped = await wmMain(deadline, `
     const posted = await post({ minimised: true })
     if (posted.status !== 200) return { failed: 'POST /api/widget-windows/sample with minimised true gave ' + String(posted.status) + ' ' + JSON.stringify(posted.body) }
-    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
+    ${settledChip('!wm.visible && wm.pending === null && wm.host?.minimised === true')}`)
   if (chipped?.failed !== undefined || chipped?.ok !== true) return `main tiles: sample did not become a chip: ${JSON.stringify(chipped?.failed ?? chipped?.value ?? chipped)}`
   const asChip = await pollTiles(target, soonOf(deadline)(), eyeIs('shown', 'show', 'false', 'Open Sample'))
   note(`main tiles eye minimised=${JSON.stringify(sampleTile(asChip.value) ?? asChip.value)}`)
@@ -180,7 +196,8 @@ async function checkShowAllChip(helpers) {
   for (const [button, test, face] of bulk) {
     const clicked = await pointerClick(helpers, `[data-brne=${button}]`)
     if (clicked.failed !== undefined) return `main tiles: a pointer click on ${button} with sample minimised: ${clicked.failed}`
-    const state = await wmMain(deadline, `return until((wm) => ${test} && wm.pending === null && wm.host?.minimised === true, 5000)`)
+    const state = await wmMain(deadline, face === 'shown' ? settledChip(`${test} && wm.pending === null && wm.host?.minimised === true`)
+      : `return until((wm) => ${test} && wm.pending === null && wm.host?.minimised === true, 5000)`)
     const tile = await pollTiles(target, soonOf(deadline)(), eyeIs(face, 'show', 'false', face === 'shown' ? 'Open Sample' : 'Show Sample'))
     note(`main tiles ${button} minimised=${JSON.stringify({ ok: state?.ok, chip: state?.value?.chip, host: state?.value?.host, tile: sampleTile(tile.value) })}`)
     if (state?.ok !== true || !tile.ok) {
