@@ -350,6 +350,67 @@ const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
 const WM_HEADER_HEIGHT = 28
 /** The folder of the screenshot of the chip of sample of DSH_SMOKE_WM (window_manager.pill). */
 const WM_CHIP_SHOTS = join(tmpdir(), 'berberine-wm-chip')
+
+/**
+ * The chip helpers of {@link wmMain} (window_manager.pill): chipOf, readChip, chipText, pressChip, and captureChip. They
+ * run in Electron main in the body of wmMain, and use its names barEntry, pageContents, hover, until, sleep, read, and raw.
+ */
+const WM_CHIP_HELPERS = `
+    const chipOf = () => {
+      const chip = barEntry()?.chip
+      return chip === undefined || chip.window.isDestroyed() ? undefined : chip
+    }
+    const readChip = () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      const page = chip.window.webContents
+      return {
+        shown: chip.window.isVisible(), loaded: !page.isLoading(), bounds: chip.window.getBounds(), pressing: chip.press !== undefined,
+        top: chip.window.isAlwaysOnTop(), ownRenderer: page.getOSProcessId() !== pageContents.getOSProcessId(),
+      }
+    }
+    const chipText = async () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      return JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=chip-title]")?.textContent ?? null, value: document.querySelector("[data-bar=chip-value]")?.textContent ?? null })'))
+    }
+    const pressChip = async (delta) => {
+      const first = read().chip
+      if (first === null || !first.shown) return 'the chip of sample does not show'
+      const chipPage = chipOf().window.webContents
+      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
+      let early = false
+      const send = (event) => {
+        if (chipPage.isDestroyed()) early = true
+        else chipPage.sendInputEvent(event)
+      }
+      const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
+      const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
+      hover(start)
+      send({ type: 'mouseMove', ...local })
+      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
+      // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
+      const started = await until((wm) => wm.chip?.pressing === true, 1000)
+      hover({ x: start.x + delta.x, y: start.y + delta.y })
+      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
+      await sleep(300)
+      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
+      const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
+      await sleep(200)
+      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
+    }
+    const captureChip = async () => {
+      const chip = chipOf()
+      if (chip === undefined) return null
+      const { width, height } = chip.window.getContentBounds()
+      return { size: { width, height }, layers: [{ ...(await raw(chip.window.webContents)), bounds: { x: 0, y: 0, width, height } }] }
+    }`
+
+/** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
+const WM_NATIVE_MENU_ITEMS = JSON.stringify([
+  ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
+  ['Minimise', false, true, true], ['Close', false, true, true],
+])
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
 /** The marker of the first start (connect.wizard.first_start). */
@@ -1193,61 +1254,6 @@ async function checkWindows(deadline) {
 }
 
 /**
- * The chip helpers of {@link wmMain} (window_manager.pill): chipOf, readChip, chipText, pressChip, and captureChip. They
- * run in Electron main in the body of wmMain, and use its names barEntry, pageContents, hover, until, sleep, read, and raw.
- */
-const WM_CHIP_HELPERS = `
-    const chipOf = () => {
-      const chip = barEntry()?.chip
-      return chip === undefined || chip.window.isDestroyed() ? undefined : chip
-    }
-    const readChip = () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const page = chip.window.webContents
-      return {
-        shown: chip.window.isVisible(), loaded: !page.isLoading(), bounds: chip.window.getBounds(), pressing: chip.press !== undefined,
-        top: chip.window.isAlwaysOnTop(), ownRenderer: page.getOSProcessId() !== pageContents.getOSProcessId(),
-      }
-    }
-    const chipText = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      return JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=chip-title]")?.textContent ?? null, value: document.querySelector("[data-bar=chip-value]")?.textContent ?? null })'))
-    }
-    const pressChip = async (delta) => {
-      const first = read().chip
-      if (first === null || !first.shown) return 'the chip of sample does not show'
-      const chipPage = chipOf().window.webContents
-      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
-      let early = false
-      const send = (event) => {
-        if (chipPage.isDestroyed()) early = true
-        else chipPage.sendInputEvent(event)
-      }
-      const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
-      const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
-      hover(start)
-      send({ type: 'mouseMove', ...local })
-      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
-      // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
-      const started = await until((wm) => wm.chip?.pressing === true, 1000)
-      hover({ x: start.x + delta.x, y: start.y + delta.y })
-      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
-      await sleep(300)
-      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
-      const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
-      await sleep(200)
-      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
-    }
-    const captureChip = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const { width, height } = chip.window.getContentBounds()
-      return { size: { width, height }, layers: [{ ...(await raw(chip.window.webContents)), bounds: { x: 0, y: 0, width, height } }] }
-    }`
-
-/**
  * Run `body` in Electron main for the window of sample (window_manager.bar, window_manager.header), in one inspector
  * call: each call finds the instance with Runtime.queryObjects, which is slow. The window has two views: the page of
  * sample (`entry.page`, its webContents `pageContents`) under the header (`bar.view`, its webContents `contents`). The
@@ -1900,12 +1906,6 @@ function isRect(value) {
 function sameRect(a, b) {
   return isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
 }
-
-/** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
-const WM_NATIVE_MENU_ITEMS = JSON.stringify([
-  ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
-  ['Minimise', false, true, true], ['Close', false, true, true],
-])
 
 /**
  * window_manager.header (small window): a window too small for the menu in the window opens the same items as a
