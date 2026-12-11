@@ -3,7 +3,8 @@
  * repository and shows one window at the place that the check gives, and it tries to take the front. Thus the check can
  * see that Bring all to front puts a widget window over the window of another app with no change of the front app. The
  * check gives the place, and the spike of wm.shortcuts also a key to hold, in BERBERINE_SMOKE_HOLDER as JSON:
- * `{ key?, x, y, width, height }`. The app writes one JSON line when it is ready, and it ends when the check ends it.
+ * `{ key?, x, y, width, height }`. The app writes one JSON line when it is ready, and it ends when the check ends it. The
+ * line gives `windowId`, the CGWindowID of the window from getMediaSourceId(), which the check finds in the window list.
  */
 import { app, BrowserWindow, globalShortcut } from 'electron'
 
@@ -16,7 +17,8 @@ app.whenReady().then(async () => {
   app.focus({ steal: true })
   window.show()
   window.focus()
-  process.stdout.write(`${JSON.stringify({ ready: true, held, pid: process.pid, bounds: window.getBounds() })}\n`)
+  const windowId = Number(window.getMediaSourceId().split(':')[1])
+  process.stdout.write(`${JSON.stringify({ ready: true, held, pid: process.pid, windowId, bounds: window.getBounds() })}\n`)
 }).catch((error) => {
   process.stdout.write(`${JSON.stringify({ ready: false, error: String(error) })}\n`)
   app.exit(1)

@@ -8,7 +8,13 @@
  * - After a click on the chip of sample, sample takes the layer normal, and a second app
  *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The second app can
  *   not always take the front (spike of wm.shortcuts). The hook runs Bring all to front: the macOS window list has sample
- *   above the window of the second app, and the front app does not change.
+ *   above the window of the second app, and the front app does not change. The check finds each window by its window
+ *   number, the CGWindowID of getMediaSourceId(). When a window is not on the screen, the note gives it from the full
+ *   window list. The macOS window list orders only the windows of the current Space. Thus this part stops with a note
+ *   when the current Space is not a desktop Space, or when the second app changes the Space.
+ * - After each chip opens, the check waits until the chip page loaded and the chip size is stable. A destroy of a chip
+ *   over the inspector while the chip changes its size can crash Electron main.
+ * - With more than one display, the check reads the Space of the active display only.
  * - The section Shortcuts of the Settings tab shows the note about a key that another app also uses. Change makes
  *   isSuspended() true, and Escape, a close of the panel, and a blur of the panel that only Electron main sees each end
  *   the recording. A recorded ⌃⌥⌘K moves Minimise all to K in the file, and ⌥⇧K gives needs-modifier in the row. Turn
@@ -52,9 +58,20 @@ const WINDOWS_READ = `function () {
     out[slug] = entry === undefined || entry.window.isDestroyed() ? null : {
       shown: entry.shown, minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised === true,
       visible: entry.window.isVisible(), bounds: entry.window.getBounds(), layer: this.data.get(slug)?.layer ?? null,
+      windowId: Number(entry.window.getMediaSourceId().split(':')[1]),
     }
   }
   return { pid: process.pid, windows: out }
+}`
+
+/** The chip of `slug` in Electron main: null with no chip, else if its page loads, if it shows, and its bounds. */
+const chipRead = (slug) => `function () {
+  for (const entry of this.bars.bars.values()) {
+    if (entry.slug !== ${JSON.stringify(slug)} || entry.chip === undefined || entry.chip.window.isDestroyed()) continue
+    const chip = entry.chip.window
+    return { loading: chip.webContents.isLoading(), visible: chip.isVisible(), bounds: chip.getBounds() }
+  }
+  return null
 }`
 
 /** The helpers of one run, bound to its deadline. */
@@ -70,6 +87,17 @@ function keysRun(h) {
     suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
     recordingEnds: () => h.pollUntil(mainState, (value) => value?.suspended === false && value.recording === null, soon(), 100),
     windows: (until, accept) => h.pollUntil(() => h.withWidgetWindows(deadline, WINDOWS_READ), (value) => accept(value.windows), until, 150),
+    // The chip page loaded, the chip shows, and its bounds did not change in 3 reads.
+    chipSettled: (slug) => {
+      let last
+      let same = 0
+      return h.pollUntil(() => h.withWidgetWindows(deadline, chipRead(slug)), (chip) => {
+        const bounds = JSON.stringify(chip?.bounds ?? null)
+        same = bounds === last ? same + 1 : 0
+        last = bounds
+        return chip?.loading === false && chip.visible === true && same >= 2
+      }, soon(), 200)
+    },
     press: async (state, { key, code, keyCode, modifiers }) => {
       const session = await h.cdpSession(state.target.webSocketDebuggerUrl, deadline)
       try {
@@ -90,22 +118,31 @@ function keysRun(h) {
   }
 }
 
-/** The front app and the on-screen windows of macOS, front to back, from CGWindowListCopyWindowInfo, read with JXA. */
-async function macWindows() {
-  const script = `ObjC.import('AppKit'); ObjC.import('CoreGraphics');
+/**
+ * The front app, and the place of each window of `numbers` in the on-screen window list of macOS, front first, or -1
+ * when it is not on the screen. `known` gives each of these windows from the full list, also when it is off the
+ * screen, for the note of a failure. `space` is the current Space of the active display, and `spaceType` is its type:
+ * 0 for a desktop Space, 4 for a full-screen Space. It reads CGWindowListCopyWindowInfo and the SkyLight calls
+ * CGSGetActiveSpace and CGSSpaceGetType with JXA.
+ */
+async function macWindows(numbers) {
+  const script = `const numbers = ${JSON.stringify(numbers)}; ObjC.import('AppKit'); ObjC.import('CoreGraphics');
+ObjC.bindFunction('CGSMainConnectionID', ['int', []]);
+ObjC.bindFunction('CGSGetActiveSpace', ['unsigned long long', ['int']]);
+ObjC.bindFunction('CGSSpaceGetType', ['int', ['int', 'unsigned long long']]);
+const connection = $.CGSMainConnectionID();
+const space = Number($.CGSGetActiveSpace(connection));
+const read = (option) => ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(option, 0))) ?? [];
 const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-const list = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)));
-JSON.stringify({ front, windows: list.map((w) => ({ pid: w.kCGWindowOwnerPID, layer: w.kCGWindowLayer, bounds: w.kCGWindowBounds })) })`
+const onScreen = read($.kCGWindowListOptionOnScreenOnly).map((w) => w.kCGWindowNumber);
+const known = read($.kCGWindowListOptionAll).filter((w) => numbers.includes(w.kCGWindowNumber))
+  .map((w) => ({ number: w.kCGWindowNumber, pid: w.kCGWindowOwnerPID, layer: w.kCGWindowLayer,
+    onScreen: w.kCGWindowIsOnscreen === true, bounds: w.kCGWindowBounds }));
+JSON.stringify({ front, space, spaceType: $.CGSSpaceGetType(connection, space), places: numbers.map((n) => onScreen.indexOf(n)), known })`
   const output = await new Promise((resolve, reject) => {
     execFile('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 10_000 }, (error, stdout) => { if (error) reject(error); else resolve(stdout) })
   })
   return JSON.parse(String(output))
-}
-
-/** The index of the first window of `pid` with the bounds `bounds` in the list of macWindows, front first, or -1. */
-function macIndex(list, pid, bounds) {
-  return list.windows.findIndex((w) => w.pid === pid && w.layer === 0 && Math.round(w.bounds.X) === bounds.x && Math.round(w.bounds.Y) === bounds.y
-    && Math.round(w.bounds.Width) === bounds.width && Math.round(w.bounds.Height) === bounds.height)
 }
 
 /** Start the second app of tools/fixtures/shortcut-holder.mjs at `place`. Gives its process and its ready line. */
@@ -155,10 +192,17 @@ async function checkMinimiseAll(k, bundles, state) {
   await k.h.withWidgetWindows(k.deadline, `function () { this.closeChosen('smoke-tile-8'); this.minimiseChosen('smoke-tile-9', true); return true }`)
   const set = await k.windows(k.soon(), (w) => w['smoke-tile-8']?.visible === false && w['smoke-tile-9']?.host === true)
   if (!set.ok) return `keys: smoke-tile-8 did not hide, or smoke-tile-9 did not become a chip: ${JSON.stringify(set.value)}`
+  // A destroy of a chip over the inspector while the chip changes its size can crash Electron main. Thus each chip settles
+  // before a step or a clean-up can close it.
+  const tile = await k.chipSettled('smoke-tile-9')
+  if (!tile.ok) return `keys: the chip of smoke-tile-9 did not load, or its size did not settle: ${JSON.stringify(tile.value)}`
   await k.shortcuts(`function () { this.trigger('minimise'); return true }`)
   const minimised = await k.windows(k.soon(), (w) => w.sample?.host === true && w.sample.visible === false)
   k.h.note(`keys after Minimise all=${JSON.stringify(minimised.value)}`)
   if (!minimised.ok) return `keys: Minimise all did not make sample a chip with minimised true in its record: ${JSON.stringify(minimised.value)}`
+  const chip = await k.chipSettled('sample')
+  k.h.note(`keys chip of sample=${JSON.stringify(chip.value)}`)
+  if (!chip.ok) return `keys: the chip of sample did not load, or its size did not settle: ${JSON.stringify(chip.value)}`
   const hidden = minimised.value.windows['smoke-tile-8']
   if (hidden.shown !== false || hidden.minimised !== false || hidden.host !== false || hidden.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(hidden)}`
   if (minimised.value.windows['smoke-tile-9'].minimised !== true) return `keys: Minimise all changed the chip of smoke-tile-9: ${JSON.stringify(minimised.value.windows['smoke-tile-9'])}`
@@ -173,23 +217,35 @@ async function checkMinimiseAll(k, bundles, state) {
 /** Bring all to front puts sample above the window of another app, and the front app does not change. */
 async function checkFront(k, state, back) {
   const bounds = back.windows.sample.bounds
+  const sampleId = back.windows.sample.windowId
+  const start = await macWindows([sampleId])
+  k.h.note(`keys space=${String(start.space)} type=${String(start.spaceType)}`)
+  if (start.spaceType !== 0) {
+    return `keys: the current Space ${String(start.space)} has the type ${String(start.spaceType)}, not 0 (a desktop Space). The macOS window list `
+      + 'orders only the windows of the current Space. Go to a desktop Space and run the check again.'
+  }
   state.holder = await startHolder(k, { ...bounds })
   k.h.note(`keys holder=${JSON.stringify(state.holder.ready)}`)
   if (state.holder.ready.ready !== true) return `keys: the second app did not start: ${JSON.stringify(state.holder.ready)}`
   const holder = state.holder.ready
+  if (!Number.isInteger(holder.windowId) || !Number.isInteger(sampleId)) return `keys: no window number: ${JSON.stringify({ holder, sample: sampleId })}`
   await delay(1000)
-  const before = await macWindows()
-  const read = (list) => ({ front: list.front, cover: macIndex(list, holder.pid, holder.bounds), sample: macIndex(list, back.pid, bounds) })
-  const first = read(before)
+  const read = async () => {
+    const list = await macWindows([holder.windowId, sampleId])
+    return { front: list.front, space: list.space, cover: list.places[0], sample: list.places[1], known: list.known }
+  }
+  const first = await read()
   k.h.note(`keys before front=${JSON.stringify({ ...first, main: back.pid, holder: holder.pid })}`)
+  if (first.space !== start.space) return `keys: the second app changed the Space from ${String(start.space)} to ${String(first.space)}`
   // The test needs the window of another app over sample, and a front app that is not berberine.
   if (first.front === back.pid || first.cover < 0 || first.sample < 0 || first.cover > first.sample) {
     return `keys: the window of the second app is not over sample, or berberine is the front app: ${JSON.stringify({ ...first, main: back.pid })}`
   }
   await k.shortcuts(`function () { this.trigger('front'); return true }`)
   await delay(800)
-  const after = read(await macWindows())
+  const after = await read()
   k.h.note(`keys after front=${JSON.stringify(after)}`)
+  if (after.space !== start.space) return `keys: Bring all to front changed the Space from ${String(start.space)} to ${String(after.space)}`
   if (after.front !== first.front) return `keys: Bring all to front changed the front app from ${String(first.front)} to ${String(after.front)}`
   if (after.sample < 0 || after.cover < 0 || after.sample > after.cover) return `keys: Bring all to front did not put sample over the window of the second app: ${JSON.stringify(after)}`
   const stay = await k.windows(k.soon(), () => true)
