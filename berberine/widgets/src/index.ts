@@ -597,7 +597,7 @@ interface Runtime {
   settleLift(slug: string, ok: boolean): void
   rowsOf(slug: string): RegisteredRows
   windowShown(slug: string): boolean
-  setWindowShown(slug: string, shown: boolean): Promise<void>
+  setWindowShown(slug: string, shown: boolean, keepMinimised?: boolean): Promise<void>
   windowData(slug: string): WindowData
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
@@ -954,13 +954,13 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
-   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. The events
-   * route sends it to Electron main in a `window` frame, and Electron main shows or hides the window. The Show and Hide
-   * actions of the main widget call it. `shownRecord` gives the record: a Show also opens a minimised window.
+   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. Electron main
+   * shows or hides the window. The Show and Hide actions of main call it. A Show opens a minimised window, unless
+   * `keepMinimised` (Show all): `shownRecord` gives the record.
    * @throws {WidgetError} `unknown-widget` when `slug` has no widget window: no live or failed entry, or the main widget.
    */
-  setWindowShown(slug: string, shown: boolean): Promise<void> {
-    return guard(() => runtimeOf(this).setWindowShown(slug, shown))
+  setWindowShown(slug: string, shown: boolean, keepMinimised = false): Promise<void> {
+    return guard(() => runtimeOf(this).setWindowShown(slug, shown, keepMinimised))
   }
 
   /**
@@ -2244,9 +2244,9 @@ export function apply(ctx: Context, config: Config): void {
     windowTail = job.catch(() => undefined)
     return job
   }
-  async function setWindowShown(slug: string, shown: boolean): Promise<void> {
+  async function setWindowShown(slug: string, shown: boolean, keepMinimised = false): Promise<void> {
     if (!windowed(slug) || !widgets.has(slug)) throw new WidgetError('unknown-widget', `${JSON.stringify(slug)} has no widget window: it is not live`)
-    await changeWindow(slug, (current) => shownRecord(current, shown, WINDOW_CHOICES))
+    await changeWindow(slug, (current) => shownRecord(current, shown, WINDOW_CHOICES, keepMinimised))
   }
   async function forgetWindow(slug: string): Promise<void> {
     await changeWindow(slug, () => null)
@@ -2394,7 +2394,7 @@ export function apply(ctx: Context, config: Config): void {
     settleLift: (slug, ok) => { installing.delete(slug); isolation.settleLift(slug, ok) },
     rowsOf,
     windowShown: shownOf,
-    setWindowShown: (slug, shown) => admit(() => setWindowShown(slug, shown)),
+    setWindowShown: (slug, shown, keepMinimised) => admit(() => setWindowShown(slug, shown, keepMinimised)),
     windowData: windowOf,
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),

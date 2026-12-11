@@ -40,6 +40,8 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
   const eye = eyeAction(widget)
   const pressed = eyePressed(widget)
   const eyeName = eyeLabel(widget, name)
+  // The eye calls its action only when it has one and no call of the tile waits.
+  const eyeIdle = eye !== undefined && !busy
   return (
     <>
       {tileFace(widget) === 'shown' ? <span className="brnem-tile-strip" aria-hidden="true" data-brne="tile-strip" /> : null}
@@ -50,11 +52,11 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
       </button>
       <span className="brnem-tile-tools">
         {/* The depth utilities of glass.css give the raised look, and the pressed look while the window is open on screen
-            and during a press. An eye that does nothing gets no press look. main.css gives the fills. */}
-        <button type="button" className={eye === undefined ? 'brnem-eye brne-raised aria-pressed:brne-pressed' : 'brnem-eye brne-raised aria-pressed:brne-pressed active:brne-pressed'}
-          disabled={busy}
-          aria-disabled={eye === undefined} aria-pressed={pressed} aria-label={eyeName} title={eyeName}
-          onClick={() => { if (eye !== undefined) void control.run(eye) }} data-brne="eye" data-action={eye ?? 'none'}>
+            and during a press. An eye that does nothing gets no press look. main.css gives the fills. While a call waits,
+            the eye is aria-disabled, not disabled: a disabled button can lose the focus, and then Space can not toggle it. */}
+        <button type="button" className={eyeIdle ? 'brnem-eye brne-raised aria-pressed:brne-pressed active:brne-pressed' : 'brnem-eye brne-raised aria-pressed:brne-pressed'}
+          aria-disabled={!eyeIdle} aria-pressed={pressed} aria-label={eyeName} title={eyeName}
+          onClick={() => { if (eye !== undefined && !busy) void control.run(eye) }} data-brne="eye" data-action={eye ?? 'none'}>
           {pressed ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </button>
         <Switch checked={!off} disabled={busy} aria-label={`${off ? 'Turn on' : 'Turn off'} ${name}`}
@@ -166,10 +168,10 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
     batching.current = true
     setBatch(kind)
     setBatchErrors([])
-    // Each widget gets its call: a refusal of one does not stop the others, and each refusal shows.
+    // Each widget gets its call, and each refusal shows. Show all keeps a minimised window as its chip (dock.eye.rules).
     const failures: string[] = []
     for (const slug of targets) {
-      const answer = await call(kind, { slug })
+      const answer = await call(kind, kind === 'show' ? { slug, keepMinimised: true } : { slug })
       if (!answer.ok) failures.push(`${slug}: ${answer.message}${answer.nextStep === undefined ? '' : ` ${answer.nextStep}`}`)
     }
     batching.current = false

@@ -81,7 +81,7 @@ describe('main_widget.widgets: the refusal of a tile control', () => {
       node.querySelector('[data-brne=show-all]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
-    expect(calls).toEqual([{ name: 'show', args: { slug: 'one' } }, { name: 'show', args: { slug: 'two' } }])
+    expect(calls).toEqual([{ name: 'show', args: { slug: 'one', keepMinimised: true } }, { name: 'show', args: { slug: 'two', keepMinimised: true } }])
     const text = node.querySelector('[data-brne=control-error][role=alert]')?.textContent ?? ''
     expect(text).toContain('refused one')
     expect(text).toContain('refused two')

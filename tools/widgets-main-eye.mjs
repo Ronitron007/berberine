@@ -2,7 +2,8 @@
  * The host part of `tools/widgets-main.mjs` for the eye of a tile (spec `dock`, part `dock.eye.rules`). A Show of main
  * opens a minimised window: it writes `minimised` false in the same write as `shown`, as an operator choice that
  * `chosen` names. The answer, the first `window` frame after the Show, the row of the query `widgets`, and the window
- * data of the records service give it. A Show of a window that is not minimised writes no `minimised` choice.
+ * data of the records service give it. A Show of a window that is not minimised writes no `minimised` choice. The Show
+ * of Show all (`keepMinimised`) keeps the minimised form: after a Minimise, a Hide, and that Show, the window is a chip.
  * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host.
  * @module tools/widgets-main-eye
  */
@@ -60,6 +61,17 @@ export async function showMinimisedPart({ inHost, openEvents, route, windowRoute
       && openRow?.window === 'shown' && open(openRow.windowData) && open(openData),
     JSON.stringify({ answer: opened.body, frame: openFrame, first: firstFrame, row: openRow?.windowData, records: openData }))
 
+  // Show all after Hide all: the shell calls show with keepMinimised, and the window comes back as its chip.
+  await windowRoute('sample', { minimised: true })
+  const hiddenChip = await route('main', 'hide', { slug: 'sample' })
+  const shownAll = await route('main', 'show', { slug: 'sample', keepMinimised: true })
+  const chipData = await records()
+  check('a Hide and the Show of Show all keep minimised sample as its chip, with its choice',
+    hiddenChip.body?.result?.ok === true && shownAll.body?.result?.ok === true && chipData?.shown === true && chipData.minimised === true
+      && JSON.stringify(chipData.chosen) === MINIMISED_CHOICES,
+    JSON.stringify({ hidden: hiddenChip.body, shown: shownAll.body, records: chipData }))
+
+  await route('main', 'show', { slug: 'sample' })
   const hidden = await route('main', 'hide', { slug: 'sample' })
   const hiddenRow = (await waitRows((rows) => rows.get('sample')?.window === 'hidden')).get('sample')
   await stream.close()

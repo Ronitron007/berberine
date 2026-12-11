@@ -3,7 +3,8 @@
  * DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The eye is a toggle button. A real pointer click at its middle hides a
  * window that is open on screen, and shows a hidden or a minimised window. After each click, the window, aria-pressed,
  * and the label of the eye match. The note of the first click tells if a real pointer click reaches the eye
- * (`dock.open`). This module is not a check by itself: the smoke check calls it with its helpers.
+ * (`dock.open`). Space on the focused eye toggles it, and the eye keeps the focus. Show all keeps a minimised window as
+ * its chip. This module is not a check by itself: the smoke check calls it with its helpers.
  * @module tools/smoke-main-eye
  */
 
@@ -67,18 +68,24 @@ const eyeIs = (face, action, pressed, label) => (value) => {
   return tile?.face === face && tile.eye === action && tile.pressed === pressed && tile.eyeLabel === label && tile.eyeTitle === label && !tile.busy
 }
 
+/** The two toggles from a window that is open on screen: the face, the eye action, aria-pressed, the label, and the window. */
+const EYE_STEPS = [['hidden', 'show', 'false', 'Show Sample', false], ['shown', 'hide', 'true', 'Hide Sample', true]]
+
+/** The end of a wait of 15 s, before the end of the run. */
+const soonOf = (deadline) => () => Math.min(deadline, Date.now() + 15_000)
+
 /**
- * The checks of the eye of sample: a pointer click hides the window that is open on screen, a second one shows it, and
- * after a Minimise a third one opens it. Gives the failure text, or undefined.
+ * The checks of the eye of sample: a pointer click hides the window that is open on screen, and a second one shows it.
+ * Then Space does the same, a Minimise and a click open the window, and Show all keeps the chip. Gives the failure text,
+ * or undefined.
  * @param {EyeHelpers} helpers
  */
 export async function checkMainEye(helpers) {
   const { target, deadline, pollTiles, waitWindowShown, note } = helpers
-  const soon = () => Math.min(deadline, Date.now() + 15_000)
+  const soon = soonOf(deadline)
   const start = await pollTiles(target, soon(), eyeIs('shown', 'hide', 'true', 'Hide Sample'))
   if (!start.ok) return `main tiles: the eye of sample on screen is not pressed with the label Hide Sample: ${JSON.stringify(sampleTile(start.value) ?? start.value)}`
-  const steps = [['hidden', 'show', 'false', 'Show Sample', false], ['shown', 'hide', 'true', 'Hide Sample', true]]
-  for (const [index, [face, action, pressed, label, visible]] of steps.entries()) {
+  for (const [index, [face, action, pressed, label, visible]] of EYE_STEPS.entries()) {
     const clicked = await pointerClick(helpers, SAMPLE_EYE)
     if (index === 0) note(`main tiles eye first pointer click (dock.open)=${JSON.stringify(clicked)}`)
     if (clicked.failed !== undefined) return `main tiles: a pointer click on the eye of sample: ${clicked.failed}`
@@ -90,33 +97,95 @@ export async function checkMainEye(helpers) {
     }
     if (face === 'hidden' && (sampleTile(changed.value).strip || changed.value.onScreen !== 'On screen · 0 of 1')) return `main tiles: a hidden tile keeps its strip or the count: ${JSON.stringify(changed.value)}`
   }
-  return checkMinimisedEye(helpers)
+  return (await checkKeyboardEye(helpers)) ?? (await minimise(helpers)) ?? (await openFromChip(helpers, 'a Minimise')) ?? (await checkShowAllChip(helpers))
 }
 
 /**
- * A minimised window is not open on screen: its eye is not pressed, and its label is Open Sample. A pointer click on the
- * eye calls Show, which sets minimised to false: the window opens, the chip goes, and the eye is pressed again. Gives the
- * failure text, or undefined.
+ * A keyboard toggle: Space on the focused eye hides sample, and Space again shows it. While the call waits the eye is
+ * aria-disabled, not disabled, so it keeps the focus and the second Space reaches it. Gives the failure text, or undefined.
  * @param {EyeHelpers} helpers
  */
-async function checkMinimisedEye(helpers) {
-  const { target, deadline, wmMain, pollTiles, note } = helpers
-  const soon = () => Math.min(deadline, Date.now() + 15_000)
+async function checkKeyboardEye(helpers) {
+  const { target, deadline, evaluate, cdpSession, cdpCall, pollTiles, waitWindowShown, note } = helpers
+  const soon = soonOf(deadline)
+  const eye = JSON.stringify(SAMPLE_EYE)
+  await evaluate(target.webSocketDebuggerUrl, `document.querySelector(${eye})?.focus()`, deadline)
+  for (const [face, action, pressed, label, visible] of EYE_STEPS) {
+    const session = await cdpSession(target.webSocketDebuggerUrl, deadline)
+    try {
+      for (const type of ['keyDown', 'keyUp']) {
+        await cdpCall(session, 'Input.dispatchKeyEvent', { type, key: ' ', code: 'Space', windowsVirtualKeyCode: 32, nativeVirtualKeyCode: 32, ...(type === 'keyDown' ? { text: ' ' } : {}) })
+      }
+    } finally {
+      session.close()
+    }
+    const changed = await pollTiles(target, soon(), eyeIs(face, action, pressed, label))
+    const shown = await waitWindowShown('sample', visible, soon())
+    const focused = String(await evaluate(target.webSocketDebuggerUrl, `String(document.activeElement === document.querySelector(${eye}))`, deadline))
+    note(`main tiles eye space ${face}=${JSON.stringify({ tile: sampleTile(changed.value), shown, focused })}`)
+    if (!changed.ok || shown !== visible || focused !== 'true') {
+      return `main tiles: after Space on the focused eye, the tile of sample is not ${face}, its window ${visible ? 'does not show' : 'still shows'}, or the eye lost the focus: ${JSON.stringify({ tile: sampleTile(changed.value) ?? changed.value, shown, focused })}`
+    }
+  }
+  return undefined
+}
+
+/**
+ * Minimise sample through the route, as the menu of the pill does. A minimised window is not open on screen: its eye is
+ * not pressed, and its label is Open Sample. Gives the failure text, or undefined.
+ * @param {EyeHelpers} helpers
+ */
+async function minimise({ target, deadline, wmMain, pollTiles, note }) {
   const chipped = await wmMain(deadline, `
     const posted = await post({ minimised: true })
     if (posted.status !== 200) return { failed: 'POST /api/widget-windows/sample with minimised true gave ' + String(posted.status) + ' ' + JSON.stringify(posted.body) }
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
-  if (chipped?.failed !== undefined || chipped?.ok !== true) return `main tiles: sample did not become a chip before the click of its eye: ${JSON.stringify(chipped?.failed ?? chipped?.value ?? chipped)}`
-  const asChip = await pollTiles(target, soon(), eyeIs('shown', 'show', 'false', 'Open Sample'))
+  if (chipped?.failed !== undefined || chipped?.ok !== true) return `main tiles: sample did not become a chip: ${JSON.stringify(chipped?.failed ?? chipped?.value ?? chipped)}`
+  const asChip = await pollTiles(target, soonOf(deadline)(), eyeIs('shown', 'show', 'false', 'Open Sample'))
   note(`main tiles eye minimised=${JSON.stringify(sampleTile(asChip.value) ?? asChip.value)}`)
   if (!asChip.ok) return `main tiles: while sample is minimised, its eye is not unpressed with the label Open Sample: ${JSON.stringify(sampleTile(asChip.value) ?? asChip.value)}`
+  return undefined
+}
+
+/**
+ * A pointer click on the eye of minimised sample calls Show, which sets minimised to false: the window opens, the chip
+ * goes, and the eye is pressed again. Gives the failure text, or undefined.
+ * @param {EyeHelpers} helpers
+ * @param {string} after - the step that made the chip, for the failure text.
+ */
+async function openFromChip(helpers, after) {
+  const { target, deadline, wmMain, pollTiles, note } = helpers
   const clicked = await pointerClick(helpers, SAMPLE_EYE)
-  if (clicked.failed !== undefined) return `main tiles: a pointer click on the eye of minimised sample: ${clicked.failed}`
+  if (clicked.failed !== undefined) return `main tiles: a pointer click on the eye of minimised sample after ${after}: ${clicked.failed}`
   const opened = await wmMain(deadline, 'return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)')
-  const openTile = await pollTiles(target, soon(), eyeIs('shown', 'hide', 'true', 'Hide Sample'))
-  note(`main tiles eye open=${JSON.stringify({ window: opened?.ok, host: opened?.value?.host ?? opened, tile: sampleTile(openTile.value) })}`)
+  const openTile = await pollTiles(target, soonOf(deadline)(), eyeIs('shown', 'hide', 'true', 'Hide Sample'))
+  note(`main tiles eye open after ${after}=${JSON.stringify({ window: opened?.ok, host: opened?.value?.host ?? opened, tile: sampleTile(openTile.value) })}`)
   if (opened?.ok !== true || !openTile.ok) {
-    return `main tiles: after a pointer click on the eye of minimised sample, its window is not open on screen, or the eye is not pressed with the label Hide Sample: ${JSON.stringify({ window: opened?.value ?? opened, tile: sampleTile(openTile.value) ?? openTile.value })}`
+    return `main tiles: after ${after}, a pointer click on the eye of minimised sample does not open its window, or the eye is not pressed with the label Hide Sample: ${JSON.stringify({ window: opened?.value ?? opened, tile: sampleTile(openTile.value) ?? openTile.value })}`
   }
   return undefined
+}
+
+/**
+ * Show all keeps the minimised form: after a Minimise, Hide all hides the chip, and Show all shows the chip again, not
+ * the window. Electron main keeps minimised true. Then the eye opens the window for the later steps. Gives the failure
+ * text, or undefined.
+ * @param {EyeHelpers} helpers
+ */
+async function checkShowAllChip(helpers) {
+  const { target, deadline, wmMain, pollTiles, note } = helpers
+  const failed = await minimise(helpers)
+  if (failed !== undefined) return failed
+  const bulk = [['hide-all', '!wm.visible && wm.chip?.shown !== true', 'hidden'], ['show-all', '!wm.visible && wm.chip?.shown === true', 'shown']]
+  for (const [button, test, face] of bulk) {
+    const clicked = await pointerClick(helpers, `[data-brne=${button}]`)
+    if (clicked.failed !== undefined) return `main tiles: a pointer click on ${button} with sample minimised: ${clicked.failed}`
+    const state = await wmMain(deadline, `return until((wm) => ${test} && wm.pending === null && wm.host?.minimised === true, 5000)`)
+    const tile = await pollTiles(target, soonOf(deadline)(), eyeIs(face, 'show', 'false', face === 'shown' ? 'Open Sample' : 'Show Sample'))
+    note(`main tiles ${button} minimised=${JSON.stringify({ ok: state?.ok, chip: state?.value?.chip, host: state?.value?.host, tile: sampleTile(tile.value) })}`)
+    if (state?.ok !== true || !tile.ok) {
+      return `main tiles: after ${button} with sample minimised, the chip ${face === 'shown' ? 'does not show' : 'still shows'}, minimised is not true, or the tile is not ${face}: ${JSON.stringify({ window: state?.value ?? state, tile: sampleTile(tile.value) ?? tile.value })}`
+    }
+  }
+  return openFromChip(helpers, 'Show all')
 }
