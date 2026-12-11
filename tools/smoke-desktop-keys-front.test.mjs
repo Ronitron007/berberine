@@ -13,8 +13,8 @@ const HOLDER = 900
 const EDITOR = 700
 const SPACE = 4
 
-/** One read of the window list: the front app, the Space, and the places of the cover window and of sample. */
-const read = (front, cover, sample, space = SPACE) => ({ front, space, cover, sample })
+/** One read: the front app, the Space, the places of the cover window and of sample, and the focus events of sample. */
+const read = (front, cover, sample, space = SPACE, focus = 0) => ({ front, space, cover, sample, focus })
 
 test('before Bring all to front, the window of the second app over sample passes with the second app in front', () => {
   assert.equal(frontRule(read(HOLDER, 0, 1), SPACE, BERBERINE, 'cover'), undefined)
@@ -40,6 +40,16 @@ test('after Bring all to front, sample over the window of the second app passes,
 
 test('after Bring all to front, the mutant window.show() fails: berberine is the front app, with sample over the cover', () => {
   assert.deepEqual(frontRule(read(MAIN, 1, 0), SPACE, BERBERINE, 'sample'), { space: false, reason: 'berberine (process 500) is the front app' })
+})
+
+test('after Bring all to front, the mutant window.show() fails also when another app took the front again before the read', () => {
+  assert.deepEqual(frontRule(read(EDITOR, 1, 0, SPACE, 1), SPACE, BERBERINE, 'sample'),
+    { space: false, reason: 'sample got 1 focus events, so berberine was the front app' })
+})
+
+test('after Bring all to front, no count of the focus events fails, and before the call the rule does not need the count', () => {
+  assert.equal(frontRule(read(EDITOR, 1, 0, SPACE, null), SPACE, BERBERINE, 'sample').reason, 'the check could not count the focus events of sample')
+  assert.equal(frontRule({ front: HOLDER, space: SPACE, cover: 0, sample: 1 }, SPACE, BERBERINE, 'cover'), undefined)
 })
 
 test('after Bring all to front, sample under the window of the second app fails', () => {

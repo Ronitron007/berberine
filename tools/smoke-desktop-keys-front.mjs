@@ -68,8 +68,10 @@ export async function berberinePids(root) {
  * The pass rule of one read of the front step. Before Bring all to front, the window of the second app must be over
  * sample (`over` 'cover'). After it, sample must be over that window (`over` 'sample'). Each time, the Space must be
  * the Space at the start of the step, and the front app must exist and must not be berberine. The front app does not
- * have to be the second app, and it can change.
- * @param read - `{ front, space, cover, sample }`: the front app, the Space, and the places of the two windows.
+ * have to be the second app, and it can change. After the call, sample must have got no focus event: another app can
+ * take the front again before the read, so a focus is the only trace of a moment with berberine in front.
+ * @param read - `{ front, space, cover, sample, focus }`: the front app, the Space, the places of the two windows, and
+ * after the call, the count of the focus events of sample, or null when the check could not count them.
  * @param space - the Space at the start of the step.
  * @param berberine - the process ids of berberine.
  * @param over - the window that must be over the other one.
@@ -77,6 +79,10 @@ export async function berberinePids(root) {
  */
 export function frontRule(read, space, berberine, over) {
   if (read.space !== space) return { space: true, reason: `the Space changed from ${String(space)} to ${String(read.space)}` }
+  if (over === 'sample' && read.focus !== 0) {
+    return { space: false, reason: read.focus === null || read.focus === undefined ? 'the check could not count the focus events of sample'
+      : `sample got ${String(read.focus)} focus events, so berberine was the front app` }
+  }
   if (!Number.isInteger(read.front)) return { space: false, reason: 'macOS gave no front app' }
   if (berberine.includes(read.front)) return { space: false, reason: `berberine (process ${String(read.front)}) is the front app` }
   if (read.cover < 0 || read.sample < 0) return { space: false, reason: 'a window is not in the on-screen window list' }

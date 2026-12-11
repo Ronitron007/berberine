@@ -8,8 +8,8 @@
  * - After a click on the chip of sample, sample takes the layer normal, and a second app
  *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The hook runs
  *   Bring all to front: the macOS window list has sample above the window of the second app, and the front app is still
- *   not berberine, nor a process under it. Another app, such as an editor of the operator, can take the front at any
- *   time. tools/smoke-desktop-keys-front.mjs gives the rule. The macOS window list orders only the windows of the
+ *   not berberine, nor a process under it. sample got no focus event during the step, so berberine was never the front
+ *   app. Another app, such as an editor of the operator, can take the front at any time. tools/smoke-desktop-keys-front.mjs gives the rule. The macOS window list orders only the windows of the
  *   current Space. Thus this part stops with a note when the current Space is not a desktop Space. When the Space
  *   changes during this part, the part runs one more time with a new second app, and then gives the change as the
  *   reason.
@@ -72,6 +72,23 @@ const chipRead = (slug) => `function () {
     return { loading: chip.webContents.isLoading(), visible: chip.isVisible(), bounds: chip.getBounds() }
   }
   return null
+}`
+
+/**
+ * Watch the focus of sample in Electron main. With `on`, a listener counts each `focus` event of the window. Else the
+ * listener goes, and the call gives its count, or null with no listener. Bring all to front must not focus a window, so
+ * a count above 0 means that berberine was the front app, also when another app took the front again before the read.
+ */
+const focusWatch = (on) => `function () {
+  const window = this.windows.get('sample')?.window
+  if (window === undefined || window.isDestroyed()) return null
+  const old = window.listeners('focus').find((listener) => listener.keysFocus !== undefined)
+  if (old !== undefined) window.off('focus', old)
+  if (!${String(on)}) return old?.keysFocus ?? null
+  const listener = () => { listener.keysFocus += 1 }
+  listener.keysFocus = 0
+  window.on('focus', listener)
+  return 0
 }`
 
 /** The helpers of one run, bound to its deadline. */
@@ -172,11 +189,13 @@ async function checkMinimiseAll(k, bundles, state) {
  */
 async function checkFront(k, state, back) {
   let tried = await frontTry(k, state, back)
-  if (tried?.space === true) {
-    k.h.note(`keys front step again: ${tried.reason}`)
+  const changed = tried?.space === true ? tried.reason : undefined
+  if (changed !== undefined) {
+    k.h.note(`keys front step again: ${changed}`)
     tried = await frontTry(k, state, back)
   }
-  if (tried !== undefined) return tried.space ? `keys: the Space changed in both tries of the front step. ${tried.reason}` : tried.reason
+  if (tried?.space === true) return `keys: the Space changed in both tries of the front step. ${tried.reason}`
+  if (tried !== undefined) return changed === undefined ? tried.reason : `${tried.reason}. The first try stopped: ${changed}`
   const stay = await k.windows(k.soon(), () => true)
   const w = stay.value?.windows ?? {}
   if (w['smoke-tile-8']?.visible !== false || w['smoke-tile-9']?.visible !== false || w['smoke-tile-9']?.minimised !== true) {
@@ -210,9 +229,10 @@ async function frontTry(k, state, back) {
   k.h.note(`keys before front=${shown(before)}`)
   const setup = frontRule(before, start.space, before.berberine, 'cover')
   if (setup !== undefined) return { space: setup.space, reason: `keys: before Bring all to front, ${setup.reason}: ${shown(before)}` }
+  await k.h.withWidgetWindows(k.deadline, focusWatch(true))
   await k.shortcuts(`function () { this.trigger('front'); return true }`)
   await delay(800)
-  const after = await read()
+  const after = { ...(await read()), focus: await k.h.withWidgetWindows(k.deadline, focusWatch(false)) }
   k.h.note(`keys after front=${shown(after)}`)
   const end = frontRule(after, start.space, after.berberine, 'sample')
   if (end !== undefined) return { space: end.space, reason: `keys: after Bring all to front, ${end.reason}: ${shown(after)}` }
