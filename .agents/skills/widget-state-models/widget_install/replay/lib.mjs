@@ -109,7 +109,12 @@ export function writeWidget(work, name, text, edit = (x) => x) {
   writeFileSync(join(dir, 'src', 'index.ts'), edit(text))
   return dir
 }
-export const program = (label) => (text) => text.replace('"A counter"', `"${label}"`)
+const STAT_LABEL = 'Stat("Count"'
+/** Put `label` in the program as the label of its Stat, so each label gives another program and another seed. */
+export const program = (label) => (text) => {
+  if (!text.includes(STAT_LABEL)) throw new Error('template changed')
+  return text.replace(STAT_LABEL, `Stat("${label}"`)
+}
 export const afterRegister = (code) => (text) => {
   if (!text.includes(APPLY_END)) throw new Error('template changed')
   return text.replace(APPLY_END, `    ],\n  })\n  ${code}\n}`)
