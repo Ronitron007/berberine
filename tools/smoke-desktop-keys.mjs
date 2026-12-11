@@ -12,8 +12,9 @@
  *   number, the CGWindowID of getMediaSourceId(). When a window is not on the screen, the note gives it from the full
  *   window list. The macOS window list orders only the windows of the current Space. Thus this part stops with a note
  *   when the current Space is not a desktop Space, or when the second app changes the Space.
- * - Before the click on the chip of sample, the check waits until the chip page loaded and the chip size is stable. A
- *   destroy of a chip over the inspector while the chip changes its size can crash Electron main.
+ * - After each chip opens, the check waits until the chip page loaded and the chip size is stable. A destroy of a chip
+ *   over the inspector while the chip changes its size can crash Electron main.
+ * - With more than one display, the check reads the Space of the active display only.
  * - The section Shortcuts of the Settings tab shows the note about a key that another app also uses. Change makes
  *   isSuspended() true, and Escape, a close of the panel, and a blur of the panel that only Electron main sees each end
  *   the recording. A recorded ⌃⌥⌘K moves Minimise all to K in the file, and ⌥⇧K gives needs-modifier in the row. Turn
@@ -120,9 +121,9 @@ function keysRun(h) {
 /**
  * The front app, and the place of each window of `numbers` in the on-screen window list of macOS, front first, or -1
  * when it is not on the screen. `known` gives each of these windows from the full list, also when it is off the
- * screen, for the note of a failure. `space` is the current Space, and `spaceType` is its type: 0 for a desktop Space,
- * 4 for a full-screen Space. It reads CGWindowListCopyWindowInfo and the SkyLight calls CGSGetActiveSpace and
- * CGSSpaceGetType with JXA.
+ * screen, for the note of a failure. `space` is the current Space of the active display, and `spaceType` is its type:
+ * 0 for a desktop Space, 4 for a full-screen Space. It reads CGWindowListCopyWindowInfo and the SkyLight calls
+ * CGSGetActiveSpace and CGSSpaceGetType with JXA.
  */
 async function macWindows(numbers) {
   const script = `const numbers = ${JSON.stringify(numbers)}; ObjC.import('AppKit'); ObjC.import('CoreGraphics');
@@ -191,17 +192,20 @@ async function checkMinimiseAll(k, bundles, state) {
   await k.h.withWidgetWindows(k.deadline, `function () { this.closeChosen('smoke-tile-8'); this.minimiseChosen('smoke-tile-9', true); return true }`)
   const set = await k.windows(k.soon(), (w) => w['smoke-tile-8']?.visible === false && w['smoke-tile-9']?.host === true)
   if (!set.ok) return `keys: smoke-tile-8 did not hide, or smoke-tile-9 did not become a chip: ${JSON.stringify(set.value)}`
+  // A destroy of a chip over the inspector while the chip changes its size can crash Electron main. Thus each chip settles
+  // before a step or a clean-up can close it.
+  const tile = await k.chipSettled('smoke-tile-9')
+  if (!tile.ok) return `keys: the chip of smoke-tile-9 did not load, or its size did not settle: ${JSON.stringify(tile.value)}`
   await k.shortcuts(`function () { this.trigger('minimise'); return true }`)
   const minimised = await k.windows(k.soon(), (w) => w.sample?.host === true && w.sample.visible === false)
   k.h.note(`keys after Minimise all=${JSON.stringify(minimised.value)}`)
   if (!minimised.ok) return `keys: Minimise all did not make sample a chip with minimised true in its record: ${JSON.stringify(minimised.value)}`
-  const hidden = minimised.value.windows['smoke-tile-8']
-  if (hidden.shown !== false || hidden.minimised !== false || hidden.host !== false || hidden.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(hidden)}`
-  if (minimised.value.windows['smoke-tile-9'].minimised !== true) return `keys: Minimise all changed the chip of smoke-tile-9: ${JSON.stringify(minimised.value.windows['smoke-tile-9'])}`
-  // A destroy of the chip over the inspector while the chip changes its size can crash Electron main.
   const chip = await k.chipSettled('sample')
   k.h.note(`keys chip of sample=${JSON.stringify(chip.value)}`)
   if (!chip.ok) return `keys: the chip of sample did not load, or its size did not settle: ${JSON.stringify(chip.value)}`
+  const hidden = minimised.value.windows['smoke-tile-8']
+  if (hidden.shown !== false || hidden.minimised !== false || hidden.host !== false || hidden.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(hidden)}`
+  if (minimised.value.windows['smoke-tile-9'].minimised !== true) return `keys: Minimise all changed the chip of smoke-tile-9: ${JSON.stringify(minimised.value.windows['smoke-tile-9'])}`
   // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
   await k.h.withWidgetWindows(k.deadline, `function () { this.minimiseChosen('sample', false); this.toggle('sample', 'layer'); return true }`)
   state.layerChanged = true
