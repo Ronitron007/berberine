@@ -91,7 +91,7 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
 
 1. Change the code in the files of `dock.look.files`.
 
-2. Add `apps/desktop/tests/berberine-look.spec.ts`. It checks the default colour of two fixed slugs, the default glyph, and the foreground colour on a light colour and on a dark colour.
+2. Add `berberine/widgets/tests/look.spec.ts`. Rule R6 of `tools/slop-check.mjs` refuses a test in `apps/desktop/tests/` that imports from `berberine/`. The spec checks the default colour of two fixed slugs, the default glyph, and the foreground colour on a light colour and on a dark colour.
 
 3. Add the checks of the plan row to `tools/widgets-windows.mjs` and `tools/widgets-main.mjs`.
 
@@ -122,6 +122,10 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
    - `corepack pnpm exec vitest run apps/desktop/tests`
 
    - `corepack pnpm exec vitest run --root berberine/shell`
+
+   - `corepack pnpm exec vitest run --root berberine/widgets`
+
+   - `node tools/widgets-seed-refresh.mjs`, because the program of `main` changes
 
    - `node tools/ui-sdk-load.mjs`
 
@@ -193,7 +197,9 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 - `berberine/mcp/widget/widget.d.ts` and `berberine/mcp/widget/template/src/index.ts`
 
-- `apps/desktop/tests/berberine-look.spec.ts`
+- `berberine/widgets/tests/look.spec.ts`
+
+- `berberine/shell/src/main-widget/library.tsx`: only one catalog component for the section "Icons and colours"
 
 - `tools/widgets-windows.mjs`, `tools/widgets-main.mjs`, `tools/smoke-desktop.mjs`, and their fixtures in `tools/fixtures/`
 
