@@ -72,22 +72,34 @@
 .brnem-tile-sub { overflow: hidden; font-size: 11px; line-height: 14px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
 .brnem-tile-tools { position: absolute; top: 10px; right: 8px; left: 8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
 .brnem-tile-tools > * { pointer-events: auto; }
+/* The eye is a toggle button (dock.eye.rules). The utilities `brne-raised` and `brne-pressed` of glass.css, on the
+   element in widget-board.tsx, give its soft depth: raised at rest, pressed while the window is open on screen
+   (aria-pressed) and during a press. This sheet is not in a layer, so it sets no box-shadow and no translate: those
+   come from the utilities. It gives the fills: Accent on hover, as the outline Button, and the Well while pressed. */
 .brnem-eye {
-  all: unset;
+  appearance: none;
   box-sizing: border-box;
   display: grid;
   place-items: center;
   width: 26px;
   height: 26px;
+  margin: 0;
+  padding: 0;
   border: 1px solid var(--border);
   border-radius: var(--dsw-radius-sm);
   background: var(--card);
   color: var(--foreground);
+  font: inherit;
   cursor: pointer;
 }
 .brnem-eye svg { width: 14px; height: 14px; }
 .brnem-eye:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
-.brnem-eye:disabled,
+.brnem-eye[aria-pressed='true'] { background: var(--well); }
+.brnem-eye:not([aria-disabled='true']):hover { background: var(--accent); }
+.brnem-eye[aria-pressed='true']:not([aria-disabled='true']):hover { background: color-mix(in srgb, var(--accent) 50%, var(--well)); }
+/* A press shows the Well over each hover fill: the :hover:active rule has the specificity of the hover rule above it. */
+.brnem-eye:not([aria-disabled='true']):active,
+.brnem-eye:not([aria-disabled='true']):hover:active { background: var(--well); }
 .brnem-eye[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 .brnem-tile-error { padding: 0 12px 10px; overflow-wrap: anywhere; }
 .brnem-tile-error:empty { display: none; }

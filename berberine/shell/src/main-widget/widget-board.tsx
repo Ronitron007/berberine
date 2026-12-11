@@ -1,7 +1,7 @@
 /**
  * The Widgets tab (`main_widget.widgets`): a grid of tiles, the failed widgets as cards above it, and a detail view.
- * The grid follows the count of tiles (`grid.ts`). Each tile has an eye (Show or Hide) and an on/off switch (Turn on or
- * Turn off), and its body opens the detail. A card has the failure text and Reload. Show all and Hide all call `show`
+ * The grid follows the count of tiles (`grid.ts`). Each tile has an eye, a toggle button (Hide, Show, or Open), and an
+ * on/off switch (Turn on or Turn off), and its body opens the detail. A card has the failure text and Reload. Show all and Hide all call `show`
  * or `hide` one time for each widget with a window, and show each refusal. The tiles read only the query `widgets`; the detail reads the query
  * `widget` (`widget-row.tsx`).
  * @module @berberine/shell/main-widget/widget-board
@@ -12,7 +12,7 @@ import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { Switch } from '../ui/switch.tsx'
 import { useCall } from './call.tsx'
-import { eyeAction, hideAllSlugs, isCardStatus, matchesQuery, partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout, widgetOff } from './grid.ts'
+import { eyeAction, eyeLabel, eyePressed, hideAllSlugs, isCardStatus, matchesQuery, partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout, widgetOff } from './grid.ts'
 import { StatusPill } from './parts.tsx'
 import type { Widget } from './schema.ts'
 import { BUSY_TEXT, ControlError, DetailView, useDetail, useRowControl, type DetailCache, type RowControl } from './widget-row.tsx'
@@ -28,7 +28,8 @@ function TileLine({ widget, control }: { widget: Widget, control: RowControl }) 
 }
 
 /**
- * One tile. The eye shows or hides the window; on a tile that is off it does nothing. The switch turns the widget on or
+ * One tile. The eye is a toggle button (`dock.eye.rules`): it is pressed while the window is open on screen, and a click
+ * hides that window, or shows a hidden or a minimised window. On a tile that is off it does nothing. The switch turns the widget on or
  * off. The pointer on the body, or the focus, reads the query `widget` before a click opens the detail. A refusal of a
  * control shows its text and its next step under the body, as an alert.
  */
@@ -37,6 +38,10 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
   const off = widgetOff(widget)
   const busy = control.busy !== undefined
   const eye = eyeAction(widget)
+  const pressed = eyePressed(widget)
+  const eyeName = eyeLabel(widget, name)
+  // The eye calls its action only when it has one and no call of the tile waits.
+  const eyeIdle = eye !== undefined && !busy
   return (
     <>
       {tileFace(widget) === 'shown' ? <span className="brnem-tile-strip" aria-hidden="true" data-brne="tile-strip" /> : null}
@@ -46,10 +51,13 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
         <span className="brnem-tile-sub"><TileLine widget={widget} control={control} /></span>
       </button>
       <span className="brnem-tile-tools">
-        <button type="button" className="brnem-eye" disabled={busy} aria-disabled={eye === undefined}
-          aria-label={eye === 'hide' ? `Hide ${name}` : eye === 'show' ? `Show ${name}` : `${name} has no window`}
-          onClick={() => { if (eye !== undefined) void control.run(eye) }} data-brne="eye" data-action={eye ?? 'none'}>
-          {widget.window === 'shown' ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+        {/* The depth utilities of glass.css give the raised look, and the pressed look while the window is open on screen
+            and during a press. An eye that does nothing gets no press look. main.css gives the fills. While a call waits,
+            the eye is aria-disabled, not disabled: a disabled button can lose the focus, and then Space can not toggle it. */}
+        <button type="button" className={eyeIdle ? 'brnem-eye brne-raised aria-pressed:brne-pressed active:brne-pressed' : 'brnem-eye brne-raised aria-pressed:brne-pressed'}
+          aria-disabled={!eyeIdle} aria-pressed={pressed} aria-label={eyeName} title={eyeName}
+          onClick={() => { if (eye !== undefined && !busy) void control.run(eye) }} data-brne="eye" data-action={eye ?? 'none'}>
+          {pressed ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
         </button>
         <Switch checked={!off} disabled={busy} aria-label={`${off ? 'Turn on' : 'Turn off'} ${name}`}
           onCheckedChange={(on) => { void control.run(on ? 'turnOn' : 'turnOff') }} data-brne="power" />
@@ -160,10 +168,10 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
     batching.current = true
     setBatch(kind)
     setBatchErrors([])
-    // Each widget gets its call: a refusal of one does not stop the others, and each refusal shows.
+    // Each widget gets its call, and each refusal shows. Show all keeps a minimised window as its chip (dock.eye.rules).
     const failures: string[] = []
     for (const slug of targets) {
-      const answer = await call(kind, { slug })
+      const answer = await call(kind, kind === 'show' ? { slug, keepMinimised: true } : { slug })
       if (!answer.ok) failures.push(`${slug}: ${answer.message}${answer.nextStep === undefined ? '' : ` ${answer.nextStep}`}`)
     }
     batching.current = false

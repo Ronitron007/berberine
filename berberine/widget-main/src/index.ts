@@ -631,13 +631,13 @@ export function apply(ctx: Context): void {
   }
 
   /**
-   * main_widget.window_state: Show or Hide the widget window of `slug`. The runtime stores the choice, and Electron main
-   * obeys the frame of the events route. The page of main gets a `data` frame, so the Window field changes at once.
+   * main_widget.window_state: Show or Hide the widget window of `slug`. A Show also opens a minimised window, unless
+   * `keepMinimised` (Show all, dock.eye.rules). Electron main obeys the `window` frame, and main gets a `data` frame.
    */
-  async function setShown(slug: string, shown: boolean): Promise<{ slug: string, window: 'shown' | 'hidden' }> {
+  async function setShown(slug: string, shown: boolean, keepMinimised = false): Promise<{ slug: string, window: 'shown' | 'hidden' }> {
     if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     try {
-      await host(() => records.setWindowShown(slug, shown))
+      await host(() => records.setWindowShown(slug, shown, keepMinimised))
     } catch (error) {
       if ((error as { code?: unknown }).code !== 'unknown-widget') throw error
       refuse('no-window', `${slug} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
@@ -880,7 +880,7 @@ export function apply(ctx: Context): void {
           return { slug, rev: program.rev, text: program.text }
         }),
       },
-      { name: 'show', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => setShown(slug, true)) },
+      { name: 'show', kind: 'mutation', args: slugInput.extend({ keepMinimised: z.boolean().optional() }), handler: ({ slug, keepMinimised }) => answer(() => setShown(slug, true, keepMinimised === true)) },
       { name: 'hide', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => setShown(slug, false)) },
       { name: 'setLayer', kind: 'mutation', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },

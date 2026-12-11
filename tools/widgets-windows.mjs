@@ -2,11 +2,11 @@
 /**
  * Host check of the window data (unit wm.store, spec window_manager). It boots the CLI host (web profile) on a free
  * loopback port, with the host cookie, and an MCP SDK client with the token handshake of mcp.json. Then it checks:
- * - window_manager.route: POST /api/widget-windows/sample sets the layer, the lock, and a position. Each answer gives the
- *   whole window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Hide and a Show
- *   of main keep them. A size for sample gives not-resizable and changes nothing. A body with a lone x or an unknown
- *   field gives bad-request. The route refuses main with unknown-widget. A slug that is turned off or removed gets the
- *   JSON error no-window. A slug that this host never knew has no exact route, so it gets the 404 of the shared channel.
+ * - window_manager.route: POST /api/widget-windows/sample sets the layer, the lock, and a position. Each answer gives
+ *   all window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Hide and a Show of
+ *   main keep them, but a Show opens a minimised window. A size for sample gives not-resizable and changes nothing. A
+ *   body with a lone x or an unknown field gives bad-request. The route refuses main with unknown-widget. A turned-off
+ *   or removed slug gets the JSON error no-window. A slug unknown to this host gets the 404 of the shared channel.
  * - window_manager.pill: the route takes shown false, the Close of the pill. It writes the shown state as the Hide of
  *   main does: the hello frame and the row of main give hidden, and the other window data and `chosen` stay. Shown true
  *   brings the window back. A shown value that is not true or false gives bad-request. The service method setWindow of
@@ -292,8 +292,7 @@ async function samplePart() {
   const chipPlaced = await windowRoute('sample', { chipX: 370, chipY: 240 })
   const want = {
     shown: true, layer: 'normal', locked: true, x: 300, y: 200, chipX: 370, chipY: 240, width: 320, height: 300,
-    resizable: false, minimised: true,
-    chosen: ['layer', 'locked', 'x', 'y', 'minimised', 'chipX', 'chipY'],
+    resizable: false, minimised: true, chosen: ['layer', 'locked', 'x', 'y', 'minimised', 'chipX', 'chipY'],
   }
   check('the route sets the layer, the lock, a position, minimised, and the chip place of sample, and each answer gives the whole window data',
     [layer, locked, placed, minimised, chipPlaced].every((answer) => answer.status === 200 && answer.body?.ok === true) && hasWindow(chipPlaced.body?.window, want),
@@ -349,9 +348,10 @@ async function samplePart() {
   const afterHide = await helloWindow('sample')
   const shown = await route('main', 'show', { slug: 'sample' })
   const afterShow = await helloWindow('sample')
-  check('a Hide and a Show of main keep the other window data of sample',
-    hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, { ...want, shown: false }) && hasWindow(afterShow, want),
+  check('a Hide of main keeps the other window data of sample, and a Show of main keeps it and sets minimised to false with its choice (dock.eye.rules)',
+    hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, { ...want, shown: false }) && hasWindow(afterShow, { ...want, minimised: false }),
     JSON.stringify({ afterHide, afterShow }))
+  await windowRoute('sample', { minimised: true }) // Minimise again: the later checks need minimised true through a host start.
 
   // window_manager.pill: Close of the pill is the Hide of main, through the route. It is an operator choice of the shown
   // state: it writes only `shown`, and `chosen` stays.

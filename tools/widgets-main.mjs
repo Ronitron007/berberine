@@ -1154,7 +1154,7 @@ async function hostPart() {
   // main_widget.widgets: a refusal is the result of the action, with a code, not a handler-error with a code in its message.
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir)
-  await windowDataPart(call)
+  await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ showMinimisedPart }) => showMinimisedPart({ inHost, openEvents, route, windowRoute, waitRows, check }))
 
   // ---- Remove ----
   const before = (await mainRows()).get(SLUG)?.state

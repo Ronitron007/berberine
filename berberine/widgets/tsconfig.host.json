@@ -14,7 +14,8 @@
     "src/storage-migrate.ts",
     "src/storage-writer.ts",
     "src/watchdog.ts",
-    "src/watchdog-worker.ts"
+    "src/watchdog-worker.ts",
+    "src/window-shown.ts"
   ],
   "references": [
     {

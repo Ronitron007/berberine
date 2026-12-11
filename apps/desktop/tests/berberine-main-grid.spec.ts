@@ -1,13 +1,23 @@
 /**
  * The layout rules of the Widgets tab (main_widget.widgets): the columns by count, the filter, the cards of failed
- * widgets, the eye of a tile, and Show all and Hide all.
+ * widgets, the eye of a tile (dock.eye.rules), and Show all and Hide all.
  */
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
+/** The fields of a row that the eye reads. */
+interface EyeRow {
+  status: { kind: string }
+  turnedOff?: boolean
+  window?: string
+  windowData?: { minimised?: boolean }
+}
+
 /** The rules of `berberine/shell/src/main-widget/grid.ts` that this spec calls. */
 interface Grid {
-  eyeAction: (widget: { status: { kind: string }; turnedOff?: boolean; window?: string }) => 'show' | 'hide' | undefined
+  eyeAction: (widget: EyeRow) => 'show' | 'hide' | undefined
+  eyeLabel: (widget: EyeRow, name: string) => string
+  eyePressed: (widget: EyeRow) => boolean
   hideAllSlugs: (widgets: readonly { slug: string; window?: string }[]) => string[]
   matchesQuery: (widget: { slug: string; title?: string }, query: string) => boolean
   partitionWidgets: <T extends { status: { kind: string } }>(widgets: readonly T[]) => { cards: T[]; tiles: T[] }
@@ -20,13 +30,15 @@ interface Grid {
 // The shell is a client project, so the host type check does not see its files. The spec loads the rules at run time.
 const gridFile = fileURLToPath(new URL('../../../berberine/shell/src/main-widget/grid.ts', import.meta.url))
 const grid = await import(gridFile) as Grid
-const { eyeAction, hideAllSlugs, matchesQuery, partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout } = grid
+const { eyeAction, eyeLabel, eyePressed, hideAllSlugs, matchesQuery } = grid
+const { partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout } = grid
 
-const row = (slug: string, kind: string, window?: 'shown' | 'hidden', turnedOff?: true) => ({
+const row = (slug: string, kind: string, window?: 'shown' | 'hidden', turnedOff?: true, minimised?: boolean) => ({
   slug,
   status: { kind },
   ...(window === undefined ? {} : { window }),
   ...(turnedOff === undefined ? {} : { turnedOff }),
+  ...(minimised === undefined ? {} : { windowData: { minimised } }),
 })
 
 describe('the tile grid (main_widget.widgets)', () => {
@@ -67,9 +79,39 @@ describe('the tile grid (main_widget.widgets)', () => {
     expect(tileFace(row('c', 'turned-off'))).toBe('off')
   })
 
+  // dock.eye.rules: the eye hides a window that is open on screen, and shows a hidden or a minimised window.
+  it('gives the eye of a shown, a hidden, a minimised, and an off widget its action', () => {
+    expect(eyeAction(row('shown', 'live', 'shown'))).toBe('hide')
+    expect(eyeAction(row('shown-not-minimised', 'live', 'shown', undefined, false))).toBe('hide')
+    expect(eyeAction(row('hidden', 'live', 'hidden'))).toBe('show')
+    expect(eyeAction(row('minimised', 'live', 'shown', undefined, true))).toBe('show')
+    expect(eyeAction(row('hidden-minimised', 'live', 'hidden', undefined, true))).toBe('show')
+    expect(eyeAction(row('off', 'turned-off'))).toBeUndefined()
+    expect(eyeAction(row('off-minimised', 'safe-mode', 'shown', true, true))).toBeUndefined()
+  })
+
+  it('presses the eye only while the window is open on screen: shown and not minimised', () => {
+    expect(eyePressed(row('shown', 'live', 'shown'))).toBe(true)
+    expect(eyePressed(row('shown-not-minimised', 'live', 'shown', undefined, false))).toBe(true)
+    expect(eyePressed(row('hidden', 'live', 'hidden'))).toBe(false)
+    expect(eyePressed(row('minimised', 'live', 'shown', undefined, true))).toBe(false)
+    expect(eyePressed(row('hidden-minimised', 'live', 'hidden', undefined, true))).toBe(false)
+    expect(eyePressed(row('off', 'turned-off'))).toBe(false)
+    expect(eyePressed(row('off-shown', 'safe-mode', 'shown', true))).toBe(false)
+  })
+
+  it('names the action of the eye in its label: Hide, Show, or Open', () => {
+    expect(eyeLabel(row('shown', 'live', 'shown'), 'Sample')).toBe('Hide Sample')
+    expect(eyeLabel(row('hidden', 'live', 'hidden'), 'Sample')).toBe('Show Sample')
+    expect(eyeLabel(row('minimised', 'live', 'shown', undefined, true), 'Sample')).toBe('Open Sample')
+    expect(eyeLabel(row('hidden-minimised', 'live', 'hidden', undefined, true), 'Sample')).toBe('Show Sample')
+    expect(eyeLabel(row('off', 'turned-off'), 'Sample')).toBe('Sample has no window')
+  })
+
   it('shows each hidden window and hides each shown window, and skips a widget with no window', () => {
-    const widgets = [row('shown', 'live', 'shown'), row('hidden', 'live', 'hidden'), row('off', 'turned-off'), row('failed', 'failed', 'hidden')]
+    const widgets = [row('shown', 'live', 'shown'), row('hidden', 'live', 'hidden'), row('off', 'turned-off'), row('failed', 'failed', 'hidden'), row('minimised', 'live', 'shown', undefined, true)]
+    // dock.eye.rules: Show all keeps its set, so it does not open a minimised window.
     expect(showAllSlugs(widgets)).toEqual(['hidden', 'failed'])
-    expect(hideAllSlugs(widgets)).toEqual(['shown'])
+    expect(hideAllSlugs(widgets)).toEqual(['shown', 'minimised'])
   })
 })
