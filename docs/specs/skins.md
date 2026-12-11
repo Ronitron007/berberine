@@ -24,15 +24,16 @@ The operator decided these points on 2026-12-12:
 
 - The end goal is larger. A person can make a skin and give it to other persons. A person can also change the component library or the style. This spec does not build the end goal. It builds the seam for it.
 
+- In this version, an agent cannot change the skin setting. Later, an agent can (`skins.later`).
+
+- In this version, berberine does not build an agent page again by itself (`skins.old_pages`). The goal is that a new look for a built page is as easy as one more run of the build (`skins.later`).
+
 The session settled these points, because the operator did not decide them. The operator can change each one:
 
 - The skin setting has three values. The default is `system`, which follows the appearance of macOS.
 
 - The dark skin keeps the charcoal values of [Ronitron007/berberine#244](https://github.com/Ronitron007/berberine/pull/244). Its text stays Bone, a warm off-white.
 
-- An agent cannot change the skin setting.
-
-- berberine does not build an agent page again by itself (`skins.old_pages`).
 
 ## What exists today `skins.today`
 
@@ -175,7 +176,7 @@ flowchart LR
 
 - The operator or an agent runs `widget_reload` for each agent widget after the update. The seed widget `canvas` in a profile that exists needs the same step.
 
-- berberine does not do this step by itself. `skins.open.old_pages` records the choice.
+- In this version, berberine does not do this step by itself. `skins.later` records the goal of the operator.
 
 ## What agents get `skins.agents`
 
@@ -183,7 +184,7 @@ flowchart LR
 
 - A page with its own fixed colours keeps them in each skin. No gate checks it, as with the design language (`design.agents`).
 
-- No tool sets the skin setting. Only the operator changes it.
+- In this version, no tool sets the skin setting. Only the operator changes it. A tool for agents comes later (`skins.later`).
 
 ## Checks `skins.checks`
 
@@ -202,6 +203,10 @@ Each check can fail.
 - In the same run, a change of the setting must show with no reload. With `system`, the page must follow `nativeTheme.shouldUseDarkColors`. The check saves a screenshot of each surface in each skin in `$TMPDIR/berberine-skins/`.
 
 ## Later `skins.later`
+
+- A tool that lets an agent change the skin setting. The operator decided on 2026-12-12 that an agent gets this later.
+
+- A new look for a built page with one more run of the build. The operator set this goal on 2026-12-12. This spec does not choose how.
 
 - More than two skins, with a name for each skin
 
@@ -224,5 +229,3 @@ Each check can fail.
 ## Open points `skins.open`
 
 - `skins.open.values`: the values of `skins.light` and the red of `skins.dark`. The unit shows the screenshots of each surface in each skin, and the operator judges them.
-
-- `skins.open.old_pages`: berberine can build each agent page again at the first start after an update. This spec does not do it, because a build needs the kit and the source folder, and each one can be missing. The operator decides if a later unit adds it.
