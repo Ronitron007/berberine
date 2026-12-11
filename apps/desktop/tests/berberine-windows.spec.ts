@@ -43,11 +43,11 @@ describe('a choice that waits for the Host', () => {
     await vi.waitFor(() => { expect(windows.pending.has('sample')).toBe(false) }, { timeout: 500 })
   })
 
-  it('keeps the choice while no Host is ready', async () => {
+  it('keeps a layer choice while no Host is ready, for the next Host', async () => {
     const windows = new DesktopWidgetWindows() as unknown as Sends
     windows.target = { url: 'http://127.0.0.1:1/', cookie: 'old' }
     windows.listed.add('sample')
-    windows.pending.set('sample', { locked: true })
+    windows.pending.set('sample', { layer: 'normal' })
     let release: (outcome: Outcome) => void = () => {}
     const send = vi.fn(() => new Promise<Outcome>((resolve) => { release = resolve }))
     windows.send = send
@@ -56,6 +56,6 @@ describe('a choice that waits for the Host', () => {
     release('later')
     await new Promise((resolve) => { setTimeout(resolve, 50) })
     expect(send).toHaveBeenCalledTimes(1)
-    expect(windows.pending.get('sample')).toEqual({ locked: true })
+    expect(windows.pending.get('sample')).toEqual({ layer: 'normal' })
   })
 })

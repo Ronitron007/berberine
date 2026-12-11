@@ -1,6 +1,7 @@
 /**
  * The rejected loads of a widget window (agent_library.serving.failures), with fakes of Electron and of the Host
- * stream. The fake window emits the document events in the order of a standalone test of Electron 44.7.0.
+ * stream. The fake window emits the document events in the order of a standalone test of Electron 44.7.0. Also the
+ * windows that the global keys act on (window_manager.shortcuts).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WidgetPages } from '../src/berberine-origin.ts'
@@ -14,28 +15,52 @@ const fake = await vi.hoisted(async () => {
     readonly reject: (error: unknown) => void
   }
   const windows: FakeWindow[] = []
-  class FakeWindow extends EventEmitter {
-    visible = false
-    destroyed = false
+  /** The view of the page under the header (window_manager.header). Its webContents loads the page. */
+  class FakeView {
+    bounds = { x: 0, y: 0, width: 0, height: 0 }
     readonly loads: Load[] = []
     readonly webContents = Object.assign(new EventEmitter(), {
       loading: true,
       crashed: false,
+      destroyed: false,
       setWindowOpenHandler: () => {},
       isLoading() { return this.loading },
       isCrashed() { return this.crashed },
+      isDestroyed() { return this.destroyed },
+      isFocused() { return false },
+      focus() {},
+      close() { this.destroyed = true },
+      loadURL: (url: string): Promise<void> => {
+        this.webContents.loading = true
+        return new Promise((resolve, reject) => { this.loads.push({ url, resolve, reject }) })
+      },
     })
 
-    constructor(readonly options: Record<string, unknown>) {
+    constructor(readonly options: Record<string, unknown>) {}
+    setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
+    setBackgroundColor() {}
+  }
+  class FakeWindow extends EventEmitter {
+    visible = false
+    destroyed = false
+    readonly views: FakeView[] = []
+    readonly contentView = { addChildView: (view: FakeView) => { this.views.push(view) } }
+    /** The webContents of the window itself: it loads nothing, the page loads in its view. */
+    readonly webContents = Object.assign(new EventEmitter(), { loadURL: () => { throw new Error('the window itself loads no page') } })
+
+    constructor(readonly options: { width: number; height: number } & Record<string, unknown>) {
       super()
       windows.push(this)
     }
 
-    loadURL(url: string): Promise<void> {
-      this.webContents.loading = true
-      return new Promise((resolve, reject) => { this.loads.push({ url, resolve, reject }) })
+    /** The view of the page. */
+    get page(): FakeView {
+      const view = this.views[0]
+      if (view === undefined) throw new Error('the window has no page view')
+      return view
     }
 
+    getContentBounds() { return { x: 0, y: 0, width: this.options.width, height: this.options.height } }
     isDestroyed() { return this.destroyed }
     destroy() { this.destroyed = true }
     isVisible() { return this.visible }
@@ -46,23 +71,27 @@ const fake = await vi.hoisted(async () => {
     setMovable() {}
     setPosition() {}
     getPosition() { return [0, 0] }
-    getSize() { return [320, 300] }
+    getSize() { return [this.options.width, this.options.height] }
   }
-  return { FakeWindow, windows }
+  /** Each chip that a bar shows, or undefined for no chip. */
+  const chips: Array<object | undefined> = []
+  return { FakeWindow, FakeView, windows, chips }
 })
 
 vi.mock('electron', () => ({
   BrowserWindow: fake.FakeWindow,
+  WebContentsView: fake.FakeView,
   screen: {
     getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }),
     getAllDisplays: () => [{ bounds: { x: 0, y: 0, width: 1440, height: 900 } }],
     on: () => {},
   },
 }))
-// The bar has its own spec (berberine-window-bar.spec.ts).
-vi.mock('../src/berberine-window-bar.ts', () => ({
+// The bar has its own spec (berberine-window-bar.spec.ts). The sizes of the header are real (berberine-window-header.ts).
+vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {} } }
+    attach() { return { setState: () => {}, setChip: (chip: object | undefined) => { fake.chips.push(chip) } } }
     watch() {}
     stop() {}
   },
@@ -117,41 +146,46 @@ function serveHello(shown: boolean): void {
   })
 }
 
-/** A main-frame document commits in its render frame. */
+/** A main-frame document of the page commits in its render frame. */
 function commit(window: FakeWindow, url: string, frame: number): void {
-  window.webContents.emit('did-frame-navigate', {}, url, 200, 'OK', true, PROCESS, frame)
+  window.page.webContents.emit('did-frame-navigate', {}, url, 200, 'OK', true, PROCESS, frame)
 }
 
 /** The main-frame document of a render frame ends its load. */
 function finish(window: FakeWindow, frame: number): void {
-  window.webContents.emit('did-frame-finish-load', {}, true, PROCESS, frame)
+  window.page.webContents.emit('did-frame-finish-load', {}, true, PROCESS, frame)
 }
 
 /** The late abort of the replaced document of a render frame: its `did-fail-load` with errno -3. */
 function lateAbort(window: FakeWindow, url: string, frame: number): void {
-  window.webContents.emit('did-fail-load', {}, -3, '', url, true, PROCESS, frame)
+  window.page.webContents.emit('did-fail-load', {}, -3, '', url, true, PROCESS, frame)
 }
 
 /** An error page replaces the document, in another render process. */
 function errorPage(window: FakeWindow, url: string): void {
-  window.webContents.emit('did-fail-provisional-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
-  window.webContents.emit('did-fail-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
+  window.page.webContents.emit('did-fail-provisional-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
+  window.page.webContents.emit('did-fail-load', {}, -2, 'ERR_FAILED', url, true, PROCESS + 1, 4)
 }
 
-/** The window stops loading. */
+/** The page stops loading. */
 function stop(window: FakeWindow): void {
-  window.webContents.loading = false
-  window.webContents.emit('did-stop-loading', {})
+  window.page.webContents.loading = false
+  window.page.webContents.emit('did-stop-loading', {})
 }
 
-/** The renderer of the window ends: one failure of the page. */
+/** The renderer of the page ends: one failure of the page. */
 function crash(window: FakeWindow): void {
-  window.webContents.crashed = true
-  window.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+  window.page.webContents.crashed = true
+  window.page.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
 }
 
 function urls(window: FakeWindow): string[] {
-  return window.loads.map(load => load.url)
+  return window.page.loads.map(load => load.url)
+}
+
+/** The loads of the page of the window. */
+function loadsOf(window: FakeWindow): FakeWindow['page']['loads'] {
+  return window.page.loads
 }
 
 /**
@@ -166,19 +200,19 @@ async function switchWindow(before: WidgetPages, after: WidgetPages, shown = tru
   windows.hostReady('http://127.0.0.1:1', 'cookie')
   await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
   const window = fake.windows[0]!
-  commit(window, window.loads[0]!.url, FIRST_FRAME)
+  commit(window, loadsOf(window)[0]!.url, FIRST_FRAME)
   windows.setPages(after)
-  expect(window.loads).toHaveLength(2)
-  window.loads[0]!.reject(loadError(-3, 'ERR_ABORTED', window.loads[1]!.url))
+  expect(loadsOf(window)).toHaveLength(2)
+  loadsOf(window)[0]!.reject(loadError(-3, 'ERR_ABORTED', loadsOf(window)[1]!.url))
   return window
 }
 
 /** The second load commits and ends its load, the replaced document sends its abort, and the load rejects with it. */
 async function abortedButLoaded(window: FakeWindow, error: Error): Promise<void> {
-  commit(window, window.loads[1]!.url, SECOND_FRAME)
-  lateAbort(window, window.loads[0]!.url, FIRST_FRAME)
+  commit(window, loadsOf(window)[1]!.url, SECOND_FRAME)
+  lateAbort(window, loadsOf(window)[0]!.url, FIRST_FRAME)
   finish(window, SECOND_FRAME)
-  window.loads[1]!.reject(error)
+  loadsOf(window)[1]!.reject(error)
   await vi.advanceTimersByTimeAsync(0)
   stop(window)
   await vi.advanceTimersByTimeAsync(SETTLE_MS)
@@ -187,6 +221,7 @@ async function abortedButLoaded(window: FakeWindow, error: Error): Promise<void>
 beforeEach(() => {
   vi.useFakeTimers()
   fake.windows.length = 0
+  fake.chips.length = 0
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -236,7 +271,7 @@ describe('a load of the page of a slug that rejects with errno -3', () => {
     const window = await switchWindow(NO_PAGE, WITH_PAGE)
     lateAbort(window, SHELL, FIRST_FRAME)
     errorPage(window, PAGE)
-    window.loads[1]!.reject(replacedAbort(SHELL))
+    loadsOf(window)[1]!.reject(replacedAbort(SHELL))
     await vi.advanceTimersByTimeAsync(0)
     stop(window)
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
@@ -252,7 +287,7 @@ describe('a load of the page of a slug that rejects with errno -3', () => {
     commit(window, PAGE, SECOND_FRAME)
     lateAbort(window, SHELL, FIRST_FRAME)
     finish(window, SECOND_FRAME)
-    window.loads[1]!.reject(replacedAbort(SHELL))
+    loadsOf(window)[1]!.reject(replacedAbort(SHELL))
     await vi.advanceTimersByTimeAsync(0)
     crash(window)
     stop(window)
@@ -265,7 +300,7 @@ describe('a load of the page of a slug that rejects with errno -3', () => {
 
   it('counts one failure for another error', async () => {
     const window = await switchWindow(NO_PAGE, WITH_PAGE)
-    window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', PAGE))
+    loadsOf(window)[1]!.reject(loadError(-2, 'ERR_FAILED', PAGE))
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
     crash(window)
@@ -284,8 +319,50 @@ describe('a load of the shared shell', () => {
 
   it('that rejects with another error destroys the window, as before', async () => {
     const window = await switchWindow(WITH_PAGE, NO_PAGE)
-    window.loads[1]!.reject(loadError(-2, 'ERR_FAILED', SHELL))
+    loadsOf(window)[1]!.reject(loadError(-2, 'ERR_FAILED', SHELL))
     await vi.advanceTimersByTimeAsync(SETTLE_MS)
     expect(window.destroyed).toBe(true)
+  })
+})
+
+describe('the window of a slug', () => {
+  it('is 28 points higher than the page of its window data, and loads the page in a view under the header', async () => {
+    serveHello(true)
+    const windows = new DesktopWidgetWindows()
+    open = windows
+    windows.setPages(NO_PAGE)
+    windows.hostReady('http://127.0.0.1:1', 'cookie')
+    await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
+    const window = fake.windows[0]!
+    // A new widget has a page of 320 by 300 points (window_manager.data), and the header is 28 points high.
+    expect(window.options).toMatchObject({ width: 320, height: 328, minWidth: 80, minHeight: 108, maxWidth: 4096, maxHeight: 4124 })
+    expect(window.views).toHaveLength(1)
+    expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 320, height: 300 })
+    expect(window.page.options).toMatchObject({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
+    expect(urls(window)).toEqual([SHELL])
+    // The window itself loads no page: a load there would throw in the fake.
+    loadsOf(window)[0]!.resolve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(window.visible).toBe(true)
+  })
+})
+
+describe('the windows of the global keys (window_manager.shortcuts)', () => {
+  it('gives each window with its shown state, and their Minimise makes the window a chip', async () => {
+    serveHello(true)
+    const windows = new DesktopWidgetWindows()
+    open = windows
+    windows.setPages(NO_PAGE)
+    windows.hostReady('http://127.0.0.1:1', 'cookie')
+    await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
+    const window = fake.windows[0]!
+    window.visible = true
+    const before = windows.shortcutWindows()
+    expect(before.windows).toEqual([{ slug: SLUG, shown: true, minimised: false, window }])
+    // Minimise all must minimise: a Minimise with false would open a chip, and this window would stay as it is.
+    before.minimise(SLUG)
+    expect(windows.shortcutWindows().windows[0]!.minimised).toBe(true)
+    expect(window.visible).toBe(false)
+    expect(fake.chips.at(-1)).toMatchObject({ title: SLUG })
   })
 })

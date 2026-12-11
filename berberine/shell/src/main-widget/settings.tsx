@@ -57,7 +57,7 @@ export function CallError({ message }: { message: string | undefined }) {
  * The call of one switch: the wait, the refusal, and the count of the calls that ended (`data-done`, for the smoke).
  * `run` gives the result of a call that worked, or undefined.
  */
-function useSwitchCall() {
+export function useSwitchCall() {
   const call = useCall()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | undefined>(undefined)
