@@ -35,6 +35,14 @@ const INSTALL_HOLDS = ['TypeOK', 'GatesGuardHost', 'FailedReplaceKeepsOld', 'Nev
   'SameSeedKeepsProgram', 'SlugTakenOnlyForBuiltIn', 'QuarantineHolds', 'RollbackKeepsRecord', 'BuiltInSlugReserved', 'NoDeadlock']
 // main.seed_refresh (main_widget.seed): the seed rule of a built-in row.
 const SEED_HOLDS = ['TypeOK', 'BuiltInSeedHash', 'BuiltInSeedText', 'BuiltInSameSeedKeepsProgram', 'NoDeadlock']
+// window_state (spec window_manager): the record of a widget window, its mirror in Electron main, and the screen. The
+// variant `code` is main at 0d332c50f0. The variant `spec` adds the unbuilt units wm.protect_choices, wm.agent_minimise,
+// wm.auto_minimise, wm.shortcuts, and the Show of dock.eye.
+const WINDOW_CODE_HOLDS = ['TypeOK', 'HiddenNeverOnScreen', 'OneFormOnly', 'WaitingChoiceWins', 'DropKept', 'LockStopsMoves',
+  'LockOnlyStopsMoves', 'ProtectedChoiceKept', 'RefusalChangesNothing', 'AgentRestoreNoFocus', 'ResetClearsBoth', 'ShowAllKeepsMinimised', 'NoDeadlock']
+const WINDOW_SPEC_HOLDS = ['TypeOK', 'HiddenNeverOnScreen', 'OneFormOnly', 'WaitingChoiceWins', 'DropKept', 'LockStopsMoves',
+  'LockOnlyStopsMoves', 'ProtectedChoiceKept', 'AgentClearsChoice', 'RefusalChangesNothing', 'AgentRestoreNoFocus', 'ResetClearsBoth',
+  'ShowEndsOnScreen', 'AutoMinimiseOnScreenOnly', 'MinimiseAllSkipsHidden', 'AutoOpenTakesFocus', 'FrontKeepsFocus', 'NoDeadlock']
 
 const actionMutants = {
   any_turn: 'FIFO', dup_no_flag: 'ReplayFlag', no_cancel: 'BusyNeverRuns', no_drain: 'DrainBeforeClose',
@@ -68,6 +76,15 @@ const installMutants = {
 const seedMutants = {
   'M-builtinSkip-BuiltInSeedText': 'BuiltInSeedText', 'M-textOnly-BuiltInSeedHash': 'BuiltInSeedHash',
   'M-builtinAlways-BuiltInSameSeedKeepsProgram': 'BuiltInSameSeedKeepsProgram',
+}
+// window_state: each mutant is one plausible mistake in the code or in the build of a spec unit.
+const windowMutants = {
+  present_ignores_shown: 'HiddenNeverOnScreen', minimise_keeps_window: 'OneFormOnly', panel_focus_hidden: 'HiddenNeverOnScreen',
+  frames_win: 'WaitingChoiceWins', lock_ends_drag: 'DropKept', drag_ignores_lock: 'LockStopsMoves', lock_check_at_call: 'LockStopsMoves',
+  lock_blocks_all: 'LockOnlyStopsMoves', choice_check_at_call: 'ProtectedChoiceKept', per_field: 'RefusalChangesNothing',
+  restore_takes_focus: 'AgentRestoreNoFocus', reset_keeps_chip: 'ResetClearsBoth', agent_keeps_chosen: 'AgentClearsChoice',
+  show_keeps_min: 'ShowEndsOnScreen', auto_no_guard: 'AutoMinimiseOnScreenOnly', min_all_hidden: 'MinimiseAllSkipsHidden',
+  chip_no_focus: 'AutoOpenTakesFocus', front_shows: 'FrontKeepsFocus',
 }
 
 // For each run: the config, the rules that must break, and the rules that must hold.
@@ -119,6 +136,30 @@ const MODELS = {
       all: { config: 'cfg/BuiltInSeed.cfg', breaks: [], holds: SEED_HOLDS },
     },
     mutants: Object.fromEntries(Object.entries(seedMutants).map(([m, rule]) => [
+      `mut-${m}`, { config: `cfg/mut/${m}.cfg`, breaks: [rule], holds: [] },
+    ])),
+  },
+  // The window data of the widget windows. The breaks are the findings of the model: MirrorConverges (a stored answer
+  // does not make the window match a later frame), RemoveForgets (a choice that waited comes back after the Remove of
+  // main), and in the spec HiddenGetsNoMinimise and ShowAllKeepsMinimised. The runs `-fix` add the fix of
+  // MirrorConverges, so they show that the rule holds with it.
+  window_state: {
+    spec: 'WindowState.tla',
+    runs: {
+      code: { config: 'cfg/code.cfg', breaks: [], holds: WINDOW_CODE_HOLDS },
+      'code-converge': { config: 'cfg/code-converge.cfg', breaks: ['MirrorConverges'], holds: [] },
+      'code-remove': { config: 'cfg/code-remove.cfg', breaks: ['RemoveForgets'], holds: [] },
+      'code-fix': { config: 'cfg/code-fix.cfg', breaks: [], holds: ['MirrorConverges', 'WaitingChoiceWins', 'NoDeadlock'] },
+      'spec-open': { config: 'cfg/spec-open.cfg', breaks: [], holds: WINDOW_SPEC_HOLDS },
+      'spec-protect': { config: 'cfg/spec-protect.cfg', breaks: [], holds: WINDOW_SPEC_HOLDS },
+      'spec-converge': { config: 'cfg/spec-converge.cfg', breaks: ['MirrorConverges'], holds: [] },
+      'spec-remove': { config: 'cfg/spec-remove.cfg', breaks: ['RemoveForgets'], holds: [] },
+      'spec-hidmin': { config: 'cfg/spec-hidmin.cfg', breaks: ['HiddenGetsNoMinimise'], holds: [] },
+      'spec-showall': { config: 'cfg/spec-showall.cfg', breaks: ['ShowAllKeepsMinimised'], holds: [] },
+      'spec-fix': { config: 'cfg/spec-fix.cfg', breaks: [], holds: ['MirrorConverges', 'WaitingChoiceWins', 'NoDeadlock'] },
+      'two-slugs': { config: 'cfg/two-slugs.cfg', breaks: [], holds: WINDOW_SPEC_HOLDS, slow: true },
+    },
+    mutants: Object.fromEntries(Object.entries(windowMutants).map(([m, rule]) => [
       `mut-${m}`, { config: `cfg/mut/${m}.cfg`, breaks: [rule], holds: [] },
     ])),
   },

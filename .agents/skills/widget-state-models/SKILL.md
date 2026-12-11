@@ -1,22 +1,28 @@
 ---
 name: widget-state-models
-description: Check a berberine change against the TLA+ models crash_lifecycle, action_contract, widget_install, and builtin_seed. Use for each change to a file that these models cover. Some of these files are in apps/desktop (the crash supervisor and policy, host-process.ts, main.ts) and apps/desktop-host. The others are in berberine/widgets, berberine/mcp (the install tools), the storage domain, and the plugin manager. Use it also when you fix a finding of spec widget_fv.
+description: Check a berberine change against the TLA+ models crash_lifecycle, action_contract, widget_install, builtin_seed, and window_state. Use for each change to a file that these models cover. Some of these files are in apps/desktop (the crash supervisor and policy, host-process.ts, main.ts, the widget windows, the window bar, the menu bar) and apps/desktop-host. The others are in berberine/widgets (also the window data), berberine/mcp (the install tools and the window tools), berberine/widget-main, the storage domain, and the plugin manager. Use it also when you fix a finding of spec widget_fv, or when you build a unit of spec window_manager or dock.
 ---
 
 # Widget state models `widget_state_models`
 
-This skill keeps four TLA+ models of the widget runtime. A model is a small description of the code as states and steps. The TLC model checker tries every order of steps in the model, up to set bounds. A rule is a sentence that must be true in each state. When TLC finds a state that breaks a rule, it gives the shortest path of steps to that state.
+This skill keeps five TLA+ models of the widget runtime. A model is a small description of the code as states and steps. The TLC model checker tries every order of steps in the model, up to set bounds. A rule is a sentence that must be true in each state. When TLC finds a state that breaks a rule, it gives the shortest path of steps to that state.
 
 You do not need to read TLA+ to use this skill. The tables below give each rule in plain words. The `/statechart` skill runs TLC and tells each bug path in plain words.
 
 ## When to use this skill `widget_state_models.when`
 
-Use this skill when your change touches a file in `widget_state_models.coverage`. Use it also when you fix a finding of the spec `widget_fv` (`docs/specs/widget-fv.md`).
+Use this skill when your change touches a file in `widget_state_models.coverage`. Use it also when you fix a finding of the spec `widget_fv` (`docs/specs/widget-fv.md`). Use the model `window_state` when you build a unit of `docs/specs/window-manager.md` or `docs/specs/dock.md`. It covers the window data, the frames, the route `POST /api/widget-windows/<slug>`, and the steps of Electron main on a widget window.
 
 To see if the covered code changed after the sync commit of a model, run this command. Use the sync commit of the model (`widget_state_models.sync`) in place of `<sync>`:
 
 ```bash
 git diff --stat <sync> HEAD -- apps/cli/src/profile-boot.ts apps/desktop/src/berberine-supervisor.ts apps/desktop/src/berberine-crash-policy.ts apps/desktop/src/host-process.ts apps/desktop/src/main.ts apps/desktop-host/src/index.ts berberine/widgets/src/isolation.ts berberine/widgets/src/watchdog.ts berberine/widgets/src/watchdog-worker.ts berberine/widgets/src/index.ts berberine/mcp/src/creation.ts packages/storage/storage-domain/src/domain.ts packages/boot/plugin-manager/src/index.ts
+```
+
+For `window_state`, run this command:
+
+```bash
+git diff --stat <sync> HEAD -- berberine/widgets/src/index.ts apps/desktop/src/berberine-windows.ts apps/desktop/src/berberine-window-place.ts apps/desktop/src/berberine-window-bar.ts apps/desktop/src/berberine-menu-bar.ts berberine/widget-main/src/index.ts berberine/shell/src/main-widget/grid.ts berberine/mcp/src/creation.ts berberine/mcp/src/index.ts
 ```
 
 ## Sync commit `widget_state_models.sync`
@@ -28,6 +34,7 @@ Each model has its own sync commit. At its sync commit, a model describes the co
 | `crash_lifecycle` | `7260c2f2` | The fix of `supervisor.replacement_restart` (after the sync commit) added the update path: the steps `UpdatePrepare`, `UpdateStop`, and `UpdateInstallFails`, the rules `ReplacementFailsLoudly` and `NoHostWhileInstalling`, and the mutants `no_disarm` and `disarm_keeps_timer`. Electron main calls `supervisor.disarm()` just before it stops the Host for the update. After a failed install, it starts a replacement Host itself. The model has one update in each app launch. The new steps and rules cite functions, not lines. With them, the run `holds` took 151 s (4,839,963 states) on 2026-11-26. The unit `host.hmr_guards` (`safe_host.hmr`) added the step `HostWork` and the mutant `slot_spans_awaits`. Agent rows load through the agent-row gate (`berberine/widgets/src/gate.ts`) after the isolation starts, so `RunWidget` needs `Started` also at boot. The disposer limit has no step: the model has no unload of a row. The sync commit stays until a check of the covered lines. Fix round 1 of `widget.crash_records` (after the sync commit) brought back the native stack read of `safe_host.watchdog`, a re-read of the crash slot before a stall record, and a timer of the release as a backup deadline. The model is the desktop app. There the native module has no build for Electron, so a stall with slot 0 waits `TIdle`, and the model steps do not change. The covered lines moved. The unit `widget.crash_records` fixed `widget_fv.crash` and added `safe_host.watchdog` and `safe_host.cleanup`. The root of a record comes from the Loader row (`noteRow`), so `Record` always has the hash. A call that returns removes its provisional record (`FinishWidget`). The supervisor discards the provisional record before its other checks, also when it is not armed, and each failure has the pid (`HostFails`, `BootFail`). The stall limit is `T` with a widget in the slot and `TIdle` with slot 0 (`PollStall`, `WatchdogKill`). An uncaught error ends with exit 1 or with the SIGKILL of the dispose deadline (`Throw`). Before that unit, the sync commit was `c254b9df`: the unit `widget.install_records` changed `held`, and added `lift`, `holdLift`, and `settleLift` in `isolation.ts`. The model has no install, so a load with success lifts the quarantine. The unit `widget.install_replace` added the second package name, `host.failed`, and the fallback in `isolation.ts` and `index.ts`. The model has no install and one package name, so these changes do not change its steps. The other covered lines only moved. |
 | `widget_install` | `c254b9df` | The unit `widget.crash_records` moved the covered lines of `index.ts` after line 1373 by 4 lines. It also changed `entry.end` in `start`: during the dispose at a crash, an entry ends with no `removed` event and no standby takes the slug. The model ends a host in one step at a crash, so its steps do not change. The fix of `widget_fv.replace` (unit `widget.install_replace`), on top of the fix of `widget_fv.install` and `widget.builtin_slugs`. Each agent slug has two package names. A replace installs the new version under the free name, the new registration waits as the standby of the old entry, the new name is committed, and the old bundle goes last. At a Host start, the row of the committed name owns the slug. Review round 1 added the committed name and the bundle with the older row id. Review round 2 added the fallback and the rule that an install never removes the last good version. The `BuiltIn` branch of `Step` is the behavior at `aa7cd518`. The code does not reach it, because the slug of a built-in widget is reserved. Only the mutants `offAllowed` and `builtinRow` reach it. The last commit of #82 (`afa46cca`) added only a `nextStep` text to an error in `creation.ts`. The covered lines moved by 3 to 5 lines. The unit `main.seed_refresh` (`main_widget.seed`) added the seed rule of a built-in row to `seed` and `add` in `index.ts`. No install step changes the program record of a built-in slug, so this model keeps the record of `sample` fixed. The model `builtin_seed` checks that rule. Other units, such as `main.runtime`, changed the covered code after the sync commit. No check of those changes ran, so the sync commit stays. |
 | `builtin_seed` | `c20c6a869e` | The unit `main.seed_refresh` added this model. It is apart from `widget_install`, because the seed rule of a built-in row does not depend on the install job. In `widget_install`, its variables multiplied each install state: the run `all` took 704 s in place of 161 s. |
+| `window_state` | `0d332c50f0` | This model has two variants, set by the constant `Design`. The variant `code` describes the code at the sync commit. The variant `spec` adds the units that the specs describe and that are not built at the sync commit: `wm.protect_choices` (the constant `Protect`), `wm.agent_minimise`, `wm.auto_minimise`, `wm.shortcuts`, and the Show of `dock.eye`. The steps of the variant `spec` cite a spec section, not a line. When one of these units merges, compare its code with its steps, and move the steps to the variant `code`. The units `wm.header` and `dock.window` are not in the model. |
 | `action_contract` | `c254b9df` | The unit `commit.runtime` (spec `commit_at_end`, after the sync commit) changed the write of a mutation call. Each `w.update` of a call changes a draft (`stage`), and the handler can stage up to two writes (`Stage`). A handler ends with success or with a throw (`HandlerEnds`). After a success before the timeout, the call stores the draft in one commit (`commitDraft`, through `writeNow`), with the storage steps of one write. The commit point is the abort check at its storage slot. A throw stores nothing and gives `handler-error` (`Fails`). The new steps cite functions, not lines. The sync commit stays until a check of the covered lines. The unit `widget.crash_records` moved the service methods of `index.ts` by 4 lines. The fix of `widget_fv.action` ([Ronitron007/deepWidgets#75](https://github.com/Ronitron007/deepWidgets/pull/75), unit `widget.action_settle`). The model comes from the model of the fixed code that the #75 implementer wrote. A write commits when it passes the abort check at its storage slot. The run timer reads that flag: a call that was committed gives `timeout-after-write` with the rev after its started writes settle, and else `timeout`. The slot frees only after the started writes settle. A write after the timeout is refused. The state record holds the write mark of a keyed call, in the same write. A retry that finds only the mark gives `replayed: true` and `resultLost: true`. The mutant `slot_at_timeout` is the timeout of the code before #75. |
 
 The first check ran at `38df710e`.
@@ -86,6 +93,20 @@ Each model covers these files and functions. The line ranges are at the sync com
 | `berberine/widgets/src/index.ts` | `seed` (the seed rule of a built-in row), `add` (it sets `registration.builtIn`), `setProgram` (an edit keeps the seed hash) |
 | `berberine/widget-sample/src/index.ts` | the seed program `PROGRAM` |
 | `packages/boot/plugin-manager/src/index.ts` | `installBundle` 873-1012, `waitForInstall` 1020-1029, `removeBundle` 1047-1079 |
+
+### `window_state`
+
+| File | Functions and lines |
+|---|---|
+| `berberine/widgets/src/index.ts` | `WINDOW_CHOICES` 232, `windowData` 1334-1348, `shownOf` 1370, `pushEvent` 1379-1387, `eventsHello` 1392-1399, the `window` frame of `domain/changed` 1400-1408, `addWindowRoute` 1915-1931, `start` 2108 (the frame `added` 2130, `entry.end` 2132-2148), `changeWindow` 2237-2246, `setWindowShown` 2248-2251, `forgetWindow` 2252-2254, `writeWindowDefaults` 2261-2275, `setWindow` 2292-2340 |
+| `apps/desktop/src/berberine-windows.ts` | `hostReady` 248, `hostGone` 256, `halt` 270, `read` 296-320, `sync` 322-327, `obey` 336-354, `open` 362-423, `show` 426-429, `present` 438-454, `close` 553-557, `apply` 565-586, `choose` 598-601, `flush` 609-630, `send` 636-656, `rematch` 661-666, `toggle` 727-742, `closeChosen` 748-753, `minimiseChosen` 762-769, `dragged` 778-788, `chipDragged` 791-796 |
+| `apps/desktop/src/berberine-window-place.ts` | `withPending` 137-148, `settleChoice` 172-184 |
+| `apps/desktop/src/berberine-window-bar.ts` | `startDrag` 603-609, `endDrag` 623-629, `chipPress` 722-747, the `closed` handler 396-401 |
+| `apps/desktop/src/berberine-menu-bar.ts` | the `show` handler 149-152, the `after-hide` handler 154-158, `giveFocusBack` 243-254 |
+| `berberine/widget-main/src/index.ts` | `setEnabled` 608-633, `remove` 635-647, `setShown` 653-662, `changeWindow` 670-678, the actions `show`, `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, and `remove` 901-908 |
+| `berberine/shell/src/main-widget/grid.ts` | `showAllSlugs` 83-85, `hideAllSlugs` 88-90 |
+| `berberine/mcp/src/creation.ts` | `remove` 1046-1088 (the `forgetWindow` of the Remove of `main` 1074-1077) |
+| `berberine/mcp/src/index.ts` | `window_set` 1236-1245, `windowSlug` 1279-1285 |
 
 ## Rules and findings `widget_state_models.rules`
 
@@ -155,6 +176,49 @@ Each model covers these files and functions. The line ranges are at the sync com
 | `BuiltInSeedText` | While a built-in widget runs, its stored text is the seed program of its code, or an edit under the seed hash of that program. | holds (added by `main.seed_refresh`) | `main_widget.seed` |
 | `BuiltInSameSeedKeepsProgram` | A start of a built-in widget whose record has the seed hash of its code changes nothing in that record. The text, an edit, the seed hash, and the rev stay. | holds (added by `main.seed_refresh`) | `main_widget.seed` |
 
+### `window_state` rules
+
+The column `code` gives the result of the variant `code`. The column `spec` gives the result of the variant `spec`, with choice protection off and on. A dash means that the variant has no step that the rule is about, so the runs of the variant do not check it.
+
+| Rule | Plain sentence | `code` | `spec` | Spec section |
+|---|---|---|---|---|
+| `HiddenNeverOnScreen` | A window that Electron main shows as hidden is not on the screen, as a window or as a chip. | holds | holds | `main_widget.window_state`, `window_manager.pill` |
+| `OneFormOnly` | A minimised window shows only its minimised form. The window and the chip never show at one time. | holds | holds | `window_manager.pill`, `dock.decisions` |
+| `MirrorConverges` | When no frame, write, or send of a slug is on its way, the window of a live slug shows its record, also after a host restart. A slug with no live entry has no window. | breaks | breaks | `window_manager.data`, `main_widget.window_state` |
+| `WaitingChoiceWins` | An operator choice that waits for the host wins over each frame, so the window keeps it. | holds | holds | `window_manager.route`, `window_manager.shortcuts.minimise` |
+| `DropKept` | A drag that the operator ends always becomes a choice of its drop, also when an agent write or a lock lands during the drag. | holds | holds | `window_manager.move` |
+| `LockStopsMoves` | A drag never starts on a window that shows locked, and an agent position never lands on a locked record. | holds | holds | `window_manager.pill`, `window_manager.tools`, `window_manager.agent_choices` |
+| `LockOnlyStopsMoves` | The lock refuses only a change with a position. Minimise, restore, the layer, and the size stay open on a locked window. | holds | holds | `window_manager.pill.buttons`, `window_manager.agent_minimise`, `window_manager.provisional` |
+| `ProtectedChoiceKept` | While choice protection is on, an agent change never writes a field that `chosen` names. The code always protects. | holds | holds | `window_manager.tools`, `window_manager.agent_choices` |
+| `AgentClearsChoice` | While choice protection is off, an agent change removes the name of each field that it writes from `chosen`. | - | holds | `window_manager.agent_choices` |
+| `RefusalChangesNothing` | A refused change writes no field. | holds | holds | `window_manager.tools` |
+| `RemoveForgets` | After the Remove of `main`, no operator choice from before the Remove reaches the record. The next install of the slug is a new widget. | breaks | breaks | `window_manager.defaults`, `main_widget.window_state` |
+| `AgentRestoreNoFocus` | An open from a frame never takes the focus: an agent restore, the Show of `main`, a Turn on, or a host start. | holds | holds | `window_manager.agent_minimise`, `window_manager.auto_minimise` |
+| `ResetClearsBoth` | Reset position clears the place of the window, the place of the chip, and their names in `chosen`. | holds | holds | `window_manager.pill`, `window_manager.route` |
+| `ShowEndsOnScreen` | A Show of `main` leaves the record shown and not minimised. | - | holds | `dock.eye.rules` |
+| `ShowAllKeepsMinimised` | Show all never makes a minimised record not minimised. | holds | breaks | `dock.eye.rules` |
+| `AutoMinimiseOnScreenOnly` | Auto-minimise acts only on a window that shows shown and not minimised. | - | holds | `window_manager.auto_minimise` |
+| `MinimiseAllSkipsHidden` | Minimise all never minimises a window that shows hidden. | - | holds | `window_manager.shortcuts.minimise` |
+| `HiddenGetsNoMinimise` | A minimise of Minimise all or of auto-minimise never lands on a hidden record. | - | breaks | `window_manager.shortcuts.minimise`, `window_manager.auto_minimise` |
+| `AutoOpenTakesFocus` | A click on the minimised form of a window with auto-minimise opens the window with the focus. | - | holds | `window_manager.auto_minimise` |
+| `FrontKeepsFocus` | Bring all to front never gives a widget window the focus. | - | holds | `window_manager.shortcuts.front` |
+
+The code does not build the Show of `dock.eye`, so `ShowEndsOnScreen` would break in the variant `code` by design. The runs of the variant `code` do not check it.
+
+These rules break. A path of the model is not a replay on the real code (`widget_state_models.replay`). Each break below comes from a read of the code at the sync commit, and no replay ran:
+
+- `MirrorConverges` (both variants): a stored answer of the route does not make the window match a later frame. In the shortest path, you close a window, the host stores the Close, and you click Show in the panel. The frame of the Show reaches Electron main before the answer of the Close. The waiting Close wins over that frame. Then the answer drops the waiting Close, and the window stays hidden while the record is shown.
+
+  The function `flush` of `berberine-windows.ts` calls `rematch` only after a `refused` answer. Thus nothing makes the window match the last frame. The runs `code-fix` and `spec-fix` add a `rematch` after a stored answer, and the rule then holds.
+
+  In the code, only two operator surfaces can race this way: the window and the panel. In the variant `spec` with choice protection off, an agent write can also race. For example, auto-minimise minimises a window, and an agent restores it. The window stays minimised while `window_get` gives `minimised` false.
+
+- `RemoveForgets` (both variants): Electron main keeps the waiting choices of a slug after its frame `removed`. The Remove of `main` deletes the record, but the next install of the slug gets the old choice. For example, a send of a Close is on the wire when the Remove lands. The route gives `no-window`, so the Close waits. After the next `widget_install`, the frame `added` brings the window back, and Electron main sends the Close to the new widget. Thus the new widget starts hidden.
+
+- `HiddenGetsNoMinimise` (variant `spec`): Minimise all and auto-minimise read the data of Electron main, not the record. A Hide in the panel can land while its frame is on its way. A press of Minimise all in that time stores `minimised` true on a hidden record. The screen stays right, and the Show of `dock.eye` clears `minimised`. The spec does not say what happens in this race.
+
+- `ShowAllKeepsMinimised` (variant `spec`): Show all calls `show` for each hidden window, and the Show of `dock.eye` sets `minimised` to false. Thus Show all opens a window that is hidden and minimised. The sentence "Show all does not open a minimised window" of `dock.eye.rules` holds only for a minimised window that is shown.
+
 Each model also has `TypeOK` and `NoDeadlock`. These rules check the model itself, and they hold.
 
 In `widget_install`, "new seed" and "same seed" compare with the seed of the code that last went live for the slug (the ghost `lastInst`). A load that throws, that safe mode refuses, or that the quarantine holds applies no seed. Thus it does not count. The restore of a rollback also puts back `lastInst`. This follows `widget_fv.install`: a rolled-back install leaves the stored program and its seed hash as they were before the install.
@@ -200,6 +264,17 @@ The plan `docs/plans/widget-fv.md` and the comments in the models use other name
 | `rules.busy_never_runs` | `BusyNeverRuns` |
 | `rules.dispose_drain` | `NoAdmitAfterStop` and `DrainBeforeClose` |
 | `rules.rev_counts_writes` | `RevCountsWrites` |
+| `window_state` rule "a hidden window never shows on screen or as a chip" | `HiddenNeverOnScreen` |
+| `window_state` rule "a minimised shown window shows only its minimised form" | `OneFormOnly` |
+| `window_state` rule "the mirror of Electron main converges to the record after the frames settle" | `MirrorConverges` |
+| `window_state` rule "an operator drop is never lost to an agent write" | `DropKept` and `WaitingChoiceWins` |
+| `window_state` rule "a lock stops each move, but not minimise, restore, or resize" | `LockStopsMoves` and `LockOnlyStopsMoves` |
+| `window_state` rule "with protection on, an agent never changes a field in `chosen`" | `ProtectedChoiceKept` |
+| `window_state` rule "with protection off, an agent change removes its field from `chosen`" | `AgentClearsChoice` |
+| `window_state` rule "an agent restore never takes the focus" | `AgentRestoreNoFocus` |
+| `window_state` rule "auto-minimise never minimises a hidden or minimised window" | `AutoMinimiseOnScreenOnly` and `HiddenGetsNoMinimise` |
+| `window_state` rule "Show always ends on screen" | `ShowEndsOnScreen` |
+| `window_state` rule "Minimise all never touches a hidden window" | `MinimiseAllSkipsHidden` and `HiddenGetsNoMinimise` |
 
 The plan uses the TLA+ names `NoLateWrite`, `OneAtATime`, and `AtMostOnce` directly.
 
@@ -207,13 +282,13 @@ The plan uses the TLA+ names `NoLateWrite`, `OneAtATime`, and `AtMostOnce` direc
 
 Each model folder has these files:
 
-- The spec: `crash_lifecycle/crash_lifecycle.tla`, `action_contract/ActionContract.tla`, `widget_install/WidgetInstall.tla`, or `builtin_seed/BuiltInSeed.tla`. Each step cites the code lines that it describes.
+- The spec: `crash_lifecycle/crash_lifecycle.tla`, `action_contract/ActionContract.tla`, `widget_install/WidgetInstall.tla`, `builtin_seed/BuiltInSeed.tla`, or `window_state/WindowState.tla`. Each step cites the code lines that it describes. A step of the variant `spec` of `window_state` cites its spec section.
 
 - The configs (`.cfg`). Each config sets the bounds and the rules of one run.
 
 - The view, `view.mjs`. It gives the words of the chart and the bug paths for `/statechart`.
 
-- The replays. A replay runs a bug path on the real code.
+- The replays. A replay runs a bug path on the real code. `window_state` has no replay yet.
 
 The file `check.mjs` lists the runs of each model. It also compares the reports of `/statechart` with the baseline.
 
@@ -235,7 +310,7 @@ To run one model, do these steps:
    node .agents/skills/widget-state-models/check.mjs run crash_lifecycle <out folder>
    ```
 
-Use `action_contract`, `widget_install`, or `builtin_seed` in place of `crash_lifecycle` for the other models. Exit code 0 means that each run gives the baseline. Exit code 1 means that a rule result changed. The output names the run and the rule. Exit code 2 means that a report is missing, the out folder exists, or the usage is wrong.
+Use `action_contract`, `widget_install`, `builtin_seed`, or `window_state` in place of `crash_lifecycle` for the other models. Exit code 0 means that each run gives the baseline. Exit code 1 means that a rule result changed. The output names the run and the rule. Exit code 2 means that a report is missing, the out folder exists, or the usage is wrong.
 
 To see the runs of a model, run `node .agents/skills/widget-state-models/check.mjs crash_lifecycle`. Each config path is relative to the model folder, for example `crash_lifecycle/cfg/mut/keep_prov.cfg`. To run one config by hand, give `/statechart` the spec, the config, and the `view.mjs` of the model folder. Put the result in `<out folder>/<run name>`. Then run `check.mjs` with the model and the out folder, without `run`, to compare.
 
@@ -246,6 +321,12 @@ On an idle Mac, the main runs take about 2 minutes for `crash_lifecycle` and 5 m
 - The default set has one crash and one agent slug, and the run `all` has no `DeselectFails`. It checks each `widget_install` rule. With `--mutants`, it took 477 seconds on 2026-11-18 on a loaded machine, and the run `all` took 142 seconds (666,152 distinct states).
 
 - The full set adds the runs `holds`, `quarantine`, and `same-seed` with two crashes and `DeselectFails`, and `two-slugs` with two agent slugs and two calls. It takes more than 30 minutes. On 2026-11-18 on a loaded machine, it took 3468 seconds. `holds`, `quarantine`, and `same-seed` each took about 1030 seconds (2,620,432 distinct states), and `two-slugs` took 224 seconds (479,652 distinct states).
+
+`window_state` also has a default set and a full set:
+
+- The default set has one slug. On 2026-12-11 on a loaded machine (load average 30 to 150), it took 1704 seconds with `--mutants`. The run `spec-protect` took the most time: 586 seconds (5,104,358 distinct states). The run `spec-open` took 422 seconds (5,329,916 distinct states), and the run `code` took 199 seconds (1,635,751 distinct states). Each mutant run took 3 to 84 seconds.
+
+- The full set adds the run `two-slugs`, with two slugs, 3 steps, and no host kill. It took 309 seconds (2,546,463 distinct states).
 
 To use the full set, add `--full` to a `check.mjs` command. Run the full set when you change the model.
 
@@ -261,6 +342,7 @@ To use the mutant runs too, add `--mutants` to a `check.mjs` command. The mutant
 | `action_contract` | `any_turn`, `dup_no_flag`, `no_cancel`, `no_drain`, `no_hash_check`, `no_stop_check`, `query_queued`, `rev_on_refuse`, `replay_live_rev`, `slot_at_timeout`, `no_slot_abort_check`, `no_mark`, `commit_each_write`, `commit_on_throw` | `FIFO`, `ReplayFlag`, `BusyNeverRuns`, `DrainBeforeClose`, `ConflictOnOtherArgs`, `NoAdmitAfterStop`, `QueryNoQueue`, `RevCountsWrites`, `ReplaySameResult`, `OneAtATime`, `NoLateWrite`, `AtMostOnce`, `OneCommitPerCall`, `ThrowStoresNothing` |
 | `widget_install` | `skipGate`, `stateReset`, `builtinRow`, `seedFile`, `noRestore`, `oneName`, `offAllowed`, `removeFirst`, `noLiveCheck`, `noDefer` | `GatesGuardHost`, `StateKept`, `BuiltInUntouched` and `OneBundlePerSlug`, `SameSeedKeepsProgram`, `RollbackKeepsRecord`, `QuarantineHolds`, `BuiltInSlugReserved`, `FailedReplaceKeepsOld`, `NeverRemoveLastGood`, `CommittedNotStandby` |
 | `builtin_seed` | `builtinSkip`, `textOnly`, `builtinAlways` | `BuiltInSeedText`, `BuiltInSeedHash`, `BuiltInSameSeedKeepsProgram` |
+| `window_state` | `present_ignores_shown`, `minimise_keeps_window`, `panel_focus_hidden`, `frames_win`, `lock_ends_drag`, `drag_ignores_lock`, `lock_check_at_call`, `lock_blocks_all`, `choice_check_at_call`, `per_field`, `restore_takes_focus`, `reset_keeps_chip`, `agent_keeps_chosen`, `show_keeps_min`, `auto_no_guard`, `min_all_hidden`, `chip_no_focus`, `front_shows` | `HiddenNeverOnScreen`, `OneFormOnly`, `HiddenNeverOnScreen`, `WaitingChoiceWins`, `DropKept`, `LockStopsMoves`, `LockStopsMoves`, `LockOnlyStopsMoves`, `ProtectedChoiceKept`, `RefusalChangesNothing`, `AgentRestoreNoFocus`, `ResetClearsBoth`, `AgentClearsChoice`, `ShowEndsOnScreen`, `AutoMinimiseOnScreenOnly`, `MinimiseAllSkipsHidden`, `AutoOpenTakesFocus`, `FrontKeepsFocus` |
 
 In `crash_lifecycle`, the mutant `slot_spans_awaits` is the code of `host.hmr_guards` before its fix round: the running slot kept an agent row across an await, so host code that stalled was blamed on the row. The step `HostWork` is host code that runs while an agent row waits. The mutants `no_row_root`, `prov_outlives_call`, and `keep_prov_unarmed` are the code before `widget.crash_records`. The mutant `no_disarm` is the code before the fix of `supervisor.replacement_restart`: the supervisor stays armed from the first Host. Its path: the update stops the ready Host, the install fails, and the replacement Host dies before it is ready. The fatal dialog shows, and the supervisor also waits to restart the Host. The mutant `disarm_keeps_timer` clears `armed` but keeps a waiting restart. Its path: the Host dies during the update preparation, and the restart still waits while the installer owns the quit. The mutant `keep_prov` keeps the provisional record at the beat and at the return of the call. After that unit, a call always returns before the next beat, so a mutant that changes only the beat does not break a rule.
 
@@ -269,6 +351,46 @@ In `widget_install`, the mutant `removeFirst` removes the old bundle before the 
 In `builtin_seed`, the mutant `builtinSkip` is the code before `main.seed_refresh`: a built-in row writes its seed only when the slug has no program record. Its path is the bug of that unit: a host starts with an app update that has a new seed program, and the old program stays. The mutant `textOnly` writes the new text of a stale record, but keeps its seed hash. The mutant `builtinAlways` writes the seed at each start of a built-in row, with no compare of the seed hashes. Its path needs no edit: a second start with the same seed writes the same text again with the next rev.
 
 In `action_contract`, each mutant also has a control run `-none` with the same bounds. The control run must hold. The mutant `slot_at_timeout` frees the slot at the timeout and gives `timeout` at once, as the code did before #75. The mutant `no_slot_abort_check` removes the abort check at the storage slot. The mutant `no_mark` writes no write mark in the state record. The mutant `rev_on_refuse` adds one to the rev when a write is refused at its slot. The mutant `stale_rev` has no run now: the slot keeps one write at a time, so a write can not read a stale rev in this model, and its rule holds with it. The mutant `commit_each_write` is the code before `commit.runtime`: each `w.update` of a call stores at once. Its path: one call stores two writes. The mutant `commit_on_throw` commits the draft when the handler throws. Its path: a call stages a write, throws, and its draft lands. The runs `any_turn` and `idem-hold` use `MaxStage = 1`. With two staged writes, the run `any_turn` stopped at the bound of 100,000 states before it checked `NoDeadlock`.
+
+In `window_state`, the mutants of the variant `code` are these mistakes:
+
+- `present_ignores_shown`: `present` shows a window that is not minimised, with no check of the shown state.
+
+- `minimise_keeps_window`: Minimise shows the chip and does not hide the window.
+
+- `panel_focus_hidden`: `giveFocusBack` gives the focus with no check of `isVisible()`. The model takes a guess of `window_manager.open`: a `focus()` of a hidden window shows it. Its path: you click in a window, open the panel, close the window, and close the panel.
+
+- `frames_win`: a frame wins over the waiting choices.
+
+- `lock_ends_drag`: a frame that locks the window ends a drag on the grip, and the drop is lost.
+
+- `drag_ignores_lock`: the bar starts a drag on a locked window.
+
+- `lock_check_at_call` and `choice_check_at_call`: `setWindow` reads the lock or `chosen` at the call, not at its turn on the write chain. Their paths: the panel sends a lock or a layer, and an agent call reads the record before that change lands.
+
+- `lock_blocks_all`: the lock refuses each agent change, not only a position.
+
+- `per_field`: the change drops a refused field, and the other fields of the change land.
+
+- `restore_takes_focus`: an open uses `show()` in place of `showInactive()`. Its path: the hello frame of the first host opens the window with the focus.
+
+- `reset_keeps_chip`: Reset position keeps the place of the chip.
+
+The mutants of the variant `spec` are mistakes in the build of a unit:
+
+- `agent_keeps_chosen`: an agent change keeps `chosen` while choice protection is off (`wm.protect_choices`).
+
+- `show_keeps_min`: Show keeps `minimised` (`dock.eye`). This is the Show of the code.
+
+- `auto_no_guard`: the blur rule of auto-minimise does not check the shown state and the minimised state (`wm.auto_minimise`). Its path: you close the window that has the focus.
+
+- `min_all_hidden`: Minimise all takes each window that is not minimised, also a hidden one (`wm.shortcuts`).
+
+- `chip_no_focus`: a click on the chip of a window with auto-minimise opens it with no focus (`wm.auto_minimise`). This is the mutant of the plan row of that unit.
+
+- `front_shows`: Bring all to front calls `show()`, so a widget window takes the focus (`wm.shortcuts`). This is the mutant of the plan row of that unit.
+
+`MirrorConverges`, `RemoveForgets`, `HiddenGetsNoMinimise`, and `ShowAllKeepsMinimised` have no mutant, because they break in a variant. The runs `code-fix` and `spec-fix` show that `MirrorConverges` can hold.
 
 ## Read a result `widget_state_models.read`
 
@@ -300,6 +422,7 @@ corepack pnpm run build:artifacts
 | `action_contract` | `node tools/widgets-action-replay.mjs` (set `WIDGETS_ACTION_REPLAY` to a comma list of names to run only those) | `crash`: `AtMostOnce` after a restart, with `resultLost`: the kill comes after the commit and before the request record. `precommit`: a kill before the commit stores nothing, and the retry runs the handler (`commit_at_end.request`). `late`: `NoLateWrite`, the answer `timeout-after-write` of a commit on a slow disk, and `AtMostOnce` with no restart. `overlap`: `OneAtATime`. `natural`: `NoLateWrite` with no patched disk, in 400 calls near the timeout. `hang`: a handler that stages a write and hangs gives `timeout`, stores nothing, and frees the slot. Its later write is refused, and a retry runs again. `nested`: a nested `timeout-after-write` is `handler-error` for the outer call, and the outer call stores nothing (not in the model). |
 | `widget_install` | `node .agents/skills/widget-state-models/widget_install/replay/replay-<name>.mjs` | `newseed`: `NewSeedSetsProgram`. `sameseed`: `SameSeedKeepsProgram`. `quarantine`: `QuarantineHolds`. `replace`: `FailedReplaceKeepsOld`, and the turns of the two package names. `putback`: `FailedReplaceKeepsOld` on the path of the finding at `38df710e`, where the old code can not start again, and a new version that throws after it registers. `legacy`: `FailedReplaceKeepsOld` over a bundle with the older row id (not in the model). `committed`: `CommittedNotStandby` after an interrupted replace, and an install in a safe-mode start that removes nothing. `fallback`: `NeverRemoveLastGood`. The host dies after the commit, the committed version throws at the next start, the other version takes the slug, and a failed install keeps it live. `builtin`: `BuiltInUntouched` and `OneBundlePerSlug`. `safe`: `SlugTakenOnlyForBuiltIn`, in a safe-mode host start. `rollback`: `RollbackKeepsRecord`. `quarantine` also has the live-wait timeout. `reserved`: `BuiltInSlugReserved`. `guard`: widget code can not use the service `widgetRecords` (not in a model). `node tools/widgets-install-replay.mjs` runs `newseed`, `sameseed`, `rollback`, `quarantine`, `safe`, `reserved`, `guard`, `replace`, `putback`, `legacy`, `committed`, and `fallback`. |
 | `builtin_seed` | `node tools/widgets-seed-refresh.mjs` (it uses the harness of the `widget_install` replay folder) | `BuiltInSeedHash` and `BuiltInSeedText`: a host start with an older program of `sample`, with an older seed hash and with no seed hash. `BuiltInSameSeedKeepsProgram`: a host start with the same seed keeps an edit and its rev. |
+| `window_state` | none yet | No path ran on the real code. A replay of `MirrorConverges` and `RemoveForgets` can use the stubs of Electron and the Host of `apps/desktop/tests`: give `DesktopWidgetWindows` a frame, a stored answer, and a frame `removed` and `added` in the order of the path. |
 
 The `crash_lifecycle` replays assert the fix of `widget_fv.crash`. The replay of `SampleNeverQuarantined` with `SampleLiveInSafeMode` still asserts the bad behavior, because those rules belong to `widget_fv.open`. The watchdog replays use the real watchdog thread, and a main thread that never returns from the call. `InnocentNeverQuarantined` needs the real `inSlot`, so it runs on a host: the case `innocent` of `tools/widgets-crash-replay.mjs`. A widget call stalls 800 ms, returns, and host code aborts before the next heartbeat. The `action_contract` replay asserts the fix of `widget_fv.action`. It prints `PASS` or `FAIL` for each check, and exits with 0 only when each check passes. The `widget_install` replays `newseed`, `sameseed`, `rollback`, `quarantine`, `safe`, `reserved`, and `guard` assert the fix of `widget_fv.install`. The replays `replace`, `putback`, `legacy`, `committed`, and `fallback` assert the fix of `widget_fv.replace`. Each prints `PASS` or `FAIL` for each check, and exits with 0 only when each check passes. The replay `builtin` prints the facts of each step.
 
@@ -336,3 +459,21 @@ The models leave out these items:
 - `widget_install`: one agent slug in most runs, and two slugs in the run `two-slugs`. Each agent slug has the two package names A and B. The run `two-slugs` has no `DeselectFails` and two calls: the one-slug runs check those paths. The plugin manager is one step for each await of `installBundle` and `removeBundle`. A crash blames the live row or the row of the standby. The default set has one crash. A single crash can interrupt a replace and start the Host in safe mode. At a start, the code of one row can throw before it registers, also when it went live before (`failsNow`).
 
 - `builtin_seed`: the built-in `sample` only, with two seed programs and no install job. The model starts with the Host stopped and an older record of `sample` with no seed hash. An app update can change its seed program only at a Host start (`Boot`). The record has a rev, and each put adds 1 to it. The ghost `sameWrote` compares the stored record before and after a start, and it does not use the write decision of the step. A behavior has at most 7 steps (`MaxSteps`).
+
+- `window_state`: one slug in the default set, and two slugs in the run `two-slugs`. A behavior has at most 4 steps of the operator, the panel, an agent, or the life of a widget (`MaxSteps`). It has at most one host kill. The frames, the sends, the answers, and the writes are free steps. The model has no screen geometry: a position is the default place, a drop of the operator, or a place of an agent.
+
+  The runs that break a rule and the mutant runs use 1 to 4 steps. The run `spec-fix` uses 3 steps. The agent defaults of a definition are the defaults of the window data, so the model leaves out `writeWindowDefaults`. A reinstall is a Turn off and a Turn on.
+
+  The panel reads the current record, and its actions do not need the panel to be open. Show all and Hide all put all their changes on the chain in one step. A send that the host refuses (`not-resizable`, `bad-request`) is not in the model, so `rematch` never runs in the variant `code`. The model also leaves out these items:
+
+  - the size, `resizable`, and the display changes
+
+  - the page load, the drag area of a page (`will-move` and `moved`), and a move of the page
+
+  - the wide pill, the header of `wm.header`, and the dock of `dock.window`
+
+  - the attention dot, the look, and `widget_screenshot`
+
+  - the shortcut keys and their recording
+
+  - failed entries, safe mode, and the window of `main`
