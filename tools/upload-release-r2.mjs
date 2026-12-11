@@ -21,7 +21,15 @@ import { parseArgs } from 'node:util'
 import aws4 from 'aws4'
 
 const IDLE_TIMEOUT_MS = 120_000
-const CONTENT_TYPES = { '.dmg': 'application/x-apple-diskimage', '.json': 'application/json' }
+const CONTENT_TYPES = {
+  '.dmg': 'application/x-apple-diskimage',
+  '.zip': 'application/zip',
+  '.blockmap': 'application/octet-stream',
+  '.json': 'application/json; charset=utf-8',
+  '.yml': 'text/yaml; charset=utf-8',
+  '.yaml': 'text/yaml; charset=utf-8',
+}
+const DOWNLOAD_EXTENSIONS = new Set(['.dmg', '.zip', '.blockmap'])
 
 class UploadError extends Error {}
 
@@ -88,10 +96,11 @@ async function head(config, key) {
 async function putOne(config, file) {
   const now = await fingerprint(file.path)
   if (now.size !== file.size || now.sha256 !== file.sha256) throw new UploadError(`r2 PUT ${file.key}: the file changed after the first hash`)
+  const extension = file.key.slice(file.key.lastIndexOf('.'))
   const response = await send(config, 'PUT', file.key, {
     'Content-Length': String(file.size),
-    'Content-Type': CONTENT_TYPES[file.key.slice(file.key.lastIndexOf('.'))] ?? 'application/octet-stream',
-    'Content-Disposition': `attachment; filename="${basename(file.path)}"`,
+    'Content-Type': CONTENT_TYPES[extension] ?? 'application/octet-stream',
+    ...(DOWNLOAD_EXTENSIONS.has(extension) ? { 'Content-Disposition': `attachment; filename="${basename(file.path)}"` } : {}),
     'Content-MD5': file.md5,
     'If-None-Match': '*',
     'x-amz-meta-sha256': file.sha256,

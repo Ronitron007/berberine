@@ -4,6 +4,7 @@ import test from 'node:test'
 import { parseEnv } from 'node:util'
 import yaml from 'js-yaml'
 import { resolveMacOSSigningEnvironment } from '../apps/desktop/scripts/desktop-release-environment.mjs'
+import { resolveDesktopAutoUpdateConfig } from '../apps/desktop-publisher/src/desktop-auto-update-environment.mjs'
 import { signingEnvText } from './write-macos-signing-env.mjs'
 
 const workflowPath = process.env.DESKTOP_RELEASE_WORKFLOW ?? new URL('../.github/workflows/desktop-release.yml', import.meta.url)
@@ -27,10 +28,11 @@ const settingOf = {
   API_ISSUER: 'APPLE_API_ISSUER',
 }
 
-test('signing env text parses back to the same settings', () => {
-  assert.deepEqual(parseEnv(signingEnvText(inputs)), {
+test('signing env text parses back to the same settings and defaults to berberine auto-update', () => {
+  const parsed = parseEnv(signingEnvText(inputs))
+  assert.deepEqual(parsed, {
     DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
-    DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
+    DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine',
     DSH_DESKTOP_MACOS_SIGNING_IDENTITY: inputs.SIGNING_IDENTITY,
     DSH_DESKTOP_MACOS_TEAM_ID: inputs.TEAM_ID,
     CSC_LINK: '/runner/temp/developer-id.p12',
@@ -39,6 +41,14 @@ test('signing env text parses back to the same settings', () => {
     APPLE_API_KEY_ID: inputs.API_KEY_ID,
     APPLE_API_ISSUER: inputs.API_ISSUER,
   })
+  assert.equal(resolveDesktopAutoUpdateConfig(parsed, 'darwin', 'arm64').publicUrl, 'https://dl.berberine.app/updates/')
+})
+
+test('signing env supports explicit standalone AUTO_UPDATE_ENV=none and custom BERBERINE_DOWNLOAD_ORIGIN', () => {
+  assert.equal(parseEnv(signingEnvText({ ...inputs, AUTO_UPDATE_ENV: 'none' })).DSH_DESKTOP_AUTO_UPDATE_ENV, 'none')
+  const custom = parseEnv(signingEnvText({ ...inputs, BERBERINE_DOWNLOAD_ORIGIN: 'https://staging.berberine.app' }))
+  assert.equal(resolveDesktopAutoUpdateConfig(custom, 'darwin', 'arm64').publicUrl, 'https://staging.berberine.app/updates/')
+  assert.throws(() => signingEnvText({ ...inputs, BERBERINE_DOWNLOAD_ORIGIN: 'http://insecure.example.com' }), /HTTPS origin/)
 })
 
 test('an identity with the Developer ID Application prefix gives the same text', () => {
@@ -69,8 +79,8 @@ test('workflow runs on the self-hosted runner of the Mac', () => {
   for (const job of Object.values(workflow.jobs)) assert.deepEqual(job['runs-on'], ['self-hosted', 'macOS', 'ARM64'])
 })
 
-test('workflow may read repository contents and nothing more', () => {
-  assert.deepEqual(workflow.permissions, { contents: 'read' })
+test('workflow requests only contents: write (for tag-only lightweight GitHub Release notes)', () => {
+  assert.deepEqual(workflow.permissions, { contents: 'write' })
   for (const job of Object.values(workflow.jobs)) assert.equal(job.permissions, undefined)
 })
 
@@ -81,8 +91,11 @@ const stepNamed = name => {
   return step
 }
 
-test('no step makes a GitHub release', () => {
-  assert.doesNotMatch(workflowText, /gh release|action-gh-release|create-release/)
+test('tag check validates berberine/release.json and berberine/changelog.json before building', () => {
+  const tagCheck = stepNamed('Check the tag against the release file')
+  assert.equal(tagCheck.if, "github.ref_type == 'tag'")
+  assert.match(tagCheck.run, /berberine\/release\.json/)
+  assert.match(tagCheck.run, /berberine\/changelog\.json/)
 })
 
 test('the build takes the lock and names its owner, and only the cleanup tool removes it', () => {
@@ -106,20 +119,35 @@ test('the cleanup tool repairs before the tag checks and cleans up always', () =
 
 test('a checked image goes to R2 also when the cleanup fails, and never after a cancel', () => {
   assert.equal(stepNamed('Check the disk image against its commit').id, 'check')
+  assert.equal(stepNamed('Store the disk image in R2').id, 'upload')
   assert.equal(stepNamed('Store the disk image in R2').if, "${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 == 'true' }}")
   assert.equal(stepNamed('Keep the disk image on the Mac').if, "${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 != 'true' }}")
 })
 
-test('the image goes to R2 under the release or the candidate prefix', () => {
+test('immutable binaries and receipt go to R2 under releases/ or candidates/', () => {
   const upload = stepNamed('Store the disk image in R2')
   assert.match(upload.run, /prefix="releases\/\$version\/b\$build\/"/)
   assert.match(upload.run, /prefix="candidates\/\$version\/b\$build\/\$GITHUB_RUN_NUMBER\.\$GITHUB_RUN_ATTEMPT\/"/)
-  assert.match(upload.run, /upload-release-r2\.mjs --prefix "\$prefix" "\$DMG" "\$RUNNER_TEMP\/receipt\.json"/)
+  assert.match(upload.run, /files=\("\$DMG"\)/)
+  assert.match(upload.run, /files\+=\("\$RUNNER_TEMP\/receipt\.json"\)/)
+  assert.match(upload.run, /upload-release-r2\.mjs --prefix "\$prefix" "\$\{files\[@\]\}"/)
 })
 
-test('no artifact upload holds the disk image', () => {
+test('only tag release runs promote updates/ pointers and create a lightweight GitHub Release with no binaries', () => {
+  const promote = stepNamed('Promote release pointers and record audit event')
+  assert.equal(promote.id, 'promote')
+  assert.equal(promote.if, "${{ !cancelled() && github.ref_type == 'tag' && steps.check.outcome == 'success' && steps.upload.outcome == 'success' && env.HAS_R2 == 'true' }}")
+  assert.match(promote.run, /node tools\/promote-release-r2\.mjs/)
+
+  const ghRelease = stepNamed('Publish GitHub Release note')
+  assert.equal(ghRelease.if, "${{ !cancelled() && github.ref_type == 'tag' && steps.promote.outcome == 'success' }}")
+  assert.match(ghRelease.run, /gh release create/)
+  assert.doesNotMatch(ghRelease.run, /\$DMG|\$ZIP|\.dmg|\.zip/)
+})
+
+test('no artifact upload holds the disk image or zip', () => {
   for (const step of steps.filter(step => step.uses?.startsWith('actions/upload-artifact@'))) {
-    assert.doesNotMatch(String(step.with?.path), /DMG|\.dmg/)
+    assert.doesNotMatch(String(step.with?.path), /DMG|ZIP|\.dmg|\.zip/)
   }
 })
 

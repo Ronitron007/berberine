@@ -149,3 +149,22 @@ it.each([['darwin', 'arm64', 'mac-arm64', 'stable-mac.yml'], ['darwin', 'x64', '
   expect(desktopUpdateMetadataFilename('1.0.0', platform, config.channel)).toBe(filename)
   expect(() => resolveDesktopAutoUpdateConfig({ DSH_DESKTOP_UPDATE_CHANNEL: 'latest' }, platform, arch)).toThrow(/channel/u)
 })
+
+it('resolves the berberine R2 update feed on channel stable without COS upload credentials', () => {
+  const config = resolveDesktopAutoUpdateConfig({ DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine' }, 'darwin', 'arm64')
+  expect(config).toEqual({
+    environment: 'berberine',
+    channel: 'stable',
+    target: 'mac-arm64',
+    origin: 'https://dl.berberine.app',
+    keyPrefix: 'updates',
+    binaryKeyPrefix: 'releases',
+    publicUrl: 'https://dl.berberine.app/updates/',
+  })
+  const custom = resolveDesktopAutoUpdateConfig({
+    DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine',
+    BERBERINE_DOWNLOAD_ORIGIN: 'https://staging.berberine.app',
+  }, 'darwin', 'arm64')
+  expect(custom.publicUrl).toBe('https://staging.berberine.app/updates/')
+  expect(() => resolveDesktopUploadConfig({ DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine' }, 'darwin', 'arm64')).toThrow(/test.*production/u)
+})

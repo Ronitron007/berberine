@@ -1,6 +1,10 @@
 /** Environment variable that selects the Desktop update deployment. */
 export const DESKTOP_AUTO_UPDATE_ENV: 'DSH_DESKTOP_AUTO_UPDATE_ENV'
 
+// berberine-trim: packaged_app.release_build. Added origin override for berberine R2 updates.
+/** Environment variable that optionally overrides the berberine download origin. */
+export const BERBERINE_DOWNLOAD_ORIGIN_ENV: 'BERBERINE_DOWNLOAD_ORIGIN'
+
 /** Supported Desktop update deployment. */
 export type DesktopAutoUpdateEnvironment = 'test' | 'production'
 
@@ -23,7 +27,7 @@ export function desktopWebsiteInstallerUrl(target: DesktopAutoUpdateTarget): str
 
 /** Public updater URL and object prefixes for one release target. */
 export interface DesktopAutoUpdateConfig {
-  readonly environment: DesktopAutoUpdateEnvironment
+  readonly environment: DesktopAutoUpdateEnvironment | 'berberine'
   readonly channel: 'nightly' | 'stable'
   readonly target: DesktopAutoUpdateTarget
   readonly origin: string
@@ -34,6 +38,7 @@ export interface DesktopAutoUpdateConfig {
 
 /** Public updater URL and private COS destination for one upload target. */
 export interface DesktopUploadConfig extends DesktopAutoUpdateConfig {
+  readonly environment: DesktopAutoUpdateEnvironment
   readonly bucket: string
   readonly secretIdEnvName: string
   readonly secretKeyEnvName: string
@@ -55,6 +60,14 @@ export function resolveDesktopAutoUpdateEnvironment(
  * @returns True for a standalone build.
  */
 export function desktopAutoUpdateDisabled(env: NodeJS.ProcessEnv): boolean
+
+// berberine-trim: packaged_app.release_build. Added declaration.
+/**
+ * Whether the build targets the berberine R2 update feed (`DSH_DESKTOP_AUTO_UPDATE_ENV=berberine`).
+ * @param env - Packaging environment.
+ * @returns True for a berberine R2 update build.
+ */
+export function isBerberineAutoUpdate(env: NodeJS.ProcessEnv): boolean
 
 /**
  * Resolve one supported platform and architecture to its update directory.

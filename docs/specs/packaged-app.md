@@ -125,17 +125,21 @@ A run on a tag ref is a release run. A run on a branch is a candidate run.
 
 A release run does these steps:
 
-- It stops when the tag is not `berberine-v<version>`, with the version of `berberine/release.json`.
+- It stops when the tag is not `berberine-v<version>`, with the version of `berberine/release.json`, or when `berberine/changelog.json` has no valid entry for that version.
 
 - It stops when the certificate secret `MACOS_CERTIFICATE_P12_BASE64` or one of the four R2 secrets does not exist.
 
-- It builds a signed and notarized image.
+- It builds a signed and notarized DMG, ZIP, and blockmap with `DSH_DESKTOP_AUTO_UPDATE_ENV=berberine` (embedding `Contents/Resources/app-update.yml` pointing at `https://dl.berberine.app/updates/` on channel `stable`, with no DSH mandatory-update policy server).
 
-- It runs `tools/check-desktop-release.mjs` with `--release`.
+- It runs `tools/check-desktop-release.mjs` with `--zip` and `--release`.
 
-- It puts the image and the receipt in R2 under the key prefix `releases/<version>/b<build>/`.
+- It puts the DMG, ZIP, blockmap, and `receipt.json` in R2 under the create-only key prefix `releases/<version>/b<build>/`.
 
-The version and the build come from `berberine/release.json`. The receipt is the output of the check, a JSON line with the SHA-256 of the image.
+- It runs `tools/promote-release-r2.mjs` to archive `stable-mac.yml` and `latest.json` under `releases/<version>/b<build>/`, update `updates/stable-mac.yml`, `updates/latest-mac.yml`, `updates/latest.json`, and `updates/releases.json`, and append an immutable audit event under `updates/events/`. When `stage=true`, `updates/latest.json` carries `"live": false`.
+
+- It publishes or updates a lightweight GitHub Release on `berberine-v<version>` with the changelog, hashes, audit event key, and `dl.berberine.app` links (no binary uploaded to GitHub).
+
+The version and the build come from `berberine/release.json`. The release notes come from `berberine/changelog.json`. The receipt is the output of the check, a JSON line with the DMG and ZIP sizes, SHA-256, SHA-512, commit, and embedded update feed. See [`docs/RELEASING.md`](../RELEASING.md) for the operator setup, release, and rollback procedures.
 
 ### Candidate run `packaged_app.release_build.candidate_run`
 
@@ -369,12 +373,12 @@ Add the secrets:
 
 - `packaged_app.open.update_feeds`: the upload and publication tools still name the artifacts `deepseek-harness-*`. These tools are `desktop-upload-plan.ts`, `retain-desktop-ci.ts`, and `installed-update-distribution.ts` in `apps/desktop/scripts/`. Thus a `test` or `production` release of the fork does not work. The fork has no update server, so no unit changes these tools. A unit that adds an update server must rename them.
 
-- `packaged_app.open.r2_update_feed`: the workflow writes no update feed. A later unit can write the feed files under the key prefix `updates/` in R2.
+- `packaged_app.open.r2_update_feed`: **resolved** by `DSH_DESKTOP_AUTO_UPDATE_ENV=berberine` and `tools/promote-release-r2.mjs`, which publish `updates/stable-mac.yml`, `updates/latest-mac.yml`, `updates/latest.json`, `updates/releases.json`, and immutable `updates/events/` audit records.
 
-- `packaged_app.open.r2_bucket_lock`: the bucket has no bucket lock. A bucket lock can keep each object under `releases/` for a fixed time. A put on a locked key can give status 409.
+- `packaged_app.open.r2_bucket_lock`: the bucket has no bucket lock yet. A bucket lock can keep each object under `releases/` for a fixed time. A put on a locked key can give status 409.
 
-- `packaged_app.open.r2_custom_domain`: the bucket has no custom domain. Nobody can download an image without an R2 API token.
+- `packaged_app.open.r2_custom_domain`: operator one-time setup — enable R2 in the `berberine.app` Cloudflare account, create `berberine-releases`, and attach custom domain `dl.berberine.app` (`docs/RELEASING.md`).
 
-- `packaged_app.open.download_worker`: no Worker gives a download link to the newest image.
+- `packaged_app.open.download_worker`: implemented in `Ronitron007/berberine-site` (`src/worker.ts`); enable its `RELEASES` R2 binding in `wrangler.jsonc` once the bucket exists.
 
 [`docs/distribution/plan.md`](../distribution/plan.md), from [Ronitron007/deepWidgets#244](https://github.com/Ronitron007/deepWidgets/pull/244), is a source of parts for these four open points. It is not the authority.
