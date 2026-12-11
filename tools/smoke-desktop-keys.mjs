@@ -16,7 +16,8 @@
  * - After each chip opens, the check waits until the chip page loaded and the chip size is stable. A destroy of a chip
  *   over the inspector while the chip changes its size can crash Electron main.
  * - With more than one display, the check reads the Space of the active display only.
- * - The section Shortcuts of the Settings tab shows the note about a key that another app also uses. Change makes
+ * - tools/smoke-desktop-keys-settings.mjs runs the steps of the section Shortcuts, with the panel shown with no key
+ *   focus. The section shows the note about a key that another app also uses. Change makes
  *   isSuspended() true, and Escape, a close of the panel, and a blur of the panel that only Electron main sees each end
  *   the recording. A recorded ⌃⌥⌘K moves Minimise all to K in the file, and ⌥⇧K gives needs-modifier in the row. Turn
  *   off unregisters the key, and Reset registers ⌃⌥⌘M again with no field minimise in the file. An end of the renderer
@@ -24,31 +25,14 @@
  * - It saves shortcuts.png in $TMPDIR/berberine-shortcuts/. At the end, sample gets its layer back.
  */
 import { readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { berberinePids, frontRule, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
+import { checkSettings, SECTION_READ } from './smoke-desktop-keys-settings.mjs'
 
-const SHOTS = join(tmpdir(), 'berberine-shortcuts')
-const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 }
-const CLASH_NOTE = 'If another app uses the same key, both react.'
 /** The test widgets: smoke-tile-8 is hidden, and smoke-tile-9 is minimised. */
 const TILES = [8, 9]
 const SLUGS = ['sample', 'smoke-tile-8', 'smoke-tile-9']
-
-/** Read the section Shortcuts of the Settings tab. */
-const SECTION_READ = `JSON.stringify((() => {
-  const section = document.querySelector('[data-brne=settings-shortcuts]')
-  return {
-    active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
-    done: Number(section?.dataset.done ?? 'NaN'), busy: section?.dataset.busy ?? null, recording: section?.dataset.recording ?? null,
-    rows: [...document.querySelectorAll('[data-brne=shortcut]')].map((row) => ({
-      id: row.dataset.id, status: row.dataset.status, accelerator: row.dataset.accelerator,
-      error: row.querySelector('[data-brne=control-error]')?.textContent ?? null,
-    })),
-    clash: section?.querySelector('[data-brne=shortcuts-clash-note]')?.textContent ?? null,
-  }
-})())`
 
 /** The state of each test window in Electron main: shown, minimised, visible, bounds, layer, and the record of the Host. */
 const WINDOWS_READ = `function () {
@@ -102,7 +86,7 @@ function keysRun(h) {
     h, deadline, soon, shortcuts, page,
     registered: (accelerator) => shortcuts(`function () { return this.shortcut.isRegistered(${JSON.stringify(accelerator)}) }`),
     suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
-    recordingEnds: () => h.pollUntil(mainState, (value) => value?.suspended === false && value.recording === null, soon(), 100),
+    recordingEnds: (ms) => h.pollUntil(mainState, (value) => value?.suspended === false && value.recording === null, soon(ms), 100),
     windows: (until, accept) => h.pollUntil(() => h.withWidgetWindows(deadline, WINDOWS_READ), (value) => accept(value.windows), until, 150),
     // The chip page loaded, the chip shows, and its bounds did not change in 3 reads.
     chipSettled: (slug) => {
@@ -118,6 +102,9 @@ function keysRun(h) {
     press: async (state, { key, code, keyCode, modifiers }) => {
       const session = await h.cdpSession(state.target.webSocketDebuggerUrl, deadline)
       try {
+        // The panel shows with no key focus (smoke-desktop-keys-settings.mjs). A key needs focus in the page, so the page
+        // gets the focus emulation of the DevTools protocol, as in tools/ui-sdk-parts.mjs.
+        await h.cdpCall(session, 'Emulation.setFocusEmulationEnabled', { enabled: true })
         for (const type of ['keyDown', 'keyUp']) {
           await h.cdpCall(session, 'Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers })
         }
@@ -239,116 +226,6 @@ async function frontTry(k, state, back) {
   return undefined
 }
 
-/** Open the panel on the Settings tab and read the section Shortcuts. */
-async function openSection(k, state) {
-  state.hideOnBlur = await k.h.holdPanelOpen(k.soon())
-  await k.h.withMenuBar(k.deadline, 'function () { this.open(); return true }')
-  const until = k.soon()
-  while (state.target === undefined && Date.now() < until) {
-    const response = await fetch(`http://127.0.0.1:${String(k.h.rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) }).catch(() => undefined) // ignore-error: a list that does not answer is read again
-    const targets = response === undefined ? [] : await response.json()
-    state.target = targets.find((item) => item?.type === 'page' && item.url === k.h.mainPageUrl && typeof item.webSocketDebuggerUrl === 'string')
-    if (state.target === undefined) await delay(250)
-  }
-  if (state.target === undefined) return `keys: no page at ${k.h.mainPageUrl}`
-  await k.h.pressMainTab(state.target, 2, k.deadline)
-  const first = await k.page(state, (v) => v.active === 'Settings' && v.rows?.length === 2)
-  k.h.note(`keys section=${JSON.stringify(first.value)}`)
-  if (!first.ok) return `keys: the Settings tab has no section Shortcuts with two rows: ${JSON.stringify(first.value)}`
-  const keys = first.value.rows.map((item) => `${item.id}=${item.accelerator}:${item.status}`).join(' ')
-  if (keys !== 'front=Control+Alt+Command+B:on minimise=Control+Alt+Command+M:on') return `keys: the rows do not show the default keys as on: ${keys}`
-  if (first.value.clash !== CLASH_NOTE) return `keys: the section has no note about a key that another app also uses: ${JSON.stringify(first.value.clash)}`
-  return undefined
-}
-
-/** Click Change in the row of Minimise all. Gives the poll of the recording. */
-async function change(k, state) {
-  const done = (await k.page(state, () => true)).value.done
-  await k.h.clickMain(state.target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-change]', k.deadline)
-  return k.page(state, (v) => v.done > done && v.recording === 'minimise')
-}
-
-/** Escape, a close of the panel, and a blur of the panel that only Electron main sees each end a recording. */
-async function checkRecordingEnds(k, state) {
-  let recording = await change(k, state)
-  if (!recording.ok) return `keys: Change did not start a recording: ${JSON.stringify(recording.value)}`
-  if (await k.suspended() !== true) return 'keys: a recording did not suspend the shortcuts'
-  await k.press(state, ESCAPE)
-  const escaped = await k.page(state, (v) => v.done > recording.value.done && v.busy === 'false' && v.recording === '')
-  if (!escaped.ok || await k.suspended() !== false) return `keys: Escape did not end the recording: ${JSON.stringify(escaped.value)}`
-
-  recording = await change(k, state)
-  if (!recording.ok) return `keys: Change before the close of the panel did not start a recording: ${JSON.stringify(recording.value)}`
-  await k.h.withMenuBar(k.deadline, 'function () { this.menubar.hideWindow(); return true }')
-  const closed = await k.recordingEnds()
-  k.h.note(`keys after panel close=${JSON.stringify(closed.value)}`)
-  if (!closed.ok) return `keys: the close of the panel did not end the recording: ${JSON.stringify(closed.value)}`
-  await k.h.withMenuBar(k.deadline, 'function () { this.open(); return true }')
-  const reopened = await k.page(state, (v) => v.active === 'Settings' && v.busy === 'false' && v.recording === '')
-  if (!reopened.ok) return `keys: after the close of the panel, the page still records: ${JSON.stringify(reopened.value)}`
-
-  // The page gets no blur event, so only the handler of browser-window-blur in main.ts can end the recording of Electron main.
-  recording = await change(k, state)
-  if (!recording.ok) return `keys: Change before the blur of the panel did not start a recording: ${JSON.stringify(recording.value)}`
-  await k.h.withMenuBar(k.deadline, "function () { this.panel.emit('blur', { preventDefault () {} }); return true }")
-  const blurred = await k.recordingEnds()
-  k.h.note(`keys after panel blur=${JSON.stringify(blurred.value)}`)
-  if (!blurred.ok) return `keys: a blur of the panel did not end the recording of Electron main: ${JSON.stringify(blurred.value)}`
-  await k.press(state, ESCAPE)
-  // A refresh of the page can end its recording first, with no call. So the check waits only for the end.
-  const settled = await k.page(state, (v) => v.busy === 'false' && v.recording === '')
-  if (!settled.ok) return `keys: after the blur of the panel, Escape did not end the recording of the page: ${JSON.stringify(settled.value)}`
-  return undefined
-}
-
-/** A recorded ⌃⌥⌘K, then ⌥⇧K, Turn off, and Reset. */
-async function checkChanges(k, state) {
-  const row = (value) => value?.rows?.find((item) => item.id === 'minimise')
-  let recording = await change(k, state)
-  if (!recording.ok) return `keys: the second Change did not start a recording: ${JSON.stringify(recording.value)}`
-  await k.press(state, { key: 'k', code: 'KeyK', keyCode: 75, modifiers: 1 | 2 | 4 })
-  const moved = await k.page(state, (v) => row(v)?.accelerator === 'Control+Alt+Command+K' && v.busy === 'false')
-  const file = k.file()
-  k.h.note(`keys after K=${JSON.stringify({ row: row(moved.value), file })}`)
-  if (!moved.ok || await k.registered('Control+Alt+Command+K') !== true || await k.registered('Control+Alt+Command+M') !== false) {
-    return `keys: a recorded ⌃⌥⌘K did not move Minimise all to K: ${JSON.stringify(moved.value)}`
-  }
-  if (file.minimise !== 'Control+Alt+Command+K') return `keys: the shortcut file does not have the new key: ${JSON.stringify(file)}`
-
-  recording = await change(k, state)
-  if (!recording.ok) return `keys: the third Change did not start a recording: ${JSON.stringify(recording.value)}`
-  await k.press(state, { key: 'K', code: 'KeyK', keyCode: 75, modifiers: 1 | 8 })
-  const modifier = await k.page(state, (v) => v.busy === 'false' && v.recording === '' && row(v)?.error?.includes('⌘ or ⌃') === true)
-  k.h.note(`keys needs modifier=${JSON.stringify(row(modifier.value))}`)
-  if (!modifier.ok || row(modifier.value)?.accelerator !== 'Control+Alt+Command+K') return `keys: ⌥⇧K did not give needs-modifier: ${JSON.stringify(modifier.value)}`
-  if (await k.suspended() !== false) return 'keys: a refused key left the shortcuts suspended'
-  await k.h.shootMain('shortcuts.png', k.deadline, SHOTS)
-
-  let done = (await k.page(state, () => true)).value.done
-  await k.h.clickMain(state.target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-off]', k.deadline)
-  const off = await k.page(state, (v) => v.done > done && row(v)?.status === 'off')
-  if (!off.ok || await k.registered('Control+Alt+Command+K') !== false || k.file().minimise !== null) return `keys: Turn off did not remove the key: ${JSON.stringify({ off: off.value, file: k.file() })}`
-  done = off.value.done
-  await k.h.clickMain(state.target, '[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-reset]', k.deadline)
-  const reset = await k.page(state, (v) => v.done > done && row(v)?.accelerator === 'Control+Alt+Command+M' && row(v)?.status === 'on')
-  const resetFile = k.file()
-  if (!reset.ok || await k.registered('Control+Alt+Command+M') !== true || 'minimise' in resetFile) return `keys: Reset did not register the default key: ${JSON.stringify({ reset: reset.value, file: resetFile })}`
-  return undefined
-}
-
-/** An end of the renderer of the panel ends a recording: the page can send nothing, so Electron main ends it itself. */
-async function checkRendererEnd(k, state) {
-  const recording = await change(k, state)
-  if (!recording.ok) return `keys: Change before the end of the renderer did not start a recording: ${JSON.stringify(recording.value)}`
-  await k.h.withMenuBar(k.deadline, 'function () { this.panel.webContents.forcefullyCrashRenderer(); return true }')
-  const ended = await k.recordingEnds()
-  k.h.note(`keys after renderer end=${JSON.stringify(ended.value)}`)
-  if (!ended.ok) return `keys: the end of the renderer of the panel did not end the recording: ${JSON.stringify(ended.value)}`
-  // The panel loads its page again (berberine-menu-bar.ts). Wait for it, so a later check finds the page.
-  const loaded = await k.h.pollUntil(() => k.h.withMenuBar(k.deadline, 'function () { const c = this.panel.webContents; return !c.isCrashed() && !c.isLoading() }'), (value) => value === true, k.soon(), 250)
-  return loaded.ok ? undefined : 'keys: the panel did not load its page again after the end of its renderer'
-}
-
 /** Put back what the check changed: the second app, the layer of sample, the panel, and the test widgets. */
 async function cleanUp(k, state) {
   await stopHolder(state.holder)
@@ -370,8 +247,7 @@ export async function checkKeys(h) {
   const state = { installed: [], holder: undefined, target: undefined, hideOnBlur: undefined, layerChanged: false }
   try {
     const bundles = await Promise.all(TILES.map((n) => h.writeTileBundle(n)))
-    return await checkMinimiseAll(k, bundles, state) ?? await openSection(k, state) ?? await checkRecordingEnds(k, state)
-      ?? await checkChanges(k, state) ?? await checkRendererEnd(k, state)
+    return await checkMinimiseAll(k, bundles, state) ?? await checkSettings(k, state)
   } finally {
     await cleanUp(k, state)
   }
