@@ -158,6 +158,9 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
  */
 const AGENT_LOCK_NEXT_STEP = 'An agent locked the window, so it does not move. The call changed no field. chosen of window_get has no locked, so you can undo the lock: call window_set with locked false first, then send x and y. Keep the lock if another agent or the user wants it.'
 
+/** The next step of `window-locked` while choice protection is off and the operator holds the lock. */
+const UNLOCK_OFF_NEXT_STEP = 'The window is locked, so it does not move. The call changed no field. Call window_set with locked false, then send x and y.'
+
 interface ToolError {
   code: ToolErrorCode
   message: string
@@ -203,11 +206,13 @@ const MODE_NAMES = MODES.map((mode) => mode.name) as [ModeName, ...ModeName[]]
 const SETTING_OF = Object.fromEntries(MODES.filter((mode): mode is GatedSpec => mode.setting !== null).map((mode) => [mode.name, mode.setting])) as Record<GatedMode, string>
 
 /** The settings file (`modes.settings`). Other keys are for later stages; this stage ignores them. */
-const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional(), window: z.boolean().optional() }).optional() })
+const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional(), window: z.boolean().optional() }).optional(), window: z.object({ protectChoices: z.boolean().optional() }).optional() })
 
 /** The settings at one tool call. `error` is set when the file exists and does not parse; then each mode is on. */
 interface Settings {
   on: Record<GatedMode, boolean>
+  /** `window.protectChoices` (`window_manager.agent_choices`). Missing or a broken file means false. */
+  protectChoices: boolean
   error?: string
 }
 
@@ -236,7 +241,7 @@ async function loadSettingsFile(file: string): Promise<SettingsFile> {
     return { error: `the settings file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
   }
   const checked = settingsSchema.safeParse(parsed)
-  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true, "window": true } }: ${z.prettifyError(checked.error)}` }
+  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true, "window": true }, "window": { "protectChoices": false } }: ${z.prettifyError(checked.error)}` }
   return { raw: parsed as Record<string, unknown>, settings: checked.data }
 }
 
@@ -276,9 +281,9 @@ async function loadRefuseBuilds(file: string): Promise<{ raw: Record<string, unk
 async function readSettings(file: string): Promise<Settings> {
   const allOn: Settings['on'] = { create: true, library: true, window: true }
   const loaded = await loadSettingsFile(file)
-  if ('error' in loaded) return { on: allOn, error: loaded.error }
+  if ('error' in loaded) return { on: allOn, protectChoices: false, error: loaded.error }
   const modes = loaded.settings.modes
-  return { on: { create: modes?.create ?? true, library: modes?.library ?? true, window: modes?.window ?? true } }
+  return { on: { create: modes?.create ?? true, library: modes?.library ?? true, window: modes?.window ?? true }, protectChoices: loaded.settings.window?.protectChoices === true }
 }
 
 /** A call that a mode that is off refuses after it started, such as an install that found `page/` (`agent_library.guide.mode`). */
@@ -292,17 +297,18 @@ class ModeOffError extends Error {
 /** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
 const WINDOW_GUIDE = `# Changing widget windows
 
-Each widget has one floating window. The user controls it on the window and in the berberine panel.
+Each widget has one floating window. The user controls it on the window and in the berberine panel. window_get gives protectChoices.
 
-1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, and chosen.
-2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, or width and height together.
-3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, minimised, and chosen. It also gives protectChoices.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, or minimised.
+3. chosen names each field that the user set. While protectChoices is false, you can change such a field, and the change removes that name from chosen. While protectChoices is true, window_set of such a field gives operator-choice, and the call changes no field. Ask the user to make the change.
 4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. When chosen has locked, ask the user to unlock it. Else an agent set the lock, and window_set with locked false undoes it. A lock does not stop a change of the size. A locked window still takes clicks.
+6. A locked window does not move. window_set of x and y gives window-locked, and the call changes no field. While protectChoices is false, window_set with locked false unlocks the window; then send x and y in a second call. While protectChoices is true and chosen has locked, ask the user to unlock it. When an agent set the lock, window_set with locked false first undoes it. A lock does not stop a change of the size or of minimised. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
-9. Only the user shows or hides a window. You can read shown, but you can not set it.
+9. minimised true minimises the window. minimised false shows it again at its last size and place, with no focus. It does not change shown. A hidden window stays hidden: the answer gives shown false. Ask the user to show the widget.
+10. Only the user shows or hides a window. You can read shown, but you can not set it.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -363,7 +369,7 @@ function isWidgetError(error: unknown): error is Error & { code: WidgetErrorCode
 }
 
 /** True for an error of a change of the window data in the runtime (`window_manager.errors`), with the check of {@link isWidgetError}. */
-function isWindowError(error: unknown): error is Error & { code: WindowErrorCode, lockedBy?: unknown } {
+function isWindowError(error: unknown): error is Error & { code: WindowErrorCode, lockedBy?: unknown, unlock?: boolean } {
   if (!(error instanceof Error) || error.name !== 'WindowError') return false
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
@@ -762,6 +768,8 @@ export interface ModeSetting {
 export interface ModeSettings {
   file: string
   modes: ModeSetting[]
+  /** `window.protectChoices` (`window_manager.agent_choices`). False when the key is missing or the file does not parse. */
+  protectChoices: boolean
   /** The file exists and can not be read, is not JSON, or does not match. Each mode is then on, and no switch writes the file. */
   error?: string
 }
@@ -834,7 +842,17 @@ export class McpSettingsService extends Service {
   async modes(): Promise<ModeSettings> {
     const settings = await readSettings(this.settingsFile)
     const modes = MODES.map((mode) => ({ name: mode.name, goal: mode.goal, setting: mode.setting, on: mode.setting === null ? true : settings.on[mode.name] }))
-    return settings.error === undefined ? { file: this.settingsFile, modes } : { file: this.settingsFile, modes, error: settings.error }
+    return { file: this.settingsFile, modes, protectChoices: settings.protectChoices, ...(settings.error === undefined ? {} : { error: settings.error }) }
+  }
+
+  /** Write one settings object and read the modes back. A write error leaves the file as it was. */
+  private async storeSettings(next: Record<string, unknown>): Promise<SetModeResult> {
+    try {
+      await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
+    } catch (error) {
+      return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
+    }
+    return { ok: true, settings: await this.modes() }
   }
 
   /**
@@ -848,13 +866,23 @@ export class McpSettingsService extends Service {
       const loaded = await loadSettingsFile(this.settingsFile)
       if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${this.settingsFile}.` }
       const modes = (loaded.raw.modes ?? {}) as Record<string, unknown>
-      const next = { ...loaded.raw, modes: { ...modes, [mode]: on } }
-      try {
-        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
-      } catch (error) {
-        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
-      }
-      return { ok: true, settings: await this.modes() }
+      return this.storeSettings({ ...loaded.raw, modes: { ...modes, [mode]: on } })
+    }
+    return this.queued(run)
+  }
+
+  /**
+   * window_manager.agent_choices: write `window.protectChoices`. The next `window_set` reads it.
+   * @param on - true while an agent must not change a field the operator chose.
+   * @returns the modes after the write, or `settings-unreadable` or `write-failed`. A refusal writes nothing.
+   */
+  setProtectChoices(on: boolean): Promise<SetModeResult> {
+    const run = async (): Promise<SetModeResult> => {
+      const loaded = await loadSettingsFile(this.settingsFile)
+      if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${this.settingsFile}.` }
+      const current = loaded.raw.window
+      const window = current !== null && typeof current === 'object' && !Array.isArray(current) ? current as Record<string, unknown> : {}
+      return this.storeSettings({ ...loaded.raw, window: { ...window, protectChoices: on } })
     }
     return this.queued(run)
   }
@@ -974,7 +1002,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (error instanceof ModeOffError) return modeOff(error.mode)
     if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
-    if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
+    if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code !== 'window-locked' ? undefined : error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : error.unlock === true ? UNLOCK_OFF_NEXT_STEP : undefined })
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -1059,8 +1087,8 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       locked: z.boolean().exactOptional(),
       x: z.number().int().exactOptional(),
       y: z.number().int().exactOptional(),
-      width: z.number().int().exactOptional(),
-      height: z.number().int().exactOptional(),
+      width: z.number().int().exactOptional(), height: z.number().int().exactOptional(),
+      minimised: z.boolean().exactOptional(),
     }).strict()
     const mcp = new McpServer(
       { name: 'berberine', version: '0.0.0' },
@@ -1225,23 +1253,23 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
-      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, and chosen. chosen names the fields that the user set; window_set can not change them.',
+      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, minimised, and chosen, plus protectChoices. chosen names the fields that the user set. While protectChoices is false, window_set can change them and drops those names from chosen. While it is true, such a field gives operator-choice.',
       inputSchema: lenient(windowGetInput),
       annotations: { readOnlyHint: true },
-    }, tool(windowGetInput, ({ slug }) => {
+    }, tool(windowGetInput, async ({ slug }) => {
       windowSlug(slug)
-      return { slug, window: records.windowData(slug) }
+      return { slug, protectChoices: (await readSettings(settingsFile)).protectChoices, window: records.windowData(slug) }
     }, { mode: 'window' }))
 
     mcp.registerTool('window_set', {
-      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user.',
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), or minimised. While protectChoices of window_get is true, a field in chosen gives operator-choice. x and y of a locked window give window-locked, and the call then changes no field. While protectChoices is false, window_set with locked false unlocks the window. minimised true minimises; false restores at the last size and place with no focus, and shown stays as it was. A value that you set is not a choice of the user.',
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)
-      return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
+      return { slug, window: await records.setWindow(slug, change, { by: 'agent', protectChoices: (await readSettings(settingsFile)).protectChoices }) }
     }, {
       mode: 'window',
-      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, or width and height together, each as a whole number. Call widget_guide with mode "window" for the rules.',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, or minimised true or false, each size as a whole number. Call widget_guide with mode "window" for the rules.',
     }))
     return mcp
   }

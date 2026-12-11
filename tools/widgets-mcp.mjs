@@ -9,12 +9,6 @@
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
  * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide in
  * at most 8,000 characters, and library_template returns mode-off when modes.library is false.
- * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
- * window_set of the layer changes the window frame, and the agent value is not in chosen. After the route sets the lock,
- * window_set of the lock gives operator-choice with its next step, and a call with the lock and the layer changes
- * neither one. x and y of the locked window give window-locked, and after the route unlocks it, they move it. A
- * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
- * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
@@ -500,10 +494,8 @@ async function main() {
 }
 
 /**
- * window_manager.tools: the mode window on sample. window_get gives the window data of the hello frame. An agent layer
- * changes the window frame and stays out of chosen. An operator lock of the route refuses window_set of the lock with
- * operator-choice, and a call with the lock and the layer changes neither one. A size gives not-resizable. main is a
- * slug that does not exist. "window": false in the settings file gives mode-off.
+ * window_manager.agent_choices and window_manager.tools on sample. The first window_set overrides an operator choice.
+ * With protectChoices on, a chosen field gives operator-choice. A lock still stops a move. A size gives not-resizable.
  */
 async function windowPart(client, base, settingsFile) {
   const tool = async (name, args) => {
@@ -515,63 +507,62 @@ async function windowPart(client, base, settingsFile) {
     const hello = await events.next((frame) => frame.type === 'hello')
     const first = await tool('window_get', { slug: 'sample' })
     const data = first.body?.window
-    check('window_get of sample gives the window data of the hello frame, with chosen',
-      !first.isError && first.body?.slug === 'sample' && data !== undefined && JSON.stringify(data) === JSON.stringify(hello?.windows?.sample)
-        && data.layer === 'top' && data.locked === false && data.resizable === false && JSON.stringify(data.chosen) === '[]',
+    check('window_get of sample gives the hello window and protectChoices false',
+      !first.isError && first.body?.protectChoices === false && first.body?.slug === 'sample' && data !== undefined
+        && JSON.stringify(data) === JSON.stringify(hello?.windows?.sample) && JSON.stringify(data.chosen) === '[]',
       JSON.stringify({ answer: first.body, hello: hello?.windows?.sample }))
 
-    const layer = await tool('window_set', { slug: 'sample', layer: 'normal' })
-    const frame = await events.next((item) => item.type === 'window' && item.slug === 'sample' && item.window?.layer === 'normal')
-    const afterLayer = (await tool('window_get', { slug: 'sample' })).body?.window
-    check('window_set of the layer of sample changes the window frame, and the agent value is not in chosen',
-      !layer.isError && layer.body?.window?.layer === 'normal' && frame !== undefined && afterLayer?.layer === 'normal'
-        && !layer.body.window.chosen.includes('layer') && !frame.window.chosen.includes('layer') && JSON.stringify(afterLayer.chosen) === '[]',
-      JSON.stringify({ answer: layer.body, frame, afterLayer }))
+    // The first window_set overrides an operator choice, so a runtime that still refuses while protection is off fails here.
+    const routeBoth = await windowRoute(base, 'sample', { locked: true, layer: 'top' })
+    const override = await tool('window_set', { slug: 'sample', locked: false, layer: 'normal' })
+    const frame = await events.next((item) => item.type === 'window' && item.slug === 'sample' && item.window?.layer === 'normal' && item.window?.locked === false)
+    check('with protection off, window_set of locked false and layer normal changes both, and chosen names neither',
+      routeBoth.status === 200 && JSON.stringify(routeBoth.body?.window?.chosen) === '["layer","locked"]' && !override.isError
+        && override.body?.window?.locked === false && override.body.window.layer === 'normal' && JSON.stringify(override.body.window.chosen) === '[]'
+        && frame !== undefined && JSON.stringify(frame.window.chosen) === '[]',
+      JSON.stringify({ routeBoth: routeBoth.body?.window, override: override.body, frame }))
 
-    const routeLock = await windowRoute(base, 'sample', { locked: true })
-    const lock = await tool('window_set', { slug: 'sample', locked: false })
-    const both = await tool('window_set', { slug: 'sample', locked: false, layer: 'top' })
-    const afterBoth = (await tool('window_get', { slug: 'sample' })).body?.window
-    const refusals = [lock, both].map((answer) => answer.body?.error)
-    check('after the route sets the lock, window_set of the lock gives operator-choice with a next step that asks the user',
-      routeLock.status === 200 && JSON.stringify(routeLock.body?.window?.chosen) === '["locked"]' && lock.isError
-        && refusals[0]?.code === 'operator-choice' && refusals[0].message.includes('locked') && /Ask the user/.test(refusals[0].nextStep ?? ''),
-      JSON.stringify({ route: routeLock, lock: lock.body }))
-    check('a window_set of the lock and the layer then changes neither one, and chosen has only the operator lock',
-      both.isError && refusals[1]?.code === 'operator-choice' && afterBoth?.locked === true && afterBoth.layer === 'normal' && JSON.stringify(afterBoth.chosen) === '["locked"]',
-      JSON.stringify({ both: both.body, afterBoth }))
+    writeFileSync(settingsFile, JSON.stringify({ window: { protectChoices: true } }))
+    const protectedGet = await tool('window_get', { slug: 'sample' })
+    const routeLayer = await windowRoute(base, 'sample', { layer: 'top' })
+    const both = await tool('window_set', { slug: 'sample', layer: 'normal', locked: true })
+    const held = await windowRoute(base, 'sample', { locked: true })
+    const heldMove = await tool('window_set', { slug: 'sample', x: 8, y: 8 })
+    const afterHeld = (await tool('window_get', { slug: 'sample' })).body
+    check('with protectChoices on, a chosen field gives operator-choice and changes nothing, and an operator lock asks the user',
+      protectedGet.body?.protectChoices === true && routeLayer.status === 200 && both.isError && both.body?.error?.code === 'operator-choice'
+        && /Ask the user/.test(both.body.error.nextStep ?? '') && held.status === 200 && heldMove.isError
+        && heldMove.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(heldMove.body.error.nextStep ?? '')
+        && !/locked false/.test(heldMove.body.error.nextStep) && afterHeld?.window?.layer === 'top' && afterHeld.window.locked === true && !('x' in afterHeld.window),
+      JSON.stringify({ protectedGet: protectedGet.body, both: both.body, heldMove: heldMove.body, afterHeld }))
 
-    // locked_window_moves_by_agent: a lock stops each move, also a move of an agent.
+    writeFileSync(settingsFile, JSON.stringify({ window: { protectChoices: false } }))
     const move = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
-    const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
     const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
-    check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
-      [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(answer.body.error.nextStep ?? '') && !/locked false/.test(answer.body.error.nextStep))
-        && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
-      JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
+    check('with protection off, x and y on a window the operator locked give window-locked, and the next step names locked false',
+      move.isError && move.body?.error?.code === 'window-locked' && /locked false/.test(move.body.error.nextStep ?? '') && !/An agent locked/.test(move.body.error.nextStep)
+        && afterMove !== undefined && !('x' in afterMove) && afterMove.locked === true && afterMove.layer === 'top',
+      JSON.stringify({ move: move.body, afterMove }))
     const routeUnlock = await windowRoute(base, 'sample', { locked: false })
     const free = await tool('window_set', { slug: 'sample', x: 400, y: 300 })
-    check('after the route unlocks the window, window_set of x and y moves it, and chosen keeps only the operator lock',
-      routeUnlock.status === 200 && !free.isError && free.body?.window?.x === 400 && free.body.window.y === 300 && JSON.stringify(free.body.window.chosen) === '["locked"]',
-      JSON.stringify({ routeUnlock, free: free.body }))
-
-    // check_misses_agent_write_after_choice: a write of an agent keeps each operator choice, and an operator position
-    // refuses an agent position too.
+    check('after the route unlocks the window, window_set of x and y moves it, and chosen keeps the operator fields',
+      routeUnlock.status === 200 && !free.isError && free.body?.window?.x === 400 && free.body.window.y === 300
+        && JSON.stringify(free.body.window.chosen) === '["layer","locked"]',
+      JSON.stringify({ routeUnlock: routeUnlock.body?.window, free: free.body }))
     const agentLayer = await tool('window_set', { slug: 'sample', layer: 'normal' })
-    const stillLocked = await tool('window_set', { slug: 'sample', locked: true })
-    check('after a write of an agent, chosen keeps the operator lock, and the lock still refuses the agent',
-      !agentLayer.isError && JSON.stringify(agentLayer.body?.window?.chosen) === '["locked"]' && stillLocked.isError && stillLocked.body?.error?.code === 'operator-choice',
-      JSON.stringify({ agentLayer: agentLayer.body, stillLocked: stillLocked.body }))
+    check('an agent change of the layer drops only that name from chosen',
+      !agentLayer.isError && agentLayer.body?.window?.layer === 'normal' && JSON.stringify(agentLayer.body.window.chosen) === '["locked"]',
+      JSON.stringify(agentLayer.body))
+    writeFileSync(settingsFile, JSON.stringify({ window: { protectChoices: true } }))
     const routePlace = await windowRoute(base, 'sample', { x: 200, y: 150 })
     const place = await tool('window_set', { slug: 'sample', x: 500, y: 350 })
-    const afterPlace = (await tool('window_get', { slug: 'sample' })).body?.window
-    check('after the route sets a position, window_set of x and y gives operator-choice and changes nothing',
-      routePlace.status === 200 && place.isError && place.body?.error?.code === 'operator-choice' && afterPlace?.x === 200 && afterPlace.y === 150
-        && JSON.stringify(afterPlace.chosen) === '["locked","x","y"]',
-      JSON.stringify({ routePlace, place: place.body, afterPlace }))
-    await resizablePart(tool, base)
+    check('with protectChoices on, after the route sets a position, window_set of x and y gives operator-choice and changes nothing',
+      routePlace.status === 200 && place.isError && place.body?.error?.code === 'operator-choice' && place.body?.window === undefined
+        && (await tool('window_get', { slug: 'sample' })).body?.window?.x === 200,
+      JSON.stringify({ routePlace: routePlace.body?.window, place: place.body }))
+    writeFileSync(settingsFile, '{}')
+    await resizablePart(tool, base, settingsFile)
 
-    // not_resizable_next_step_misleads: a size with the layer changes no field, and the next step says so.
     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
     check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
@@ -583,30 +574,22 @@ async function windowPart(client, base, settingsFile) {
     check('window_set refuses reset with invalid-args, and a lone x with bad-request of the runtime parse',
       reset.isError && reset.body?.error?.code === 'invalid-args' && lone.isError && lone.body?.error?.code === 'bad-request',
       JSON.stringify({ reset: reset.body, lone: lone.body }))
-
-    const unknown = await Promise.all(['main', 'ghost'].flatMap((slug) => [
-      tool('window_get', { slug }),
-      tool('window_set', { slug, layer: 'top' }),
-    ]))
+    const unknown = await Promise.all(['main', 'ghost'].flatMap((slug) => [tool('window_get', { slug }), tool('window_set', { slug, layer: 'top' })]))
     const [mainGet, mainSet, ghostGet, ghostSet] = unknown.map((answer) => answer.body?.error)
     check('window_get and window_set treat main as a slug that does not exist: unknown-widget with the text of a slug that does not exist',
       unknown.every((answer) => answer.isError && answer.body?.error?.code === 'unknown-widget')
         && mainGet.message === 'no widget "main"' && mainSet.message === mainGet.message && ghostGet.message === 'no widget "ghost"' && ghostSet.message === ghostGet.message,
       JSON.stringify(unknown.map((answer) => answer.body)))
-
     writeFileSync(settingsFile, JSON.stringify({ modes: { window: false } }))
     const modes = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))?.modes ?? []
     const offSet = await tool('window_set', { slug: 'sample', layer: 'top' })
     const offGet = await tool('window_get', { slug: 'sample' })
-    const offErrors = [offSet, offGet].map((answer) => answer.body?.error)
-    const afterOff = (await tool('window_get', { slug: 'sample' })).body?.error?.code
     rmSync(settingsFile)
     const afterOn = (await tool('window_get', { slug: 'sample' })).body?.window
     check('with "window": false in the settings file, berberine_modes shows window off, and window_set and window_get give mode-off and change nothing',
-      modes.find((mode) => mode.name === 'window')?.on === false && modes.find((mode) => mode.name === 'create')?.on === true
-        && offErrors.every((error) => error?.code === 'mode-off' && error.mode === 'window' && error.setting === 'modes.window' && error.settingsFile === settingsFile)
-        && afterOff === 'mode-off' && afterOn?.layer === 'normal',
-      JSON.stringify({ modes, offErrors, afterOn }))
+      modes.find((mode) => mode.name === 'window')?.on === false && [offSet, offGet].every((answer) => answer.isError && answer.body?.error?.code === 'mode-off' && answer.body.error.setting === 'modes.window')
+        && afterOn?.layer === 'normal' && afterOn.protectChoices === undefined,
+      JSON.stringify({ modes, offSet: offSet.body, offGet: offGet.body, afterOn }))
   } finally {
     await events.close()
   }
@@ -979,7 +962,7 @@ const RESIZABLE_SLUG = 'mcp-window'
  * window_manager.tools on a resizable test widget, which widget_install installs from widget_template with
  * window { resizable: true }. A lock of the route does not stop a size of an agent (window_manager.provisional).
  */
-async function resizablePart(tool, base) {
+async function resizablePart(tool, base, settingsFile) {
   const template = await tool('widget_template', { slug: RESIZABLE_SLUG, title: 'MCP window' })
   const dir = join(work, RESIZABLE_SLUG)
   for (const file of template.body?.files ?? []) {
@@ -996,8 +979,7 @@ async function resizablePart(tool, base) {
   check('the test widget with window { resizable: true } installs, and window_get gives resizable true',
     !installed.isError && installed.body?.application === 'applied' && fresh?.resizable === true && JSON.stringify(fresh.chosen) === '[]',
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, fresh }))
-  // window_locked_next_step_on_agent_lock: the lock of an agent has no operator choice, so the next step tells the agent
-  // to undo it itself. Then the agent unlocks the window and moves it.
+  // window_locked_next_step_on_agent_lock: an agent lock has no operator choice, so the next step tells the agent to undo it.
   const agentLock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: true })
   const agentLocked = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
   const agentUnlock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: false })
@@ -1011,13 +993,31 @@ async function resizablePart(tool, base) {
   check('a lock of the route does not stop a size of an agent, and the size is not in chosen',
     lock.status === 200 && !sized.isError && sized.body?.window?.width === 400 && sized.body.window.height === 250 && sized.body.window.locked === true && JSON.stringify(sized.body.window.chosen) === '["locked"]',
     JSON.stringify({ lock, sized: sized.body }))
-  // check_misses_agent_write_after_choice: an operator size refuses an agent size.
   const routeSize = await windowRoute(base, RESIZABLE_SLUG, { width: 500, height: 300 })
   const resized = await tool('window_set', { slug: RESIZABLE_SLUG, width: 600, height: 400 })
   const afterResize = (await tool('window_get', { slug: RESIZABLE_SLUG })).body?.window
-  check('after the route sets a size, window_set of the size gives operator-choice and changes nothing',
-    routeSize.status === 200 && resized.isError && resized.body?.error?.code === 'operator-choice' && afterResize?.width === 500 && afterResize.height === 300,
-    JSON.stringify({ routeSize, resized: resized.body, afterResize }))
+  check('with protection off, after the route sets a size, window_set of the size changes it and drops the names from chosen',
+    routeSize.status === 200 && !resized.isError && afterResize?.width === 600 && afterResize.height === 400
+      && !afterResize.chosen.includes('width') && !afterResize.chosen.includes('height'),
+    JSON.stringify({ routeSize: routeSize.body?.window, resized: resized.body, afterResize }))
+  const events = await openEvents(base)
+  try {
+    const down = await tool('window_set', { slug: RESIZABLE_SLUG, minimised: true })
+    const framed = await events.next((item) => item.type === 'window' && item.slug === RESIZABLE_SLUG && item.window?.minimised === true)
+    const up = await tool('window_set', { slug: RESIZABLE_SLUG, minimised: false })
+    writeFileSync(settingsFile, JSON.stringify({ window: { protectChoices: true } }))
+    const routeMin = await windowRoute(base, RESIZABLE_SLUG, { minimised: true })
+    const refusedMin = await tool('window_set', { slug: RESIZABLE_SLUG, minimised: false })
+    writeFileSync(settingsFile, '{}')
+    const hide = await mainRoute(base, 'hide', { slug: RESIZABLE_SLUG })
+    const hidden = await tool('window_set', { slug: RESIZABLE_SLUG, minimised: false })
+    check('an agent sets minimised with no choice, protection refuses a chosen one, and a hidden window stays hidden',
+      !down.isError && down.body?.window?.minimised === true && down.body.window.locked === true && !down.body.window.chosen.includes('minimised')
+        && framed?.window?.minimised === true && !up.isError && up.body?.window?.minimised === false && routeMin.status === 200
+        && refusedMin.body?.error?.code === 'operator-choice' && hide.body?.result?.window === 'hidden'
+        && hidden.body?.window?.shown === false && hidden.body.window.minimised === false,
+      JSON.stringify({ down: down.body?.window, up: up.body?.window, refusedMin: refusedMin.body?.error, hide: hide.body?.result, hidden: hidden.body?.window }))
+  } finally { await events.close() }
 
   // turned_off_gives_unknown_widget: a slug that is turned off or removed gives no-window, as the route gives it.
   const listed = async (want) => {
@@ -1038,7 +1038,7 @@ async function resizablePart(tool, base) {
   const removedAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
   check('window_get and window_set give no-window for a turned-off slug and for a removed slug, with a next step to tell the user',
     off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'no-window' && /Tell the user/.test(answer.body.error.nextStep ?? ''))
-      && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 500
+      && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 600
       && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
     JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
 }

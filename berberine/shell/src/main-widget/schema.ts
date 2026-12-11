@@ -83,7 +83,7 @@ export const ModeSchema = z.object({ name: z.string(), goal: z.string(), setting
 export type Mode = z.infer<typeof ModeSchema>
 
 /** The MCP modes and the settings file. `error`: the file does not parse, and no switch writes it. */
-export const ModesSchema = z.object({ file: z.string(), modes: z.array(ModeSchema), error: z.string().optional() })
+export const ModesSchema = z.object({ file: z.string(), modes: z.array(ModeSchema), protectChoices: z.boolean(), error: z.string().optional() })
 export const ModesAnswerSchema = z.union([ModesSchema.extend({ ok: z.literal(true) }), RefusalSchema])
 
 /** The port in mcp.json and the path of the file. `error` when the file holds no port. */

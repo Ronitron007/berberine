@@ -1,9 +1,6 @@
 /**
- * The Settings tab of the main widget (`main_widget.settings`). Each section is one view: the MCP modes, launch at login,
- * the MCP port, the widget kit and the approved agents under the closed line Advanced, and Quit as the last row. The data comes from the query `settings` of main. A switch
- * calls one action of main (`setMode`, `setLoginItem`), shows the answer at once, and then runs `refresh`, so the query
- * reads the files and Electron main again. The controls of the widget kit (`kit.pane.view`) call `kitAdd`, `kitRemove`,
- * and `setRefuseBuilds` the same way. The page talks only to the host (`widget.page_channel`).
+ * The Settings tab of the main widget (`main_widget.settings`): MCP modes with Protect my window choices, launch at login,
+ * the MCP port, the widget kit and the approved agents under Advanced, and Quit. A switch calls an action of main.
  * @module @berberine/shell/main-widget/settings
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
@@ -88,6 +85,7 @@ export function ModeSwitchesView({ modes, refresh }: { modes: unknown, refresh: 
   const control = useSwitchCall()
   const [answered, keep] = useAnswerUntilRefresh<z.infer<typeof ModesSchema>>(modes)
   const [pending, setPending] = useState<{ mode: string, on: boolean } | undefined>(undefined)
+  const [protectPending, setProtectPending] = useState<boolean | undefined>(undefined)
   const extra = { 'data-done': String(control.done), 'data-busy': control.busy ? 'true' : 'false' }
   if (modes === null || modes === undefined) return <Section title="MCP modes" dw="settings-modes" extra={extra}><Loading /></Section>
   const parsed = ModesAnswerSchema.safeParse(modes)
@@ -98,6 +96,14 @@ export function ModeSwitchesView({ modes, refresh }: { modes: unknown, refresh: 
     setPending({ mode, on })
     const result = await control.run('setMode', { mode, on })
     setPending(undefined)
+    const settings = ModesSchema.safeParse(result)
+    if (settings.success) keep(settings.data)
+    refresh()
+  }
+  async function protect(on: boolean): Promise<void> {
+    setProtectPending(on)
+    const result = await control.run('setProtectChoices', { on })
+    setProtectPending(undefined)
     const settings = ModesSchema.safeParse(result)
     if (settings.success) keep(settings.data)
     refresh()
@@ -128,6 +134,14 @@ export function ModeSwitchesView({ modes, refresh }: { modes: unknown, refresh: 
             </li>
           )
         })}
+        <li className="brnem-setting-row" data-brne="protect-choices">
+          <span className="flex min-w-0 flex-col">
+            <span className="text-[12px] font-medium text-foreground">Protect my window choices</span>
+            <span className="text-[11px] text-muted-foreground">While this is on, agents can not change a window setting that you chose.</span>
+          </span>
+          <Switch checked={protectPending ?? shown.protectChoices} disabled={control.busy || shown.error !== undefined} aria-label="Protect my window choices"
+            onCheckedChange={(next) => { void protect(next) }} data-brne="protect-choices-switch" />
+        </li>
       </ul>
       <span className="brnem-path">File <code title={shown.file} data-brne="settings-file">{shown.file}</code></span>
       <CallError message={control.error} />
@@ -219,8 +233,6 @@ function KitField({ value, setValue, placeholder, label, button, dw, disabled, o
     const text = value.trim()
     if (!disabled && text !== '') onSubmit(text)
   }
-  // The Input of shadcn has h-9 and text-base, and clsx keeps both classes of a pair, so the sizes of the section need the
-  // important modifier of Tailwind.
   return (
     <form className="flex items-center gap-2" onSubmit={submit}>
       <Input value={value} onChange={(event) => { setValue(event.target.value) }} placeholder={placeholder} aria-label={label}
@@ -230,13 +242,7 @@ function KitField({ value, setValue, placeholder, label, button, dw, disabled, o
   )
 }
 
-/**
- * The widget kit (`kit.pane.view`): the status, the kit version, the core with a lock mark, the extras with Remove, the
- * Add field, the last change, and the refused install scripts. Add, Remove, and the refuse list do nothing unless the
- * status is `ready`. While the status is `starting` or `changing`, the section reads the query `settings` again each
- * second, and it stops at `ready` or `unavailable` (`kit.pane.actions`). No event tells the page that the kit start
- * ended, so a page that opens during the start sees `ready` only through this read.
- */
+/** The widget kit (`kit.pane.view`): status, version, core, extras, and the refuse list. */
 export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => void }) {
   const change = useSwitchCall()
   const refuse = useSwitchCall()
@@ -334,9 +340,7 @@ export function WidgetKitView({ kit, refresh }: { kit: unknown, refresh: () => v
       {data.last === undefined ? null : <KitLastLine last={data.last} />}
       <div className="flex flex-col gap-1" data-brne="kit-refuse">
         <SubTitle>Refused install scripts</SubTitle>
-        <span className="text-[11px] text-muted-foreground" data-brne="kit-refuse-note">
-          The kit refuses each package on this list, also when another package needs it. A name blocks the whole package, not only its install script. The next change of the kit reads the list.
-        </span>
+        <span className="text-[11px] text-muted-foreground" data-brne="kit-refuse-note">The kit refuses each package on this list, also when another package needs it. The next change of the kit reads the list.</span>
         {!list.ok
           ? <div className="brnem-callout" data-tone="error" role="alert" data-brne="kit-refuse-error">{list.message}</div>
           : names.length === 0
@@ -449,7 +453,6 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
     if (item.success && item.data.ok) keep(item.data)
     refresh()
   }
-  // requires_approval_switch_off: a login item that waits for approval shows on, so that a click removes it.
   const registered = shown.status === undefined ? shown.openAtLogin : shown.status === 'enabled' || shown.status === 'requires-approval'
   const on = shown.settable && (pending ?? registered)
   return (
@@ -474,10 +477,7 @@ export function LaunchAtLoginView({ loginItem, refresh }: { loginItem: unknown, 
   )
 }
 
-/**
- * The widget kit and the approved agents under one closed line, Advanced (`main_widget.settings`). The sections stay
- * mounted while the line is closed, so a change of the kit that runs keeps its state.
- */
+/** The widget kit and the approved agents under one closed line, Advanced (`main_widget.settings`). */
 export function AdvancedView({ children }: { children: ReactNode }) {
   return (
     <details className="brnem-advanced" data-brne="settings-advanced">

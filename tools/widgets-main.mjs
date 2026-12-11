@@ -28,18 +28,9 @@
  *   refuses main with unknown-widget and the built-in sample with not-installed, the code of the installer. quit refuses
  *   in a CLI host with no IPC channel (unavailable). With an IPC parent that never answers, quit sends the message
  *   berberine-quit to the parent and refuses with unavailable after its limit, not a timeout of the action.
- * - main_widget.settings: widget_call of settings, setMode, and setLoginItem of main gives unknown-widget. The query
- *   settings gives the modes from the settings file, the port and the path of mcp.json (not the nonce), and no login item
- *   in a CLI host. setMode of create writes the file and keeps each other key, and widget_install then gives mode-off. A
- *   file that does not parse shows its error, and setMode refuses with settings-unreadable and keeps it. create on
- *   again: widget_install works. A third host start has an IPC parent that never answers: the query settings still
- *   gives the modes and the port, and the login item and setLoginItem give login-item-failed, not a timeout.
- * - main_widget.window_state: widget_call of show and hide of main gives unknown-widget. A Hide and a Show sent together
- *   end shown, and a queued Hide and then a forget leave no record (window_writes_skip_queued_write). Hide of sample gives the row the
- *   window hidden, a `window` frame on the events route, and the hidden state in its hello. Hide refuses main with
- *   unknown-widget and a slug with no window with no-window. An agent widget_remove keeps the hidden state of the test
- *   widget: the next widget_install comes up hidden (agent_remove_reinstall_unhides). The Remove of main ends it: the
- *   next widget_install starts it as shown. Sample stays hidden across the next host start; then Show shows it.
+ * - main_widget.settings: settings, setMode, setLoginItem, and setProtectChoices of main give unknown-widget over MCP.
+ *   setMode and setProtectChoices write the file and keep each other key. A file that does not parse gives settings-unreadable.
+ * - main_widget.window_state: Hide of sample gives the row hidden, and Show shows it again. The hidden state stays across a host start.
  * - window_manager.panel: widget_call of setLayer, setLock, and resetPosition of main gives unknown-widget. Each one
  *   refuses main with unknown-widget and a slug with no window with no-window. setLayer and setLock of sample write the
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
@@ -992,8 +983,8 @@ async function windowKeptPart() {
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
-  for (const action of ['settings', 'setMode', 'setLoginItem']) {
-    const hidden = await call('widget_call', { slug: 'main', action, args: action === 'setMode' ? { mode: 'create', on: false } : action === 'setLoginItem' ? { open: true } : {} })
+  for (const action of ['settings', 'setMode', 'setLoginItem', 'setProtectChoices']) {
+    const hidden = await call('widget_call', { slug: 'main', action, args: action === 'setMode' ? { mode: 'create', on: false } : action === 'setLoginItem' ? { open: true } : action === 'setProtectChoices' ? { on: true } : {} })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
   }
   const read = await route('main', 'settings')
@@ -1002,7 +993,7 @@ async function settingsPart(call, dir) {
   const names = settings?.modes?.modes?.map((mode) => `${mode.name}:${String(mode.setting)}:${String(mode.on)}`)
   check('the query settings gives each mode from the settings file, with interact always on',
     read.body?.ok === true && settings?.modes?.ok === true && settings.modes.file === settingsFile && settings.modes.error === undefined
-      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true","window:modes.window:true"]',
+      && settings.modes.protectChoices === false && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true","window:modes.window:true"]',
     JSON.stringify(settings?.modes))
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
@@ -1022,6 +1013,12 @@ async function settingsPart(call, dir) {
     off.body?.result?.ok === true && off.body.result.modes?.find((mode) => mode.name === 'create')?.on === false
       && JSON.stringify(written) === JSON.stringify({ note: 'kept', modes: { library: true, kit: false, create: false } }),
     JSON.stringify({ off: off.body, written }))
+  const protect = await route('main', 'setProtectChoices', { on: true })
+  const protectedFile = JSON.parse(readFileSync(settingsFile, 'utf8'))
+  check('setProtectChoices true writes window.protectChoices and keeps each other key',
+    protect.body?.result?.ok === true && protect.body.result.protectChoices === true && protectedFile.window?.protectChoices === true
+      && protectedFile.note === 'kept' && protectedFile.modes?.library === true && protectedFile.modes?.kit === false && protectedFile.modes?.create === false,
+    JSON.stringify({ protect: protect.body?.result, protectedFile }))
   const refused = await call('widget_install', { dir })
   const modes = await call('berberine_modes')
   check('with create off from the Settings tab, widget_install gives mode-off, and berberine_modes shows create off',
@@ -1033,9 +1030,10 @@ async function settingsPart(call, dir) {
   writeFileSync(settingsFile, broken)
   const brokenRead = (await route('main', 'settings')).body?.result?.modes
   const brokenSet = await route('main', 'setMode', { mode: 'create', on: true })
-  check('a settings file that does not parse shows its parse error, and setMode refuses with settings-unreadable and keeps the file',
+  const brokenProtect = await route('main', 'setProtectChoices', { on: true })
+  check('a settings file that does not parse shows its parse error, and setMode and setProtectChoices refuse with settings-unreadable and keep the file',
     typeof brokenRead?.error === 'string' && brokenRead.error.includes('not JSON') && brokenSet.body?.result?.ok === false && brokenSet.body.result.code === 'settings-unreadable'
-      && readFileSync(settingsFile, 'utf8') === broken,
+      && brokenProtect.body?.result?.code === 'settings-unreadable' && readFileSync(settingsFile, 'utf8') === broken,
     JSON.stringify({ brokenRead, brokenSet: brokenSet.body?.result, file: readFileSync(settingsFile, 'utf8') }))
 
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: false } }))

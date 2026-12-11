@@ -117,24 +117,7 @@
  * the bar view is the narrow pill and no window button shows. With the hook point in the narrow pill, the bar view
  * becomes the wide pill, the Close button and the Minimise button show, and the screen rects of the grip and of the
  * more button do not change. With the hook point on the Close button, the pill stays wide. With the hook point back on
- * the page, the pill becomes narrow, and the grip stays in place. The check saves wide.png. A click of the Minimise
- * button makes the chip, and the record has minimised true. A click of the Close button hides the window, and the
- * record has shown false. At 80 by 80, the pill stays narrow. Clicks in the bar view (mouse events of webContents.sendInputEvent) work the more button
- * and the items: Lock position makes isMovable() false, then true again. Keep on top makes isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
- * closes the menu. The Host gets each choice: the next frame has it (wm.store). A drag on the grip (mouse down and up in
- * the bar view, with the hook point moved between them) moves the window by the move of the hook point, and the Host
- * stores the position. With the lock on, the same drag does not move it. A drag to the top edge of the display stores the position that
- * getPosition() gives, not the asked point. After a reset of the position through the route, a press and a release on
- * the handle with no move store no position. With the mark of a `will-move` set, a move of the window is stored once:
- * a later window.moveTo of the page stores nothing. A window.moveTo of the page 50 ms after a drag step, inside the
- * settle time of the move, moves the window and stores nothing. A move after a change of the displays (the check of
- * Electron main that the screen events call) stores nothing. A position, the layer normal, and the lock from the bar stay through Turn
- * off and Turn on: the new window of sample has them. The check kills the host and clicks Keep on top in the gap:
- * the choice waits in Electron main, reaches the next host, and the hello of that host does not undo it. Close in the
- * menu hides the window: the window is not visible, and the record of the host has shown false. After Turn off and
- * Turn on, the new window stays hidden. The action show of main shows it again.
- * Minimise in the menu makes the window of sample a chip (window_manager.pill): the window hides, the record of the host
+ * the page, the pill becomes narrow and the grip stays in place. Minimise in the menu makes the window of sample a chip (window_manager.pill): the window hides, the record of the host
  * has minimised true, and a chip window shows at the place of the window, in its own renderer, with the title Sample
  * and the count of sample (its window.chip). The check saves chip.png in $TMPDIR/berberine-wm-chip/. A script in the
  * page of sample finds no chip element. A state write of sample changes the chip text. A drag on the chip (a press and
@@ -1780,7 +1763,7 @@ async function checkWmPill(deadline) {
   if (items !== want) return `wm: the menu of the pill does not show Keep on top, Lock position, Minimise, and Close: ${items}`
   if (menu.closed !== true || JSON.stringify(menu.after) !== JSON.stringify(pill)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
-  return await checkWmMenuCloses(deadline) ?? await checkWmAgentMarks(deadline)
+  return await checkWmMenuCloses(deadline) ?? await checkWmAgentMarks(deadline) ?? await checkWmAgentMinimise(deadline)
 }
 
 /**
@@ -1816,6 +1799,12 @@ async function checkWmMenuCloses(deadline) {
   return undefined
 }
 
+function sampleWindowSet(call) {
+  return async (args) => {
+    const result = await call('tools/call', { name: 'window_set', arguments: { slug: 'sample', ...args } })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+}
 /**
  * window_manager.pill (check_marks_not_checked_after_change): the check marks of Keep on top and Lock position follow a
  * change of an agent. window_set over MCP sets the layer normal and the lock, and the menu then shows Keep on top with
@@ -1824,10 +1813,7 @@ async function checkWmMenuCloses(deadline) {
  */
 async function checkWmAgentMarks(deadline) {
   const call = await mcpClient(deadline)
-  const tool = async (args) => {
-    const result = await call('tools/call', { name: 'window_set', arguments: { slug: 'sample', ...args } })
-    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
-  }
+  const tool = sampleWindowSet(call)
   const steps = []
   for (const [args, want] of [[{ layer: 'normal', locked: true }, { layer: 'false', lock: 'true' }], [{ layer: 'top', locked: false }, { layer: 'true', lock: 'false' }]]) {
     const set = await tool(args)
@@ -1843,6 +1829,23 @@ async function checkWmAgentMarks(deadline) {
     }
   }
   note(`wm agent marks: ${JSON.stringify(steps)}`)
+  return undefined
+}
+
+/** window_manager.agent_minimise: window_set minimised true makes the chip, and false shows the window with no focus. */
+async function checkWmAgentMinimise(deadline) {
+  const call = await mcpClient(deadline)
+  const tool = sampleWindowSet(call)
+  const before = await wmMain(deadline, 'return { bounds: read().bounds, id: window.constructor.getFocusedWindow()?.id ?? null }')
+  const down = await tool({ minimised: true })
+  const chipped = await wmMain(deadline, 'return until((wm) => wm.visible === false && wm.chip?.shown === true && wm.host?.minimised === true, 5000)')
+  const mid = await wmMain(deadline, 'return { id: window.constructor.getFocusedWindow()?.id ?? null }')
+  const up = await tool({ minimised: false })
+  const back = await wmMain(deadline, 'return until((wm) => wm.visible === true && wm.chip === null && window.isFocused() === false, 5000)')
+  const after = await wmMain(deadline, 'return { bounds: read().bounds, focused: window.isFocused(), id: window.constructor.getFocusedWindow()?.id ?? null }')
+  if (down.isError || down.body?.window?.chosen?.includes('minimised') === true || chipped?.ok !== true) return `wm: window_set minimised true did not make the chip: ${JSON.stringify({ down: down.body, chipped })}`
+  if (up.isError || back?.ok !== true || after?.focused !== false || after?.id !== mid?.id) return `wm: an agent restore focused the window: ${JSON.stringify({ mid, after, up: up.body })}`
+  if (after?.bounds?.x !== before?.bounds?.x || after?.bounds?.y !== before?.bounds?.y || after?.bounds?.width !== before?.bounds?.width || after?.bounds?.height !== before?.bounds?.height) return `wm: an agent restore did not use the last size and place: ${JSON.stringify({ before, after })}`
   return undefined
 }
 
@@ -4838,6 +4841,7 @@ function settingsReadExpression() {
   }),
   modesDone: Number(document.querySelector('[data-brne=settings-modes]')?.dataset.done ?? 'NaN'),
   modesBusy: document.querySelector('[data-brne=settings-modes]')?.dataset.busy ?? null,
+  protect: (() => { const row = document.querySelector('[data-brne=protect-choices]'); const node = row?.querySelector('[data-brne=protect-choices-switch]'); return node == null ? null : { checked: node.getAttribute('aria-checked'), after: row.previousElementSibling?.dataset.mode ?? null } })(),
   settingsFile: document.querySelector('[data-brne=settings-file]')?.textContent ?? null,
   settingsError: document.querySelector('[data-brne=settings-error]')?.textContent ?? null,
   agents: document.querySelector('[data-brne=agents-note]')?.textContent ?? null,
@@ -4905,7 +4909,7 @@ async function checkMainSettings(target, deadline) {
   const mcpFile = JSON.parse(readFileSync(portFile, 'utf8'))
   if (read.problems.length > 0) return `main settings: the tab shows a problem: ${JSON.stringify(read.problems)}`
   const modes = read.modes.map((mode) => `${mode.mode}:${mode.always ? 'always' : String(mode.checked)}`)
-  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true","window:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
+  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true","window:true"]' || read.protect?.checked !== 'false' || read.protect?.after !== 'window') return `main settings: the modes are ${JSON.stringify(modes)}, protect ${JSON.stringify(read.protect)}`
   if (read.settingsFile !== settingsFile) return `main settings: the settings file is ${String(read.settingsFile)}, not ${settingsFile}`
   if (read.agents === null || !read.agents.includes('not built yet')) return `main settings: no note of the approved agents: ${String(read.agents)}`
   if (read.port !== String(mcpFile.port) || read.portFile !== portFile) return `main settings: the tab shows the port ${String(read.port)} at ${String(read.portFile)}, mcp.json has ${String(mcpFile.port)} at ${portFile}`
@@ -4914,7 +4918,6 @@ async function checkMainSettings(target, deadline) {
     return `main settings: in a dev run, the launch-at-login switch must be off and disabled with its note: ${JSON.stringify({ login: read.login, note: read.loginNote })}`
   }
 
-  // A dev run never registers a login item: a set through main refuses, and Electron main calls no setLoginItemSettings.
   await withLoginItem(deadline, `function () {
     const app = this.app
     globalThis.__berberineSmokeLogin = { calls: [], own: Object.getOwnPropertyDescriptor(app, 'setLoginItemSettings') }
@@ -4947,8 +4950,6 @@ async function checkMainSettings(target, deadline) {
   if (login.calls !== 0) return `main settings: Electron main called setLoginItemSettings ${String(login.calls)} times in a dev run`
   if (login.openAtLogin !== false || login.status === 'enabled' || login.status === 'requires-approval') return `main settings: macOS has a login item for the dev app: ${JSON.stringify(login)}`
   if (read.loginStatus !== login.status) return `main settings: the tab shows the status ${String(read.loginStatus)}, macOS gives ${String(login.status)}`
-  // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
-  // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
     const names = ['settings-modes', 'settings-login', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
@@ -4962,7 +4963,6 @@ async function checkMainSettings(target, deadline) {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
   await shootMain('settings.png', deadline, SETTINGS_SHOTS)
-  // The kit checks below read and press the controls of the kit section, so Advanced opens.
   await evaluate(target.webSocketDebuggerUrl, "(() => { const node = document.querySelector('[data-brne=settings-advanced]'); if (node !== null) node.open = true; return true })()", deadline)
 
   // The switch of create writes the settings file, and the next widget_install reads it.
@@ -4980,7 +4980,7 @@ async function checkMainSettings(target, deadline) {
   if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
   const turn = async (mode = 'create') => {
     const before = (await pollSettings(target, soon(), () => true)).value?.modesDone
-    if (await clickMain(target, `[data-brne=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
+    if (await clickMain(target, mode.startsWith('[') ? mode : `[data-brne=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`
     const ended = await pollSettings(target, soon(), (value) => value.modesDone === before + 1 && value.modesBusy === 'false')
     return ended.ok ? undefined : `the call of the switch did not end: ${JSON.stringify(ended.value)}`
   }
@@ -5023,6 +5023,10 @@ async function checkMainSettings(target, deadline) {
   if (changed.isError || changed.body?.window?.layer !== 'normal' || changed.body.window.chosen?.includes('layer') !== false) return `main settings: with window on again, window_set did not change the layer: ${JSON.stringify(changed.body)}`
   const windowOnShown = await pollSettings(target, soon(), (value) => windowMode(value)?.checked === 'true')
   if (!windowOnShown.ok) return `main settings: the switch of window does not show on: ${JSON.stringify(windowOnShown.value)}`
+  const protect = await turn('[data-brne=protect-choices-switch]')
+  if (protect !== undefined || settingsFileValue()?.window?.protectChoices !== true) return `main settings: the protect switch did not write protectChoices: ${protect ?? JSON.stringify(settingsFileValue())}`
+  const protectShown = await pollSettings(target, soon(), (value) => value.protect?.checked === 'true')
+  if (!protectShown.ok) return `main settings: Protect my window choices does not show on: ${JSON.stringify(protectShown.value)}`
 
   const removed = await tool('widget_remove', { slug: 'smoke-settings' })
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`

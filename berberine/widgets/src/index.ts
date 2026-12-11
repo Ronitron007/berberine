@@ -291,7 +291,7 @@ export interface WindowData {
   width: number
   height: number
   resizable: boolean
-  /** True while the window is a chip (`window_manager.pill`). Only the operator changes it. */
+  /** True while the window is a chip (`window_manager.pill`). The operator and an agent change it. */
   minimised: boolean
   /** The stored place of the chip (`window_manager.pill`). Missing when the chip has none: it then opens at the place of the window. */
   chipX?: number
@@ -321,21 +321,23 @@ export type WindowErrorCode = keyof typeof WINDOW_ERROR_STATUS
 export class WindowError extends Error {
   readonly code: WindowErrorCode
   readonly status: number
-  /** For `window-locked`: who set the lock. An agent can undo the lock of an agent, and only the operator can undo the lock of the operator. */
+  /** For `window-locked`: who set the lock, and `unlock` when choice protection is off so the next step names `locked false`. */
   readonly lockedBy?: WindowCaller
+  readonly unlock?: boolean
 
-  constructor(code: WindowErrorCode, message: string, options: { lockedBy?: WindowCaller } = {}) {
+  constructor(code: WindowErrorCode, message: string, options: { lockedBy?: WindowCaller, unlock?: boolean } = {}) {
     super(message)
     this.name = 'WindowError'
     this.code = code
     this.status = WINDOW_ERROR_STATUS[code]
     if (options.lockedBy !== undefined) this.lockedBy = options.lockedBy
+    if (options.unlock === true) this.unlock = true
   }
 }
 
 /**
- * One change of the window data by the operator (`window_manager.route`). Each value is an operator choice. `x` and
- * `y` come together, and `width` and `height` come together. `reset` deletes the position and its choice.
+ * One change of the window data (`window_manager.route`, `window_manager.tools`). An operator value is a choice.
+ * `minimised` is also an agent value and is not a choice (`window_manager.agent_minimise`). `reset` deletes the position.
  */
 export interface WindowChange {
   layer?: WindowLayer
@@ -344,28 +346,26 @@ export interface WindowChange {
   y?: number
   width?: number
   height?: number
+  /** An agent may set it (`window_manager.agent_minimise`). An operator value is a choice; an agent value is not. */
+  minimised?: boolean
   reset?: true
 }
 
 /**
- * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
- * also `shown`, `minimised`, and `chipX`/`chipY`. Only the route takes them: the Close in the more menu of the pill
- * sends `shown` false, Minimise sends `minimised` true, a click on the chip sends `minimised` false, and a drag on the
- * chip sends `chipX` and `chipY` (`window_manager.pill`). The service method `setWindow` refuses them, so the panel
- * shows and hides a window only with `setWindowShown`, and an agent (`window_set`) can not change the shown state, the
- * minimised state, or the chip place.
+ * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a window change, or also `shown`
+ * and `chipX`/`chipY`. The Close of the pill sends `shown` false, and a drag on the chip sends `chipX` and `chipY`.
+ * The operator service refuses those two. An agent can set `minimised` and can not set `shown` or the chip place.
  */
 interface WindowRouteChange extends WindowChange {
   shown?: boolean
-  minimised?: boolean
   chipX?: number
   chipY?: number
 }
 
 /**
  * Who makes a change of the window data. A value of the `operator`, on the bar or in the panel, is an operator choice.
- * A value of an `agent`, through `window_set` (`window_manager.tools`), is not one. An agent can not change a field with
- * an operator choice, it can not move a locked window, and it can not reset the position.
+ * A value of an `agent`, through `window_set` (`window_manager.tools`), is not one. While `protectChoices` is on, an
+ * agent can not change a field with an operator choice. A lock stops a move. An agent can not reset the position.
  */
 export type WindowCaller = 'operator' | 'agent'
 
@@ -599,7 +599,7 @@ interface Runtime {
   setWindowShown(slug: string, shown: boolean): Promise<void>
   windowData(slug: string): WindowData
   windowKnown(slug: string): boolean
-  setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
+  setWindow(slug: string, change: unknown, by: WindowCaller, protectChoices?: boolean): Promise<WindowData>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
   committed(slug: string): string | undefined
@@ -656,21 +656,19 @@ function chipText(value: unknown): string | undefined {
 }
 
 /**
- * Parse the body of `POST /api/widget-windows/<slug>` (`window_manager.route`) at the boundary.
- * @param route - true for the body of the route: it can also hold `shown`, the Close of the pill, and `minimised`, the
- *   Minimise of the pill and the click on the chip.
+ * Parse a window change at the boundary. `route` also takes `shown` and the chip place. `agent` also takes `minimised`.
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
-function parseWindowChange(body: unknown, route = false): WindowRouteChange {
+function parseWindowChange(body: unknown, route = false, agent = false): WindowRouteChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
   const { layer, locked, x, y, width, height, reset, ...rest } = body as Record<string, unknown>
   const { shown, minimised, chipX, chipY, ...others } = rest
-  const unknown = Object.keys(route ? others : rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, chipX and chipY, ' : ''}or reset`)
+  const unknown = Object.keys(route ? others : agent ? { ...others, ...(shown === undefined ? {} : { shown }), ...(chipX === undefined ? {} : { chipX }), ...(chipY === undefined ? {} : { chipY }) } : rest)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, chipX and chipY, ' : agent ? 'minimised, ' : ''}or reset`)
   const change: WindowRouteChange = {}
   if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
-  if (route && minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
+  if ((route || agent) && minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
   if (route && (chipX !== undefined || chipY !== undefined)) {
     if (!Number.isSafeInteger(chipX) || !Number.isSafeInteger(chipY)) refuse('chipX and chipY must come together, as whole numbers of screen points')
     change.chipX = chipX as number
@@ -985,16 +983,15 @@ export class WidgetRecordsService extends Service {
    * `POST /api/widget-windows/<slug>` (window_manager.route). Each value is an operator choice, and `reset` deletes the
    * position and its choice. The controls of the main widget call it.
    *
-   * window_manager.tools: with `by: 'agent'`, the change is one of `window_set`, on the same parse and write. Its values
-   * are not operator choices, so `chosen` stays. A field with an operator choice refuses the whole change, a position
-   * for a locked window refuses it too, and an agent change can not hold `reset`.
+   * window_manager.tools: with `by: 'agent'`, the change is one of `window_set`. Its values are not choices. While
+   * `protectChoices` is on, a field in `chosen` refuses the change. While it is off, the write drops those names from
+   * `chosen`. An agent may set `minimised`. It still can not set `shown`, the chip place, or `reset`. A lock stops a move.
    * @returns the whole window data after the write.
-   * @throws {WindowError} the refusals of the route: `unknown-widget` for the main widget, `no-window` for a slug with no
-   *   live or failed entry, `not-resizable`, and `bad-request`. An agent change also gives `operator-choice` and
-   *   `window-locked`. A refused change writes nothing.
+   * @throws {WindowError} the refusals of the route, and `operator-choice` and `window-locked` for an agent. A refusal
+   *   writes nothing.
    */
-  setWindow(slug: string, change: WindowChange, options: { by?: WindowCaller } = {}): Promise<WindowData> {
-    return guard(() => runtimeOf(this).setWindow(slug, change, options.by ?? 'operator'))
+  setWindow(slug: string, change: WindowChange, options: { by?: WindowCaller, protectChoices?: boolean } = {}): Promise<WindowData> {
+    return guard(() => runtimeOf(this).setWindow(slug, change, options.by ?? 'operator', options.protectChoices === true))
   }
 
   /**
@@ -2275,20 +2272,19 @@ export function apply(ctx: Context, config: Config): void {
   /**
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
    * `chosen`. `reset` deletes the position and its choice. `shown` is the Close of the pill (window_manager.pill): it
-   * writes the shown state as the Hide of main does (main_widget.window_state), in the same record write, and `chosen`
-   * does not name it. `minimised` is the Minimise of the pill and the click on the chip: `chosen` names it. Only the
-   * route gives `shown` and `minimised`, always with `by` `operator`.
+   * writes the shown state and `chosen` does not name it. `minimised` from the pill is a choice. An agent may also set
+   * `minimised` (`window_manager.agent_minimise`); that value is not a choice.
    *
-   * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` and the lock at its
-   * turn on the write chain, so an operator choice or a lock that lands just before it refuses it. A lock stops each
-   * move, also a move of an agent, and not a resize (`window_manager.provisional`).
+   * window_manager.tools: an agent change reads `chosen` and the lock on the write chain. While `protectChoices` is on,
+   * a field in `chosen` refuses the change. While it is off, the change writes the field and drops its name from
+   * `chosen`. A lock stops each move, also while protection is off, and not a resize or `minimised`.
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
-   *   `not-resizable` for a size of a slug whose window does not resize, `operator-choice` for an agent change of a field
-   *   with an operator choice, `window-locked` for an agent position of a locked window, and `bad-request` for an agent
-   *   change with `reset`. A refused change writes nothing.
+   *   `not-resizable` for a size of a slug whose window does not resize, `operator-choice` while protection is on,
+   *   `window-locked` for an agent position of a locked window, and `bad-request` for an agent change with `reset`.
+   *   A refused change writes nothing.
    */
-  async function setWindow(slug: string, change: WindowRouteChange, by: WindowCaller): Promise<WindowData> {
+  async function setWindow(slug: string, change: WindowRouteChange, by: WindowCaller, protectChoices = false): Promise<WindowData> {
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     if (!widgets.has(slug)) throw new WindowError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
     if (by === 'agent' && change.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
@@ -2298,10 +2294,10 @@ export function apply(ctx: Context, config: Config): void {
       const named = WINDOW_CHOICES.filter((field) => change[field] !== undefined)
       if (by === 'agent') {
         const taken = named.filter((field) => chosen.has(field))
-        if (taken.length > 0) throw new WindowError('operator-choice', `the operator chose ${taken.join(' and ')} of the window of ${slug}, so an agent can not change ${taken.length === 1 ? 'it' : 'them'}; nothing changed`)
+        if (protectChoices && taken.length > 0) throw new WindowError('operator-choice', `the operator chose ${taken.join(' and ')} of the window of ${slug}, so an agent can not change ${taken.length === 1 ? 'it' : 'them'}; nothing changed`)
         if (change.x !== undefined && windowData(slug, current).locked) {
           const lockedBy: WindowCaller = chosen.has('locked') ? 'operator' : 'agent'
-          throw new WindowError('window-locked', `the window of ${slug} is locked by ${lockedBy === 'operator' ? 'the operator' : 'an agent'}, so it does not move; nothing changed`, { lockedBy })
+          throw new WindowError('window-locked', `the window of ${slug} is locked by ${lockedBy === 'operator' ? 'the operator' : 'an agent'}, so it does not move; nothing changed`, { lockedBy, unlock: !protectChoices })
         }
       }
       const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
@@ -2321,7 +2317,7 @@ export function apply(ctx: Context, config: Config): void {
         next.width = change.width
         next.height = change.height
       }
-      if (by === 'operator') for (const field of named) chosen.add(field)
+      for (const field of named) if (by === 'operator') chosen.add(field); else if (!protectChoices) chosen.delete(field)
       if (change.reset === true) {
         delete next.x
         delete next.y
@@ -2397,7 +2393,7 @@ export function apply(ctx: Context, config: Config): void {
     setWindowShown: (slug, shown) => admit(() => setWindowShown(slug, shown)),
     windowData: windowOf,
     windowKnown: (slug) => windowRoutes.has(slug),
-    setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
+    setWindow: (slug, change, by, protectChoices) => admit(async () => setWindow(slug, parseWindowChange(change, false, by === 'agent'), by, protectChoices === true)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     changes,
     cursor,

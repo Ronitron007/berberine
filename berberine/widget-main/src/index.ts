@@ -20,7 +20,7 @@
  * stall in them is not blamed on this widget. The other code of each action runs in its call, so a loop there is blamed
  * on this widget within 2 s (as_host_covers_main_handlers, decision `widget.watchdog_rule`).
  *
- * The query `settings` and the mutations `setMode` and `setLoginItem` are the host half of the Settings tab
+ * The query `settings` and the mutations `setMode`, `setProtectChoices`, and `setLoginItem` are the host half of the Settings tab
  * (`main_widget.settings`). The modes and the port come from the service `mcpSettings` of `@berberine/mcp`, which
  * reads the files that the MCP tools read. The launch-at-login switch goes to Electron main over the IPC channel of the
  * host (the message `berberine-login-item`), because the page talks only to the host. Electron main sets the login
@@ -45,7 +45,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
-import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
+import type { CreationErrorCode, McpSettingsService, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal } from '@berberine/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
@@ -458,16 +458,12 @@ const TEST_MAIN_STALL_ENV = 'BERBERINE_TEST_MAIN_STALL_MS'
 export function apply(ctx: Context): void {
   const records = ctx.widgetRecords
   /**
-   * as_host_covers_main_handlers: a call to a service of the host (the plugin manager, the installer, the install
-   * records, the MCP settings) runs as host code, outside the watchdog slot of this widget. Each other line of an action
-   * runs in its call, so a loop there is blamed on `main` within 2 s (decision `widget.watchdog_rule`).
+   * as_host_covers_main_handlers: a host service call runs outside the watchdog slot of this widget.
    */
   const host = <T>(fn: () => T): T => records.asHost(fn)
   const testStallMs = Math.max(0, Number(process.env[TEST_MAIN_STALL_ENV] ?? 0) || 0)
   function testStall(): void {
-    for (const end = Date.now() + testStallMs; Date.now() < end;) {
-      // A busy loop in the code of main: the watchdog sees no heartbeat for this time.
-    }
+    for (const end = Date.now() + testStallMs; Date.now() < end;) { /* a busy loop: the watchdog sees no heartbeat */ }
   }
 
   /**
@@ -789,14 +785,16 @@ export function apply(ctx: Context): void {
     return result.setting
   }
 
-  /** Turn a gated mode on or off in the settings file. The next MCP tool call reads it. */
-  async function setMode(mode: string, on: boolean): Promise<ModeSettings> {
+  /** Write one settings change through mcpSettings. The next tool call reads the file. */
+  async function writeModes(run: (mcp: McpSettingsService) => Promise<SetModeResult>): Promise<ModeSettings> {
     const mcp = ctx.get('mcpSettings')
     if (mcp === undefined) return refuse('unavailable', noMcp().message)
-    const result = await host(() => mcp.setMode(mode, on))
+    const result = await host(() => run(mcp))
     if (!result.ok) return refuse(result.code, result.message)
     return result.settings
   }
+  const setMode = (mode: string, on: boolean): Promise<ModeSettings> => writeModes((mcp) => mcp.setMode(mode, on))
+  const setProtectChoices = (on: boolean): Promise<ModeSettings> => writeModes((mcp) => mcp.setProtectChoices(on))
 
   /** connect.writers: one writer for each chat app, with the home folder, the app roots, and the `PATH` of the host. */
   const writers = connectWriters(hostConnectEnv())
@@ -875,6 +873,7 @@ export function apply(ctx: Context): void {
       { name: 'widget', kind: 'query', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
+      { name: 'setProtectChoices', kind: 'mutation', args: z.object({ on: z.boolean() }), handler: ({ on }) => answer(() => setProtectChoices(on)) },
       {
         name: 'setLoginItem',
         kind: 'mutation',
