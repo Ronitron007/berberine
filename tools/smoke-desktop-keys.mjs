@@ -6,12 +6,13 @@
  *   function of the key of Minimise all: sample becomes a chip with minimised true in its record, smoke-tile-8 stays
  *   hidden with minimised false, and smoke-tile-9 stays a chip.
  * - After a click on the chip of sample, sample takes the layer normal, and a second app
- *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The second app can
- *   not always take the front (spike of wm.shortcuts). The hook runs Bring all to front: the macOS window list has sample
- *   above the window of the second app, and the front app does not change. The check finds each window by its window
- *   number, the CGWindowID of getMediaSourceId(). When a window is not on the screen, the note gives it from the full
- *   window list. The macOS window list orders only the windows of the current Space. Thus this part stops with a note
- *   when the current Space is not a desktop Space, or when the second app changes the Space.
+ *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The hook runs
+ *   Bring all to front: the macOS window list has sample above the window of the second app, and the front app is still
+ *   not berberine, nor a process under it. Another app, such as an editor of the operator, can take the front at any
+ *   time. tools/smoke-desktop-keys-front.mjs gives the rule. The macOS window list orders only the windows of the
+ *   current Space. Thus this part stops with a note when the current Space is not a desktop Space. When the Space
+ *   changes during this part, the part runs one more time with a new second app, and then gives the change as the
+ *   reason.
  * - After each chip opens, the check waits until the chip page loaded and the chip size is stable. A destroy of a chip
  *   over the inspector while the chip changes its size can crash Electron main.
  * - With more than one display, the check reads the Space of the active display only.
@@ -22,12 +23,11 @@
  *   of the panel during a recording ends it too, and the panel loads its page again.
  * - It saves shortcuts.png in $TMPDIR/berberine-shortcuts/. At the end, sample gets its layer back.
  */
-import { execFile, spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { berberinePids, frontRule, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
 
 const SHOTS = join(tmpdir(), 'berberine-shortcuts')
 const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27, modifiers: 0 }
@@ -118,54 +118,6 @@ function keysRun(h) {
   }
 }
 
-/**
- * The front app, and the place of each window of `numbers` in the on-screen window list of macOS, front first, or -1
- * when it is not on the screen. `known` gives each of these windows from the full list, also when it is off the
- * screen, for the note of a failure. `space` is the current Space of the active display, and `spaceType` is its type:
- * 0 for a desktop Space, 4 for a full-screen Space. It reads CGWindowListCopyWindowInfo and the SkyLight calls
- * CGSGetActiveSpace and CGSSpaceGetType with JXA.
- */
-async function macWindows(numbers) {
-  const script = `const numbers = ${JSON.stringify(numbers)}; ObjC.import('AppKit'); ObjC.import('CoreGraphics');
-ObjC.bindFunction('CGSMainConnectionID', ['int', []]);
-ObjC.bindFunction('CGSGetActiveSpace', ['unsigned long long', ['int']]);
-ObjC.bindFunction('CGSSpaceGetType', ['int', ['int', 'unsigned long long']]);
-const connection = $.CGSMainConnectionID();
-const space = Number($.CGSGetActiveSpace(connection));
-const read = (option) => ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(option, 0))) ?? [];
-const front = $.NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
-const onScreen = read($.kCGWindowListOptionOnScreenOnly).map((w) => w.kCGWindowNumber);
-const known = read($.kCGWindowListOptionAll).filter((w) => numbers.includes(w.kCGWindowNumber))
-  .map((w) => ({ number: w.kCGWindowNumber, pid: w.kCGWindowOwnerPID, layer: w.kCGWindowLayer,
-    onScreen: w.kCGWindowIsOnscreen === true, bounds: w.kCGWindowBounds }));
-JSON.stringify({ front, space, spaceType: $.CGSSpaceGetType(connection, space), places: numbers.map((n) => onScreen.indexOf(n)), known })`
-  const output = await new Promise((resolve, reject) => {
-    execFile('osascript', ['-l', 'JavaScript', '-e', script], { timeout: 10_000 }, (error, stdout) => { if (error) reject(error); else resolve(stdout) })
-  })
-  return JSON.parse(String(output))
-}
-
-/** Start the second app of tools/fixtures/shortcut-holder.mjs at `place`. Gives its process and its ready line. */
-async function startHolder(k, place) {
-  const electron = createRequire(join(k.h.root, 'apps', 'desktop', 'package.json'))('electron')
-  const env = { ...process.env, BERBERINE_SMOKE_HOLDER: JSON.stringify(place) }
-  delete env.ELECTRON_RUN_AS_NODE
-  const child = spawn(electron, [join(k.h.root, 'tools', 'fixtures', 'shortcut-holder.mjs')], { env, stdio: ['ignore', 'pipe', 'ignore'] })
-  const ready = await new Promise((resolve) => {
-    let text = ''
-    const timer = setTimeout(() => { resolve({ ready: false, error: 'no ready line' }) }, Math.max(1, Math.min(k.deadline - Date.now(), 30_000)))
-    child.stdout.on('data', (chunk) => {
-      text += String(chunk)
-      const line = text.split('\n').find((item) => item.startsWith('{'))
-      if (line === undefined) return
-      clearTimeout(timer)
-      try { resolve(JSON.parse(line)) } catch { resolve({ ready: false, error: line }) }
-    })
-    child.once('exit', (code) => { clearTimeout(timer); resolve({ ready: false, error: `exit ${String(code)}` }) })
-  })
-  return { process: child, ready }
-}
-
 /** Both default keys must be registered at the start. */
 async function checkStart(k) {
   const start = await k.shortcuts(`function () {
@@ -214,45 +166,56 @@ async function checkMinimiseAll(k, bundles, state) {
   return checkFront(k, state, back.value)
 }
 
-/** Bring all to front puts sample above the window of another app, and the front app does not change. */
+/**
+ * Bring all to front puts sample above the window of another app, and berberine does not become the front app. Another
+ * app can take the front during the step. When the Space changes during the step, the step runs one more time.
+ */
 async function checkFront(k, state, back) {
-  const bounds = back.windows.sample.bounds
-  const sampleId = back.windows.sample.windowId
-  const start = await macWindows([sampleId])
-  k.h.note(`keys space=${String(start.space)} type=${String(start.spaceType)}`)
-  if (start.spaceType !== 0) {
-    return `keys: the current Space ${String(start.space)} has the type ${String(start.spaceType)}, not 0 (a desktop Space). The macOS window list `
-      + 'orders only the windows of the current Space. Go to a desktop Space and run the check again.'
+  let tried = await frontTry(k, state, back)
+  if (tried?.space === true) {
+    k.h.note(`keys front step again: ${tried.reason}`)
+    tried = await frontTry(k, state, back)
   }
-  state.holder = await startHolder(k, { ...bounds })
-  k.h.note(`keys holder=${JSON.stringify(state.holder.ready)}`)
-  if (state.holder.ready.ready !== true) return `keys: the second app did not start: ${JSON.stringify(state.holder.ready)}`
-  const holder = state.holder.ready
-  if (!Number.isInteger(holder.windowId) || !Number.isInteger(sampleId)) return `keys: no window number: ${JSON.stringify({ holder, sample: sampleId })}`
-  await delay(1000)
-  const read = async () => {
-    const list = await macWindows([holder.windowId, sampleId])
-    return { front: list.front, space: list.space, cover: list.places[0], sample: list.places[1], known: list.known }
-  }
-  const first = await read()
-  k.h.note(`keys before front=${JSON.stringify({ ...first, main: back.pid, holder: holder.pid })}`)
-  if (first.space !== start.space) return `keys: the second app changed the Space from ${String(start.space)} to ${String(first.space)}`
-  // The test needs the window of another app over sample, and a front app that is not berberine.
-  if (first.front === back.pid || first.cover < 0 || first.sample < 0 || first.cover > first.sample) {
-    return `keys: the window of the second app is not over sample, or berberine is the front app: ${JSON.stringify({ ...first, main: back.pid })}`
-  }
-  await k.shortcuts(`function () { this.trigger('front'); return true }`)
-  await delay(800)
-  const after = await read()
-  k.h.note(`keys after front=${JSON.stringify(after)}`)
-  if (after.space !== start.space) return `keys: Bring all to front changed the Space from ${String(start.space)} to ${String(after.space)}`
-  if (after.front !== first.front) return `keys: Bring all to front changed the front app from ${String(first.front)} to ${String(after.front)}`
-  if (after.sample < 0 || after.cover < 0 || after.sample > after.cover) return `keys: Bring all to front did not put sample over the window of the second app: ${JSON.stringify(after)}`
+  if (tried !== undefined) return tried.space ? `keys: the Space changed in both tries of the front step. ${tried.reason}` : tried.reason
   const stay = await k.windows(k.soon(), () => true)
   const w = stay.value?.windows ?? {}
   if (w['smoke-tile-8']?.visible !== false || w['smoke-tile-9']?.visible !== false || w['smoke-tile-9']?.minimised !== true) {
     return `keys: Bring all to front showed a hidden window or opened a chip: ${JSON.stringify(w)}`
   }
+  return undefined
+}
+
+/** One try of the front step, with a new second app. Gives undefined when it passes, else `{ space, reason }`. */
+async function frontTry(k, state, back) {
+  await stopHolder(state.holder)
+  const sampleId = back.windows.sample.windowId
+  const start = await macWindows([sampleId])
+  k.h.note(`keys space=${String(start.space)} type=${String(start.spaceType)}`)
+  if (start.spaceType !== 0) {
+    return { space: false, reason: `keys: the current Space ${String(start.space)} has the type ${String(start.spaceType)}, not 0 (a desktop Space). `
+      + 'The macOS window list orders only the windows of the current Space. Go to a desktop Space and run the check again.' }
+  }
+  state.holder = await startHolder(k.h.root, k.deadline, { ...back.windows.sample.bounds })
+  const holder = state.holder.ready
+  k.h.note(`keys holder=${JSON.stringify(holder)}`)
+  if (holder.ready !== true) return { space: false, reason: `keys: the second app did not start: ${JSON.stringify(holder)}` }
+  if (!Number.isInteger(holder.windowId) || !Number.isInteger(sampleId)) return { space: false, reason: `keys: no window number: ${JSON.stringify({ holder, sampleId })}` }
+  await delay(1000)
+  const read = async () => {
+    const list = await macWindows([holder.windowId, sampleId])
+    return { front: list.front, space: list.space, cover: list.places[0], sample: list.places[1], berberine: await berberinePids(back.pid), known: list.known }
+  }
+  const shown = (value) => JSON.stringify({ ...value, berberine: value.berberine.length, main: back.pid, holder: holder.pid })
+  const before = await read()
+  k.h.note(`keys before front=${shown(before)}`)
+  const setup = frontRule(before, start.space, before.berberine, 'cover')
+  if (setup !== undefined) return { space: setup.space, reason: `keys: before Bring all to front, ${setup.reason}: ${shown(before)}` }
+  await k.shortcuts(`function () { this.trigger('front'); return true }`)
+  await delay(800)
+  const after = await read()
+  k.h.note(`keys after front=${shown(after)}`)
+  const end = frontRule(after, start.space, after.berberine, 'sample')
+  if (end !== undefined) return { space: end.space, reason: `keys: after Bring all to front, ${end.reason}: ${shown(after)}` }
   return undefined
 }
 
@@ -368,7 +331,7 @@ async function checkRendererEnd(k, state) {
 
 /** Put back what the check changed: the second app, the layer of sample, the panel, and the test widgets. */
 async function cleanUp(k, state) {
-  state.holder?.process.kill()
+  await stopHolder(state.holder)
   const log = (step) => (error) => { k.h.note(`keys clean-up ${step} failed: ${error instanceof Error ? error.message : String(error)}`) }
   // A later check, such as DSH_SMOKE_MAIN, needs sample on its default layer.
   if (state.layerChanged) await k.h.withWidgetWindows(k.deadline, "function () { this.toggle('sample', 'layer'); return true }").catch(log('layer'))
