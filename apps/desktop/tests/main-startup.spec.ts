@@ -387,14 +387,16 @@ vi.mock('../src/berberine-trace.ts', () => ({ DesktopTraceSteps: class {
 interface FakeMenuBarOptions {
   iconPath: string
   about: () => void
+  checkForUpdates?: () => void
   quit: () => void
   failed: (error: Error) => void
   attention: () => void
 }
-interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
+interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; setUpdateMenuLabel: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
 const menuBars = vi.hoisted(() => [] as FakeMenuBar[])
 vi.mock('../src/berberine-menu-bar.ts', () => ({ DesktopMenuBar: class {
   readonly open = vi.fn()
+  readonly setUpdateMenuLabel = vi.fn()
   readonly dispose = vi.fn()
   constructor(_app: unknown, readonly options: FakeMenuBarOptions) { menuBars.push(this) }
 } }))

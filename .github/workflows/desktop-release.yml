@@ -2,12 +2,21 @@ name: Desktop release
 
 # The only workflow of berberine (spec packaged_app.release_build). Only a manual run starts it.
 # It runs on the self-hosted runner on the Mac of the operator.
-# A run on a tag ref is a release run. A run on a branch is a candidate run.
+# A run on a tag ref is a release run: it builds signed artifacts, uploads immutable files to R2,
+# promotes updates/ (latest.json, releases.json, stable-mac.yml, latest-mac.yml) with an audit event,
+# and records a lightweight GitHub Release (notes + receipt links, no binary attached).
+# A run on a branch is a candidate run: it uploads under candidates/ and never promotes updates/.
 on:
   workflow_dispatch:
+    inputs:
+      stage:
+        description: 'Stage the release (write live: false in updates/latest.json and mark GitHub Release as prerelease)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 # One run at a time on the Mac. A new run never cancels a run in progress.
 # GitHub keeps one waiting run for the group, so a third run replaces the run that waits.
@@ -48,6 +57,16 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME, but berberine/release.json expects berberine-v$version."
             exit 1
           fi
+          node -e "
+            const fs = require('node:fs');
+            const version = JSON.parse(fs.readFileSync('berberine/release.json', 'utf8')).version;
+            const entries = JSON.parse(fs.readFileSync('berberine/changelog.json', 'utf8'));
+            const entry = Array.isArray(entries) && entries.find(e => e && e.version === version);
+            if (!entry || typeof entry.notes !== 'string' || !entry.notes.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date || '')) {
+              console.error('::error::berberine/changelog.json must contain a valid entry (version, YYYY-MM-DD date, notes) for ' + version);
+              process.exit(1);
+            }
+          "
           if [ "$HAS_SIGNING" != "true" ]; then
             echo "::error::The signing secrets do not exist. A release run must be signed."
             exit 1
@@ -94,14 +113,25 @@ jobs:
           dmg="$(sed -n 's/^DMG: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
           test -f "$dmg"
           echo "DMG=$dmg" >> "$GITHUB_ENV"
+          zip="$(sed -n 's/^ZIP: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
+          if [ -n "$zip" ]; then
+            test -f "$zip"
+            echo "ZIP=$zip" >> "$GITHUB_ENV"
+          fi
+          blockmap="$(sed -n 's/^BLOCKMAP: //p' "$RUNNER_TEMP/package.log" | tail -n 1)"
+          if [ -n "$blockmap" ]; then
+            test -f "$blockmap"
+            echo "BLOCKMAP=$blockmap" >> "$GITHUB_ENV"
+          fi
 
       - name: Check the disk image against its commit
         id: check
         run: |
           set -o pipefail
-          flag=""
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then flag="--release"; fi
-          node tools/check-desktop-release.mjs --dmg "$DMG" --commit "$(git rev-parse HEAD)" $flag | tee "$RUNNER_TEMP/receipt.json"
+          args=(--dmg "$DMG" --commit "$(git rev-parse HEAD)")
+          if [ -n "${ZIP:-}" ]; then args+=(--zip "$ZIP"); fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then args+=(--release); fi
+          node tools/check-desktop-release.mjs "${args[@]}" | tee "$RUNNER_TEMP/receipt.json"
           {
             echo '```json'
             cat "$RUNNER_TEMP/receipt.json"
@@ -115,6 +145,7 @@ jobs:
 
       # A good image goes to R2 also when the cleanup failed. The failed cleanup step still fails the job.
       - name: Store the disk image in R2
+        id: upload
         if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 == 'true' }}
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
@@ -130,13 +161,66 @@ jobs:
           else
             prefix="candidates/$version/b$build/$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT/"
           fi
-          node tools/upload-release-r2.mjs --prefix "$prefix" "$DMG" "$RUNNER_TEMP/receipt.json" | tee "$RUNNER_TEMP/r2.jsonl"
+          files=("$DMG")
+          if [ -n "${ZIP:-}" ]; then files+=("$ZIP"); fi
+          if [ -n "${BLOCKMAP:-}" ]; then files+=("$BLOCKMAP"); fi
+          files+=("$RUNNER_TEMP/receipt.json")
+          node tools/upload-release-r2.mjs --prefix "$prefix" "${files[@]}" | tee "$RUNNER_TEMP/r2.jsonl"
           {
             echo "R2 objects under \`$prefix\`:"
             echo '```json'
             cat "$RUNNER_TEMP/r2.jsonl"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Release runs update the live pointers (updates/latest.json, updates/releases.json, updates/stable-mac.yml,
+      # updates/latest-mac.yml) and append an immutable audit event under updates/events/.
+      - name: Promote release pointers and record audit event
+        id: promote
+        if: ${{ !cancelled() && github.ref_type == 'tag' && steps.check.outcome == 'success' && steps.upload.outcome == 'success' && env.HAS_R2 == 'true' }}
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -o pipefail
+          args=(
+            --receipt "$RUNNER_TEMP/receipt.json"
+            --changelog berberine/changelog.json
+            --run-id "$GITHUB_RUN_ID"
+            --run-attempt "$GITHUB_RUN_ATTEMPT"
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            --actor "$GITHUB_ACTOR"
+            --write-release-notes "$RUNNER_TEMP/release-notes.md"
+          )
+          if [ "${{ inputs.stage }}" = "true" ]; then args+=(--stage); fi
+          node tools/promote-release-r2.mjs "${args[@]}" | tee "$RUNNER_TEMP/promote.json"
+          {
+            echo 'Promoted release pointers:'
+            echo '```json'
+            cat "$RUNNER_TEMP/promote.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Lightweight GitHub Release note only (changelog + receipt + immutable R2 links; no binary uploaded to GitHub).
+      - name: Publish GitHub Release note
+        if: ${{ !cancelled() && github.ref_type == 'tag' && steps.promote.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./berberine/release.json').version")"
+          prerelease_flag=""
+          if [ "${{ inputs.stage }}" = "true" ]; then prerelease_flag="--prerelease"; fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if [ "${{ inputs.stage }}" = "true" ]; then
+              gh release edit "$GITHUB_REF_NAME" --title "berberine v$version" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease
+            else
+              gh release edit "$GITHUB_REF_NAME" --title "berberine v$version" --notes-file "$RUNNER_TEMP/release-notes.md" --prerelease=false
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --title "berberine v$version" --notes-file "$RUNNER_TEMP/release-notes.md" $prerelease_flag
+          fi
 
       - name: Keep the disk image on the Mac
         if: ${{ !cancelled() && steps.check.outcome == 'success' && env.HAS_R2 != 'true' }}

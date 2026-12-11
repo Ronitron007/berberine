@@ -5,6 +5,12 @@ import { valid } from 'semver'
 /** Environment variable that selects the Desktop update deployment. */
 export const DESKTOP_AUTO_UPDATE_ENV = 'DSH_DESKTOP_AUTO_UPDATE_ENV'
 
+// berberine-trim: packaged_app.release_build. Added origin override and default for berberine R2 updates.
+/** Environment variable that optionally overrides the berberine download origin. */
+export const BERBERINE_DOWNLOAD_ORIGIN_ENV = 'BERBERINE_DOWNLOAD_ORIGIN'
+
+const DEFAULT_BERBERINE_DOWNLOAD_ORIGIN = 'https://dl.berberine.app'
+
 /**
  * Resolve the channel embedded in the installer; omitted local settings default to stable.
  * @param {NodeJS.ProcessEnv} env Packaging or upload settings.
@@ -77,6 +83,17 @@ export function resolveDesktopAutoUpdateEnvironment(env) {
  */
 export function desktopAutoUpdateDisabled(env) {
   return env[DESKTOP_AUTO_UPDATE_ENV]?.trim() === 'none'
+}
+
+// berberine-trim: packaged_app.release_build. Added function for berberine R2 auto-update builds.
+/**
+ * Whether the build targets the berberine R2 update feed (`DSH_DESKTOP_AUTO_UPDATE_ENV=berberine`).
+ * Such a build embeds the generic R2 feed URL (`https://dl.berberine.app/updates/`) with no DSH policy server.
+ * @param {NodeJS.ProcessEnv} env - Packaging environment.
+ * @returns {boolean} True for a berberine R2 update build.
+ */
+export function isBerberineAutoUpdate(env) {
+  return env[DESKTOP_AUTO_UPDATE_ENV]?.trim() === 'berberine'
 }
 
 /**
@@ -173,8 +190,22 @@ function httpsOrigin(value, name) {
  */
 export function resolveDesktopAutoUpdateConfig(env, platform, arch) {
   const channel = resolveDesktopUpdateChannel(env)
-  const environment = resolveDesktopAutoUpdateEnvironment(env)
   const target = resolveDesktopAutoUpdateTarget(platform, arch)
+  // berberine-trim: packaged_app.release_build. Resolve the berberine R2 generic update feed without COS or DSH policy.
+  if (isBerberineAutoUpdate(env)) {
+    const rawOrigin = env[BERBERINE_DOWNLOAD_ORIGIN_ENV]?.trim()
+    const origin = rawOrigin ? httpsOrigin(rawOrigin, BERBERINE_DOWNLOAD_ORIGIN_ENV) : DEFAULT_BERBERINE_DOWNLOAD_ORIGIN
+    return {
+      environment: 'berberine',
+      channel,
+      target,
+      origin,
+      keyPrefix: 'updates',
+      binaryKeyPrefix: 'releases',
+      publicUrl: `${origin}/updates/`,
+    }
+  }
+  const environment = resolveDesktopAutoUpdateEnvironment(env)
   const deployment = UPDATE_ENVIRONMENTS[environment]
   let origin = deployment.fixedOrigin
   if (origin === undefined) {
@@ -211,6 +242,7 @@ export function resolveDesktopAutoUpdateConfig(env, platform, arch) {
  * @throws {Error} When the selected deployment lacks a bucket or valid updater configuration.
  */
 export function resolveDesktopUploadConfig(env, platform, arch) {
+  resolveDesktopAutoUpdateEnvironment(env)
   const update = resolveDesktopAutoUpdateConfig(env, platform, arch)
   const deployment = UPDATE_ENVIRONMENTS[update.environment]
   return {

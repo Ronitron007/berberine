@@ -51,6 +51,8 @@ export const CONNECT_TAB_DEADLINE_MS = 180_000
 /** What Electron main gives the menu bar. */
 export interface DesktopMenuBarOptions {
   readonly about: () => void
+  /** Trigger an explicit update check, download, or restart from the menu bar right-click menu. */
+  readonly checkForUpdates?: () => void
   /** `trayTemplate.png`; Electron picks `trayTemplate@2x.png` next to it on a Retina display. */
   readonly iconPath: string
   /** Request quit through the same confirmation as every other quit entry. */
@@ -71,8 +73,10 @@ export class DesktopMenuBar {
   /** The menu bar icon. */
   readonly tray: Tray
   /** The menu of a right click on the icon. */
-  readonly contextMenu: Menu
+  contextMenu: Menu
   private readonly menubar: Menubar
+  private readonly options: DesktopMenuBarOptions
+  private updateMenuLabel = 'Check for Updates…'
   private readonly startDeadline: ReturnType<typeof setTimeout>
   /** True from a click on the icon while the panel shows, until the panel hides: the operator closed the panel. */
   private closingByClick = false
@@ -93,15 +97,11 @@ export class DesktopMenuBar {
     const image = nativeImage.createFromPath(options.iconPath)
     if (image.isEmpty()) throw new Error(`berberine-menu-bar: no icon at ${options.iconPath}`)
     image.setTemplateImage(true)
+    this.options = options
     this.tray = new Tray(image)
     // This listener runs before the click listener of menubar, which menubar adds once it starts.
     this.tray.on('click', () => { this.closingByClick = this.panel?.isVisible() === true })
-    this.contextMenu = Menu.buildFromTemplate([
-      { label: 'Open berberine', click: () => { this.open() } },
-      { label: 'About berberine', click: options.about },
-      { type: 'separator' },
-      { label: 'Quit berberine', click: () => { options.quit() } },
-    ])
+    this.contextMenu = this.buildContextMenu()
     this.menubar = new Menubar(app, {
       tray: this.tray,
       // menubar takes our Tray, but the ESM build of 11.1.1 still reads __dirname for a default icon when `icon` is
@@ -181,6 +181,31 @@ export class DesktopMenuBar {
   /** The panel window, after menubar created it. */
   get panel(): BrowserWindow | undefined {
     return this.menubar.window
+  }
+
+  /**
+   * Update the label of the right-click update menu item (for example "Update Available…" or "Restart to Update").
+   * No-op when `checkForUpdates` was not wired or the label is unchanged.
+   * @param label - Menu item label reflecting the current update state.
+   */
+  setUpdateMenuLabel(label: string): void {
+    if (this.options.checkForUpdates === undefined || this.updateMenuLabel === label) return
+    this.updateMenuLabel = label
+    this.contextMenu = this.buildContextMenu()
+    if (!this.tray.isDestroyed()) this.tray.setContextMenu(this.contextMenu)
+  }
+
+  private buildContextMenu(): Menu {
+    const updateItem = this.options.checkForUpdates === undefined
+      ? []
+      : [{ label: this.updateMenuLabel, click: this.options.checkForUpdates }]
+    return Menu.buildFromTemplate([
+      { label: 'Open berberine', click: () => { this.open() } },
+      ...updateItem,
+      { label: 'About berberine', click: this.options.about },
+      { type: 'separator' },
+      { label: 'Quit berberine', click: () => { this.options.quit() } },
+    ])
   }
 
   /**

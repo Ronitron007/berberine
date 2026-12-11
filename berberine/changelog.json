@@ -1,0 +1,7 @@
+[
+  {
+    "version": "0.3.1",
+    "date": "2026-12-11",
+    "notes": "Initial signed macOS release with menu bar widgets, local MCP server, custom React widget pages, and automatic updates."
+  }
+]

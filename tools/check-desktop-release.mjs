@@ -1,13 +1,14 @@
 /** Verify the identity inside a macOS disk image and optionally check it as a stable release candidate. */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync, readFileSync } from 'node:fs'
 import { mkdtemp, rmdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
+import yaml from 'js-yaml'
 import { parseBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
 import { validateDesktopBuildVersion } from '../apps/desktop/scripts/desktop-build-version.mjs'
 
@@ -39,7 +40,38 @@ export function verifyStableCandidate(candidate, cwd = root) {
   requireTag(candidate.version, candidate.commit, cwd)
 }
 
-async function inspectApp(mount, release, commit) {
+async function fingerprintFile(filePath) {
+  const sha256 = createHash('sha256')
+  const sha512 = createHash('sha512')
+  let size = 0
+  for await (const chunk of createReadStream(filePath)) {
+    sha256.update(chunk)
+    sha512.update(chunk)
+    size += chunk.length
+  }
+  return { size, sha256: sha256.digest('hex'), sha512: sha512.digest('base64') }
+}
+
+/** Parse and validate `berberine/changelog.json`, returning the entry for `version`. */
+export function parseChangelogEntries(raw, label = 'berberine/changelog.json') {
+  const parsed = JSON.parse(raw)
+  if (!Array.isArray(parsed)) throw new Error(`${label} must be a JSON array`)
+  const seen = new Set()
+  return parsed.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`${label}[${index}] must be an object`)
+    }
+    const { version, date, notes } = entry
+    if (typeof version !== 'string' || version.trim() === '') throw new Error(`${label}[${index}].version must be a non-empty string`)
+    if (seen.has(version)) throw new Error(`${label} has duplicate version ${version}`)
+    seen.add(version)
+    if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) throw new Error(`${label}[${index}].date must be YYYY-MM-DD`)
+    if (typeof notes !== 'string' || notes.trim() === '') throw new Error(`${label}[${index}].notes must be a non-empty string`)
+    return { version: version.trim(), date, notes: notes.trim() }
+  })
+}
+
+async function inspectApp(mount, release, commit, expectedUpdateUrl) {
   const contents = join(mount, 'berberine.app', 'Contents')
   const plist = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-', join(contents, 'Info.plist')], { encoding: 'utf8' }))
   const { readAsar } = desktopRequire('app-builder-lib/out/asar/asar.js')
@@ -58,23 +90,54 @@ async function inspectApp(mount, release, commit) {
     const pkg = await readJson(`dsh/node_modules/${name}/package.json`)
     if (pkg.name !== name || pkg.version !== runtimeVersion) throw new Error(`runtime package mismatch: ${name}`)
   }
-  return { version: app.version, build: release.build, runtimeVersion, commit, dirty: app.dshBuildDirty }
+  const updateYmlPath = join(contents, 'Resources', 'app-update.yml')
+  let updateFeed
+  if (existsSync(updateYmlPath)) {
+    const parsed = yaml.load(readFileSync(updateYmlPath, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || parsed.provider !== 'generic' || typeof parsed.url !== 'string' || typeof parsed.channel !== 'string') {
+      throw new Error('packaged app-update.yml is invalid')
+    }
+    updateFeed = { provider: parsed.provider, url: parsed.url, channel: parsed.channel }
+  }
+  if (expectedUpdateUrl !== undefined) {
+    if (!updateFeed) throw new Error(`packaged app is missing Contents/Resources/app-update.yml (expected ${expectedUpdateUrl})`)
+    if (updateFeed.url !== expectedUpdateUrl || updateFeed.channel !== 'stable') {
+      throw new Error(`packaged app-update.yml points to ${updateFeed.url} (${updateFeed.channel}); expected ${expectedUpdateUrl} (stable)`)
+    }
+  }
+  return {
+    version: app.version,
+    build: release.build,
+    runtimeVersion,
+    commit,
+    dirty: app.dshBuildDirty,
+    ...(updateFeed ? { updateFeed } : {}),
+  }
 }
 
 async function main() {
-  const { values } = parseArgs({ options: { dmg: { type: 'string' }, commit: { type: 'string' }, release: { type: 'boolean' } } })
+  const { values } = parseArgs({
+    options: {
+      dmg: { type: 'string' },
+      zip: { type: 'string' },
+      commit: { type: 'string' },
+      'expect-update-url': { type: 'string' },
+      release: { type: 'boolean' },
+    },
+  })
   if (!values.dmg || !values.commit) {
-    throw new Error('usage: --dmg FILE --commit FULL_SHA [--release]')
+    throw new Error('usage: --dmg FILE [--zip FILE] --commit FULL_SHA [--expect-update-url URL] [--release]')
   }
   const release = releaseAt(values.commit, root)
   const dmg = resolve(values.dmg)
+  const expectedUpdateUrl = values['expect-update-url'] ?? (values.release ? 'https://dl.berberine.app/updates/' : undefined)
   const mount = await mkdtemp(join(tmpdir(), 'berberine-version-'))
   let attached = false
   let identity
   try {
     execFileSync('/usr/bin/hdiutil', ['attach', '-readonly', '-nobrowse', '-mountpoint', mount, dmg])
     attached = true
-    identity = await inspectApp(mount, release, values.commit)
+    identity = await inspectApp(mount, release, values.commit, expectedUpdateUrl)
     if (values.release) {
       execFileSync('/usr/sbin/spctl', ['--assess', '--type', 'execute', join(mount, 'berberine.app')])
     }
@@ -87,9 +150,24 @@ async function main() {
   const base = `berberine-${identity.version}-mac-arm64`
   const allowed = values.release ? ['.dmg'] : ['.dmg', '-unsigned.dmg', '-unnotarized.dmg']
   if (!allowed.some(suffix => basename(dmg) === base + suffix)) throw new Error('DMG filename does not match installed version and target')
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(dmg)) hash.update(chunk)
-  const receipt = { ...identity, sha256: hash.digest('hex') }
+  const dmgDigest = await fingerprintFile(dmg)
+  let zipReceipt
+  if (values.zip) {
+    const zipPath = resolve(values.zip)
+    if (basename(zipPath) !== `${base}.zip`) throw new Error('ZIP filename does not match installed version and target')
+    const zipDigest = await fingerprintFile(zipPath)
+    zipReceipt = { filename: basename(zipPath), ...zipDigest }
+  } else if (values.release) {
+    throw new Error('release requires --zip FILE for macOS auto-updates')
+  }
+  const receipt = {
+    ...identity,
+    dmg: basename(dmg),
+    size: dmgDigest.size,
+    sha256: dmgDigest.sha256,
+    sha512: dmgDigest.sha512,
+    ...(zipReceipt ? { zip: zipReceipt } : {}),
+  }
   if (values.release) {
     if (git(['status', '--porcelain']) || git(['rev-parse', 'HEAD']) !== values.commit) throw new Error('release requires a clean checkout at the expected commit')
     verifyStableCandidate(receipt)
