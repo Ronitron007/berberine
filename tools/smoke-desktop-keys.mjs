@@ -99,15 +99,19 @@ function keysRun(h) {
         return chip?.loading === false && chip.visible === true && same >= 2
       }, soon(), 200)
     },
-    press: async (state, { key, code, keyCode, modifiers }) => {
+    // Press a key, then run `during` while the key session is still open, and give its result.
+    press: async (state, { key, code, keyCode, modifiers }, during = async () => undefined) => {
       const session = await h.cdpSession(state.target.webSocketDebuggerUrl, deadline)
       try {
         // The panel shows with no key focus (smoke-desktop-keys-settings.mjs). A key needs focus in the page, so the page
-        // gets the focus emulation of the DevTools protocol, as in tools/ui-sdk-parts.mjs.
+        // gets the focus emulation of the DevTools protocol, as in tools/ui-sdk-parts.mjs. The emulation ends with the
+        // session, and the page then gets a blur, which cancels a recording. Thus a step that must see the effect of its
+        // key, and not of that blur, reads the page in `during`.
         await h.cdpCall(session, 'Emulation.setFocusEmulationEnabled', { enabled: true })
         for (const type of ['keyDown', 'keyUp']) {
           await h.cdpCall(session, 'Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: keyCode, nativeVirtualKeyCode: keyCode, modifiers })
         }
+        return await during()
       } finally {
         session.close()
       }

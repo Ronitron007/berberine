@@ -75,8 +75,7 @@ async function checkRecordingEnds(k, state) {
   let recording = await change(k, state)
   if (!recording.ok) return `keys: Change did not start a recording: ${JSON.stringify(recording.value)}`
   if (await k.suspended() !== true) return 'keys: a recording did not suspend the shortcuts'
-  await k.press(state, ESCAPE)
-  const escaped = await k.page(state, (v) => v.done > recording.value.done && v.busy === 'false' && v.recording === '')
+  const escaped = await k.press(state, ESCAPE, () => k.page(state, (v) => v.done > recording.value.done && v.busy === 'false' && v.recording === ''))
   if (!escaped.ok || await k.suspended() !== false) return `keys: Escape did not end the recording: ${JSON.stringify(escaped.value)}`
 
   const closed = await checkClose(k, state)
@@ -102,7 +101,8 @@ async function checkRecordingEnds(k, state) {
 /**
  * A close of the panel ends a recording through the blur of the panel, so this step gives the panel the key focus. Then
  * another app can take the focus, or get keys of the operator into the panel, while the step runs. Thus the step runs
- * at most 3 times, and each failed try ends what is left of its recording.
+ * at most 3 times, and each failed try ends what is left of its recording. A try counts only when Electron main still
+ * records and the panel still has the key focus right before the close, so another end can not pass for the close.
  */
 async function checkClose(k, state) {
   let last
@@ -111,12 +111,17 @@ async function checkClose(k, state) {
     const focused = () => k.h.withMenuBar(k.deadline, 'function () { return this.panel.isFocused() }')
     const keyed = await k.h.pollUntil(focused, (value) => value === true, k.soon(5000), 100)
     const recording = keyed.ok ? await change(k, state) : { ok: false, value: 'the panel did not take the key focus' }
-    if (recording.ok) {
-      await k.h.withMenuBar(k.deadline, 'function () { this.menubar.hideWindow(); return true }')
+    // The try counts only when Electron main still records and the panel still has the key focus at the close.
+    const before = recording.ok ? await k.shortcuts('function () { return this.recording?.id ?? null }') : null
+    const keyedAtClose = before === 'minimise'
+      && await k.h.withMenuBar(k.deadline, 'function () { const focused = this.panel.isFocused(); this.menubar.hideWindow(); return focused }')
+    if (keyedAtClose) {
       const closed = await k.recordingEnds(5000)
       k.h.note(`keys after panel close=${JSON.stringify(closed.value)}`)
       if (closed.ok) return undefined
       last = `the close of the panel did not end the recording: ${JSON.stringify(closed.value)}`
+    } else if (recording.ok) {
+      last = `the recording ended, or the panel lost the key focus, before the close: ${JSON.stringify({ before, keyedAtClose })}`
     } else {
       last = `Change before the close of the panel did not start a recording: ${JSON.stringify(recording.value)}`
     }
