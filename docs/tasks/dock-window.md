@@ -33,7 +33,7 @@ Do these steps first:
 
 - `docs/specs/dock.md`: `dock.terms`, `dock.decisions`, `dock.header`, `dock.window`, `dock.provisional`, and `dock.open`.
 
-- `docs/specs/window-manager.md`: `window_manager.bar`, `window_manager.pill`, `window_manager.move`, and `window_manager.route`.
+- `docs/specs/window-manager.md`: `window_manager.bar`, `window_manager.pill`, `window_manager.header`, `window_manager.move`, `window_manager.route`, `window_manager.agent_minimise`, and `window_manager.auto_minimise`.
 
 - `docs/specs/design.md`: `design.material` and `design.surfaces`, the rows of the pill and the chip.
 
@@ -41,7 +41,7 @@ Do these steps first:
 
 - `apps/desktop/src/berberine-window-bar.ts`: `CHIP_PAGE`, `openChip`, and the chip drag.
 
-- `apps/desktop/src/berberine-window-bar-protocol.ts`, `apps/desktop/src/preload-widget-bar.ts`, `apps/desktop/src/berberine-windows.ts`, and `apps/desktop/src/berberine-window-place.ts`.
+- `apps/desktop/src/berberine-window-bar-protocol.ts`, `apps/desktop/src/preload-widget-bar.ts`, `apps/desktop/src/berberine-windows.ts` (`minimiseChosen`), `apps/desktop/src/berberine-window-place.ts`, `apps/desktop/src/berberine-window-header.ts`, `apps/desktop/src/berberine-window-frames.ts`, and `apps/desktop/src/berberine-window-choice.ts`. Each one names the chip.
 
 - `berberine/widgets/src/index.ts`: `WINDOW_CHOICES`, the window record, the route body check, and the frames.
 
@@ -51,9 +51,19 @@ Do these steps first:
 
 - `tools/widgets-windows.mjs`.
 
+- `tools/slop-check.mjs` (the rules R1 to R8) and `tools/slop-baseline.json`. These came to `main` after the spec.
+
 - `.agents/skills/widget-state-models/SKILL.md`.
 
 ## Rules `dock.window.rules`
+
+- `node tools/slop-check.mjs` must exit 0. Do not change `tools/slop-baseline.json`.
+
+- A file or a function in the baseline must not grow past its count in the baseline. Put new code in new files of at most 400 lines, with functions of at most 80 lines. Call the new code from the locked file with few lines.
+
+- `CLAUDE.md` must not grow in bytes (rule R7). Change `CLAUDE.md` only where its bytes do not grow. Else write the proposed text under `Findings` in the PR body.
+
+- Put new smoke steps in a new module `tools/smoke-<area>-window.mjs`, as `tools/smoke-main-eye.mjs` does. Put new host checks in a new module `tools/widgets-<area>-window.mjs`, as `tools/widgets-main-eye.mjs` does.
 
 - Follow `dock.window` of the spec.
 
@@ -66,6 +76,10 @@ Do these steps first:
 - The dock page talks only to Electron main, over its own IPC channel. No widget origin may reach it.
 
 - The dock page shows the same Lucide icons as the panel. Choose how the page gets them, and write the reason in the PR body.
+
+- The dock page is not an inline `data:text/html` page (rule R8). Electron main loads it from a file.
+
+- A click on the item of a window with `autoMinimise` true opens the window with the focus (`dock.window.items`). Keep that rule of the chip.
 
 - Take the window flags of the chip for the dock: on top, on each Space, over an app in full screen, and a first click that works.
 
@@ -95,7 +109,7 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
 
 6. Change `CLAUDE.md`:
 
-   - In `head.status`, change the sentences about the chip and Minimise.
+   - Only where the bytes of `CLAUDE.md` do not grow: in `head.status`, change the sentences about the chip and Minimise.
 
    - In `head.checks`, change the items `DSH_SMOKE_WM`, `DSH_SMOKE_MAIN`, and `tools/widgets-windows.mjs`.
 
@@ -122,6 +136,8 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
    - `node tools/widgets-action-replay.mjs`
 
    - `node tools/widgets-crash-replay.mjs`
+
+   - `node tools/slop-check.mjs`
 
    - `node tools/name-check.mjs`
 
@@ -165,11 +181,13 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 ## Files you can change `dock.window.files`
 
-- `apps/desktop/src/berberine-window-bar.ts`, `berberine-window-bar-protocol.ts`, `preload-widget-bar.ts`, `berberine-windows.ts`, and `berberine-window-place.ts`
+- `apps/desktop/src/berberine-window-bar.ts`, `berberine-window-bar-protocol.ts`, `preload-widget-bar.ts`, `berberine-windows.ts`, `berberine-window-place.ts`, `berberine-window-frames.ts`, and `berberine-window-choice.ts`
+
+- `apps/desktop/src/berberine-window-header.ts`: only the code of the chip
 
 - New files for the dock in `apps/desktop/src/`: the dock window, its page, its protocol, and its preload
 
-- `apps/desktop/tests/berberine-dock.spec.ts`, `berberine-window-bar.spec.ts`, and `berberine-windows.spec.ts`
+- `apps/desktop/tests/berberine-dock.spec.ts`, and each spec in `apps/desktop/tests/` that names the chip
 
 - `berberine/widgets/src/index.ts`
 
@@ -180,6 +198,10 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 - `berberine/mcp/widget/widget.d.ts` and `berberine/mcp/widget/template/src/index.ts`
 
 - `tools/widgets-windows.mjs`, `tools/smoke-desktop.mjs`, and their fixtures in `tools/fixtures/`
+
+- New files next to the files that you can change, for code that the limits of `tools/slop-check.mjs` keep out of a locked file
+
+- New modules `tools/smoke-<area>-window.mjs` and `tools/widgets-<area>-window.mjs`
 
 - The files of the skill `widget-state-models` that its steps tell you to change
 

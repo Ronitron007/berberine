@@ -51,9 +51,19 @@ Do these steps first:
 
 - `tools/widgets-windows.mjs`, `tools/widgets-main.mjs`, and `checkMainSettings` of `tools/smoke-desktop.mjs`.
 
+- `tools/slop-check.mjs` (the rules R1 to R8) and `tools/slop-baseline.json`. These came to `main` after the spec.
+
 - `.agents/skills/widget-state-models/SKILL.md`.
 
 ## Rules `dock.look.rules`
+
+- `node tools/slop-check.mjs` must exit 0. Do not change `tools/slop-baseline.json`.
+
+- A file or a function in the baseline must not grow past its count in the baseline. Put new code in new files of at most 400 lines, with functions of at most 80 lines. Call the new code from the locked file with few lines.
+
+- `CLAUDE.md` must not grow in bytes (rule R7). Change `CLAUDE.md` only where its bytes do not grow. Else write the proposed text under `Findings` in the PR body.
+
+- Put new smoke steps in a new module `tools/smoke-<area>-look.mjs`, as `tools/smoke-main-eye.mjs` does. Put new host checks in a new module `tools/widgets-<area>-look.mjs`, as `tools/widgets-main-eye.mjs` does.
 
 - Follow `dock.look` of the spec.
 
@@ -91,7 +101,7 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
 
 6. Change `CLAUDE.md`:
 
-   - In `head.status`, add the icon and the colour to the sentences about the Widgets tab and the Settings tab.
+   - Only where the bytes of `CLAUDE.md` do not grow: in `head.status`, add the icon and the colour to the sentences about the Widgets tab and the Settings tab.
 
    - In `head.checks`, change the items `DSH_SMOKE_MAIN`, `tools/widgets-windows.mjs`, and `tools/widgets-main.mjs`.
 
@@ -128,6 +138,8 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
    - `node tools/widgets-action-replay.mjs`
 
    - `node tools/widgets-crash-replay.mjs`
+
+   - `node tools/slop-check.mjs`
 
    - `node tools/name-check.mjs`
 
@@ -184,6 +196,10 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 - `apps/desktop/tests/berberine-look.spec.ts`
 
 - `tools/widgets-windows.mjs`, `tools/widgets-main.mjs`, `tools/smoke-desktop.mjs`, and their fixtures in `tools/fixtures/`
+
+- New files next to the files that you can change, for code that the limits of `tools/slop-check.mjs` keep out of a locked file
+
+- New modules `tools/smoke-<area>-look.mjs` and `tools/widgets-<area>-look.mjs`
 
 - The files of the skill `widget-state-models` that its steps tell you to change
 

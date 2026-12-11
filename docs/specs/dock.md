@@ -53,6 +53,10 @@ Other work of 2026-12-09 adds a header bar on top of each widget window. The doc
 
 - The Minimise control of the header writes `minimised: true` through `POST /api/widget-windows/<slug>`, as the Minimise button of the pill does (`window_manager.pill.buttons`).
 
+- The header merged on 2026-12-11 (`window_manager.header`). Its window button, a double click on its drag area, and Minimise in its more menu use one path, `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Auto-minimise uses the same path (`window_manager.auto_minimise`).
+
+- An agent minimises and restores a window with `window_set` of `minimised` (`window_manager.agent_minimise`). The dock shows the item of such a window, as for a Minimise of the operator.
+
 The dock does not change the header, and the header does not draw the dock.
 
 ## The eye `dock.eye`
@@ -187,6 +191,8 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - A click on an item opens the window at its last size and place. Electron main writes `minimised: false` through the route, as the click on the chip did. The item leaves the dock.
 
+- A click on the item of a window with `autoMinimise` true opens the window with the focus. A click on another item opens the window with no focus. The chip does the same today (`window_manager.auto_minimise`).
+
 - A first click works also when another app is in front, as on a widget window (`window_manager.bar`).
 
 - The items come from the frames of the events route. The chip text of each frame gives the chip value.
@@ -207,7 +213,7 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - The field `window.chip` of the definition stays. It gives the chip value of the item.
 
-- Minimise in the pill, in the more menu, and in the header puts the window in the dock. This changes `window_manager.pill`.
+- Each Minimise of `dock.header` puts the window in the dock: the controls of the header, auto-minimise, the shortcut Minimise all, and `window_set`. This changes `window_manager.pill` and `window_manager.header`, which name the chip.
 
 - The guide, the template, and `widget.d.ts` tell agents about the dock in place of the chip.
 
