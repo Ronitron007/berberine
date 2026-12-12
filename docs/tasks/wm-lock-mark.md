@@ -113,6 +113,10 @@ The all-desktops mark already shows a state at rest and turns its setting off on
 
 - New modules in `apps/desktop/src/` for the lock mark
 
+- `apps/desktop/src/berberine-window-place.ts`: `locked` in `PendingChoice`, `withPending`, `choiceBody`, and `settleChoice`
+
+- `apps/desktop/src/berberine-windows.ts`: only the call of the unlock in the owner of the bar. Put the unlock itself in a new module, because the file is at its `slop-check` limit.
+
 - `apps/desktop/tests/`
 
 - `tools/smoke-desktop.mjs`, and new smoke modules in `tools/`
