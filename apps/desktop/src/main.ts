@@ -1590,8 +1590,9 @@ async function main(): Promise<void> {
     menuBar = new DesktopMenuBar(app, {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
-      // berberine-trim: packaged_app.release_build. Expose in-app updates in the macOS menu bar menu.
-      checkForUpdates: () => { void openUpdatePrompt(true) },
+      // berberine-trim: packaged_app.release_build. Expose in-app updates in the macOS menu bar menu, only in a build with
+      // an update source (head.status, Packaged app): elsewhere a check only gives an error.
+      ...(updates.hasUpdateSource ? { checkForUpdates: () => { void openUpdatePrompt(true) } } : {}),
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
       // berberine-trim: main_widget.panel. The quit function is shared with Quit in the panel.
       // quit: () => { app.quit() },
