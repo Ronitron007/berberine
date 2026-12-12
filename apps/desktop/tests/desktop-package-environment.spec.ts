@@ -142,6 +142,25 @@ describe('Desktop local packaging configuration', () => {
     })
   })
 
+  it('validates berberine R2 auto-update macOS releases without a DSH policy server', async () => {
+    await withDirectory(async (directory) => {
+      const certificate = join(directory, 'cert.p12')
+      await writeFile(certificate, 'fixture-p12')
+      const berberine = {
+        DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
+        DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine',
+        ...MAC_IDENTITY,
+        CSC_LINK: certificate,
+        CSC_KEY_PASSWORD: 'secret',
+        APPLE_KEYCHAIN_PROFILE: 'berberine-profile',
+      }
+      expect(() => { validateDesktopPackageEnvironment(berberine, MACOS) }).not.toThrow()
+      expect(() => {
+        validateDesktopPackageEnvironment({ ...berberine, BERBERINE_DOWNLOAD_ORIGIN: 'http://insecure.example.com' }, MACOS)
+      }).toThrow(/HTTPS origin/u)
+    })
+  })
+
   it('takes cache concurrency from the Windows file and defaults to four without ambient overrides', async () => {
     await withDirectory(async (directory) => {
       const parent = { DSH_DESKTOP_WINDOWS_SIGNATURE_CACHE_CONCURRENCY: '8' }

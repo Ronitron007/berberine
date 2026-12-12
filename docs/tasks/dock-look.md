@@ -79,7 +79,7 @@ Do these steps first:
 
 - Use `react-colorful` for the hex picker. Pin its exact version in `berberine/shell/package.json`. The shell must still have exactly one copy of React.
 
-- Settle the open point "the list of names in the host" of `dock.open`. Write the choice and its reason in the PR body.
+- Follow `dock.look.names` for the list of Lucide names. Write in Findings that the runtime checks only the shape of a name.
 
 ## Look Before You Build `dock.look.look_before_you_build`
 
@@ -91,7 +91,7 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
 
 1. Change the code in the files of `dock.look.files`.
 
-2. Add `apps/desktop/tests/berberine-look.spec.ts`. It checks the default colour of two fixed slugs, the default glyph, and the foreground colour on a light colour and on a dark colour.
+2. Add `berberine/widgets/tests/look.spec.ts`. Rule R6 of `tools/slop-check.mjs` refuses a test in `apps/desktop/tests/` that imports from `berberine/`. The spec checks the default colour of two fixed slugs, the default glyph, and the foreground colour on a light colour and on a dark colour.
 
 3. Add the checks of the plan row to `tools/widgets-windows.mjs` and `tools/widgets-main.mjs`.
 
@@ -122,6 +122,10 @@ Do not start the app or a smoke run in this phase. The operator may use the app.
    - `corepack pnpm exec vitest run apps/desktop/tests`
 
    - `corepack pnpm exec vitest run --root berberine/shell`
+
+   - `corepack pnpm exec vitest run --root berberine/widgets`
+
+   - `node tools/widgets-seed-refresh.mjs`, because the program of `main` changes
 
    - `node tools/ui-sdk-load.mjs`
 
@@ -189,13 +193,19 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 - `berberine/shell/package.json` and `pnpm-lock.yaml`: only `react-colorful`
 
-- `berberine/mcp/src/`: only the tool `window_get` and the text of the guides
+- `berberine/mcp/src/`: the tool `window_get`, the text of the guides, the check of `window` in `testrun-child.ts`, `WINDOW_NEXT_STEP` in `creation.ts`, and the new JSON list of names with its script
+
+- A new vitest spec in `berberine/shell/tests/` for the list of names
 
 - `berberine/mcp/widget/widget.d.ts` and `berberine/mcp/widget/template/src/index.ts`
 
-- `apps/desktop/tests/berberine-look.spec.ts`
+- `berberine/widgets/tests/look.spec.ts`
+
+- `berberine/shell/src/main-widget/library.tsx`: only one catalog component for the section "Icons and colours"
 
 - `tools/widgets-windows.mjs`, `tools/widgets-main.mjs`, `tools/smoke-desktop.mjs`, and their fixtures in `tools/fixtures/`
+
+- `tools/ui-sdk-load.mjs`: only a check that the start load of `main.html` holds no icon set and no `react-colorful`
 
 - New files next to the files that you can change, for code that the limits of `tools/slop-check.mjs` keep out of a locked file
 

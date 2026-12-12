@@ -6,9 +6,11 @@ import { parseArgs } from 'node:util'
 import { join, resolve } from 'node:path'
 import {
   desktopBuildRecordFilename,
+  desktopUpdateMetadataFilename,
   resolveDesktopAutoUpdateConfig,
-  // berberine-trim: packaged_app.rebrand. Added name.
+  // berberine-trim: packaged_app.rebrand. Added names.
   desktopAutoUpdateDisabled,
+  isBerberineAutoUpdate,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { desktopArtifactOutput, desktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { packageMacOSArtifacts, type DesktopPrepackagedArtifact } from './package-macos.ts'
@@ -142,9 +144,9 @@ function writeReleaseRecord(
   environment: NodeJS.ProcessEnv,
   artifactsRoot: string,
 ): void {
-  // berberine-trim: packaged_app.rebrand. Added line. A standalone build (DSH_DESKTOP_AUTO_UPDATE_ENV=none) has no update
-  // deployment, so the upload tools get no release record.
-  if (desktopAutoUpdateDisabled(environment)) return
+  // berberine-trim: packaged_app.rebrand. Added line. A standalone or berberine R2 build has no DSH COS upload deployment,
+  // so the COS upload tools get no release record.
+  if (desktopAutoUpdateDisabled(environment) || isBerberineAutoUpdate(environment)) return
   const desktopVersion = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   const dshVersion = packageVersion(join(REPOSITORY_ROOT, 'package.json'), 'dsh package')
   if (desktopVersion !== dshVersion) {
@@ -345,7 +347,7 @@ async function resolveRequestedBuildVersion(
 }
 
 function desktopProductVersion(unsigned: boolean, environment: NodeJS.ProcessEnv): string {
-  return unsigned || desktopAutoUpdateDisabled(environment)
+  return unsigned || desktopAutoUpdateDisabled(environment) || isBerberineAutoUpdate(environment)
     ? readBerberineRelease().version
     : packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
 }
@@ -416,8 +418,16 @@ async function main(): Promise<void> {
     const output = desktopArtifactOutput(paths, invocation)
     // berberine-trim: packaged_app.rebrand.
     // const filename = `deepseek-harness-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
-    const filename = `berberine-${buildVersion}-mac-${target.arch}${output.suffix}.dmg`
-    console.log(`DMG: ${join(output.directory, filename)}`)
+    const base = `berberine-${buildVersion}-mac-${target.arch}${output.suffix}`
+    console.log(`DMG: ${join(output.directory, `${base}.dmg`)}`)
+    if (!invocation.unsigned) {
+      console.log(`ZIP: ${join(output.directory, `${base}.zip`)}`)
+      console.log(`BLOCKMAP: ${join(output.directory, `${base}.zip.blockmap`)}`)
+      if (!desktopAutoUpdateDisabled(environment)) {
+        const update = resolveDesktopAutoUpdateConfig(environment, target.platform, target.arch)
+        console.log(`UPDATE_YML: ${join(output.directory, desktopUpdateMetadataFilename(buildVersion, target.platform, update.channel))}`)
+      }
+    }
   }
 }
 

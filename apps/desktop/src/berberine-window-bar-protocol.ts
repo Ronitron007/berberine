@@ -20,15 +20,16 @@ export type WidgetLayer = 'top' | 'normal'
  * more menu: the more button sends it, and so do a right click and a Control-click on the header. `dismiss` closes the
  * menu with no choice (Escape, or a press in the header view outside the header and the menu). `layer`, `reset`,
  * `minimise`, and `close` are the items Show on All Desktops, Reset Position, Minimise, and Close of the menu. A click
- * on the all-desktops mark sends `layer`: the mark shows only while the layer is `top`, so the click turns it off. The
- * header has no lock command: the panel sets the lock. A double click on the drag area sends
+ * on the all-desktops mark sends `layer`: the mark shows only while the layer is `top`, so the click turns it off. A
+ * click on the lock mark sends `unlock`: Electron main sends `locked` false, and only when the window is locked. The
+ * header has no command that locks a window: the panel sets the lock. A double click on the drag area sends
  * `header-double-click`: Electron main minimises the window, unless one of the two presses moved it. `window-button` is
  * one click of the window button. Electron main holds the click wait, and the click rule `windowButtonStep` of
  * `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
  */
 export type WidgetBarCommand =
   | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'close' | 'window-button'
-  | 'header-double-click'
+  | 'header-double-click' | 'unlock'
 
 /**
  * One message of a chip to Electron main (`window_manager.pill`). `chip-press` and `chip-release` frame one press on the
@@ -52,11 +53,12 @@ export interface WidgetBarState {
 }
 
 /**
- * One state message of Electron main to the header: the state of the window, true while the more menu is open, true
- * while the mouse is over the window (the header then shows its controls), and true while the window has the focus
- * (else the controls and the mark are grey).
+ * One state message of Electron main to the header: the state of the window, true while the window is locked (the
+ * header then shows its lock mark), true while the more menu is open, true while the mouse is over the window (the
+ * header then shows its controls), and true while the window has the focus (else the controls and the marks are grey).
  */
 export interface WidgetBarMessage extends WidgetBarState {
+  readonly locked: boolean
   readonly menu: boolean
   readonly hover: boolean
   readonly focused: boolean
@@ -64,7 +66,7 @@ export interface WidgetBarMessage extends WidgetBarState {
 
 const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
   'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button',
-  'header-double-click',
+  'header-double-click', 'unlock',
 ])
 const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
 
@@ -104,8 +106,8 @@ export function parseChipMessage(value: unknown): WidgetChipMessage | undefined 
  */
 export function parseBarMessage(value: unknown): WidgetBarMessage | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { layer, title, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
-  if ((layer !== 'top' && layer !== 'normal') || typeof title !== 'string') return undefined
+  const { layer, title, locked, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
+  if ((layer !== 'top' && layer !== 'normal') || typeof title !== 'string' || typeof locked !== 'boolean') return undefined
   if (typeof menu !== 'boolean' || typeof hover !== 'boolean' || typeof focused !== 'boolean') return undefined
-  return { layer, title, menu, hover, focused }
+  return { layer, title, locked, menu, hover, focused }
 }

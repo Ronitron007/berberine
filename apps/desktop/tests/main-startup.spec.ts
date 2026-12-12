@@ -387,14 +387,18 @@ vi.mock('../src/berberine-trace.ts', () => ({ DesktopTraceSteps: class {
 interface FakeMenuBarOptions {
   iconPath: string
   about: () => void
+  checkForUpdates?: () => void
   quit: () => void
   failed: (error: Error) => void
   attention: () => void
 }
-interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
+interface FakeMenuBar { options: FakeMenuBarOptions; open: ReturnType<typeof vi.fn>; setUpdateMenuLabel: ReturnType<typeof vi.fn>; dispose: ReturnType<typeof vi.fn> }
 const menuBars = vi.hoisted(() => [] as FakeMenuBar[])
+// berberine-trim: packaged_app.release_build. The update source of the fake coordinator: off, as in a dev run. Added lines.
+const updateSource = vi.hoisted(() => ({ on: false }))
 vi.mock('../src/berberine-menu-bar.ts', () => ({ DesktopMenuBar: class {
   readonly open = vi.fn()
+  readonly setUpdateMenuLabel = vi.fn()
   readonly dispose = vi.fn()
   constructor(_app: unknown, readonly options: FakeMenuBarOptions) { menuBars.push(this) }
 } }))
@@ -485,6 +489,8 @@ vi.mock('../src/update-coordinator.ts', () => ({ DesktopUpdateCoordinator: class
     harness.publishUpdate(harness.updateState)
   }
   get state() { return harness.updateState }
+  // berberine-trim: packaged_app.release_build. Added lines.
+  get hasUpdateSource() { return updateSource.on }
   readonly check = harness.updateCheck
   readonly download = harness.updateDownload
   readonly install = harness.updateInstall
@@ -550,6 +556,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   harness.reset()
   menuBars.length = 0
+  updateSource.on = false
   const userData = mkdtempSync(join(tmpdir(), 'dsh-main-user-data-'))
   onTestFinished(() => { rmSync(userData, { recursive: true, force: true }) })
   harness.app.getPath.mockImplementation(name => name === 'userData' ? userData : join(userData, `desktop-test-${name}`))
@@ -2050,6 +2057,19 @@ describe('desktop main startup', () => {
       expect(menuBars[0]!.open).toHaveBeenCalledTimes(2)
       expect(harness.windows).toHaveLength(1)
       expect(harness.windows[0]!.show).not.toHaveBeenCalled()
+    })
+
+    // packaged_app.release_build: only a build with an update source (app-update.yml) shows Check for Updates.
+    it('has no Check for Updates in a build with no update source', async () => {
+      await readyWorkspace()
+      expect(menuBars).toHaveLength(1)
+      expect(menuBars[0]?.options.checkForUpdates).toBeUndefined()
+    })
+
+    it('has Check for Updates in a build with an update source', async () => {
+      updateSource.on = true
+      await readyWorkspace()
+      expect(menuBars[0]?.options.checkForUpdates).toBeTypeOf('function')
     })
 
     it('takes the front before About shows its panel', async () => {

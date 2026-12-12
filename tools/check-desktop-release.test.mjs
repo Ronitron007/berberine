@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { verifyStableCandidate } from './check-desktop-release.mjs'
+import { parseChangelogEntries, verifyStableCandidate } from './check-desktop-release.mjs'
 
 test('checks a stable candidate against its release file and tag', async t => {
   const root = await mkdtemp(join(tmpdir(), 'berberine-release-test-'))
@@ -28,4 +28,22 @@ test('checks a stable candidate against its release file and tag', async t => {
   assert.throws(() => verifyStableCandidate({ ...next, version: '0.3.0' }, root), /disagrees/)
   git('tag', '-f', 'berberine-v0.3.1', first.commit)
   assert.throws(() => verifyStableCandidate(next, root), /different commit/)
+})
+
+test('parses and validates berberine/changelog.json entries', () => {
+  const entries = parseChangelogEntries(JSON.stringify([
+    { version: '0.3.1', date: '2026-12-11', notes: 'Initial signed release.' },
+  ]))
+  assert.deepEqual(entries, [{ version: '0.3.1', date: '2026-12-11', notes: 'Initial signed release.' }])
+  assert.throws(() => parseChangelogEntries('{}'), /JSON array/)
+  assert.throws(() => parseChangelogEntries(JSON.stringify([
+    { version: '0.3.1', date: '2026-12-11', notes: 'A' },
+    { version: '0.3.1', date: '2026-12-12', notes: 'B' },
+  ])), /duplicate version/)
+  assert.throws(() => parseChangelogEntries(JSON.stringify([
+    { version: '0.3.1', date: '12/11/2026', notes: 'Bad date' },
+  ])), /YYYY-MM-DD/)
+  assert.throws(() => parseChangelogEntries(JSON.stringify([
+    { version: '0.3.1', date: '2026-12-11', notes: '   ' },
+  ])), /non-empty/)
 })

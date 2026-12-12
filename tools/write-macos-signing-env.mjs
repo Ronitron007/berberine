@@ -3,14 +3,17 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { resolveMacOSSigningEnvironment } from '../apps/desktop/scripts/desktop-release-environment.mjs'
+import { desktopAutoUpdateDisabled, resolveDesktopAutoUpdateConfig } from '../apps/desktop-publisher/src/desktop-auto-update-environment.mjs'
 
 /** Format the settings as dotenv text that `parseEnv` reads back unchanged. */
 export function signingEnvText(env) {
   // Without this check, CSC_LINK and APPLE_API_KEY would name a file under `undefined/`.
   if (!env.RUNNER_TEMP) throw new Error('signing env: RUNNER_TEMP is missing')
+  const autoUpdateEnv = env.AUTO_UPDATE_ENV || 'berberine'
   const settings = {
     DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
-    DSH_DESKTOP_AUTO_UPDATE_ENV: 'none',
+    DSH_DESKTOP_AUTO_UPDATE_ENV: autoUpdateEnv,
+    ...(env.BERBERINE_DOWNLOAD_ORIGIN ? { BERBERINE_DOWNLOAD_ORIGIN: env.BERBERINE_DOWNLOAD_ORIGIN } : {}),
     // The packaging code adds this prefix itself and refuses a value that has it.
     DSH_DESKTOP_MACOS_SIGNING_IDENTITY: env.SIGNING_IDENTITY?.replace(/^Developer ID Application: ?/u, ''),
     DSH_DESKTOP_MACOS_TEAM_ID: env.TEAM_ID,
@@ -33,6 +36,7 @@ export function signingEnvText(env) {
     if (parsed[name] !== value) throw new Error(`signing env: ${name} does not survive dotenv parsing`)
   }
   resolveMacOSSigningEnvironment(parsed)
+  if (!desktopAutoUpdateDisabled(parsed)) resolveDesktopAutoUpdateConfig(parsed, 'darwin', 'arm64')
   return text
 }
 

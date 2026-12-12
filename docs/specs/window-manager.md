@@ -50,6 +50,7 @@ The work has three stages, in this order:
 | The first code unit adds the shown-state line to `head.status` in `CLAUDE.md`. | The operator, 2026-11-26 |
 | A header on top of each widget, with the title, one window button, and a more menu. Show on All Desktops is in the menu, with a mark while it is on. | The operator, 2026-12-09 (`window_manager.header`) |
 | The lock is not a control of the header. It stays only in the panel (`window_manager.panel`) and in `window_set`. | The operator, 2026-12-09: "I really dont want to lock position on most days" (`window_manager.header`) |
+| The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
 | An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
@@ -200,9 +201,11 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **State mark:** while the layer is `top`, the header shows an all-desktops mark, also at rest. A click on the mark turns Show on All Desktops off.
 
-- **Lock:** the header has no lock control and no lock mark. The operator sets the lock in the panel (`window_manager.panel`). A drag on the header of a locked window does not move the window.
+- **Lock mark:** while the window is locked, the header shows a lock mark, also at rest. The lock mark is at the right, before the all-desktops mark. A click on the lock mark unlocks the window. Electron main sends the same command `lock` as the panel, as an operator choice.
 
-- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close."
+- **Lock:** the header has no control that locks a window. The operator sets the lock in the panel (`window_manager.panel`). An agent sets it with `window_set`. A drag on the header of a locked window does not move the window.
+
+- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close." The tooltip of the lock mark says "Position locked. Click to unlock."
 
 - **Inactive window:** the controls and the marks are grey while another window has the focus.
 
@@ -544,7 +547,8 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
-| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, and `layers`. |
+| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `layers`, and `lock`. |
+| The lock mark | A click on it unlocks the window. The operator asked only for a mark. The header menu has no lock item. Thus the click is the direct way to unlock from the header. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
 | The size limits | A width or a height from 80 to 4096 points. The route and the definition refuse another value. |

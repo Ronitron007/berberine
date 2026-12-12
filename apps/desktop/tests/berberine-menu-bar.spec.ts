@@ -6,11 +6,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
+  const trays: FakeTray[] = []
+  const menus: Array<{ items: Array<{ label?: string; type?: string; click?: () => void }> }> = []
   class FakeTray extends EventEmitter {
     destroyed = false
+    /** The menu of `setContextMenu`. On macOS, a Tray with this menu shows it at a left click and emits no click. */
+    menu: unknown = null
+    popUps = 0
     readonly destroy = vi.fn(() => { this.destroyed = true })
-    constructor(readonly image: unknown) { super() }
+    readonly setContextMenu = vi.fn((menu: unknown) => { this.menu = menu })
+    constructor(readonly image: unknown) { super(); trays.push(this) }
     isDestroyed() { return this.destroyed }
+    /** A left click of the operator on macOS. */
+    leftClick() {
+      if (this.menu === null) this.emit('click')
+      else this.popUps += 1
+    }
   }
   class FakeWindow extends EventEmitter {
     visible = false
@@ -28,13 +39,20 @@ const fake = await vi.hoisted(async () => {
   const menubars: FakeMenubar[] = []
   class FakeMenubar extends EventEmitter {
     window: FakeWindow | undefined
+    /** The clicks of the Tray that toggled the panel, as menubar binds them. */
+    toggles = 0
     readonly showWindow = vi.fn(async () => {})
     readonly destroy = vi.fn()
-    constructor(readonly app: unknown, readonly options: Record<string, unknown>) { super(); menubars.push(this) }
+    readonly setContextMenu = vi.fn()
+    constructor(readonly app: unknown, readonly options: Record<string, unknown>) {
+      super()
+      menubars.push(this)
+      if (options.tray instanceof FakeTray) options.tray.on('click', () => { this.toggles += 1 })
+    }
   }
   const app = { hide: vi.fn(() => { for (const window of windows) window.visible = false }) }
   const windows: FakeWindow[] = []
-  const fake = { FakeTray, FakeWindow, FakeMenubar, menubars, app, windows, focused: undefined as FakeWindow | undefined }
+  const fake = { FakeTray, FakeWindow, FakeMenubar, menubars, trays, menus, app, windows, focused: undefined as FakeWindow | undefined }
   return fake
 })
 
@@ -43,7 +61,13 @@ vi.mock('electron', () => ({
   nativeImage: {
     createFromPath: (path: string) => ({ path, isEmpty: () => path === 'missing.png', setTemplateImage: vi.fn() }),
   },
-  Menu: { buildFromTemplate: (template: unknown[]) => ({ items: template }) },
+  Menu: {
+    buildFromTemplate: (template: Array<{ label?: string; type?: string; click?: () => void }>) => {
+      const menu = { items: template }
+      fake.menus.push(menu)
+      return menu
+    },
+  },
   BrowserWindow: { getAllWindows: () => fake.windows, getFocusedWindow: () => fake.focused ?? null },
 }))
 vi.mock('electron-menubar', () => ({ Menubar: fake.FakeMenubar }))
@@ -52,7 +76,7 @@ const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FI
 
 type Item = { label?: string; type?: string; click?: () => void }
 
-function make(extra: { connectSeen?: string } = {}) {
+function make(extra: { connectSeen?: string; checkForUpdates?: () => void } = {}) {
   const options = { iconPath: 'trayTemplate.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
   const bar = new DesktopMenuBar(fake.app as never, options)
   const menubar = fake.menubars.at(-1)!
@@ -71,6 +95,8 @@ function withPanel(menubar: InstanceType<typeof fake.FakeMenubar>) {
 beforeEach(() => {
   vi.useFakeTimers()
   fake.menubars.length = 0
+  fake.trays.length = 0
+  fake.menus.length = 0
   fake.windows.length = 0
   fake.app.hide.mockClear()
   fake.focused = undefined
@@ -321,5 +347,36 @@ describe('the first start (connect.wizard.first_start)', () => {
     panel.webContents.emit('did-finish-load')
     expect(menubar.showWindow).not.toHaveBeenCalled()
     expect(panel.webContents.executeJavaScript).not.toHaveBeenCalled()
+  })
+
+  it('wires Check for Updates in the context menu and updates its label dynamically', () => {
+    const checkForUpdates = vi.fn()
+    const { bar } = make({ checkForUpdates })
+    const tray = fake.trays.at(-1)!
+    const labels = () => fake.menus.at(-1)!.items.filter(i => i.type !== 'separator').map(i => i.label)
+    expect(labels()).toEqual(['Open berberine', 'Check for Updates…', 'About berberine', 'Quit berberine'])
+    const item = fake.menus.at(-1)!.items.find(i => i.label === 'Check for Updates…')!
+    item.click!()
+    expect(checkForUpdates).toHaveBeenCalledOnce()
+    bar.setUpdateMenuLabel('Restart to Update (v0.3.2)')
+    expect(labels()).toEqual(['Open berberine', 'Restart to Update (v0.3.2)', 'About berberine', 'Quit berberine'])
+    expect(tray.setContextMenu).not.toHaveBeenCalled()
+    bar.dispose()
+  })
+})
+
+describe('the update label of the menu (packaged_app)', () => {
+  it('gives the new menu to menubar, and a left click still toggles the panel (update_label_keeps_click)', () => {
+    const { bar, menubar } = make({ checkForUpdates: vi.fn() })
+    const tray = fake.trays.at(-1)!
+    bar.setUpdateMenuLabel('Update Available…')
+    expect(tray.setContextMenu).not.toHaveBeenCalled()
+    expect(menubar.setContextMenu).toHaveBeenCalledOnce()
+    expect(menubar.setContextMenu).toHaveBeenCalledWith(bar.contextMenu)
+    expect(fake.menus.at(-1)!.items.map(item => item.label)).toContain('Update Available…')
+    tray.leftClick()
+    expect(tray.popUps).toBe(0)
+    expect(menubar.toggles).toBe(1)
+    bar.dispose()
   })
 })

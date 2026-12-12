@@ -53,6 +53,7 @@ describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
     const commands = [
       'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
+      'unlock',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
     const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
@@ -62,8 +63,9 @@ describe('the bar protocol', () => {
     expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
     expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
     expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
-    const message = { layer: 'normal', title: 'Sample', menu: true, hover: true, focused: false }
+    const message = { layer: 'normal', title: 'Sample', locked: true, menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)
+    expect(parseBarMessage({ ...message, locked: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, hover: 'yes' })).toBeUndefined()
     expect(parseBarMessage({ ...message, focused: undefined })).toBeUndefined()

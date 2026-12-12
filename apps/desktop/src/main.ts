@@ -581,6 +581,24 @@ async function main(): Promise<void> {
   const isMandatory = (): boolean => mandatoryPolicy?.state.blocking === true
   const ordinaryMessageBox = async (options: UpdateDialogOptions,
     parent = currentDialogWindow()): Promise<Electron.MessageBoxReturnValue> => {
+    // berberine-trim: packaged_app.release_build. On macOS the DSH main window stays hidden, so an overlay
+    // attached to it would be invisible. Use a native message box when the menu bar owns the app UI.
+    if (menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())) {
+      app.focus({ steal: true })
+      const baseButtons = options.buttons ?? [locale.messages.updateAcknowledge]
+      const cancelId = options.cancelId ?? baseButtons.length - 1
+      const buttons = cancelId >= baseButtons.length ? [...baseButtons, locale.messages.updateClose] : [...baseButtons]
+      const detail = [options.detail, options.technicalDetails].filter(Boolean).join('\n\n')
+      return dialog.showMessageBox({
+        type: options.type ?? 'info',
+        title: options.title ?? '',
+        message: options.message,
+        ...(detail === '' ? {} : { detail }),
+        buttons,
+        defaultId: options.defaultId ?? 0,
+        cancelId,
+      })
+    }
     const controller = new AbortController()
     ordinaryDialogs.add(controller)
     try {
@@ -814,6 +832,19 @@ async function main(): Promise<void> {
     updateJournal?.state(state)
     updateState = state
     mandatoryUI?.sync()
+    // berberine-trim: packaged_app.release_build. Surface available/ready updates in the macOS menu bar menu.
+    if (menuBar !== undefined) {
+      const label = state.phase === 'ready'
+        ? `Restart to Update${state.version ? ` (v${state.version})` : ''}`
+        : state.phase === 'available'
+          ? `Update Available${state.version ? ` (v${state.version})` : ''}…`
+          : state.phase === 'downloading'
+            ? 'Downloading Update…'
+            : state.phase === 'verifying'
+              ? 'Verifying Update…'
+              : 'Check for Updates…'
+      menuBar.setUpdateMenuLabel(label)
+    }
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send(DESKTOP_IPC.updatesPresentation, updatePresentation(state))
     }
@@ -920,7 +951,8 @@ async function main(): Promise<void> {
       if (host === undefined) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       const active = await host.updateTasks('inspect')
       const parent = currentDialogWindow()
-      if (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout)) return false
+      const useNativeMenuBarPrompt = menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())
+      if (!useNativeMenuBarPrompt && (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout))) return false
       const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
       const confirmation: Electron.MessageBoxOptions = {
         type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
@@ -931,8 +963,15 @@ async function main(): Promise<void> {
       }
       if (isMandatory()) {
         if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
+      } else if (useNativeMenuBarPrompt) {
+        app.focus({ steal: true })
+        const nativeConfirmation: Electron.MessageBoxOptions = active
+          ? confirmation
+          : { ...confirmation, buttons: [locale.messages.installAndRestart, locale.messages.updateLater], defaultId: 0, cancelId: 1 }
+        const result = await dialog.showMessageBox(nativeConfirmation)
+        if (result.response !== 0 || isMandatory()) return false
       } else {
-        const result = await updateDialog.show(parent, confirmation)
+        const result = await updateDialog.show(parent!, confirmation)
         if (result.response !== 0 || isMandatory()) return false
       }
       // The update lock rejects new HTTP requests, including analytics intake.
@@ -1001,6 +1040,7 @@ async function main(): Promise<void> {
     return updates.install(version, revision)
   }
   const windowShown = (): Promise<void> => new Promise((resolve) => {
+    if (menuBar !== undefined) { resolve(); return }
     const window = currentDialogWindow()
     if (window === undefined || window.isDestroyed() || window.isVisible()) { resolve(); return }
     window.once('show', () => { resolve() })
@@ -1330,7 +1370,8 @@ async function main(): Promise<void> {
           controller = new AbortController()
           ordinaryDialogs.add(controller)
           const parent = currentDialogWindow()
-          progress = parent === undefined ? Promise.resolve() : updateDialog.show(parent, { type: 'info', title: locale.messages.updateCheckTitle,
+          const hiddenMenuBarWindow = menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())
+          progress = parent === undefined || hiddenMenuBarWindow ? Promise.resolve() : updateDialog.show(parent, { type: 'info', title: locale.messages.updateCheckTitle,
             message: locale.messages.updateChecking, buttons: [locale.messages.later], cancelId: 0, signal: controller.signal })
           if (!joinedPolicyAuthentication) {
             void checkPolicyManually('deferred').catch((error: unknown) => { console.error(error) })
@@ -1549,6 +1590,9 @@ async function main(): Promise<void> {
     menuBar = new DesktopMenuBar(app, {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
+      // berberine-trim: packaged_app.release_build. Expose in-app updates in the macOS menu bar menu, only in a build with
+      // an update source (head.status, Packaged app): elsewhere a check only gives an error.
+      ...(updates.hasUpdateSource ? { checkForUpdates: () => { void openUpdatePrompt(true) } } : {}),
       iconPath: development ? join(app.getAppPath(), 'resources', 'trayTemplate.png') : join(process.resourcesPath, 'trayTemplate.png'),
       // berberine-trim: main_widget.panel. The quit function is shared with Quit in the panel.
       // quit: () => { app.quit() },

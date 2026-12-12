@@ -29,7 +29,7 @@ import {
   resolveDesktopUpdateChannel,
 } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 // berberine-trim: packaged_app.rebrand. Added import.
-import { desktopAutoUpdateDisabled } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
+import { desktopAutoUpdateDisabled, isBerberineAutoUpdate } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import { resolveDesktopBuildCommit } from './desktop-build-commit.mjs'
 import { resolveDesktopBuildVersion } from './desktop-build-version.mjs'
 import { resolveDesktopPolicyEnvironment } from './desktop-policy-environment.mjs'
@@ -74,9 +74,11 @@ export function createElectronBuilderConfig(
   const packagesMacOS = targetPlatform === 'darwin' || (targetPlatform === undefined && hostPlatform === 'darwin')
   const packagesWindows = resolvedPlatform === 'win32'
   // berberine-trim: packaged_app.rebrand. DSH_DESKTOP_AUTO_UPDATE_ENV=none builds a standalone signed app without DSH policy/update servers.
+  // DSH_DESKTOP_AUTO_UPDATE_ENV=berberine uses the berberine R2 update feed without DSH's mandatory-update policy server.
   // const policy = packagesMacOS && unsigned ? undefined : resolveDesktopPolicyEnvironment(env)
   const standaloneSigned = desktopAutoUpdateDisabled(env)
-  const policy = (packagesMacOS && unsigned) || standaloneSigned ? undefined : resolveDesktopPolicyEnvironment(env)
+  const berberineFeed = isBerberineAutoUpdate(env)
+  const policy = (packagesMacOS && unsigned) || standaloneSigned || berberineFeed ? undefined : resolveDesktopPolicyEnvironment(env)
   if (resolvedPlatform === 'win32') installWindowsDirectoryInstaller()
   const macOSSigning = packagesMacOS && !unsigned ? resolveMacOSSigningEnvironment(env) : undefined
   if (packagesMacOS && !unsigned && !skipNotarization) resolveMacOSNotarizationEnvironment(env)
@@ -117,7 +119,7 @@ export function createElectronBuilderConfig(
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
   const runtimeVersion = JSON.parse(readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')).version
-  const release = (unsigned || standaloneSigned) && preparedRuntime === undefined ? readBerberineRelease() : undefined
+  const release = (unsigned || standaloneSigned || berberineFeed) && preparedRuntime === undefined ? readBerberineRelease() : undefined
   const productVersion = release?.version ?? runtimeVersion
   const buildVersion = resolveDesktopBuildVersion(env, productVersion)
   const packaged = resolveDesktopBuildCommit(env)

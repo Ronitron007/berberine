@@ -1,7 +1,8 @@
 /**
- * The header of a widget window, its more menu, its window button, its all-desktops mark, its drag, and its chip
- * (window_manager.bar, window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron. The pure
- * sizes and rules have their own specs: berberine-window-header.spec.ts and berberine-window-place.spec.ts.
+ * The header of a widget window, its more menu, its window button, its marks, its drag, and its chip (window_manager.bar,
+ * window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron. The header page, the pure
+ * sizes, and the pure rules have their own specs: berberine-window-bar-page.spec.ts, berberine-window-header.spec.ts, and
+ * berberine-window-place.spec.ts.
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -89,7 +90,7 @@ vi.mock('electron', async () => {
 })
 
 const {
-  WidgetWindowBars, WIDGET_BAR_URL, WIDGET_CHIP_URL, WINDOW_BUTTON_TOOLTIP, HOVER_POLL_MS, DRAG_POLL_MS,
+  WidgetWindowBars, WIDGET_CHIP_URL, HOVER_POLL_MS, DRAG_POLL_MS,
   HEADER_DRAG_SLOP,
 } = await import('../src/berberine-window-bar.ts')
 const {
@@ -122,7 +123,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
     toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(),
-    dragChip: vi.fn(),
+    dragChip: vi.fn(), unlock: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
@@ -137,7 +138,7 @@ function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   }
   /** The last state message of Electron main to the header page. */
   const state = () => (view.webContents as unknown as { send: ReturnType<typeof vi.fn> }).send.mock.lastCall?.[1] as
-    { layer: string; title: string; menu: boolean; hover: boolean; focused: boolean } | undefined
+    { layer: string; title: string; locked: boolean; menu: boolean; hover: boolean; focused: boolean } | undefined
   return { owner, bars, window, page, bar, view, send, state, setCursor: (point: { x: number; y: number }) => { cursor = point } }
 }
 
@@ -147,8 +148,6 @@ afterEach(() => { vi.useRealTimers() })
 const HEADER = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT }
 /** The header and the menu under it. */
 const MENU = { x: 0, y: 0, width: 320, height: WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT }
-/** The header page, as its HTML. */
-const PAGE = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
 
 describe('the header view', () => {
   it('sits over the top of the window as an isolated view 28 points high, the full width of the window', () => {
@@ -198,7 +197,7 @@ describe('the bar channel', () => {
     expect(f.owner.toggleLayer).not.toHaveBeenCalled()
     expect(f.owner.close).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(4)
-    // The header has no lock command (window_manager.header).
+    // The header has no command that locks a window (window_manager.header).
     f.send('lock')
     expect(warn).toHaveBeenCalledTimes(5)
     f.send('layer')
@@ -208,19 +207,19 @@ describe('the bar channel', () => {
     warn.mockRestore()
   })
 
-  it('sends the layer, the title, the menu, the hover, and the focus to the header, and only a change', () => {
+  it('sends the layer, the title, the lock, the menu, the hover, and the focus to the header, and only a change', () => {
     const f = make()
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', menu: false, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', locked: false, menu: false, hover: false, focused: false,
     })
     const sends = contents.send.mock.calls.length
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenCalledTimes(sends)
     f.send('more')
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', menu: true, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', locked: false, menu: true, hover: false, focused: false,
     })
   })
 })
@@ -313,6 +312,35 @@ describe('the more menu', () => {
     f.window.bounds = { ...f.window.bounds, width: 80, height: 108 }
     f.window.emit('resize')
     expect(f.view.bounds).toEqual({ x: 0, y: 0, width: 80, height: WIDGET_HEADER_HEIGHT })
+  })
+})
+
+describe('the lock mark (window_manager.header)', () => {
+  it('sends the lock of the owner to the header, at rest and for each layer, also when only the lock changed', () => {
+    const f = make()
+    expect(f.owner.movable).toHaveBeenCalledWith('sample')
+    // A frame of the Host that locks the window, with the same layer and title: the header gets the lock.
+    f.owner.movable.mockReturnValue(false)
+    f.bar.setState({ layer: 'top', title: 'Sample' })
+    expect(f.state()).toMatchObject({ layer: 'top', locked: true, hover: false, menu: false })
+    // The lock does not follow the layer: a locked window with the layer normal keeps its lock mark.
+    f.bar.setState({ layer: 'normal', title: 'Sample' })
+    expect(f.state()).toMatchObject({ layer: 'normal', locked: true })
+    f.owner.movable.mockReturnValue(true)
+    f.bar.setState({ layer: 'normal', title: 'Sample' })
+    expect(f.state()).toMatchObject({ layer: 'normal', locked: false })
+  })
+
+  it('gives a click on the lock mark to the owner as an unlock, and sends the new lock to the header at once', () => {
+    const f = make()
+    f.owner.movable.mockReturnValue(false)
+    f.bar.setState({ layer: 'normal', title: 'Sample' })
+    f.owner.unlock.mockImplementation(() => { f.owner.movable.mockReturnValue(true) })
+    f.send('unlock')
+    expect(f.owner.unlock.mock.calls).toEqual([['sample']])
+    expect(f.state()).toMatchObject({ layer: 'normal', locked: false })
+    expect(f.owner.toggleLayer).not.toHaveBeenCalled()
+    expect(f.owner.minimise).not.toHaveBeenCalled()
   })
 })
 
@@ -474,67 +502,6 @@ describe('the click rule of the window button', () => {
     vi.advanceTimersByTime(1000)
     expect(f.owner.minimise).not.toHaveBeenCalled()
     expect(f.owner.close).not.toHaveBeenCalled()
-  })
-})
-
-describe('the header page', () => {
-  it('keeps its CSP with no script, and has the window button, the title, the mark, and the more button in order', () => {
-    expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
-    expect(PAGE).not.toMatch(/<script/i)
-    const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    const order = ['header', 'window-button', 'title', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise', 'close']
-    expect(order.map(at).every(index => index > -1)).toBe(true)
-    expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
-    // No red and yellow circles, and no lock control and no lock mark (window_manager.header).
-    expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
-    expect(PAGE).not.toMatch(/lock-mark|data-bar="lock"|data-locked|Lock Position|unlock|M12 17v5/i)
-  })
-
-  it('shows the mark only while the layer is top, and the controls only on hover or while the menu is open', () => {
-    expect(PAGE).toContain('[data-bar=layer-mark]{width:16px;display:none}')
-    expect(PAGE).toContain('[data-layer=top] [data-bar=layer-mark],')
-    expect(PAGE).toContain('[data-bar=window-button]{width:20px;display:none}')
-    expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
-    expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
-    expect(PAGE).toContain('[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
-    expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:var(--muted)}')
-  })
-
-  it('keeps the mark in its place with no ink after the operator clicks it off, so a second click does not reach the drag area', () => {
-    // The preload sets data-ghost on the clicked mark until the mouse leaves the header (berberine-window-bar-preload).
-    expect(PAGE).toContain('[data-bar=layer-mark][data-ghost]{display:flex}')
-    expect(PAGE).toContain('[data-layer=normal] [data-bar=layer-mark][data-ghost]{opacity:0}')
-    // The more button keeps its place at rest (visibility, not display), so the mark does not move when the controls show.
-    expect(PAGE).not.toContain('[data-bar=more]{width:20px;display:none}')
-  })
-
-  it('gives the title the space that the controls and the mark leave, with an ellipsis when it is cut', () => {
-    expect(PAGE).toContain('display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr)')
-    const title = /\[data-bar=title\]\{([^}]*)\}/.exec(PAGE)?.[1] ?? ''
-    expect(title).toContain('min-width:0')
-    expect(title).toContain('overflow:hidden')
-    expect(title).toContain('text-overflow:ellipsis')
-    expect(title).toContain('white-space:nowrap')
-    expect(title).toContain('pointer-events:none')
-    expect(title).not.toMatch(/position:absolute|left:|right:/)
-    // The three columns: the window button, the title, and the mark with the more button.
-    const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    expect([at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]).toEqual([...[at('start'), at('window-button'), at('title'), at('end'), at('layer-mark')]].sort((a, b) => a - b))
-  })
-
-  it('gives each control and the mark a tooltip that says what a click does', () => {
-    const tip = (name: string) => new RegExp(`data-bar="${name}"[^>]* title="([^"]+)"`).exec(PAGE)?.[1]
-    expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
-    expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise. Double-click to close.')
-    expect(tip('layer-mark')).toMatch(/click to show it only on this desktop/i)
-    expect(tip('more')).toMatch(/click/i)
-  })
-
-  it('names the four menu items Show on All Desktops, Reset Position, Minimise, and Close, with no Lock Position', () => {
-    const item = /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
-    const items = [...PAGE.matchAll(item)].map(match => [match[1], match[2]])
-    expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise'], ['close', 'Close']])
-    expect(WIDGET_MENU_HEIGHT).toBe(132)
   })
 })
 

@@ -73,6 +73,14 @@ function fixture(channel: 'nightly' | 'stable' = 'nightly', version = '1.1.0-alp
 }
 
 describe('desktop update coordinator', () => {
+  // berberine-trim: packaged_app.release_build. The menu bar reads the update source of the coordinator. Added lines.
+  it.each([true, false])('gives the update source of its enabled test (%s)', (enabled) => {
+    const f = fixture()
+    const coordinator = new DesktopUpdateCoordinator(state => state, async () => true, f.updater, () => enabled)
+    coordinators.push(coordinator)
+    expect(coordinator.hasUpdateSource).toBe(enabled)
+  })
+
   it('offers a later berberine patch and stays idle on the installed version', async () => {
     // berberine-trim: upstream renamed the release channel latest to stable (upstream_sync.plan); old line:
     // const f = fixture('latest', '0.3.0')

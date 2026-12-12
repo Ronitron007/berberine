@@ -209,6 +209,33 @@ describe('desktop macOS release signature', () => {
     expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
   })
 
+  it('builds berberine R2 auto-update macOS releases with generic stable feed, release.json version, and no DSH policy', async () => {
+    const { createElectronBuilderConfig } = await import('../scripts/electron-builder-config.mjs')
+    const { readBerberineRelease } = await import('../scripts/berberine-release.mjs')
+    const release = readBerberineRelease()
+    const config = createElectronBuilderConfig({
+      DSH_DESKTOP_APP_ID: 'com.rohanmalik.berberine',
+      DSH_DESKTOP_AUTO_UPDATE_ENV: 'berberine',
+      DSH_DESKTOP_MACOS_SIGNING_IDENTITY: RELEASE_ENVIRONMENT.DSH_DESKTOP_MACOS_SIGNING_IDENTITY,
+      DSH_DESKTOP_MACOS_TEAM_ID: RELEASE_ENVIRONMENT.DSH_DESKTOP_MACOS_TEAM_ID,
+      APPLE_API_KEY: RELEASE_ENVIRONMENT.APPLE_API_KEY,
+      APPLE_API_KEY_ID: RELEASE_ENVIRONMENT.APPLE_API_KEY_ID,
+      APPLE_API_ISSUER: RELEASE_ENVIRONMENT.APPLE_API_ISSUER,
+    }, 'darwin', 'arm64')
+    expect(config.publish).toEqual([{ provider: 'generic', url: 'https://dl.berberine.app/updates/', channel: 'stable' }])
+    expect(config.extraMetadata).not.toHaveProperty('dshMandatoryUpdatePolicy')
+    expect(config.extraMetadata).toMatchObject({
+      version: release.version,
+      berberineBuild: release.build,
+      dshDesktopUpdateChannel: 'stable',
+    })
+    expect(config.mac).toMatchObject({
+      bundleShortVersion: release.version,
+      bundleVersion: String(release.build),
+      target: ['dmg', 'zip'],
+    })
+  })
+
   it('rejects malformed signing modes', async () => {
     const { createElectronBuilderConfig } = await import('../electron-builder.config.mjs')
     expect(() => createElectronBuilderConfig({ ...RELEASE_ENVIRONMENT, DSH_DESKTOP_UNSIGNED: 'yes' }))

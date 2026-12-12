@@ -46,9 +46,9 @@ beforeAll(async () => {
   window.dispatchEvent(new Event('DOMContentLoaded'))
 })
 
-/** The state message of Electron main, with the base of a window on top, with the mouse over it. */
+/** The state message of Electron main, with the base of an unlocked window on top, with the mouse over it. */
 const setState = (change: Record<string, unknown> = {}): void => {
-  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', menu: false, hover: true, focused: true, ...change })
+  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', locked: false, menu: false, hover: true, focused: true, ...change })
 }
 
 beforeEach(() => {
@@ -60,22 +60,22 @@ beforeEach(() => {
 
 describe('the header preload', () => {
   it('shows the title, the mark, the hover, the focus, and the menu that Electron main sends', () => {
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', menu: false, hover: true, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', locked: false, menu: false, hover: true, focused: false })
     const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')!
     expect(at('title').textContent).toBe('Counter')
     expect(dataOf(bar)).toMatchObject({ layer: 'top', menu: 'false', hover: 'true', focused: 'false' })
     expect(at('layer').getAttribute('aria-checked')).toBe('true')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', menu: true, hover: false, focused: true })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', locked: false, menu: true, hover: false, focused: true })
     expect(dataOf(bar)).toMatchObject({ layer: 'normal', menu: 'true', hover: 'false', focused: 'true' })
     expect(at('layer').getAttribute('aria-checked')).toBe('false')
     expect(at('more').getAttribute('aria-expanded')).toBe('true')
-    // The header has no lock state, no lock mark, and no Lock Position (window_manager.header).
-    expect(bar.dataset.locked).toBeUndefined()
-    expect(document.querySelector('[data-bar=lock-mark], [data-bar=lock]')).toBeNull()
+    expect(bar.dataset.locked).toBe('false')
+    // The header has no control that locks a window, and no Lock Position (window_manager.header).
+    expect(document.querySelector('[data-bar=lock]')).toBeNull()
     // A bad message changes nothing.
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top' })
     expect(bar.dataset.layer).toBe('normal')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', menu: false, hover: false, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', locked: false, menu: false, hover: false, focused: false })
   })
 
   it('sends one window-button for each click of the window button, and no minimise for its double click', () => {
@@ -140,6 +140,7 @@ describe('the header preload', () => {
     mouse(at('window-button'), 'pointerdown')
     mouse(at('more'), 'pointerdown')
     mouse(at('layer-mark'), 'pointerdown')
+    mouse(at('lock-mark'), 'pointerdown')
     mouse(at('header'), 'pointerdown', { button: 2 })
     mouse(at('header'), 'pointerdown', { ctrlKey: true })
     expect(commands().filter(command => command === 'drag-start')).toEqual([])
@@ -165,5 +166,46 @@ describe('the header preload', () => {
   it('sends the command of each menu item', () => {
     for (const name of ['layer', 'reset', 'minimise', 'close']) mouse(at(name), 'click')
     expect(commands()).toEqual(['layer', 'reset', 'minimise', 'close'])
+  })
+})
+
+describe('the lock mark of the header preload (window_manager.header)', () => {
+  const bar = (): HTMLElement => document.querySelector<HTMLElement>('[data-berberine-bar]')!
+
+  it('shows the lock of the window, not the layer, also at rest', () => {
+    setState({ layer: 'normal', locked: true, hover: false })
+    expect(bar().dataset.locked).toBe('true')
+    setState({ layer: 'top', locked: false, hover: false })
+    expect(bar().dataset.locked).toBe('false')
+    setState({ layer: 'top', locked: true, hover: false })
+    expect(bar().dataset.locked).toBe('true')
+    expect(at('lock-mark').getAttribute('title')).toBe('Position locked. Click to unlock.')
+  })
+
+  it('sends one unlock for a click on the lock mark, and nothing more for a double click', () => {
+    setState({ locked: true })
+    mouse(at('lock-mark'), 'click')
+    setState({ locked: false })
+    mouse(at('lock-mark'), 'click')
+    mouse(at('lock-mark'), 'dblclick')
+    // The second click does not reach the drag area, so the window does not minimise, and it does not lock the window.
+    expect(commands()).toEqual(['unlock'])
+    expect(at('lock-mark').dataset.ghost).toBeDefined()
+    expect(at('lock-mark').hasAttribute('title')).toBe(false)
+    // The mouse leaves: the mark takes no space again, gets its tooltip back, and the all-desktops mark did not change.
+    setState({ locked: false, hover: false })
+    expect(at('lock-mark').dataset.ghost).toBeUndefined()
+    expect(at('lock-mark').getAttribute('title')).toBe('Position locked. Click to unlock.')
+    expect(at('layer-mark').dataset.ghost).toBeUndefined()
+  })
+
+  it('takes a click on the lock mark at once when an agent locks the window again while the mouse is on the header', () => {
+    setState({ locked: true })
+    mouse(at('lock-mark'), 'click')
+    setState({ locked: false })
+    setState({ locked: true })
+    expect(at('lock-mark').dataset.ghost).toBeUndefined()
+    mouse(at('lock-mark'), 'click')
+    expect(commands()).toEqual(['unlock', 'unlock'])
   })
 })
