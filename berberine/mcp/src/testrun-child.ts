@@ -56,7 +56,7 @@ const DEFAULT_CATALOG = 'shadcn-widgets@1'
 const WINDOW_SIZE_MIN = 80
 const WINDOW_SIZE_MAX = 4096
 /** The rules of `window.icon` and `window.color` (`dock.look.definition`), `ICON_RULE` and `COLOR_RULE` of `@berberine/widgets`. */
-const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
+const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji'
 const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
 /** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols, at most 8 code points. */
 const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u

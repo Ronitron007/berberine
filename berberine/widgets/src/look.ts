@@ -44,7 +44,7 @@ export const LOOK_RECORD_FIELDS = {
 }
 
 /** The rule of `icon` for people, in each refusal. */
-export const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
+export const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji'
 /** The rule of `color` for people, in each refusal. */
 export const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
 

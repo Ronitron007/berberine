@@ -55,7 +55,7 @@ export function IconPicker({ name, current, onPick }: { name: string, current: L
       </span>
       <form className="brnem-glyph-row" onSubmit={submitGlyph}>
         <Input value={glyph} onChange={(event) => { setGlyph(event.target.value) }} placeholder="1 or 2 letters"
-          aria-label={`A glyph for ${name}: one or two letters or digits`} spellCheck={false} autoComplete="off" data-brne="glyph-field" />
+          aria-label={`A glyph for ${name}: one or two characters`} spellCheck={false} autoComplete="off" data-brne="glyph-field" />
         <Button type="submit" size="sm" variant="outline" disabled={glyph.trim() === ''} data-brne="glyph-use">Use glyph</Button>
       </form>
     </div>

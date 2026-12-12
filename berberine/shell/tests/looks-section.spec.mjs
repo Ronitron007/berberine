@@ -62,7 +62,7 @@ function type(field, text) {
 const settle = () => act(async () => { await new Promise((done) => { setTimeout(done, 0) }) })
 
 it('the glyph field takes two graphemes, and the section shows the bad-look refusal of the runtime', async () => {
-  const refusal = 'icon is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
+  const refusal = 'icon is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji'
   const { node, calls } = mount((name, args) => (args.icon?.glyph === 'ABC' ? { ok: false, code: 'bad-look', message: refusal } : { ok: true, slug: args.slug, look }))
   const field = await openPicker(node, 'icon')
   expect(field.hasAttribute('maxlength')).toBe(false)

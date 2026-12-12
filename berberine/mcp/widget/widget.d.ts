@@ -56,9 +56,9 @@ declare module 'berberine:widget' {
     chip?: string
     /**
      * The icon of the widget on its tile and in the dock: `{ lucide: 'bell' }` with the name of a Lucide icon (see
-     * lucide.dev/icons), or `{ glyph: 'Q' }` with one or two letters, digits, or marks. An emoji is not a glyph. Default:
-     * a glyph of the first letter or digit of the title. A reinstall can change it. The choice of the operator in the
-     * Settings tab wins over it.
+     * lucide.dev/icons), or `{ glyph: 'Q' }` with one or two characters of letters, digits, or marks, at most 8 code
+     * points in all. An emoji is not a glyph. Default: a glyph of the first letter or digit of the title. A reinstall can
+     * change it. The choice of the operator in the Settings tab wins over it.
      */
     icon?: { lucide: string } | { glyph: string }
     /**
