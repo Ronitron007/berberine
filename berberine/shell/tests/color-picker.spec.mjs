@@ -72,3 +72,15 @@ it('sends the waiting colour when the picker closes inside the wait, and only on
   await wait(300)
   expect(picks).toHaveLength(1)
 })
+
+it('sends nothing more when the picker closes after the wait sent the colour', async () => {
+  vi.useFakeTimers()
+  const { picks, field } = await mount()
+  await type(field, '#F5E663')
+  await wait(300)
+  expect(picks.map((color) => color.toLowerCase())).toEqual(['#f5e663'])
+  await act(async () => { mounted.root.unmount() })
+  mounted.container.remove()
+  mounted = null
+  expect(picks).toHaveLength(1)
+})
