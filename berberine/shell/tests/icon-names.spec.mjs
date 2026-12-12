@@ -3,7 +3,7 @@
  * The list of Lucide names of the test gate (spec `dock`, part `dock.look.definition`). The test run gate checks
  * `window.icon` against `berberine/mcp/src/icon-names.json`, because its child process has no `lucide-react`. That list
  * must be `iconNames` of `lucide-react/dynamic` in the version of the shell, sorted. After a change of `lucide-react`,
- * this spec fails until the list is written again from `iconNames`.
+ * this spec fails until `node berberine/mcp/src/icon-names.mjs` writes the list again (`dock.look.names`).
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { iconNames } from 'lucide-react/dynamic'
