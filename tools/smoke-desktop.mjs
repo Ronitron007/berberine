@@ -47,8 +47,8 @@
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
  * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
  * makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the lock
- * switch is on, the header shows no pin mark, its menu has no Lock Position, and a drag on the header does not move the
- * window. After a drag on the header, the row
+ * switch is on, the header shows the lock mark, its menu has no Lock Position, and a drag on the header does not move
+ * the window. After a drag on the header, the row
  * shows the position, and two clicks of the layer switch keep the window there and keep the position and its choice in
  * the record. Then Reset position moves the window to the default position: the Host frame and the query
  * widgets have no position. The check saves
@@ -117,7 +117,7 @@
  * rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-header/: the page with the header view over
  * it. Escape, a press in the clear part of the grown view, and a press on the page each close the menu and change no window data.
  * After window_set of an agent changes the layer and the lock, the open menu shows the new check mark, the all-desktops
- * mark follows, and the header shows no pin mark while the window is locked. At a page of 80 by 80 and of 200 by 120,
+ * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 120,
  * the more button opens a native menu with the same items, and each item works through its click function (a script
  * can not drive the mouse in a native menu). The check
  * saves small-80.png. A double click of the window button hides the window, the record has shown false, and the window
@@ -126,7 +126,7 @@
  * webContents.sendInputEvent) work the more button and the items: Show on All Desktops makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
  * closes the menu. The header has no lock control: while the lock of the panel (the action setLock of main) is on, the
- * header shows no pin mark and the menu no Lock Position. A click on the all-desktops mark makes isAlwaysOnTop() and
+ * header shows the lock mark and the menu no Lock Position. A click on the all-desktops mark makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, and hides the mark. The Host gets each choice: the next frame has it (wm.store). A
  * drag on the header (mouse down and up in the header view, with the hook point moved between them) moves the window by
  * the move of the hook point, and the Host stores the position. With the lock of the panel on, the same drag does not
@@ -218,6 +218,7 @@ import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from '.
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
+import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -1368,11 +1369,11 @@ function wmMain(deadline, body) {
       return undefined
     }
     // The title, and each control and mark of the header: whether it shows inside the view, and its tooltip.
-    // lockParts counts the elements of a lock control, a lock mark, or a lock state: the header has none.
+    // lockParts counts the elements of a lock control or of Lock Position: the header has none (window_manager.header).
     const header = async () => {
-      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock-mark], [data-bar=lock], [data-locked]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.getAttribute("title")])) })'))
+      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.getAttribute("title")])) })'))
       const shown = {}
-      for (const name of ['window-button', 'more', 'layer-mark']) shown[name] = (await shownBox(name)) !== null
+      for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
       return { ...state, shown }
     }
     // The screen rect of one element of the header: the window is frameless, so its content starts at its bounds.
@@ -1437,8 +1438,8 @@ function wmMain(deadline, body) {
       return undefined
     }
     // The check mark of the menu and the marks of the header: open the menu in the window, read aria-checked of its
-    // items and whether each mark shows, and close the menu. The header has no lock control: lock is null and lockMark
-    // is false, also while the window is locked.
+    // items and whether each mark shows, and close the menu. The header has no lock control: lock is null. lockMark is
+    // true while the lock mark shows (window_manager.header).
     const marks = async () => {
       const failed = await openMenu()
       if (failed !== undefined) return { failed }
@@ -1527,6 +1528,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmAgentRaces(deadline)
     ?? await checkWmSmallWindow(deadline)
     ?? await checkWmWindowButton(deadline)
+    ?? await checkWmLockMarkSteps(deadline)
     ?? await checkWmButtons(deadline)
     ?? await checkWmMarks(deadline)
     ?? await checkWmDrags(deadline)
@@ -1749,7 +1751,7 @@ async function checkWmScreenshotCrash(deadline, shoot) {
 
 /**
  * window_manager.header: at rest, the header shows the title Sample and no control. A new window has the layer top, so
- * the all-desktops mark shows. The header has no pin mark and no other lock part. Each control and the mark have a
+ * the all-desktops mark shows. The window is not locked, so the lock mark hides. Each control and each mark have a
  * tooltip that says what a click does. On hover, the window button and the more button show, and the header stays the top 28 points of
  * the window. A click of the more button opens the menu under the header, at the right edge: the view grows down,
  * the full width of the window. The menu has Show on All Desktops with a check mark, Reset Position, Minimise, and
@@ -1765,9 +1767,9 @@ async function checkWmHeader(deadline) {
   if (rest.header?.title !== 'Sample' || rest.value.title !== 'Sample') return `wm: at rest, the header does not show the title Sample: ${JSON.stringify({ header: rest.header, title: rest.value.title })}`
   if (shownAtRest?.['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
   if (shownAtRest['layer-mark'] !== true) return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(shownAtRest)}`
-  if (rest.header.lockParts !== 0) return `wm: the header has a lock control, a pin mark, or a lock state: ${JSON.stringify(rest.header)}`
+  if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
-  const untipped = ['window-button', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
+  const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
   if (tips['window-button'] !== 'Click to minimise. Double-click to close.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
     return `wm: a control or a mark of the header has no tooltip that says what a click does: ${JSON.stringify({ untipped, tips })}`
   }
@@ -1865,8 +1867,8 @@ async function checkWmMenuCloses(deadline) {
  * window_manager.header (check_marks_not_checked_after_change): the check mark of the menu and the all-desktops mark
  * follow a change of an agent. window_set over MCP sets the layer normal and the lock, and then the menu shows Show on
  * All Desktops with no check mark, and the all-desktops mark hides. The header has no lock control, so the menu has no
- * Lock Position and the header no pin mark, also while the window is locked. A second window_set puts back the layer
- * top and no lock, and the mark follows. The values of an agent are not
+ * Lock Position. The lock mark shows while the window is locked, also with the layer normal (window_manager.header). A
+ * second window_set puts back the layer top and no lock, and the marks follow. The values of an agent are not
  * operator choices, so chosen stays empty for the next steps.
  */
 async function checkWmAgentMarks(deadline) {
@@ -1888,8 +1890,8 @@ async function checkWmAgentMarks(deadline) {
     if (read?.layer !== want.layer || read.closed !== true) {
       return `wm: after window_set ${JSON.stringify(args)}, the menu does not show Show on All Desktops ${want.layer === 'true' ? 'with' : 'without'} a check mark: ${JSON.stringify(read)}`
     }
-    if (read.lock !== null || read.lockMark !== false) {
-      return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position or the header shows a pin mark: ${JSON.stringify(read)}`
+    if (read.lock !== null || read.lockMark !== args.locked) {
+      return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position, or the lock mark is not ${args.locked ? 'on' : 'off'}: ${JSON.stringify(read)}`
     }
     if (read.layerMark !== (want.layer === 'true')) {
       return `wm: after window_set ${JSON.stringify(args)}, the header does not show the all-desktops mark ${want.layer === 'true' ? 'on' : 'off'}: ${JSON.stringify(read)}`
@@ -2102,10 +2104,10 @@ async function checkWmWindowButton(deadline) {
 
 /**
  * window_manager.header (state mark): the header has no lock control. While the lock of the panel (the action setLock of
- * main) is on, the window can not move, the header shows no pin mark, and the menu has no Lock Position. A click on the
- * all-desktops mark makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() false and hides the mark, and Show on All
- * Desktops in the menu makes both true and shows the mark again. The Host gets each choice, and no mark click moves the
- * window.
+ * main) is on, the window can not move, the header shows the lock mark, and the menu has no Lock Position. After the
+ * unlock of the panel, the lock mark is gone. A click on the all-desktops mark makes isAlwaysOnTop() and
+ * isVisibleOnAllWorkspaces() false and hides the mark, and Show on All Desktops in the menu makes both true and shows the
+ * mark again. The Host gets each choice, and no mark click moves the window.
  */
 async function checkWmMarks(deadline) {
   if (!(await panelLock(true, deadline))) return 'wm: the action setLock of main did not lock the window of sample'
@@ -2121,14 +2123,20 @@ async function checkWmMarks(deadline) {
   note(`wm panel lock marks: ${JSON.stringify({ locked, unlocked })}`)
   if (locked?.failed !== undefined) return `wm: ${String(locked.failed)}`
   if (locked?.ok !== true) return `wm: the lock of the panel did not make isMovable() false: ${JSON.stringify(locked)}`
-  if (locked.lockParts !== 0 || locked.menu?.lock !== null || locked.menu.lockMark !== false || locked.menu.closed !== true) {
-    return `wm: the header of a window that the panel locked shows a pin mark or Lock Position: ${JSON.stringify(locked)}`
+  if (locked.lockParts !== 0 || locked.menu?.lock !== null || locked.menu.lockMark !== true || locked.menu.closed !== true) {
+    return `wm: the header of a window that the panel locked shows Lock Position, or no lock mark: ${JSON.stringify(locked)}`
   }
   if (!unlocked) return 'wm: the action setLock of main did not unlock the window of sample'
   const result = await wmMain(deadline, `
     if (!(await until((wm) => wm.movable && wm.host?.locked === false && wm.pending === null, 5000)).ok) {
       return { failed: 'the unlock of the panel did not make isMovable() true again', steps: [] }
     }
+    let marked = true
+    for (let i = 0; i < 15 && marked; i += 1) {
+      marked = (await header()).shown['lock-mark'] !== false
+      if (marked) await sleep(200)
+    }
+    if (marked) return { failed: 'the lock mark still shows 3 s after the unlock of the panel', steps: [] }
     const steps = []
     const step = async (name, test) => {
       const before = read().bounds
@@ -2156,6 +2164,30 @@ async function checkWmMarks(deadline) {
     return `wm: after a click of ${String(wrong?.name ?? 'the mark and the item')}, the window, the Host, or the mark of the header are wrong: ${JSON.stringify(wrong ?? result)}`
   }
   return undefined
+}
+
+/**
+ * window_manager.header (lock mark): the check of tools/smoke-wm-lock-mark.mjs, with the helpers of this file. It runs
+ * before checkWmButtons, the first lock of the operator, so chosen does not name locked before the click on the mark.
+ */
+async function checkWmLockMarkSteps(deadline) {
+  const call = await mcpClient(deadline)
+  const main = (action, args) => hostWidgets(deadline, "async (widgets, action, args) => widgets.call('main', action, args, { caller: 'smoke-wm' })", [action, args])
+  return checkWmLockMark({
+    wmMain: (body) => wmMain(deadline, body),
+    panelLayer: async (layer) => (await main('setLayer', { slug: 'sample', layer }))?.result?.ok === true,
+    recordOf: async () => (await main('widgets', {}))?.result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null,
+    windowSet: async (args) => {
+      const result = await call('tools/call', { name: 'window_set', arguments: { slug: 'sample', ...args } })
+      return { isError: result?.isError === true, body: result?.structuredContent ?? null }
+    },
+    pageFinds: async (expression) => {
+      const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
+      return page === undefined ? undefined : JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, `JSON.stringify(${expression})`, deadline)))
+    },
+    saveWmShot,
+    note,
+  })
 }
 
 /**
@@ -5590,7 +5622,7 @@ async function checkMainWindowControls(target, deadline) {
  * window_manager.panel: the open row of sample shows the layer top, no lock, and the default position. The layer switch
  * in the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, and does not move it. A second
  * click makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the
- * lock switch is on, the header shows no pin mark, the menu has no Lock Position, and a drag on the header does not move
+ * lock switch is on, the header shows the lock mark, the menu has no Lock Position, and a drag on the header does not move
  * the window. After a drag on the header, the row shows the position. Two clicks of the layer switch then keep the window at that position, and the record keeps the
  * position and its choice. Reset position in the row moves the window to the default position: the frame of the Host
  * and the query `widgets` of main have no position. The check saves $TMPDIR/berberine-wm-panel/row.png while the row shows a stored position.
@@ -5631,15 +5663,15 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main lock ${String(locked)}=${JSON.stringify({ row: sampleRow(row.value), movable: window?.value?.movable, host: window?.value?.host?.locked })}`)
     if (!row.ok) return `main: after a click of the lock switch, the row of sample does not show ${locked ? 'Locked' : 'Not locked'}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the lock switch, isMovable() of the window of sample is not ${String(!locked)}: ${JSON.stringify(window)}`
-    // window_manager.header: the header has no lock control. While the lock switch is on, the header shows no pin mark,
-    // the menu has no Lock Position, and a drag on the header does not move the window.
+    // window_manager.header: the header has no lock control. While the lock switch is on, the header shows the lock
+    // mark, the menu has no Lock Position, and a drag on the header does not move the window.
     const shown = await wmMain(deadline, `
       const menu = await marks()
       const held = ${String(locked)} ? await drag({ x: 60, y: 45 }) : null
       return { menu, held, lockParts: (await header()).lockParts }`)
     note(`main lock ${String(locked)} header=${JSON.stringify(shown)}`)
-    if (shown?.menu?.lock !== null || shown.menu.lockMark !== false || shown.lockParts !== 0 || shown.menu.closed !== true) {
-      return `main: with the lock switch ${locked ? 'on' : 'off'}, the header shows a pin mark or the menu shows Lock Position: ${JSON.stringify(shown)}`
+    if (shown?.menu?.lock !== null || shown.menu.lockMark !== locked || shown.lockParts !== 0 || shown.menu.closed !== true) {
+      return `main: with the lock switch ${locked ? 'on' : 'off'}, the lock mark is not ${locked ? 'on' : 'off'}, or the menu shows Lock Position: ${JSON.stringify(shown)}`
     }
     const held = shown.held
     if (locked && (typeof held === 'string' || held?.started !== false || held.after.x !== held.before.x || held.after.y !== held.before.y)) {

@@ -3,18 +3,18 @@
  * `window_manager.move` in `docs/specs/window-manager.md`). The header is a WebContentsView over the top strip of the
  * window, with its own renderer, its own preload, and its own IPC channel to Electron main. The page of an agent is a
  * separate view under it (`berberine-windows.ts`), so the page can not hide, change, or click the header, and the
- * header never covers the page. At rest the header shows the title of the widget, and an all-desktops mark while the
- * layer is `top`. The header has no lock control and no lock mark: the operator locks a window in the panel, and a drag
- * on the header of a locked window does not move it. Electron main shows the window button and the more button while
- * the mouse is over the window. It reads the mouse with `screen.getCursorScreenPoint()`, never from a page. A drag on the
- * drag area of the header moves the window from Electron main: the header sends only the start and the end of the drag,
- * and Electron main follows the mouse while the drag lasts. A double click on the drag area minimises the window. The
- * window button minimises the window on a single click and closes it on a double click: Electron main holds the click
- * wait of {@link WINDOW_BUTTON_WAIT_MS} with the click rule {@link windowButtonStep}. The more button, a right click, and
- * a Control-click open the menu under the header, inside the window: Show on All Desktops, Reset Position, Minimise,
- * and Close. The view grows down to hold the menu, and shrinks to the header when the menu closes.
- * A window too small for that menu gets the same items as a native menu, which macOS draws outside the window
- * (small_window_menu_clips_close).
+ * header never covers the page. At rest the header shows the title, a lock mark while the window is locked, and an
+ * all-desktops mark while the layer is `top`. A click on the lock mark unlocks the window. The header has no lock
+ * control: the panel locks a window, and a drag on its header does not move it. Electron main shows the window button
+ * and the more button while the mouse is over the window. It reads the mouse with `screen.getCursorScreenPoint()`,
+ * never from a page. A drag on the drag area of the header moves the window from Electron main: the header sends only
+ * the start and the end of the drag, and Electron main follows the mouse while the drag lasts. A double click on the
+ * drag area minimises the window. The window button minimises the window on a single click and closes it on a double
+ * click: Electron main holds the click wait of {@link WINDOW_BUTTON_WAIT_MS} with the click rule
+ * {@link windowButtonStep}. The more button, a right click, and a Control-click open the menu under the header, inside
+ * the window: Show on All Desktops, Reset Position, Minimise, and Close. The view grows down to hold the menu, and
+ * shrinks to the header when the menu closes. A window too small for that menu gets the same items as a native menu,
+ * which macOS draws outside the window (small_window_menu_clips_close).
  *
  * A minimised window hides, and its chip shows in its place: a small pill window with the title and one live value
  * (`window_manager.pill`). The chip is a separate window, because a hidden window hides its views. Its static page has
@@ -34,13 +34,14 @@ import {
   WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
   WINDOW_BUTTON_WAIT_MS, windowButtonStep, type WindowButtonStep,
 } from './berberine-window-header.ts'
+import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 
 /** The space between the header and the left edge and the right edge of the window, in points. */
 const HEADER_PADDING = 4
 /** The size of the window button and of the more button, in points. */
 const CONTROL_SIZE = 20
-/** The width of the all-desktops mark, in points. */
+/** The width of the lock mark and of the all-desktops mark, in points. */
 const MARK_WIDTH = 16
 /** The space between the title and the controls at its sides, in points. */
 const TITLE_GAP = 4
@@ -65,7 +66,7 @@ const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this
 const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
 
 /**
- * One Lucide shape as inline SVG (`window_manager.provisional`): `minus`, `ellipsis`, `layers`, and `check`
+ * One Lucide shape as inline SVG (`window_manager.provisional`): `minus`, `ellipsis`, `lock`, `layers`, and `check`
  * of lucide 0.575.0, with the stroke of the current text colour.
  */
 function lucide(body: string, size: number, className = ''): string {
@@ -74,17 +75,18 @@ function lucide(body: string, size: number, className = ''): string {
 }
 const MINUS = lucide('<path d="M5 12h14"/>', 14)
 const ELLIPSIS = lucide('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 14)
+const LOCK = lucide(LOCK_SHAPE, 12)
 const LAYERS = lucide('<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>', 12)
 const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
 
 /**
  * The page of the header: static markup with no script. Its CSP allows no script, so only the isolated world of the
- * bar preload acts on it. The preload puts the title in it, and sets `data-layer`, `data-menu`, `data-hover`, and
- * `data-focused` on the bar. The sheet shows the all-desktops mark, the controls on hover, the check mark, and the menu.
- * The header is a grid of three columns: the window button, the title, and the all-desktops mark with the more button.
+ * bar preload acts on it. The preload puts the title in it, and sets `data-layer`, `data-locked`, `data-menu`,
+ * `data-hover`, and `data-focused` on the bar. The sheet shows the marks, the controls on hover, the check mark, and the
+ * menu. The header is a grid of three columns: the window button, the title, and the marks with the more button.
  * The title takes the space that the other two columns leave, stays in the middle of the window while the space allows,
  * and ends with an ellipsis when it is cut. At rest the window button takes no space. The more button keeps its place
- * at rest, so the mark does not move when the controls show. After the operator clicks the mark off, the mark keeps its
+ * at rest, so the marks do not move when the controls show. After the operator clicks a mark off, the mark keeps its
  * place, with no ink, until the mouse leaves the header (`data-ghost`, set by the preload): a second click there does
  * nothing, so a double click on the mark does not minimise the window. The header has the colour of the page surface, `--card` of
  * `berberine/shell/page.css` (white), with no divider. The title has the secondary text colour, and the controls and
@@ -101,15 +103,16 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=start],[data-bar=end]{display:flex;align-items:center}
 [data-bar=end]{justify-content:flex-end}
 [data-bar=title]{min-width:0;height:${String(WIDGET_HEADER_HEIGHT)}px;line-height:${String(WIDGET_HEADER_HEIGHT)}px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);pointer-events:none}
-[data-bar=window-button],[data-bar=more],[data-bar=layer-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
+[data-bar=window-button],[data-bar=more],[data-bar=layer-mark],[data-bar=lock-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
 [data-bar=window-button]{width:${String(CONTROL_SIZE)}px;display:none}
 [data-hover=true] [data-bar=window-button]{display:flex}
 [data-bar=more]{width:${String(CONTROL_SIZE)}px;visibility:hidden}
 [data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}
-[data-bar=layer-mark]{width:${String(MARK_WIDTH)}px;display:none}
+[data-bar=layer-mark],[data-bar=lock-mark]{width:${String(MARK_WIDTH)}px;display:none}
 [data-layer=top] [data-bar=layer-mark],[data-bar=layer-mark][data-ghost]{display:flex}
-[data-layer=normal] [data-bar=layer-mark][data-ghost]{opacity:0}
-[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
+[data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
+[data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
+[data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
 [data-focused=false] [data-bar=header] button{color:var(--muted)}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
@@ -118,11 +121,11 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .check{flex:none;visibility:hidden}
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
-</style></head><body><div data-berberine-bar data-layer="top" data-menu="false" data-hover="false" data-focused="false">
+</style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
 <div data-bar="header">
 <span data-bar="start"><button type="button" data-bar="window-button" title="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="title"></span>
-<span data-bar="end"><button type="button" data-bar="layer-mark" title="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${LAYERS}</button><button type="button" data-bar="more" title="Click for the window menu." aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
+<span data-bar="end"><button type="button" data-bar="lock-mark" title="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" title="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${LAYERS}</button><button type="button" data-bar="more" title="Click for the window menu." aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
 <div data-bar="menu" role="menu">
 <button type="button" role="menuitemcheckbox" data-bar="layer" aria-checked="true" title="Show the window on all desktops, above the other windows, or only on this desktop.">${CHECK}<span>Show on All Desktops</span></button>
@@ -160,6 +163,8 @@ export const WIDGET_CHIP_URL = `data:text/html;charset=utf-8,${encodeURIComponen
 export interface WidgetBarOwner {
   /** The operator chose Show on All Desktops in the menu of `slug`, or clicked its all-desktops mark. */
   toggleLayer(slug: string): void
+  /** The operator clicked the lock mark of `slug`: the window unlocks, as with the lock control of the panel. */
+  unlock(slug: string): void
   /** The operator chose Reset Position in the menu of `slug`: the window goes to the default position. */
   reset(slug: string): void
   /** The operator chose Close, or double-clicked the window button of `slug`: the window hides, as with a Hide. */
@@ -239,6 +244,8 @@ interface BarEntry {
   readonly window: BrowserWindow
   readonly view: WebContentsView
   state: WidgetBarState
+  /** The lock of the last state message: true while {@link WidgetBarOwner.movable} is false. */
+  locked: boolean
   /** True while the more menu in the window is open. */
   menu: boolean
   /** True while the mouse is over the window: the header shows its controls. */
@@ -304,8 +311,8 @@ export class WidgetWindowBars {
     } })
     const contents = view.webContents
     const entry: BarEntry = {
-      slug, window, view, state, menu: false, hover: false, focused: window.isFocused(), popup: undefined, drag: undefined,
-      presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined, chip: undefined,
+      slug, window, view, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
+      popup: undefined, drag: undefined, presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined, chip: undefined,
     }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
@@ -353,7 +360,7 @@ export class WidgetWindowBars {
       view,
       setState: (next) => {
         const prev = entry.state
-        if (prev.layer === next.layer && prev.title === next.title) return
+        if (prev.layer === next.layer && prev.title === next.title && entry.locked !== this.owner.movable(slug)) return
         entry.state = next
         this.send(entry)
       },
@@ -440,6 +447,7 @@ export class WidgetWindowBars {
     // Each other command closes the menu: a choice, a dismiss, a click of a control, or a drag on the header.
     this.setMenu(entry, false)
     if (command === 'layer') this.owner.toggleLayer(entry.slug)
+    else if (command === 'unlock') { this.owner.unlock(entry.slug); this.send(entry) }
     else if (command === 'reset') this.owner.reset(entry.slug)
     else if (command === 'minimise') this.owner.minimise(entry.slug)
     else if (command === 'close') this.owner.close(entry.slug)
@@ -546,7 +554,8 @@ export class WidgetWindowBars {
 
   private send(entry: BarEntry): void {
     const contents = entry.view.webContents
-    const message: WidgetBarMessage = { ...entry.state, menu: entry.menu, hover: entry.hover, focused: entry.focused }
+    entry.locked = !this.owner.movable(entry.slug)
+    const message: WidgetBarMessage = { ...entry.state, locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused }
     if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, message)
   }
 
