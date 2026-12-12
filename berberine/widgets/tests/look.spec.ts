@@ -53,6 +53,10 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(definitionLook('w', { lucide: 'not-an-icon' }, undefined)).toEqual({ icon: { lucide: 'not-an-icon' } })
     expect(definitionLook('w', { lucide: 'bell' }, '#3A7BD5')).toEqual({ icon: { lucide: 'bell' }, color: '#3a7bd5' })
     expect(definitionLook('w', { glyph: '3D' }, undefined)).toEqual({ icon: { glyph: '3D' } })
+    // One grapheme of two code points (a letter and its vowel sign), and two graphemes, each with its mark.
+    expect(parseIcon({ glyph: 'कि' })).toEqual({ glyph: 'कि' })
+    expect(parseIcon({ glyph: 'किA' })).toEqual({ glyph: 'किA' })
+    expect(parseIcon({ glyph: 'e\u0301' })).toEqual({ glyph: '\u00e9' })
     expect(parseIcon({ glyph: 'Q' })).toEqual({ glyph: 'Q' })
   })
 
@@ -62,6 +66,8 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(() => definitionLook('w', { glyph: 'ABC' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '😀' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '🇫🇷' }, undefined)).toThrow(/window\.icon/u)
+    // A skin-tone modifier alone and after a letter, a keycap, and a text symbol with the emoji selector.
+    for (const glyph of ['\u{1F3FD}', 'A\u{1F3FD}', '1\uFE0F\u20E3', '\u263A\uFE0F', 'कि कि']) expect(() => definitionLook('w', { glyph }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { lucide: 'bell', glyph: 'B' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', undefined, 'red')).toThrow(/widgets: w: window\.color is a hex colour/u)

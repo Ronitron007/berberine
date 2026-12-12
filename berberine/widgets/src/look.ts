@@ -6,8 +6,8 @@
  * `window_get` all read it through `windowData` of the runtime.
  *
  * The runtime checks only the shape of a Lucide name. The test run gate of `widget_install` checks the name against the
- * list of `lucide-react` (`berberine/mcp/src/icon-names.json`), and the panel draws the default glyph for a name that
- * its Lucide cannot draw.
+ * list of `lucide-react` (`dock.look.names`, `berberine/mcp/src/icon-names.json`), and the panel draws the default
+ * glyph for a name that its Lucide cannot draw.
  * @module @berberine/widgets/look
  */
 import { z } from 'zod'
@@ -50,11 +50,22 @@ export const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
 
 /** The shape of a Lucide name: words of lower-case letters and digits, joined by hyphens. */
 const LUCIDE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
+/** The text of a glyph: letters, digits, punctuation marks, and symbols, each with its combining marks. */
+const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]*$/u
 /**
- * A glyph: one or two code points, each a letter, a digit, a punctuation mark, or a symbol, and no emoji or part of one
- * (`docs/brand/README.md`: no emoji).
+ * A part of an emoji (`docs/brand/README.md`: no emoji): a pictograph, a character with emoji presentation, an emoji
+ * modifier such as a skin tone, a regional indicator of a flag, the emoji selector U+FE0F, or the keycap mark U+20E3.
  */
-const GLYPH = /^(?:(?![\p{Extended_Pictographic}\p{Regional_Indicator}])[\p{L}\p{N}\p{P}\p{S}]){1,2}$/u
+const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
+/** A glyph has one or two graphemes, the characters that a person sees, so a letter with its vowel sign, such as कि, is one. */
+const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
+
+/** True for the text of a glyph in NFC (`dock.look.definition`). */
+function isGlyph(text: string): boolean {
+  if (!GLYPH_TEXT.test(text) || EMOJI_PART.test(text)) return false
+  const count = [...GRAPHEMES.segment(text)].length
+  return count >= 1 && count <= 2
+}
 
 /** The icon of `value`, or undefined when it is not a Lucide name in shape or a glyph. A glyph text comes back in NFC. */
 export function parseIcon(value: unknown): WidgetIcon | undefined {
@@ -64,7 +75,7 @@ export function parseIcon(value: unknown): WidgetIcon | undefined {
   if (lucide !== undefined) return typeof lucide === 'string' && LUCIDE_NAME.test(lucide) ? { lucide } : undefined
   if (typeof glyph !== 'string') return undefined
   const text = glyph.normalize('NFC')
-  return GLYPH.test(text) ? { glyph: text } : undefined
+  return isGlyph(text) ? { glyph: text } : undefined
 }
 
 /** The colour of `value` in lower case, or undefined when it is not `#RRGGBB`. */

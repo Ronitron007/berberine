@@ -58,8 +58,11 @@ const WINDOW_SIZE_MAX = 4096
 /** The rules of `window.icon` and `window.color` (`dock.look.definition`), `ICON_RULE` and `COLOR_RULE` of `@berberine/widgets`. */
 const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
 const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
-/** A glyph: one or two letters, digits, or marks, and no emoji. */
-const GLYPH = /^(?:(?![\p{Extended_Pictographic}\p{Regional_Indicator}])[\p{L}\p{N}\p{P}\p{S}]){1,2}$/u
+/** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols. */
+const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]*$/u
+/** A part of an emoji: a pictograph, emoji presentation, an emoji modifier, a regional indicator, U+FE0F, or U+20E3. */
+const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
+const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
 const ACTION_LIMIT_MS = 1_000
 const APPLY_LIMIT_MS = 1_000
 /** The largest query answer, as JSON text, that the report keeps for the render check. */
@@ -131,7 +134,10 @@ function lookIcon(icon: unknown): boolean {
   if (icon === null || typeof icon !== 'object' || Array.isArray(icon) || Object.keys(icon).length !== 1) return false
   const { lucide, glyph } = icon as Record<string, unknown>
   if (lucide !== undefined) return typeof lucide === 'string' && LUCIDE_NAMES.includes(lucide)
-  return typeof glyph === 'string' && GLYPH.test(glyph.normalize('NFC'))
+  if (typeof glyph !== 'string') return false
+  const text = glyph.normalize('NFC')
+  const graphemes = [...GRAPHEMES.segment(text)].length
+  return graphemes >= 1 && graphemes <= 2 && GLYPH_TEXT.test(text) && !EMOJI_PART.test(text)
 }
 
 /** Check a definition as the runtime does. Throws `TypeError` with the runtime text. */
