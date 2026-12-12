@@ -413,6 +413,7 @@ async function hostPart() {
   console.log(`widgets-windows: work folder ${work}, port ${String(port)}`)
   await startHost(port)
   let client = await connect()
+  const restart = async () => { await client.close().catch(() => undefined); await stopHost(); await startHost(port); client = await connect() } // ignore-error: the host stops next, so a failed close of its client changes nothing
   const call = async (name, args = {}) => {
     const answer = await client.callTool({ name, arguments: args })
     return { isError: answer.isError === true, body: body(answer) }
@@ -421,10 +422,7 @@ async function hostPart() {
   const sampleWant = await samplePart()
 
   // ---- window_manager.data: the record stays across a host start ----
-  await client.close().catch(() => undefined)
-  await stopHost()
-  await startHost(port)
-  client = await connect()
+  await restart()
   await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')
   const restarted = await helloWindow('sample')
   check('after a host restart, the hello frame gives the same values of sample', hasWindow(restarted, sampleWant), JSON.stringify(restarted))
@@ -606,7 +604,8 @@ async function hostPart() {
   const pageRoutes = [true, false].map((hasPage) => widgetRoute('sample', '/api/widget-windows/sample', hasPage))
   check('the widget origin of sample gives 404 for /api/widget-windows/sample', pageRoutes.every((answer) => answer.kind === 'status' && answer.status === 404), JSON.stringify(pageRoutes))
 
-  await import('./widgets-windows-look.mjs').then(({ lookPart }) => lookPart({ call, route, openEvents, helloWindow, waitRows, check, templateText, testSlug: SLUG, work, restart: async () => { await client.close().catch(() => undefined); await stopHost(); await startHost(port); client = await connect() } })).finally(() => client.close().catch(() => undefined)) // ignore-error: the check ends; a close of a client of a stopped host has nothing to report
+  await import('./widgets-windows-look.mjs').then(({ lookPart }) => lookPart({ call, route, openEvents, helloWindow, waitRows, check, templateText, testSlug: SLUG, work, restart }))
+  await client.close().catch(() => undefined) // ignore-error: the check ends here, and the run kills the host next
 }
 
 let exitCode = 1
