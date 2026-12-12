@@ -205,6 +205,8 @@ Start this phase only after the operator gives a yes for app runs. The brief or 
 
 - `tools/widgets-windows.mjs`, `tools/widgets-main.mjs`, `tools/smoke-desktop.mjs`, and their fixtures in `tools/fixtures/`
 
+- `tools/ui-sdk-load.mjs`: only a check that the start load of `main.html` holds no icon set and no `react-colorful`
+
 - New files next to the files that you can change, for code that the limits of `tools/slop-check.mjs` keep out of a locked file
 
 - New modules `tools/smoke-<area>-look.mjs` and `tools/widgets-<area>-look.mjs`

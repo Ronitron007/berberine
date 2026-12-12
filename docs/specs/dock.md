@@ -275,7 +275,7 @@ The operator did not decide these items. A later decision can change each one.
 
 | Code | When |
 |---|---|
-| `bad-look` | `setLook` gets an icon that is not a Lucide name or a glyph, or a colour that is not `#RRGGBB` |
+| `bad-look` | `setLook` gets an icon that does not have the shape of a Lucide name or a glyph, or a colour that is not `#RRGGBB`. The host keeps no list of names (`dock.look.names`). |
 | `unknown-widget` | `setLook` or `resetLook` names `main`, or a slug that the host does not know |
 | `bad-request` | The route gets `chipX` or `chipY` |
 
@@ -310,3 +310,13 @@ The research of 2026-12-09 looked at these items:
 - A sound
 
 - A menu on an item
+
+## Accepted review findings `dock.accepted`
+
+The review of `dock.look` on 2026-12-12 found these points. They stay as they are, because they do not block normal use (operator rule: product before hardening).
+
+- `set_look.lucide_shape_only`: `setLook` stores a Lucide name that is not in the list. The picker offers only names of the list. For another name, the panel and the dock draw the default glyph.
+
+- `set_look.remove_race`: a `setLook` that lands at the same time as the Remove of `main` can make a new record (inferred, not seen).
+
+- `look.turned_off_flip`: a widget that is off has no registered definition. Thus its tile shows the operator choice, else the default look, and not the look of its definition.
