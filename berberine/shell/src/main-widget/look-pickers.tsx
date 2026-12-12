@@ -19,6 +19,8 @@ import type { Look } from './schema.ts'
 const GRID_LIMIT = 48
 /** The wait after the last move of the colour picker before the page stores the colour. */
 const COLOR_SETTLE_MS = 250
+/** A complete hex colour. The hex field of `react-colorful` also gives the short form `#RGB` while the operator types. */
+const FULL_HEX = /^#[0-9a-f]{6}$/iu
 
 /** The Lucide names that match `query`: each word of the query is in the name. An empty query gives the first names. */
 export function matchIcons(query: string, names: readonly string[] = iconNames): string[] {
@@ -62,16 +64,25 @@ export function IconPicker({ name, current, onPick }: { name: string, current: L
 
 /**
  * The colour picker. A move of the area or the hue slider changes the colour on screen at once, and `onPick` gets the
- * colour after {@link COLOR_SETTLE_MS} with no move. The hex field gives only a full `#RRGGBB` colour.
+ * colour after {@link COLOR_SETTLE_MS} with no move. The picker sends only a complete `#RRGGBB` colour, so a pause in
+ * the typing of a hex colour sends nothing. When the picker closes before the wait ends, it sends the waiting colour.
  */
 export function ColorPicker({ name, color, onPick }: { name: string, color: string, onPick: (color: string) => void }) {
   const [shown, setShown] = useState(color)
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => { clearTimeout(timer.current) }, [])
+  const waiting = useRef<{ color: string, timer: ReturnType<typeof setTimeout> } | undefined>(undefined)
+  const pick = useRef(onPick)
+  useEffect(() => { pick.current = onPick })
+  useEffect(() => () => {
+    const last = waiting.current
+    if (last === undefined) return
+    clearTimeout(last.timer)
+    pick.current(last.color)
+  }, [])
   function change(next: string): void {
+    if (!FULL_HEX.test(next)) return
     setShown(next)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => { onPick(next) }, COLOR_SETTLE_MS)
+    if (waiting.current !== undefined) clearTimeout(waiting.current.timer)
+    waiting.current = { color: next, timer: setTimeout(() => { waiting.current = undefined; pick.current(next) }, COLOR_SETTLE_MS) }
   }
   return (
     <div className="brnem-picker" data-brne="color-picker">
