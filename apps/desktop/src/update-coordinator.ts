@@ -115,6 +115,10 @@ export class DesktopUpdateCoordinator {
   /** Revision captured by confirmations so channel changes invalidate old user actions. */
   get revision(): number { return this.generation }
 
+  // berberine-trim: packaged_app.release_build. The menu bar shows its update item only with an update source. Added lines.
+  /** Whether this process has a packaged update source: the test that each check makes first. */
+  get hasUpdateSource(): boolean { return this.enabled() }
+
   /**
    * Suspend ordinary updates when settings or previous-target cleanup are invalid.
    * @param detail - File path and safe diagnostic, without document contents.
