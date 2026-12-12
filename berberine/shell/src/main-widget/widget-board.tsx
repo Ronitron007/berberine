@@ -13,6 +13,7 @@ import { Input } from '../ui/input.tsx'
 import { Switch } from '../ui/switch.tsx'
 import { useCall } from './call.tsx'
 import { eyeAction, eyeLabel, eyePressed, hideAllSlugs, isCardStatus, matchesQuery, partitionWidgets, showAllSlugs, showsFilter, tileFace, tileLayout, widgetOff } from './grid.ts'
+import { defaultGlyph, LookIcon } from './look-icon.tsx'
 import { StatusPill } from './parts.tsx'
 import type { Widget } from './schema.ts'
 import { BUSY_TEXT, ControlError, DetailView, useDetail, useRowControl, type DetailCache, type RowControl } from './widget-row.tsx'
@@ -47,7 +48,7 @@ function TileFace({ widget, control, detail, onOpen }: { widget: Widget, control
       {tileFace(widget) === 'shown' ? <span className="brnem-tile-strip" aria-hidden="true" data-brne="tile-strip" /> : null}
       <button type="button" className="brnem-tile-body" onClick={onOpen} onPointerEnter={detail.fetch} onFocus={detail.fetch}
         aria-label={`Open ${name}`} data-brne="row-toggle">
-        <span className="brnem-tile-title">{name}</span>
+        <span className="brnem-tile-name">{widget.look === undefined ? null : <LookIcon look={widget.look} size={20} fallback={defaultGlyph(name, widget.slug)} />}<span className="brnem-tile-title">{name}</span></span>
         <span className="brnem-tile-sub"><TileLine widget={widget} control={control} /></span>
       </button>
       <span className="brnem-tile-tools">
@@ -126,7 +127,7 @@ function WidgetFace({ widget, open, lead, visible, onOpen, onBack, onChanged }: 
       data-lead={lead ? 'true' : 'false'}
       hidden={!open && !visible}
     >
-      {open ? <DetailView widget={widget} detail={detail} control={control} onBack={onBack} />
+      {open ? <DetailView widget={widget} detail={detail} control={control} onBack={onBack} icon={widget.look === undefined ? null : <LookIcon look={widget.look} size={28} fallback={defaultGlyph(widget.title ?? widget.slug, widget.slug)} />} />
         : card ? <CardFace widget={widget} control={control} detail={detail} onOpen={onOpen} />
           : <TileFace widget={widget} control={control} detail={detail} onOpen={onOpen} />}
     </article>

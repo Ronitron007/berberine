@@ -13,6 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
+import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
 
 /** One widget that the bundle registered. */
 export interface TestRunWidget {
@@ -54,6 +55,11 @@ const DEFAULT_CATALOG = 'shadcn-widgets@1'
 /** The limits of a window size (`window_manager.provisional`), `WINDOW_SIZE_MIN` and `WINDOW_SIZE_MAX` of `@berberine/widgets`. */
 const WINDOW_SIZE_MIN = 80
 const WINDOW_SIZE_MAX = 4096
+/** The rules of `window.icon` and `window.color` (`dock.look.definition`), `ICON_RULE` and `COLOR_RULE` of `@berberine/widgets`. */
+const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
+const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
+/** A glyph: one or two letters, digits, or marks, and no emoji. */
+const GLYPH = /^(?:(?![\p{Extended_Pictographic}\p{Regional_Indicator}])[\p{L}\p{N}\p{P}\p{S}]){1,2}$/u
 const ACTION_LIMIT_MS = 1_000
 const APPLY_LIMIT_MS = 1_000
 /** The largest query answer, as JSON text, that the report keeps for the render check. */
@@ -102,9 +108,9 @@ const out = (line: string): void => { process.stdout.write(`${line}\n`) }
 function checkWindow(slug: string, value: unknown): void {
   if (value === undefined) return
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`widgets: ${slug}: window must be an object`)
-  const { layer, width, height, resizable, chip, ...rest } = value as Record<string, unknown>
+  const { layer, width, height, resizable, chip, icon, color, ...rest } = value as Record<string, unknown>
   const unknown = Object.keys(rest)
-  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, and chip`)
+  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, chip, icon, and color`)
   if (layer !== undefined && layer !== 'top' && layer !== 'normal') throw new TypeError(`widgets: ${slug}: window.layer must be "top" or "normal"`)
   for (const [field, size] of [['width', width], ['height', height]] as const) {
     if (size !== undefined && !(typeof size === 'number' && Number.isInteger(size) && size >= WINDOW_SIZE_MIN && size <= WINDOW_SIZE_MAX)) {
@@ -113,6 +119,19 @@ function checkWindow(slug: string, value: unknown): void {
   }
   if (resizable !== undefined && typeof resizable !== 'boolean') throw new TypeError(`widgets: ${slug}: window.resizable must be true or false`)
   if (chip !== undefined && (typeof chip !== 'string' || chip === '')) throw new TypeError(`widgets: ${slug}: window.chip must be the name of one key of the state, a non-empty string`)
+  if (icon !== undefined && !lookIcon(icon)) throw new TypeError(`widgets: ${slug}: window.icon ${ICON_RULE}`)
+  if (color !== undefined && !(typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/u.test(color))) throw new TypeError(`widgets: ${slug}: window.color ${COLOR_RULE}`)
+}
+
+/**
+ * True for a good `window.icon`, as `definitionLook` of `@berberine/widgets` checks it. The runtime checks only the
+ * shape of a Lucide name. This gate also checks the name against `iconNames` of `lucide-react` (`icon-names.json`).
+ */
+function lookIcon(icon: unknown): boolean {
+  if (icon === null || typeof icon !== 'object' || Array.isArray(icon) || Object.keys(icon).length !== 1) return false
+  const { lucide, glyph } = icon as Record<string, unknown>
+  if (lucide !== undefined) return typeof lucide === 'string' && LUCIDE_NAMES.includes(lucide)
+  return typeof glyph === 'string' && GLYPH.test(glyph.normalize('NFC'))
 }
 
 /** Check a definition as the runtime does. Throws `TypeError` with the runtime text. */

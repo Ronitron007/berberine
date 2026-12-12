@@ -78,8 +78,10 @@
  * run pnpm online. The check saves settings-kit.png in the same folder.
  * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
  * tab.
- * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
- * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
+ * The Settings tab has the sections in the order of main_widget.settings, Icons and colours after the modes, with the kit and the agents under a closed
+ * Advanced. The pickers of that section give sample the icon bell and the colour #F5E663, and the check saves looks.png in
+ * $TMPDIR/berberine-main-settings/ (dock.look.panel, tools/smoke-main-look.mjs). Then checkMainTiles checks the tiles of the
+ * Widgets tab (unit main.tiles): the icon of sample on its tile and Reset of it, the grid at 1, 5, and 8 widgets,
  * the eye and the switch of a tile, with real pointer clicks on the eye (dock.eye.rules, tools/smoke-main-eye.mjs),
  * the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
  * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
@@ -218,6 +220,7 @@ import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from '.
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
+import { pickLooks, tileLook } from './smoke-main-look.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -4928,14 +4931,14 @@ async function checkMainSettings(target, deadline) {
   // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-modes', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-modes","settings-looks","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
@@ -5006,7 +5009,7 @@ async function checkMainSettings(target, deadline) {
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
-  const kit = await checkMainKit(target, deadline)
+  const kit = await checkMainKit(target, deadline) ?? await pickLooks({ target, deadline, evaluate, clickMain, shootMain, note })
   if (kit !== undefined) return kit
   await pressMainTab(target, 0, deadline)
   return undefined
@@ -5433,7 +5436,7 @@ async function checkMainTiles(target, deadline) {
 
   // dock.eye.rules: real pointer clicks on the eye of sample, for a shown, a hidden, and a minimised window.
   const eye = { target, deadline, evaluate, cdpSession, cdpCall, wmMain, pollTiles, waitWindowShown, note }
-  const eyeFailed = await checkMainEye(eye)
+  const eyeFailed = await tileLook({ ...eye, clickMain }) ?? await checkMainEye(eye)
   if (eyeFailed !== undefined) return eyeFailed
 
   // The switch turns sample off: the tile is off, and its eye calls nothing. Then the switch turns it on again.

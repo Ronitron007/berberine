@@ -1,0 +1,57 @@
+/**
+ * The whole window data of one slug, as the frames of the events route, the queries of `main`, and `window_get` give it
+ * (`window_manager.data`), and the text of a chip value (`window_manager.pill`). Pure functions: the runtime in
+ * `index.ts` gives them the stored record and the live definition.
+ * @module @berberine/widgets/window-data
+ */
+import { resolveLook, type LookFields } from './look.ts'
+import type { WindowAgentDefaults, WindowData, WindowRecord } from './index.ts'
+
+/** The longest value text of a chip, in characters. */
+const CHIP_VALUE_MAX = 64
+
+/**
+ * window_manager.data: the whole window data of `slug` from `record`. A field that the record does not have takes the
+ * agent default of the live registration, else the defaults of a slug with no definition. Thus the frames of a new
+ * widget give its agent defaults before their write lands.
+ *
+ * dock.look.record: the look is the operator choice in the record, else the value of the live definition, else the
+ * default look of the title and the slug ({@link resolveLook}).
+ * @param defaults - the window fields of the live definition, or the defaults when the slug is not live.
+ * @param title - the title of the live definition, or the slug when the slug is not live.
+ */
+export function windowDataOf(slug: string, record: WindowRecord | undefined, defaults: WindowAgentDefaults & LookFields, title: string): WindowData {
+  return {
+    shown: record?.shown ?? true,
+    layer: record?.layer ?? defaults.layer,
+    locked: record?.locked ?? false,
+    ...(record?.x === undefined || record.y === undefined ? {} : { x: record.x, y: record.y }),
+    width: record?.width ?? defaults.width,
+    height: record?.height ?? defaults.height,
+    resizable: record?.resizable ?? defaults.resizable,
+    minimised: record?.minimised ?? false,
+    ...(record?.chipX === undefined || record.chipY === undefined ? {} : { chipX: record.chipX, chipY: record.chipY }),
+    chosen: [...(record?.chosen ?? [])],
+    look: resolveLook(lookChoices(record), defaults, title, slug),
+  }
+}
+
+/** The look choices of the operator in `record`: the record keeps no value of the definition (`dock.look.record`). */
+function lookChoices(record: WindowRecord | undefined): LookFields {
+  return { ...(record?.icon === undefined ? {} : { icon: record.icon }), ...(record?.color === undefined ? {} : { color: record.color }) }
+}
+
+/**
+ * The text of the chip value (`window_manager.pill`): a string as it is, a number or a boolean as text, another value as
+ * JSON. No value gives undefined, so the chip shows only the title. The text is at most {@link CHIP_VALUE_MAX} characters.
+ */
+export function chipText(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined
+  let text: string | undefined
+  if (typeof value === 'string') text = value
+  else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') text = String(value)
+  else {
+    try { text = JSON.stringify(value) } catch { text = undefined }
+  }
+  return text === undefined ? undefined : text.length > CHIP_VALUE_MAX ? `${text.slice(0, CHIP_VALUE_MAX - 1)}…` : text
+}

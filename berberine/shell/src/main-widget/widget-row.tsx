@@ -372,11 +372,11 @@ function kindLine(widget: Widget): string {
 }
 
 /**
- * The detail view of one widget (`main_widget.widgets`): the title, the kind, and the status, then the controls, then
+ * The detail view of one widget (`main_widget.widgets`): the icon (`dock.look.panel`), the title, the kind, and the status, then the controls, then
  * the window, then the fields of the query `widget` under one closed line, Details. That line shows the slug and the
  * state rev.
  */
-export function DetailView({ widget, detail, control, onBack }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void }) {
+export function DetailView({ widget, detail, control, onBack, icon }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode }) {
   const { fetch } = detail
   // An open detail reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
@@ -393,7 +393,7 @@ export function DetailView({ widget, detail, control, onBack }: { widget: Widget
       <button type="button" className="brnem-back" onClick={onBack} data-brne="detail-back">‹ Widgets</button>
       <div className="brnem-detail-head">
         <span className="flex min-w-0 flex-col">
-          <h2 className="brnem-detail-title">{widget.title ?? widget.slug}</h2>
+          <h2 className="brnem-detail-title">{icon}{widget.title ?? widget.slug}</h2>
           <span className="brnem-tile-sub">
             {kindLine(widget)}
             {control.busy === undefined ? null : <span data-brne="row-busy"> · {BUSY_TEXT[control.busy]}</span>}

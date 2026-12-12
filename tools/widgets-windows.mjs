@@ -31,7 +31,7 @@
  *   names the field window and the allowed values. This holds for a bad window.chip too: its next step names chip.
  * - window_manager.route: a page of sample can not reach the route: the widget origin gives 404 for
  *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/berberine-origin.ts). DSH_SMOKE_WM=1 calls it from the
- *   real page too.
+ *   real page too. Then tools/widgets-windows-look.mjs checks the look of a widget (dock.look).
  * Prints `widgets-windows: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
  */
@@ -606,7 +606,7 @@ async function hostPart() {
   const pageRoutes = [true, false].map((hasPage) => widgetRoute('sample', '/api/widget-windows/sample', hasPage))
   check('the widget origin of sample gives 404 for /api/widget-windows/sample', pageRoutes.every((answer) => answer.kind === 'status' && answer.status === 404), JSON.stringify(pageRoutes))
 
-  await client.close().catch(() => undefined)
+  await import('./widgets-windows-look.mjs').then(({ lookPart }) => lookPart({ call, route, openEvents, helloWindow, waitRows, check, templateText, testSlug: SLUG, work, restart: async () => { await client.close().catch(() => undefined); await stopHost(); await startHost(port); client = await connect() } })).finally(() => client.close().catch(() => undefined)) // ignore-error: the check ends; a close of a client of a stopped host has nothing to report
 }
 
 let exitCode = 1

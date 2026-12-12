@@ -54,6 +54,19 @@ declare module 'berberine:widget' {
      * title and the live value of this key. Without it, the chip shows only the title. A reinstall can change it.
      */
     chip?: string
+    /**
+     * The icon of the widget on its tile and in the dock: `{ lucide: 'bell' }` with the name of a Lucide icon (see
+     * lucide.dev/icons), or `{ glyph: 'Q' }` with one or two letters, digits, or marks. An emoji is not a glyph. Default:
+     * a glyph of the first letter or digit of the title. A reinstall can change it. The choice of the operator in the
+     * Settings tab wins over it.
+     */
+    icon?: { lucide: string } | { glyph: string }
+    /**
+     * The colour of the square under the icon, a hex colour '#RRGGBB'. The icon is Ink or Flashbang, the one with the
+     * higher contrast. Default: a colour from a hash of the slug. A reinstall can change it. The choice of the operator
+     * wins over it.
+     */
+    color?: string
   }
 
   /** A widget definition. */
