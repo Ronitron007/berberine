@@ -17,7 +17,7 @@ describe('dock.look.default: the default look', () => {
     expect(defaultColor('sample')).toBe('#595ac0')
     expect(defaultColor('pomodoro')).toBe('#7859c0')
     expect(defaultColor('a')).toBe('#c0597b')
-    expect(defaultColor('sample')).toBe(defaultColor('sample'))
+    expect(defaultColor('samplf')).not.toBe(defaultColor('sample'))
   })
 
   it('gives the first letter or digit of the title in capitals, else the first letter of the slug', () => {
