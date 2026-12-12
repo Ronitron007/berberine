@@ -1528,9 +1528,9 @@ async function checkWmSteps(deadline) {
     ?? await checkWmAgentRaces(deadline)
     ?? await checkWmSmallWindow(deadline)
     ?? await checkWmWindowButton(deadline)
+    ?? await checkWmLockMarkSteps(deadline)
     ?? await checkWmButtons(deadline)
     ?? await checkWmMarks(deadline)
-    ?? await checkWmLockMarkSteps(deadline)
     ?? await checkWmDrags(deadline)
     ?? await checkWmStoredPlace(deadline)
     ?? await checkWmPageMove(deadline)
@@ -2104,10 +2104,10 @@ async function checkWmWindowButton(deadline) {
 
 /**
  * window_manager.header (state mark): the header has no lock control. While the lock of the panel (the action setLock of
- * main) is on, the window can not move, the header shows the lock mark, and the menu has no Lock Position. A click on the
- * all-desktops mark makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() false and hides the mark, and Show on All
- * Desktops in the menu makes both true and shows the mark again. The Host gets each choice, and no mark click moves the
- * window.
+ * main) is on, the window can not move, the header shows the lock mark, and the menu has no Lock Position. After the
+ * unlock of the panel, the lock mark is gone. A click on the all-desktops mark makes isAlwaysOnTop() and
+ * isVisibleOnAllWorkspaces() false and hides the mark, and Show on All Desktops in the menu makes both true and shows the
+ * mark again. The Host gets each choice, and no mark click moves the window.
  */
 async function checkWmMarks(deadline) {
   if (!(await panelLock(true, deadline))) return 'wm: the action setLock of main did not lock the window of sample'
@@ -2131,6 +2131,12 @@ async function checkWmMarks(deadline) {
     if (!(await until((wm) => wm.movable && wm.host?.locked === false && wm.pending === null, 5000)).ok) {
       return { failed: 'the unlock of the panel did not make isMovable() true again', steps: [] }
     }
+    let marked = true
+    for (let i = 0; i < 15 && marked; i += 1) {
+      marked = (await header()).shown['lock-mark'] !== false
+      if (marked) await sleep(200)
+    }
+    if (marked) return { failed: 'the lock mark still shows 3 s after the unlock of the panel', steps: [] }
     const steps = []
     const step = async (name, test) => {
       const before = read().bounds
@@ -2160,13 +2166,15 @@ async function checkWmMarks(deadline) {
   return undefined
 }
 
-/** window_manager.header (lock mark): the check of tools/smoke-wm-lock-mark.mjs, with the helpers of this file. */
+/**
+ * window_manager.header (lock mark): the check of tools/smoke-wm-lock-mark.mjs, with the helpers of this file. It runs
+ * before checkWmButtons, the first lock of the operator, so chosen does not name locked before the click on the mark.
+ */
 async function checkWmLockMarkSteps(deadline) {
   const call = await mcpClient(deadline)
   const main = (action, args) => hostWidgets(deadline, "async (widgets, action, args) => widgets.call('main', action, args, { caller: 'smoke-wm' })", [action, args])
   return checkWmLockMark({
     wmMain: (body) => wmMain(deadline, body),
-    panelLock: (locked) => panelLock(locked, deadline),
     panelLayer: async (layer) => (await main('setLayer', { slug: 'sample', layer }))?.result?.ok === true,
     recordOf: async () => (await main('widgets', {}))?.result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null,
     windowSet: async (args) => {

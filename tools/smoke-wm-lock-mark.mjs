@@ -1,20 +1,21 @@
 /**
  * The lock mark of the header for DSH_SMOKE_WM=1 (window_manager.header, the plan row wm.lock_mark). The check of
- * tools/smoke-desktop.mjs gives the helpers, so this module starts nothing itself. The step of an agent lock is in
- * checkWmAgentMarks of tools/smoke-desktop.mjs: it runs before any lock of the operator, because an agent can not change
- * a field that the operator chose (operator-choice).
+ * tools/smoke-desktop.mjs gives the helpers, so this module starts nothing itself. The check runs before any lock of the
+ * operator: the lock of an agent leaves locked out of chosen, so only the click on the lock mark can put it there. The
+ * lock of the panel shows the lock mark in checkWmMarks of tools/smoke-desktop.mjs.
  */
 
 /** The tooltip of the lock mark (window_manager.header). */
 const LOCK_MARK_TOOLTIP = 'Position locked. Click to unlock.'
 
 /**
- * The lock control of the panel locks sample, with the layer normal, so a mark that follows the layer fails. At rest the
- * header then shows the lock mark with its tooltip, and no all-desktops mark, and the check saves locked.png. A click on
- * the lock mark makes isMovable() true, the record has locked false, and chosen names locked. The lock mark is then gone.
- * A window_set of locked true then gives operator-choice, and the mark stays gone. A script in the page of sample finds
- * no lock mark. At the end, the panel sets the layer top again.
- * @param h - the helpers: wmMain, panelLock, panelLayer, recordOf, windowSet, pageFinds, saveWmShot, and note.
+ * A window_set of an agent locks sample, with the layer normal, so a mark that follows the layer fails. Before the lock,
+ * chosen must not name locked. At rest the header then shows the lock mark with its tooltip, and no all-desktops mark,
+ * and the check saves locked.png. A click on the lock mark makes isMovable() true, the record has locked false, and
+ * chosen names locked: a click that writes as an agent fails here. The lock mark is then gone. A window_set of locked
+ * true then gives operator-choice, and the mark stays gone. A script in the page of sample finds no lock mark. At the
+ * end, the panel sets the layer top again.
+ * @param h - the helpers: wmMain, panelLayer, recordOf, windowSet, pageFinds, saveWmShot, and note.
  * @returns a finding, or undefined when each step passed.
  */
 export async function checkWmLockMark(h) {
@@ -28,7 +29,10 @@ export async function checkWmLockMark(h) {
 
 /** The steps of {@link checkWmLockMark} with the layer normal. */
 async function lockMarkSteps(h) {
-  if (!(await h.panelLock(true))) return 'wm lock mark: the action setLock of main did not lock the window of sample'
+  const before = await h.recordOf()
+  if (before === null || before.chosen?.includes('locked') !== false) return `wm lock mark: chosen of sample names locked before the lock of the agent, or the record is missing: ${JSON.stringify(before)}`
+  const lock = await h.windowSet({ locked: true })
+  if (lock.isError) return `wm lock mark: window_set of locked true did not lock the window of sample: ${JSON.stringify(lock)}`
   const rest = await h.wmMain(`
     const locked = await until((wm) => !wm.movable && !wm.top && wm.host?.locked === true && wm.pending === null, 5000)
     hover({ x: -100000, y: -100000 })
@@ -36,7 +40,7 @@ async function lockMarkSteps(h) {
     await sleep(300)
     return { ok: locked.ok, header: await header(), shot: await capture() }`)
   h.note(`wm lock mark rest: ${JSON.stringify({ ok: rest?.ok, header: rest?.header })}`)
-  if (rest?.ok !== true) return `wm lock mark: the lock of the panel did not lock the window with the layer normal: ${JSON.stringify(rest)}`
+  if (rest?.ok !== true) return `wm lock mark: window_set did not lock the window with the layer normal: ${JSON.stringify(rest)}`
   const shown = rest.header?.shown ?? {}
   if (shown['lock-mark'] !== true || shown['layer-mark'] !== false || shown['window-button'] !== false || shown.more !== false) {
     return `wm lock mark: at rest, the header of a locked window with the layer normal does not show only the lock mark: ${JSON.stringify(rest.header)}`
