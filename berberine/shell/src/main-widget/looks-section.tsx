@@ -4,10 +4,13 @@
  * and Reset. The query does not list `main`. A button opens its picker under the row (`look-pickers.tsx`, a lazy
  * chunk). Each pick calls the action `setLook` of main with the slug and the changed field, and Reset calls
  * `resetLook`, which deletes both choices, so the look of the definition comes back. The runtime stores each pick as an
- * operator choice. The answer shows at once, and the next answer of the query replaces it.
+ * operator choice. The answer shows at once, and the next answer of the query replaces it. A refusal of the runtime,
+ * such as `bad-look` for a glyph of three letters, shows under the rows. The calls of the section run one after the
+ * other. Reset first closes the picker, so a colour that waits in the colour picker goes first, and Reset wins.
  * @module @berberine/shell/main-widget/looks-section
  */
 import { lazy, Suspense, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Palette, RotateCcw, Shapes } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
@@ -85,6 +88,7 @@ export function LooksView({ widgets, refresh }: { widgets: unknown, refresh: () 
   const [busy, setBusy] = useState<string | undefined>(undefined)
   const [error, setError] = useState<string | undefined>(undefined)
   const [kept, keep] = useAnswerUntilRefresh<{ slug: string, look: Look }>(widgets)
+  const queue = useRef<Promise<void>>(Promise.resolve())
   if (widgets === null || widgets === undefined) return <Section title="Icons and colours" dw="settings-looks"><Loading /></Section>
   const parsed = z.array(WidgetSchema).safeParse(widgets)
   if (!parsed.success) return <Section title="Icons and colours" dw="settings-looks"><SectionProblem text={`The host gave the widgets in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
@@ -100,6 +104,14 @@ export function LooksView({ widgets, refresh }: { widgets: unknown, refresh: () 
     if (name === 'resetLook') setOpen(undefined)
     refresh()
   }
+  function run(slug: string, name: 'setLook' | 'resetLook', args: Record<string, unknown>): void {
+    const next = (): Promise<void> => change(slug, name, args)
+    queue.current = queue.current.then(next, next)
+  }
+  function reset(slug: string): void {
+    flushSync(() => { setOpen(undefined) })
+    run(slug, 'resetLook', {})
+  }
   const rows = parsed.data.flatMap((widget) => widget.look === undefined ? [] : [{ widget, look: widget.look }])
   return (
     <Section title="Icons and colours" dw="settings-looks">
@@ -109,7 +121,7 @@ export function LooksView({ widgets, refresh }: { widgets: unknown, refresh: () 
           {rows.map(({ widget, look }) => (
             <LookRow key={widget.slug} widget={widget} look={kept?.slug === widget.slug ? kept.look : look} open={open} busy={busy === widget.slug}
               onOpen={(kind) => { setOpen(kind === undefined ? undefined : { slug: widget.slug, kind }) }}
-              onPick={(pick) => { void change(widget.slug, 'setLook', pick) }} onReset={() => { void change(widget.slug, 'resetLook', {}) }} />
+              onPick={(pick) => { run(widget.slug, 'setLook', pick) }} onReset={() => { reset(widget.slug) }} />
           ))}
         </ul>
       )}

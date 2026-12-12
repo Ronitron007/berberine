@@ -54,7 +54,7 @@ export function IconPicker({ name, current, onPick }: { name: string, current: L
         {matches.length === 0 ? 'No icon matches the search.' : matches.length > GRID_LIMIT ? `${String(GRID_LIMIT)} of ${String(matches.length)} icons. Type to narrow the search.` : `${String(matches.length)} icons.`}
       </span>
       <form className="brnem-glyph-row" onSubmit={submitGlyph}>
-        <Input value={glyph} onChange={(event) => { setGlyph(event.target.value) }} placeholder="1 or 2 letters" maxLength={2}
+        <Input value={glyph} onChange={(event) => { setGlyph(event.target.value) }} placeholder="1 or 2 letters"
           aria-label={`A glyph for ${name}: one or two letters or digits`} spellCheck={false} autoComplete="off" data-brne="glyph-field" />
         <Button type="submit" size="sm" variant="outline" disabled={glyph.trim() === ''} data-brne="glyph-use">Use glyph</Button>
       </form>
