@@ -72,6 +72,9 @@ describe('the window data of the Host', () => {
       .toEqual({ ...host, layer: 'normal', position: { x: 1, y: 2 }, chipPosition: { x: 9, y: 8 }, width: 500, height: 300 })
     expect(withPending(host, { minimised: true })).toEqual({ ...host, minimised: true })
     expect(withPending({ ...host, minimised: true }, { minimised: false })).toEqual(host)
+    // A click on the lock mark that waits for the Host: the window shows unlocked over a frame that is still locked.
+    expect(withPending({ ...host, locked: true }, { locked: false })).toEqual({ ...host, locked: false })
+    expect(withPending({ ...host, locked: true }, { layer: 'normal' })).toEqual({ ...host, locked: true, layer: 'normal' })
   })
 
   it('sends a choice as the body of the route, and keeps only a choice that changed during the send', () => {
@@ -80,6 +83,10 @@ describe('the window data of the Host', () => {
     expect(choiceBody({ shown: false })).toEqual({ shown: false })
     expect(choiceBody({ minimised: true })).toEqual({ minimised: true })
     expect(choiceBody({ minimised: false })).toEqual({ minimised: false })
+    // The click on the lock mark sends the field of the lock control of the panel (window_manager.header).
+    expect(choiceBody({ locked: false })).toEqual({ locked: false })
+    expect(settleChoice({ locked: false }, { locked: false })).toBeUndefined()
+    expect(settleChoice({ locked: false, layer: 'normal' }, { locked: false })).toEqual({ layer: 'normal' })
     expect(settleChoice({ minimised: false, layer: 'normal' }, { minimised: true })).toEqual({ minimised: false, layer: 'normal' })
     expect(settleChoice({ minimised: true }, { minimised: true })).toBeUndefined()
     expect(settleChoice({ chipPosition: { x: 7, y: 8 } }, { chipPosition: { x: 7, y: 8 } })).toBeUndefined()

@@ -27,6 +27,7 @@ import {
   sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
+import { unlockChosen } from './berberine-window-lock.ts'
 import {
   pageBounds, pageSize, windowSize, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT,
 } from './berberine-window-header.ts'
@@ -135,6 +136,7 @@ export class DesktopWidgetWindows {
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
+    unlock: (slug) => { unlockChosen(this.windows.get(slug)?.window, this.data.get(slug), (choice) => { this.choose(slug, choice) }) },
     reset: (slug) => { this.resetChosen(slug) },
     close: (slug) => { this.closeChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
