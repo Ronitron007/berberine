@@ -58,8 +58,8 @@ const WINDOW_SIZE_MAX = 4096
 /** The rules of `window.icon` and `window.color` (`dock.look.definition`), `ICON_RULE` and `COLOR_RULE` of `@berberine/widgets`. */
 const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two letters, digits, or marks, not an emoji'
 const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
-/** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols. */
-const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]*$/u
+/** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols, at most 8 code points. */
+const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u
 /** A part of an emoji: a pictograph, emoji presentation, an emoji modifier, a regional indicator, U+FE0F, or U+20E3. */
 const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
 const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })

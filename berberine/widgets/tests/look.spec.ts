@@ -57,6 +57,8 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(parseIcon({ glyph: 'कि' })).toEqual({ glyph: 'कि' })
     expect(parseIcon({ glyph: 'किA' })).toEqual({ glyph: 'किA' })
     expect(parseIcon({ glyph: 'e\u0301' })).toEqual({ glyph: '\u00e9' })
+    // Two syllables with a conjunct and a vowel sign: two graphemes of 8 code points, the cap.
+    expect(parseIcon({ glyph: 'क्षिक्षि' })).toEqual({ glyph: 'क्षिक्षि' })
     expect(parseIcon({ glyph: 'Q' })).toEqual({ glyph: 'Q' })
   })
 
@@ -68,6 +70,9 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(() => definitionLook('w', { glyph: '🇫🇷' }, undefined)).toThrow(/window\.icon/u)
     // A skin-tone modifier alone and after a letter, a keycap, and a text symbol with the emoji selector.
     for (const glyph of ['\u{1F3FD}', 'A\u{1F3FD}', '1\uFE0F\u20E3', '\u263A\uFE0F', 'कि कि']) expect(() => definitionLook('w', { glyph }, undefined)).toThrow(/window\.icon/u)
+    // One grapheme of more than 8 code points: a letter with 8 marks, and with 200 marks. Q has no precomposed form with
+    // U+0301, so NFC keeps each mark.
+    for (const glyph of [`Q${'\u0301'.repeat(8)}`, `A${'\u0301'.repeat(200)}`]) expect(() => definitionLook('w', { glyph }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { lucide: 'bell', glyph: 'B' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', undefined, 'red')).toThrow(/widgets: w: window\.color is a hex colour/u)

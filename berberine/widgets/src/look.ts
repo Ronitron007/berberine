@@ -50,8 +50,11 @@ export const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
 
 /** The shape of a Lucide name: words of lower-case letters and digits, joined by hyphens. */
 const LUCIDE_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u
-/** The text of a glyph: letters, digits, punctuation marks, and symbols, each with its combining marks. */
-const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]*$/u
+/**
+ * The text of a glyph: letters, digits, punctuation marks, and symbols, each with its combining marks, at most 8 code
+ * points. Thus a glyph of two syllables with vowel signs fits, and a letter with a pile of marks does not.
+ */
+const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u
 /**
  * A part of an emoji (`docs/brand/README.md`: no emoji): a pictograph, a character with emoji presentation, an emoji
  * modifier such as a skin tone, a regional indicator of a flag, the emoji selector U+FE0F, or the keycap mark U+20E3.
