@@ -18,7 +18,7 @@ The spec uses the terms of `window_manager.terms`. The research is in `dock.rese
 | item | The part of the dock for one widget. It shows the icon of the widget on the colour of the widget. |
 | look | The icon and the colour of a widget |
 | icon | A Lucide icon or a glyph |
-| glyph | One or two characters, for example `Q` or `3D` |
+| glyph | One or two characters, for example `Q` or `3D`. A character is one grapheme, as `Intl.Segmenter` counts it. |
 | chip value | The value of the state key that `window.chip` of the definition names. The chip showed it before this spec. The item shows it now. |
 | attention | A request of the widget code for the eye of the operator, through `w.attention()` |
 | jiggle | One short wobble of an item |
@@ -115,7 +115,9 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - The name is one of `iconNames` of `lucide-react/dynamic`, in the version of the shell. An example is `bell`.
 
-- The text of a glyph is one or two characters. An emoji is not a glyph (`docs/brand/README.md`).
+- The text of a glyph is one or two characters, with at most 8 code points in all. An emoji is not a glyph (`docs/brand/README.md`).
+
+- The text of the refusal names the two limits.
 
 - `color` is a hex colour `#RRGGBB`.
 
@@ -318,5 +320,7 @@ The review of `dock.look` on 2026-12-12 found these points. They stay as they ar
 - `set_look.lucide_shape_only`: `setLook` stores a Lucide name that is not in the list. The picker offers only names of the list. For another name, the panel and the dock draw the default glyph.
 
 - `set_look.remove_race`: a `setLook` that lands at the same time as the Remove of `main` can make a new record (inferred, not seen).
+
+- `looks.queue_untested`: no spec fails when the panel sends a look change with no queue.
 
 - `look.turned_off_flip`: a widget that is off has no registered definition. Thus its tile shows the operator choice, else the default look, and not the look of its definition.
