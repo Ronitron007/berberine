@@ -185,14 +185,15 @@ export class DesktopMenuBar {
 
   /**
    * Update the label of the right-click update menu item (for example "Update Available…" or "Restart to Update").
-   * No-op when `checkForUpdates` was not wired or the label is unchanged.
+   * No-op when `checkForUpdates` was not wired or the label is unchanged. The new menu goes to menubar, which shows it
+   * on a right click. `setContextMenu` of the Tray would bind the menu to the left click on macOS, in place of the panel.
    * @param label - Menu item label reflecting the current update state.
    */
   setUpdateMenuLabel(label: string): void {
     if (this.options.checkForUpdates === undefined || this.updateMenuLabel === label) return
     this.updateMenuLabel = label
     this.contextMenu = this.buildContextMenu()
-    if (!this.tray.isDestroyed()) this.tray.setContextMenu(this.contextMenu)
+    this.menubar.setContextMenu(this.contextMenu)
   }
 
   private buildContextMenu(): Menu {
