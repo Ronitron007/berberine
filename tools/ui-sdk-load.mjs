@@ -16,6 +16,8 @@
  * `ui/popover.tsx`) must be in exactly one chunk of each build, that chunk must not be in the start load, and each part
  * must have its own chunk (`ui_sdk.lazy`).
  * The check prints the size of the start load of each page, with gzip at level 9 (`ui_sdk.open.start_load`).
+ * In the shell build, the icon set of `lucide-react/dynamic`, `react-colorful`, and the pickers of the section "Icons and
+ * colours" must each be in a chunk out of the start load of main.html (`dock.look.panel`).
  * Prints `ui-sdk-load: pass` and exits 0 only when each check passes. Needs `corepack pnpm run build:artifacts` first.
  * It starts no host, and it needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the
  * end.
@@ -184,6 +186,23 @@ async function shellBuild() {
     build: { outDir, emptyOutDir: true },
   })
   checkBuild('the shell build', chunks, outDir, ['index.html', 'main.html'], '/widget/')
+  checkLooks(chunks, outDir)
+}
+
+/** The modules that the panel of main loads only when the operator opens a picker (`dock.look.panel`). */
+const LOOK_LAZY = [
+  ['the icon set (dynamicIconImports and DynamicIcon of lucide-react)', /\/lucide-react\/dist\/esm\/(?:dynamicIconImports|DynamicIcon)\.js$/u],
+  ['react-colorful', /\/react-colorful\//u],
+  ['the pickers (main-widget/look-pickers.tsx)', /\/berberine\/shell\/src\/main-widget\/look-pickers\.tsx$/u],
+]
+
+/** Each module group of {@link LOOK_LAZY} must be in at least one chunk, and in no chunk of the start load of main.html. */
+function checkLooks(chunks, outDir) {
+  const starts = new Set(startLoad(chunks, outDir, 'main.html', '/widget/'))
+  for (const [name, pattern] of LOOK_LAZY) {
+    const files = chunks.filter((chunk) => chunk.modules.some((id) => pattern.test(id.split('?')[0]))).map((chunk) => chunk.file)
+    check(`the shell build, main.html: ${name} is in a lazy chunk, out of the start load`, files.length > 0 && files.every((file) => !starts.has(file)), JSON.stringify(files))
+  }
 }
 
 async function templateBuild() {
