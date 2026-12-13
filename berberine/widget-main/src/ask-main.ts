@@ -76,7 +76,7 @@ export function askQuit(next: { id: number }): Promise<QuitAnswer> {
   })
 }
 
-/** The IPC message of a front request. It is `FRONT_MESSAGE` of `apps/desktop/src/berberine-window-front.ts`. */
+/** The IPC message of a front request. It is `FRONT_MESSAGE` of `apps/desktop/src/berberine-window-front-protocol.ts`. */
 const FRONT_MESSAGE = 'berberine-window-front'
 /** Electron main shows and focuses the window and answers at once. */
 const FRONT_LIMIT_MS = 2_000

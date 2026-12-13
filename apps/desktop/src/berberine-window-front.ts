@@ -3,28 +3,11 @@
  * main brings that window to the front with focus. The action `show` of main stores the shown state through the path of
  * Show, and then the Host asks Electron main with the message `berberine-window-front`. Electron main shows and focuses
  * the window only while it is visible: a hidden window and a minimised window, whose chip shows, stay as they are. It
- * writes no window data. A widget window shows with no focus at other times (`main_widget.window_state`).
+ * writes no window data. A widget window shows with no focus at other times (`main_widget.window_state`). The message
+ * and its parser are in berberine-window-front-protocol.ts, which the Host loads with no `electron`.
  * @module berberine-window-front
  */
 import { BrowserWindow } from 'electron'
-import { isWidgetSlug } from './berberine-origin.ts'
-
-/** The IPC message of a front request of the Host, with `callId` and `slug`. The answer has the same type and id. */
-export const FRONT_MESSAGE = 'berberine-window-front'
-
-/** The front request of the Host. */
-export interface FrontRequest {
-  readonly callId: number
-  readonly slug: string
-}
-
-/** The front request of the Host, parsed at the IPC boundary, or undefined for another message. */
-export function parseFrontRequest(message: unknown): FrontRequest | undefined {
-  if (typeof message !== 'object' || message === null) return undefined
-  const { type, callId, slug } = message as Record<string, unknown>
-  if (type !== FRONT_MESSAGE || typeof callId !== 'number' || !Number.isSafeInteger(callId) || !isWidgetSlug(slug)) return undefined
-  return { callId, slug }
-}
 
 /**
  * Bring `window` to the front with focus, when it is visible. `show()` orders the window to the front and makes it key;
