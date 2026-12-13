@@ -16,8 +16,8 @@ export interface WidgetHostTarget {
 
 /**
  * An operator choice that waits for the Host, with Reset Position of the header (`window_manager.header`). `reset` goes
- * to the route alone, because the route refuses it with a position. It deletes the stored place of the window and of
- * the chip, as the Reset position of the panel does (`window_manager.route`).
+ * to the route alone, because the route refuses it with a position. It deletes the stored place of the window, as the
+ * Reset position of the panel does (`window_manager.route`).
  */
 export interface WindowChoice extends PendingChoice {
   readonly reset?: true
@@ -68,7 +68,7 @@ export async function sendWindowChoice(
 export function shownData(host: WidgetWindowData, pending: WindowChoice | undefined): WidgetWindowData {
   const shown = withPending(host, pending)
   if (pending?.reset !== true) return shown
-  return { ...shown, position: pending.position, chipPosition: pending.chipPosition }
+  return { ...shown, position: pending.position }
 }
 
 /**
@@ -131,14 +131,14 @@ export class ChoiceSend {
  * @param sent - the choices of the send.
  */
 function frameHasChoice(frame: HostWindowData, sent: WindowChoice): boolean {
-  if (sent.reset === true) return frame.position === undefined && frame.chipPosition === undefined
+  if (sent.reset === true) return frame.position === undefined
   const values: PendingChoice = {
     shown: frame.shown,
     layer: frame.layer,
+    locked: frame.locked,
     size: { width: frame.width, height: frame.height },
     minimised: frame.minimised,
     ...(frame.position === undefined ? {} : { position: frame.position }),
-    ...(frame.chipPosition === undefined ? {} : { chipPosition: frame.chipPosition }),
   }
   return settleChoice(sent, values) === undefined
 }

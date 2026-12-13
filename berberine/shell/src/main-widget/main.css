@@ -68,6 +68,9 @@
 }
 .brnem-tile-body:hover { background: color-mix(in srgb, var(--foreground) 4%, transparent); }
 .brnem-tile-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+/* The look of a widget (dock.look.panel): its icon on its colour. look-icon.tsx sets the size, the fill, and the colour. */
+.brnem-look { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 22%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); font-family: var(--bb-font-brand); font-weight: 700; line-height: 1; }
+.brnem-tile-name { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .brnem-tile-title { overflow: hidden; font-family: var(--bb-font-brand); font-size: 14px; font-weight: 600; line-height: 18px; text-overflow: ellipsis; white-space: nowrap; }
 .brnem-tile-sub { overflow: hidden; font-size: 11px; line-height: 14px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
 .brnem-tile-tools { position: absolute; top: 10px; right: 8px; left: 8px; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; pointer-events: none; }
@@ -142,7 +145,7 @@
 .brnem-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 .brnem-back:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }
 .brnem-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-.brnem-detail-title { margin: 0; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
+.brnem-detail-title { display: flex; align-items: center; gap: 8px; margin: 0; font-family: var(--bb-font-brand); font-size: 18px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
 .brnem-detail-section { padding-top: 4px; border-top: 1px solid var(--border); font-size: 12px; line-height: 17px; }
 .brnem-window .brnem-setting-row + .brnem-setting-row { border-top: 1px solid var(--border); }
 .brnem-facts { border-top: 1px solid var(--border); }
@@ -314,3 +317,20 @@
 .brnem-advanced-body { padding: 0 8px 8px; }
 .brnem-advanced-body .brnem-section { border: 0; background: transparent; }
 .brnem-quit-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; }
+
+/* ---- the Settings tab: Icons and colours (dock.look.panel) ---- */
+.brnem-look-row { display: flex; flex-direction: column; }
+.brnem-settings-list .brnem-look-row + .brnem-look-row { border-top: 1px solid var(--border); }
+.brnem-look-row[data-busy='true'] { opacity: 0.7; }
+.brnem-look-panel { padding: 4px 0 10px; }
+.brnem-picker { display: flex; flex-direction: column; gap: 8px; }
+.brnem-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(32px, 1fr)); gap: 4px; }
+.brnem-icon-choice { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; height: 32px; border-radius: var(--dsw-radius-sm); color: var(--foreground); cursor: pointer; }
+.brnem-icon-choice:hover { background: var(--accent); }
+.brnem-icon-choice[aria-pressed='true'] { background: var(--well); box-shadow: inset 0 0 0 1px var(--border); }
+.brnem-icon-choice:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+.brnem-glyph-row { display: flex; align-items: center; gap: 6px; }
+.brnem-picker .react-colorful { width: 100%; height: 160px; }
+.brnem-hex-row { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); }
+.brnem-hex-field { width: 96px; height: 28px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--dsw-radius-sm); background: var(--card); color: var(--foreground); font-family: var(--ds-font-family-code), monospace; font-size: 12px; text-transform: uppercase; }
+.brnem-hex-field:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; }

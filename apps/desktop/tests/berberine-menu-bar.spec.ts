@@ -10,10 +10,18 @@ const fake = await vi.hoisted(async () => {
   const menus: Array<{ items: Array<{ label?: string; type?: string; click?: () => void }> }> = []
   class FakeTray extends EventEmitter {
     destroyed = false
+    /** The menu of `setContextMenu`. On macOS, a Tray with this menu shows it at a left click and emits no click. */
+    menu: unknown = null
+    popUps = 0
     readonly destroy = vi.fn(() => { this.destroyed = true })
-    readonly setContextMenu = vi.fn()
+    readonly setContextMenu = vi.fn((menu: unknown) => { this.menu = menu })
     constructor(readonly image: unknown) { super(); trays.push(this) }
     isDestroyed() { return this.destroyed }
+    /** A left click of the operator on macOS. */
+    leftClick() {
+      if (this.menu === null) this.emit('click')
+      else this.popUps += 1
+    }
   }
   class FakeWindow extends EventEmitter {
     visible = false
@@ -31,9 +39,16 @@ const fake = await vi.hoisted(async () => {
   const menubars: FakeMenubar[] = []
   class FakeMenubar extends EventEmitter {
     window: FakeWindow | undefined
+    /** The clicks of the Tray that toggled the panel, as menubar binds them. */
+    toggles = 0
     readonly showWindow = vi.fn(async () => {})
     readonly destroy = vi.fn()
-    constructor(readonly app: unknown, readonly options: Record<string, unknown>) { super(); menubars.push(this) }
+    readonly setContextMenu = vi.fn()
+    constructor(readonly app: unknown, readonly options: Record<string, unknown>) {
+      super()
+      menubars.push(this)
+      if (options.tray instanceof FakeTray) options.tray.on('click', () => { this.toggles += 1 })
+    }
   }
   const app = { hide: vi.fn(() => { for (const window of windows) window.visible = false }) }
   const windows: FakeWindow[] = []
@@ -345,7 +360,23 @@ describe('the first start (connect.wizard.first_start)', () => {
     expect(checkForUpdates).toHaveBeenCalledOnce()
     bar.setUpdateMenuLabel('Restart to Update (v0.3.2)')
     expect(labels()).toEqual(['Open berberine', 'Restart to Update (v0.3.2)', 'About berberine', 'Quit berberine'])
-    expect(tray.setContextMenu).toHaveBeenCalledOnce()
+    expect(tray.setContextMenu).not.toHaveBeenCalled()
+    bar.dispose()
+  })
+})
+
+describe('the update label of the menu (packaged_app)', () => {
+  it('gives the new menu to menubar, and a left click still toggles the panel (update_label_keeps_click)', () => {
+    const { bar, menubar } = make({ checkForUpdates: vi.fn() })
+    const tray = fake.trays.at(-1)!
+    bar.setUpdateMenuLabel('Update Available…')
+    expect(tray.setContextMenu).not.toHaveBeenCalled()
+    expect(menubar.setContextMenu).toHaveBeenCalledOnce()
+    expect(menubar.setContextMenu).toHaveBeenCalledWith(bar.contextMenu)
+    expect(fake.menus.at(-1)!.items.map(item => item.label)).toContain('Update Available…')
+    tray.leftClick()
+    expect(tray.popUps).toBe(0)
+    expect(menubar.toggles).toBe(1)
     bar.dispose()
   })
 })

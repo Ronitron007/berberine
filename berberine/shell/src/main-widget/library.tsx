@@ -3,8 +3,8 @@
  * `Panel` holds the tabs Widgets, Connect, and Settings, and Quit at the end of the tab bar (`main_widget.panel`).
  * `WidgetTable` is the Widgets tab (`main_widget.widgets`): the tiles, the cards, and the detail view. The status badge,
  * the state viewer, and the actions list are parts of the detail, and a program can also use each one alone.
- * `ModeSwitches`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the
- * sections of the Settings tab (`main_widget.settings`, `kit.pane.view`, `window_manager.shortcuts.change`). `ConnectApps` is the Connect tab
+ * `ModeSwitches`, `WidgetLooks`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the
+ * sections of the Settings tab (`main_widget.settings`, `dock.look.panel`, `kit.pane.view`, `window_manager.shortcuts.change`). `ConnectApps` is the Connect tab
  * (`connect.wizard`).
  * @module @berberine/shell/main-widget/library
  */
@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
 import { useAppQuit } from './call.tsx'
 import { ConnectAppsView } from './connect.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
+import { LooksView } from './looks-section.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
@@ -124,6 +125,17 @@ const ModeSwitches = defineComponent({
   component: ({ props }) => <ModeSwitchesPart modes={props.modes} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
+function WidgetLooksPart({ widgets, refresh }: { widgets: unknown, refresh: TriggerPlan | undefined }) {
+  return <LooksView widgets={widgets} refresh={useRefresh(refresh)} />
+}
+
+const WidgetLooks = defineComponent({
+  name: 'WidgetLooks',
+  description: 'The section Icons and colours of the Settings tab: one row for each widget, with its icon square, an icon picker, a colour picker, and Reset. widgets is the answer of the query widgets, null while it loads. refresh runs after each pick.',
+  props: z.object({ widgets: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <WidgetLooksPart widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
 function WidgetKitPart({ kit, refresh }: { kit: unknown, refresh: TriggerPlan | undefined }) {
   return <WidgetKitView kit={kit} refresh={useRefresh(refresh)} />
 }
@@ -196,7 +208,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetLooks.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -289,5 +301,5 @@ const Panel = defineComponent({
 /** The library of `berberine-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetLooks, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
 })

@@ -47,8 +47,8 @@
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
  * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
  * makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the lock
- * switch is on, the header shows no pin mark, its menu has no Lock Position, and a drag on the header does not move the
- * window. After a drag on the header, the row
+ * switch is on, the header shows the lock mark, its menu has no Lock Position, and a drag on the header does not move
+ * the window. After a drag on the header, the row
  * shows the position, and two clicks of the layer switch keep the window there and keep the position and its choice in
  * the record. Then Reset position moves the window to the default position: the Host frame and the query
  * widgets have no position. The check saves
@@ -78,8 +78,10 @@
  * run pnpm online. The check saves settings-kit.png in the same folder.
  * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
  * tab.
- * The Settings tab has the sections in the order of main_widget.settings, with the kit and the agents under a closed
- * Advanced. Then checkMainTiles checks the tiles of the Widgets tab (unit main.tiles): the grid at 1, 5, and 8 widgets,
+ * The Settings tab has the sections in the order of main_widget.settings, Icons and colours after the modes, with the kit and the agents under a closed
+ * Advanced. The pickers of that section give sample the icon bell and the colour #F5E663, and the check saves looks.png in
+ * $TMPDIR/berberine-main-settings/ (dock.look.panel, tools/smoke-main-look.mjs). Then checkMainTiles checks the tiles of the
+ * Widgets tab (unit main.tiles): the icon of sample on its tile and Reset of it, the grid at 1, 5, and 8 widgets,
  * the eye and the switch of a tile, with real pointer clicks on the eye (dock.eye.rules, tools/smoke-main-eye.mjs),
  * the eye of a tile that is off, Show all and Hide all, the detail of sample, and a
  * failed card whose Reload reinstalls the widget. The check saves grid-1.png, grid-5.png, grid-8.png, detail.png, and
@@ -117,7 +119,7 @@
  * rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-header/: the page with the header view over
  * it. Escape, a press in the clear part of the grown view, and a press on the page each close the menu and change no window data.
  * After window_set of an agent changes the layer and the lock, the open menu shows the new check mark, the all-desktops
- * mark follows, and the header shows no pin mark while the window is locked. At a page of 80 by 80 and of 200 by 120,
+ * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 120,
  * the more button opens a native menu with the same items, and each item works through its click function (a script
  * can not drive the mouse in a native menu). The check
  * saves small-80.png. A double click of the window button hides the window, the record has shown false, and the window
@@ -126,7 +128,7 @@
  * webContents.sendInputEvent) work the more button and the items: Show on All Desktops makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
  * closes the menu. The header has no lock control: while the lock of the panel (the action setLock of main) is on, the
- * header shows no pin mark and the menu no Lock Position. A click on the all-desktops mark makes isAlwaysOnTop() and
+ * header shows the lock mark and the menu no Lock Position. A click on the all-desktops mark makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, and hides the mark. The Host gets each choice: the next frame has it (wm.store). A
  * drag on the header (mouse down and up in the header view, with the hook point moved between them) moves the window by
  * the move of the hook point, and the Host stores the position. With the lock of the panel on, the same drag does not
@@ -141,13 +143,13 @@
  * and the hello of that host does not undo it. Close in the menu hides the window: the window is not visible, and the
  * record of the host has shown false. After Turn off and Turn on, the new window stays hidden. The action show of main
  * shows it again.
- * Minimise in the menu makes the window of sample a chip (window_manager.pill): the window hides, the record of the host
- * has minimised true, and a chip window shows at the place of the window, in its own renderer, with the title Sample
- * and the count of sample (its window.chip). The check saves chip.png in $TMPDIR/berberine-wm-chip/. A script in the
- * page of sample finds no chip element. A state write of sample changes the chip text. A drag on the chip (a press and
- * a release in the chip, with the hook point moved between them) moves the chip and not the window. A click on the
- * chip (a press and a release with no move) closes the chip and shows the window at its last size and place, and the
- * record has minimised false. After Minimise, Turn off, and Turn on, the new window of sample is still a chip. A
+ * Minimise in the menu puts the window of sample in the dock (dock.window, tools/smoke-dock-window.mjs): the window
+ * hides, the record of the host has minimised true, and the dock shows 8 points from the right edge of the work area,
+ * in the middle, with one item in the colour of sample. A second minimised widget gives two items, the older one at the
+ * top. On hover the dock is 220 points wide and shows the title and the chip value, and the check saves dock.png in
+ * $TMPDIR/berberine-wm-dock/. A state write of sample changes its value. A click on the item opens the window at its
+ * last size and place with the focus, and the record has minimised false. With no item left, the dock does not show,
+ * and Electron main has no chip window. A script in the page of sample finds no dock element. A
  * script in the page of sample finds no header element and no window button, and its call of
  * /api/widget-windows/sample gets 404.
  * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
@@ -218,6 +220,9 @@ import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from '.
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
+import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
+import { pickLooks, tileLook } from './smoke-main-look.mjs'
+import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -350,63 +355,6 @@ const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
 const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
 /** The height of the header of a widget window, over its page (window_manager.header, berberine-window-bar.ts). */
 const WM_HEADER_HEIGHT = 28
-/** The folder of the screenshot of the chip of sample of DSH_SMOKE_WM (window_manager.pill). */
-const WM_CHIP_SHOTS = join(tmpdir(), 'berberine-wm-chip')
-
-/**
- * The chip helpers of {@link wmMain} (window_manager.pill): chipOf, readChip, chipText, pressChip, and captureChip. They
- * run in Electron main in the body of wmMain, and use its names barEntry, pageContents, hover, until, sleep, read, and raw.
- */
-const WM_CHIP_HELPERS = `
-    const chipOf = () => {
-      const chip = barEntry()?.chip
-      return chip === undefined || chip.window.isDestroyed() ? undefined : chip
-    }
-    const readChip = () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const page = chip.window.webContents
-      return {
-        shown: chip.window.isVisible(), loaded: !page.isLoading(), bounds: chip.window.getBounds(), pressing: chip.press !== undefined,
-        top: chip.window.isAlwaysOnTop(), ownRenderer: page.getOSProcessId() !== pageContents.getOSProcessId(),
-      }
-    }
-    const chipText = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      return JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=chip-title]")?.textContent ?? null, value: document.querySelector("[data-bar=chip-value]")?.textContent ?? null })'))
-    }
-    const pressChip = async (delta) => {
-      const first = read().chip
-      if (first === null || !first.shown) return 'the chip of sample does not show'
-      const chipPage = chipOf().window.webContents
-      // A chip that a click closed has no webContents: the later events go nowhere, and the result says so in early.
-      let early = false
-      const send = (event) => {
-        if (chipPage.isDestroyed()) early = true
-        else chipPage.sendInputEvent(event)
-      }
-      const local = { x: Math.round(first.bounds.width / 2), y: Math.round(first.bounds.height / 2) }
-      const start = { x: first.bounds.x + local.x, y: first.bounds.y + local.y }
-      hover(start)
-      send({ type: 'mouseMove', ...local })
-      send({ type: 'mouseDown', ...local, button: 'left', clickCount: 1 })
-      // Electron main reads the hook point when the press starts. Move the point only after that, or after 1 s.
-      const started = await until((wm) => wm.chip?.pressing === true, 1000)
-      hover({ x: start.x + delta.x, y: start.y + delta.y })
-      send({ type: 'mouseMove', ...local, modifiers: ['leftButtonDown'] })
-      await sleep(300)
-      send({ type: 'mouseUp', ...local, button: 'left', clickCount: 1 })
-      const ended = await until((wm) => wm.chip === null || !wm.chip.pressing, 3000)
-      await sleep(200)
-      return { before: first.bounds, after: read().chip?.bounds ?? null, started: started.ok, ended: ended.ok, early }
-    }
-    const captureChip = async () => {
-      const chip = chipOf()
-      if (chip === undefined) return null
-      const { width, height } = chip.window.getContentBounds()
-      return { size: { width, height }, layers: [{ ...(await raw(chip.window.webContents)), bounds: { x: 0, y: 0, width, height } }] }
-    }`
 
 /** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
 const WM_NATIVE_MENU_ITEMS = JSON.stringify([
@@ -1276,10 +1224,8 @@ async function checkWindows(deadline) {
  * header, sends a mouse down, moves the hook point by `delta`, and sends a mouse up. `post(change)` sends one change to
  * POST /api/widget-windows/sample with the Host cookie of Electron main, as the header does. `capture()` gives the raw
  * bitmaps of the page view and of the header view with their bounds in the window, for {@link saveWmShot}.
- * `read().chip` is the chip of the window, or null. `chipText()` gives the title and the value that the chip page
- * shows. `pressChip(delta)` puts the hook point at the center of the chip, sends a mouse down to the chip, moves the
- * hook point by `delta`, and sends a mouse up: a drag, or a click for no move. `captureChip()` gives the raw bitmap of
- * the chip. `setPage(width, height)` makes the page of the window that size: the window is the header higher.
+ * `read().chip` is the dock while sample is one of its items, or null. The dock helpers of `tools/smoke-dock-window.mjs`
+ * give `dockDom()`, `clickItem(slug)`, `captureDock()`, and `chipWindows()`. `setPage(width, height)` makes the page of the window that size: the window is the header higher.
  */
 function wmMain(deadline, body) {
   return withWidgetWindows(deadline, `async function () {
@@ -1292,7 +1238,7 @@ function wmMain(deadline, body) {
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
     ${capturePageRetry.toString()}
     const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === bar.view)
-    ${WM_CHIP_HELPERS}
+    ${WM_DOCK_HELPERS}
     const read = () => {
       const data = this.data.get('sample')
       const host = this.host.get('sample')
@@ -1317,7 +1263,7 @@ function wmMain(deadline, body) {
         // The top of the work area of the primary display: the default position of row 0 is 16 points below it.
         areaTop: this.placeOf({ ...data, position: undefined, height: 1 }, 0).y - 16,
         dragging: this.bars.dragging('sample'),
-        host: host === undefined ? null : { ...host, position: host.position ?? null, chipPosition: host.chipPosition ?? null },
+        host: host === undefined ? null : { ...host, position: host.position ?? null },
         pending: this.pending.get('sample') ?? null,
       }
     }
@@ -1368,11 +1314,11 @@ function wmMain(deadline, body) {
       return undefined
     }
     // The title, and each control and mark of the header: whether it shows inside the view, and its tooltip.
-    // lockParts counts the elements of a lock control, a lock mark, or a lock state: the header has none.
+    // lockParts counts the elements of a lock control or of Lock Position: the header has none (window_manager.header).
     const header = async () => {
-      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock-mark], [data-bar=lock], [data-locked]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.getAttribute("title")])) })'))
+      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.getAttribute("title")])) })'))
       const shown = {}
-      for (const name of ['window-button', 'more', 'layer-mark']) shown[name] = (await shownBox(name)) !== null
+      for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
       return { ...state, shown }
     }
     // The screen rect of one element of the header: the window is frameless, so its content starts at its bounds.
@@ -1437,8 +1383,8 @@ function wmMain(deadline, body) {
       return undefined
     }
     // The check mark of the menu and the marks of the header: open the menu in the window, read aria-checked of its
-    // items and whether each mark shows, and close the menu. The header has no lock control: lock is null and lockMark
-    // is false, also while the window is locked.
+    // items and whether each mark shows, and close the menu. The header has no lock control: lock is null. lockMark is
+    // true while the lock mark shows (window_manager.header).
     const marks = async () => {
       const failed = await openMenu()
       if (failed !== undefined) return { failed }
@@ -1527,6 +1473,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmAgentRaces(deadline)
     ?? await checkWmSmallWindow(deadline)
     ?? await checkWmWindowButton(deadline)
+    ?? await checkWmLockMarkSteps(deadline)
     ?? await checkWmButtons(deadline)
     ?? await checkWmMarks(deadline)
     ?? await checkWmDrags(deadline)
@@ -1537,7 +1484,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmTurnOn(deadline)
     ?? await checkWmHostDown(deadline)
     ?? await checkWmClose(deadline)
-    ?? await checkWmChip(deadline)
+    ?? await checkWmDock({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, findWidgetPage, evaluate, saveWmShot, temp, note })
   if (failed !== undefined) return failed
   // The page of sample is agent code. It must not reach the header: the header is in another view. It must not reach the
   // window route of the operator either (window_manager.route): its widget origin gives 404. The page starts under the
@@ -1749,7 +1696,7 @@ async function checkWmScreenshotCrash(deadline, shoot) {
 
 /**
  * window_manager.header: at rest, the header shows the title Sample and no control. A new window has the layer top, so
- * the all-desktops mark shows. The header has no pin mark and no other lock part. Each control and the mark have a
+ * the all-desktops mark shows. The window is not locked, so the lock mark hides. Each control and each mark have a
  * tooltip that says what a click does. On hover, the window button and the more button show, and the header stays the top 28 points of
  * the window. A click of the more button opens the menu under the header, at the right edge: the view grows down,
  * the full width of the window. The menu has Show on All Desktops with a check mark, Reset Position, Minimise, and
@@ -1765,9 +1712,9 @@ async function checkWmHeader(deadline) {
   if (rest.header?.title !== 'Sample' || rest.value.title !== 'Sample') return `wm: at rest, the header does not show the title Sample: ${JSON.stringify({ header: rest.header, title: rest.value.title })}`
   if (shownAtRest?.['window-button'] !== false || shownAtRest.more !== false) return `wm: at rest, the header shows a control: ${JSON.stringify(shownAtRest)}`
   if (shownAtRest['layer-mark'] !== true) return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(shownAtRest)}`
-  if (rest.header.lockParts !== 0) return `wm: the header has a lock control, a pin mark, or a lock state: ${JSON.stringify(rest.header)}`
+  if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
-  const untipped = ['window-button', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
+  const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
   if (tips['window-button'] !== 'Click to minimise. Double-click to close.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
     return `wm: a control or a mark of the header has no tooltip that says what a click does: ${JSON.stringify({ untipped, tips })}`
   }
@@ -1865,8 +1812,8 @@ async function checkWmMenuCloses(deadline) {
  * window_manager.header (check_marks_not_checked_after_change): the check mark of the menu and the all-desktops mark
  * follow a change of an agent. window_set over MCP sets the layer normal and the lock, and then the menu shows Show on
  * All Desktops with no check mark, and the all-desktops mark hides. The header has no lock control, so the menu has no
- * Lock Position and the header no pin mark, also while the window is locked. A second window_set puts back the layer
- * top and no lock, and the mark follows. The values of an agent are not
+ * Lock Position. The lock mark shows while the window is locked, also with the layer normal (window_manager.header). A
+ * second window_set puts back the layer top and no lock, and the marks follow. The values of an agent are not
  * operator choices, so chosen stays empty for the next steps.
  */
 async function checkWmAgentMarks(deadline) {
@@ -1888,8 +1835,8 @@ async function checkWmAgentMarks(deadline) {
     if (read?.layer !== want.layer || read.closed !== true) {
       return `wm: after window_set ${JSON.stringify(args)}, the menu does not show Show on All Desktops ${want.layer === 'true' ? 'with' : 'without'} a check mark: ${JSON.stringify(read)}`
     }
-    if (read.lock !== null || read.lockMark !== false) {
-      return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position or the header shows a pin mark: ${JSON.stringify(read)}`
+    if (read.lock !== null || read.lockMark !== args.locked) {
+      return `wm: after window_set ${JSON.stringify(args)}, the menu shows Lock Position, or the lock mark is not ${args.locked ? 'on' : 'off'}: ${JSON.stringify(read)}`
     }
     if (read.layerMark !== (want.layer === 'true')) {
       return `wm: after window_set ${JSON.stringify(args)}, the header does not show the all-desktops mark ${want.layer === 'true' ? 'on' : 'off'}: ${JSON.stringify(read)}`
@@ -1990,10 +1937,10 @@ async function checkWmSmallWindow(deadline) {
       const minimise = await choose('Minimise')
       if (minimise !== undefined) return { failed: minimise, steps }
       const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
-      const opened = chipped.ok ? await pressChip({ x: 0, y: 0 }) : 'no chip'
+      const opened = chipped.ok ? await clickItem('sample') : 'no dock item'
       const back = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)
       steps.push({ label: 'Minimise', ok: chipped.ok && back.ok, chip: chipped.value.chip, opened, visible: back.value.visible })
-      if (!(await hoverWindow()).ok) return { failed: 'the header does not show its controls in the small window after the chip', steps }
+      if (!(await hoverWindow()).ok) return { failed: 'the header does not show its controls in the small window after the dock', steps }
       const failed = await choose('Close')
       if (failed !== undefined) return { failed, steps }
       const hidden = await until((wm) => !wm.visible && wm.pending === null, 5000)
@@ -2031,7 +1978,7 @@ async function checkWmWindowButton(deadline) {
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
     if (read().chip === null) return { ok: true }
-    const pressed = await pressChip({ x: 0, y: 0 })
+    const pressed = await clickItem('sample')
     if (typeof pressed === 'string') return { failed: pressed }
     hover({ x: -100000, y: -100000 })
     return until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)`)
@@ -2102,10 +2049,10 @@ async function checkWmWindowButton(deadline) {
 
 /**
  * window_manager.header (state mark): the header has no lock control. While the lock of the panel (the action setLock of
- * main) is on, the window can not move, the header shows no pin mark, and the menu has no Lock Position. A click on the
- * all-desktops mark makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() false and hides the mark, and Show on All
- * Desktops in the menu makes both true and shows the mark again. The Host gets each choice, and no mark click moves the
- * window.
+ * main) is on, the window can not move, the header shows the lock mark, and the menu has no Lock Position. After the
+ * unlock of the panel, the lock mark is gone. A click on the all-desktops mark makes isAlwaysOnTop() and
+ * isVisibleOnAllWorkspaces() false and hides the mark, and Show on All Desktops in the menu makes both true and shows the
+ * mark again. The Host gets each choice, and no mark click moves the window.
  */
 async function checkWmMarks(deadline) {
   if (!(await panelLock(true, deadline))) return 'wm: the action setLock of main did not lock the window of sample'
@@ -2121,14 +2068,20 @@ async function checkWmMarks(deadline) {
   note(`wm panel lock marks: ${JSON.stringify({ locked, unlocked })}`)
   if (locked?.failed !== undefined) return `wm: ${String(locked.failed)}`
   if (locked?.ok !== true) return `wm: the lock of the panel did not make isMovable() false: ${JSON.stringify(locked)}`
-  if (locked.lockParts !== 0 || locked.menu?.lock !== null || locked.menu.lockMark !== false || locked.menu.closed !== true) {
-    return `wm: the header of a window that the panel locked shows a pin mark or Lock Position: ${JSON.stringify(locked)}`
+  if (locked.lockParts !== 0 || locked.menu?.lock !== null || locked.menu.lockMark !== true || locked.menu.closed !== true) {
+    return `wm: the header of a window that the panel locked shows Lock Position, or no lock mark: ${JSON.stringify(locked)}`
   }
   if (!unlocked) return 'wm: the action setLock of main did not unlock the window of sample'
   const result = await wmMain(deadline, `
     if (!(await until((wm) => wm.movable && wm.host?.locked === false && wm.pending === null, 5000)).ok) {
       return { failed: 'the unlock of the panel did not make isMovable() true again', steps: [] }
     }
+    let marked = true
+    for (let i = 0; i < 15 && marked; i += 1) {
+      marked = (await header()).shown['lock-mark'] !== false
+      if (marked) await sleep(200)
+    }
+    if (marked) return { failed: 'the lock mark still shows 3 s after the unlock of the panel', steps: [] }
     const steps = []
     const step = async (name, test) => {
       const before = read().bounds
@@ -2156,6 +2109,30 @@ async function checkWmMarks(deadline) {
     return `wm: after a click of ${String(wrong?.name ?? 'the mark and the item')}, the window, the Host, or the mark of the header are wrong: ${JSON.stringify(wrong ?? result)}`
   }
   return undefined
+}
+
+/**
+ * window_manager.header (lock mark): the check of tools/smoke-wm-lock-mark.mjs, with the helpers of this file. It runs
+ * before checkWmButtons, the first lock of the operator, so chosen does not name locked before the click on the mark.
+ */
+async function checkWmLockMarkSteps(deadline) {
+  const call = await mcpClient(deadline)
+  const main = (action, args) => hostWidgets(deadline, "async (widgets, action, args) => widgets.call('main', action, args, { caller: 'smoke-wm' })", [action, args])
+  return checkWmLockMark({
+    wmMain: (body) => wmMain(deadline, body),
+    panelLayer: async (layer) => (await main('setLayer', { slug: 'sample', layer }))?.result?.ok === true,
+    recordOf: async () => (await main('widgets', {}))?.result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null,
+    windowSet: async (args) => {
+      const result = await call('tools/call', { name: 'window_set', arguments: { slug: 'sample', ...args } })
+      return { isError: result?.isError === true, body: result?.structuredContent ?? null }
+    },
+    pageFinds: async (expression) => {
+      const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
+      return page === undefined ? undefined : JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, `JSON.stringify(${expression})`, deadline)))
+    },
+    saveWmShot,
+    note,
+  })
 }
 
 /**
@@ -2194,207 +2171,11 @@ async function checkWmClose(deadline) {
 }
 
 /**
- * window_manager.pill: Minimise makes the window of sample a chip, and a click on the chip opens the window again. The
- * check gathers each finding of a step, so a failed run names each one.
- * - Minimise in the menu hides the window. The record of the host has minimised true. The chip shows at the place of the
- *   window, in its own renderer, with the title Sample and the count of sample, the key of its window.chip. The check
- *   saves chip.png. A script in the page of sample finds no chip element.
- * - A state write of sample (an add) changes the value of the chip.
- * - A drag on the chip moves the chip by the move of the hook point. The window stays hidden and keeps its place.
- * - A click on the chip closes it and shows the window at its last size and place, and the record has minimised false.
- * - After Minimise, Turn off, and Turn on, the new window of sample is still a chip with the count. A click opens it.
- */
-async function checkWmChip(deadline) {
-  const soon = () => Math.min(deadline, Date.now() + 30_000)
-  const countOf = async () => (await hostWidgets(deadline, "async (widgets) => widgets.get('sample')", []))?.data?.count
-  const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
-  const count = await countOf()
-  const minimised = await wmMain(deadline, `
-    const before = read()
-    if (!before.visible || before.chip !== null || before.minimised) return { failed: 'the window of sample does not show as a window before Minimise', before }
-    const failed = await click('minimise')
-    if (failed !== undefined) return { failed }
-    hover({ x: -100000, y: -100000 })
-    const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.chip.loaded && wm.pending === null && wm.host?.minimised === true, 5000)
-    await sleep(300)
-    return { before: before.bounds, ok: chipped.ok, value: chipped.value, text: await chipText(), shot: await captureChip() }`)
-  note(`wm chip: ${JSON.stringify({ ...minimised, shot: minimised?.shot ? 'taken' : null })}`)
-  if (minimised?.failed !== undefined) return `wm chip: ${String(minimised.failed)}: ${JSON.stringify(minimised.before ?? null)}`
-  const problems = []
-  const chip = minimised?.value?.chip
-  if (minimised?.ok !== true) problems.push(`Minimise did not hide the window and show its chip, or the host does not have minimised true: ${JSON.stringify(minimised?.value)}`)
-  if (chip?.bounds?.x !== minimised?.before?.x || chip?.bounds?.y !== minimised?.before?.y) problems.push(`the chip is not at the place of the window: ${JSON.stringify({ chip: chip?.bounds, window: minimised?.before })}`)
-  if (chip?.ownRenderer !== true) problems.push('the chip shares the renderer of the page')
-  if (minimised?.text?.title !== 'Sample' || minimised.text.value !== String(count)) problems.push(`the chip does not show the title Sample and the count ${String(count)}: ${JSON.stringify(minimised?.text)}`)
-  if (minimised?.shot) {
-    await saveWmShot('chip.png', minimised.shot, WM_CHIP_SHOTS)
-  } else problems.push('the check could not capture the chip')
-  const record = await recordOf()
-  note(`wm chip record: ${JSON.stringify(record)}`)
-  if (record?.minimised !== true || !record.chosen?.includes('minimised')) problems.push(`the record of the host does not have minimised true with its choice: ${JSON.stringify(record)}`)
-  const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
-  const reach = page === undefined ? null : JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ chip: document.querySelector('[data-berberine-chip], [data-bar]') !== null })", deadline)))
-  if (reach?.chip !== false) problems.push(`a script in the page of sample finds a chip element, or the page is gone: ${JSON.stringify(reach)}`)
-  // The spec gives no answer of widget_screenshot for a minimised window. The note records the answer, and the check
-  // does not judge it.
-  const call = await mcpClient(deadline)
-  const shot = await call('tools/call', { name: 'widget_screenshot', arguments: { slug: 'sample' } })
-  note(`wm chip screenshot while minimised: ${JSON.stringify({ isError: shot?.isError === true, image: shot?.content?.some((item) => item?.type === 'image') === true, error: shot?.structuredContent?.error ?? null })}`)
-  if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
-
-  // The live value: a state write of sample changes the chip text.
-  const added = await hostWidgets(deadline, "async (widgets) => (await widgets.call('sample', 'add', { by: 1 }, { caller: 'smoke-wm' })).rev", [])
-  const live = await wmMain(deadline, `
-    let text = null
-    for (const end = Date.now() + 5000; Date.now() < end; await sleep(100)) {
-      text = await chipText()
-      if (text?.value === ${JSON.stringify(String(count + 1))}) return { ok: true, text, chip: read().chip }
-    }
-    return { ok: false, text, chip: read().chip }`)
-  note(`wm chip live: ${JSON.stringify({ added, live })}`)
-  if (live?.ok !== true) problems.push(`after an add of sample, the chip does not show ${String(count + 1)}: ${JSON.stringify(live?.text)}`)
-
-  // A drag moves the chip, stores its place as an operator choice, and does not move the window.
-  const dragged = await wmMain(deadline, `
-    const moved = await pressChip({ x: 70, y: 40 })
-    if (typeof moved === 'string') return { failed: moved }
-    hover({ x: -100000, y: -100000 })
-    const stored = await until((wm) => wm.pending === null && wm.host?.chipPosition?.x === moved.after?.x && wm.host?.chipPosition?.y === moved.after?.y, 5000)
-    const after = stored.value
-    return { moved, stored: stored.ok, window: after.bounds, visible: after.visible, minimised: after.host?.minimised, chipPosition: after.host?.chipPosition, pending: after.pending }`)
-  const draggedRecord = await recordOf()
-  note(`wm chip drag: ${JSON.stringify({ dragged, record: draggedRecord })}`)
-  if (dragged?.failed !== undefined) return `wm chip: ${String(dragged.failed)}`
-  const { moved } = dragged ?? {}
-  const draggedPlace = moved?.after === undefined || moved.after === null ? undefined : { x: moved.after.x, y: moved.after.y }
-  if (moved?.started !== true || moved.ended !== true || moved.after?.x !== moved.before.x + 70 || moved.after?.y !== moved.before.y + 40) problems.push(`a drag on the chip did not move it by 70, 40: ${JSON.stringify(moved)}`)
-  if (dragged?.stored !== true || draggedRecord?.chipX !== draggedPlace?.x || draggedRecord?.chipY !== draggedPlace?.y || !draggedRecord.chosen?.includes('chipX') || !draggedRecord.chosen?.includes('chipY')) {
-    problems.push(`a drag on the chip did not store its place as an operator choice: ${JSON.stringify({ dragged, record: draggedRecord })}`)
-  }
-  if (dragged?.visible !== false || dragged.minimised !== true || dragged.window?.x !== minimised.before.x || dragged.window?.y !== minimised.before.y) problems.push(`a drag on the chip showed or moved the window: ${JSON.stringify(dragged)}`)
-
-  // A click on the chip opens the window at its last size and place.
-  const opened = await wmMain(deadline, `
-    const pressed = await pressChip({ x: 0, y: 0 })
-    if (typeof pressed === 'string') return { failed: pressed }
-    hover({ x: -100000, y: -100000 })
-    const back = await until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)
-    await sleep(300)
-    return { pressed, ok: back.ok, bounds: read().bounds, chip: read().chip, host: read().host }`)
-  note(`wm chip click: ${JSON.stringify(opened)}`)
-  if (opened?.failed !== undefined) return `wm chip: ${String(opened.failed)}`
-  const before = minimised.before
-  if (opened?.ok !== true) problems.push(`a click on the chip did not show the window and close the chip, or the host does not have minimised false: ${JSON.stringify(opened)}`)
-  if (opened?.bounds?.width !== before.width || opened.bounds.height !== before.height) problems.push(`a click on the chip opened the window at ${String(opened?.bounds?.width)} by ${String(opened?.bounds?.height)}, not at its last size ${String(before.width)} by ${String(before.height)}`)
-  if (opened?.bounds?.x !== before.x || opened.bounds.y !== before.y) problems.push(`a click on the chip opened the window at ${JSON.stringify(opened?.bounds)}, not at its last place ${JSON.stringify(before)}`)
-  if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
-
-  // After the next Minimise, and after Turn off and Turn on, the chip opens at its dragged place.
-  const again = await wmMain(deadline, `
-    const failed = await click('minimise')
-    if (failed !== undefined) return { failed }
-    hover({ x: -100000, y: -100000 })
-    return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
-  if (again?.failed !== undefined || again?.ok !== true) return `wm chip: Minimise before Turn off did not make a chip: ${JSON.stringify(again)}`
-  if (again.value?.chip?.bounds?.x !== draggedPlace?.x || again.value?.chip?.bounds?.y !== draggedPlace?.y) {
-    problems.push(`at the next Minimise, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(again.value?.chip?.bounds)}`)
-  }
-  for (const enabled of [false, true]) {
-    const turned = await setSample(enabled, deadline)
-    if (turned !== undefined) return `wm chip: ${turned}`
-  }
-  let fresh
-  for (const until = soon(); Date.now() < until; await delay(500)) {
-    fresh = await wmMain(deadline, 'const value = await until((wm) => wm.loaded && wm.barLoaded && wm.chip?.shown === true && wm.chip.loaded, 5000); return { ...value, text: await chipText() }')
-    if (fresh?.ok === true) break
-  }
-  await delay(1000)
-  const later = await wmMain(deadline, 'return { value: read(), text: await chipText() }')
-  note(`wm chip after Turn on: ${JSON.stringify({ fresh: fresh?.value, text: fresh?.text, later: later?.value, laterText: later?.text })}`)
-  const countNow = await countOf()
-  if (fresh?.ok !== true || later?.value?.visible !== false || later.value.chip?.shown !== true || later.value.host?.minimised !== true || later.text?.value !== String(countNow)) {
-    problems.push(`after Minimise, Turn off, and Turn on, the new window of sample is not a chip with the count ${String(countNow)}: ${JSON.stringify({ fresh, later })}`)
-  }
-  if (later?.value?.chip?.bounds?.x !== draggedPlace?.x || later.value?.chip?.bounds?.y !== draggedPlace?.y) {
-    problems.push(`after Turn off and Turn on, the chip did not keep its dragged place ${JSON.stringify(draggedPlace)}: ${JSON.stringify(later?.value?.chip?.bounds)}`)
-  }
-  const restored = await wmMain(deadline, `
-    const pressed = await pressChip({ x: 0, y: 0 })
-    if (typeof pressed === 'string') return { failed: pressed }
-    hover({ x: -100000, y: -100000 })
-    return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
-  if (restored?.failed !== undefined || restored?.ok !== true) problems.push(`a click on the chip after Turn on did not show the window: ${JSON.stringify(restored)}`)
-  if (problems.length > 0) return `wm chip: ${problems.join('; ')}`
-  return checkWmChipLongTitle(deadline)
-}
-
-/**
- * chip_width_cuts_title: a chip of a widget with a wide capital title shows the full title without an ellipsis cut, and
- * its window bounds hold the measured width of the chip.
- */
-async function checkWmChipLongTitle(deadline) {
-  const slug = 'wm-chip-long'
-  const title = 'MMMMWWWWMMMMWWWW'
-  const call = await mcpClient(deadline)
-  const tool = async (name, args) => {
-    const result = await call('tools/call', { name, arguments: args })
-    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
-  }
-  const template = await tool('widget_template', { slug, title })
-  const dir = join(temp, slug)
-  for (const file of template.body?.files ?? []) {
-    await mkdir(join(dir, file.path, '..'), { recursive: true })
-    writeFileSync(join(dir, file.path), file.text)
-  }
-  let installed
-  try {
-    installed = await tool('widget_install', { dir })
-    if (installed.isError || installed.body?.application !== 'applied') return `wm chip long title: the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
-    const measured = await withWidgetWindows(deadline, `async function () {
-      const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
-      let entry
-      for (const end = Date.now() + 20000; Date.now() < end; await sleep(100)) {
-        entry = this.windows.get(${JSON.stringify(slug)})
-        if (entry !== undefined && !entry.window.isDestroyed() && entry.window.isVisible() && entry.loaded === true) break
-      }
-      if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return { failed: 'the window of ' + ${JSON.stringify(slug)} + ' did not show' }
-      this.minimiseChosen(${JSON.stringify(slug)}, true)
-      const barEntry = () => [...this.bars.bars.values()].find((item) => item.view === entry.bar.view)
-      let latest = null
-      for (const end = Date.now() + 10000; Date.now() < end; await sleep(100)) {
-        const chip = barEntry()?.chip
-        if (chip === undefined || chip.window.isDestroyed() || !chip.window.isVisible() || chip.window.webContents.isLoading()) continue
-        const bounds = chip.window.getBounds()
-        const dom = JSON.parse(await chip.window.webContents.executeJavaScript('JSON.stringify((() => { const chipEl = document.querySelector("[data-bar=chip]"); const titleEl = document.querySelector("[data-bar=chip-title]"); const chipRect = chipEl?.getBoundingClientRect() ?? null; const titleRect = titleEl?.getBoundingClientRect() ?? null; return { title: titleEl?.textContent ?? null, chipRect, titleRect, titleClientWidth: titleEl?.clientWidth ?? 0, titleScrollWidth: titleEl?.scrollWidth ?? 0 } })())'))
-        latest = { bounds, dom }
-        if (dom.title === ${JSON.stringify(title)} && bounds.width > 150 && dom.titleScrollWidth <= dom.titleClientWidth && dom.chipRect !== null && dom.chipRect.x + dom.chipRect.width <= bounds.width + 0.5) {
-          return { ok: true, ...latest }
-        }
-      }
-      return { ok: false, ...(latest ?? { bounds: null, dom: null }) }
-    }`)
-    note(`wm chip long title: ${JSON.stringify(measured)}`)
-    if (measured?.failed !== undefined) return `wm chip long title: ${String(measured.failed)}`
-    const { bounds, dom } = measured ?? {}
-    if (dom?.title !== title) return `wm chip long title: the chip did not show ${title}: ${JSON.stringify(measured)}`
-    if (bounds?.height !== 28 || bounds.width <= 150 || bounds.width > 240) {
-      return `wm chip long title: the chip bounds ${JSON.stringify(bounds)} do not match the measured width of ${title} (old guessed width was 138)`
-    }
-    if (dom.titleClientWidth <= 0 || dom.titleScrollWidth > dom.titleClientWidth || dom.chipRect === null || dom.chipRect.x < 0 || dom.chipRect.x + dom.chipRect.width > bounds.width + 0.5) {
-      return `wm chip long title: the chip cut or clipped ${title}: ${JSON.stringify(measured)}`
-    }
-    return undefined
-  } finally {
-    if (installed !== undefined && !installed.isError) await tool('widget_remove', { slug }).catch(() => undefined)
-  }
-}
-
-/**
  * Save one PNG of the window of sample for the operator (window_manager.header): the page view under the header view,
  * each at its bounds in the window. capturePage gives each view apart, so the check puts them together here. The
  * bitmaps are BGRA with premultiplied alpha, at the scale of the display.
  * @param name - the file name in `folder`.
- * @param shot - the result of `capture()` or `captureChip()` of {@link wmMain}: the content size and the layers, from
+ * @param shot - the result of `capture()` or `captureDock()` of {@link wmMain}: the content size and the layers, from
  *   the bottom one up.
  * @param folder - the folder of the file, {@link WM_HEADER_SHOTS} by default.
  */
@@ -4928,14 +4709,14 @@ async function checkMainSettings(target, deadline) {
   // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-modes', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-modes","settings-looks","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
@@ -5006,7 +4787,7 @@ async function checkMainSettings(target, deadline) {
   if (removed.isError) return `main settings: widget_remove of smoke-settings failed: ${JSON.stringify(removed.body?.error)}`
   const onShown = await pollSettings(target, soon(), (value) => create(value)?.checked === 'true' && value.problems.length === 0)
   if (!onShown.ok) return `main settings: the switch of create does not show on, or the tab shows a problem: ${JSON.stringify(onShown.value)}`
-  const kit = await checkMainKit(target, deadline)
+  const kit = await checkMainKit(target, deadline) ?? await pickLooks({ target, deadline, evaluate, clickMain, shootMain, note })
   if (kit !== undefined) return kit
   await pressMainTab(target, 0, deadline)
   return undefined
@@ -5285,7 +5066,7 @@ async function checkMainPage(target, closed, deadline) {
   const reshown = await waitWindowShown('sample', true, soon())
   if (reshown !== true) return `main: after Close in the header and Show in the row, the window of sample does not show (${String(reshown)})`
   // panel_row_silent_on_chip: Minimise in the menu of the header makes the row show Minimised with Hide, and a click on
-  // the chip makes the row show Shown again.
+  // the dock item of sample makes the row show Shown again (dock.window).
   const headerMinimised = await wmMain(deadline, `
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
@@ -5295,17 +5076,17 @@ async function checkMainPage(target, closed, deadline) {
   if (headerMinimised?.failed !== undefined) return `main: ${String(headerMinimised.failed)}`
   const minimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'minimised' && sampleRow(value)?.windowText === 'Minimised' && sampleRow(value)?.hide === true && sampleRow(value)?.show === false)
   note(`main header minimise=${JSON.stringify({ window: headerMinimised?.ok, row: sampleRow(minimisedRow.value) })}`)
-  if (headerMinimised?.ok !== true) return `main: Minimise in the menu of the header did not make sample a chip: ${JSON.stringify(headerMinimised?.value ?? headerMinimised)}`
+  if (headerMinimised?.ok !== true) return `main: Minimise in the menu of the header did not put sample in the dock: ${JSON.stringify(headerMinimised?.value ?? headerMinimised)}`
   if (!minimisedRow.ok) return `main: while sample is minimised, the row of sample does not show Minimised with Hide: ${JSON.stringify(sampleRow(minimisedRow.value) ?? minimisedRow.value)}`
   const unminimised = await wmMain(deadline, `
-    const pressed = await pressChip({ x: 0, y: 0 })
-    if (typeof pressed === 'string') return { failed: pressed }
+    const clicked = await clickItem('sample')
+    if (typeof clicked === 'string') return { failed: clicked }
     hover({ x: -100000, y: -100000 })
     return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
   await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
-  if (unminimised?.failed !== undefined || unminimised?.ok !== true) return `main: a click on the chip of sample did not show the window again: ${JSON.stringify(unminimised)}`
+  if (unminimised?.failed !== undefined || unminimised?.ok !== true) return `main: a click on the dock item of sample did not show the window again: ${JSON.stringify(unminimised)}`
   const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'shown' && sampleRow(value)?.windowText === 'Shown' && sampleRow(value)?.hide === true)
-  if (!unminimisedRow.ok) return `main: after a click on the chip, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
+  if (!unminimisedRow.ok) return `main: after a click on the dock item, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 
@@ -5433,7 +5214,7 @@ async function checkMainTiles(target, deadline) {
 
   // dock.eye.rules: real pointer clicks on the eye of sample, for a shown, a hidden, and a minimised window.
   const eye = { target, deadline, evaluate, cdpSession, cdpCall, wmMain, pollTiles, waitWindowShown, note }
-  const eyeFailed = await checkMainEye(eye)
+  const eyeFailed = await tileLook({ ...eye, clickMain }) ?? await checkMainEye(eye)
   if (eyeFailed !== undefined) return eyeFailed
 
   // The switch turns sample off: the tile is off, and its eye calls nothing. Then the switch turns it on again.
@@ -5590,7 +5371,7 @@ async function checkMainWindowControls(target, deadline) {
  * window_manager.panel: the open row of sample shows the layer top, no lock, and the default position. The layer switch
  * in the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, and does not move it. A second
  * click makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the
- * lock switch is on, the header shows no pin mark, the menu has no Lock Position, and a drag on the header does not move
+ * lock switch is on, the header shows the lock mark, the menu has no Lock Position, and a drag on the header does not move
  * the window. After a drag on the header, the row shows the position. Two clicks of the layer switch then keep the window at that position, and the record keeps the
  * position and its choice. Reset position in the row moves the window to the default position: the frame of the Host
  * and the query `widgets` of main have no position. The check saves $TMPDIR/berberine-wm-panel/row.png while the row shows a stored position.
@@ -5631,15 +5412,15 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main lock ${String(locked)}=${JSON.stringify({ row: sampleRow(row.value), movable: window?.value?.movable, host: window?.value?.host?.locked })}`)
     if (!row.ok) return `main: after a click of the lock switch, the row of sample does not show ${locked ? 'Locked' : 'Not locked'}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the lock switch, isMovable() of the window of sample is not ${String(!locked)}: ${JSON.stringify(window)}`
-    // window_manager.header: the header has no lock control. While the lock switch is on, the header shows no pin mark,
-    // the menu has no Lock Position, and a drag on the header does not move the window.
+    // window_manager.header: the header has no lock control. While the lock switch is on, the header shows the lock
+    // mark, the menu has no Lock Position, and a drag on the header does not move the window.
     const shown = await wmMain(deadline, `
       const menu = await marks()
       const held = ${String(locked)} ? await drag({ x: 60, y: 45 }) : null
       return { menu, held, lockParts: (await header()).lockParts }`)
     note(`main lock ${String(locked)} header=${JSON.stringify(shown)}`)
-    if (shown?.menu?.lock !== null || shown.menu.lockMark !== false || shown.lockParts !== 0 || shown.menu.closed !== true) {
-      return `main: with the lock switch ${locked ? 'on' : 'off'}, the header shows a pin mark or the menu shows Lock Position: ${JSON.stringify(shown)}`
+    if (shown?.menu?.lock !== null || shown.menu.lockMark !== locked || shown.lockParts !== 0 || shown.menu.closed !== true) {
+      return `main: with the lock switch ${locked ? 'on' : 'off'}, the lock mark is not ${locked ? 'on' : 'off'}, or the menu shows Lock Position: ${JSON.stringify(shown)}`
     }
     const held = shown.held
     if (locked && (typeof held === 'string' || held?.started !== false || held.after.x !== held.before.x || held.after.y !== held.before.y)) {

@@ -1,13 +1,12 @@
 /**
- * The sizes of the header, of its menu, and of the chip, the window size, the click rule of the window button
+ * The sizes of the header and of its menu, the window size, the click rule of the window button
  * (window_manager.header), and the parse of the bar protocol. These are pure functions, so the spec needs no fake.
  */
 import { describe, expect, it } from 'vitest'
 import {
-  barBounds, chipWidth, pageBounds, pageSize, windowButtonStep, windowSize, WIDGET_CHIP_MAX_WIDTH, WIDGET_CHIP_MIN_WIDTH,
-  WIDGET_HEADER_HEIGHT, WINDOW_BUTTON_WAIT_MS,
+  barBounds, pageBounds, pageSize, windowButtonStep, windowSize, WIDGET_HEADER_HEIGHT, WINDOW_BUTTON_WAIT_MS,
 } from '../src/berberine-window-header.ts'
-import { parseBarCommand, parseBarMessage, parseChipCommand, parseChipMessage } from '../src/berberine-window-bar-protocol.ts'
+import { parseBarCommand, parseBarMessage } from '../src/berberine-window-bar-protocol.ts'
 
 describe('the window size', () => {
   it('makes the window 28 points higher than the page of the window data, and puts the page under the header', () => {
@@ -40,30 +39,18 @@ describe('the click rule of the window button', () => {
   })
 })
 
-describe('the chip', () => {
-  it('clamps a measured chip width from the smallest to the largest width', () => {
-    expect(chipWidth(24)).toBe(WIDGET_CHIP_MIN_WIDTH)
-    expect(chipWidth(Number.NaN)).toBe(WIDGET_CHIP_MIN_WIDTH)
-    expect(chipWidth(182.1)).toBe(183)
-    expect(chipWidth(420)).toBe(WIDGET_CHIP_MAX_WIDTH)
-  })
-})
-
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
     const commands = [
       'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
+      'unlock',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
     const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
-    expect(['chip-press', 'chip-release'].map(parseChipCommand)).toEqual(['chip-press', 'chip-release'])
-    expect(['minimise', 'drag-start', undefined].map(parseChipCommand)).toEqual([undefined, undefined, undefined])
-    expect(parseChipMessage({ title: 'Sample', value: '' })).toEqual({ title: 'Sample', value: '' })
-    expect(parseChipMessage({ title: 'Sample' })).toBeUndefined()
-    expect(parseChipMessage({ title: 3, value: '1' })).toBeUndefined()
-    const message = { layer: 'normal', title: 'Sample', menu: true, hover: true, focused: false }
+    const message = { layer: 'normal', title: 'Sample', locked: true, menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)
+    expect(parseBarMessage({ ...message, locked: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, hover: 'yes' })).toBeUndefined()
     expect(parseBarMessage({ ...message, focused: undefined })).toBeUndefined()

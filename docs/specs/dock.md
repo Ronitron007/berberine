@@ -18,7 +18,7 @@ The spec uses the terms of `window_manager.terms`. The research is in `dock.rese
 | item | The part of the dock for one widget. It shows the icon of the widget on the colour of the widget. |
 | look | The icon and the colour of a widget |
 | icon | A Lucide icon or a glyph |
-| glyph | One or two characters, for example `Q` or `3D` |
+| glyph | One or two characters, for example `Q` or `3D`. A character is one grapheme, as `Intl.Segmenter` counts it. |
 | chip value | The value of the state key that `window.chip` of the definition names. The chip showed it before this spec. The item shows it now. |
 | attention | A request of the widget code for the eye of the operator, through `w.attention()` |
 | jiggle | One short wobble of an item |
@@ -115,7 +115,9 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - The name is one of `iconNames` of `lucide-react/dynamic`, in the version of the shell. An example is `bell`.
 
-- The text of a glyph is one or two characters. An emoji is not a glyph (`docs/brand/README.md`).
+- The text of a glyph is one or two characters, with at most 8 code points in all. An emoji is not a glyph (`docs/brand/README.md`).
+
+- The text of the refusal names the two limits.
 
 - `color` is a hex colour `#RRGGBB`.
 
@@ -139,7 +141,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The default look `dock.look.default`
 
-- With no `icon`, the glyph is the first letter or digit of the title, in capitals. A title with no letter and no digit gives the first letter of the slug.
+- With no `icon`, the glyph is the first letter or digit of each of the first two words of the title, in capitals. A space, a hyphen, or an underscore ends a word. Thus "Canvas 3D" gives `C3`, "Message Board" gives `MB`, and "Music" gives `M`. A title with no letter and no digit gives the first letter of the slug. The operator saw three tiles with the same `C` on 2026-12-13.
 
 - With no `color`, the colour comes from a hash of the slug. `dock.provisional` gives the rule.
 
@@ -161,15 +163,13 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The panel `dock.look.panel`
 
-- Each tile of the Widgets tab shows the icon on its colour, 20 points square, before the title. The detail shows it at 28 points.
+- Each row of the Widgets tab shows the icon on its colour at 26 points (`main_widget.widgets.list`). The detail shows it at 40 points.
 
-- The Settings tab gets the section "Icons and colours", after the section MCP modes. It has one row for each widget, except `main`.
+- The icon in the detail is a button. It opens one popover with the icon picker, the colour picker, and Reset. The menu of a row has Change look, which opens the detail with the popover open. The Settings tab has no section for the looks. On 2026-12-13 the operator did not find that section: "the option to change the icon...I dont even see it".
 
-- A row shows the icon on its colour, the title, an icon button, a colour button, and Reset.
+- The icon picker has a search field, a grid of the Lucide icons, and a glyph field. The search matches the name of an icon.
 
-- The icon button opens a picker with a search field, a grid of the Lucide icons, and a glyph field. The search matches the name of an icon.
-
-- The colour button opens the hex picker of `react-colorful`. It has a colour area, a hue slider, and a hex field.
+- The colour picker is the hex picker of `react-colorful`. It has a colour area, a hue slider, and a hex field.
 
 - Each change is an operator choice. The page calls the action `setLook` of `main` with the slug and the changed field.
 
@@ -205,7 +205,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 - A click on an item opens the window at its last size and place. Electron main writes `minimised: false` through the route, as the click on the chip did. The item leaves the dock.
 
-- A click on the item of a window with `autoMinimise` true opens the window with the focus. A click on another item opens the window with no focus. The chip does the same today (`window_manager.auto_minimise`).
+- A click on an item opens the window with the focus. The operator clicked the item to use that widget. The lead changed this rule on 2026-12-13, in the unit `dock.window`.
 
 - A first click works also when another app is in front, as on a widget window (`window_manager.bar`).
 
@@ -275,7 +275,7 @@ The operator did not decide these items. A later decision can change each one.
 
 | Code | When |
 |---|---|
-| `bad-look` | `setLook` gets an icon that is not a Lucide name or a glyph, or a colour that is not `#RRGGBB` |
+| `bad-look` | `setLook` gets an icon that does not have the shape of a Lucide name or a glyph, or a colour that is not `#RRGGBB`. The host keeps no list of names (`dock.look.names`). |
 | `unknown-widget` | `setLook` or `resetLook` names `main`, or a slug that the host does not know |
 | `bad-request` | The route gets `chipX` or `chipY` |
 
@@ -310,3 +310,15 @@ The research of 2026-12-09 looked at these items:
 - A sound
 
 - A menu on an item
+
+## Accepted review findings `dock.accepted`
+
+The review of `dock.look` on 2026-12-12 found these points. They stay as they are, because they do not block normal use (operator rule: product before hardening).
+
+- `set_look.lucide_shape_only`: `setLook` stores a Lucide name that is not in the list. The picker offers only names of the list. For another name, the panel and the dock draw the default glyph.
+
+- `set_look.remove_race`: a `setLook` that lands at the same time as the Remove of `main` can make a new record (inferred, not seen).
+
+- `looks.queue_untested`: no spec fails when the panel sends a look change with no queue.
+
+- `look.turned_off_flip`: a widget that is off has no registered definition. Thus its tile shows the operator choice, else the default look, and not the look of its definition.

@@ -120,11 +120,55 @@ The research for this spec is in `main_widget.research`.
 
 ## The Widgets tab `main_widget.widgets`
 
-The Widgets tab (`main_widget.tiles`) shows one tile for each widget that is not failed and not in safe mode. It also shows a widget that the operator turned off. A failed widget, and a widget that safe mode keeps off, is a card above the grid, with its failure text and Reload. The tab has no tile for `main`.
+On 2026-12-13 the operator said that the tile grid "looks so so so dizzying". Each unit had added one more control to the tile: the eye, the switch, the icon, and the strip. The operator also did not find the icon picker in the Settings tab. This part replaces the tile grid with a list. The jobs of the operator give the place of each control.
 
-With at most three tiles, the first tile spans the row. With four to six tiles, the grid has two columns. With seven or more, the grid has three columns and the tiles are compact. Every tile has an eye and an on/off switch. With more than ten widgets, the tab shows a filter for the title and the slug. The line above the grid reads "On screen · N of M".
+### The jobs `main_widget.widgets.jobs`
 
-A tile that is on screen has a Hive strip (`docs/brand/README.md`). A hidden tile is muted, and its eye hides the window or shows it. A tile that is off is dimmed, and its eye does nothing. The switch stays. The body of a tile opens the detail. The detail shows the title, the kind, and the status, then the controls, then the window, then the fields under one closed line, Details. That line shows the slug and the state rev.
+| Job | How often | Where |
+|---|---|---|
+| Bring a widget on screen, or put it away | Many times a day | The row: a click on it, or the eye on hover |
+| See where each widget is | Each time the panel opens | The group of the row |
+| Read a live value | Often | The chip value on the row |
+| Find one widget among many | With more than ten widgets | The filter field |
+| Reload a failed widget | Rarely | The group Needs attention, at the top |
+| Read the state, the actions, and the window options | Sometimes | The detail |
+| Change the look | Rarely | The icon at the top of the detail |
+| Turn a widget off or on | Rarely | The detail, and the row in the group Off |
+| Remove a widget | Rarely | The detail, after a confirmation |
+
+### The list `main_widget.widgets.list`
+
+The list puts each widget in one group. The groups come in this order:
+
+1. **Needs attention:** a failed widget, and a widget that safe mode keeps off. The row shows the reason and Reload.
+
+2. **On screen:** a window that is shown and not minimised.
+
+3. **In dock:** a minimised window.
+
+4. **Hidden:** a window that is not shown.
+
+5. **Off:** a widget that the operator turned off. This group starts closed. Its closed line gives the count and the titles.
+
+These rules apply to the list:
+
+- The tab shows no empty group. The tab has no row for `main`.
+
+- Each group sits on one plate (`design.depth`). The line above the plate gives the name of the group and its count. The line of On screen has Hide all. The lines of In dock and Hidden have Show all.
+
+- A row is 40 points high. It shows the icon on its colour at 26 points, the title, and the chip value in muted text. The row shows nothing else at rest.
+
+- On hover or keyboard focus, the row shows two flat buttons at its end: the eye and Details. The eye keeps `dock.eye.rules`. In the group Off, Turn on takes the place of the eye.
+
+- A click on the body of a row does the main job of its group. In dock or Hidden, the window comes on screen, as Show does. On screen, the window comes to the front and gets focus. Needs attention opens the detail. Off does nothing.
+
+- A right click on a row opens a menu with Show or Hide, Details, Change look, Turn off or Turn on, and Remove.
+
+- The list has no strip, no badge, and no border on a row. The group gives the status. The only strong mark of a row is its icon.
+
+- With more than ten widgets, the tab shows a filter field above the list. The filter matches the title and the slug.
+
+- Details opens the detail in place of the list. The detail shows the icon at 40 points, the title, the kind, and the status. Then it shows the controls, the window, and the fields under one closed line, Details. That line shows the slug and the state rev. The icon is a button that opens the look picker (`dock.look.panel`).
 
 Show all and Hide all call `show` or `hide` once for each widget that has a window. Reload calls `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`.
 
