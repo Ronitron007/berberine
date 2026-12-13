@@ -13,7 +13,9 @@
  * a widget stays in each case. The mutations `show` and `hide` store the shown state of the widget window of a slug
  * (`main_widget.window_state`). The runtime keeps it across Host starts, and Electron main obeys it. The mutations
  * `setLayer`, `setLock`, and `resetPosition` store an operator choice of the layer, the lock, or the position of that
- * window (`window_manager.panel`), with the write of the window route of the bar.
+ * window (`window_manager.panel`), with the write of the window route of the bar. The mutations `setLook` and `resetLook`
+ * store or delete an operator choice of the icon and the colour of a widget (`dock.look.panel`) through `setLook` of the
+ * install records. Both queries give the look of each widget (`dock.look.record`).
  *
  * The plugin manager, the installer, the install records, and the MCP settings are host code. The actions call them
  * through `widgetRecords.asHost`, so those calls run outside the store and the watchdog slot of this row: a crash or a
@@ -46,7 +48,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
 import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
-import type { WidgetActionDescription, WidgetDescription, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
+import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -75,7 +77,8 @@ export const CATALOG = 'berberine-main@1'
  * `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, and `program` with the slug
  * of the widget, then run `refresh`. Show all and Hide all call `show` or `hide` one time for each window. Quit in the
  * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`.
- * The rows of `Shortcuts` call `shortcut` with each change, then run `refresh` (`window_manager.shortcuts.change`). The controls of
+ * The rows of `Shortcuts` call `shortcut` with each change, then run `refresh` (`window_manager.shortcuts.change`). The rows of
+ * `WidgetLooks` read the query `widgets` and call `setLook` and `resetLook`, then run `refresh` (`dock.look.panel`). The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
  * one closed line (`main_widget.settings`). The query `connectApps` feeds the Connect tab (`connect.wizard`). The buttons of `ConnectApps` call
@@ -86,7 +89,7 @@ export const CATALOG = 'berberine-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), WidgetLooks(w.widgets, Action([@Run(w)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
 s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null})
@@ -147,6 +150,8 @@ export interface MainWidget {
    * when `window` is. The runtime keeps it in memory, so the list reads no storage for it.
    */
   windowData?: WindowData
+  /** dock.look.record: the icon and the colour, also for a widget with no window. A slug that is not live has no definition look. */
+  look: WidgetLook
 }
 
 /**
@@ -167,6 +172,8 @@ export interface MainWidgetDetail {
   source?: string
   /** The plugin rows of the widget. An agent widget can have two during a replace (`widget_fv.replace`). */
   rows: MainWidgetRow[]
+  /** dock.look.record: the icon and the colour, as in the query `widgets`. */
+  look: WidgetLook
 }
 
 /**
@@ -189,6 +196,8 @@ const FIBER_PHASES: readonly WidgetPluginRow['fiberPhase'][] = ['pending', 'load
 const slugInput = z.object({ slug: z.string() })
 const layerInput = z.object({ slug: z.string(), layer: z.enum(['top', 'normal']) })
 const lockInput = z.object({ slug: z.string(), locked: z.boolean() })
+/** The args of `setLook`: the runtime checks `icon` and `color` and refuses a bad value with `bad-look` (`dock.errors`). */
+const lookInput = z.object({ slug: z.string(), icon: z.unknown().optional(), color: z.unknown().optional() })
 const modeInput = z.object({ mode: z.string(), on: z.boolean() })
 const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
@@ -329,7 +338,7 @@ export interface MainSettings {
  * `kit-busy` and the codes of the kit come from `kitAdd` and `kitRemove`. `connect-busy` comes from `connectApp` and
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
-export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | CreationErrorCode
+export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'bad-look' | CreationErrorCode
   | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
@@ -391,9 +400,9 @@ function kitError(error: unknown): { code: KitErrorCode, message: string } | und
   return { code: code as KitErrorCode, message: error.message }
 }
 
-/** The fields `window` and `windowData` of a row, from the window data of its slug. */
-function windowFields(data: WindowData): Pick<MainWidget, 'window' | 'windowData'> {
-  return { window: data.shown ? 'shown' : 'hidden', windowData: data }
+/** The fields `look`, `window`, and `windowData` of a row, from the window data of its slug. Only a live or failed widget has a window. */
+function windowFields(data: WindowData, windowed: boolean): Pick<MainWidget, 'look' | 'window' | 'windowData'> {
+  return windowed ? { look: data.look, window: data.shown ? 'shown' : 'hidden', windowData: data } : { look: data.look }
 }
 
 /** The code of a `WindowError` of `@berberine/widgets`, read by shape: this package imports only its types. */
@@ -401,6 +410,18 @@ function windowErrorCode(error: unknown): string | undefined {
   if (!(error instanceof Error) || error.name !== 'WindowError') return undefined
   const { code } = error as Error & { code?: unknown }
   return typeof code === 'string' ? code : undefined
+}
+
+/** dock.look.panel: one change of the look of `slug` by the operator, or `{ reset: true }` for Reset, through `store`: `setLook` of the install records as host code. */
+async function changeLook(slug: string, change: Record<string, unknown>, store: (slug: string, change: Record<string, unknown>) => Promise<WidgetLook>): Promise<{ slug: string, look: WidgetLook }> {
+  if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget has no look of its own; its icon is the menu bar icon')
+  try {
+    return { slug, look: await store(slug, change) }
+  } catch (error) {
+    const code = windowErrorCode(error)
+    if (code !== 'bad-request' && code !== 'unknown-widget') throw error
+    return refuse(code === 'bad-request' ? 'bad-look' : code, (error as Error).message)
+  }
 }
 
 /** A change of the kit for people: `add date-fns@^4` or `remove date-fns`. */
@@ -558,7 +579,7 @@ export function apply(ctx: Context): void {
         ...(turnedOff ? { turnedOff: true as const } : {}),
         // The events route lists each entry of the runtime, also a failed one, so Electron main has its window. The runtime
         // reads the window data from memory at each query, so no cache can keep an old value.
-        ...(summary !== undefined && summary.off === undefined ? windowFields(host(() => records.windowData(slug))) : {}),
+        ...windowFields(host(() => records.windowData(slug)), summary !== undefined && summary.off === undefined),
       }
     })
   }
@@ -582,6 +603,7 @@ export function apply(ctx: Context): void {
       ...(live === undefined ? {} : { actions: live.actions }),
       ...(source === undefined ? {} : { source }),
       rows: rowsOfSlug(slug, rows).map(rowOf),
+      look: host(() => records.windowData(slug)).look,
     }
   }
 
@@ -856,13 +878,7 @@ export function apply(ctx: Context): void {
       { name: 'widget', kind: 'query', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
-      {
-        name: 'setLoginItem',
-        kind: 'mutation',
-        args: loginItemInput,
-        timeoutMs: SETTINGS_TIMEOUT_MS,
-        handler: ({ open }) => answer(() => setLoginItem(open)),
-      },
+      { name: 'setLoginItem', kind: 'mutation', args: loginItemInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ open }) => answer(() => setLoginItem(open)) },
       { name: 'shortcut', kind: 'mutation', args: shortcutOpInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: request => answer(() => changeShortcut(shortcutCalls, request)) },
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
       { name: 'kitRemove', kind: 'mutation', args: kitRemoveInput, handler: ({ name }) => answer(() => startKitChange({ kind: 'remove', name })) },
@@ -885,6 +901,8 @@ export function apply(ctx: Context): void {
       { name: 'setLayer', kind: 'mutation', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },
       { name: 'resetPosition', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { reset: true })) },
+      { name: 'setLook', kind: 'mutation', args: lookInput, handler: ({ slug, ...change }) => answer(() => changeLook(slug, change, (s, c) => host(() => records.setLook(s, c)))) },
+      { name: 'resetLook', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeLook(slug, { reset: true }, (s, c) => host(() => records.setLook(s, c)))) },
       { name: 'turnOff', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, false)) },
       { name: 'turnOn', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => setEnabled(slug, true)) },
       { name: 'remove', kind: 'mutation', args: slugInput, timeoutMs: CHANGE_TIMEOUT_MS, handler: ({ slug }) => answer(() => remove(slug)) },

@@ -31,6 +31,17 @@ export type Action = z.infer<typeof ActionSchema>
 export const StateSchema = z.object({ rev: z.number(), data: z.unknown() })
 export type State = z.infer<typeof StateSchema>
 
+/**
+ * The look of a widget (`dock.look.record`): its icon, a Lucide name or a glyph, its colour, and the colour of the icon
+ * on it. The runtime resolves it: the operator choice, else the definition, else the default look.
+ */
+export const LookSchema = z.object({
+  icon: z.union([z.object({ lucide: z.string() }), z.object({ glyph: z.string() })]),
+  color: z.string(),
+  foreground: z.string(),
+})
+export type Look = z.infer<typeof LookSchema>
+
 /** One row of the Widgets tab, with only the fields of the list (`main_widget.refresh.tiles`). */
 export const WidgetSchema = z.object({
   slug: z.string(),
@@ -53,7 +64,11 @@ export const WidgetSchema = z.object({
     chipX: z.number().optional(),
     chipY: z.number().optional(),
     minimised: z.boolean().optional(),
+    /** The fields with an operator choice; `icon` and `color` mark a choice of the look (`dock.look.record`). */
+    chosen: z.array(z.string()).optional(),
   }).optional(),
+  /** The icon and the colour (`dock.look.record`). main gives it for each row; a row without it shows no icon square. */
+  look: LookSchema.optional(),
 })
 export type Widget = z.infer<typeof WidgetSchema>
 
@@ -66,6 +81,8 @@ export const WidgetDetailSchema = z.object({
   actions: z.array(ActionSchema).optional(),
   source: z.string().optional(),
   rows: z.array(z.object({ id: z.string(), entryId: z.string(), name: z.string(), enabled: z.boolean() })),
+  /** The icon and the colour, as in the row (`dock.look.record`). */
+  look: LookSchema.optional(),
 })
 export type WidgetDetail = z.infer<typeof WidgetDetailSchema>
 

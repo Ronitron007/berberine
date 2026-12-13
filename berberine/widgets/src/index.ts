@@ -19,6 +19,8 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { shownRecord } from './window-shown.ts'
+import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
+import { chipText, windowDataOf } from './window-data.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -226,10 +228,10 @@ export type WindowLayer = 'top' | 'normal'
 
 /**
  * The fields of the window data that an operator choice sets (`window_manager.data`), in the order of `chosen`. Only the
- * operator sets `minimised`, with Minimise and a click on the chip, and `chipX` and `chipY`, with a drag on the chip
- * (`window_manager.pill`).
+ * operator sets `minimised`, with Minimise and a click on the chip, `chipX` and `chipY`, with a drag on the chip
+ * (`window_manager.pill`), and `icon` and `color`, the look, in the Settings tab of main (`dock.look.record`).
  */
-export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised', 'chipX', 'chipY'] as const
+export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised', 'chipX', 'chipY', 'icon', 'color'] as const
 
 /** One field of the window data that an operator choice sets. */
 export type WindowChoice = typeof WINDOW_CHOICES[number]
@@ -261,10 +263,14 @@ export interface WidgetWindowDefaults {
    * the frames read it from the live definition, so a reinstall changes it.
    */
   chip?: string
+  /** The icon (`dock.look.definition`). The frames read it from the live definition. Default: the first letter of the title. */
+  icon?: WidgetIcon
+  /** The colour, a hex colour `#RRGGBB` (`dock.look.definition`). Default: a colour from a hash of the slug. */
+  color?: string
 }
 
-/** The agent defaults of the window data, each with its value: the definition fields except `chip`. */
-type WindowAgentDefaults = Readonly<Required<Omit<WidgetWindowDefaults, 'chip'>>>
+/** The agent defaults of the window data, each with its value: the definition fields except `chip` and the look. */
+export type WindowAgentDefaults = Readonly<Required<Omit<WidgetWindowDefaults, 'chip' | 'icon' | 'color'>>>
 
 /** The window data of a slug whose definition gives no agent default (`window_manager.data`). */
 export const WINDOW_DEFAULTS: WindowAgentDefaults = { layer: 'top', width: 320, height: 300, resizable: false }
@@ -275,9 +281,6 @@ export interface WindowChip {
   /** The value of the state key that `window.chip` names, as text. Missing without `window.chip`, or for no value. */
   value?: string
 }
-
-/** The longest value text of a chip, in characters. */
-const CHIP_VALUE_MAX = 64
 
 /**
  * The whole window data of one slug (`window_manager.data`), as the frames `hello`, `added`, and `window` of the events
@@ -299,6 +302,8 @@ export interface WindowData {
   chipY?: number
   /** The fields with an operator choice. */
   chosen: WindowChoice[]
+  /** The look (`dock.look.record`): the operator choice, else the value of the live definition, else the default look. */
+  look: WidgetLook
 }
 
 /**
@@ -499,6 +504,7 @@ const windowSchema = z.object({
   chipX: z.number().int().optional(),
   chipY: z.number().int().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
+  ...LOOK_RECORD_FIELDS,
 }).strict()
 const requestSchema = z.object({
   hash: z.string(),
@@ -538,7 +544,7 @@ interface Registration {
    * The agent defaults of the window, with {@link WINDOW_DEFAULTS} for each field that the definition does not give, and
    * the state key of the chip when the definition names one.
    */
-  window: WindowAgentDefaults & { readonly chip?: string }
+  window: WindowAgentDefaults & { readonly chip?: string } & LookFields
   initialState: unknown
   timeoutMs: number | undefined
   actions: Map<string, WidgetAction<unknown>>
@@ -601,6 +607,7 @@ interface Runtime {
   windowData(slug: string): WindowData
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
+  setLook(slug: string, change: unknown): Promise<WidgetLook>
   forgetWindow(slug: string): Promise<void>
   commit(slug: string, name: string | undefined): void
   committed(slug: string): string | undefined
@@ -615,15 +622,15 @@ const isWindowSize = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= WINDOW_SIZE_MIN && value <= WINDOW_SIZE_MAX
 
 /**
- * Check the field `window` of a definition (`window_manager.defaults`, and `window.chip` of `window_manager.provisional`).
+ * Check the field `window` of a definition (`window_manager.defaults`, `window.chip` of `window_manager.provisional`, and the look of `dock.look.definition`).
  * Throws `TypeError` on a bad value.
  */
 function windowDefaults(slug: string, value: unknown): Registration['window'] {
   if (value === undefined) return WINDOW_DEFAULTS
   if (value === null || typeof value !== 'object' || Array.isArray(value)) throw new TypeError(`widgets: ${slug}: window must be an object`)
-  const { layer, width, height, resizable, chip, ...rest } = value as Record<string, unknown>
+  const { layer, width, height, resizable, chip, icon, color, ...rest } = value as Record<string, unknown>
   const unknown = Object.keys(rest)
-  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, and chip`)
+  if (unknown.length > 0) throw new TypeError(`widgets: ${slug}: window has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, width, height, resizable, chip, icon, and color`)
   if (layer !== undefined && layer !== 'top' && layer !== 'normal') throw new TypeError(`widgets: ${slug}: window.layer must be "top" or "normal"`)
   const size = (field: 'width' | 'height', given: unknown): number => {
     if (given === undefined) return WINDOW_DEFAULTS[field]
@@ -638,22 +645,8 @@ function windowDefaults(slug: string, value: unknown): Registration['window'] {
     height: size('height', height),
     resizable: resizable ?? WINDOW_DEFAULTS.resizable,
     ...(chip === undefined ? {} : { chip }),
+    ...definitionLook(slug, icon, color),
   }
-}
-
-/**
- * The text of the chip value (`window_manager.pill`): a string as it is, a number or a boolean as text, another value as
- * JSON. No value gives undefined, so the chip shows only the title. The text is at most {@link CHIP_VALUE_MAX} characters.
- */
-function chipText(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined
-  let text: string | undefined
-  if (typeof value === 'string') text = value
-  else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') text = String(value)
-  else {
-    try { text = JSON.stringify(value) } catch { text = undefined }
-  }
-  return text === undefined ? undefined : text.length > CHIP_VALUE_MAX ? `${text.slice(0, CHIP_VALUE_MAX - 1)}…` : text
 }
 
 /**
@@ -998,6 +991,15 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
+   * dock.look.panel: store a change of the look of `slug` by the operator (`icon`, `color`) as operator choices, or delete
+   * both with `{ reset: true }`. The Settings tab of main calls it. An agent changes the look only in the definition.
+   * @throws {WindowError} `unknown-widget` for main and a slug with no window in this Host start, `bad-request` for a bad change.
+   */
+  setLook(slug: string, change: Readonly<Record<string, unknown>>): Promise<WidgetLook> {
+    return guard(() => runtimeOf(this).setLook(slug, change))
+  }
+
+  /**
    * main_widget.window_state and window_manager.defaults: forget the window data of `slug`: the shown state, each
    * operator choice, and the agent defaults. A later install of it is a new widget: it starts as shown, with the agent
    * defaults of its definition. The Remove of the operator in the main widget calls it. An agent `widget_remove` does
@@ -1325,25 +1327,10 @@ export function apply(ctx: Context, config: Config): void {
       return undefined
     }
   }
-  /**
-   * window_manager.data: the whole window data of `slug` from `record`. A field that the record does not have takes the
-   * agent default of the live registration, else {@link WINDOW_DEFAULTS}. Thus the frames of a new widget give its agent
-   * defaults before their write lands.
-   */
+  /** window_manager.data and dock.look.record: the whole window data of `slug` from `record` and the live registration ({@link windowDataOf}). */
   function windowData(slug: string, record: WindowRecord | undefined): WindowData {
-    const defaults = widgets.get(slug)?.registration.window ?? WINDOW_DEFAULTS
-    return {
-      shown: record?.shown ?? true,
-      layer: record?.layer ?? defaults.layer,
-      locked: record?.locked ?? false,
-      ...(record?.x === undefined || record.y === undefined ? {} : { x: record.x, y: record.y }),
-      width: record?.width ?? defaults.width,
-      height: record?.height ?? defaults.height,
-      resizable: record?.resizable ?? defaults.resizable,
-      minimised: record?.minimised ?? false,
-      ...(record?.chipX === undefined || record.chipY === undefined ? {} : { chipX: record.chipX, chipY: record.chipY }),
-      chosen: [...(record?.chosen ?? [])],
-    }
+    const registration = widgets.get(slug)?.registration
+    return windowDataOf(slug, record, registration?.window ?? WINDOW_DEFAULTS, registration?.title ?? slug)
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
   /**
@@ -2295,7 +2282,8 @@ export function apply(ctx: Context, config: Config): void {
     await changeWindow(slug, (current) => {
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       const chosen = new Set<WindowChoice>(current?.chosen ?? [])
-      const named = WINDOW_CHOICES.filter((field) => change[field] !== undefined)
+      // The parse sets only the fields that the change names, and it refuses `icon` and `color` (dock.look.record).
+      const named = WINDOW_CHOICES.filter((field) => field in change)
       if (by === 'agent') {
         const taken = named.filter((field) => chosen.has(field))
         if (taken.length > 0) throw new WindowError('operator-choice', `the operator chose ${taken.join(' and ')} of the window of ${slug}, so an agent can not change ${taken.length === 1 ? 'it' : 'them'}; nothing changed`)
@@ -2336,6 +2324,14 @@ export function apply(ctx: Context, config: Config): void {
       return next
     })
     return windowOf(slug)
+  }
+  /** dock.look.record: one change of the look by the operator, or `reset: true` for Reset. Each value is an operator choice. */
+  async function setLook(slug: string, value: unknown): Promise<WidgetLook> {
+    if (!windowed(slug) || (!widgets.has(slug) && windowRecord(slug) === undefined)) throw new WindowError('unknown-widget', `this Host start knows no widget window ${JSON.stringify(slug)}`)
+    const reset = typeof value === 'object' && value !== null && 'reset' in value && Object.keys(value).length === 1 && value.reset === true
+    const change = reset ? undefined : parseLookChange(value, (message) => { throw new WindowError('bad-request', message) })
+    await changeWindow(slug, (current) => change === undefined ? resetLookRecord(current) : lookRecord(current, change, WINDOW_CHOICES))
+    return windowOf(slug).look
   }
 
   // widget_phase2.isolation.blame: a quarantined widget row loads as one failed entry for each of its slugs.
@@ -2398,6 +2394,7 @@ export function apply(ctx: Context, config: Config): void {
     windowData: windowOf,
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
+    setLook: (slug, change) => admit(() => setLook(slug, change)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
     changes,
     cursor,
@@ -2408,3 +2405,4 @@ export function apply(ctx: Context, config: Config): void {
   new WidgetRecordsService(ctx, runtime)
 }
 export * from './storage-migrate.ts'
+export * from './look.ts'

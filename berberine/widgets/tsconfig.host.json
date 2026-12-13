@@ -9,12 +9,14 @@
     "src/gate.ts",
     "src/index.ts",
     "src/isolation.ts",
+    "src/look.ts",
     "src/records.ts",
     "src/storage-legacy.ts",
     "src/storage-migrate.ts",
     "src/storage-writer.ts",
     "src/watchdog.ts",
     "src/watchdog-worker.ts",
+    "src/window-data.ts",
     "src/window-shown.ts"
   ],
   "references": [

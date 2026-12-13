@@ -16,7 +16,7 @@
  *   reload of the widget while it is off starts no code (the change feed of the runtime has no `added`). A Turn off
  *   that refuses stores nothing. An agent widget_remove keeps a Turn off: a later widget_install comes up off.
  * - main_widget.refresh: the query `widgets` gives only the fields of the list (slug, title, status, agent, turnedOff,
- *   window, windowData), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
+ *   window, windowData, look), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
  *   tab does not list with unknown-widget. The first query `widgets` after a plugin change reads the package metadata of
  *   at most the widget rows (a counter on metaOf of the service pluginPackages; listPlugins() of the plugin manager
  *   reads it for each of about 230 rows), calls listPlugins() and listBundles() of the plugin manager zero times, and
@@ -311,9 +311,9 @@ async function mainRows() {
 }
 
 /** The fields of a row of the query `widgets` (main_widget.refresh.tiles). */
-const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData'])
+const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData', 'look'])
 /** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
-const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows'])
+const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
 
 /** The slug of the older agent bundle name in profileDependenciesMatch(). It has no widget and no row. */
 const LEGACY_SLUG = 'main-legacy'
@@ -1154,7 +1154,7 @@ async function hostPart() {
   // main_widget.widgets: a refusal is the result of the action, with a code, not a handler-error with a code in its message.
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir)
-  await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ showMinimisedPart }) => showMinimisedPart({ inHost, openEvents, route, windowRoute, waitRows, check }))
+  await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ showMinimisedPart }) => showMinimisedPart({ inHost, openEvents, route, windowRoute, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   // ---- Remove ----
   const before = (await mainRows()).get(SLUG)?.state

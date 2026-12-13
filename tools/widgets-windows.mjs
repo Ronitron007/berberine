@@ -31,7 +31,7 @@
  *   names the field window and the allowed values. This holds for a bad window.chip too: its next step names chip.
  * - window_manager.route: a page of sample can not reach the route: the widget origin gives 404 for
  *   /api/widget-windows/sample (widgetRoute of apps/desktop/src/berberine-origin.ts). DSH_SMOKE_WM=1 calls it from the
- *   real page too.
+ *   real page too. Then tools/widgets-windows-look.mjs checks the look of a widget (dock.look).
  * Prints `widgets-windows: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
  */
@@ -413,6 +413,7 @@ async function hostPart() {
   console.log(`widgets-windows: work folder ${work}, port ${String(port)}`)
   await startHost(port)
   let client = await connect()
+  const restart = async () => { await client.close().catch(() => undefined); await stopHost(); await startHost(port); client = await connect() } // ignore-error: the host stops next, so a failed close of its client changes nothing
   const call = async (name, args = {}) => {
     const answer = await client.callTool({ name, arguments: args })
     return { isError: answer.isError === true, body: body(answer) }
@@ -421,10 +422,7 @@ async function hostPart() {
   const sampleWant = await samplePart()
 
   // ---- window_manager.data: the record stays across a host start ----
-  await client.close().catch(() => undefined)
-  await stopHost()
-  await startHost(port)
-  client = await connect()
+  await restart()
   await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')
   const restarted = await helloWindow('sample')
   check('after a host restart, the hello frame gives the same values of sample', hasWindow(restarted, sampleWant), JSON.stringify(restarted))
@@ -606,7 +604,8 @@ async function hostPart() {
   const pageRoutes = [true, false].map((hasPage) => widgetRoute('sample', '/api/widget-windows/sample', hasPage))
   check('the widget origin of sample gives 404 for /api/widget-windows/sample', pageRoutes.every((answer) => answer.kind === 'status' && answer.status === 404), JSON.stringify(pageRoutes))
 
-  await client.close().catch(() => undefined)
+  await import('./widgets-windows-look.mjs').then(({ lookPart }) => lookPart({ call, route, openEvents, helloWindow, waitRows, check, templateText, testSlug: SLUG, work, restart }))
+  await client.close().catch(() => undefined) // ignore-error: the check ends here, and the run kills the host next
 }
 
 let exitCode = 1

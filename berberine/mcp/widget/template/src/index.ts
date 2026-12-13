@@ -7,6 +7,10 @@
  * - window gives the first layer and size of a new widget, for example
  *   window: { layer: 'normal', width: 400, height: 200, resizable: true, chip: 'count' }. A reinstall keeps the window
  *   as it is. chip names one key of the state: a minimised window is a chip with the title and the value of that key.
+ * - window.icon and window.color give the look of the widget, for example icon: { lucide: 'timer' } or { glyph: 'T' },
+ *   and color: '#3A7BD5'. A glyph is one or two characters (at most 8 code points), never an emoji. Without them,
+ *   the icon is the first letter of the title on a colour from the slug. A reinstall can change the look; a choice of
+ *   the user wins.
  * - In the app, a header of 28 points is on top of the window, and the page starts under it. The size in window is the
  *   size of the page. The header shows the title, so the program does not show the title again. The menu of the header
  *   opens over the top-right corner of the page: 184 by 132 points.

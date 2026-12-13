@@ -294,7 +294,7 @@ const WINDOW_GUIDE = `# Changing widget windows
 
 Each widget has one floating window. The user controls it on the window and in the berberine panel.
 
-1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, and chosen.
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, chosen, and look.
 2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, or width and height together.
 3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
 4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
@@ -303,6 +303,7 @@ Each widget has one floating window. The user controls it on the window and in t
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. Only the user shows or hides a window. You can read shown, but you can not set it.
+10. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the Settings tab, and the definition does not change them.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -1225,7 +1226,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
-      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, and chosen. chosen names the fields that the user set; window_set can not change them.',
+      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, chosen, and look (icon, color, and foreground). chosen names the fields that the user set; window_set can not change them. The look comes from window.icon and window.color of the definition, unless the user chose it.',
       inputSchema: lenient(windowGetInput),
       annotations: { readOnlyHint: true },
     }, tool(windowGetInput, ({ slug }) => {
