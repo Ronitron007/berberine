@@ -22,10 +22,18 @@ export function LucideIcon({ name, size, fallback }: LucideProps) {
   return <Suspense fallback={null}><DynamicIcon name={name} size={size} {...(fallback === undefined ? {} : { fallback })} /></Suspense>
 }
 
-/** The default glyph of a widget, as `defaultGlyph` of `@berberine/widgets` (`dock.look.default`) gives it. */
+/**
+ * The default glyph of a widget, as `defaultGlyph` of `@berberine/widgets` (`dock.look.default`) gives it: the first
+ * letter or digit of each of the first two words of the title, in capitals. "Canvas 3D" gives "C3", and "Music" gives
+ * "M". A title with no letter and no digit gives the first letter of the slug.
+ */
 export function defaultGlyph(title: string, slug: string): string {
-  const first = /[\p{L}\p{N}]/u.exec(title)?.[0] ?? /\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)
-  return /^.{1,2}/su.exec(first.toUpperCase())?.[0] ?? first
+  const firsts = title.split(/[\s_-]+/u).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []).slice(0, 2)
+  const letters = firsts.length > 0 ? firsts : [/\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)]
+  return letters.map((letter) => {
+    const point = letter.toUpperCase().codePointAt(0)
+    return point === undefined ? letter : String.fromCodePoint(point)
+  }).join('')
 }
 
 /** The text of an icon for people and for the checks: `lucide:<name>` or `glyph:<text>`. */

@@ -1,6 +1,7 @@
 /**
- * The focus of the Widgets tab of main (spec main_widget, part main_widget.widgets, unit main.tiles). When a tile opens
- * its detail, the focus goes to Back of the detail. When Back closes the detail, the focus goes to the body of the tile.
+ * The focus of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows). When Details of
+ * a row opens the detail, the focus goes to Back of the detail. When Back closes the detail, the focus goes to the body
+ * of the row.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -37,7 +38,7 @@ async function click(element) {
 }
 
 describe('main_widget.widgets: the focus of the detail', () => {
-  it('goes to Back when the detail opens, and back to the tile when it closes', async () => {
+  it('goes to Back when the detail opens, and back to the row when it closes', async () => {
     const tools = { callTool: () => Promise.resolve({ content: [], structuredContent: { ok: false, code: 'unavailable', message: 'no host' } }) }
     const node = document.createElement('div')
     document.body.append(node)
@@ -45,9 +46,9 @@ describe('main_widget.widgets: the focus of the detail', () => {
     act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets, onChanged: () => {} }))) })
     mounted = { root, node }
     const row = () => node.querySelector('[data-brne=widget-row][data-slug="second"]')
-    const body = row().querySelector('[data-brne=row-toggle]')
-    body.focus()
-    await click(body)
+    const details = row().querySelector('[data-brne=details]')
+    details.focus()
+    await click(details)
     expect(row().dataset.open).toBe('true')
     expect(document.activeElement).toBe(row().querySelector('[data-brne=detail-back]'))
     await click(row().querySelector('[data-brne=detail-back]'))

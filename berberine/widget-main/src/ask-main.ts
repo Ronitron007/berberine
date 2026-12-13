@@ -1,7 +1,7 @@
 /**
  * One request of the host to Electron main over the IPC channel of the host process, and its answer with the same
- * `callId`. The login item, the quit, and the shortcuts of `main` use it. A host with no IPC channel, such as a CLI
- * host, has no Electron main.
+ * `callId`. The login item, the quit, the shortcuts, and the front of a row click (`main_widget.widgets.list`) of
+ * `main` use it. A host with no IPC channel, such as a CLI host, has no Electron main.
  * @module ask-main
  */
 
@@ -53,4 +53,39 @@ export function askMain<T>(next: { id: number }, request: { readonly type: strin
       resolve(ask.failed(`the host could not ask Electron main: ${error.message}`))
     })
   })
+}
+
+/** The IPC message of a quit, from the host to Electron main. It is `QUIT_MESSAGE` of `apps/desktop/src/berberine-quit.ts`. */
+const QUIT_MESSAGE = 'berberine-quit'
+/** Electron main calls `app.quit()` and answers at once. The confirmation of `before-quit` stays in Electron main. */
+const QUIT_LIMIT_MS = 2_000
+
+/** The answer of Electron main to a quit, or the refusal of a host that can not ask it. */
+export type QuitAnswer = { ok: true } | { ok: false, code: 'unavailable', message: string }
+
+/**
+ * main_widget.panel: ask Electron main to quit. It calls the same function as the menu item Quit of the menu bar icon. A
+ * host with no IPC channel, such as a CLI host, has no Electron main and can not quit the app.
+ */
+export function askQuit(next: { id: number }): Promise<QuitAnswer> {
+  const failed = (message: string): QuitAnswer => ({ ok: false, code: 'unavailable', message })
+  return askMain(next, { type: QUIT_MESSAGE }, QUIT_LIMIT_MS, {
+    unavailable: failed('this host has no Electron main, so it can not quit the app'),
+    failed,
+    read: reply => reply.ok === true ? { ok: true } : failed(typeof reply.message === 'string' ? reply.message : 'Electron main did not quit'),
+  })
+}
+
+/** The IPC message of a front request. It is `FRONT_MESSAGE` of `apps/desktop/src/berberine-window-front-protocol.ts`. */
+const FRONT_MESSAGE = 'berberine-window-front'
+/** Electron main shows and focuses the window and answers at once. */
+const FRONT_LIMIT_MS = 2_000
+
+/**
+ * main_widget.widgets.list: ask Electron main to bring the widget window of `slug` to the front with focus. Electron
+ * main does it only while the window is open on screen. It writes no window data.
+ * @returns true when the window came to the front; false with no Electron main, no answer, or no open window.
+ */
+export function askFront(next: { id: number }, slug: string): Promise<boolean> {
+  return askMain(next, { type: FRONT_MESSAGE, slug }, FRONT_LIMIT_MS, { unavailable: false, failed: () => false, read: reply => reply.front === true })
 }

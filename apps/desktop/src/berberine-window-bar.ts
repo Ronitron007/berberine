@@ -14,7 +14,8 @@
  * {@link windowButtonStep}. The more button, a right click, and a Control-click open the menu under the header, inside
  * the window: Show on All Desktops, Reset Position, Minimise, and Close. The view grows down to hold the menu, and
  * shrinks to the header when the menu closes. A window too small for that menu gets the same items as a native menu,
- * which macOS draws outside the window (small_window_menu_clips_close).
+ * which macOS draws outside the window (small_window_menu_clips_close). The hover check also gives the mouse point on
+ * the header to the tooltip label of `berberine-window-tips.ts`, so the label shows with no focus.
  *
  * A minimised window hides, and its item shows in the dock (`berberine-dock.ts`, `dock.window`). The dock has its own
  * window and channel. Its hover check reads the mouse through {@link WidgetWindowBars.cursorPoint}, the hover hook.
@@ -29,6 +30,7 @@ import {
 } from './berberine-window-header.ts'
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
+import { HeaderTip, headerPoint, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
 
 /** The space between the header and the left edge and the right edge of the window, in points. */
 const HEADER_PADDING = 4
@@ -51,13 +53,15 @@ export const DRAG_POLL_MS = 16
 /** The tooltip of the window button (`window_manager.header`). */
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise. Double-click to close.'
 /** The tooltip of the all-desktops mark. */
-const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
+export const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
+/** The tooltip of the more button. */
+export const MORE_TOOLTIP = 'Click for the window menu.'
 
 /** The bar preload, next to the main bundle. The path comes at the first use, so a page test can load this module. */
 const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs', import.meta.url))
 
 /**
- * One Lucide shape as inline SVG (`window_manager.provisional`): `minus`, `ellipsis`, `lock`, `layers`, and `check`
+ * One Lucide shape as inline SVG (`window_manager.provisional`): `minus`, `ellipsis`, `lock`, `pin`, and `check`
  * of lucide 0.575.0, with the stroke of the current text colour.
  */
 function lucide(body: string, size: number, className = ''): string {
@@ -67,7 +71,7 @@ function lucide(body: string, size: number, className = ''): string {
 const MINUS = lucide('<path d="M5 12h14"/>', 14)
 const ELLIPSIS = lucide('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>', 14)
 const LOCK = lucide(LOCK_SHAPE, 12)
-const LAYERS = lucide('<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>', 12)
+const PIN = lucide(PIN_SHAPE, 12)
 const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
 
 /**
@@ -83,7 +87,9 @@ const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
  * `berberine/shell/page.css` (white), with no divider. The title has the secondary text colour, and the controls and
  * the mark are grey while another window has the focus (`window_manager.header`). The widget page sets no dark theme
  * (`data-ds-dark-theme`), so the header uses the light values also when macOS is dark, as the page does. The menu has
- * the popover surface and the hairline border of the widget page (`--popover` and `--border`).
+ * the popover surface and the hairline border of the widget page (`--popover` and `--border`). Each control and mark
+ * of the header has its tooltip in `data-tip`, not in `title`: Electron main shows it as the label of
+ * `berberine-window-tips.ts`, also when the window has no focus.
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -112,11 +118,12 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 .check{flex:none;visibility:hidden}
 [aria-checked=true] .check{visibility:visible}
 hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEIGHT - 1) / 2)}px 2px}
+${TIP_SHEET}
 </style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
 <div data-bar="header">
-<span data-bar="start"><button type="button" data-bar="window-button" title="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
+<span data-bar="start"><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
 <span data-bar="title"></span>
-<span data-bar="end"><button type="button" data-bar="lock-mark" title="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" title="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${LAYERS}</button><button type="button" data-bar="more" title="Click for the window menu." aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
+<span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${PIN}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
 <div data-bar="menu" role="menu">
 <button type="button" role="menuitemcheckbox" data-bar="layer" aria-checked="true" title="Show the window on all desktops, above the other windows, or only on this desktop.">${CHECK}<span>Show on All Desktops</span></button>
@@ -125,7 +132,8 @@ hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEI
 <hr>
 <button type="button" role="menuitem" data-bar="minimise" title="Put the window in the dock.">${CHECK}<span>Minimise</span></button>
 <button type="button" role="menuitem" data-bar="close" title="Hide the window. Show it again in the panel.">${CHECK}<span>Close</span></button>
-</div></div></body></html>`
+</div>
+${TIP_LABEL}</div></body></html>`
 /** The URL of the header page. */
 export const WIDGET_BAR_URL = `data:text/html;charset=utf-8,${encodeURIComponent(BAR_PAGE)}`
 
@@ -202,6 +210,8 @@ interface BarEntry {
   button: ButtonWait | undefined
   /** The end of the gesture whose double click on the window button closed the window, or undefined. */
   closedUntil: number | undefined
+  /** The tooltip label of the header. */
+  readonly tip: HeaderTip
 }
 
 /**
@@ -248,6 +258,7 @@ export class WidgetWindowBars {
     const entry: BarEntry = {
       slug, window, view, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
       popup: undefined, drag: undefined, presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined,
+      tip: new HeaderTip(contents, () => { this.fit(entry) }),
     }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
@@ -261,15 +272,17 @@ export class WidgetWindowBars {
     })
     window.on('focus', () => { this.setFocused(entry, true) })
     window.on('blur', () => { this.setFocused(entry, false) })
-    // A window that hides, as at a Close, a Hide of the panel, or a Minimise, ends the drag and the click wait. Thus a
-    // first click before the hide does not minimise the window later.
+    // A window that hides, as at a Close, a Hide of the panel, or a Minimise, ends the drag, the click wait, and the
+    // label. Thus a first click before the hide does not minimise the window later.
     window.on('hide', () => {
       this.endDrag(entry, false)
       this.endButton(entry)
+      entry.tip.hide()
     })
     window.once('closed', () => {
       this.endDrag(entry, false)
       this.endButton(entry)
+      entry.tip.hide()
       this.bars.delete(contents.id)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
     })
@@ -284,6 +297,7 @@ export class WidgetWindowBars {
       this.endDrag(entry, true)
       this.endButton(entry)
       this.setMenu(entry, false)
+      entry.tip.hide()
       console.warn(`berberine-window-bar: the renderer of the header of ${slug} ended (${details.reason}); the header loads again`)
       if (!window.isDestroyed()) void contents.loadURL(WIDGET_BAR_URL).catch(() => undefined)
     })
@@ -315,13 +329,14 @@ export class WidgetWindowBars {
     return false
   }
 
-  /** Stop the hover check, each drag, and each click wait, on app quit. */
+  /** Stop the hover check, each drag, each click wait, and each label, on app quit. */
   stop(): void {
     clearInterval(this.hover)
     this.hover = undefined
     for (const entry of this.bars.values()) {
       this.endDrag(entry, false)
       this.endButton(entry)
+      entry.tip.hide()
     }
   }
 
@@ -345,8 +360,9 @@ export class WidgetWindowBars {
     }
     // Each other command ends the click wait of the window button: a first click and then a drag, a choice, or another
     // control does only that other thing. The release of a press, which comes between the two clicks of a double click,
-    // does not end it.
+    // does not end it. Each command is a click or a press of the operator: the label hides.
     if (command !== 'window-button' && command !== 'drag-end') this.endButton(entry)
+    entry.tip.hide()
     if (command === 'more') {
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
       else this.popupMenu(entry)
@@ -436,15 +452,17 @@ export class WidgetWindowBars {
     })
   }
 
-  /** Put the view at the header, or at the header and the menu, in the content of its window. */
+  /** Put the view at the header, at the header and the menu, or at the header and its label, in its window. */
   private fit(entry: BarEntry): void {
     if (entry.window.isDestroyed()) return
-    entry.view.setBounds(barBounds(entry.window.getContentBounds(), entry.menu))
+    const content = entry.window.getContentBounds()
+    entry.view.setBounds(entry.menu ? barBounds(content, true) : tipBounds(content, entry.tip.bottom))
   }
 
   /** Open or close the more menu of one bar. The view grows before the menu shows, and shrinks when it closes. */
   private setMenu(entry: BarEntry, open: boolean): void {
     if (entry.menu === open) return
+    if (open) entry.tip.hide()
     entry.menu = open
     this.fit(entry)
     this.send(entry)
@@ -484,7 +502,8 @@ export class WidgetWindowBars {
 
   /**
    * The hover check of one bar. The header shows its controls while its window shows with the mouse over it, while the
-   * native menu is open, and while a drag lasts. The menu in the window closes when the mouse leaves the window.
+   * native menu is open, and while a drag lasts. The menu in the window closes when the mouse leaves the window. The
+   * label gets the point while the mouse is on the header with no menu and no drag.
    * @param point - the mouse point in screen points.
    * @returns true when the window shows.
    */
@@ -495,6 +514,8 @@ export class WidgetWindowBars {
     const over = entry.drag !== undefined || (visible && contains(window.getBounds(), point))
     if (!over) this.setMenu(entry, false)
     this.setHover(entry, over || (visible && entry.popup !== undefined))
+    const calm = over && !entry.menu && entry.drag === undefined && entry.popup === undefined
+    entry.tip.track(calm ? headerPoint(window.getContentBounds(), point) : undefined)
     return visible
   }
 
