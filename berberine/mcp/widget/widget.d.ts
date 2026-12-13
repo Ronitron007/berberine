@@ -37,8 +37,8 @@ declare module 'berberine:widget' {
    * slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
    * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
    * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 132 points. Its Minimise makes the window a chip: a small
-   * pill with the title and the value of the state key that `chip` names.
+   * header opens over the top-right corner of the page, 184 by 132 points. Its Minimise puts the window in the dock at
+   * the right edge of the screen: on hover, its item shows the title and the value of the state key that `chip` names.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
@@ -50,8 +50,9 @@ declare module 'berberine:widget' {
     /** true: the operator can resize the window at its edges. Default false. */
     resizable?: boolean
     /**
-     * The name of one key of the state, for example 'count'. When the operator minimises the window, the chip shows the
-     * title and the live value of this key. Without it, the chip shows only the title. A reinstall can change it.
+     * The name of one key of the state, for example 'count'. When the operator minimises the window, its item in the dock
+     * shows the live value of this key next to the title on hover. Without it, the item shows only the title. A
+     * reinstall can change it.
      */
     chip?: string
     /**

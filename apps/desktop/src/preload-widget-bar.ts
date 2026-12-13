@@ -1,18 +1,17 @@
 /**
- * The preload of the header of a widget window and of the chip of a minimised window (`window_manager.bar`,
- * `window_manager.header`, `window_manager.pill`). The header page and the chip page have no script: this preload
- * wires the drag area, the window button, the lock mark, the all-desktops mark, the more button, the items of the more
- * menu, and the chip from the isolated world, and sends each command on the bar channel. It exposes nothing to the main
- * world.
+ * The preload of the header of a widget window (`window_manager.bar`, `window_manager.header`) and of the dock
+ * (`dock.window`). The header page has no script: this preload wires the drag area, the window button, the lock mark,
+ * the all-desktops mark, the more button, and the items of the more menu from the isolated world, and sends each command
+ * on the bar channel. It exposes nothing to the main world of the header. In the dock page only, it gives the bridge of
+ * the dock channel (`berberine-dock-preload.ts`).
  */
 import { ipcRenderer } from 'electron'
-import {
-  parseBarMessage, parseChipMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage, type WidgetChipCommand,
-} from './berberine-window-bar-protocol.ts'
+import { exposeDock, isDockPage } from './berberine-dock-preload.ts'
+import { parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
 
-const send = (command: WidgetBarCommand | WidgetChipCommand): void => { ipcRenderer.send(WIDGET_BAR_IPC.command, command) }
+const send = (command: WidgetBarCommand): void => { ipcRenderer.send(WIDGET_BAR_IPC.command, command) }
 const control = (name: string): HTMLElement | null => document.querySelector<HTMLElement>(`[data-bar="${name}"]`)
 /** True for a press on a control of the header, not on its drag area. */
 const onControl = (target: EventTarget | null): boolean => target instanceof Element && target.closest('button') !== null
@@ -81,29 +80,6 @@ ipcRenderer.on(WIDGET_BAR_IPC.state, (_event, value: unknown) => {
   else apply()
 })
 
-/** Show the title and the value of the chip. An empty value hides its part (`:empty` in the sheet of the chip). */
-ipcRenderer.on(WIDGET_BAR_IPC.chip, (_event, value: unknown) => {
-  const text = parseChipMessage(value)
-  if (text === undefined) return
-  const title = control('chip-title')
-  const shown = control('chip-value')
-  if (title !== null) title.textContent = text.title
-  if (shown !== null) shown.textContent = text.value
-})
-
-/**
- * Wire the chip page: a press on the chip and its release frame one press. Electron main moves the chip while the press
- * lasts, and a press with no move opens the window again.
- */
-function wireChip(chip: HTMLElement): void {
-  chip.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0) return
-    try { chip.setPointerCapture(event.pointerId) } catch { /* a pointer that is not active has no capture */ }
-    send('chip-press')
-  })
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) chip.addEventListener(type, () => { send('chip-release') })
-}
-
 /**
  * Wire the header: a press on the drag area and its release frame one drag, which Electron main follows past a small
  * slop. A double click on the drag area asks Electron main to minimise the window, which it does only when the two
@@ -147,12 +123,9 @@ function wireMarks(): void {
   }
 }
 
+if (isDockPage(location.href)) exposeDock()
+
 window.addEventListener('DOMContentLoaded', () => {
-  const chip = control('chip')
-  if (chip !== null) {
-    wireChip(chip)
-    return
-  }
   const header = control('header')
   if (header !== null) wireHeader(header)
   // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).

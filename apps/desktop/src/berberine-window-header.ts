@@ -1,8 +1,8 @@
 /**
- * berberine window header: the sizes of the header, of its menu, and of the chip, the size of a widget window and of
+ * berberine window header: the sizes of the header and of its menu, the size of a widget window and of
  * its page, and the click rule of the window button (`window_manager.header` in `docs/specs/window-manager.md`). These
  * are pure values and functions with no Electron, so a test loads them with no fake. `berberine-window-bar.ts` draws
- * the header and the chip with them, and `berberine-windows.ts` sizes each window with them.
+ * the header with them, and `berberine-windows.ts` sizes each window with them.
  * @module berberine-window-header
  */
 import type { ScreenRect } from './berberine-window-place.ts'
@@ -25,23 +25,6 @@ export const MENU_ITEM_HEIGHT = 26
 export const MENU_SEPARATOR_HEIGHT = 9
 /** The height of the more menu in points: four items, two separators, the padding, and the border. */
 export const WIDGET_MENU_HEIGHT = 2 * MENU_PADDING + 4 * MENU_ITEM_HEIGHT + 2 * MENU_SEPARATOR_HEIGHT + 2
-/** The height of a chip in points. */
-export const WIDGET_CHIP_HEIGHT = 28
-/** The smallest width of a chip in points. */
-export const WIDGET_CHIP_MIN_WIDTH = 64
-/** The largest width of a chip in points. A longer text ends with an ellipsis. */
-export const WIDGET_CHIP_MAX_WIDTH = 240
-
-/**
- * Clamp a measured chip width to the allowed range.
- * @param width - the preferred width that Chromium measured for the chip page, in points.
- * @returns a whole number of points from {@link WIDGET_CHIP_MIN_WIDTH} to {@link WIDGET_CHIP_MAX_WIDTH}.
- */
-export function chipWidth(width: number): number {
-  if (!Number.isFinite(width)) return WIDGET_CHIP_MIN_WIDTH
-  return Math.min(WIDGET_CHIP_MAX_WIDTH, Math.max(WIDGET_CHIP_MIN_WIDTH, Math.ceil(width)))
-}
-
 /** The size of the content of a window or of a page, in points. */
 export interface ContentSize {
   readonly width: number

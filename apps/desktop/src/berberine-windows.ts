@@ -9,14 +9,14 @@
  * page in a separate view under the header. The size in the window data is the size of the page, and the window is
  * the height of the header higher. The header changes the layer, the lock, and the position of the window
  * (`window_manager.move`), its Reset Position moves the window to the default position, its Close hides the window, and
- * its Minimise makes the window a chip. A click on the chip opens the window again. This module sends each such
+ * its Minimise puts the window in the dock (`berberine-dock.ts`). A click on its item opens the window again. This module sends each such
  * operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
  * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
  * Host is down goes to the next Host.
  * @module berberine-windows
  */
 import { join } from 'node:path'
-import { BrowserWindow, screen, WebContentsView } from 'electron'
+import { app, BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
 import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
@@ -27,13 +27,13 @@ import {
   sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
+import { WidgetDock } from './berberine-dock.ts'
+import type { DockLook } from './berberine-dock-protocol.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
-import {
-  pageBounds, pageSize, windowSize, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT,
-} from './berberine-window-header.ts'
+import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
-  newWindowData, placeChip, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint, type WidgetChipText,
+  newWindowData, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint, type WidgetChipText,
   type WidgetWindowData,
 } from './berberine-window-place.ts'
 
@@ -131,8 +131,10 @@ export class DesktopWidgetWindows {
   private readonly sending = new Set<string>()
   /** The slugs that the stream of the current Host listed. A send waits for its slug, so its route exists. */
   private readonly listed = new Set<string>()
-  /** The text of the chip of each slug in the last frame of the Host (`window_manager.pill`). */
+  /** The title and the chip value of each slug in the last frame of the Host (`dock.window.items`). */
   private readonly chipTexts = new Map<string, WidgetChipText>()
+  /** The look of each slug in the last frame of the Host (`dock.look.record`). */
+  private readonly looks = new Map<string, DockLook | undefined>()
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
@@ -140,11 +142,11 @@ export class DesktopWidgetWindows {
     reset: (slug) => { this.resetChosen(slug) },
     close: (slug) => { this.closeChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
-    restore: (slug) => { this.minimiseChosen(slug, false) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
-    dragChip: (slug, point) => { this.chipDragged(slug, point) },
   })
+  /** The dock of the minimised windows (`dock.window`). Its hover check reads the hover hook of the bars. */
+  readonly dock = new WidgetDock({ open: (slug) => { this.openFromDock(slug) } }, () => this.bars.cursorPoint())
   private watchingDisplays = false
   /** The page state of the Host. It stays across a Host restart, because the page files stay. */
   private pages: WidgetPages | undefined
@@ -225,6 +227,7 @@ export class DesktopWidgetWindows {
     this.target = undefined
     this.halt()
     this.bars.stop()
+    this.dock.stop()
     for (const { window } of this.windows.values()) if (!window.isDestroyed()) window.hide()
   }
 
@@ -297,9 +300,10 @@ export class DesktopWidgetWindows {
   private obey(slug: string, frame: HostWindowData): void {
     if (this.stopped) return
     this.listed.add(slug)
-    const { shown: hostShown, chip, ...host } = frame
+    const { shown: hostShown, chip, look, ...host } = frame
     this.host.set(slug, host)
     this.chipTexts.set(slug, chip)
+    this.looks.set(slug, look)
     const pending = this.pending.get(slug)
     const next = shownData(host, pending)
     const shown = pending?.shown ?? hostShown
@@ -397,7 +401,7 @@ export class DesktopWidgetWindows {
     })
     this.trackDocument(entry)
     this.load(slug, entry)
-    // A minimised window opens as its chip at once. Its page loads hidden.
+    // A minimised window opens as its dock item at once. Its page loads hidden.
     this.present(slug, entry)
   }
 
@@ -408,30 +412,33 @@ export class DesktopWidgetWindows {
   }
 
   /**
-   * Make the window and its chip match the shown state and the minimised state (`main_widget.window_state`,
-   * `window_manager.pill`). A shown window that is not minimised shows with no focus, so it does not take the keys of
-   * the operator. A window whose page did not load yet shows when its load ends. A shown minimised window hides, and its
-   * chip shows with the last text of the Host. A hidden window hides its chip too. The window keeps its size and place
-   * while it is a chip.
+   * Make the window and the dock match the shown state and the minimised state (`main_widget.window_state`,
+   * `dock.window`). A shown window that is not minimised shows with no focus, so it does not take the keys of the
+   * operator. A window whose page did not load yet shows when its load ends. A shown minimised window hides, and its item
+   * shows in the dock with the last text of the Host. A hidden window has no item. The window keeps its size and place
+   * while it is in the dock.
    */
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    const data = this.data.get(slug)
-    const minimised = data?.minimised === true
+    const minimised = this.data.get(slug)?.minimised === true
     if (!entry.shown || minimised) window.hide()
     else if (entry.loaded === true && !window.isVisible()) {
       window.showInactive()
       this.bars.watch()
     }
-    if (!entry.shown || !minimised) {
-      entry.bar.setChip(undefined)
-      return
-    }
-    const [wx = 0, wy = 0] = window.getPosition()
-    const position = this.chipPlaceOf(data.chipPosition, { x: wx, y: wy })
-    const text = this.chipTexts.get(slug)
-    entry.bar.setChip({ title: text?.title ?? slug, value: text?.value ?? '', layer: data.layer, position })
+    this.syncDock()
+  }
+
+  /** Give the dock one item for each shown window that is minimised (`dock.window.items`). */
+  private syncDock(): void {
+    const items = [...this.windows]
+      .filter(([slug, entry]) => entry.shown && !entry.window.isDestroyed() && this.data.get(slug)?.minimised === true)
+      .map(([slug]) => {
+        const text = this.chipTexts.get(slug)
+        return { slug, title: text?.title ?? slug, value: text?.value ?? '', look: this.looks.get(slug), minimisedAt: this.data.get(slug)?.minimisedAt }
+      })
+    this.dock.setItems(items)
   }
 
   /**
@@ -534,6 +541,7 @@ export class DesktopWidgetWindows {
     const entry = this.windows.get(slug)
     this.windows.delete(slug)
     if (entry !== undefined && !entry.window.isDestroyed()) entry.window.destroy()
+    this.syncDock()
   }
 
   /**
@@ -558,15 +566,12 @@ export class DesktopWidgetWindows {
       window.setSize(size.width, size.height)
     }
     const moved = prev.position?.x !== next.position?.x || prev.position?.y !== next.position?.y
-    const chipMoved = prev.chipPosition?.x !== next.chipPosition?.x || prev.chipPosition?.y !== next.chipPosition?.y
     if ((moved || sized) && !this.bars.dragging(slug) && !(entry.nativeMove && entry.nativeMoving)) {
       const place = this.placeOf(next, entry.row)
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
-    if (prev.minimised !== next.minimised || prev.layer !== next.layer || ((moved || chipMoved) && next.minimised)) {
-      this.present(slug, entry)
-    }
+    if (prev.minimised !== next.minimised) this.present(slug, entry)
   }
 
   /**
@@ -651,14 +656,6 @@ export class DesktopWidgetWindows {
     return this.chipTexts.get(slug)?.title ?? slug
   }
 
-  /** The place of a chip on the current displays (`window_manager.pill`). */
-  private chipPlaceOf(chipPosition: ScreenPoint | undefined, fallback: ScreenPoint): ScreenPoint {
-    return placeChip(
-      chipPosition, fallback, screen.getAllDisplays().map(display => display.bounds),
-      { width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT },
-    )
-  }
-
   /** Move a window from code. The `moved` event of this move is not a move by the operator. */
   private moveTo(entry: WidgetWindow, point: ScreenPoint): void {
     if (entry.window.isDestroyed()) return
@@ -687,7 +684,6 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = entry.window.getPosition()
       const place = this.placeOf({ ...data, position: { x, y } }, entry.row)
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
-      if (data.minimised && entry.shown && !this.bars.chipDragging(slug)) this.present(slug, entry)
     }
   }
 
@@ -708,7 +704,7 @@ export class DesktopWidgetWindows {
 
   /**
    * Reset Position in the more menu of the header (`window_manager.header`), as Reset position in the panel: the stored
-   * place of the window and of the chip goes, and the window moves to the default position at once. A drop of a drag
+   * place of the window goes, and the window moves to the default position at once. A drop of a drag
    * that waits for the Host goes with it. The Host gets `reset`, and it deletes the place and its operator choice.
    */
   private resetChosen(slug: string): void {
@@ -716,13 +712,11 @@ export class DesktopWidgetWindows {
     const data = this.data.get(slug)
     if (entry === undefined || data === undefined || entry.window.isDestroyed()) return
     data.position = undefined
-    data.chipPosition = undefined
-    const { position: _position, chipPosition: _chip, ...rest } = this.pending.get(slug) ?? {}
+    const { position: _position, ...rest } = this.pending.get(slug) ?? {}
     this.pending.set(slug, { ...rest, reset: true })
     const place = this.placeOf(data, entry.row)
     const [x = 0, y = 0] = entry.window.getPosition()
     if (place.x !== x || place.y !== y) this.moveTo(entry, place)
-    if (data.minimised) this.present(slug, entry)
     this.flush(slug)
   }
 
@@ -748,19 +742,34 @@ export class DesktopWidgetWindows {
 
   /**
    * Minimise in the more menu of the header, a click of its window button, a double click on its drag area, the shortcut
-   * Minimise all, and a click on the chip (`window_manager.header`, `window_manager.shortcuts.minimise`,
-   * `window_manager.pill`). Minimise hides the window and shows its chip. A click on the chip closes the chip and shows
-   * the window again: its size and place did not change while it was a chip. The Host gets `minimised` as an operator
-   * choice, so the chip stays through a Host start, a Turn off and Turn on, and an agent reinstall.
-   * @param minimised - true for Minimise, false for a click on the chip.
+   * Minimise all, and a click on an item of the dock (`window_manager.header`, `window_manager.shortcuts.minimise`,
+   * `dock.window.items`). Minimise hides the window and puts its item at the bottom of the dock. A click on the item
+   * removes it and shows the window again: its size and place did not change while it was in the dock. The Host gets
+   * `minimised` as an operator choice, so the item stays through a Host start, a Turn off and Turn on, and an agent
+   * reinstall. The Host also writes `minimisedAt`. Until its frame comes, the local time orders the new item.
+   * @param minimised - true for Minimise, false for a click on the item.
    */
   private minimiseChosen(slug: string, minimised: boolean): void {
     const entry = this.windows.get(slug)
     const data = this.data.get(slug)
     if (entry === undefined || data === undefined || entry.window.isDestroyed() || data.minimised === minimised) return
     data.minimised = minimised
+    if (minimised) data.minimisedAt = Date.now()
     this.present(slug, entry)
     this.choose(slug, { minimised })
+  }
+
+  /**
+   * A click on the item of `slug` in the dock (`dock.window.items`): the Minimise path writes `minimised` false through
+   * the route, the window shows at its last size and place, and it gets the focus, so the operator can use it at once.
+   * The click is an act of the operator, so berberine becomes the active app, as the Open item of the menu bar does.
+   */
+  private openFromDock(slug: string): void {
+    this.minimiseChosen(slug, false)
+    const entry = this.windows.get(slug)
+    if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return
+    if (process.platform === 'darwin') app.focus({ steal: true })
+    entry.window.focus()
   }
 
   /**
@@ -780,15 +789,6 @@ export class DesktopWidgetWindows {
     if (x === start.x && y === start.y) return
     data.position = { x, y }
     this.choose(slug, { position: data.position })
-  }
-
-  /** The end of a drag on the chip (`window_manager.pill`): the place of the chip is an operator choice. */
-  private chipDragged(slug: string, point: ScreenPoint): void {
-    const data = this.data.get(slug)
-    if (data === undefined) return
-    if (data.chipPosition?.x === point.x && data.chipPosition.y === point.y) return
-    data.chipPosition = point
-    this.choose(slug, { chipPosition: point })
   }
 
   /**

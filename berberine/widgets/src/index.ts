@@ -21,6 +21,7 @@ import { readJson, writeJsonSync } from './records.ts'
 import { shownRecord } from './window-shown.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipText, windowDataOf } from './window-data.ts'
+import { chipPlaceWrites, LEGACY_WINDOW_FIELDS, withoutChipPlace } from './window-legacy.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -228,10 +229,10 @@ export type WindowLayer = 'top' | 'normal'
 
 /**
  * The fields of the window data that an operator choice sets (`window_manager.data`), in the order of `chosen`. Only the
- * operator sets `minimised`, with Minimise and a click on the chip, `chipX` and `chipY`, with a drag on the chip
- * (`window_manager.pill`), and `icon` and `color`, the look, in the Settings tab of main (`dock.look.record`).
+ * operator sets `minimised`, with Minimise and a click on an item of the dock (`dock.window.items`), and `icon` and
+ * `color`, the look, in the Settings tab of main (`dock.look.record`).
  */
-export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised', 'chipX', 'chipY', 'icon', 'color'] as const
+export const WINDOW_CHOICES = ['layer', 'locked', 'x', 'y', 'width', 'height', 'minimised', 'icon', 'color'] as const
 
 /** One field of the window data that an operator choice sets. */
 export type WindowChoice = typeof WINDOW_CHOICES[number]
@@ -258,8 +259,8 @@ export interface WidgetWindowDefaults {
   /** True: the operator can resize the window at its edges. Nobody changes it after the first record. Default false. */
   resizable?: boolean
   /**
-   * The name of one key of the state, a non-empty string (`window_manager.provisional`). The chip of the minimised window
-   * shows the title and the live value of this key. Without it, the chip shows only the title. It is not window data:
+   * The name of one key of the state, a non-empty string (`window_manager.provisional`). The item of the minimised window
+   * in the dock shows the live value of this key on hover. Without it, the item shows only the title. It is not window data:
    * the frames read it from the live definition, so a reinstall changes it.
    */
   chip?: string
@@ -275,7 +276,7 @@ export type WindowAgentDefaults = Readonly<Required<Omit<WidgetWindowDefaults, '
 /** The window data of a slug whose definition gives no agent default (`window_manager.data`). */
 export const WINDOW_DEFAULTS: WindowAgentDefaults = { layer: 'top', width: 320, height: 300, resizable: false }
 
-/** The text of the chip of a widget window in the frames of the events route (`window_manager.pill`). */
+/** The chip value of a widget window in the frames of the events route (`dock.terms`): the dock item shows it. */
 export interface WindowChip {
   title: string
   /** The value of the state key that `window.chip` names, as text. Missing without `window.chip`, or for no value. */
@@ -295,11 +296,10 @@ export interface WindowData {
   width: number
   height: number
   resizable: boolean
-  /** True while the window is a chip (`window_manager.pill`). Only the operator changes it. */
+  /** True while the window is an item in the dock (`dock.window`). Only the operator changes it. */
   minimised: boolean
-  /** The stored place of the chip (`window_manager.pill`). Missing when the chip has none: it then opens at the place of the window. */
-  chipX?: number
-  chipY?: number
+  /** The time of the last write of `minimised` true (`dock.window.items`). The oldest item is at the top of the dock. */
+  minimisedAt?: number
   /** The fields with an operator choice. */
   chosen: WindowChoice[]
   /** The look (`dock.look.record`): the operator choice, else the value of the live definition, else the default look. */
@@ -355,17 +355,15 @@ export interface WindowChange {
 
 /**
  * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
- * also `shown`, `minimised`, and `chipX`/`chipY`. Only the route takes them: the Close in the more menu of the pill
- * sends `shown` false, Minimise sends `minimised` true, a click on the chip sends `minimised` false, and a drag on the
- * chip sends `chipX` and `chipY` (`window_manager.pill`). The service method `setWindow` refuses them, so the panel
- * shows and hides a window only with `setWindowShown`, and an agent (`window_set`) can not change the shown state, the
- * minimised state, or the chip place.
+ * also `shown` and `minimised`. Only the route takes them: Close in the more menu of the header sends `shown` false,
+ * Minimise sends `minimised` true, and a click on an item of the dock sends `minimised` false (`dock.window`). The
+ * service method `setWindow` refuses them, so the panel shows and hides a window only with `setWindowShown`, and an
+ * agent (`window_set`) can not change the shown state or the minimised state. The route refuses `chipX` and `chipY` as
+ * unknown fields (`dock.window.chip`).
  */
 interface WindowRouteChange extends WindowChange {
   shown?: boolean
   minimised?: boolean
-  chipX?: number
-  chipY?: number
 }
 
 /**
@@ -501,10 +499,14 @@ const windowSchema = z.object({
   height: z.number().int().positive().optional(),
   resizable: z.boolean().optional(),
   minimised: z.boolean().optional(),
-  chipX: z.number().int().optional(),
-  chipY: z.number().int().optional(),
+  minimisedAt: z.number().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
   ...LOOK_RECORD_FIELDS,
+}).strict()
+/** dock.window.chip: the stored form also reads a record from before the dock. The start deletes its chip place. */
+const storedWindowSchema = windowSchema.extend({
+  ...LEGACY_WINDOW_FIELDS,
+  chosen: z.array(z.enum([...WINDOW_CHOICES, 'chipX', 'chipY'])).optional(),
 }).strict()
 const requestSchema = z.object({
   hash: z.string(),
@@ -523,7 +525,7 @@ export const widgetsDomain = defineDomain({
     state: domainTable(stateSchema),
     program: domainTable(programSchema),
     requests: domainTable(requestSchema),
-    windows: domainTable(windowSchema),
+    windows: domainTable(storedWindowSchema),
   },
 })
 
@@ -533,6 +535,8 @@ export type ProgramRecord = z.infer<typeof programSchema>
 type StoredRequest = z.infer<typeof requestSchema>
 type WriteMark = z.infer<typeof writeMarkSchema>
 export type WindowRecord = z.infer<typeof windowSchema>
+/** A stored window record, also of the format before the dock (`dock.window.chip`). */
+export type StoredWindowRecord = z.infer<typeof storedWindowSchema>
 
 /** A checked definition, as the runtime keeps it. */
 interface Registration {
@@ -651,25 +655,20 @@ function windowDefaults(slug: string, value: unknown): Registration['window'] {
 
 /**
  * Parse the body of `POST /api/widget-windows/<slug>` (`window_manager.route`) at the boundary.
- * @param route - true for the body of the route: it can also hold `shown`, the Close of the pill, and `minimised`, the
- *   Minimise of the pill and the click on the chip.
+ * @param route - true for the body of the route: it can also hold `shown`, the Close of the header, and `minimised`, the
+ *   Minimise of the header and the click on an item of the dock.
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
 function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
   const { layer, locked, x, y, width, height, reset, ...rest } = body as Record<string, unknown>
-  const { shown, minimised, chipX, chipY, ...others } = rest
+  const { shown, minimised, ...others } = rest
   const unknown = Object.keys(route ? others : rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, chipX and chipY, ' : ''}or reset`)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, ${route ? 'shown, minimised, ' : ''}or reset`)
   const change: WindowRouteChange = {}
   if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
   if (route && minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
-  if (route && (chipX !== undefined || chipY !== undefined)) {
-    if (!Number.isSafeInteger(chipX) || !Number.isSafeInteger(chipY)) refuse('chipX and chipY must come together, as whole numbers of screen points')
-    change.chipX = chipX as number
-    change.chipY = chipY as number
-  }
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
   if (x !== undefined || y !== undefined) {
@@ -685,7 +684,7 @@ function parseWindowChange(body: unknown, route = false): WindowRouteChange {
   }
   if (reset !== undefined) {
     if (reset !== true) refuse('reset must be true')
-    if (change.x !== undefined || change.chipX !== undefined) refuse('reset deletes the position, so it does not come with x and y or chipX and chipY')
+    if (change.x !== undefined) refuse('reset deletes the position, so it does not come with x and y')
     change.reset = true
   }
   if (Object.keys(change).length === 0) refuse('the body names no field of the window data')
@@ -1192,6 +1191,8 @@ export function apply(ctx: Context, config: Config): void {
   let domain: WidgetsDomain | undefined
 
   const ready = ctx.storageDomain.open(widgetsDomain).then(async (opened) => {
+    // dock.window.chip: one pass deletes the chip place of each record before any read of the window data.
+    for (const [slug, clean] of chipPlaceWrites(opened.table('windows').entries(), WINDOW_CHOICES)) await opened.table('windows').put(slug, clean)
     domain = opened
     const now = Date.now()
     const expired = [...opened.table('requests').entries()].filter(([, record]) => now - record.at > requestTtlMs).map(([key]) => key)
@@ -1320,7 +1321,7 @@ export function apply(ctx: Context, config: Config): void {
    */
   function windowRecord(slug: string): WindowRecord | undefined {
     try {
-      return domain?.table('windows').get(slug)
+      return withoutChipPlace(domain?.table('windows').get(slug), WINDOW_CHOICES)
     } catch (error) {
       if (!windowReadFailed) ctx.logger.warn(`widgets: the window data of the widget windows can not be read; each window shows with its defaults: ${errorText(error)}`)
       windowReadFailed = true
@@ -1334,7 +1335,7 @@ export function apply(ctx: Context, config: Config): void {
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
   /**
-   * window_manager.pill: the text of the chip of `slug`: the title, and the live value of the state key that
+   * dock.terms: the chip value of `slug` for its dock item: the title, and the live value of the state key that
    * `window.chip` of the definition names. A state that can not be read gives the title only.
    */
   function chipOf(slug: string): WindowChip {
@@ -1360,7 +1361,7 @@ export function apply(ctx: Context, config: Config): void {
   }
   /**
    * One frame of the events route for `slug`. An `added` frame carries the whole window data of its window in `window`,
-   * the shown state also in `shown`, and the text of its chip in `chip` (window_manager.pill).
+   * the shown state also in `shown`, and the title and the chip value of its dock item in `chip` (dock.window.items).
    */
   function pushEvent(message: { type: 'added' | 'removed', slug: string }): void {
     if (!windowed(message.slug)) return
@@ -1397,7 +1398,7 @@ export function apply(ctx: Context, config: Config): void {
     const rev = (change.value as { rev: number }).rev
     if (change.table === 'state') {
       push(change.key, { type: 'data', rev })
-      // window_manager.pill: the chip of a minimised window shows a live value of the state. Electron main gets the new
+      // dock.window.items: the item of a minimised window shows a live value of the state. Electron main gets the new
       // text in a `window` frame. A window that is not minimised gets the text with the frame of its Minimise.
       const record = windowed(change.key) && widgets.get(change.key)?.registration.window.chip !== undefined ? windowRecord(change.key) : undefined
       if (record?.minimised === true) {
@@ -2223,7 +2224,7 @@ export function apply(ctx: Context, config: Config): void {
   function changeWindow(slug: string, change: (current: WindowRecord | undefined) => WindowRecord | null | undefined): Promise<void> {
     const turn = async (): Promise<void> => {
       const table = (await ready).table('windows')
-      const next = change(table.get(slug))
+      const next = change(withoutChipPlace(table.get(slug), WINDOW_CHOICES))
       if (next === null) await table.delete(slug)
       else if (next !== undefined) await table.put(slug, next)
     }
@@ -2263,7 +2264,7 @@ export function apply(ctx: Context, config: Config): void {
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
    * `chosen`. `reset` deletes the position and its choice. `shown` is the Close of the pill (window_manager.pill): it
    * writes the shown state as the Hide of main does (main_widget.window_state), in the same record write, and `chosen`
-   * does not name it. `minimised` is the Minimise of the pill and the click on the chip: `chosen` names it. Only the
+   * does not name it. `minimised` is the Minimise of the header and the click on a dock item: `chosen` names it. Only the
    * route gives `shown` and `minimised`, always with `by` `operator`.
    *
    * window_manager.tools: a change of an agent (`by` is `agent`) keeps `chosen`. It reads `chosen` and the lock at its
@@ -2297,13 +2298,10 @@ export function apply(ctx: Context, config: Config): void {
       if (change.locked !== undefined) next.locked = change.locked
       if (change.shown !== undefined) next.shown = change.shown
       if (change.minimised !== undefined) next.minimised = change.minimised
+      if (change.minimised === true) next.minimisedAt = Date.now()
       if (change.x !== undefined && change.y !== undefined) {
         next.x = change.x
         next.y = change.y
-      }
-      if (change.chipX !== undefined && change.chipY !== undefined) {
-        next.chipX = change.chipX
-        next.chipY = change.chipY
       }
       if (change.width !== undefined && change.height !== undefined) {
         next.width = change.width
@@ -2313,12 +2311,8 @@ export function apply(ctx: Context, config: Config): void {
       if (change.reset === true) {
         delete next.x
         delete next.y
-        delete next.chipX
-        delete next.chipY
         chosen.delete('x')
         chosen.delete('y')
-        chosen.delete('chipX')
-        chosen.delete('chipY')
       }
       next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
       return next
