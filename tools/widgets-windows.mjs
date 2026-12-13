@@ -18,6 +18,8 @@
  * - window_manager.data: after a host restart, the hello frame gives the same values.
  * - dock.window: each Minimise writes minimisedAt, the route refuses chipX and chipY, and a host start deletes the chip
  *   place of a stored record from before the dock, one time (`tools/widgets-dock-window.mjs`).
+ * - dock.attention: an attention sets the dot of a minimised window only, the limit of 10 s holds, the dot stays through a
+ *   host start, and an open or a hide clears it (`tools/widgets-dock-attention.mjs`).
  * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
  *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
  *   Turn off and Turn on keep 400. An agent widget_remove and a widget_install keep 400. The Remove of main deletes the
@@ -47,6 +49,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
+import { attentionPart } from './widgets-dock-attention.mjs'
 import { dockPart } from './widgets-dock-window.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -418,6 +421,7 @@ async function hostPart() {
   const restarted = await helloWindow('sample')
   check('after a host restart, the hello frame gives the same values of sample', hasWindow(restarted, sampleWant), JSON.stringify(restarted))
   await dockPart({ windowRoute, helloWindow, openEvents, restart, home, check })
+  await attentionPart({ call, route, windowRoute, openEvents, helloWindow, restart, waitRows, check, work })
 
   // ---- window_manager.defaults: the agent defaults apply only to a new widget ----
   const template = await call('widget_template', { slug: SLUG, title: 'Windows Check' })
