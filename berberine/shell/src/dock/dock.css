@@ -17,4 +17,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 /* A glyph uses the system face at weight 600, as the icon of the panel does (`.brnem-look` of main.css): the Q of
    Bricolage Grotesque has a flat tail that reads as an underline. `text-box` trims the line to the cap height, so a
    glyph sits in the middle of the square, as a Lucide icon does. */
-.brnd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
+.brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
+/* dock.attention (dock.provisional): the dot is a circle of 8 points, a Hive fill with a Bark rim, at the top-right
+   corner of the item. It goes 2 points past the corner, so it stays inside the padding of the column also in the
+   jiggle. The jiggle is one rotation of 8 degrees to each side, three times in 600 ms. Only a page with no reduced
+   motion runs it: with prefers-reduced-motion: reduce, the item shows the dot only. */
+.brnd-dot { position: absolute; top: -2px; right: -2px; box-sizing: border-box; width: 8px; height: 8px; border-radius: 50%; background: #FFC41F; border: 1px solid #8A6608; pointer-events: none; }
+@keyframes brnd-jiggle {
+  0%, 100% { transform: rotate(0deg); }
+  8.33%, 41.67%, 75% { transform: rotate(-8deg); }
+  25%, 58.33%, 91.67% { transform: rotate(8deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brnd-icon[data-jiggle='true'] { animation: brnd-jiggle 600ms ease-in-out 1; }
+}

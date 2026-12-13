@@ -30,6 +30,11 @@ export interface DockItem {
   readonly value: string
   /** Undefined in a frame of an older Host: the item then shows the default glyph. */
   readonly look: DockLook | undefined
+  /**
+   * The time of the last accepted attention while the item has its dot (`dock.attention`), else undefined. The item
+   * shows the dot while it is set, and the dock page jiggles the item one time for a new value.
+   */
+  readonly attentionAt: number | undefined
 }
 
 /** One state message of Electron main to the dock page: the items, the oldest at the top, and the hover state. */
@@ -79,7 +84,8 @@ export function parseDockMessage(value: unknown): DockMessage | undefined {
   for (const entry of message.items) {
     const item = fields(entry)
     if (item === undefined || typeof item.slug !== 'string' || typeof item.title !== 'string' || typeof item.value !== 'string') return undefined
-    items.push({ slug: item.slug, title: item.title, value: item.value, look: parseDockLook(item.look) })
+    const attentionAt = typeof item.attentionAt === 'number' && Number.isSafeInteger(item.attentionAt) ? item.attentionAt : undefined
+    items.push({ slug: item.slug, title: item.title, value: item.value, look: parseDockLook(item.look), attentionAt })
   }
   return { items, hover: message.hover }
 }

@@ -98,30 +98,34 @@ function dockWant(area, count, hover) {
   return { x: area.x + area.width - 8 - width, y: area.y + Math.round((area.height - height) / 2), width, height }
 }
 
-/** Install the second widget from the template, and wait for its window. */
-async function installSecond({ deadline, mcpClient, withWidgetWindows, temp }) {
+/**
+ * Install a widget from the files of the template, and wait for its window. `tools/smoke-dock-attention.mjs` uses it too.
+ * @param {DockHelpers} helpers
+ * @param {string} [source] - the text of src/index.ts in place of the text of the template.
+ */
+export async function installWidget({ deadline, mcpClient, withWidgetWindows, temp }, slug, title, source) {
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const template = await tool('widget_template', { slug: SECOND, title: 'Dock Second' })
-  const dir = join(temp, SECOND)
+  const template = await tool('widget_template', { slug, title })
+  const dir = join(temp, slug)
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })
-    await writeFile(join(dir, file.path), file.text)
+    await writeFile(join(dir, file.path), source !== undefined && file.path === 'src/index.ts' ? source : file.text)
   }
   const installed = await tool('widget_install', { dir })
-  if (installed.isError || installed.body?.application !== 'applied') return { failed: `the install of ${SECOND} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}` }
+  if (installed.isError || installed.body?.application !== 'applied') return { failed: `the install of ${slug} failed: ${JSON.stringify(installed.body?.error ?? installed.body)}` }
   const loaded = await withWidgetWindows(deadline, `async function () {
     const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms) })
     for (const end = Date.now() + 20000; Date.now() < end; await sleep(100)) {
-      const entry = this.windows.get(${JSON.stringify(SECOND)})
+      const entry = this.windows.get(${JSON.stringify(slug)})
       if (entry !== undefined && !entry.window.isDestroyed() && entry.window.isVisible() && entry.loaded === true) return true
     }
     return false
   }`)
-  return { remove: () => tool('widget_remove', { slug: SECOND }), loaded }
+  return { remove: () => tool('widget_remove', { slug }), loaded }
 }
 
 /** Minimise of sample: the dock shows at its place with one item in the colour of sample, and no text at rest. */
@@ -238,7 +242,7 @@ export async function checkWmDock(helpers) {
   const first = await dockFirst(helpers)
   if (first.failed !== undefined) return `wm dock: ${first.failed}`
   const problems = []
-  const second = await installSecond(helpers)
+  const second = await installWidget(helpers, SECOND, 'Dock Second')
   if (second.failed !== undefined) return `wm dock: ${second.failed}`
   try {
     if (second.loaded !== true) return `wm dock: the window of ${SECOND} did not show`

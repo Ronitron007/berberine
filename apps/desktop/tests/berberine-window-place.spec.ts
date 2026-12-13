@@ -31,7 +31,7 @@ describe('the window place', () => {
   it('gives a new widget the layer top, no lock, no position, 320 by 300, no resize, and no Minimise', () => {
     expect(newWindowData()).toEqual({
       layer: 'top', locked: false, position: undefined, width: 320, height: 300, resizable: false, minimised: false,
-      minimisedAt: undefined,
+      minimisedAt: undefined, attentionAt: undefined,
     })
   })
 })
@@ -39,7 +39,7 @@ describe('the window place', () => {
 describe('the window data of the Host', () => {
   const host = {
     layer: 'top' as const, locked: false, position: { x: 40, y: 50 }, width: 400, height: 200, resizable: true,
-    minimised: false, minimisedAt: undefined,
+    minimised: false, minimisedAt: undefined, attentionAt: undefined as number | undefined,
   }
   const noChip = { title: undefined, value: undefined }
   const look = { icon: { lucide: 'bell' }, color: '#F5E663', foreground: '#0A0A0B' }
@@ -58,6 +58,18 @@ describe('the window data of the Host', () => {
     expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, chipY: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes', minimisedAt: 'now', look: { ...look, color: 'red' } }, undefined, { title: 4, value: '' }))
       .toEqual({ ...newWindowData(), shown: true, chip: noChip, look: undefined })
     expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
+  })
+
+  it('follows attentionAt only while the frame has the dot, and hides the dot under an open or a Close that waits (dock.attention)', () => {
+    expect(parseWindowData({ minimised: true, attention: true, attentionAt: 1800 }, true).attentionAt).toBe(1800)
+    for (const frame of [{ attentionAt: 1800 }, { attention: false, attentionAt: 1800 }, { attention: true, attentionAt: 'now' }, { attention: true }]) {
+      expect(parseWindowData({ minimised: true, ...frame }, true).attentionAt).toBeUndefined()
+    }
+    const dotted = { ...host, minimised: true, attentionAt: 1800 }
+    expect(withPending(dotted, undefined).attentionAt).toBe(1800)
+    expect(withPending(dotted, { layer: 'normal' }).attentionAt).toBe(1800)
+    expect(withPending(dotted, { minimised: false }).attentionAt).toBeUndefined()
+    expect(withPending(dotted, { shown: false }).attentionAt).toBeUndefined()
   })
 
   it('shows each choice that waits over the data of the Host', () => {

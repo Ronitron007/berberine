@@ -304,6 +304,7 @@ Each widget has one floating window. The user controls it on the window and in t
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
 9. Only the user shows or hides a window. You can read shown, but you can not set it.
 10. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
+11. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the user opens or hides the window. window_set does not change them.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -313,6 +314,7 @@ A widget is one TypeScript bundle: src/index.ts. It exports name, inject = ['wid
 apply calls ctx.widgets.register once. The definition has a slug, a title, a program, an initial state, and actions.
 An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
+To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the user opens or hides the window. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.

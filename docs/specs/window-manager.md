@@ -207,6 +207,10 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close." The tooltip of the lock mark says "Position locked. Click to unlock."
 
+- **Tooltip view:** the header draws each tooltip itself, as a small label below the control, 500 ms after the pointer stops on it. It does not use the HTML `title` attribute. On 2026-12-13 the operator saw the all-desktops mark with no tooltip: "no one can tell what it is about". The header code had a `title`, but the native tooltip did not show (inferred: a widget window is often not the key window of the active app). The label shows also when the window has no focus. Each mark and button keeps its `aria-label`.
+
+- **The all-desktops mark** uses the Lucide shape `pin`, not `layers`. A pin is the common sign for a window that stays on top.
+
 - **Inactive window:** the controls and the marks are grey while another window has the focus.
 
 - **Title:** the header shows the `title` of the widget definition. The shared shell does not draw its own title row. The guide tells agents that the header shows the title, so that a page does not show it two times.
@@ -547,7 +551,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
-| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `layers`, and `lock`. |
+| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `lock`. |
 | The lock mark | A click on it unlocks the window. The operator asked only for a mark. The header menu has no lock item. Thus the click is the direct way to unlock from the header. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |

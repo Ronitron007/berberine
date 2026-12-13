@@ -4,6 +4,7 @@
  * `index.ts` gives them the stored record and the live definition.
  * @module @berberine/widgets/window-data
  */
+import { attentionOf } from './attention.ts'
 import { resolveLook, type LookFields } from './look.ts'
 import type { WindowAgentDefaults, WindowChip, WindowData, WindowRecord } from './index.ts'
 
@@ -17,6 +18,8 @@ const CHIP_VALUE_MAX = 64
  *
  * dock.look.record: the look is the operator choice in the record, else the value of the live definition, else the
  * default look of the title and the slug ({@link resolveLook}).
+ *
+ * dock.attention: `attention` and `attentionAt` are present only while the dock item of the slug has its dot.
  * @param defaults - the window fields of the live definition, or the defaults when the slug is not live.
  * @param title - the title of the live definition, or the slug when the slug is not live.
  */
@@ -31,6 +34,7 @@ export function windowDataOf(slug: string, record: WindowRecord | undefined, def
     resizable: record?.resizable ?? defaults.resizable,
     minimised: record?.minimised ?? false,
     ...(record?.minimisedAt === undefined ? {} : { minimisedAt: record.minimisedAt }),
+    ...attentionOf(record),
     chosen: [...(record?.chosen ?? [])],
     look: resolveLook(lookChoices(record), defaults, title, slug),
   }

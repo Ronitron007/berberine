@@ -117,6 +117,9 @@ describe('the dock channel', () => {
     expect(parseDockMessage({ items: [{ ...item, look: 'x' }], hover: false })).toEqual({ items: [{ ...item, look: undefined }], hover: false })
     expect(parseDockMessage({ items: [{ ...item, value: 7 }], hover: false })).toBeUndefined()
     expect(parseDockMessage({ items: [], hover: 'yes' })).toBeUndefined()
+    // dock.attention: an item keeps a whole attentionAt, and a bad one gives no dot.
+    expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false })?.items[0]?.attentionAt).toBe(1800)
+    for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false })?.items[0]?.attentionAt).toBeUndefined()
     expect(parseDockCommand({ open: 'sample' })).toEqual({ open: 'sample' })
     for (const bad of [undefined, 'sample', { open: '' }, { open: 3 }]) expect(parseDockCommand(bad)).toBeUndefined()
   })
@@ -136,7 +139,7 @@ describe('the dock window', () => {
     vi.useRealTimers()
     fake.windows.length = 0
   })
-  const entry = (slug: string, minimisedAt: number) => ({ slug, title: slug, value: '', look: undefined, minimisedAt })
+  const entry = (slug: string, minimisedAt: number, attentionAt?: number) => ({ slug, title: slug, value: '', look: undefined, minimisedAt, attentionAt })
   const make = () => {
     const open = vi.fn()
     let cursor = { x: -1, y: -1 }
@@ -166,6 +169,22 @@ describe('the dock window', () => {
     dock.setItems([entry('sample', 3)])
     expect(fake.windows).toHaveLength(1)
     expect(window.visible).toBe(true)
+    dock.stop()
+  })
+
+  it('sends the attentionAt of an item to its page, and a new attentionAt alone sends a new state (dock.attention)', () => {
+    const { dock } = make()
+    dock.setItems([entry('sample', 1)])
+    const window = fake.windows.at(-1) as Window
+    window.webContents.emit('did-finish-load')
+    window.webContents.send.mockClear()
+    dock.setItems([entry('sample', 1, 1800)])
+    expect(window.webContents.send).toHaveBeenLastCalledWith(WIDGET_DOCK_IPC.state, {
+      items: [{ slug: 'sample', title: 'sample', value: '', look: undefined, attentionAt: 1800 }], hover: false,
+    })
+    window.webContents.send.mockClear()
+    dock.setItems([entry('sample', 1, 1800)])
+    expect(window.webContents.send).not.toHaveBeenCalled()
     dock.stop()
   })
 

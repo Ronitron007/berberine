@@ -6,7 +6,7 @@
  * writes no window data. A widget window shows with no focus at other times (`main_widget.window_state`).
  * @module berberine-window-front
  */
-import type { BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { isWidgetSlug } from './berberine-origin.ts'
 
 /** The IPC message of a front request of the Host, with `callId` and `slug`. The answer has the same type and id. */
@@ -37,4 +37,14 @@ export function frontWindow(window: Pick<BrowserWindow, 'isDestroyed' | 'isVisib
   window.show()
   window.focus()
   return true
+}
+
+/**
+ * The widget window that shows `page`, the webContents of its page view (`captureTarget` of berberine-windows.ts). The
+ * page is a view over the window, so the window is the one whose content view has it.
+ * @param page - the page of the slug, or undefined for a slug with no window.
+ */
+export function windowOfPage(page: object | undefined): BrowserWindow | undefined {
+  if (page === undefined) return undefined
+  return BrowserWindow.getAllWindows().find(window => window.contentView.children.some(view => 'webContents' in view && view.webContents === page))
 }
