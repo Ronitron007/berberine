@@ -8,7 +8,9 @@
  * hook of the smoke check), so the page never says where the mouse is: on hover, the dock grows to the left, and its
  * page shows the title and the chip value of each item. The page is a page of the shell build, loaded from its file.
  * It has the bar preload, which gives it the dock channel only. Electron main accepts a command only from the main
- * frame of the dock window, so no widget origin can reach the dock. A click on an item opens its window.
+ * frame of the dock window, so no widget origin can reach the dock. A click on an item opens its window. An item whose
+ * widget asked for attention carries `attentionAt` (`dock.attention`): the page shows the dot and jiggles the item one
+ * time for a new value. Electron main counts nothing: the runtime applies the limit.
  * @module berberine-dock
  */
 import { fileURLToPath } from 'node:url'
@@ -66,7 +68,7 @@ export class WidgetDock {
    * @param entries - one entry for each minimised widget whose window is shown, in any order.
    */
   setItems(entries: readonly WidgetDockEntry[]): void {
-    const items = dockOrder(entries).map(({ slug, title, value, look }) => ({ slug, title, value, look }))
+    const items = dockOrder(entries).map(({ slug, title, value, look, attentionAt }) => ({ slug, title, value, look, attentionAt }))
     if (JSON.stringify(items) === JSON.stringify(this.items)) return
     this.items = items
     if (items.length === 0) {

@@ -21,6 +21,7 @@ import { readJson, writeJsonSync } from './records.ts'
 import { shownRecord } from './window-shown.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipText, windowDataOf } from './window-data.ts'
+import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { chipPlaceWrites, LEGACY_WINDOW_FIELDS, withoutChipPlace } from './window-legacy.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -206,7 +207,7 @@ export class WidgetError extends Error {
 }
 
 /** What a handler gets as `w`. */
-export interface WidgetScope<S> {
+export interface WidgetScope<S> extends AttentionScope {
   /** The current state, read from memory. */
   readonly state: S
   /** Write the state with a synchronous transform. Refused after the call timed out. */
@@ -287,7 +288,7 @@ export interface WindowChip {
  * The whole window data of one slug (`window_manager.data`), as the frames `hello`, `added`, and `window` of the events
  * route carry it. `x` and `y` are missing when the window has no stored position: it then sits at the default position.
  */
-export interface WindowData {
+export interface WindowData extends AttentionFields {
   shown: boolean
   layer: WindowLayer
   locked: boolean
@@ -501,7 +502,7 @@ const windowSchema = z.object({
   minimised: z.boolean().optional(),
   minimisedAt: z.number().optional(),
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
-  ...LOOK_RECORD_FIELDS,
+  ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS,
 }).strict()
 /** dock.window.chip: the stored form also reads a record from before the dock. The start deletes its chip place. */
 const storedWindowSchema = windowSchema.extend({
@@ -581,7 +582,7 @@ export interface RegisteredRows {
 }
 
 /** The internal side of the service, made by `apply`. */
-interface Runtime {
+interface Runtime extends AttentionRuntime {
   /**
    * @param bundle - the module name of the Loader row that registers, when the caller has one.
    * @param builtIn - whether the code of that row is a built-in bundle. Safe mode calls it.
@@ -812,6 +813,11 @@ export class WidgetsService extends Service {
     if (late !== undefined) return Promise.reject(late)
     const by = options.by ?? `plugin:${this.ctx.fiber.name}`
     return runtimeOf(this).update(slug, fn as (state: unknown) => unknown, by) as Promise<S>
+  }
+
+  /** dock.attention: ask for the eye of the operator from outside a call, for example from a timer (`attention.ts`). */
+  attention(slug: string): Promise<void> {
+    return runtimeOf(this).attention(slug, this.ctx.fiber)
   }
 
   /**
@@ -1053,7 +1059,7 @@ interface Entry {
 }
 
 /** State of one running call or write. */
-interface Run {
+interface Run extends AttentionRun {
   readonly signal: AbortSignal | undefined
   readonly by: string
   readonly action: string | undefined
@@ -1187,6 +1193,7 @@ export function apply(ctx: Context, config: Config): void {
   const off = new Map<string, { title: string, message: string, agent: boolean }>()
   const events = new Set<OpenStream>()
   const slot = new AsyncLocalStorage<Slot>()
+  const attention = createAttention({ current: () => slot.getStore(), liveEntry, lateWrite, changeWindow, fail: (code, message) => new WidgetError(code, message), warn: (message) => { ctx.logger.warn(message) } })
   const inflight = new Map<string, { hash: string, promise: Promise<CallOutcome> }>()
   let domain: WidgetsDomain | undefined
 
@@ -1525,8 +1532,8 @@ export function apply(ctx: Context, config: Config): void {
    */
   function commitDraft(entry: Entry, run: Run): Promise<unknown> {
     const draft = run.draft
-    if (draft?.changed !== true) return Promise.resolve(undefined)
-    return store(entry, () => draft.data, run)
+    const stored = draft?.changed !== true ? Promise.resolve(undefined) : store(entry, () => draft.data, run)
+    return run.attention === true ? stored.then((value) => { attention.commit(entry.slug, run); return value }) : stored
   }
 
   async function writeNow(entry: Entry, fn: (state: unknown) => unknown, run: Run): Promise<unknown> {
@@ -1611,7 +1618,7 @@ export function apply(ctx: Context, config: Config): void {
         if (action.kind !== 'mutation') return Promise.reject(new WidgetError('handler-error', `the query ${action.name} cannot write`))
         return write(entry, fn, run)
       },
-      signal: run.signal,
+      signal: run.signal, attention: () => { attention.mark(run, action) },
     }
     const late = `${entry.slug}.${action.name} took longer than ${String(timeoutMs)} ms`
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -2298,7 +2305,7 @@ export function apply(ctx: Context, config: Config): void {
       if (change.locked !== undefined) next.locked = change.locked
       if (change.shown !== undefined) next.shown = change.shown
       if (change.minimised !== undefined) next.minimised = change.minimised
-      if (change.minimised === true) next.minimisedAt = Date.now()
+      dockChange(next, change)
       if (change.x !== undefined && change.y !== undefined) {
         next.x = change.x
         next.y = change.y
@@ -2363,6 +2370,7 @@ export function apply(ctx: Context, config: Config): void {
     },
     call: (slug, action, args, options) => admit(() => call(slug, action, args, options)),
     update: (slug, fn, by) => admit(() => update(slug, fn, by)),
+    attention: (slug, fiber) => admit(() => attention.request(slug, fiber)),
     setProgram: (slug, text, by) => admit(() => setProgram(slug, text, by)),
     programRecord,
     stateRecord,

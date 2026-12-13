@@ -45,6 +45,11 @@ export interface TestRunReport {
   actions: TestRunAction[]
   /** Uncaught exceptions and unhandled rejections: each one would end the host. */
   faults: { kind: 'uncaught-exception' | 'unhandled-rejection', message: string }[]
+  /**
+   * dock.attention: each attention that the stand-in stored, as the host would store it, in order: the slug, and the
+   * action whose commit stored it, or `outside` for a `ctx.widgets.attention` outside a call.
+   */
+  attention: { slug: string, by: string }[]
 }
 
 /** The rules of `buildRegistration` in `@berberine/widgets`. */
@@ -180,12 +185,16 @@ interface Call {
   ended: boolean
   /** True after the call ran past its limit. Then each write from its async context is refused, as in the host. */
   timedOut: boolean
+  /** dock.attention: true after `w.attention()` of the call. It is a part of the draft: only the commit stores it. */
+  attention?: boolean
 }
 
 /** The stand-in `widgets` service: it keeps the definitions and the state in memory. */
 class StandInWidgets extends Service {
   readonly defs: WidgetDefLike[] = []
   readonly states = new Map<string, unknown>()
+  /** dock.attention: the stored attentions, in order. */
+  readonly attentions: { slug: string, by: string }[] = []
   /** The async context of the running call, as `slot` of `@berberine/widgets`. */
   readonly calls = new AsyncLocalStorage<Call>()
 
@@ -219,6 +228,26 @@ class StandInWidgets extends Service {
     })
   }
 
+  /**
+   * `ctx.widgets.attention` (`dock.attention`), as `update` takes a write: in a call of the slug it is a part of the
+   * call, or a query gets the refusal of a write. Each other attention is stored at once.
+   */
+  attention(slug: string): Promise<void> {
+    if (!this.states.has(slug)) return Promise.reject(new Error(`no widget ${JSON.stringify(slug)}`))
+    const call = this.calls.getStore()
+    if (call?.timedOut === true) return Promise.reject(new Error('a write after the timeout was refused'))
+    if (call?.slug === slug && !call.ended) return settle(() => { this.ask(call) }).then(() => undefined)
+    this.attentions.push({ slug, by: 'outside' })
+    return Promise.resolve()
+  }
+
+  /** `w.attention()` of a call: a query can not ask, and a call that ended can not ask. */
+  ask(call: Call): void {
+    if (call.query) throw new Error(`the query ${call.name} cannot write`)
+    if (call.ended) throw new Error(`a write after the call ${call.name} ended was refused`)
+    call.attention = true
+  }
+
   /** The draft of the call. The first read or write starts it as a deep copy of the stored state. */
   draftOf(call: Call): { data: unknown, changed: boolean } {
     call.draft ??= { data: structuredClone(this.states.get(call.slug)), changed: false }
@@ -244,9 +273,10 @@ class StandInWidgets extends Service {
     return structuredClone(this.states.get(call.slug))
   }
 
-  /** Store the draft of a call that ended with success, in one step. A call with no `w.update` stores nothing. */
+  /** Store the draft of a call that ended with success, in one step, with its attention. A call with no `w.update` stores no state. */
   commit(call: Call): void {
     if (call.draft?.changed === true) this.states.set(call.slug, call.draft.data)
+    if (call.attention === true) this.attentions.push({ slug: call.slug, by: call.name })
   }
 }
 
@@ -282,6 +312,7 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
       ? Promise.reject(new Error(`the query ${action.name} cannot write`))
       : widgets.stage(call, fn),
     signal: AbortSignal.timeout(ACTION_LIMIT_MS),
+    attention: () => { widgets.ask(call) },
   }
   let timer: NodeJS.Timeout | undefined
   try {
@@ -311,7 +342,7 @@ async function main(): Promise<void> {
   const [file, windowArg] = process.argv.slice(2)
   if (file === undefined) throw new Error('usage: testrun-child.js <bundle.js> <windowMs>')
   const windowMs = Number(windowArg ?? 1500)
-  const report: TestRunReport = { applyError: null, widgets: [], actions: [], faults: [] }
+  const report: TestRunReport = { applyError: null, widgets: [], actions: [], faults: [], attention: [] }
   process.on('uncaughtException', (error) => { report.faults.push({ kind: 'uncaught-exception', message: textOf(error) }) })
   process.on('unhandledRejection', (error) => { report.faults.push({ kind: 'unhandled-rejection', message: textOf(error) }) })
   setInterval(() => { out('HB') }, 100).unref()
@@ -346,6 +377,7 @@ async function main(): Promise<void> {
   }
   out('STEP timers')
   await new Promise((resolve) => { setTimeout(resolve, windowMs) })
+  report.attention = widgets.attentions
   out(`RESULT ${JSON.stringify(report)}`)
   process.exit(0)
 }

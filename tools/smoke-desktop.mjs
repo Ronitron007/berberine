@@ -149,7 +149,10 @@
  * top. On hover the dock is 220 points wide and shows the title and the chip value, and the check saves dock.png in
  * $TMPDIR/berberine-wm-dock/. A state write of sample changes its value. A click on the item opens the window at its
  * last size and place with the focus, and the record has minimised false. With no item left, the dock does not show,
- * and Electron main has no chip window. A script in the page of sample finds no dock element. A
+ * and Electron main has no chip window. A script in the page of sample finds no dock element. An action of a minimised
+ * test widget that calls w.attention() starts one jiggle animation of its item and shows the dot, and the check saves
+ * attention.png in $TMPDIR/berberine-wm-dock/. A click on the item clears the dot. With reduced motion, the item shows
+ * the dot with no animation (dock.attention, tools/smoke-dock-attention.mjs). A
  * script in the page of sample finds no header element and no window button, and its call of
  * /api/widget-windows/sample gets 404.
  * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
@@ -220,6 +223,7 @@ import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from '.
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
+import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { pickLooks, tileLook } from './smoke-main-look.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
@@ -1485,6 +1489,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmHostDown(deadline)
     ?? await checkWmClose(deadline)
     ?? await checkWmDock({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, findWidgetPage, evaluate, saveWmShot, temp, note })
+    ?? await checkWmAttention({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, saveWmShot, temp, note })
   if (failed !== undefined) return failed
   // The page of sample is agent code. It must not reach the header: the header is in another view. It must not reach the
   // window route of the operator either (window_manager.route): its widget origin gives 404. The page starts under the

@@ -436,7 +436,8 @@ export class DesktopWidgetWindows {
       .filter(([slug, entry]) => entry.shown && !entry.window.isDestroyed() && this.data.get(slug)?.minimised === true)
       .map(([slug]) => {
         const text = this.chipTexts.get(slug)
-        return { slug, title: text?.title ?? slug, value: text?.value ?? '', look: this.looks.get(slug), minimisedAt: this.data.get(slug)?.minimisedAt }
+        const data = this.data.get(slug)
+        return { slug, title: text?.title ?? slug, value: text?.value ?? '', look: this.looks.get(slug), minimisedAt: data?.minimisedAt, attentionAt: data?.attentionAt }
       })
     this.dock.setItems(items)
   }
@@ -755,6 +756,7 @@ export class DesktopWidgetWindows {
     if (entry === undefined || data === undefined || entry.window.isDestroyed() || data.minimised === minimised) return
     data.minimised = minimised
     if (minimised) data.minimisedAt = Date.now()
+    else data.attentionAt = undefined
     this.present(slug, entry)
     this.choose(slug, { minimised })
   }

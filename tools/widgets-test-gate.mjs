@@ -19,6 +19,10 @@
  *   `readCount`. No write of a refused query is stored. The write of a `writeLater` timer is stored, the late write of
  *   `writeAfterTimeout` is refused, and the report has no fault. `readTwice` reads the stored state at each read, so its
  *   second read shows the write of the `writeLater` timer.
+ * - The widget of tools/fixtures/attention-widget.mjs (unit dock.attention, spec dock.attention): the stand-in takes
+ *   `w.attention()` and `ctx.widgets.attention` with the rules of the host. `askInQuery` gives `threw` with the refusal
+ *   text of a write, and `askThenThrow` gives `threw` and stores no attention. The report names two stored attentions:
+ *   the commit of `ask`, and the timer of `askLater` outside a call. The gate passes with no fault.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -28,6 +32,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widget.mjs'
 import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
 import { queryWriteSource } from './fixtures/query-write-widget.mjs'
@@ -192,6 +197,19 @@ try {
     query('writeAfterTimeout')?.outcome === 'threw' && /^no answer in /.test(query('writeAfterTimeout')?.message ?? '') && queryReport?.faults.length === 0, queryDetail)
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
+
+  // dock.attention: the attention of a call is a part of its draft, and a query can not ask.
+  const asks = await testRun(bundle('attention', attentionSource('attention-gate')), undefined)
+  const askReport = reportOf(asks.run)
+  const ask = (name) => askReport?.actions.find((entry) => entry.name === name)
+  const askDetail = `${describe(asks)} actions=${JSON.stringify(askReport?.actions)} attention=${JSON.stringify(askReport?.attention)} faults=${JSON.stringify(askReport?.faults)}`
+  check('dock.attention: w.attention() in a query gives threw with the refusal text of a write',
+    ask('askInQuery')?.outcome === 'threw' && ask('askInQuery')?.message === 'the query askInQuery cannot write', askDetail)
+  check('dock.attention: a mutation that calls w.attention() and then throws gives threw and stores no attention',
+    ask('askThenThrow')?.outcome === 'threw' && ask('askThenThrow')?.message === ATTENTION_THROW_TEXT && !askReport?.attention?.some((entry) => entry.by === 'askThenThrow'), askDetail)
+  check('dock.attention: the commit of ask and the timer of askLater each store one attention, and the gate passes with no fault',
+    ask('ask')?.outcome === 'ok' && ask('askLater')?.outcome === 'ok' && asks.test?.ok === true && askReport?.faults.length === 0
+      && JSON.stringify(askReport?.attention) === JSON.stringify([{ slug: 'attention-gate', by: 'ask' }, { slug: 'attention-gate', by: 'outside' }]), askDetail)
 
   // commit.runtime: the draft starts at the first w.state read, and only a draft that w.update changed is stored, as in
   // the host. An in-place change of w.state with no w.update stores nothing.
