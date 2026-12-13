@@ -1,9 +1,8 @@
 /**
- * The controls and the fields of one widget (`main_widget.widgets`). The tiles, the cards, and the detail view of the
- * Widgets tab (`widget-board.tsx`) use them. The detail view reads the query `widget` of main. A tile reads it when the
- * pointer enters its body or the body gets focus, so the detail usually shows at once. On a change frame, only an open
- * detail reads `widget` again; a closed tile reads it again at the next pointer enter, focus, or open
- * (`main_widget.refresh.prefetch`). The controls are Show or Hide for a widget with a window
+ * The controls and the fields of one widget (`main_widget.widgets`). The rows and the detail view of the Widgets tab
+ * (`widget-board.tsx`, `list-row.tsx`) use them. The detail view reads the query `widget` of main. A row reads it when
+ * the pointer enters it or its body gets focus, so the detail usually shows at once. On a change frame, only an open
+ * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Show or Hide for a widget with a window
  * (`main_widget.window_state`), Turn off or Turn on, Reload for a failed widget, and Remove for an agent widget. A widget
  * with a window also shows its layer, its lock, and its position, with a switch for the layer, a switch for the lock,
  * and Reset position (`window_manager.panel`).
@@ -114,11 +113,11 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
 
 /**
  * Show or Hide for a widget with a window, Turn off or Turn on, Reload for a failed widget or a widget that safe mode
- * keeps off, and Remove for an agent widget. Remove asks first. A refusal shows under the buttons.
+ * keeps off, and Remove for an agent widget. Remove asks first, or at once with `confirmRemove`. A refusal shows below.
  */
-export function Controls({ widget, control }: { widget: Widget, control: RowControl }) {
+export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
   const { busy, error } = control
-  const [confirming, setConfirming] = useState(false)
+  const [confirming, setConfirming] = useState(confirmRemove && widget.agent)
   const name = widget.title ?? widget.slug
 
   async function run(which: Control): Promise<void> {
@@ -372,11 +371,11 @@ function kindLine(widget: Widget): string {
 }
 
 /**
- * The detail view of one widget (`main_widget.widgets`): the icon (`dock.look.panel`), the title, the kind, and the status, then the controls, then
- * the window, then the fields of the query `widget` under one closed line, Details. That line shows the slug and the
- * state rev.
+ * The detail view of one widget (`main_widget.widgets.list`): the icon button of the look (`dock.look.panel`), the title,
+ * the kind, and the status, then the controls, then the window, then the fields of the query `widget` under one closed
+ * line, Details. That line shows the slug and the state rev.
  */
-export function DetailView({ widget, detail, control, onBack, icon }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode }) {
+export function DetailView({ widget, detail, control, onBack, icon, confirmRemove }: { widget: Widget, detail: DetailCache, control: RowControl, onBack: () => void, icon?: ReactNode, confirmRemove?: boolean }) {
   const { fetch } = detail
   // An open detail reads `widget` at the open, and again at each change frame and after each control.
   useEffect(() => { fetch() }, [fetch])
@@ -392,9 +391,10 @@ export function DetailView({ widget, detail, control, onBack, icon }: { widget: 
     <div className="brnem-detail" data-brne="widget-details">
       <button type="button" className="brnem-back" onClick={onBack} data-brne="detail-back">‹ Widgets</button>
       <div className="brnem-detail-head">
-        <span className="flex min-w-0 flex-col">
-          <h2 className="brnem-detail-title">{icon}{widget.title ?? widget.slug}</h2>
-          <span className="brnem-tile-sub">
+        {icon}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <h2 className="brnem-detail-title">{widget.title ?? widget.slug}</h2>
+          <span className="brnem-detail-sub">
             {kindLine(widget)}
             {control.busy === undefined ? null : <span data-brne="row-busy"> · {BUSY_TEXT[control.busy]}</span>}
           </span>
@@ -402,7 +402,7 @@ export function DetailView({ widget, detail, control, onBack, icon }: { widget: 
         <StatusPill status={widget.status} />
       </div>
       <StatusCallout widget={widget} />
-      <Controls widget={widget} control={control} />
+      <Controls widget={widget} control={control} confirmRemove={confirmRemove ?? false} />
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>

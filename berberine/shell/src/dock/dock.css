@@ -14,9 +14,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: transparent;
 .brnd-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--brnd-muted); }
 .brnd-value { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-variant-numeric: tabular-nums; }
 .brnd-dock[data-hover='true'] .brnd-item:hover .brnd-title { color: var(--brnd-fg); }
-/* A glyph uses the system face: the Q of Bricolage Grotesque has a flat tail that reads as an underline. `text-box`
-   trims the line to the cap height, so a glyph sits in the middle of the square, as a Lucide icon does. */
-.brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 700; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
+/* A glyph uses the system face at weight 600, as the icon of the panel does (`.brnem-look` of main.css): the Q of
+   Bricolage Grotesque has a flat tail that reads as an underline. `text-box` trims the line to the cap height, so a
+   glyph sits in the middle of the square, as a Lucide icon does. */
+.brnd-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 6px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 13px; font-weight: 600; line-height: 1; text-decoration: none; text-box: trim-both cap alphabetic; }
 /* dock.attention (dock.provisional): the dot is a circle of 8 points, a Hive fill with a Bark rim, at the top-right
    corner of the item. It goes 2 points past the corner, so it stays inside the padding of the column also in the
    jiggle. The jiggle is one rotation of 8 degrees to each side, three times in 600 ms. Only a page with no reduced

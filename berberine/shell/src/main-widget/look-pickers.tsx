@@ -1,8 +1,9 @@
 /**
- * The pickers of the section "Icons and colours" (spec `dock`, part `dock.look.panel`). The section loads this module in
- * a lazy chunk when the operator opens a picker, so the start load of the panel holds neither the names of the icon set
- * nor `react-colorful`.
+ * The pickers of the look popover of the detail (spec `dock`, part `dock.look.panel`, `look-popover.tsx`). The popover
+ * loads this module in a lazy chunk when it opens, so the start load of the panel holds neither the names of the icon
+ * set nor `react-colorful`.
  * - The icon picker: a search field that matches the name of a Lucide icon, a grid of the matches, and a glyph field.
+ *   With an empty search, the grid shows the icons that match the title, then a starter set of common icons.
  * - The colour picker: the hex picker of `react-colorful`, with a colour area, a hue slider, and a hex field. It is not
  *   the native colour field: on macOS that field opens a separate window, and the panel closes on a loss of focus.
  * @module @berberine/shell/main-widget/look-pickers
@@ -17,6 +18,15 @@ import type { Look } from './schema.ts'
 
 /** The most icons that the grid shows at one time. Each icon loads in a chunk of its own, so the grid stays small. */
 const GRID_LIMIT = 48
+/** The most icons of the grid with an empty search that match the words of the title. */
+const TITLE_LIMIT = 16
+/** The icons that the grid shows after the matches of the title when the search is empty: common icons, not A to Z. */
+export const STARTER_ICONS = [
+  'bell', 'calendar', 'clock', 'timer', 'music', 'message-square', 'notebook', 'pen-tool', 'chart-line', 'list-checks',
+  'inbox', 'star', 'heart', 'home', 'sun', 'moon', 'cloud', 'zap', 'flame', 'coffee', 'book', 'camera', 'map', 'globe',
+  'folder', 'file-text', 'terminal', 'code', 'cpu', 'shield', 'lock', 'key', 'user', 'users', 'mail', 'phone',
+  'gamepad-2', 'trophy', 'target', 'rocket',
+] as const
 /** The wait after the last move of the colour picker before the page stores the colour. */
 const COLOR_SETTLE_MS = 250
 /** A complete hex colour. The hex field of `react-colorful` also gives the short form `#RGB` while the operator types. */
@@ -28,11 +38,24 @@ export function matchIcons(query: string, names: readonly string[] = iconNames):
   return names.filter((name) => words.every((word) => name.includes(word)))
 }
 
+/**
+ * The icons of the grid with an empty search: first the names with a part that is a word of `title`, or that starts
+ * with a word of three or more letters (at most {@link TITLE_LIMIT}), then {@link STARTER_ICONS}. "Music" gives `music`,
+ * `music-2`, and `list-music` first.
+ */
+export function suggestIcons(title: string, names: readonly string[] = iconNames): string[] {
+  const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
+  const fits = (part: string): boolean => words.some((word) => part === word || (word.length >= 3 && part.startsWith(word)))
+  const known = new Set(names)
+  const fromTitle = words.length === 0 ? [] : names.filter((name) => name.split('-').some(fits)).slice(0, TITLE_LIMIT)
+  return [...new Set([...fromTitle, ...STARTER_ICONS.filter((name) => known.has(name))])]
+}
+
 /** The icon picker. `onPick` gets the chosen icon: a Lucide name from the grid, or the text of the glyph field. */
 export function IconPicker({ name, current, onPick }: { name: string, current: Look['icon'] | undefined, onPick: (icon: Look['icon']) => void }) {
   const [query, setQuery] = useState('')
   const [glyph, setGlyph] = useState(current !== undefined && 'glyph' in current ? current.glyph : '')
-  const matches = matchIcons(query)
+  const matches = query.trim() === '' ? suggestIcons(name) : matchIcons(query).slice(0, GRID_LIMIT)
   const chosen = current !== undefined && 'lucide' in current ? current.lucide : undefined
   function submitGlyph(event: SyntheticEvent<HTMLFormElement>): void {
     event.preventDefault()
@@ -40,19 +63,17 @@ export function IconPicker({ name, current, onPick }: { name: string, current: L
   }
   return (
     <div className="brnem-picker" data-brne="icon-picker">
-      <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder={`Search ${String(iconNames.length)} icons`}
+      <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="Search icons"
         aria-label={`Search the icons for ${name}`} spellCheck={false} autoComplete="off" autoFocus data-brne="icon-search" />
       <div className="brnem-icon-grid" role="group" aria-label={`Icons for ${name}`}>
-        {matches.slice(0, GRID_LIMIT).map((icon) => (
+        {matches.map((icon) => (
           <button key={icon} type="button" className="brnem-icon-choice" title={icon} aria-label={icon} aria-pressed={icon === chosen}
             onClick={() => { onPick({ lucide: icon }) }} data-brne="icon-choice" data-icon={icon}>
             <LucideIcon name={icon} size={16} />
           </button>
         ))}
       </div>
-      <span className="brnem-section-note" data-brne="icon-count">
-        {matches.length === 0 ? 'No icon matches the search.' : matches.length > GRID_LIMIT ? `${String(GRID_LIMIT)} of ${String(matches.length)} icons. Type to narrow the search.` : `${String(matches.length)} icons.`}
-      </span>
+      {matches.length === 0 ? <span className="brnem-section-note" data-brne="icon-count">No icon matches the search.</span> : null}
       <form className="brnem-glyph-row" onSubmit={submitGlyph}>
         <Input value={glyph} onChange={(event) => { setGlyph(event.target.value) }} placeholder="1 or 2 letters"
           aria-label={`A glyph for ${name}: one or two characters`} spellCheck={false} autoComplete="off" data-brne="glyph-field" />

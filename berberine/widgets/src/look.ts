@@ -139,12 +139,18 @@ export function defaultColor(slug: string): string {
 }
 
 /**
- * The default glyph (`dock.look.default`): the first letter or digit of the title, in capitals. A title with no letter
- * and no digit gives the first letter of the slug, and a slug with no letter gives its first character.
+ * The default glyph (`dock.look.default`): the first letter or digit of each of the first two words of the title, in
+ * capitals. A space, a hyphen, or an underscore ends a word, and a word with no letter and no digit does not count. A
+ * title with no letter and no digit gives the first letter of the slug, and a slug with no letter gives its first
+ * character. Each capital keeps one code point, so "ß" gives "S", and the glyph has at most two characters.
  */
 export function defaultGlyph(title: string, slug: string): string {
-  const first = /[\p{L}\p{N}]/u.exec(title)?.[0] ?? /\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)
-  return /^.{1,2}/su.exec(first.toUpperCase())?.[0] ?? first
+  const firsts = title.split(/[\s_-]+/u).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []).slice(0, 2)
+  const letters = firsts.length > 0 ? firsts : [/\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)]
+  return letters.map((letter) => {
+    const point = letter.toUpperCase().codePointAt(0)
+    return point === undefined ? letter : String.fromCodePoint(point)
+  }).join('')
 }
 
 /** The relative luminance of a colour `#rrggbb` (WCAG 2). */

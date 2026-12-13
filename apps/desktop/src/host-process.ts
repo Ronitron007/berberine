@@ -19,6 +19,7 @@ import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from 
 import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
 // berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
+import { FRONT_MESSAGE, parseFrontRequest } from './berberine-window-front.ts'
 // berberine-trim: added import; window_manager.shortcuts. The Host passes the requests of the section Shortcuts.
 import { parseShortcutsRequest, SHORTCUTS_MESSAGE, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsRequest } from './berberine-shortcuts.ts'
 import { parsePluginOperationRecord, type PluginOperationRecord, type PluginOperationRunId } from '@deepseek-ai/dsh-plugin-manager/diagnostic'
@@ -100,6 +101,8 @@ type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMc
   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
   | { readonly type: 'berberine-quit'; readonly callId: number }
   | ({ readonly type: 'berberine-shortcuts' } & ShortcutsRequest)
+  // berberine-trim: added member; main_widget.widgets.list. The front request of a row click of the panel.
+  | { readonly type: 'berberine-window-front'; readonly callId: number; readonly slug: string }
 
 // berberine-trim: agent_library.build_gate.render. The berberine events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
@@ -181,6 +184,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // berberine-trim: added case; window_manager.shortcuts.
     case SHORTCUTS_MESSAGE:
       return parseShortcutsRequest(candidate) !== undefined
+    // berberine-trim: added case; main_widget.widgets.list.
+    case FRONT_MESSAGE:
+      return parseFrontRequest(candidate) !== undefined
     case 'ready':
       return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
@@ -302,6 +308,8 @@ export interface DesktopHostProcessOptions {
   readonly onQuit?: () => void
   // berberine-trim: added option; window_manager.shortcuts. Runs one request of the section Shortcuts.
   readonly onShortcuts?: (request: ShortcutsOp) => Promise<ShortcutsAnswer>
+  // berberine-trim: added option; main_widget.widgets.list. Brings the widget window of a slug to the front with focus.
+  readonly onFront?: (slug: string) => boolean
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -429,6 +437,12 @@ export class DesktopHostProcess {
       else if (message.type === 'berberine-shortcuts') {
         const request = parseShortcutsRequest(message)
         if (request !== undefined) this.shortcuts(child, request)
+      }
+      // berberine-trim: added branch; main_widget.widgets.list.
+      else if (message.type === 'berberine-window-front') {
+        const front = this.options.onFront?.(message.slug) ?? false
+        // A Host that exited during the call gets no answer.
+        if (child.connected) child.send({ type: FRONT_MESSAGE, callId: message.callId, front }, (_error) => {})
       }
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true

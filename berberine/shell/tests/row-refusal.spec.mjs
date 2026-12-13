@@ -1,8 +1,8 @@
 /**
- * The refusal of a tile control of the Widgets tab of main (spec main_widget, part main_widget.widgets, unit main.tiles).
- * A refused control of a tile shows the text of the refusal and its next step as an alert. The alert is outside the body
- * of the tile, so the aria-label of the body does not hide it. Show all calls each widget after a refusal, and shows
- * each refusal. A tile that becomes a card keeps its node and its refusal.
+ * The refusal of a row control of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit
+ * main.rows). A refused control of a row shows the text of the refusal and its next step as an alert. The alert is
+ * outside the body of the row, so the aria-label of the body does not hide it. Show all calls each widget of its group
+ * after a refusal, and shows each refusal. A row that moves to the group Needs attention keeps its node and its refusal.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -29,26 +29,26 @@ afterEach(() => {
 const widgets = [{ slug: 'shown', title: 'Shown', status: { kind: 'live' }, agent: false, window: 'shown', windowData: { layer: 'top', locked: false } }]
 const refusal = { ok: false, code: 'no-window', message: 'The widget has no window now.', nextStep: 'Turn the widget on, then try again.' }
 
-describe('main_widget.widgets: the refusal of a tile control', () => {
-  it('shows the text and the next step as an alert outside the body of the tile', async () => {
+describe('main_widget.widgets.list: the refusal of a row control', () => {
+  it('shows the text and the next step as an alert outside the body of the row', async () => {
     const tools = { callTool: () => Promise.resolve({ content: [], structuredContent: refusal }) }
     const node = document.createElement('div')
     document.body.append(node)
     const root = createRoot(node)
     act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets, onChanged: () => {} }))) })
     mounted = { root, node }
-    const tile = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
+    const row = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
     await act(async () => {
-      tile.querySelector('[data-brne=eye]').click()
+      row.querySelector('[data-brne=eye]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
-    const alert = tile.querySelector('[role=alert]')
+    const alert = row.querySelector('[role=alert]')
     expect(alert?.textContent).toContain(refusal.message)
     expect(alert?.textContent).toContain(refusal.nextStep)
-    expect(tile.querySelector('[data-brne=row-toggle]').contains(alert)).toBe(false)
+    expect(row.querySelector('[data-brne=row-toggle]').contains(alert)).toBe(false)
   })
 
-  it('keeps the refusal when the tile becomes a card', async () => {
+  it('keeps the refusal when the row moves to the group Needs attention', async () => {
     const tools = { callTool: () => Promise.resolve({ content: [], structuredContent: refusal }) }
     const node = document.createElement('div')
     document.body.append(node)
@@ -56,16 +56,16 @@ describe('main_widget.widgets: the refusal of a tile control', () => {
     const board = (list) => h(CallProvider, { tools }, h(WidgetBoard, { widgets: list, onChanged: () => {} }))
     act(() => { root.render(board(widgets)) })
     mounted = { root, node }
-    const tile = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
+    const row = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
     await act(async () => {
-      tile.querySelector('[data-brne=eye]').click()
+      row.querySelector('[data-brne=eye]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
     act(() => { root.render(board([{ ...widgets[0], status: { kind: 'failed', reason: 'it threw' } }])) })
-    const card = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
-    expect(card.dataset.face).toBe('card')
-    expect(card).toBe(tile)
-    expect(card.querySelector('[role=alert]')?.textContent).toContain(refusal.message)
+    const moved = node.querySelector('[data-brne=widget-row][data-slug="shown"]')
+    expect(moved.dataset.group).toBe('attention')
+    expect(moved).toBe(row)
+    expect(moved.querySelector('[role=alert]')?.textContent).toContain(refusal.message)
   })
 
   it('Show all calls each widget after a refusal, and shows each refusal', async () => {

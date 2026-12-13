@@ -69,6 +69,8 @@ export const WidgetSchema = z.object({
   }).optional(),
   /** The icon and the colour (`dock.look.record`). main gives it for each row; a row without it shows no icon square. */
   look: LookSchema.optional(),
+  /** The live value of the chip (`window_manager.pill`): the state key that `window.chip` names, as text. The row shows it muted. */
+  chip: z.string().optional(),
 })
 export type Widget = z.infer<typeof WidgetSchema>
 

@@ -71,7 +71,7 @@ export async function lookPart(host) {
   const afterReinstall = await helloWindow(LOOK_SLUG)
   check('setLook of main stores the colour as an operator choice, and a reinstall with another colour keeps it',
     set.body?.result?.ok === true && set.body.result.look?.color === '#00ff00' && afterReinstall?.look?.color === '#00ff00'
-      && afterReinstall.chosen?.includes('color') === true && afterReinstall.look.icon?.glyph === 'W',
+      && afterReinstall.chosen?.includes('color') === true && afterReinstall.look.icon?.glyph === 'WC',
     JSON.stringify({ set: set.body, hello: afterReinstall }))
   const off = await route('main', 'turnOff', { slug: LOOK_SLUG })
   await waitRows((rows) => rows.get(LOOK_SLUG)?.status?.kind === 'turned-off')
@@ -98,7 +98,7 @@ export async function lookPart(host) {
   await sleep(500)
   const freshHello = await helloWindow(LOOK_SLUG)
   check('the Remove of main clears the choice: the next install gives the look of the definition',
-    removed.body?.result?.ok === true && !fresh.isError && freshHello?.look?.color === '#123456' && freshHello.look.icon?.glyph === 'W'
+    removed.body?.result?.ok === true && !fresh.isError && freshHello?.look?.color === '#123456' && freshHello.look.icon?.glyph === 'WC'
       && freshHello.chosen?.includes('color') === false && freshHello.chosen.includes('icon') === false,
     JSON.stringify({ removed: removed.body?.result, fresh: fresh.body?.error ?? fresh.body?.application, hello: freshHello }))
 
