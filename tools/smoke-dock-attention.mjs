@@ -132,10 +132,10 @@ async function openPart(helpers, problems) {
   const opened = await wmMain(deadline, `
     const clicked = await clickItem(${S})
     if (typeof clicked === 'string') return { failed: clicked }
-    const entry = this.windows.get(${S})
-    for (const end = Date.now() + 5000; Date.now() < end && !(entry?.window.isVisible() === true && this.host.get(${S})?.minimised === false); await sleep(50)) { /* wait */ }
+    const opened = this.windows.get(${S})
+    for (const end = Date.now() + 5000; Date.now() < end && !(opened?.window.isVisible() === true && this.host.get(${S})?.minimised === false); await sleep(50)) { /* wait */ }
     hover({ x: -100000, y: -100000 })
-    return { visible: entry?.window.isVisible() === true, host: this.host.get(${S}) ?? null }`)
+    return { visible: opened?.window.isVisible() === true, host: this.host.get(${S}) ?? null }`)
   const again = await minimise(helpers)
   note(`wm attention open: ${JSON.stringify({ opened, again })}`)
   if (opened?.failed !== undefined) problems.push(String(opened.failed))
