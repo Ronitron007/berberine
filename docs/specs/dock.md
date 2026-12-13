@@ -97,7 +97,7 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - The runtime stores `minimised: false` of a Show as an operator choice, as a click on an item does.
 
-- Show all and Hide all keep their sets (`main_widget.widgets`). Show all does not open a minimised window.
+- Show all and Hide all act on one group of the list (`main_widget.widgets.list`). Hide all of On screen hides those windows. Show all of In dock opens the minimised windows, and Show all of Hidden shows the hidden ones. The list of `main.rows` replaced the one Show all of the tile grid on 2026-12-13.
 
 - The label of the eye names its action: "Hide <title>", "Show <title>", or "Open <title>". The `title` attribute gives the same text as a tooltip.
 
