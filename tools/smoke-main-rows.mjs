@@ -17,7 +17,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
 
 /** The folder of the screenshots of the list: list-12.png, look.png, detail.png, and failed.png. */
-export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-list')
+export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-rows')
 const SAMPLE = '[data-brne=widget-row][data-slug="sample"]'
 const PICKED = { icon: 'lucide:bell', color: '#f5e663', foreground: 'rgb(10, 10, 11)' }
 

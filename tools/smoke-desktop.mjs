@@ -83,7 +83,7 @@
  * tools/smoke-main-rows.mjs): the groups of sample, a click on its row, the row at rest and on hover, real pointer clicks
  * on the eye (dock.eye.rules, tools/smoke-main-eye.mjs), the front with focus, the look popover of the detail
  * (dock.look.panel), 12 widgets with Hide all and Show all of a group, and a failed widget whose Reload reinstalls it.
- * The check saves list-12.png, look.png, and failed.png in $TMPDIR/berberine-main-list/. At the end, Quit in the tab bar must end the app through before-quit,
+ * The check saves list-12.png, look.png, and failed.png in $TMPDIR/berberine-main-rows/. At the end, Quit in the tab bar must end the app through before-quit,
  * unless a later check of the run needs the app (main_widget.panel).
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
  * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
