@@ -95,13 +95,14 @@ vi.mock('electron', () => ({
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {}, setChip: () => {} } }
+    attach() { return { setState: () => {} } }
     watch() {}
     stop() {}
     dragging() { return false }
-    chipDragging() { return false }
   },
 }))
+// The dock has its own spec (berberine-dock.spec.ts).
+vi.mock('../src/berberine-dock.ts', () => ({ WidgetDock: class { setItems() {} stop() {} } }))
 
 const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
 

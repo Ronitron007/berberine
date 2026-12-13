@@ -106,7 +106,7 @@ const settledChip = (test) => `
 export async function checkMainEye(helpers) {
   const { target, deadline, pollRows, waitWindowShown, note } = helpers
   const soon = soonOf(deadline)
-  const start = await pollRows(target, soon(), eyeIs('shown', 'hide', 'true', 'Hide Sample'))
+  const start = await pollRows(target, soon(), eyeIs('on-screen', 'hide', 'true', 'Hide Sample'))
   if (!start.ok) return `main rows: the eye of sample on screen is not pressed with the label Hide Sample: ${JSON.stringify(sampleTile(start.value) ?? start.value)}`
   for (const [index, [face, action, pressed, label, visible]] of EYE_STEPS.entries()) {
     const clicked = await pointerClick(helpers, SAMPLE_EYE)

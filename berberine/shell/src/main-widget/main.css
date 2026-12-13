@@ -87,7 +87,7 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-row-tool[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 /* The look of a widget (dock.look.panel): its icon on its colour. look-icon.tsx sets the size, the fill, and the colour. */
 /* A glyph uses the UI font of the panel, not the brand face: the tail of the brand Q reads as an underline. */
-.brnem-look { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 22%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); font-family: var(--dsw-font-family); font-weight: 600; line-height: 1; text-align: center; }
+.brnem-look { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 22%; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-weight: 600; line-height: 1; text-align: center; text-box: trim-both cap alphabetic; }
 /* The eye is a toggle button (dock.eye.rules). The utilities `brne-raised` and `brne-pressed` of glass.css, on the
    element in list-row.tsx, give its soft depth: raised at rest, pressed while the window is open on screen
    (aria-pressed) and during a press. This sheet is not in a layer, so it sets no box-shadow and no translate: those

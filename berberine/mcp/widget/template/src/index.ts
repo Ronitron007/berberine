@@ -6,7 +6,8 @@
  * - The program is OpenUI Lang. Call widget_guide with mode "create" for the components.
  * - window gives the first layer and size of a new widget, for example
  *   window: { layer: 'normal', width: 400, height: 200, resizable: true, chip: 'count' }. A reinstall keeps the window
- *   as it is. chip names one key of the state: a minimised window is a chip with the title and the value of that key.
+ *   as it is. chip names one key of the state: a minimised window is an item in the dock, which shows the title and
+ *   the value of that key on hover.
  * - window.icon and window.color give the look of the widget, for example icon: { lucide: 'timer' } or { glyph: 'T' },
  *   and color: '#3A7BD5'. A glyph is one or two characters (at most 8 code points), never an emoji. Without them,
  *   the icon is the first letter of the title on a colour from the slug. A reinstall can change the look; a choice of

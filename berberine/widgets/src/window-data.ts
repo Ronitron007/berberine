@@ -1,13 +1,13 @@
 /**
  * The whole window data of one slug, as the frames of the events route, the queries of `main`, and `window_get` give it
- * (`window_manager.data`), and the text of a chip value (`window_manager.pill`). Pure functions: the runtime in
+ * (`window_manager.data`), and the text of a chip value (`dock.terms`). Pure functions: the runtime in
  * `index.ts` gives them the stored record and the live definition.
  * @module @berberine/widgets/window-data
  */
 import { resolveLook, type LookFields } from './look.ts'
 import type { WindowAgentDefaults, WindowChip, WindowData, WindowRecord } from './index.ts'
 
-/** The longest value text of a chip, in characters. */
+/** The longest text of a chip value, in characters. */
 const CHIP_VALUE_MAX = 64
 
 /**
@@ -30,7 +30,7 @@ export function windowDataOf(slug: string, record: WindowRecord | undefined, def
     height: record?.height ?? defaults.height,
     resizable: record?.resizable ?? defaults.resizable,
     minimised: record?.minimised ?? false,
-    ...(record?.chipX === undefined || record.chipY === undefined ? {} : { chipX: record.chipX, chipY: record.chipY }),
+    ...(record?.minimisedAt === undefined ? {} : { minimisedAt: record.minimisedAt }),
     chosen: [...(record?.chosen ?? [])],
     look: resolveLook(lookChoices(record), defaults, title, slug),
   }
@@ -42,8 +42,8 @@ function lookChoices(record: WindowRecord | undefined): LookFields {
 }
 
 /**
- * The text of the chip value (`window_manager.pill`): a string as it is, a number or a boolean as text, another value as
- * JSON. No value gives undefined, so the chip shows only the title. The text is at most {@link CHIP_VALUE_MAX} characters.
+ * The text of the chip value (`dock.terms`): a string as it is, a number or a boolean as text, another value as
+ * JSON. No value gives undefined, so the dock item shows only the title. The text is at most {@link CHIP_VALUE_MAX} characters.
  */
 export function chipText(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined
@@ -57,7 +57,7 @@ export function chipText(value: unknown): string | undefined {
 }
 
 /**
- * window_manager.pill: the text of a chip: the title, and the live value of the state key that `window.chip` of the
+ * dock.terms: the chip value of a slug: the title, and the live value of the state key that `window.chip` of the
  * definition names. A state that can not be read gives the title only.
  * @param key - the key that `window.chip` names, or undefined with no `window.chip`.
  * @param read - reads the state data from memory: the stored state, else the initial state.

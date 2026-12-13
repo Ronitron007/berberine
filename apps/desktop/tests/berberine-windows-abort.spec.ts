@@ -73,9 +73,9 @@ const fake = await vi.hoisted(async () => {
     getPosition() { return [0, 0] }
     getSize() { return [this.options.width, this.options.height] }
   }
-  /** Each chip that a bar shows, or undefined for no chip. */
-  const chips: Array<object | undefined> = []
-  return { FakeWindow, FakeView, windows, chips }
+  /** Each list of items that the dock gets. */
+  const docks: Array<readonly object[]> = []
+  return { FakeWindow, FakeView, windows, docks }
 })
 
 vi.mock('electron', () => ({
@@ -91,8 +91,15 @@ vi.mock('electron', () => ({
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
-    attach() { return { setState: () => {}, setChip: (chip: object | undefined) => { fake.chips.push(chip) } } }
+    attach() { return { setState: () => {} } }
     watch() {}
+    stop() {}
+  },
+}))
+// The dock has its own spec (berberine-dock.spec.ts).
+vi.mock('../src/berberine-dock.ts', () => ({
+  WidgetDock: class {
+    setItems(items: readonly object[]) { fake.docks.push(items) }
     stop() {}
   },
 }))
@@ -221,7 +228,7 @@ async function abortedButLoaded(window: FakeWindow, error: Error): Promise<void>
 beforeEach(() => {
   vi.useFakeTimers()
   fake.windows.length = 0
-  fake.chips.length = 0
+  fake.docks.length = 0
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -348,7 +355,7 @@ describe('the window of a slug', () => {
 })
 
 describe('the windows of the global keys (window_manager.shortcuts)', () => {
-  it('gives each window with its shown state, and their Minimise makes the window a chip', async () => {
+  it('gives each window with its shown state, and their Minimise puts the window in the dock', async () => {
     serveHello(true)
     const windows = new DesktopWidgetWindows()
     open = windows
@@ -359,10 +366,10 @@ describe('the windows of the global keys (window_manager.shortcuts)', () => {
     window.visible = true
     const before = windows.shortcutWindows()
     expect(before.windows).toEqual([{ slug: SLUG, shown: true, minimised: false, window }])
-    // Minimise all must minimise: a Minimise with false would open a chip, and this window would stay as it is.
+    // Minimise all must minimise: a Minimise with false would open the window, and this window would stay as it is.
     before.minimise(SLUG)
     expect(windows.shortcutWindows().windows[0]!.minimised).toBe(true)
     expect(window.visible).toBe(false)
-    expect(fake.chips.at(-1)).toMatchObject({ title: SLUG })
+    expect(fake.docks.at(-1)).toMatchObject([{ slug: SLUG, title: SLUG }])
   })
 })

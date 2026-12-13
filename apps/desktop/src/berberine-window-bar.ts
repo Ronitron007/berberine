@@ -16,23 +16,16 @@
  * shrinks to the header when the menu closes. A window too small for that menu gets the same items as a native menu,
  * which macOS draws outside the window (small_window_menu_clips_close).
  *
- * A minimised window hides, and its chip shows in its place: a small pill window with the title and one live value
- * (`window_manager.pill`). The chip is a separate window, because a hidden window hides its views. Its static page has
- * the bar preload and the bar channel, and no page of an agent can reach it. A press on the chip and its release frame
- * one press: Electron main moves the chip with the mouse while the press lasts, as a drag on the header moves the
- * window. A press with no move is a click, and the window opens again.
+ * A minimised window hides, and its item shows in the dock (`berberine-dock.ts`, `dock.window`). The dock has its own
+ * window and channel. Its hover check reads the mouse through {@link WidgetWindowBars.cursorPoint}, the hover hook.
  * @module berberine-window-bar
  */
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, Menu, screen, WebContentsView, type IpcMainEvent, type WebContents } from 'electron'
+import { ipcMain, Menu, screen, WebContentsView, type BrowserWindow, type IpcMainEvent, type WebContents } from 'electron'
+import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './berberine-window-bar-protocol.ts'
 import {
-  parseBarCommand, parseChipCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState, type WidgetChipCommand,
-  type WidgetChipMessage, type WidgetLayer,
-} from './berberine-window-bar-protocol.ts'
-import {
-  barBounds, chipWidth, MENU_ITEM_HEIGHT, MENU_PADDING, MENU_SEPARATOR_HEIGHT, menuFits, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MAX_WIDTH,
-  WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
-  WINDOW_BUTTON_WAIT_MS, windowButtonStep, type WindowButtonStep,
+  barBounds, MENU_ITEM_HEIGHT, MENU_PADDING, MENU_SEPARATOR_HEIGHT, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
+  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_WAIT_MS, windowButtonStep, type WindowButtonStep,
 } from './berberine-window-header.ts'
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
@@ -54,8 +47,6 @@ export const HEADER_DRAG_SLOP = 3
 export const HOVER_POLL_MS = 100
 /** A drag follows the mouse about 60 times each second. */
 export const DRAG_POLL_MS = 16
-/** A press on the chip that moves the mouse by at most this many points in each direction is a click. */
-export const CHIP_CLICK_SLOP = 3
 
 /** The tooltip of the window button (`window_manager.header`). */
 export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise. Double-click to close.'
@@ -132,32 +123,11 @@ hr{border:0;border-top:1px solid var(--line);margin:${String((MENU_SEPARATOR_HEI
 <hr>
 <button type="button" role="menuitem" data-bar="reset" title="Move the window back to its first place.">${CHECK}<span>Reset Position</span></button>
 <hr>
-<button type="button" role="menuitem" data-bar="minimise" title="Make the window a chip.">${CHECK}<span>Minimise</span></button>
+<button type="button" role="menuitem" data-bar="minimise" title="Put the window in the dock.">${CHECK}<span>Minimise</span></button>
 <button type="button" role="menuitem" data-bar="close" title="Hide the window. Show it again in the panel.">${CHECK}<span>Close</span></button>
 </div></div></body></html>`
 /** The URL of the header page. */
 export const WIDGET_BAR_URL = `data:text/html;charset=utf-8,${encodeURIComponent(BAR_PAGE)}`
-
-/**
- * The page of a chip: static markup with no script, as the header page. The bar preload puts the title and the value in
- * it. `enablePreferredSizeMode` reports the intrinsic width of the chip to Electron main (`preferred-size-changed`), and
- * Electron main sets the window bounds from {@link WIDGET_CHIP_MIN_WIDTH} to {@link WIDGET_CHIP_MAX_WIDTH}. Only a text
- * wider than {@link WIDGET_CHIP_MAX_WIDTH} cuts with an ellipsis. The colors are the popover surface and the hairline
- * border of the widget page, as the menu of the header.
- */
-const CHIP_PAGE = `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-<style>
-:root{--pop:rgb(255,255,255);--fg:rgb(15,17,21);--muted:rgb(102,106,114);--line:rgba(0,0,0,.12)}
-html,body{margin:0;width:max-content;height:${String(WIDGET_CHIP_HEIGHT)}px;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
-[data-bar=chip]{box-sizing:border-box;width:max-content;min-width:${String(WIDGET_CHIP_MIN_WIDTH)}px;max-width:${String(WIDGET_CHIP_MAX_WIDTH)}px;height:${String(WIDGET_CHIP_HEIGHT)}px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px;background:var(--pop);border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap;overflow:hidden}
-[data-bar=chip-title],[data-bar=chip-value]{min-width:0;overflow:hidden;text-overflow:ellipsis}
-[data-bar=chip-title]{color:var(--muted)}
-[data-bar=chip-value]{flex:none;max-width:60%;font-weight:600;font-variant-numeric:tabular-nums}
-[data-bar=chip-value]:empty{display:none}
-</style></head><body><div data-berberine-chip data-bar="chip" role="button" title="Click to open. Drag to move."><span data-bar="chip-title"></span><span data-bar="chip-value"></span></div></body></html>`
-/** The URL of the chip page. */
-export const WIDGET_CHIP_URL = `data:text/html;charset=utf-8,${encodeURIComponent(CHIP_PAGE)}`
 
 /** What the bar asks of the owner of the window data. */
 export interface WidgetBarOwner {
@@ -169,10 +139,8 @@ export interface WidgetBarOwner {
   reset(slug: string): void
   /** The operator chose Close, or double-clicked the window button of `slug`: the window hides, as with a Hide. */
   close(slug: string): void
-  /** The operator chose Minimise, clicked the window button, or double-clicked the header of `slug`: a chip. */
+  /** The operator chose Minimise, clicked the window button, or double-clicked the header of `slug`: an item in the dock. */
   minimise(slug: string): void
-  /** The operator clicked the chip of `slug`: the window opens again at its last size and place. */
-  restore(slug: string): void
   /** False while the window of `slug` is locked: a drag on its header does not move it. */
   movable(slug: string): boolean
   /**
@@ -180,8 +148,6 @@ export interface WidgetBarOwner {
    * position of the window when the drag started, so the owner can tell a drag with no move (`window_manager.move`).
    */
   drag(slug: string, point: ScreenPoint, done: boolean, start: ScreenPoint): void
-  /** A drag on the chip of `slug` ended at `point` (`window_manager.pill`). */
-  dragChip(slug: string, point: ScreenPoint): void
 }
 
 /** The bar of one widget window. */
@@ -190,33 +156,6 @@ export interface WidgetBar {
   readonly view: WebContentsView
   /** Show the layer and the title of the window in the header and in the menu. */
   setState(state: WidgetBarState): void
-  /**
-   * Show the chip of the window with this text, layer, and place, or close it with undefined. A chip that shows moves
-   * only when `position` changes outside a drag.
-   */
-  setChip(chip: WidgetChipState | undefined): void
-}
-
-/** The text, the layer, and the place of a chip. */
-export interface WidgetChipState extends WidgetChipMessage {
-  readonly layer: WidgetLayer
-  readonly position: ScreenPoint
-}
-
-/** One press on a chip. */
-interface ChipPress {
-  /** The mouse point minus the chip position at the press. */
-  readonly grab: ScreenPoint
-  /** The chip position at the press. */
-  readonly start: ScreenPoint
-  readonly timer: ReturnType<typeof setInterval>
-}
-
-/** The chip of a minimised window. */
-interface ChipEntry {
-  readonly window: BrowserWindow
-  state: WidgetChipState
-  press: ChipPress | undefined
 }
 
 /** One drag on the header: a press on its drag area, from the press to the release. */
@@ -263,8 +202,6 @@ interface BarEntry {
   button: ButtonWait | undefined
   /** The end of the gesture whose double click on the window button closed the window, or undefined. */
   closedUntil: number | undefined
-  /** The chip while the window is minimised. */
-  chip: ChipEntry | undefined
 }
 
 /**
@@ -283,10 +220,8 @@ export class WidgetWindowBars {
    * the mouse point in a window without a move of the real mouse.
    */
   cursorPoint: () => ScreenPoint = () => screen.getCursorScreenPoint()
-  /** The bars by the id of their webContents: with {@link chips}, the only senders that the IPC channel accepts. */
+  /** The bars by the id of their webContents: the only senders that the IPC channel accepts. */
   private readonly bars = new Map<number, BarEntry>()
-  /** The entries of the chips by the id of the webContents of the chip. A chip sends only its press and release. */
-  private readonly chips = new Map<number, BarEntry>()
   private hover: ReturnType<typeof setInterval> | undefined
   private listening = false
 
@@ -312,7 +247,7 @@ export class WidgetWindowBars {
     const contents = view.webContents
     const entry: BarEntry = {
       slug, window, view, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
-      popup: undefined, drag: undefined, presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined, chip: undefined,
+      popup: undefined, drag: undefined, presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined,
     }
     this.bars.set(contents.id, entry)
     view.setBackgroundColor('#00000000')
@@ -335,7 +270,6 @@ export class WidgetWindowBars {
     window.once('closed', () => {
       this.endDrag(entry, false)
       this.endButton(entry)
-      this.closeChip(entry)
       this.bars.delete(contents.id)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
     })
@@ -364,7 +298,6 @@ export class WidgetWindowBars {
         entry.state = next
         this.send(entry)
       },
-      setChip: (next) => { this.setChip(entry, next) },
     }
   }
 
@@ -382,24 +315,13 @@ export class WidgetWindowBars {
     return false
   }
 
-  /**
-   * True while a press on the chip of `slug` lasts.
-   * @param slug - the slug of the window.
-   * @returns true while the chip is pressed.
-   */
-  chipDragging(slug: string): boolean {
-    for (const entry of this.bars.values()) if (entry.slug === slug && entry.chip?.press !== undefined) return true
-    return false
-  }
-
-  /** Stop the hover check, each drag, and each click wait, and close each chip, on app quit. */
+  /** Stop the hover check, each drag, and each click wait, on app quit. */
   stop(): void {
     clearInterval(this.hover)
     this.hover = undefined
     for (const entry of this.bars.values()) {
       this.endDrag(entry, false)
       this.endButton(entry)
-      this.closeChip(entry)
     }
   }
 
@@ -409,21 +331,11 @@ export class WidgetWindowBars {
     ipcMain.on(WIDGET_BAR_IPC.command, this.receive)
   }
 
-  /**
-   * Accept a message only from the main frame of a header view or of a chip. A widget page has no preload, so it can
-   * not send. A chip sends only its press and release, and a header view never sends them.
-   */
+  /** Accept a message only from the main frame of a header view. A widget page has no preload, so it can not send. */
   private readonly receive = (event: IpcMainEvent, value: unknown): void => {
-    const chipEntry = this.chips.get(event.sender.id)
-    const entry = this.bars.get(event.sender.id) ?? chipEntry
+    const entry = this.bars.get(event.sender.id)
     if (entry === undefined || event.senderFrame !== event.sender.mainFrame) {
       console.warn('berberine-window-bar: dropped a bar message from a sender that is not a bar')
-      return
-    }
-    if (chipEntry !== undefined) {
-      const press = parseChipCommand(value)
-      if (press === undefined) console.warn(`berberine-window-bar: dropped an unknown chip message of ${entry.slug}`)
-      else this.chipPress(entry, press)
       return
     }
     const command = parseBarCommand(value)
@@ -462,7 +374,7 @@ export class WidgetWindowBars {
   /**
    * One click of the window button. A click while the window is hidden, or a further click of the gesture whose double
    * click closed the window, starts no wait. Such a click can come from the queue of the header after the Close, and
-   * its wait would minimise the hidden window, so the next Show would bring back a chip. A click less than
+   * its wait would minimise the hidden window, so the next Show would bring back a dock item. A click less than
    * {@link WINDOW_BUTTON_WAIT_MS} after the last click of that gesture is part of it.
    */
   private buttonClick(entry: BarEntry): void {
@@ -626,146 +538,4 @@ export class WidgetWindowBars {
     if (move) this.follow(entry, true)
     entry.drag = undefined
   }
-
-  /** Show, change, or close the chip of one window. */
-  private setChip(entry: BarEntry, next: WidgetChipState | undefined): void {
-    if (next === undefined || entry.window.isDestroyed()) {
-      this.closeChip(entry)
-      return
-    }
-    const chip = entry.chip
-    if (chip === undefined || chip.window.isDestroyed()) {
-      this.openChip(entry, next)
-      return
-    }
-    const prev = chip.state
-    chip.state = next
-    if (prev.layer !== next.layer) setChipLayer(chip.window, next.layer)
-    if (chip.press === undefined && (prev.position.x !== next.position.x || prev.position.y !== next.position.y)) {
-      chip.window.setPosition(next.position.x, next.position.y)
-    }
-    if (prev.title === next.title && prev.value === next.value) return
-    sendChip(chip)
-  }
-
-  /**
-   * Open the chip of one window at `state.position`. It shows with no focus when its page loads. A first click
-   * on it takes effect at once, also when another app is in front.
-   */
-  private openChip(entry: BarEntry, state: WidgetChipState): void {
-    const window = new BrowserWindow({
-      x: state.position.x,
-      y: state.position.y,
-      width: WIDGET_CHIP_MIN_WIDTH,
-      height: WIDGET_CHIP_HEIGHT,
-      frame: false,
-      transparent: true,
-      hasShadow: false,
-      resizable: false,
-      minimizable: false,
-      maximizable: false,
-      fullscreenable: false,
-      skipTaskbar: true,
-      acceptFirstMouse: true,
-      alwaysOnTop: state.layer === 'top',
-      show: false,
-      title: `berberine ${entry.slug} chip`,
-      webPreferences: {
-        preload: this.preload,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        webSecurity: true,
-        enablePreferredSizeMode: true,
-      },
-    })
-    const chip: ChipEntry = { window, state, press: undefined }
-    entry.chip = chip
-    const contents = window.webContents
-    this.chips.set(contents.id, entry)
-    setChipLayer(window, state.layer)
-    window.once('closed', () => {
-      clearInterval(chip.press?.timer)
-      this.chips.delete(contents.id)
-      if (entry.chip === chip) entry.chip = undefined
-    })
-    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
-    contents.on('will-navigate', (event) => { event.preventDefault() })
-    contents.on('preferred-size-changed', (_event, size) => {
-      if (window.isDestroyed() || entry.chip !== chip) return
-      const [cx = 0, cy = 0] = window.getPosition()
-      window.setBounds({ x: cx, y: cy, width: chipWidth(size.width), height: WIDGET_CHIP_HEIGHT })
-    })
-    contents.on('did-finish-load', () => { sendChip(chip) })
-    void contents.loadURL(WIDGET_CHIP_URL).then(() => {
-      if (!window.isDestroyed() && entry.chip === chip) window.showInactive()
-    }, (error: unknown) => {
-      console.warn(`berberine-window-bar: the chip of ${entry.slug} did not load`, error)
-    })
-  }
-
-  /** Close the chip of one window, and end its press. */
-  private closeChip(entry: BarEntry): void {
-    const chip = entry.chip
-    if (chip === undefined) return
-    entry.chip = undefined
-    clearInterval(chip.press?.timer)
-    chip.press = undefined
-    if (!chip.window.isDestroyed()) chip.window.destroy()
-  }
-
-  /**
-   * A press on the chip or its release. While the press lasts, the chip follows the mouse. At the release, a move of at
-   * most {@link CHIP_CLICK_SLOP} points is a click: the chip goes back to its place, and the window opens again. Else
-   * the chip stays at its new place. The window keeps its own place.
-   */
-  private chipPress(entry: BarEntry, command: WidgetChipCommand): void {
-    const chip = entry.chip
-    if (chip === undefined || chip.window.isDestroyed()) return
-    if (command === 'chip-press') {
-      if (chip.press !== undefined) return
-      const cursor = this.cursorPoint()
-      const [x = 0, y = 0] = chip.window.getPosition()
-      const timer = setInterval(() => { this.followChip(chip) }, DRAG_POLL_MS)
-      chip.press = { grab: { x: cursor.x - x, y: cursor.y - y }, start: { x, y }, timer }
-      return
-    }
-    const press = chip.press
-    if (press === undefined) return
-    clearInterval(press.timer)
-    const point = this.followChip(chip)
-    chip.press = undefined
-    if (Math.abs(point.x - press.start.x) > CHIP_CLICK_SLOP || Math.abs(point.y - press.start.y) > CHIP_CLICK_SLOP) {
-      const [x = point.x, y = point.y] = chip.window.getPosition()
-      if (x === press.start.x && y === press.start.y) return
-      chip.state = { ...chip.state, position: { x, y } }
-      this.owner.dragChip(entry.slug, { x, y })
-      return
-    }
-    chip.window.setPosition(press.start.x, press.start.y)
-    this.owner.restore(entry.slug)
-  }
-
-  /** Move the chip to the mouse point minus the grab offset, and give that point. */
-  private followChip(chip: ChipEntry): ScreenPoint {
-    const press = chip.press
-    if (press === undefined) return { x: 0, y: 0 }
-    const cursor = this.cursorPoint()
-    const point = { x: Math.round(cursor.x - press.grab.x), y: Math.round(cursor.y - press.grab.y) }
-    if (!chip.window.isDestroyed()) chip.window.setPosition(point.x, point.y)
-    return point
-  }
-}
-
-/** The layer of a chip, as the layer of its window (`window_manager.move`). */
-function setChipLayer(window: BrowserWindow, layer: WidgetLayer): void {
-  window.setAlwaysOnTop(layer === 'top')
-  window.setVisibleOnAllWorkspaces(layer === 'top', { skipTransformProcessType: true })
-}
-
-/** Send the text of a chip to its page. */
-function sendChip(chip: ChipEntry): void {
-  const contents = chip.window.webContents
-  const message: WidgetChipMessage = { title: chip.state.title, value: chip.state.value }
-  if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.chip, message)
 }

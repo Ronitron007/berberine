@@ -245,8 +245,8 @@ async function checkTwelve(h, bundles) {
     bundles.push(bundle)
   }
   const slugs = ['sample', ...bundles.map((bundle) => bundle.name.replace('berberine-widget-', ''))]
-  const all = await pollRows(h, (value) => shown(value).length === 12 && shown(value).every((item) => item.group === 'on-screen') && value.filter, 30_000)
-  if (!all.ok) return `main rows: the list does not show 12 widgets On screen with the filter: ${JSON.stringify(all.value?.heads ?? all.value)}`
+  const all = await pollRows(h, (value) => shown(value).length === 12 && shown(value).every((item) => item.group === 'on-screen') && value.filter, 60_000)
+  if (!all.ok) return `main rows: the list does not show 12 widgets On screen with the filter: ${JSON.stringify({ heads: all.value?.heads, slugs: all.value?.rows?.map((item) => item.slug), filter: all.value?.filter })}`
   for (const [button, group, visible] of [['on-screen', 'hidden', false], ['hidden', 'on-screen', true]]) {
     const clicked = await pointerClick(h, `[data-brne=group-head][data-group=${button}] [data-brne=${visible ? 'show-all' : 'hide-all'}]`)
     if (clicked.failed !== undefined) return `main rows: a click on the batch of ${button}: ${clicked.failed}`

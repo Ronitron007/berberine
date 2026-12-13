@@ -3,9 +3,9 @@
  * DSH_SMOKE_KEYS=1 and gives it its helpers in `h`.
  * - At the start, both default keys are registered, unless macOS refused one.
  * - Three windows: sample shown, smoke-tile-8 hidden by Hide of main, and smoke-tile-9 minimised. A hook runs the
- *   function of the key of Minimise all: sample becomes a chip with minimised true in its record, smoke-tile-8 stays
- *   hidden with minimised false, and smoke-tile-9 stays a chip.
- * - After a click on the chip of sample, sample takes the layer normal, and a second app
+ *   function of the key of Minimise all: sample becomes a dock item with minimised true in its record, smoke-tile-8
+ *   stays hidden with minimised false, and smoke-tile-9 stays a dock item (dock.window).
+ * - After an open of the dock item of sample, sample takes the layer normal, and a second app
  *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The hook runs
  *   Bring all to front: the macOS window list has sample above the window of the second app, and the front app is still
  *   not berberine, nor a process under it. sample got no focus event during the step, so berberine was never the front
@@ -13,8 +13,8 @@
  *   current Space. Thus this part stops with a note when the current Space is not a desktop Space. When the Space
  *   changes during this part, the part runs one more time with a new second app, and then gives the change as the
  *   reason.
- * - After each chip opens, the check waits until the chip page loaded and the chip size is stable. A destroy of a chip
- *   over the inspector while the chip changes its size can crash Electron main.
+ * - After each Minimise, the check waits until the dock page loaded and the dock size is stable. A destroy of a window
+ *   over the inspector while the window changes its size can crash Electron main.
  * - With more than one display, the check reads the Space of the active display only.
  * - tools/smoke-desktop-keys-settings.mjs runs the steps of the section Shortcuts, with the panel shown with no key
  *   focus. The section shows the note about a key that another app also uses. Change makes
@@ -48,14 +48,14 @@ const WINDOWS_READ = `function () {
   return { pid: process.pid, windows: out }
 }`
 
-/** The chip of `slug` in Electron main: null with no chip, else if its page loads, if it shows, and its bounds. */
+/**
+ * The minimised form of `slug` in Electron main, its item in the dock (dock.window): null with no item, else if the dock
+ * page loads, if the dock shows, and its bounds.
+ */
 const chipRead = (slug) => `function () {
-  for (const entry of this.bars.bars.values()) {
-    if (entry.slug !== ${JSON.stringify(slug)} || entry.chip === undefined || entry.chip.window.isDestroyed()) continue
-    const chip = entry.chip.window
-    return { loading: chip.webContents.isLoading(), visible: chip.isVisible(), bounds: chip.getBounds() }
-  }
-  return null
+  const dock = this.dock.window
+  if (dock === undefined || dock.isDestroyed() || !this.dock.items.some((item) => item.slug === ${JSON.stringify(slug)})) return null
+  return { loading: dock.webContents.isLoading(), visible: dock.isVisible(), bounds: dock.getBounds() }
 }`
 
 /**

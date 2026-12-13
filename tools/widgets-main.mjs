@@ -692,18 +692,16 @@ async function windowDataPart(call) {
       && lockData?.locked === true && lockData.layer === 'normal' && JSON.stringify(lockData.chosen) === '["layer","locked"]',
     JSON.stringify({ answer: lock.body, frame: lockFrame, row: lockRow?.windowData, records: lockData }))
 
-  const placed = await windowRoute('sample', { x: 240, y: 160, chipX: 310, chipY: 210 })
-  await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240 && frame.window?.chipX === 310)
-  const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240 && rows.get('sample')?.windowData?.chipX === 310)).get('sample')
-  check('the route stores the position 240, 160 and the chip place 310, 210 of sample with their choices',
-    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y","chipX","chipY"]'
-      && placedRow?.windowData?.y === 160 && placedRow?.windowData?.chipY === 210,
+  const placed = await windowRoute('sample', { x: 240, y: 160 })
+  await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240)
+  const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240)).get('sample')
+  check('the route stores the position 240, 160 of sample with its choices',
+    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y"]' && placedRow?.windowData?.y === 160,
     JSON.stringify({ placed: placed.body, row: placedRow?.windowData }))
 
   // layer_no_move_check_vacuous: with a stored position, a change of the layer or of the lock keeps the position and
   // its choice. setLayer top and setLock false also put sample back on the layer top and not locked.
-  const kept = (data) => data?.x === 240 && data.y === 160 && data.chipX === 310 && data.chipY === 210
-    && JSON.stringify(data.chosen) === '["layer","locked","x","y","chipX","chipY"]'
+  const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y"]'
   for (const [action, args, test] of [
     ['setLayer', { layer: 'top' }, (data) => data?.layer === 'top'],
     ['setLock', { locked: false }, (data) => data?.locked === false],
@@ -714,7 +712,7 @@ async function windowDataPart(call) {
     const frame = await stream.next((item, index) => index >= before && item.type === 'window' && item.slug === 'sample' && test(item.window))
     const row = (await waitRows((rows) => test(rows.get('sample')?.windowData))).get('sample')
     const data = await records()
-    check(`with a stored position, ${action} of main keeps the position 240, 160, the chip place 310, 210, and their choices: the answer, the window frame, the row, and the records give them`,
+    check(`with a stored position, ${action} of main keeps the position 240, 160 and its choices: the answer, the window frame, the row, and the records give them`,
       changed.body?.result?.ok === true && test(changed.body.result.windowData) && kept(changed.body.result.windowData)
         && kept(frame?.window) && test(row?.windowData) && kept(row?.windowData) && test(data) && kept(data),
       JSON.stringify({ answer: changed.body, frame, row: row?.windowData, records: data }))
@@ -723,16 +721,14 @@ async function windowDataPart(call) {
   // Only a frame after the frames of the layer and the lock can be the frame of the reset.
   const seen = stream.frames.length
   const reset = await route('main', 'resetPosition', { slug: 'sample' })
-  const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined && frame.window?.chipX === undefined && frame.window?.chipY === undefined)
-  const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined && rows.get('sample')?.windowData?.chipX === undefined)).get('sample')
+  const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined)
+  const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined)).get('sample')
   const resetData = await records()
   await stream.close()
-  check('resetPosition of main deletes the position and the chip place of the route and their choices, and keeps the layer and the lock with their choices; sample stays hidden',
+  check('resetPosition of main deletes the position of the route and its choices, and keeps the layer and the lock with their choices; sample stays hidden',
     reset.body?.result?.ok === true && reset.body.result.windowData?.x === undefined && reset.body.result.windowData?.y === undefined
-      && reset.body.result.windowData?.chipX === undefined && reset.body.result.windowData?.chipY === undefined
-      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined
-      && resetRow.windowData.chipX === undefined && resetRow.windowData.chipY === undefined && resetRow.window === 'hidden'
-      && resetData?.x === undefined && resetData?.y === undefined && resetData?.chipX === undefined && resetData?.chipY === undefined
+      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined && resetRow.window === 'hidden'
+      && resetData?.x === undefined && resetData?.y === undefined
       && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked"]',
     JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, window: resetRow?.window, records: resetData }))
 }

@@ -205,7 +205,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 - A click on an item opens the window at its last size and place. Electron main writes `minimised: false` through the route, as the click on the chip did. The item leaves the dock.
 
-- A click on the item of a window with `autoMinimise` true opens the window with the focus. A click on another item opens the window with no focus. The chip does the same today (`window_manager.auto_minimise`).
+- A click on an item opens the window with the focus. The operator clicked the item to use that widget. The lead changed this rule on 2026-12-13, in the unit `dock.window`.
 
 - A first click works also when another app is in front, as on a widget window (`window_manager.bar`).
 

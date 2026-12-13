@@ -7,6 +7,7 @@
  * @module berberine-window-place
  */
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
+import { parseDockLook, type DockLook } from './berberine-dock-protocol.ts'
 
 /** A point in screen points. */
 export interface ScreenPoint {
@@ -30,31 +31,33 @@ export interface WidgetWindowData {
   height: number
   /** False: the window does not resize (`window_manager.move`). */
   resizable: boolean
-  /** True: the window is a chip (`window_manager.pill`). */
+  /** True: the window is an item in the dock (`dock.window`). */
   minimised: boolean
-  /** The stored place of the chip (`window_manager.pill`). Undefined: the chip opens at the place of the window. */
-  chipPosition: ScreenPoint | undefined
+  /** The time of the last Minimise (`dock.window.items`): the oldest item is at the top of the dock. */
+  minimisedAt: number | undefined
 }
 
 /**
- * The text of the chip of a window (`window_manager.pill`): the title of the widget, and the live value of the state key
- * that `window.chip` of its definition names. The Host puts it in the frames.
+ * The text of the dock item of a window (`dock.window.items`): the title of the widget, and the chip value, the live
+ * value of the state key that `window.chip` of its definition names. The Host puts it in the frames.
  */
 export interface WidgetChipText {
-  /** Undefined in a frame of an older Host: the chip then shows the slug. */
+  /** Undefined in a frame of an older Host: the item then shows the slug. */
   readonly title: string | undefined
   readonly value: string | undefined
 }
 
-/** The window data of one frame of the Host, with the shown state (`main_widget.window_state`) and the chip text. */
+/** The window data of one frame of the Host, with the shown state (`main_widget.window_state`), the chip text, and the look. */
 export interface HostWindowData extends WidgetWindowData {
   readonly shown: boolean
   readonly chip: WidgetChipText
+  /** The look of the widget (`dock.look.record`), or undefined in a frame of an older Host. */
+  readonly look: DockLook | undefined
 }
 
 /**
  * An operator choice that Electron main did not get the Host to store yet (`window_manager.route`). Each field is one
- * change of the bar or of the window edges. `shown` false is the Close of the more menu (`window_manager.pill`).
+ * change of the bar or of the window edges. `shown` false is the Close of the more menu (`window_manager.header`).
  */
 export interface PendingChoice {
   readonly shown?: boolean
@@ -63,10 +66,8 @@ export interface PendingChoice {
   readonly locked?: boolean
   readonly position?: ScreenPoint
   readonly size?: { readonly width: number; readonly height: number }
-  /** `true` is Minimise in the more menu, and `false` is a click on the chip (`window_manager.pill`). */
+  /** `true` is Minimise in the header, and `false` is a click on an item of the dock (`dock.window.items`). */
   readonly minimised?: boolean
-  /** The end position of a drag on the chip (`window_manager.pill`). */
-  readonly chipPosition?: ScreenPoint
 }
 
 /** The size of a widget with no agent default (`window_manager.data`). */
@@ -85,14 +86,14 @@ export const WIDGET_GAP = 16
 export function newWindowData(): WidgetWindowData {
   return {
     layer: 'top', locked: false, position: undefined, width: WIDGET_WIDTH, height: WIDGET_HEIGHT, resizable: false,
-    minimised: false, chipPosition: undefined,
+    minimised: false, minimisedAt: undefined,
   }
 }
 
-/** The longest title and value text of a chip, in characters. Electron main cuts a longer text. */
+/** The longest title and chip value of a dock item, in characters. Electron main cuts a longer text. */
 export const CHIP_TEXT_MAX = 64
 
-/** A text of a chip from a frame: a string, cut to {@link CHIP_TEXT_MAX}, or undefined. */
+/** A text of a dock item from a frame: a string, cut to {@link CHIP_TEXT_MAX}, or undefined. */
 const chipPart = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value.slice(0, CHIP_TEXT_MAX) : undefined
 
@@ -105,15 +106,13 @@ const isSize = (value: unknown): value is number =>
  * Host, with only the shown state, gives the defaults.
  * @param value - the `window` object of a frame, or the entry of its slug in `windows` of a `hello`.
  * @param shown - the `shown` value of the frame, used when `value` has none.
- * @param chip - the `chip` object of a frame, or the entry of its slug in `chips` of a `hello` (`window_manager.pill`).
+ * @param chip - the `chip` object of a frame, or the entry of its slug in `chips` of a `hello` (`dock.window.items`).
  */
 export function parseWindowData(value: unknown, shown: unknown, chip?: unknown): HostWindowData {
   const data = newWindowData()
   const frame = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {}
   const placed = Number.isSafeInteger(frame.x) && Number.isSafeInteger(frame.y)
   const position = placed ? { x: frame.x as number, y: frame.y as number } : undefined
-  const chipPlaced = Number.isSafeInteger(frame.chipX) && Number.isSafeInteger(frame.chipY)
-  const chipPosition = chipPlaced ? { x: frame.chipX as number, y: frame.chipY as number } : undefined
   const sized = isSize(frame.width) && isSize(frame.height)
   const text = typeof chip === 'object' && chip !== null ? chip as Record<string, unknown> : {}
   return {
@@ -125,8 +124,9 @@ export function parseWindowData(value: unknown, shown: unknown, chip?: unknown):
     height: sized ? frame.height as number : data.height,
     resizable: frame.resizable === true,
     minimised: frame.minimised === true,
-    chipPosition,
+    minimisedAt: Number.isSafeInteger(frame.minimisedAt) ? frame.minimisedAt as number : undefined,
     chip: { title: chipPart(text.title), value: chipPart(text.value) },
+    look: parseDockLook(frame.look),
   }
 }
 
@@ -144,7 +144,7 @@ export function withPending(host: WidgetWindowData, pending: PendingChoice | und
     height: pending?.size?.height ?? host.height,
     resizable: host.resizable,
     minimised: pending?.minimised ?? host.minimised,
-    chipPosition: pending?.chipPosition ?? host.chipPosition,
+    minimisedAt: host.minimisedAt,
   }
 }
 
@@ -160,7 +160,6 @@ export function choiceBody(pending: PendingChoice): Record<string, unknown> {
     ...(pending.position === undefined ? {} : { x: pending.position.x, y: pending.position.y }),
     ...(pending.size === undefined ? {} : { width: pending.size.width, height: pending.size.height }),
     ...(pending.minimised === undefined ? {} : { minimised: pending.minimised }),
-    ...(pending.chipPosition === undefined ? {} : { chipX: pending.chipPosition.x, chipY: pending.chipPosition.y }),
   }
 }
 
@@ -180,7 +179,6 @@ export function settleChoice(pending: PendingChoice | undefined, sent: PendingCh
   if (pending.position !== undefined && !same(pending.position, sent.position)) rest.position = pending.position
   if (pending.size !== undefined && !same(pending.size, sent.size)) rest.size = pending.size
   if (pending.minimised !== undefined && pending.minimised !== sent.minimised) rest.minimised = pending.minimised
-  if (pending.chipPosition !== undefined && !same(pending.chipPosition, sent.chipPosition)) rest.chipPosition = pending.chipPosition
   return Object.keys(rest).length === 0 ? undefined : rest
 }
 
@@ -220,23 +218,4 @@ export function placeWindow(data: WidgetWindowData, row: number, area: ScreenRec
   const stored = data.position
   if (stored !== undefined && touchesDisplay({ ...stored, width: data.width, height: data.height }, displays)) return stored
   return defaultPosition(row, area, data)
-}
-
-/**
- * The place of a chip: its stored position when a chip there touches a display, else the fallback position (the place
- * of its window). A fallback is not an operator choice, so the stored chip position stays (`window_manager.pill`).
- * @param chipPosition - the stored chip position, or undefined.
- * @param fallback - the place of the window.
- * @param displays - the bounds of each display.
- * @param size - the size of the chip for the display check.
- * @returns the screen point where the chip opens.
- */
-export function placeChip(
-  chipPosition: ScreenPoint | undefined,
-  fallback: ScreenPoint,
-  displays: readonly ScreenRect[],
-  size: { readonly width: number; readonly height: number },
-): ScreenPoint {
-  if (chipPosition !== undefined && touchesDisplay({ ...chipPosition, ...size }, displays)) return chipPosition
-  return fallback
 }
