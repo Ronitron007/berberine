@@ -141,7 +141,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The default look `dock.look.default`
 
-- With no `icon`, the glyph is the first letter or digit of the title, in capitals. A title with no letter and no digit gives the first letter of the slug.
+- With no `icon`, the glyph is the first letter or digit of each of the first two words of the title, in capitals. A space, a hyphen, or an underscore ends a word. Thus "Canvas 3D" gives `C3`, "Message Board" gives `MB`, and "Music" gives `M`. A title with no letter and no digit gives the first letter of the slug. The operator saw three tiles with the same `C` on 2026-12-13.
 
 - With no `color`, the colour comes from a hash of the slug. `dock.provisional` gives the rule.
 
@@ -163,15 +163,13 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 ### The panel `dock.look.panel`
 
-- Each tile of the Widgets tab shows the icon on its colour, 20 points square, before the title. The detail shows it at 28 points.
+- Each row of the Widgets tab shows the icon on its colour at 26 points (`main_widget.widgets.list`). The detail shows it at 40 points.
 
-- The Settings tab gets the section "Icons and colours", after the section MCP modes. It has one row for each widget, except `main`.
+- The icon in the detail is a button. It opens one popover with the icon picker, the colour picker, and Reset. The menu of a row has Change look, which opens the detail with the popover open. The Settings tab has no section for the looks. On 2026-12-13 the operator did not find that section: "the option to change the icon...I dont even see it".
 
-- A row shows the icon on its colour, the title, an icon button, a colour button, and Reset.
+- The icon picker has a search field, a grid of the Lucide icons, and a glyph field. The search matches the name of an icon.
 
-- The icon button opens a picker with a search field, a grid of the Lucide icons, and a glyph field. The search matches the name of an icon.
-
-- The colour button opens the hex picker of `react-colorful`. It has a colour area, a hue slider, and a hex field.
+- The colour picker is the hex picker of `react-colorful`. It has a colour area, a hue slider, and a hex field.
 
 - Each change is an operator choice. The page calls the action `setLook` of `main` with the slug and the changed field.
 
