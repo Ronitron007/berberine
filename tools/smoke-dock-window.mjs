@@ -138,7 +138,7 @@ async function dockFirst({ deadline, wmMain, note }) {
     hover({ x: -100000, y: -100000 })
     const docked = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.chip.loaded && wm.pending === null && wm.host?.minimised === true, 5000)
     await sleep(500)
-    return { before: before.bounds, ok: docked.ok, value: docked.value, dom: await dockDom(), look: this.looks.get('sample') ?? null }`)
+    return { before: before.bounds, ok: docked.ok, value: docked.value, dom: await dockDom(), look: this.host.get('sample')?.look ?? null }`)
   note(`wm dock: ${JSON.stringify(minimised)}`)
   if (minimised?.failed !== undefined) return { failed: `${String(minimised.failed)}: ${JSON.stringify(minimised.before ?? null)}` }
   if (minimised?.ok !== true) return { failed: `Minimise did not hide the window and show the dock, or the host does not have minimised true: ${JSON.stringify(minimised?.value)}` }
