@@ -20,7 +20,7 @@ import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAg
 import { readJson, writeJsonSync } from './records.ts'
 import { shownRecord } from './window-shown.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
-import { chipText, windowDataOf } from './window-data.ts'
+import { chipOfState, windowDataOf } from './window-data.ts'
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -263,7 +263,7 @@ export interface WidgetWindowDefaults {
    * the frames read it from the live definition, so a reinstall changes it.
    */
   chip?: string
-  /** The icon (`dock.look.definition`). The frames read it from the live definition. Default: the first letter of the title. */
+  /** The icon (`dock.look.definition`). The frames read it from the live definition. Default: the glyph of `dock.look.default`. */
   icon?: WidgetIcon
   /** The colour, a hex colour `#RRGGBB` (`dock.look.definition`). Default: a colour from a hash of the slug. */
   color?: string
@@ -605,6 +605,7 @@ interface Runtime {
   windowShown(slug: string): boolean
   setWindowShown(slug: string, shown: boolean, keepMinimised?: boolean): Promise<void>
   windowData(slug: string): WindowData
+  windowChip(slug: string): WindowChip
   windowKnown(slug: string): boolean
   setWindow(slug: string, change: unknown, by: WindowCaller): Promise<WindowData>
   setLook(slug: string, change: unknown): Promise<WidgetLook>
@@ -962,6 +963,11 @@ export class WidgetRecordsService extends Service {
    */
   windowData(slug: string): WindowData {
     return guard(() => runtimeOf(this).windowData(slug))
+  }
+
+  /** main_widget.widgets.list: the text of the chip of `slug` (`window_manager.pill`), from memory, for its row in main. */
+  windowChip(slug: string): WindowChip {
+    return guard(() => runtimeOf(this).windowChip(slug))
   }
 
   /**
@@ -1333,23 +1339,10 @@ export function apply(ctx: Context, config: Config): void {
     return windowDataOf(slug, record, registration?.window ?? WINDOW_DEFAULTS, registration?.title ?? slug)
   }
   const windowOf = (slug: string): WindowData => windowData(slug, windowRecord(slug))
-  /**
-   * window_manager.pill: the text of the chip of `slug`: the title, and the live value of the state key that
-   * `window.chip` of the definition names. A state that can not be read gives the title only.
-   */
+  /** window_manager.pill: the text of the chip of `slug` ({@link chipOfState}), from the live definition and the state in memory. */
   function chipOf(slug: string): WindowChip {
     const registration = widgets.get(slug)?.registration
-    const title = registration?.title ?? slug
-    const key = registration?.window.chip
-    if (key === undefined) return { title }
-    let data: unknown
-    try {
-      data = stateOf(slug)?.data ?? registration?.initialState
-    } catch {
-      data = undefined
-    }
-    const value = typeof data === 'object' && data !== null && !Array.isArray(data) ? chipText((data as Record<string, unknown>)[key]) : undefined
-    return value === undefined ? { title } : { title, value }
+    return chipOfState(registration?.title ?? slug, registration?.window.chip, () => stateOf(slug)?.data ?? registration?.initialState)
   }
 
   /** main_widget.window_state: whether the widget window of `slug` shows. A slug with no record shows. */
@@ -2392,6 +2385,7 @@ export function apply(ctx: Context, config: Config): void {
     windowShown: shownOf,
     setWindowShown: (slug, shown, keepMinimised) => admit(() => setWindowShown(slug, shown, keepMinimised)),
     windowData: windowOf,
+    windowChip: chipOf,
     windowKnown: (slug) => windowRoutes.has(slug),
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),

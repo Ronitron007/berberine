@@ -190,6 +190,8 @@ export class DesktopWidgetWindows {
     return answer
   }
 
+  /** main_widget.widgets.list: the window of `slug` for `frontWindow` of berberine-window-front.ts, which fronts it only while visible. */
+  windowOf(slug: string): BrowserWindow | undefined { return this.windows.get(slug)?.window }
   /**
    * The page of the window of `slug` for the tool `widget_screenshot` (`window_manager.tools`), or undefined when no
    * window of the slug is open. The page is the webContents of the page view. The header is another view over the window.

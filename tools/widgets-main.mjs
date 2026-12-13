@@ -16,7 +16,7 @@
  *   reload of the widget while it is off starts no code (the change feed of the runtime has no `added`). A Turn off
  *   that refuses stores nothing. An agent widget_remove keeps a Turn off: a later widget_install comes up off.
  * - main_widget.refresh: the query `widgets` gives only the fields of the list (slug, title, status, agent, turnedOff,
- *   window, windowData, look), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
+ *   window, windowData, look, chip), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
  *   tab does not list with unknown-widget. The first query `widgets` after a plugin change reads the package metadata of
  *   at most the widget rows (a counter on metaOf of the service pluginPackages; listPlugins() of the plugin manager
  *   reads it for each of about 230 rows), calls listPlugins() and listBundles() of the plugin manager zero times, and
@@ -311,7 +311,7 @@ async function mainRows() {
 }
 
 /** The fields of a row of the query `widgets` (main_widget.refresh.tiles). */
-const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData', 'look'])
+const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData', 'look', 'chip'])
 /** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
 
@@ -1201,7 +1201,7 @@ async function hostPart() {
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')
   await client.close().catch(() => undefined)
   await safeModePart(port)
-  await silentParentPart(port)
+  await silentParentPart(port).then(() => import('./widgets-main-rows.mjs')).then(({ frontAskPart }) => frontAskPart({ child, route, check }))
   await kitLockPart(port)
   await kitUnavailablePart(port)
   await connectPart(port)
@@ -1372,7 +1372,7 @@ async function safeModePart(port) {
     await new Promise((resolve) => setTimeout(resolve, 100))
     up = await route('main', 'widgets').catch(() => undefined)
   }
-  await windowKeptPart()
+  await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ route, check }))
   const first = await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'safe-mode')
   check('safe mode: the agent widget has the status safe-mode and no turnedOff', first.get(SAFE_SLUG)?.status?.kind === 'safe-mode' && first.get(SAFE_SLUG)?.turnedOff === undefined, JSON.stringify(first.get(SAFE_SLUG)))
   const off = await route('main', 'turnOff', { slug: SAFE_SLUG })

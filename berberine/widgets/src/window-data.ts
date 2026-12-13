@@ -5,7 +5,7 @@
  * @module @berberine/widgets/window-data
  */
 import { resolveLook, type LookFields } from './look.ts'
-import type { WindowAgentDefaults, WindowData, WindowRecord } from './index.ts'
+import type { WindowAgentDefaults, WindowChip, WindowData, WindowRecord } from './index.ts'
 
 /** The longest value text of a chip, in characters. */
 const CHIP_VALUE_MAX = 64
@@ -54,4 +54,22 @@ export function chipText(value: unknown): string | undefined {
     try { text = JSON.stringify(value) } catch { text = undefined }
   }
   return text === undefined ? undefined : text.length > CHIP_VALUE_MAX ? `${text.slice(0, CHIP_VALUE_MAX - 1)}…` : text
+}
+
+/**
+ * window_manager.pill: the text of a chip: the title, and the live value of the state key that `window.chip` of the
+ * definition names. A state that can not be read gives the title only.
+ * @param key - the key that `window.chip` names, or undefined with no `window.chip`.
+ * @param read - reads the state data from memory: the stored state, else the initial state.
+ */
+export function chipOfState(title: string, key: string | undefined, read: () => unknown): WindowChip {
+  if (key === undefined) return { title }
+  let data: unknown
+  try {
+    data = read()
+  } catch {
+    data = undefined
+  }
+  const value = typeof data === 'object' && data !== null && !Array.isArray(data) ? chipText((data as Record<string, unknown>)[key]) : undefined
+  return value === undefined ? { title } : { title, value }
 }

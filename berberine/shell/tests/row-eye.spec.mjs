@@ -1,9 +1,10 @@
 /**
- * The eye of a tile of the Widgets tab of main (spec main_widget, part main_widget.widgets, unit main.tiles). The eye of
- * a tile on screen calls hide, and the eye of a hidden tile calls show. The eye of a tile that is off does nothing: it
- * calls no action. While its call waits, the eye keeps the focus and calls nothing more (dock.eye.rules). Show all
- * calls show with keepMinimised, so a minimised window comes back as its chip. The check renders the board with a tool
- * provider that records each call.
+ * The eye and the row jobs of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows).
+ * The eye of a row on screen calls hide, and the eye of a hidden row calls show. A row of the group Off has Turn on in
+ * place of the eye. While its call waits, the eye keeps the focus and calls nothing more (dock.eye.rules). A click on
+ * the body of a row does the job of its group: show for Hidden and In dock, show with front for On screen, and nothing
+ * for Off. Show all of Hidden calls show with keepMinimised; Show all of In dock puts each window on screen. The check
+ * renders the board with a tool provider that records each call.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -52,7 +53,7 @@ async function clickEye(node, slug) {
   })
 }
 
-describe('main_widget.widgets: the eye of a tile', () => {
+describe('main_widget.widgets.list: the eye of a row', () => {
   it('hides a window that shows, and shows a hidden window', async () => {
     const { node, calls } = render()
     await clickEye(node, 'shown')
@@ -82,37 +83,68 @@ describe('main_widget.widgets: the eye of a tile', () => {
     expect(calls).toEqual([{ name: 'hide', args: { slug: 'shown' } }, { name: 'hide', args: { slug: 'shown' } }])
   })
 
-  it('calls nothing on a tile that is off', async () => {
+  it('gives a row of the group Off Turn on in place of the eye, and no body job', async () => {
     const { node, calls } = render()
-    const tile = node.querySelector('[data-brne=widget-row][data-slug="off"]')
-    expect(tile.dataset.face).toBe('off')
-    await clickEye(node, 'off')
-    expect(calls).toEqual([])
+    const row = node.querySelector('[data-brne=widget-row][data-slug="off"]')
+    expect(row.dataset.group).toBe('off')
+    expect(row.querySelector('[data-brne=eye]')).toBe(null)
+    expect(row.querySelector('[data-brne=row-toggle]')).toBe(null)
+    await act(async () => {
+      row.querySelector('[data-brne=turn-on]').click()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    expect(calls).toEqual([{ name: 'turnOn', args: { slug: 'off' } }])
   })
 })
 
-describe('dock.eye.rules: Show all', () => {
+/** Click the body of the row of `slug`, and let its call run. */
+async function clickBody(node, slug) {
+  await act(async () => {
+    node.querySelector(`[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-toggle]`).click()
+    await new Promise((done) => { setTimeout(done, 0) })
+  })
+}
+
+const docked = { slug: 'docked', title: 'Docked', status: { kind: 'live' }, agent: false, window: 'shown', windowData: { ...windowData, minimised: true } }
+
+describe('main_widget.widgets.list: the job of a row click', () => {
+  it('shows a hidden and a docked window, and brings a window on screen to the front', async () => {
+    const { node, calls } = render(undefined, [...widgets, docked])
+    await clickBody(node, 'hidden')
+    await clickBody(node, 'docked')
+    await clickBody(node, 'shown')
+    expect(calls).toEqual([{ name: 'show', args: { slug: 'hidden' } }, { name: 'show', args: { slug: 'docked' } }, { name: 'show', args: { slug: 'shown', front: true } }])
+  })
+})
+
+describe('main_widget.widgets.list: Show all and Hide all of a group', () => {
   it('calls show with keepMinimised for each hidden window, a minimised one included', async () => {
     const chip = { slug: 'chip', title: 'Chip', status: { kind: 'live' }, agent: false, window: 'hidden', windowData: { ...windowData, minimised: true } }
     const { node, calls } = render(undefined, [...widgets, chip])
     await act(async () => {
-      node.querySelector('[data-brne=show-all]').click()
+      node.querySelector('[data-brne=group-head][data-group=hidden] [data-brne=show-all]').click()
       await new Promise((done) => { setTimeout(done, 0) })
     })
     expect(calls).toEqual([{ name: 'show', args: { slug: 'hidden', keepMinimised: true } }, { name: 'show', args: { slug: 'chip', keepMinimised: true } }])
   })
-})
 
-describe('main_widget.widgets: the count of the board head', () => {
-  it('counts each window that Hide all hides, a failed card included, out of each widget', () => {
+  it('puts each docked window on screen, and hides each window on screen', async () => {
+    const { node, calls } = render(undefined, [...widgets, docked])
+    await act(async () => {
+      node.querySelector('[data-brne=group-head][data-group=in-dock] [data-brne=show-all]').click()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    await act(async () => {
+      node.querySelector('[data-brne=group-head][data-group=on-screen] [data-brne=hide-all]').click()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    expect(calls).toEqual([{ name: 'show', args: { slug: 'docked' } }, { name: 'hide', args: { slug: 'shown' } }])
+  })
+
+  it('gives each line the name and the count of its group, and no line to an empty group', () => {
     const failed = { slug: 'failed', status: { kind: 'failed', reason: 'it threw' }, agent: true, window: 'shown', windowData }
-    const calls = []
-    const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: { ok: true } }) } }
-    const node = document.createElement('div')
-    document.body.append(node)
-    const root = createRoot(node)
-    act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets: [...widgets, failed], onChanged: () => {} }))) })
-    mounted = { root, node }
-    expect(node.querySelector('[data-brne=on-screen]').textContent).toBe('On screen · 2 of 4')
+    const { node } = render(undefined, [...widgets, failed])
+    const lines = [...node.querySelectorAll('[data-brne=group-head]')].map((line) => line.textContent)
+    expect(lines).toEqual(['Needs attention · 1', 'On screen · 1Hide all', 'Hidden · 1Show all', 'Off · 1off'])
   })
 })

@@ -20,9 +20,14 @@ describe('dock.look.default: the default look', () => {
     expect(defaultColor('samplf')).not.toBe(defaultColor('sample'))
   })
 
-  it('gives the first letter or digit of the title in capitals, else the first letter of the slug', () => {
-    expect(defaultGlyph('pomodoro timer', 'timer')).toBe('P')
-    expect(defaultGlyph('  3D view', 'view')).toBe('3')
+  it('gives the first letter or digit of each of the first two words of the title in capitals, else the first letter of the slug', () => {
+    expect(defaultGlyph('pomodoro timer', 'timer')).toBe('PT')
+    expect(defaultGlyph('  3D view', 'view')).toBe('3V')
+    expect(defaultGlyph('Canvas 3D', 'canvas-3d')).toBe('C3')
+    expect(defaultGlyph('Message Board', 'board')).toBe('MB')
+    expect(defaultGlyph('Music', 'music')).toBe('M')
+    expect(defaultGlyph('codex-chess_board two', 'chess')).toBe('CC')
+    expect(defaultGlyph('strasse ß', 's')).toBe('SS')
     expect(defaultGlyph('émile', 'emile')).toBe('É')
     expect(defaultGlyph('— · —', 'notes')).toBe('N')
     expect(defaultGlyph('!!', '42')).toBe('4')

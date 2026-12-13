@@ -1,7 +1,7 @@
 /**
- * The detail read of a tile of the Widgets tab of main (spec main_widget, part main_widget.refresh.prefetch). A tile
- * reads the query `widget` when the pointer enters its body (the head), and a click on the body opens the detail view
- * (main_widget.widgets, unit main.tiles). Below, a row is the tile and its detail. A row that the pointer entered, and that then got a change frame
+ * The detail read of a row of the Widgets tab of main (spec main_widget, part main_widget.refresh.prefetch). A row
+ * reads the query `widget` when the pointer enters it, and Details opens the detail view (main_widget.widgets.list, unit
+ * main.rows). Below, a row is the row and its detail. A row that the pointer entered, and that then got a change frame
  * while it was closed, shows the loading state at the open until the new read answers (finding stale_detail_on_open of
  * the review of #257). An open row that shows an answer keeps it on screen while it reads again after a frame, and each
  * answer of a newer read replaces it, also under a burst of frames that come faster than a read answers. Only an answer
@@ -59,6 +59,7 @@ function render(tools) {
 }
 
 const head = (node) => node.querySelector('[data-brne=row-toggle]')
+const details = (node) => node.querySelector('[data-brne=details]')
 const rev = (node) => node.querySelector('[data-brne=state-rev]')?.dataset.rev ?? null
 const enter = (node) => { act(() => { head(node).dispatchEvent(new PointerEvent('pointerover', { bubbles: true, relatedTarget: document.body, pointerType: 'mouse' })) }) }
 const leave = (node) => { act(() => { head(node).dispatchEvent(new PointerEvent('pointerout', { bubbles: true, relatedTarget: document.body, pointerType: 'mouse' })) }) }
@@ -80,7 +81,7 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     stub.count = 1
     draw()
     expect(calls).toHaveLength(1)
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     expect(calls).toHaveLength(2)
     // The read of the new count runs: the open row shows the loading state, not rev 1.
     expect(rev(node)).toBeNull()
@@ -92,7 +93,7 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
   it('keeps the answer of an open row on screen under a burst of frames, and takes each newer answer', async () => {
     const { tools, calls } = provider()
     const { node, draw } = render(tools)
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     await settle(calls[0], detail(1))
     expect(rev(node)).toBe('1')
     // Three frames before any read answers: each frame starts a read, and the row keeps rev 1, with no loading state.
@@ -116,7 +117,7 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
   it('takes an answer that is newer than the one on screen, also when a later read has started', async () => {
     const { tools, calls } = provider()
     const { node, draw } = render(tools)
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     await settle(calls[0], detail(1))
     for (const count of [1, 2]) {
       stub.count = count
@@ -136,7 +137,7 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     const failure = { isError: true, content: [{ type: 'text', text: 'the host did not answer' }] }
     const error = () => node.querySelector('[data-brne=detail-error]')?.textContent ?? null
     const loading = () => node.querySelector('[data-brne=detail-loading]') !== null
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     // An error with no answer before it: the row shows the error and the loading state.
     await settle(calls[0], failure)
     expect(error()).toBe('the host did not answer')
@@ -170,7 +171,7 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     enter(node)
     stub.count = 3
     draw()
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     expect(calls).toHaveLength(2)
     // The read of the open fails first, and then the read of the pointer enter, which started at an older count.
     await settle(calls[1], failure('read of count 3 failed'))
@@ -187,11 +188,11 @@ describe('main_widget.refresh.prefetch: the detail read of a row', () => {
     enter(node)
     expect(calls).toHaveLength(2)
     await settle(calls[1], { isError: true, content: [{ type: 'text', text: 'the host did not answer' }] })
-    act(() => { head(node).click() })
+    act(() => { details(node).click() })
     expect(calls).toHaveLength(3)
     await settle(calls[2], detail(4))
     expect(rev(node)).toBe('4')
-    // With the details of this count, a new pointer enter on the tile reads nothing.
+    // With the details of this count, a new pointer enter on the row reads nothing.
     act(() => { node.querySelector('[data-brne=detail-back]').click() })
     leave(node)
     enter(node)

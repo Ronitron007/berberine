@@ -14,20 +14,32 @@ export interface PopoverProps {
   children?: ReactNode;
   /** Layout classes of the outer element. */
   className?: string;
+  /**
+   * The content of the button in place of the label text, such as an icon. The label stays the accessible name of the
+   * button. With it, the button has no look of its own: `triggerClassName` gives it.
+   */
+  trigger?: ReactNode;
+  /** The classes of the button when `trigger` is set. */
+  triggerClassName?: string;
+  /** The box is open when the part mounts. */
+  defaultOpen?: boolean;
+  /** The width class of the box. The default is `w-64`. */
+  width?: string;
 }
 
-function Popover({ label, children, className }: PopoverProps) {
+function Popover({ label, children, className, trigger, triggerClassName, defaultOpen, width }: PopoverProps) {
   return (
-    <PopoverRoot>
+    <PopoverRoot defaultOpen={defaultOpen ?? false}>
       <div className={clsx("flex min-w-0", className)} data-brne="popover">
         <PopoverTrigger
-          className={clsx(
+          className={trigger === undefined ? clsx(
             "inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-semibold whitespace-nowrap brne-raised transition-all outline-none",
             "hover:bg-accent hover:text-accent-foreground active:bg-well active:brne-pressed focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-          )}
+          ) : triggerClassName ?? ""}
+          {...(trigger === undefined ? {} : { "aria-label": label, title: label })}
           data-brne="popover-trigger"
         >
-          {label}
+          {trigger ?? label}
         </PopoverTrigger>
       </div>
       <PopoverContent
@@ -35,7 +47,8 @@ function Popover({ label, children, className }: PopoverProps) {
         collisionPadding={8}
         aria-label={label}
         className={clsx(
-          "m-0 flex max-h-(--available-height) w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-input bg-popover p-3 text-sm text-popover-foreground brne-raised outline-none",
+          "m-0 flex max-h-(--available-height) max-w-[calc(100vw-1rem)] flex-col gap-2 overflow-y-auto rounded-md border border-input bg-popover p-3 text-sm text-popover-foreground brne-raised outline-none",
+          width ?? "w-64",
           "transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         )}
         data-brne="popover-content"
