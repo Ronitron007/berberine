@@ -117,7 +117,9 @@
  * width of the window. The menu has Show on All Desktops, Reset Position, Minimise, and Close, and no Lock Position.
  * The hook point outside the window closes the menu. A right click on the header opens the same menu. The check saves
  * rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-header/: the page with the header view over
- * it. Escape, a press in the clear part of the grown view, and a press on the page each close the menu and change no window data.
+ * it. With another app in front, the hook point rests on the all-desktops mark, and the header draws its label
+ * (tools/smoke-wm-tips.mjs, $TMPDIR/berberine-wm-tips/tips.png). Escape, a press in the clear part of the grown view,
+ * and a press on the page each close the menu and change no window data.
  * After window_set of an agent changes the layer and the lock, the open menu shows the new check mark, the all-desktops
  * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 120,
  * the more button opens a native menu with the same items, and each item works through its click function (a script
@@ -227,6 +229,7 @@ import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { pickLooks, tileLook } from './smoke-main-look.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
+import { checkWmTips } from './smoke-wm-tips.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -1320,7 +1323,7 @@ function wmMain(deadline, body) {
     // The title, and each control and mark of the header: whether it shows inside the view, and its tooltip.
     // lockParts counts the elements of a lock control or of Lock Position: the header has none (window_manager.header).
     const header = async () => {
-      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.getAttribute("title")])) })'))
+      const state = JSON.parse(await contents.executeJavaScript('JSON.stringify({ title: document.querySelector("[data-bar=title]")?.textContent ?? null, lockParts: document.querySelectorAll("[data-bar=lock]").length, tips: Object.fromEntries([...document.querySelectorAll("[data-bar=header] button, [data-bar=menu] button")].map((item) => [item.dataset.bar, item.dataset.tip ?? item.getAttribute("title")])) })'))
       const shown = {}
       for (const name of ['window-button', 'more', 'layer-mark', 'lock-mark']) shown[name] = (await shownBox(name)) !== null
       return { ...state, shown }
@@ -1509,7 +1512,8 @@ async function checkWmSteps(deadline) {
   const afterPage = await wmMain(deadline, 'await sleep(500); return read()')
   note(`wm page route: ${JSON.stringify({ fromPage, host: afterPage?.host })}`)
   if (fromPage.status !== 404 || afterPage?.host?.layer !== 'top') return `wm: a call of /api/widget-windows/sample from the page of sample did not get 404: ${JSON.stringify({ fromPage, host: afterPage?.host })}`
-  return checkWmScreenshot(deadline)
+  // The tips step can start a second app, whose start and end change the displays for a moment: it runs after the races.
+  return await checkWmTips({ root, deadline, wmMain: (body) => wmMain(deadline, body), saveWmShot, note }) ?? checkWmScreenshot(deadline)
 }
 
 /**

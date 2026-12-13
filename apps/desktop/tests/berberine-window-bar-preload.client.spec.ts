@@ -90,7 +90,7 @@ describe('the header preload', () => {
     expect(commands()).toEqual(['layer'])
   })
 
-  it('keeps the clicked mark in its place with no tooltip until the mouse leaves, and a second click on it does nothing', () => {
+  it('keeps the clicked mark in its place until the mouse leaves, and a second click on it does nothing', () => {
     // A double click on the mark: the first click turns the layer off, and Electron main sends the layer normal.
     mouse(at('layer-mark'), 'click')
     setState({ layer: 'normal' })
@@ -98,12 +98,12 @@ describe('the header preload', () => {
     mouse(at('layer-mark'), 'dblclick')
     // The second click does not reach the drag area, so the window does not minimise.
     expect(commands()).toEqual(['layer'])
+    // The mark that keeps its place has data-ghost, so the header draws no label for it (berberine-window-tips.ts).
     expect(at('layer-mark').dataset.ghost).toBeDefined()
-    expect(at('layer-mark').hasAttribute('title')).toBe(false)
-    // The mouse leaves the window: the mark takes no space again, and it gets its tooltip back.
+    // The mouse leaves the window: the mark takes no space again. The preload never adds a native tooltip.
     setState({ layer: 'normal', hover: false })
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
-    expect(at('layer-mark').getAttribute('title')).toMatch(/click to show it only on this desktop/i)
+    expect(at('layer-mark').hasAttribute('title')).toBe(false)
   })
 
   it('ends the place of the clicked mark when the mouse leaves the header', () => {
@@ -119,10 +119,10 @@ describe('the header preload', () => {
     mouse(at('layer-mark'), 'click')
     setState({ layer: 'normal' })
     expect(commands()).toEqual(['layer'])
-    // An agent sets the layer top again: the mark shows with its tooltip, and its click turns the layer off again at once.
+    // An agent sets the layer top again: the mark shows with its label, and its click turns the layer off again at once.
     setState({ layer: 'top' })
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
-    expect(at('layer-mark').getAttribute('title')).toMatch(/click to show it only on this desktop/i)
+    expect(at('layer-mark').dataset.tip).toMatch(/click to show it only on this desktop/i)
     mouse(at('layer-mark'), 'click')
     // The guard against a double click still holds.
     mouse(at('layer-mark'), 'click')
@@ -179,7 +179,8 @@ describe('the lock mark of the header preload (window_manager.header)', () => {
     expect(bar().dataset.locked).toBe('false')
     setState({ layer: 'top', locked: true, hover: false })
     expect(bar().dataset.locked).toBe('true')
-    expect(at('lock-mark').getAttribute('title')).toBe('Position locked. Click to unlock.')
+    expect(at('lock-mark').dataset.tip).toBe('Position locked. Click to unlock.')
+    expect(at('lock-mark').hasAttribute('title')).toBe(false)
   })
 
   it('sends one unlock for a click on the lock mark, and nothing more for a double click', () => {
@@ -191,11 +192,11 @@ describe('the lock mark of the header preload (window_manager.header)', () => {
     // The second click does not reach the drag area, so the window does not minimise, and it does not lock the window.
     expect(commands()).toEqual(['unlock'])
     expect(at('lock-mark').dataset.ghost).toBeDefined()
-    expect(at('lock-mark').hasAttribute('title')).toBe(false)
-    // The mouse leaves: the mark takes no space again, gets its tooltip back, and the all-desktops mark did not change.
+    // The mouse leaves: the mark takes no space again, keeps its label text, and the all-desktops mark did not change.
     setState({ locked: false, hover: false })
     expect(at('lock-mark').dataset.ghost).toBeUndefined()
-    expect(at('lock-mark').getAttribute('title')).toBe('Position locked. Click to unlock.')
+    expect(at('lock-mark').dataset.tip).toBe('Position locked. Click to unlock.')
+    expect(at('lock-mark').hasAttribute('title')).toBe(false)
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
   })
 
