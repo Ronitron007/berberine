@@ -35,6 +35,11 @@ export interface WidgetWindowData {
   minimised: boolean
   /** The time of the last Minimise (`dock.window.items`): the oldest item is at the top of the dock. */
   minimisedAt: number | undefined
+  /**
+   * The time of the last accepted attention while the dock item has its dot (`dock.attention`), else undefined. Electron
+   * main only follows it: the dock page jiggles the item one time for a new value.
+   */
+  attentionAt: number | undefined
 }
 
 /**
@@ -86,7 +91,7 @@ export const WIDGET_GAP = 16
 export function newWindowData(): WidgetWindowData {
   return {
     layer: 'top', locked: false, position: undefined, width: WIDGET_WIDTH, height: WIDGET_HEIGHT, resizable: false,
-    minimised: false, minimisedAt: undefined,
+    minimised: false, minimisedAt: undefined, attentionAt: undefined,
   }
 }
 
@@ -125,13 +130,15 @@ export function parseWindowData(value: unknown, shown: unknown, chip?: unknown):
     resizable: frame.resizable === true,
     minimised: frame.minimised === true,
     minimisedAt: Number.isSafeInteger(frame.minimisedAt) ? frame.minimisedAt as number : undefined,
+    attentionAt: frame.attention === true && Number.isSafeInteger(frame.attentionAt) ? frame.attentionAt as number : undefined,
     chip: { title: chipPart(text.title), value: chipPart(text.value) },
     look: parseDockLook(frame.look),
   }
 }
 
 /**
- * The window data that a window shows: the data of the Host, with each choice that waits for the Host over it.
+ * The window data that a window shows: the data of the Host, with each choice that waits for the Host over it. An open
+ * or a Close that waits hides the dot of the Host, as the Host deletes it (`dock.attention`).
  * @param host - the window data of the last frame.
  * @param pending - the choices that the Host does not have yet.
  */
@@ -145,6 +152,7 @@ export function withPending(host: WidgetWindowData, pending: PendingChoice | und
     resizable: host.resizable,
     minimised: pending?.minimised ?? host.minimised,
     minimisedAt: host.minimisedAt,
+    attentionAt: pending?.minimised === false || pending?.shown === false ? undefined : host.attentionAt,
   }
 }
 

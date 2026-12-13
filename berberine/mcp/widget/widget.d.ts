@@ -17,6 +17,14 @@ declare module 'berberine:widget' {
     update(fn: (state: S) => S): Promise<S>
     /** Aborted at the timeout of the call. */
     readonly signal: AbortSignal
+    /**
+     * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
+     * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
+     * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
+     * user opens or hides the window. While the dot shows, a request within 10 s of the last one does nothing. A shown
+     * window shows nothing. Ask for an event that needs the user, not for each state change.
+     */
+    attention(): void
   }
 
   /** One action. A user click and an agent call run the same action. */
@@ -97,6 +105,12 @@ declare module 'berberine:widget' {
      * once. In a handler, a write to the slug of the call changes the state of the call.
      */
     update<S>(slug: string, fn: (state: S) => S, options?: { by?: string }): Promise<S>
+    /**
+     * Ask for the eye of the user outside a call, for example from a timer. It stores at once. In a handler, a request
+     * for the slug of the call is a part of the call, as w.attention() is. The limit of 10 s and the effect in the dock
+     * are those of w.attention().
+     */
+    attention(slug: string): Promise<void>
   }
 
   export interface Logger {
