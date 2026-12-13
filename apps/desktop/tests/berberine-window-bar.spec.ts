@@ -1,8 +1,8 @@
 /**
- * The header of a widget window, its more menu, its window button, its marks, its drag, and its chip (window_manager.bar,
- * window_manager.header, window_manager.pill, window_manager.move), with fakes of Electron. The header page, the pure
- * sizes, and the pure rules have their own specs: berberine-window-bar-page.spec.ts, berberine-window-header.spec.ts, and
- * berberine-window-place.spec.ts.
+ * The header of a widget window, its more menu, its window button, its marks, and its drag (window_manager.bar,
+ * window_manager.header, window_manager.move), with fakes of Electron. The dock has its own spec, berberine-dock.spec.ts.
+ * The header page, the pure sizes, and the pure rules have their own specs: berberine-window-bar-page.spec.ts,
+ * berberine-window-header.spec.ts, and berberine-window-place.spec.ts.
  */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -13,7 +13,7 @@ const fake = vi.hoisted(() => {
   /** Each native menu that the bars build: its template and the options of its popup. */
   type Item = { label?: string; type?: string; checked?: boolean; click?: () => void }
   const menus: { template: Item[]; popup: { mock: { calls: unknown[][] } } }[] = []
-  return { listeners, nextId: () => nextId++, views: [] as unknown[], menus, chips: [] as unknown[] }
+  return { listeners, nextId: () => nextId++, views: [] as unknown[], menus }
 })
 
 vi.mock('electron', async () => {
@@ -37,45 +37,7 @@ vi.mock('electron', async () => {
     setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
     setBackgroundColor = vi.fn()
   }
-  /** The window of a chip. */
-  class FakeChipWindow extends EventEmitter {
-    destroyed = false
-    shown = false
-    position: [number, number]
-    size: [number, number]
-    top: boolean | undefined
-    allSpaces: boolean | undefined
-    readonly webContents = Object.assign(new EventEmitter(), {
-      id: fake.nextId(),
-      mainFrame: { name: 'main' },
-      isDestroyed: () => this.destroyed,
-      loadURL: vi.fn(async (_url: string) => {}),
-      send: vi.fn(),
-      setWindowOpenHandler: vi.fn(),
-    })
-    constructor(readonly options: { x: number; y: number; width: number; height: number; webPreferences: Record<string, unknown> }) {
-      super()
-      this.position = [options.x, options.y]
-      this.size = [options.width, options.height]
-      fake.chips.push(this)
-    }
-    isDestroyed() { return this.destroyed }
-    getPosition() { return this.position }
-    setPosition(x: number, y: number) { this.position = [x, y] }
-    setBounds(bounds: { x: number; y: number; width: number; height: number }) {
-      this.position = [bounds.x, bounds.y]
-      this.size = [bounds.width, bounds.height]
-    }
-    setAlwaysOnTop(value: boolean) { this.top = value }
-    setVisibleOnAllWorkspaces(value: boolean) { this.allSpaces = value }
-    showInactive() { this.shown = true }
-    destroy() {
-      this.destroyed = true
-      this.emit('closed')
-    }
-  }
   return {
-    BrowserWindow: FakeChipWindow,
     Menu: {
       buildFromTemplate: (template: never) => {
         const menu = { template, popup: vi.fn() }
@@ -89,13 +51,10 @@ vi.mock('electron', async () => {
   }
 })
 
+const { WidgetWindowBars, HOVER_POLL_MS, DRAG_POLL_MS, HEADER_DRAG_SLOP } = await import('../src/berberine-window-bar.ts')
 const {
-  WidgetWindowBars, WIDGET_CHIP_URL, HOVER_POLL_MS, DRAG_POLL_MS,
-  HEADER_DRAG_SLOP,
-} = await import('../src/berberine-window-bar.ts')
-const {
-  barBounds, menuFits, WIDGET_CHIP_HEIGHT, WIDGET_CHIP_MIN_WIDTH, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
-  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_WAIT_MS,
+  barBounds, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
+  WINDOW_BUTTON_WAIT_MS,
 } = await import('../src/berberine-window-header.ts')
 const { WIDGET_BAR_IPC } = await import('../src/berberine-window-bar-protocol.ts')
 
@@ -122,8 +81,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 /** The header of a window with `size` of content, with the mouse far away and the state of a new widget. */
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), restore: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(),
-    dragChip: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
@@ -604,126 +562,5 @@ describe('a drag on the header', () => {
     vi.advanceTimersByTime(DRAG_POLL_MS * 5)
     f.send('drag-end')
     expect(f.owner.drag).not.toHaveBeenCalled()
-  })
-})
-
-type ChipWindow = {
-  options: { x: number; y: number; width: number; height: number; webPreferences: Record<string, unknown> }
-  position: [number, number]
-  size: [number, number]
-  shown: boolean
-  destroyed: boolean
-  top: boolean | undefined
-  allSpaces: boolean | undefined
-  webContents: {
-    id: number
-    mainFrame: unknown
-    loadURL: ReturnType<typeof vi.fn>
-    send: ReturnType<typeof vi.fn>
-    emit(name: string, ...args: unknown[]): boolean
-  }
-}
-
-describe('the chip', () => {
-  const text = { title: 'Sample', value: '7', layer: 'top' as const, position: { x: 100, y: 100 } }
-  const open = async (f: ReturnType<typeof make>, state: typeof text = text) => {
-    const before = fake.chips.length
-    f.bar.setChip(state)
-    expect(fake.chips.length).toBe(before + 1)
-    const chip = fake.chips.at(-1) as ChipWindow
-    await vi.waitFor(() => { expect(chip.shown).toBe(true) })
-    chip.webContents.emit('did-finish-load')
-    const sender = chip.webContents
-    const send = (value: unknown) => { fake.listeners.get(WIDGET_BAR_IPC.command)?.({ sender, senderFrame: sender.mainFrame }, value) }
-    return { chip, send }
-  }
-
-  it('opens as a separate window at its given place, with the bar preload, preferred size mode, the text, and the layer', async () => {
-    const f = make()
-    const { chip } = await open(f, { ...text, position: { x: 240, y: 180 } })
-    expect(chip.options).toMatchObject({
-      x: 240, y: 180, width: WIDGET_CHIP_MIN_WIDTH, height: WIDGET_CHIP_HEIGHT,
-      transparent: true, frame: false, acceptFirstMouse: true, show: false,
-    })
-    expect(chip.options.webPreferences).toMatchObject({
-      preload: 'bar-preload.cjs', sandbox: true, contextIsolation: true, nodeIntegration: false, enablePreferredSizeMode: true,
-    })
-    expect(chip.webContents.loadURL).toHaveBeenCalledWith(WIDGET_CHIP_URL)
-    expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '7' })
-    expect([chip.top, chip.allSpaces]).toEqual([true, true])
-  })
-
-  it('takes a new text, layer, and place, resizes from preferred-size-changed while keeping its place, and closes with undefined', async () => {
-    const f = make()
-    const { chip } = await open(f)
-    chip.position = [400, 300]
-    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal', position: { x: 100, y: 100 } })
-    chip.webContents.emit('preferred-size-changed', {}, { width: 142.2, height: WIDGET_CHIP_HEIGHT })
-    expect(fake.chips.at(-1)).toBe(chip)
-    expect(chip.position).toEqual([400, 300])
-    expect(chip.size).toEqual([143, WIDGET_CHIP_HEIGHT])
-    expect(chip.webContents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.chip, { title: 'Sample', value: '12345' })
-    expect([chip.top, chip.allSpaces]).toEqual([false, false])
-    f.bar.setChip({ title: 'Sample', value: '12345', layer: 'normal', position: { x: 220, y: 160 } })
-    expect(chip.position).toEqual([220, 160])
-    f.bar.setChip(undefined)
-    expect(chip.destroyed).toBe(true)
-  })
-
-  it('opens the window on a press with no move, and keeps its place', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    const f = make()
-    const { chip, send } = await open(f)
-    f.setCursor({ x: 120, y: 110 })
-    send('chip-press')
-    f.setCursor({ x: 122, y: 108 })
-    vi.advanceTimersByTime(DRAG_POLL_MS)
-    send('chip-release')
-    expect(f.owner.restore.mock.calls).toEqual([['sample']])
-    expect(f.owner.dragChip).not.toHaveBeenCalled()
-    expect(chip.position).toEqual([100, 100])
-  })
-
-  it('moves with the mouse during a press, reports the end position to the owner, and does not open the window', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-    const f = make()
-    const { chip, send } = await open(f)
-    f.setCursor({ x: 120, y: 110 })
-    send('chip-press')
-    expect(f.bars.chipDragging('sample')).toBe(true)
-    f.setCursor({ x: 180, y: 150 })
-    vi.advanceTimersByTime(DRAG_POLL_MS)
-    expect(chip.position).toEqual([160, 140])
-    f.setCursor({ x: 200, y: 170 })
-    send('chip-release')
-    send('chip-release')
-    expect(f.bars.chipDragging('sample')).toBe(false)
-    expect(chip.position).toEqual([180, 160])
-    expect(f.owner.dragChip.mock.calls).toEqual([['sample', { x: 180, y: 160 }]])
-    expect(f.owner.restore).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(DRAG_POLL_MS * 5)
-    expect(chip.position).toEqual([180, 160])
-  })
-
-  it('takes only its press and release, and the header view can not send them', async () => {
-    const f = make()
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { send } = await open(f)
-    send('minimise')
-    send('close')
-    f.send('chip-press')
-    f.send('chip-release')
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    expect(f.owner.close).not.toHaveBeenCalled()
-    expect(f.owner.restore).not.toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledTimes(4)
-    warn.mockRestore()
-  })
-
-  it('closes with its window', async () => {
-    const f = make()
-    const { chip } = await open(f)
-    f.window.emit('closed')
-    expect(chip.destroyed).toBe(true)
   })
 })

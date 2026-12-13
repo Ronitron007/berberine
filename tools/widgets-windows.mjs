@@ -12,15 +12,17 @@
  *   brings the window back. A shown value that is not true or false gives bad-request. The service method setWindow of
  *   widgetRecords, which the panel and agents use, refuses shown with bad-request. The route refuses shown for main.
  * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
- *   The frames give the chip of sample with its title and the count, the key of its window.chip. While sample is
+ *   The frames give the dock item of sample with its title and the count, the key of its window.chip. While sample is
  *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
  *   bad-request, and the service method setWindow refuses minimised with bad-request.
  * - window_manager.data: after a host restart, the hello frame gives the same values.
+ * - dock.window: each Minimise writes minimisedAt, the route refuses chipX and chipY, and a host start deletes the chip
+ *   place of a stored record from before the dock, one time (`tools/widgets-dock-window.mjs`).
  * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
  *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
  *   Turn off and Turn on keep 400. An agent widget_remove and a widget_install keep 400. The Remove of main deletes the
  *   record, and the next widget_install with width 500 gives 500. A size for the test widget is stored. The test widget
- *   has no window.chip, so its chip has only its title. Its minimised choice stays through a reinstall, Turn off and Turn
+ *   has no window.chip, so its dock item has only its title. Its minimised choice stays through a reinstall, Turn off and Turn
  *   on, and an agent widget_remove and widget_install. The Remove of main clears it.
  * - window_manager.route: reset deletes the position of sample and its choice.
  * - window_manager.defaults: a record with only the shown state (from before wm.store, or from a Hide of a failed entry)
@@ -45,6 +47,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
+import { dockPart } from './widgets-dock-window.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -289,20 +292,19 @@ async function samplePart() {
   const locked = await windowRoute('sample', { locked: true })
   const placed = await windowRoute('sample', { x: 300, y: 200 })
   const minimised = await windowRoute('sample', { minimised: true })
-  const chipPlaced = await windowRoute('sample', { chipX: 370, chipY: 240 })
   const want = {
-    shown: true, layer: 'normal', locked: true, x: 300, y: 200, chipX: 370, chipY: 240, width: 320, height: 300,
-    resizable: false, minimised: true, chosen: ['layer', 'locked', 'x', 'y', 'minimised', 'chipX', 'chipY'],
+    shown: true, layer: 'normal', locked: true, x: 300, y: 200, width: 320, height: 300,
+    resizable: false, minimised: true, chosen: ['layer', 'locked', 'x', 'y', 'minimised'],
   }
-  check('the route sets the layer, the lock, a position, minimised, and the chip place of sample, and each answer gives the whole window data',
-    [layer, locked, placed, minimised, chipPlaced].every((answer) => answer.status === 200 && answer.body?.ok === true) && hasWindow(chipPlaced.body?.window, want),
-    JSON.stringify({ layer: layer.body, locked: locked.body, placed: placed.body, minimised: minimised.body, chipPlaced: chipPlaced.body }))
+  check('the route sets the layer, the lock, a position, and minimised of sample, and each answer gives the whole window data',
+    [layer, locked, placed, minimised].every((answer) => answer.status === 200 && answer.body?.ok === true) && hasWindow(minimised.body?.window, want),
+    JSON.stringify({ layer: layer.body, locked: locked.body, placed: placed.body, minimised: minimised.body }))
   const hello = await eventsHello()
   check('the hello frame gives the values of sample with chosen, and does not name main',
     hasWindow(hello?.windows?.sample, want) && hello?.shown?.sample === true && hello.windows.main === undefined && !hello.slugs.includes('main'),
     JSON.stringify(hello?.windows))
 
-  // window_manager.pill: the chip of sample shows its title and the count, the key that its window.chip names. While
+  // dock.window.items: the dock item of sample shows its title and the count, the key that its window.chip names. While
   // sample is minimised, each state write gives a window frame with the new count.
   const count = (await route('sample', 'get')).body?.result?.count
   check('the hello frame gives the chip of sample: the title Sample and the count',
@@ -329,20 +331,9 @@ async function samplePart() {
     badMinimised.status === 400 && badMinimised.body?.error?.code === 'bad-request' && serviceMinimised?.code === 'bad-request' && hasWindow(afterMinimised, want),
     JSON.stringify({ badMinimised: badMinimised.body, serviceMinimised, afterMinimised }))
   const loneChip = await windowRoute('sample', { chipX: 10 })
-  const badChip = await windowRoute('sample', { chipX: 10.5, chipY: 20 })
-  const serviceChip = await inHost(`
-    try {
-      await loader.ctx.get('widgetRecords').setWindow('sample', { chipX: 10, chipY: 20 })
-      return { stored: true }
-    } catch (error) {
-      return { code: error?.code ?? null, message: String(error?.message) }
-    }`)
-  const mainChip = await windowRoute('main', { chipX: 10, chipY: 20 })
   const afterBadChip = await helloWindow('sample')
-  check('a lone chipX or a non-integer chipX gives bad-request, the service method setWindow refuses chipX and chipY with bad-request, and the route refuses main with unknown-widget',
-    loneChip.status === 400 && loneChip.body?.error?.code === 'bad-request' && badChip.status === 400 && badChip.body?.error?.code === 'bad-request'
-      && serviceChip?.code === 'bad-request' && mainChip.status === 404 && mainChip.body?.error?.code === 'unknown-widget' && hasWindow(afterBadChip, want),
-    JSON.stringify({ loneChip: loneChip.body, badChip: badChip.body, serviceChip, mainChip: mainChip.body, afterBadChip }))
+  check('the chip place of the chip before the dock is an unknown field: a lone chipX gives bad-request (dock.window.chip)',
+    loneChip.status === 400 && loneChip.body?.error?.code === 'bad-request' && hasWindow(afterBadChip, want), JSON.stringify({ loneChip: loneChip.body, afterBadChip }))
 
   const hidden = await route('main', 'hide', { slug: 'sample' })
   const afterHide = await helloWindow('sample')
@@ -413,7 +404,7 @@ async function hostPart() {
   console.log(`widgets-windows: work folder ${work}, port ${String(port)}`)
   await startHost(port)
   let client = await connect()
-  const restart = async () => { await client.close().catch(() => undefined); await stopHost(); await startHost(port); client = await connect() } // ignore-error: the host stops next, so a failed close of its client changes nothing
+  const restart = async (between) => { await client.close().catch(() => undefined); await stopHost(); await between?.(); await startHost(port); client = await connect() } // ignore-error: the host stops next, so a failed close of its client changes nothing
   const call = async (name, args = {}) => {
     const answer = await client.callTool({ name, arguments: args })
     return { isError: answer.isError === true, body: body(answer) }
@@ -426,6 +417,7 @@ async function hostPart() {
   await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')
   const restarted = await helloWindow('sample')
   check('after a host restart, the hello frame gives the same values of sample', hasWindow(restarted, sampleWant), JSON.stringify(restarted))
+  await dockPart({ windowRoute, helloWindow, openEvents, restart, home, check })
 
   // ---- window_manager.defaults: the agent defaults apply only to a new widget ----
   const template = await call('widget_template', { slug: SLUG, title: 'Windows Check' })
@@ -444,7 +436,7 @@ async function hostPart() {
   const installed = await call('widget_install', { dir })
   const added = await stream.next((frame) => frame.type === 'added' && frame.slug === SLUG)
   await stream.close()
-  check('the test widget gets its agent defaults in its first added frame, and its chip has only its title',
+  check('the test widget gets its agent defaults in its first added frame, and its dock item has only its title',
     !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, { ...defaults, minimised: false })
       && added?.shown === true && JSON.stringify(added?.chip) === JSON.stringify({ title: 'Windows Check' }),
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, added }))
@@ -452,7 +444,7 @@ async function hostPart() {
   const stored = await helloWindow(SLUG)
   check('the hello frame of the test widget gives the same agent defaults', hasWindow(stored, defaults), JSON.stringify(stored))
 
-  // window_manager.pill: the Minimise of the operator is an operator choice, so it stays as the other choices do.
+  // dock.window: the Minimise of the operator is an operator choice, so it stays as the other choices do.
   const minimisedTest = await windowRoute(SLUG, { minimised: true })
   const chosenDefaults = { ...defaults, minimised: true, chosen: ['minimised'] }
   check('the route sets minimised of the test widget as an operator choice',
@@ -549,16 +541,14 @@ async function hostPart() {
   // ---- window_manager.route: reset ----
   const reset = await windowRoute('sample', { reset: true })
   const resetHello = await helloWindow('sample')
-  const resetWant = { ...sampleWant, x: undefined, y: undefined, chipX: undefined, chipY: undefined, chosen: ['layer', 'locked', 'minimised'] }
-  check('reset deletes the position and the chip place of sample and their choices',
+  const resetWant = { ...sampleWant, x: undefined, y: undefined, chosen: ['layer', 'locked', 'minimised'] }
+  check('reset deletes the position of sample and its choices',
     reset.status === 200 && hasWindow(reset.body?.window, resetWant) && hasWindow(resetHello, resetWant),
     JSON.stringify({ reset: reset.body, hello: resetHello }))
   const resetWithPlace = await windowRoute('sample', { reset: true, x: 1, y: 2 })
-  const resetWithChipPlace = await windowRoute('sample', { reset: true, chipX: 1, chipY: 2 })
-  check('reset with a position or a chip place gives bad-request',
-    resetWithPlace.status === 400 && resetWithPlace.body?.error?.code === 'bad-request'
-      && resetWithChipPlace.status === 400 && resetWithChipPlace.body?.error?.code === 'bad-request',
-    JSON.stringify({ resetWithPlace: resetWithPlace.body, resetWithChipPlace: resetWithChipPlace.body }))
+  check('reset with a position gives bad-request',
+    resetWithPlace.status === 400 && resetWithPlace.body?.error?.code === 'bad-request',
+    JSON.stringify({ resetWithPlace: resetWithPlace.body }))
 
   // ---- window_manager.defaults: a bad window value fails the registration ----
   const bad = await inHost(`

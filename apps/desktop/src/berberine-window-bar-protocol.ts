@@ -1,15 +1,12 @@
 /**
  * berberine window bar protocol: the IPC channel between the header of a widget window and Electron main
- * (`window_manager.bar` and `window_manager.header` in `docs/specs/window-manager.md`). The chip of a minimised window
- * uses the same preload and channel. The bar preload and Electron main both import this module, so it imports nothing.
+ * (`window_manager.bar` and `window_manager.header` in `docs/specs/window-manager.md`). The dock has its own channel
+ * (`berberine-dock-protocol.ts`). The bar preload and Electron main both import this module, so it imports nothing.
  * @module berberine-window-bar-protocol
  */
 
-/**
- * The channels of the bar. Only the webContents of a header view or of a chip may send on `command`. `chip` carries the
- * text of a chip.
- */
-export const WIDGET_BAR_IPC = { command: 'berberine-bar:command', state: 'berberine-bar:state', chip: 'berberine-bar:chip' } as const
+/** The channels of the bar. Only the webContents of a header view may send on `command`. */
+export const WIDGET_BAR_IPC = { command: 'berberine-bar:command', state: 'berberine-bar:state' } as const
 
 /** The layer of a widget window (`window_manager.terms`). */
 export type WidgetLayer = 'top' | 'normal'
@@ -30,18 +27,6 @@ export type WidgetLayer = 'top' | 'normal'
 export type WidgetBarCommand =
   | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'close' | 'window-button'
   | 'header-double-click' | 'unlock'
-
-/**
- * One message of a chip to Electron main (`window_manager.pill`). `chip-press` and `chip-release` frame one press on the
- * chip: Electron main moves the chip with the mouse while the press lasts. A press with no move is a click.
- */
-export type WidgetChipCommand = 'chip-press' | 'chip-release'
-
-/** The text of a chip: the title of the widget, and the value of its state key, or an empty text for none. */
-export interface WidgetChipMessage {
-  readonly title: string
-  readonly value: string
-}
 
 /**
  * The layer and the title of a window. The header shows the title, and an all-desktops mark for the layer `top`. The
@@ -68,7 +53,6 @@ const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
   'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button',
   'header-double-click', 'unlock',
 ])
-const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-press', 'chip-release'])
 
 /**
  * Parse one message of the header at the boundary.
@@ -77,26 +61,6 @@ const CHIP_COMMANDS: ReadonlySet<unknown> = new Set<WidgetChipCommand>(['chip-pr
  */
 export function parseBarCommand(value: unknown): WidgetBarCommand | undefined {
   return COMMANDS.has(value) ? value as WidgetBarCommand : undefined
-}
-
-/**
- * Parse one message of a chip at the boundary.
- * @param value - the argument of the IPC message.
- * @returns the command, or undefined for any other value.
- */
-export function parseChipCommand(value: unknown): WidgetChipCommand | undefined {
-  return CHIP_COMMANDS.has(value) ? value as WidgetChipCommand : undefined
-}
-
-/**
- * Parse one text message of Electron main in a chip.
- * @param value - the argument of the IPC message.
- * @returns the message, or undefined for any other value.
- */
-export function parseChipMessage(value: unknown): WidgetChipMessage | undefined {
-  if (typeof value !== 'object' || value === null) return undefined
-  const { title, value: text } = value as { title?: unknown; value?: unknown }
-  return typeof title === 'string' && typeof text === 'string' ? { title, value: text } : undefined
 }
 
 /**
