@@ -260,6 +260,16 @@ describe('the panel (main_widget.panel)', () => {
     expect(menubar.showWindow).toHaveBeenCalledTimes(2)
   })
 
+  it('sends the detail event of a dock item before it shows the panel (dock.window.menu)', () => {
+    const { bar, menubar } = make()
+    const panel = withPanel(menubar)
+    const order: string[] = []
+    panel.webContents.executeJavaScript.mockImplementation(async (code: string) => { order.push(code.includes('"canvas-3d"') ? 'event' : code); return true })
+    menubar.showWindow.mockImplementation(async () => { order.push('show') })
+    bar.open({ detail: 'canvas-3d' })
+    expect(order).toEqual(['event', 'show'])
+  })
+
   it('tells Electron main that the operator looks at the app (session_end_never_resets_on_macos)', () => {
     const { menubar, options } = make()
     const panel = withPanel(menubar)

@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, Menu, nativeImage, Tray, type App } from 'electron'
 import { Menubar } from 'electron-menubar'
 import { widgetHost } from './berberine-origin.ts'
+import { DETAIL_DEADLINE_MS, showPanelDetail } from './berberine-panel-detail.ts'
 
 /** The page of the main widget on the widget origin of `main`: the second entry of the shared shell. */
 export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=main`
@@ -86,6 +87,8 @@ export class DesktopMenuBar {
   private crashes: number[] = []
   /** True after dispose(): the first start stops. */
   private disposed = false
+  /** The count of the requests of a detail: a newer request stops the loop of an older one. */
+  private detailRequests = 0
 
   /**
    * Create the icon and the panel. The panel loads its page at once, from disk, so it needs no Host to load
@@ -213,14 +216,23 @@ export class DesktopMenuBar {
    * Show the panel under the icon with key focus. A second launch, a `berberine://open` link, and the menu item call this.
    * `show()` of menubar activates the app, so the panel takes keyboard focus.
    * @param options - `firstTab`: the page shows its first tab, the Widgets tab, as a second launch asks
-   *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again.
+   *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again. `detail`: the page shows the
+   *   detail of the widget of this slug on the Widgets tab, as Settings… of a dock item asks (`dock.window.menu`).
    */
-  open(options: { readonly firstTab?: boolean } = {}): void {
+  open(options: { readonly firstTab?: boolean, readonly detail?: string } = {}): void {
     const panel = this.panel
     if (options.firstTab === true && panel !== undefined && !panel.isDestroyed()) {
       // A page that still loads gets the event after its load. It then shows its first tab anyway.
       void panel.webContents.executeJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(PANEL_FIRST_TAB_EVENT)})); true`)
         .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show its first tab', error) })
+    }
+    if (options.detail !== undefined) {
+      const request = ++this.detailRequests
+      const current = (): boolean => !this.disposed && request === this.detailRequests
+      const page = () => { const window = this.panel; return window === undefined || window.isDestroyed() ? undefined : window.webContents }
+      void showPanelDetail(page, options.detail, current).then((shown) => {
+        if (!shown && current()) console.warn(`berberine-menu-bar: the panel did not show the detail of ${options.detail ?? ''} in ${String(DETAIL_DEADLINE_MS / 1000)} s`)
+      })
     }
     void this.menubar.showWindow().catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not open', error) })
   }

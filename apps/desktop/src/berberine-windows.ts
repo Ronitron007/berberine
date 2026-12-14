@@ -27,7 +27,7 @@ import {
   sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars } from './berberine-window-bar.ts'
-import { WidgetDock } from './berberine-dock.ts'
+import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
 import type { DockLook } from './berberine-dock-protocol.ts'
@@ -92,8 +92,10 @@ export class DesktopWidgetWindows {
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
+  /** What the dock asks of this module. Settings… of an item comes when the menu bar gives its panel (`dock.window.menu`). */
+  private readonly dockOwner: WidgetDockOwner = { open: (slug) => { this.openFromDock(slug) } }
   /** The dock of the minimised windows (`dock.window`). Its hover check reads the hover hook of the bars. */
-  readonly dock = new WidgetDock({ open: (slug) => { this.openFromDock(slug) } }, () => this.bars.cursorPoint())
+  readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   private watchingDisplays = false
   /** The page state of the Host. It stays across a Host restart, because the page files stay. */
   private pages: WidgetPages | undefined
@@ -107,6 +109,14 @@ export class DesktopWidgetWindows {
 
   /** @param startup - the startup timeline (`startup_telemetry.timeline`). The default records nothing. */
   constructor(private readonly startup: WindowMarks = NO_WINDOW_MARKS) {}
+
+  /**
+   * Give Settings… of the menu of a dock item its path: the panel opens on the detail of the widget (`dock.window.menu`).
+   * With no call, as on a platform with no panel, the menu has Open only.
+   */
+  setDockSettings(settings: (slug: string) => void): void {
+    this.dockOwner.settings = settings
+  }
 
   /**
    * Take the page state of the Host (`agent_library.serving.changes`). The window of each slug whose page link changed

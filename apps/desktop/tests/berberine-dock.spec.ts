@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   listeners: new Map<string, (event: unknown, value: unknown) => void>(),
   windows: new Array<object>(),
   area: { x: 0, y: 25, width: 1512, height: 920 },
+  menus: new Array<{ template: { label?: string; click?: () => void }[]; popup: { window: unknown; callback: () => void } | undefined }>(),
 }))
 
 vi.mock('electron', async () => {
@@ -44,6 +45,13 @@ vi.mock('electron', async () => {
   return {
     BrowserWindow: FakeWindow,
     ipcMain: { on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.listeners.set(channel, listener) } },
+    Menu: {
+      buildFromTemplate: (template: { label?: string; click?: () => void }[]) => {
+        const menu = { template, popup: undefined as { window: unknown; callback: () => void } | undefined }
+        fake.menus.push(menu)
+        return { popup: (options: { window: unknown; callback: () => void }) => { menu.popup = options } }
+      },
+    },
     screen: { getPrimaryDisplay: () => ({ workArea: fake.area }), on: () => {} },
   }
 })
@@ -121,7 +129,8 @@ describe('the dock channel', () => {
     expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false })?.items[0]?.attentionAt).toBe(1800)
     for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false })?.items[0]?.attentionAt).toBeUndefined()
     expect(parseDockCommand({ open: 'sample' })).toEqual({ open: 'sample' })
-    for (const bad of [undefined, 'sample', { open: '' }, { open: 3 }]) expect(parseDockCommand(bad)).toBeUndefined()
+    expect(parseDockCommand({ menu: 'sample' })).toEqual({ menu: 'sample' })
+    for (const bad of [undefined, 'sample', { open: '' }, { open: 3 }, { menu: '' }, { menu: ['sample'] }]) expect(parseDockCommand(bad)).toBeUndefined()
   })
 })
 
@@ -138,6 +147,7 @@ describe('the dock window', () => {
   afterEach(() => {
     vi.useRealTimers()
     fake.windows.length = 0
+    fake.menus.length = 0
   })
   const entry = (slug: string, minimisedAt: number, attentionAt?: number) => ({ slug, title: slug, value: '', look: undefined, minimisedAt, attentionAt })
   const make = () => {
@@ -212,6 +222,49 @@ describe('the dock window', () => {
     expect(open.mock.calls).toEqual([['sample']])
     expect(warn).toHaveBeenCalledTimes(3)
     warn.mockRestore()
+    dock.stop()
+  })
+
+  it('shows the menu of an item for a right click from its own page, with Open and Settings… (dock.window.menu)', () => {
+    vi.useFakeTimers()
+    const open = vi.fn()
+    const settings = vi.fn()
+    const owner: { open: (slug: string) => void; settings?: (slug: string) => void } = { open }
+    let cursor = { x: -1, y: -1 }
+    const dock = new WidgetDock(owner, () => cursor, 'bar-preload.cjs')
+    dock.setItems([entry('sample', 1), entry('canvas', 2)])
+    const window = fake.windows.at(-1) as Window
+    window.webContents.emit('did-finish-load')
+    const receive = fake.listeners.get(WIDGET_DOCK_IPC.command)
+    const sender = window.webContents
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    // With no panel, the menu has Open only.
+    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'sample' })
+    expect(fake.menus.map(menu => menu.template.map(item => item.label))).toEqual([['Open']])
+    owner.settings = settings
+    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'canvas' })
+    const menu = fake.menus.at(-1)
+    expect(menu?.template.map(item => item.label)).toEqual(['Open', 'Settings…'])
+    expect(menu?.popup?.window).toBe(window)
+    // The dock stays wide while the menu shows, also with the mouse on the menu outside the dock.
+    vi.advanceTimersByTime(100)
+    expect(window.bounds).toEqual(dockLayout(fake.area, 2, true).bounds)
+    menu?.template[1]?.click?.()
+    expect(settings.mock.calls).toEqual([['canvas']])
+    expect(open).not.toHaveBeenCalled()
+    menu?.template[0]?.click?.()
+    expect(open.mock.calls).toEqual([['canvas']])
+    menu?.popup?.callback()
+    vi.advanceTimersByTime(100)
+    expect(window.bounds).toEqual(dockLayout(fake.area, 2, false).bounds)
+    // A command from another frame, from another sender, or for a slug with no item shows no menu.
+    receive?.({ sender, senderFrame: { name: 'child' } }, { menu: 'sample' })
+    receive?.({ sender: new EventEmitter(), senderFrame: undefined }, { menu: 'sample' })
+    receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'other' })
+    expect(fake.menus).toHaveLength(2)
+    expect(warn).toHaveBeenCalledTimes(3)
+    warn.mockRestore()
+    cursor = { x: 0, y: 0 }
     dock.stop()
   })
 })

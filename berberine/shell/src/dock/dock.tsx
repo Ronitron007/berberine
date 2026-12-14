@@ -1,8 +1,8 @@
 /**
  * The page of the dock (spec `dock`, part `dock.window`): the third entry of the shell build, `dock.html`. Electron main
  * loads it in the dock window from dsh-app://app/widget/dock.html, with the bar preload. The preload gives this page its
- * only bridge, `window.berberineDock`: the state of Electron main, and the click on an item. The page reads no host
- * route. Each item shows the icon of the widget on its colour, with the same Lucide loader as the tiles of the panel
+ * only bridge, `window.berberineDock`: the state of Electron main, the click on an item, and the right click on an item. The page reads no host
+ * route. A right click on an item asks Electron main for the menu of the item (`dock.window.menu`). Each item shows the icon of the widget on its colour, with the same Lucide loader as the tiles of the panel
  * (`LucideIcon` of `look-icon.tsx`). On hover, Electron main makes the dock wide, and each item also shows its title and
  * its chip value. The page draws one soft surface, and no border, badge, or stripe on an item. An item whose widget asked
  * for attention shows a dot, and it jiggles one time for a new attention (`dock.attention`, `attention.ts`).
@@ -33,6 +33,7 @@ const JIGGLE = 'brnd-jiggle'
 interface DockBridge {
   onState(listener: (message: unknown) => void): () => void
   open(slug: string): void
+  menu(slug: string): void
 }
 
 declare global {
@@ -80,7 +81,8 @@ function Dock() {
       {state.items.map((item) => (
         <button key={item.slug} type="button" className="brnd-item" data-brnd="item" data-slug={item.slug}
           aria-label={item.attentionAt === undefined ? `Open ${item.title}` : `Open ${item.title}, it asks for your attention`}
-          onClick={() => { window.berberineDock?.open(item.slug) }}>
+          onClick={() => { window.berberineDock?.open(item.slug) }}
+          onContextMenu={(event) => { event.preventDefault(); window.berberineDock?.menu(item.slug) }}>
           <span className="brnd-text">
             <span className="brnd-title" data-brnd="title">{item.title}</span>
             {item.value === '' ? null : <span className="brnd-value" data-brnd="value">{item.value}</span>}

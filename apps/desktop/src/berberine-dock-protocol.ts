@@ -44,10 +44,11 @@ export interface DockMessage {
   readonly hover: boolean
 }
 
-/** One command of the dock page: a click on the item of `open`. */
-export interface DockCommand {
-  readonly open: string
-}
+/**
+ * One command of the dock page: a click on the item of `open`, or a right click on the item of `menu`
+ * (`dock.window.menu`). The page names only the slug: Electron main makes the menu.
+ */
+export type DockCommand = { readonly open: string } | { readonly menu: string }
 
 const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/u
 
@@ -97,5 +98,7 @@ export function parseDockMessage(value: unknown): DockMessage | undefined {
  */
 export function parseDockCommand(value: unknown): DockCommand | undefined {
   const command = fields(value)
-  return typeof command?.open === 'string' && command.open !== '' ? { open: command.open } : undefined
+  if (typeof command?.open === 'string' && command.open !== '') return { open: command.open }
+  if (typeof command?.menu === 'string' && command.menu !== '') return { menu: command.menu }
+  return undefined
 }

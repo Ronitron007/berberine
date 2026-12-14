@@ -8,13 +8,14 @@
  * hook of the smoke check), so the page never says where the mouse is: on hover, the dock grows to the left, and its
  * page shows the title and the chip value of each item. The page is a page of the shell build, loaded from its file.
  * It has the bar preload, which gives it the dock channel only. Electron main accepts a command only from the main
- * frame of the dock window, so no widget origin can reach the dock. A click on an item opens its window. An item whose
+ * frame of the dock window, so no widget origin can reach the dock. A click on an item opens its window. A right click
+ * on an item shows a native menu with Open and Settings… (`dock.window.menu`). An item whose
  * widget asked for attention carries `attentionAt` (`dock.attention`): the page shows the dot and jiggles the item one
  * time for a new value. Electron main counts nothing: the runtime applies the limit.
  * @module berberine-dock
  */
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, screen, type IpcMainEvent } from 'electron'
+import { BrowserWindow, ipcMain, Menu, screen, type IpcMainEvent } from 'electron'
 import { DOCK_PAGE_PATH, parseDockCommand, WIDGET_DOCK_IPC, type DockItem, type DockMessage } from './berberine-dock-protocol.ts'
 import { dockLayout, dockOrder } from './berberine-dock-place.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
@@ -36,6 +37,11 @@ export interface WidgetDockEntry extends DockItem {
 export interface WidgetDockOwner {
   /** The operator clicked the item of `slug`: the window opens again at its last size and place. */
   open(slug: string): void
+  /**
+   * Settings… in the menu of the item of `slug`: the panel opens on the detail of the widget (`dock.window.menu`).
+   * Undefined with no panel: the menu then has Open only.
+   */
+  settings?: ((slug: string) => void) | undefined
 }
 
 /** True when the point is in the rectangle. */
@@ -51,6 +57,8 @@ export class WidgetDock {
   private loaded = false
   private poll: ReturnType<typeof setInterval> | undefined
   private listening = false
+  /** The menu of an item while it shows: the dock stays wide under it. */
+  private popup: Menu | undefined
 
   /**
    * @param owner - the owner of the window data.
@@ -158,11 +166,27 @@ export class WidgetDock {
       return
     }
     const command = parseDockCommand(value)
-    if (command === undefined || !this.items.some(item => item.slug === command.open)) {
+    const slug = command === undefined ? undefined : 'open' in command ? command.open : command.menu
+    if (command === undefined || slug === undefined || !this.items.some(item => item.slug === slug)) {
       console.warn('berberine-dock: dropped an unknown dock message')
       return
     }
-    this.owner.open(command.open)
+    if ('open' in command) this.owner.open(slug)
+    else this.showMenu(window, slug)
+  }
+
+  /**
+   * The menu of the item of `slug` at the mouse point (`dock.window.menu`). macOS closes it on a choice, a click outside,
+   * and Escape. Settings… leaves the window minimised and the item in the dock.
+   */
+  private showMenu(window: BrowserWindow, slug: string): void {
+    const { settings } = this.owner
+    const menu = Menu.buildFromTemplate([
+      { label: 'Open', click: () => { this.owner.open(slug) } },
+      ...settings === undefined ? [] : [{ label: 'Settings…', click: () => { settings(slug) } }],
+    ])
+    this.popup = menu
+    menu.popup({ window, callback: () => { if (this.popup === menu) this.popup = undefined } })
   }
 
   /** Put the dock at its place for the count of items and the hover state. */
@@ -176,7 +200,7 @@ export class WidgetDock {
   private tick(): void {
     const window = this.window
     if (window === undefined || window.isDestroyed() || !window.isVisible()) return
-    this.setHover(inRect(window.getBounds(), this.cursor()))
+    this.setHover(this.popup !== undefined || inRect(window.getBounds(), this.cursor()))
   }
 
   private setHover(hover: boolean): void {
