@@ -33,10 +33,12 @@ body[data-ds-dark-theme] {
 /* The frosted card (design.density, Frosted): the diagonal fill, the blur, a light rim, and a soft drop. */
 .brnes-card {
   position: relative;
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
-  padding: 26px 30px;
+  overflow: hidden;
+  padding: 22px 28px 20px;
   border-radius: 22px;
   background: linear-gradient(135deg, color-mix(in srgb, var(--bb-flashbang-panel-mist) 78%, transparent), color-mix(in srgb, var(--bb-flashbang-panel-mist) 64%, transparent));
   backdrop-filter: blur(22px) saturate(120%);
@@ -50,14 +52,23 @@ body[data-ds-dark-theme] .brnes-card {
 @media (prefers-contrast: more) { .brnes-card { background: color-mix(in srgb, var(--bb-flashbang-panel-mist) 90%, transparent); box-shadow: 0 0 0 1px var(--foreground); } }
 @media (forced-colors: active) { .brnes-card { backdrop-filter: none; background: Canvas; box-shadow: none; border: 1px solid CanvasText; } }
 
-.brnes-step { display: flex; flex-direction: column; gap: 14px; min-height: 100%; }
+.brnes-step { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; }
+/* The part of a step that scrolls (scroll-region.tsx). The padding keeps the soft shadows of the rows in view. Each edge
+   with more content fades, because the overlay scrollbar of macOS gives no cue. */
+.brnes-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: -4px -8px; padding: 4px 8px; }
+.brnes-scroll[data-fade='bottom'] { mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.brnes-scroll[data-fade='top'] { mask-image: linear-gradient(to top, #000 calc(100% - 28px), transparent); }
+.brnes-scroll[data-fade='both'] { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+/* The actions of a step, out of the scroll: they show at each size of the window. */
+.brnes-step-foot { display: flex; flex: none; flex-direction: column; gap: 10px; }
+.brnes-help { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--bb-hive) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-bark) 20%, transparent); }
 .brnes-step > * { animation: brnes-in 240ms ease both; }
 @keyframes brnes-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .brnes-step > * { animation: none; } .brnes-dot { transition: none; } }
 
 .brnes-title { margin: 0; font-family: var(--bb-font-brand); font-size: 22px; font-weight: 700; line-height: 28px; letter-spacing: -0.01em; color: var(--foreground); }
 .brnes-title--big { font-size: 28px; line-height: 34px; }
-.brnes-lead { margin: -6px 0 0; max-width: 52ch; font-size: 13px; line-height: 19px; color: var(--muted-foreground); }
+.brnes-lead { margin: -4px 0 0; max-width: 52ch; font-size: 13px; line-height: 19px; color: var(--muted-foreground); }
 .brnes-lead strong { color: var(--foreground); font-weight: 600; }
 
 /* Welcome and Done: the content in the middle of the card. */
@@ -70,7 +81,7 @@ body[data-ds-dark-theme] .brnes-card {
 .brnes-points svg { flex: none; width: 18px; height: 18px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--bb-hive) 55%, transparent); color: var(--bb-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-bark) 45%, transparent); }
 
 /* Pick your agent: two columns of raised choices. */
-.brnes-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.brnes-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
 .brnes-choice {
   all: unset;
   box-sizing: border-box;
@@ -79,10 +90,10 @@ body[data-ds-dark-theme] .brnes-card {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 42px;
+  min-height: 36px;
   padding: 0 10px 0 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: color-mix(in srgb, var(--card) 80%, transparent);
   box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow);
   cursor: pointer;
@@ -107,7 +118,7 @@ body[data-ds-dark-theme] .brnes-card {
 .brnes-plate { margin: 0; padding: 4px 16px; border: 1px solid var(--border); border-radius: 14px; background: color-mix(in srgb, var(--card) 85%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 2px 6px var(--bb-depth-shadow); }
 .brnes-plate .brnem-connect-row { gap: 8px; padding: 12px 0; font-size: 13px; }
 .brnes-plate .brnem-preview { font-size: 11.5px; line-height: 16px; padding: 6px 8px; }
-.brnes-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.brnes-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
 /* Try it: the example requests. */
 .brnes-examples { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }

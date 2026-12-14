@@ -81,10 +81,11 @@ export interface WaitContext { now: number, base: unknown, check: AdapterCheck |
 
 /**
  * One custom agent: its state, its two forms, its last call, and Forget. While it waits for the first call, it shows the
- * help of `wait-check.tsx`, with the time of its add as the start of the wait.
+ * help of `wait-check.tsx`, with the time of its add as the start of the wait. With no `wait`, the row does not show the
+ * help: the step Connect of the wizard shows it under the row.
  */
 export function CustomAgentRow({ agent, adapterPath, refresh, lastCall, wait }: {
-  agent: CustomAgent, adapterPath: string, refresh: () => void, lastCall: (at: number) => string, wait: WaitContext
+  agent: CustomAgent, adapterPath: string, refresh: () => void, lastCall: (at: number) => string, wait?: WaitContext
 }) {
   const call = useCall()
   const [busy, setBusy] = useState(false)
@@ -115,7 +116,7 @@ export function CustomAgentRow({ agent, adapterPath, refresh, lastCall, wait }: 
       <span className="text-[11px] text-muted-foreground">ID {agent.id}. Add one of these entries to the MCP config of the agent.</span>
       <Forms adapterPath={adapterPath} id={agent.id} />
       {agent.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCall(agent.lastRequestAt)}</span>}
-      {connected ? null : <WaitingHelp appId={agent.id} hint={CUSTOM_AFTER_ADD} since={agent.addedAt} refresh={refresh} {...wait} />}
+      {connected || wait === undefined ? null : <WaitingHelp appId={agent.id} hint={CUSTOM_AFTER_ADD} since={agent.addedAt} refresh={refresh} {...wait} />}
       <span className="text-[11px] text-muted-foreground" data-brne="custom-forget-note">Forget removes this row only. It does not change the config of the agent.</span>
       <CallError message={refused} />
     </li>

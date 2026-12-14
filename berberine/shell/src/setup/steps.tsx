@@ -8,12 +8,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowRight, Check, ChevronRight, Sparkles } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
-import { AgentSearch, agentRows, connectState, ConnectRow, lastCallText } from '../main-widget/connect.tsx'
-import { CustomAgentRow, customConnected, customRows, OtherAgentRow } from '../main-widget/custom-agents.tsx'
+import { addStart, AgentSearch, agentRows, connectState, ConnectRow, lastCallText } from '../main-widget/connect.tsx'
+import { CUSTOM_AFTER_ADD, CustomAgentRow, customConnected, customRows, OtherAgentRow } from '../main-widget/custom-agents.tsx'
 import { DoseMark } from '../main-widget/dose-mark.tsx'
 import type { ConnectApp, CustomAgentsPart } from '../main-widget/schema.ts'
 import { CopyButton } from '../main-widget/settings.tsx'
+import { WaitingHelp } from '../main-widget/wait-check.tsx'
 import { EXAMPLES } from './examples.ts'
+import { ScrollRegion } from './scroll-region.tsx'
 
 /** The agent that the operator picked: a named agent, or a custom agent, whose ID is unknown until the copy of its entry. */
 export type PickedAgent = { kind: 'named', id: string } | { kind: 'custom', id: string | undefined }
@@ -21,13 +23,19 @@ export type PickedAgent = { kind: 'named', id: string } | { kind: 'custom', id: 
 /** One new widget of the step Try it. */
 export interface MadeWidget { slug: string, title: string }
 
-/** The title, the text under it, and the content of one step. */
-function StepBody({ title, lead, children, dw }: { title: string, lead?: ReactNode, children?: ReactNode, dw: string }) {
+/**
+ * The layout of a step with a list: the title, the text under it, an optional `head` such as the search field, the
+ * content in a {@link ScrollRegion}, and the `actions` in a fixed footer. Only the content scrolls, so the actions show
+ * at each size of the window.
+ */
+function StepBody({ title, lead, head, children, actions, dw }: { title: string, lead: ReactNode, head?: ReactNode, children: ReactNode, actions?: ReactNode, dw: string }) {
   return (
     <section className="brnes-step" data-brne={`setup-step-${dw}`}>
       <h1 className="brnes-title">{title}</h1>
-      {lead === undefined ? null : <p className="brnes-lead">{lead}</p>}
-      {children}
+      <p className="brnes-lead">{lead}</p>
+      {head}
+      <ScrollRegion>{children}</ScrollRegion>
+      {actions === undefined ? null : <div className="brnes-step-foot" data-brne="setup-step-foot">{actions}</div>}
     </section>
   )
 }
@@ -72,8 +80,7 @@ export function PickStep({ apps, custom, onPick }: { apps: readonly ConnectApp[]
   const named = agentRows(apps ?? [], query)
   const mine = customRows(custom?.agents ?? [], query)
   return (
-    <StepBody title="Pick your agent" lead="berberine adds itself to the agent that you pick. You can connect more agents later in the panel." dw="pick">
-      <AgentSearch query={query} onQuery={setQuery} />
+    <StepBody title="Pick your agent" lead="berberine adds itself to the agent that you pick." head={<AgentSearch query={query} onQuery={setQuery} />} dw="pick">
       {apps === undefined ? <div className="brnes-loading" aria-busy="true"><div className="brne-skeleton" /><div className="brne-skeleton" /></div> : (
         <ul className="brnes-choices" data-brne="setup-agents">
           {named.map((app) => <AgentChoice key={app.id} id={app.id} name={app.name} installed={app.found} connected={connectState(app) === 'connected'} onPick={() => { onPick({ kind: 'named', id: app.id }) }} />)}
@@ -123,23 +130,32 @@ export function ConnectStep({ picked, data, now, refresh, onKept, onNext, onRepi
   const namedIds = (data.apps ?? []).map((item) => item.id)
   const lastCall = (at: number): string => lastCallText(at, now)
   let row: ReactNode = <div className="brnes-loading" aria-busy="true"><div className="brne-skeleton" /></div>
-  if (app !== undefined) row = <ConnectRow app={app} base={data.base.apps} refresh={refresh} now={now} />
+  if (app !== undefined) row = <ConnectRow app={app} base={data.base.apps} refresh={refresh} now={now} help={false} />
   else if (agent !== undefined && data.custom !== undefined) {
-    row = <CustomAgentRow agent={agent} adapterPath={data.custom.adapterPath} refresh={refresh} lastCall={lastCall} wait={{ now, base: data.base.custom, check: data.custom.check }} />
+    row = <CustomAgentRow agent={agent} adapterPath={data.custom.adapterPath} refresh={refresh} lastCall={lastCall} />
   } else if (picked.kind === 'custom' && picked.id === undefined && data.custom !== undefined) {
     row = <OtherAgentRow adapterPath={data.custom.adapterPath} namedIds={namedIds} refresh={refresh} onKept={onKept} />
   }
   const lead = picked.kind === 'named'
     ? `Connect adds berberine to ${name}. Then berberine waits for the first call of ${name}, and goes on by itself.`
     : 'Copy one entry into the MCP config of the agent. Then berberine waits for its first call, and goes on by itself.'
-  return (
-    <StepBody title={`Connect ${name}`} lead={lead} dw="connect">
-      <ul className="brnes-plate brnem-settings-list" data-brne="setup-row">{row}</ul>
+  // The help of the wait shows in the footer, so the hint and Check the connection stay in view (first_run.connect.check).
+  let help: ReactNode = null
+  if (app !== undefined && waiting) help = <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={data.base.apps} refresh={refresh} />
+  else if (agent !== undefined && waiting) help = <WaitingHelp appId={agent.id} hint={CUSTOM_AFTER_ADD} since={agent.addedAt} now={now} check={data.custom?.check} base={data.base.custom} refresh={refresh} />
+  const actions = (
+    <>
+      {help === null ? null : <div className="brnes-help" data-brne="setup-help">{help}</div>}
       <div className="brnes-actions">
         <Button variant="outline" onClick={onRepick} data-brne="setup-repick">Pick another agent</Button>
         {waiting ? <span className="brnes-waiting" data-brne="setup-waiting"><span className="brnes-pulse" aria-hidden="true" />Waiting for the first call of {name}</span> : null}
         {connected && atEntry ? <Button onClick={onNext} data-brne="setup-continue">Continue<ArrowRight /></Button> : null}
       </div>
+    </>
+  )
+  return (
+    <StepBody title={`Connect ${name}`} lead={lead} actions={actions} dw="connect">
+      <ul className="brnes-plate brnem-settings-list" data-brne="setup-row">{row}</ul>
     </StepBody>
   )
 }
@@ -157,7 +173,12 @@ export function TryStep({ agentName, widgets, onMade, onNext }: { agentName: str
     if (fresh !== undefined) onMade(fresh)
   }, [widgets, start, onMade])
   return (
-    <StepBody title="Try it" lead={`Give one of these requests to ${agentName}. When the new widget shows, the setup goes on by itself.`} dw="try">
+    <StepBody title="Try it" lead={`Give one of these requests to ${agentName}. When the new widget shows, the setup goes on by itself.`} dw="try" actions={(
+      <div className="brnes-actions">
+        <span className="brnes-waiting" data-brne="setup-waiting"><span className="brnes-pulse" aria-hidden="true" />Waiting for a new widget</span>
+        <Button variant="outline" onClick={onNext} data-brne="setup-made">I made a widget</Button>
+      </div>
+    )}>
       <ul className="brnes-examples">
         {EXAMPLES.map((example) => (
           <li key={example.title} className="brnes-example" data-brne="setup-example">
@@ -167,10 +188,6 @@ export function TryStep({ agentName, widgets, onMade, onNext }: { agentName: str
           </li>
         ))}
       </ul>
-      <div className="brnes-actions">
-        <span className="brnes-waiting" data-brne="setup-waiting"><span className="brnes-pulse" aria-hidden="true" />Waiting for a new widget</span>
-        <Button variant="outline" onClick={onNext} data-brne="setup-made">I made a widget</Button>
-      </div>
     </StepBody>
   )
 }

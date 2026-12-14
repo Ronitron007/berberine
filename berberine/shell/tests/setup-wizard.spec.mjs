@@ -3,8 +3,9 @@
  * first_run.wizard.first_start, unit first_run.wizard). The wizard renders in jsdom with a stub of main. It walks
  * Welcome, Pick your agent, Connect, Try it, and Done. The write of Connect does not move the wizard: only a stub first
  * call moves Connect to Try it, and a stub new widget moves Try it to Done. Done writes `done`, and Skip setup and the
- * hide of the page before the end write `skipped`. A custom agent gets the hint and the check after 60 s, in the
- * wizard and in the Connect tab.
+ * hide of the page before the end write `skipped` with the step that shows. An agent that called before the add stays
+ * on Connect until a call after the add. A custom agent gets the hint and the check after 60 s, in the wizard and in
+ * the Connect tab.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -120,7 +121,7 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     expect(stepOf(node)).toBe('connect')
     const waiting = node.querySelector('[data-brne=connect-app][data-app=cursor]')
     expect(waiting.dataset.state).toBe('waiting')
-    expect(waiting.querySelector('[data-brne=connect-after-add]').textContent).toBe('Restart Cursor.')
+    expect(node.querySelector('[data-brne=setup-step-foot] [data-brne=connect-after-add]').textContent).toBe('Restart Cursor.')
 
     main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
     await frame()
@@ -174,6 +175,23 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
   })
 })
 
+describe('first_run.wizard.steps: an agent that called before the add', () => {
+  it('stays on Connect after the write until a call at or after the add', async () => {
+    const main = stubMain()
+    Object.assign(main.state.apps.find((item) => item.id === 'cursor'), { lastRequestAt: Date.now() - 600_000 })
+    const { node, frame } = await render(main)
+    await click(node.querySelector('[data-brne=setup-start]'))
+    await click(pick(node, 'cursor'))
+    await click(node.querySelector('[data-brne=connect-app][data-app=cursor] [data-brne=connect]'))
+    await frame()
+    expect(node.querySelector('[data-brne=connect-app][data-app=cursor]').dataset.state).toBe('waiting')
+    expect(stepOf(node)).toBe('connect')
+    main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
+    await frame()
+    expect(stepOf(node)).toBe('try')
+  })
+})
+
 describe('first_run.wizard.first_start: the record writes', () => {
   it('Skip setup writes skipped with the step that shows, and closes the window', async () => {
     const main = stubMain()
@@ -182,6 +200,15 @@ describe('first_run.wizard.first_start: the record writes', () => {
     await click(node.querySelector('[data-brne=setup-skip]'))
     expect(main.writes()).toEqual([{ status: 'skipped', step: 'pick' }])
     expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('the hide of the page sends the step that shows', async () => {
+    const { node, sent } = await render(stubMain())
+    await click(node.querySelector('[data-brne=setup-start]'))
+    await click(pick(node, 'cursor'))
+    expect(stepOf(node)).toBe('connect')
+    window.dispatchEvent(new Event('pagehide'))
+    expect(sent).toEqual([{ name: 'finishFirstRun', args: { status: 'skipped', step: 'connect' } }])
   })
 
   it('the hide of the page before the end sends skipped one time, and after Done it sends nothing', async () => {
@@ -224,12 +251,14 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     expect(main.state.calls.some((call) => call.name === 'addCustomAgent' && call.args.name === 'Goose')).toBe(true)
     const row = () => node.querySelector('[data-brne=custom-agent][data-app=goose]')
     expect(row()?.dataset.state).toBe('waiting')
-    expect(row().querySelector('[data-brne=check-adapter]')).toBeNull()
-    expect(row().querySelector('[data-brne=connect-after-add]')).not.toBeNull()
+    const help = () => node.querySelector('[data-brne=setup-step-foot] [data-brne=setup-help]')
+    expect(help()?.querySelector('[data-brne=connect-after-add]')).not.toBeNull()
+    expect(help().querySelector('[data-brne=check-adapter]')).toBeNull()
+    expect(row().querySelector('[data-brne=connect-after-add]')).toBeNull()
 
     main.state.custom.agents[0].addedAt = Date.now() - 61_000
     await frame()
-    expect(row().querySelector('[data-brne=check-adapter]')).not.toBeNull()
+    expect(help().querySelector('[data-brne=check-adapter]')).not.toBeNull()
     expect(stepOf(node)).toBe('connect')
 
     main.state.custom.agents[0].lastRequestAt = Date.now()

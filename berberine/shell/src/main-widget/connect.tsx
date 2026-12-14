@@ -33,7 +33,7 @@ function calledSinceAdd(app: ConnectApp): boolean {
 }
 
 /** The start of the last add of the row in this host run, the start of its wait for the first call (`first_run.connect.check`). */
-const addStart = (app: ConnectApp): number | undefined => app.change?.kind === 'add' ? app.change.startedAt : undefined
+export const addStart = (app: ConnectApp): number | undefined => app.change?.kind === 'add' ? app.change.startedAt : undefined
 
 /**
  * connect.wizard.states and first_run.connect.drift: the rules in the order of the spec. The first rule that holds gives
@@ -123,8 +123,11 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
   )
 }
 
-/** One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer. */
-export function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknown, refresh: () => void, now: number }) {
+/**
+ * One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer.
+ * With `help` false, the row does not show the help of a wait: the step Connect of the wizard shows it under the row.
+ */
+export function ConnectRow({ app, base, refresh, now, help = true }: { app: ConnectApp, base: unknown, refresh: () => void, now: number, help?: boolean }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<ConnectChange>(base)
   const [calling, setCalling] = useState(false)
@@ -175,7 +178,7 @@ export function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base:
       ) : null}
       <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
       {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
-      {state === 'waiting' ? <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={base} refresh={refresh} /> : null}
+      {state === 'waiting' && help ? <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={base} refresh={refresh} /> : null}
       <ChangeFailure app={app} change={change} />
       <CallError message={refused} />
     </li>
