@@ -524,24 +524,22 @@ async function failCall() {
 async function syncOverrun() {
   const host = await startHost(join(work, 'syncOverrun'))
   try {
-    await host.inspector.run(WIDGET)
-    await seeded(host)
+    await host.inspector.run(WIDGET); await seeded(host)
     const out = await host.inspector.run(`
-      const db = wc.ctx.storageDomain.get('widgets').unit.db
-      const probe = (n) => { const t = Date.now(); db.prepare('WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ?) SELECT SUM(i) FROM c').get(n); return Date.now() - t }
-      const pMs = Math.max(1, probe(80000))
-      const steps = Math.min(20000000, Math.max(200000, Math.ceil((420 / pMs) * 80000)))
+      const unit = wc.ctx.storageDomain.get('widgets').unit, db = unit.db
+      const probe = (n) => { const t = performance.now(); db.prepare('WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ?) SELECT SUM(i) FROM c').get(n); return performance.now() - t }
+      let probeSteps = 200000, probeMs = probe(probeSteps)
+      while (probeMs < 20 && probeSteps < 5000000) { probeSteps *= 2; probeMs = probe(probeSteps) }
+      const steps = Math.min(30000000, Math.max(probeSteps, Math.ceil((450 / probeMs) * probeSteps)))
       db.exec('CREATE TEMP TRIGGER fv_sync_overrun BEFORE UPDATE ON "u_widgets_state" WHEN NEW.key = \\'fv\\' BEGIN SELECT SUM(i) FROM (WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ' + steps + ') SELECT i FROM c); END')
-      const started = Date.now()
-      try { const res = await (async () => { ${CALL_RECORDS('quickWrite')} })(); return { ...res, elapsed: Date.now() - started, steps } } finally { db.exec('DROP TRIGGER IF EXISTS fv_sync_overrun') }`)
-    const after = await state(host)
-    const [st, call] = out?.changes ?? []
+      const origPut = unit.putRecord.bind(unit); let stmtMs = 0
+      unit.putRecord = (table, key, value) => { const t0 = performance.now(); const r = origPut(table, key, value); if (table === 'state' && key === 'fv') stmtMs = performance.now() - t0; return r }
+      try { const res = await (async () => { ${CALL_RECORDS('quickWrite')} })(); return { ...res, stmtMs, steps, probeMs } } finally { unit.putRecord = origPut; db.exec('DROP TRIGGER IF EXISTS fv_sync_overrun') }`)
+    const after = await state(host); const [st, call] = out?.changes ?? []
     const okOutcome = (out?.answer?.ok === true && call?.outcome === 'ok') || (out?.answer?.code === 'timeout-after-write' && call?.outcome === 'timeout-after-write')
-    check('syncOverrun: a synchronous SQLite write crossing timeoutMs never returns timeout with a committed state, and call outcome matches answer',
-      out?.elapsed >= 280 && okOutcome && st?.kind === 'state' && call?.kind === 'call' && call?.rev === 1 && after.rev === 1 && after.n === 1, JSON.stringify({ out, after }))
-  } finally {
-    await host.close()
-  }
+    check('syncOverrun: a synchronous SQLite write crossing timeoutMs (>300 ms) never returns timeout with a committed state, and call outcome matches answer',
+      out?.stmtMs > 300 && okOutcome && st?.kind === 'state' && call?.kind === 'call' && call?.rev === 1 && after.rev === 1 && after.n === 1, JSON.stringify({ out, after }))
+  } finally { await host.close() }
 }
 
 const REPLAYS = { late, natural, overlap, crash, precommit, nested, hang, lateCall, failCall, syncOverrun }

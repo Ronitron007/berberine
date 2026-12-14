@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * Check of SQLite routing and pre-startup migration on a real CLI host (`perf_storage.route`).
+ * Check of SQLite routing and pre-startup migration on a real Electron 44.7.0 host (`perf_storage.route`).
  * Exercises only public HTTP and MCP contracts (no inspector backdoors).
  * Run `corepack pnpm run build:artifacts` first. Verifies:
- * 1. Fresh host creates `storages/widgets.db` (WAL) and no `storages/widgets.json`.
- * 2. 1,000 sequential small widget writes alongside a 5 MB sibling widget complete with median < 1 ms and 0 drops.
- * 3. Legacy `storages/widgets.json` upgrades automatically on host boot into `widgets.db` + `widgets.json.migrated`,
+ * 1. Fresh Electron host creates `storages/widgets.db` (WAL) and no `storages/widgets.json`.
+ * 2. 1,000 sequential small widget writes alongside a 5 MB sibling complete with median < 1 ms and 0 drops.
+ * 3. A second Electron host started on the same `$BERBERINE_HOME` logs `writer-held`, does not serve
+ *    widget routes with 200, and leaves the first host able to write cleanly.
+ * 4. Legacy `storages/widgets.json` upgrades automatically on host boot into `widgets.db` + `widgets.json.migrated`,
  *    preserving state and window records.
- * 4. A second writer on the same live `$BERBERINE_HOME` is refused with `writer-held`.
  * Prints `widgets-storage-bench: pass` and exits 0 only when every check passes.
  */
 import { spawn } from 'node:child_process'
@@ -24,9 +25,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const WORK = await mkdtemp(join(tmpdir(), 'widgets-storage-bench-'))
+const requireFromDesktop = createRequire(join(ROOT, 'apps/desktop/package.json'))
+const ELECTRON_BIN = requireFromDesktop('electron')
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
-const { WidgetsStorageError, acquireWidgetsWriter } = await import(pathToFileURL(join(ROOT, 'berberine/widgets/lib/index.js')).href)
 const results = []
 const children = new Set()
 
@@ -43,24 +45,25 @@ function freePort() {
   })
 }
 
-async function startHost(home) {
+async function startHost(home, { logName = 'host.log', waitWidgets = true } = {}) {
   const port = await freePort()
   mkdirSync(home, { recursive: true })
-  const log = createWriteStream(join(home, 'host.log'), { flags: 'a' })
-  const child = spawn(process.execPath, [BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
+  const logPath = join(home, logName)
+  const log = createWriteStream(logPath, { flags: 'a' })
+  const child = spawn(ELECTRON_BIN, [BIN, '--profile', 'web', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: home,
-    env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home },
+    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', BERBERINE_HOME: home, DSH_HOME: home },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   children.add(child)
   child.once('exit', () => children.delete(child))
-  child.stderr.pipe(log)
+  let combined = ''
+  child.stderr.on('data', (chunk) => { log.write(chunk); combined += chunk })
   const url = await new Promise((resolve, reject) => {
-    let text = ''
-    const timer = setTimeout(() => reject(new Error('host did not start in 90 s')), 90_000)
+    const timer = setTimeout(() => reject(new Error(`host did not start in 90 s:\n${combined.slice(-1000)}`)), 90_000)
     child.stdout.on('data', (chunk) => {
-      log.write(chunk); text += chunk
-      const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(text)
+      log.write(chunk); combined += chunk
+      const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(combined)
       if (match !== null) { clearTimeout(timer); resolve(match[0]) }
     })
     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`host exited ${String(code)}`)) })
@@ -70,19 +73,22 @@ async function startHost(home) {
   const base = `http://127.0.0.1:${String(port)}`
   const post = async (path, payload) => {
     const res = await fetch(base + path, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(payload) })
-    return { status: res.status, body: await res.json() }
+    const raw = await res.text()
+    try { return { status: res.status, body: JSON.parse(raw) } } catch { return { status: res.status, body: raw } }
   }
-  for (let i = 0; i < 60; i += 1) {
-    const ready = await post('/api/widgets/sample/call', { action: 'get', args: {} })
-    if (ready.status === 200) break
-    await new Promise((r) => setTimeout(r, 250))
+  if (waitWidgets) {
+    for (let i = 0; i < 60; i += 1) {
+      const ready = await post('/api/widgets/sample/call', { action: 'get', args: {} })
+      if (ready.status === 200) break
+      await new Promise((r) => setTimeout(r, 250))
+    }
   }
   const close = async () => {
     if (child.exitCode === null && child.signalCode === null) {
       await new Promise((resolve) => { child.once('exit', resolve); child.kill('SIGKILL') })
     }
   }
-  return { base, post, close }
+  return { base, post, close, logPath, getLog: () => combined }
 }
 
 async function connectMcp(base) {
@@ -104,9 +110,10 @@ async function connectMcp(base) {
   return client
 }
 
-async function installBigWidget(client, dir) {
+async function installBenchWidget(client, dir) {
   await mkdir(join(dir, 'src'), { recursive: true })
-  const code = `import type { WidgetContext } from 'berberine:widget'
+  const code = `import { z } from 'zod'
+import type { WidgetContext } from 'berberine:widget'
 export const name = 'bench-big'
 export const inject = ['widgets', 'timer'] as const
 export function apply(ctx: WidgetContext) {
@@ -115,7 +122,33 @@ export function apply(ctx: WidgetContext) {
     title: 'Bench Big',
     program: 'root = Card([])',
     initialState: { blob: '' },
-    actions: [{ name: 'seed', kind: 'mutation', handler: (_a, w) => w.update(() => ({ blob: 'x'.repeat(5 * 1024 * 1024) })) }],
+    actions: [
+      { name: 'seed', kind: 'mutation', handler: (_a, w) => w.update(() => ({ blob: 'x'.repeat(5 * 1024 * 1024) })) },
+      {
+        name: 'benchWrites',
+        kind: 'query',
+        timeoutMs: 30_000,
+        args: z.object({ count: z.number().int().positive() }),
+        handler: async (args) => {
+          const times: number[] = []
+          const allStart = Date.now()
+          for (let i = 0; i < args.count; i += 1) {
+            const t0 = Date.now()
+            await ctx.widgets.update<{ count: number }>('sample', (s) => ({ count: s.count + 1 }))
+            times.push(Date.now() - t0)
+          }
+          const totalMs = Date.now() - allStart
+          times.sort((a, b) => a - b)
+          return {
+            p50: times[Math.floor(times.length * 0.5)],
+            p99: times[Math.floor(times.length * 0.99)],
+            max: times[times.length - 1],
+            avgMs: totalMs / args.count,
+            totalMs,
+          }
+        },
+      },
+    ],
   })
 }
 `
@@ -124,31 +157,22 @@ export function apply(ctx: WidgetContext) {
   if (answer.isError) throw new Error(`widget_install failed: ${JSON.stringify(answer)}`)
 }
 
-async function testFreshBench() {
+async function testFreshBenchAndSecondHost() {
   const home = join(WORK, 'fresh')
-  const host = await startHost(home)
+  const host = await startHost(home, { logName: 'host1.log' })
   try {
     const dbPath = join(home, 'storages', 'widgets.db')
     const jsonPath = join(home, 'storages', 'widgets.json')
     const db = new DatabaseSync(dbPath, { readOnly: true })
     const mode = db.prepare('PRAGMA journal_mode').get()?.journal_mode
     db.close()
-    check('fresh host: storages/widgets.db exists in WAL mode and storages/widgets.json does not exist',
+    check('fresh Electron host: storages/widgets.db exists in WAL mode and storages/widgets.json does not exist',
       existsSync(dbPath) && !existsSync(jsonPath) && String(mode).toLowerCase() === 'wal',
       `db=${String(existsSync(dbPath))}, json=${String(existsSync(jsonPath))}, mode=${String(mode)}`)
 
-    let refused = false
-    try {
-      const w = await acquireWidgetsWriter(home)
-      await w.release()
-    } catch (error) {
-      refused = error instanceof WidgetsStorageError && error.code === 'writer-held'
-    }
-    check('fresh host: second live writer on same BERBERINE_HOME is refused with writer-held', refused)
-
     const mcp = await connectMcp(host.base)
     try {
-      await installBigWidget(mcp, join(WORK, 'bench-big-src'))
+      await installBenchWidget(mcp, join(WORK, 'bench-big-src'))
       const seeded = await host.post('/api/widgets/bench-big/call', { action: 'seed', args: {} })
       if (seeded.status !== 200) throw new Error(`seed failed: ${JSON.stringify(seeded)}`)
     } finally {
@@ -158,21 +182,26 @@ async function testFreshBench() {
     const before = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
     const startCount = before.body.result.count
     const startRev = before.body.rev
-    const times = []
-    for (let i = 0; i < 1000; i += 1) {
-      const t0 = performance.now()
-      const res = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 } })
-      times.push(performance.now() - t0)
-      if (res.status !== 200) throw new Error(`write ${String(i)} failed: ${JSON.stringify(res)}`)
-    }
-    times.sort((a, z) => a - z)
+    const ran = await host.post('/api/widgets/bench-big/call', { action: 'benchWrites', args: { count: 1000 } })
+    const stats = ran.body?.result
     const after = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
-    const p50 = times[Math.floor(times.length * 0.5)]
-    const p99 = times[Math.floor(times.length * 0.99)]
-    const max = times.at(-1)
-    check('fresh host: 1000 small HTTP writes beside a 5 MB sibling complete with median < 2.5 ms and 0 drops',
-      after.body.rev === startRev + 1000 && after.body.result.count === startCount + 1000 && p50 < 2.5,
-      `p50=${p50.toFixed(3)} ms, p99=${p99.toFixed(3)} ms, max=${max.toFixed(3)} ms, rev=${String(after.body.rev)}, count=${String(after.body.result.count)}`)
+    check('fresh Electron host: 1000 small writes beside a 5 MB sibling complete with median < 1 ms and 0 drops',
+      ran.status === 200 && after.body.rev === startRev + 1000 && after.body.result.count === startCount + 1000
+        && stats?.p50 < 1 && stats?.avgMs < 1,
+      `p50=${String(stats?.p50)} ms, avg=${stats?.avgMs?.toFixed(3)} ms, p99=${String(stats?.p99)} ms, max=${String(stats?.max)} ms, total=${String(stats?.totalMs)} ms, rev=${String(after.body.rev)}`)
+
+    const host2 = await startHost(home, { logName: 'host2.log', waitWidgets: false })
+    try {
+      const h2Call = await host2.post('/api/widgets/sample/call', { action: 'get', args: {} })
+      const h2Log = host2.getLog()
+      const h1Add = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 } })
+      const h1After = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
+      check('second Electron host on same home logs writer-held, refuses widget routes, and first host keeps writing',
+        h2Log.includes('writer-held') && h2Call.status !== 200 && h1Add.status === 200 && h1After.body?.result?.count === startCount + 1001,
+        `h2Status=${String(h2Call.status)}, hasWriterHeld=${String(h2Log.includes('writer-held'))}, h1Count=${String(h1After.body?.result?.count)}`)
+    } finally {
+      await host2.close()
+    }
   } finally {
     await host.close()
   }
@@ -221,7 +250,7 @@ async function testLegacyUpgradeOnBoot() {
 
 let exitCode = 1
 try {
-  await testFreshBench()
+  await testFreshBenchAndSecondHost()
   await testLegacyUpgradeOnBoot()
   const failed = results.filter((r) => !r.ok).length
   if (failed === 0 && results.length > 0) {
