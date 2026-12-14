@@ -28,11 +28,13 @@ Read these files before you edit code:
 
 - `berberine/shell/tests/contrast.spec.mjs`
 
-- `berberine/shell/src/charts-impl.tsx`
+- `berberine/shell/src/ui/chart.tsx`: `THEMES` and `ChartStyle`
 
 - `apps/desktop/src/main.ts`: the handler of `DESKTOP_IPC.nativeThemeSet`, and each read of `nativeTheme`
 
 - `apps/desktop/src/preload-theme.ts`
+
+- `apps/desktop/tests/main-startup.spec.ts`: the stub of `nativeTheme`, and each test that reads the theme source
 
 - `tools/smoke-desktop.mjs`: `checkWidget`
 
@@ -56,13 +58,13 @@ You can change these files:
 
 - `berberine/shell/src/styles.css` and `berberine/shell/page.css`: the `@custom-variant dark` lines and the token map
 
-- `berberine/shell/src/charts-impl.tsx`: only the read of the dark state
+- `berberine/shell/src/ui/chart.tsx`: only the read of the dark state. `charts-impl.tsx` reads no dark state.
 
 - `berberine/shell/tests/contrast.spec.mjs`, and one new spec in `berberine/shell/tests/`
 
 - `apps/desktop/src/main.ts`: the theme source at the start, and the handler of `nativeThemeSet`
 
-- One new spec in `apps/desktop/tests/`
+- `apps/desktop/tests/main-startup.spec.ts`: only the tests that the change of the theme source breaks, and the new cases of this unit
 
 - `tools/smoke-desktop.mjs`: `checkWidget`
 
@@ -117,6 +119,16 @@ These items are out of scope:
 - In `checkWidget`, set `nativeTheme.themeSource` to `dark` over the inspector, and read the card colour of `sample`. Then set `light`, and read it again. Each colour must be the card colour of that skin in `skins.json`. Put the theme source back to `light` at the end, also when a step fails.
 
 - Electron main does not read `skins.json` in this unit.
+
+- In `main-startup.spec.ts`, keep what each test checks when the rule still holds. A test of a dark surface sets the theme source of the stub to `dark` after the start.
+
+- One test checks that the handler sets the theme source. That rule is gone. Comment out its old lines with the marker `berberine-trim`. In their place, check that the message changes nothing.
+
+- Add one case that checks that the theme source is `light` before Electron main makes a window.
+
+- The chart part writes the dark colours under `@media (prefers-color-scheme: dark)`. It writes no `.dark` selector.
+
+- The error text of `main-widget/main.css` and the rule `.brne-state--error` keep the colour of today. The unit `skins.clean_parts` changes them. Write each such place under `Findings`.
 
 ## Check `skins.build_source.check`
 

@@ -81,7 +81,7 @@ The task file of each unit also takes these points:
 | Unit | Point |
 |---|---|
 | `skins.build_source` | The skin source has the state tokens of `skins.tokens`, each with a value in each skin. The script writes each token that a skin has, with no fixed list of names. A scale for the type, the spacing, or the motion is not in this unit. |
-| `skins.clean_parts` | The scan of `tools/brand-classes.mjs` is one function. It takes a list of files and gives the findings. The tool sets the exit code. Thus a later check of an agent page can use the scan. |
+| `skins.clean_parts` | The scan of `tools/brand-classes.mjs` is one function. It takes a list of files and gives the findings. The tool sets the exit code. Thus a later check of an agent page can use the scan. The error text of `main-widget/main.css`, and the rule `.brne-state--error` of `src/styles.css` and of the two page sheets, change to the error text token. `skins.build_source` leaves them. |
 | `skins.setting` | One function of Electron main draws a widget in a named skin, and `DSH_SMOKE_SKIN=1` uses it. `tools/widgets-main.mjs` also checks that `widget_call` on `main` with `setSkin` gives `unknown-widget`. The docs PR of the unit adds `setSkin` to the permission gaps of `docs/explore/widget-system/where-we-stand.md`, because the host half of a widget can call an action of `main` (`gap.main_actions` of `docs/specs/grants.md`). |
 | `skins.stale_pages` | The record of the seed install keeps its form. The docs PR of the unit adds `reload` with the mode `library` off to the same permission gaps. |
 
