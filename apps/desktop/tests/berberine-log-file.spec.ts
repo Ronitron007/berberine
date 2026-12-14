@@ -135,6 +135,39 @@ describe('startup_telemetry.log_file', () => {
     expect(readdirSync(dir)).toEqual([])
   })
 
+  it('turns the file off at a failed write after the open, with one warning, and a later line does not throw', () => {
+    const dir = scratch()
+    const { log, warnings } = make({ fileBytes: 120 })
+    log.open(dir, START, 8)
+    log.line('main', 'first line that fits in the file')
+    // The size cap moves the file, and a folder that does not take writes fails that move.
+    chmodSync(dir, 0o500)
+    expect(() => { log.line('main', 'x'.repeat(100)) }).not.toThrow()
+    expect(() => { log.line('main', 'later') }).not.toThrow()
+    chmodSync(dir, 0o700)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]).toMatch(/^berberine-log: the log file is off for this start/u)
+    expect(lines(join(dir, 'berberine-20261214T103718Z-8.log')).map(line => line.slice(25))).toEqual(['main first line that fits in the file'])
+  })
+
+  it('drops each line after the first drop before the open, so the kept lines have no gap', () => {
+    const dir = scratch()
+    const { log } = make({ bufferBytes: 80 })
+    log.line('main', 'kept')
+    log.line('main', 'y'.repeat(60))
+    log.line('main', 'short')
+    log.open(dir, START, 2)
+    expect(lines(log.file!).map(line => line.slice(25))).toEqual(['main kept', 'main berberine-log: 2 lines before the open of the log file were dropped'])
+  })
+
+  it('cuts a long line on a character border', () => {
+    const dir = scratch()
+    const { log } = make({ lineBytes: 5 })
+    log.open(dir, START, 1)
+    log.line('host', 'abcdé')
+    expect(lines(log.file!)[0]).toBe('2026-12-14T10:37:18.123Z host abcd … (line cut at 5 bytes)')
+  })
+
   it('copies each console line of Electron main to the file, and keeps a spy on the console method', () => {
     const dir = scratch()
     const { log } = make()

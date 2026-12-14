@@ -128,13 +128,17 @@ export class BerberineLogFile {
 
   private cut(text: string): string {
     if (Buffer.byteLength(text) <= this.limits.lineBytes) return text
-    return `${Buffer.from(text).subarray(0, this.limits.lineBytes).toString('utf8')} … (line cut at ${String(this.limits.lineBytes)} bytes)`
+    // A cut inside a character of more than one byte gives U+FFFD at the end. It goes.
+    const head = Buffer.from(text).subarray(0, this.limits.lineBytes).toString('utf8').replace(/\uFFFD+$/u, '')
+    return `${head} … (line cut at ${String(this.limits.lineBytes)} bytes)`
   }
 
   private append(line: string): void {
+    if (this.off) return
     const bytes = Buffer.byteLength(line)
     if (this.fd === undefined) {
-      if (this.waitingBytes + bytes > this.limits.bufferBytes) this.dropped += 1
+      // After the first drop, each next line drops too, so the file has no gap in the middle of the kept lines.
+      if (this.dropped > 0 || this.waitingBytes + bytes > this.limits.bufferBytes) this.dropped += 1
       else {
         this.waiting.push(line)
         this.waitingBytes += bytes
@@ -159,26 +163,34 @@ export class BerberineLogFile {
     this.size = 0
   }
 
-  /** The age cap, then the total cap. A failure here writes one warning, and the file still opens. */
+  /**
+   * The age cap, then the total cap. A file that fails is skipped, and the prune goes on. Each failure writes one
+   * warning, and the file still opens.
+   */
   private prune(dir: string, keep: ReadonlySet<string>): void {
-    try {
-      const now = this.now()
-      const files: { name: string, size: number, time: number }[] = []
-      for (const name of readdirSync(dir)) {
-        if (!LOG_FILE_NAME.test(name) || keep.has(name)) continue
-        const path = join(dir, name)
+    const failed = (error: unknown): void => {
+      this.warn(`berberine-log: an old log file was not pruned: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    let names: string[]
+    try { names = readdirSync(dir) } catch (error) { failed(error); return }
+    const now = this.now()
+    const files: { name: string, size: number, time: number }[] = []
+    for (const name of names) {
+      if (!LOG_FILE_NAME.test(name) || keep.has(name)) continue
+      const path = join(dir, name)
+      try {
         const info = statSync(path)
         if (now - info.mtimeMs > this.limits.keepMs) unlinkSync(path)
         else files.push({ name, size: info.size, time: info.mtimeMs })
-      }
-      let total = files.reduce((sum, file) => sum + file.size, 0)
-      for (const file of files.sort((a, b) => a.time - b.time)) {
-        if (total <= this.limits.totalBytes) break
+      } catch (error) { failed(error) }
+    }
+    let total = files.reduce((sum, file) => sum + file.size, 0)
+    for (const file of files.sort((a, b) => a.time - b.time)) {
+      if (total <= this.limits.totalBytes) break
+      try {
         unlinkSync(join(dir, file.name))
         total -= file.size
-      }
-    } catch (error) {
-      this.warn(`berberine-log: the old log files were not pruned: ${error instanceof Error ? error.message : String(error)}`)
+      } catch (error) { failed(error) }
     }
   }
 

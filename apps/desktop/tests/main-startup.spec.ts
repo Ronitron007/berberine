@@ -580,6 +580,8 @@ beforeEach(() => {
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
   // berberine supervisor: it reads `$DSH_HOME/berberine/crash.json` and `provisional.json`. A real record would change its decisions.
   vi.stubEnv('DSH_HOME', join(userData, 'dsh-home'))
+  // startup_telemetry.log_file: BERBERINE_HOME wins over DSH_HOME, so a test never writes a log file in a real home.
+  vi.stubEnv('BERBERINE_HOME', join(userData, 'dsh-home'))
   harness.analyticsEnabled = true
 })
 
