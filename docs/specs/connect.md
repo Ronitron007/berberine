@@ -4,6 +4,8 @@ This spec adds the Connect step of the setup wizard. The step connects the deskt
 
 The decisions are `widget.connect_stdio` and `widget.mcp_consent` in `docs/explore/widget-system/where-we-stand.md`. Each desktop chat app connects through one stdio adapter that comes with the app. The Connect step ships before the consent. Until the consent ships, `gap.token` stays open.
 
+The spec `first_run` (`docs/specs/first-run.md`) extends this spec. It replaces the open of the tab Connect at a first start with the setup window (`first_run.wizard.first_start`).
+
 ## Words `connect.words`
 
 - **Chat app**: a desktop app that is an MCP client, such as Claude Desktop or Cursor.
