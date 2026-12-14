@@ -1,6 +1,8 @@
 /** Electron Node-mode child lifecycle for the shared Web application. */
 
 import { spawn, type ChildProcess, type Serializable } from 'node:child_process'
+// berberine-trim: added import; startup_telemetry.log_file. The log file gets each line of the Host output.
+import { createInterface } from 'node:readline'
 import { DesktopParentAuthentication } from './parent-authentication.ts'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -311,6 +313,8 @@ export interface DesktopHostProcessOptions {
   readonly onShortcuts?: (request: ShortcutsOp) => Promise<ShortcutsAnswer>
   // berberine-trim: added option; main_widget.widgets.list. Brings the widget window of a slug to the front with focus.
   readonly onFront?: (slug: string) => boolean
+  // berberine-trim: added option; startup_telemetry.log_file. Gets each line of the stdout and the stderr of the Host.
+  readonly onOutputLine?: (source: 'host' | 'host-err', line: string) => void
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -375,6 +379,12 @@ export class DesktopHostProcess {
     child.stderr?.setEncoding('utf8')
     child.stderr?.on('data', (chunk: string) => { this.stderr = (this.stderr + chunk).slice(-MAX_HOST_DIAGNOSTIC_CHARS) })
     child.stdout?.pipe(process.stdout)
+    // berberine-trim: added lines; startup_telemetry.log_file. The stdout still goes to the stdout of Electron main.
+    const { onOutputLine } = this.options
+    if (onOutputLine !== undefined) {
+      if (child.stdout !== null) createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', (line) => { onOutputLine('host', line) })
+      if (child.stderr !== null) createInterface({ input: child.stderr, crlfDelay: Infinity }).on('line', (line) => { onOutputLine('host-err', line) })
+    }
     const receivers = channels.map(channel => channel.attach(child, {
       fail: (error) => { this.fail(error) },
       stopping: () => this.stopping,
