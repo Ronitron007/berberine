@@ -3,6 +3,8 @@
 
 This repository is berberine, an unofficial fork of DeepSeek Harness (DSH). Read the root `CLAUDE.md` first. It is the head node for every agent. It links the [product direction](docs/specs/product-direction.md) that guides planning, implementation, and review. It also explains why the repository holds DSH code, which code runs, and which skills apply.
 
+Before an app run or a smoke run, file a ticket in the widget `smoke-queue`. Do not take `/tmp/berberine-smoke.lock` yourself. Follow `head.smoke_queue` in `CLAUDE.md`.
+
 The rest of this file is the upstream DSH `AGENTS.md`. Use its code conventions when you edit DSH code. Do not follow its process rules.
 <!-- berberine-head: end -->
 
