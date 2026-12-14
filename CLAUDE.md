@@ -197,7 +197,7 @@ The file `tools/in-host.mjs` is not a check. It gives the pin wrappers for inspe
 
 | Path | Content |
 |---|---|
-| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `ui-sdk.md` (`ui_sdk`) |
+| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `ui-sdk.md` (`ui_sdk`), `smoke-queue.md` (`smoke_queue`) |
 | `docs/explore/widget-system/` | The widget decisions (`where-we-stand.md`, `standing.decided`), the checked facts, the open points, and the spikes `widget-kit-spike.md` (`kit_spike`), `plugins-spike.md` (`plugins_spike`), and `packaged-app-decisions.md` |
 | `docs/plans/` | The plans of the specs. Each plan unit is one PR. |
 | `docs/canvas/` | JSON Canvas boards that show how a system works, such as `floating-widget-processes.canvas` and `control-plane-worker-bus.canvas`. |
@@ -242,6 +242,20 @@ Some skills that you use point to a skill in a "Do not use" row, or to Agent Not
 - Branch names start with `rohan/`. Branch from `origin/main` and open PRs against `main`. Never force-push.
 
 - Never commit secrets.
+
+## Smoke queue `head.smoke_queue`
+
+Only one app run or smoke run can occur on this Mac at a time. The widget `smoke-queue` keeps the lock `/tmp/berberine-smoke.lock`, and one session, the smoke master, grants it. This covers each run that needs the machine lock, also `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`.
+
+- Do not run `mkdir` or `rmdir` on the lock. Do not start a run with no granted ticket.
+
+- This section replaces each lock step of a task file. Run each granted command with `BERBERINE_SMOKE_LOCK_HELD=1`.
+
+- File a ticket with `widget_call` on `smoke-queue`, action `request`. Wait for your result with `widget_await`, as `smoke_queue.requester` in [the spec](docs/specs/smoke-queue.md) tells.
+
+- Ask the operator when a call fails, or when the widget last saw the master more than 75 minutes ago.
+
+- Only the master calls `prioritize`, `grant`, `reject`, `beat`, and `custody`. Only the operator calls `allow`, `block`, `addWindow`, and `removeWindow`.
 
 ## Commands `head.commands`
 
@@ -323,26 +337,6 @@ node tools/trace-client-rows.mjs
 ```
 
 Before an install that pulls `@openuidev` packages, set `OPENUI_TELEMETRY_DISABLED=1`.
-
-Several agents share this Mac. Thus only one app or smoke run can occur at a time. Do these steps for each run:
-
-1. Take the lock with `until mkdir /tmp/berberine-smoke.lock 2>/dev/null; do sleep 15; done`.
-
-2. Do the run.
-
-3. Remove the lock with `rmdir /tmp/berberine-smoke.lock`.
-
-The operator controls app runs and smoke runs with the agent widget `smoke-queue`. Its files are in `~/berberine-widgets/smoke-queue`, outside this repository. This rule covers each run that starts the app, such as a smoke run or a packaged-app check. It also covers `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`, because they boot the app by default. Do these steps before you take the lock:
-
-1. Call the tool `widget_call` of the MCP server `berberine`, with the slug `smoke-queue` and the action `status`.
-
-2. If the call fails, ask the operator before the run.
-
-3. If `allowed` is false, do not start the run. The widget takes the lock, so each lock loop waits until the operator allows runs.
-
-4. If `allowed` is true, start the run with no question to the operator. The switch Allow and Block of the widget is the only gate (the operator, 2026-12-13).
-
-Only the operator calls the actions `allow`, `block`, `addWindow`, and `removeWindow`. The widget cannot tell an agent call from a call of its page, so an agent must not call them.
 
 Under machine load, the watchdog can stop a healthy host. The open point "Watchdog threshold" in `widget_fv.open` (`docs/specs/widget-fv.md`) records this. Until a decision closes that point, run a failed check one more time.
 
