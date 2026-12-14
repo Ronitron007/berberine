@@ -33,6 +33,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
+import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -870,18 +871,7 @@ async function awaitPart(client, base, token, agentId) {
       !during.isError && during.ms <= 200 && heldCallEnd.body?.status === 'timeout' && heldCallEnd.ms >= 1900,
       JSON.stringify({ call: during.ms, wait: heldCallEnd.ms, status: heldCallEnd.body?.status }))
 
-    // The slug main.
-    const mainSlug = await tool('widget_await', { since: await cursor(), slugs: ['main'], timeoutMs: 200 })
-    const mainCursor = await cursor()
-    const heldMain = tool('widget_await', { since: mainCursor, timeoutMs: 800 })
-    await pause(200)
-    await inspector.run(`await mc.w.update('main', (s) => s, { by: 'await-check' })`)
-    const mainHeld = await heldMain
-    const raw = await inspector.run(`return mc.w.changes(${JSON.stringify(mainCursor)}).changes.map((change) => change.slug + ':' + change.kind)`)
-    const mainLater = await tool('widget_await', { since: mainCursor, timeoutMs: 200 })
-    check('the slug main gives unknown-widget, a change of main does not end a wait, and no record of main is in a result',
-      mainSlug.isError && mainSlug.body?.error?.code === 'unknown-widget' && Array.isArray(raw) && raw.includes('main:state') && mainHeld.body?.status === 'timeout' && mainLater.body?.status === 'timeout',
-      JSON.stringify({ mainSlug: mainSlug.body, raw, mainHeld: mainHeld.body, mainLater: mainLater.body }))
+    await awaitSlugCases({ tool, timed, cursor, listening, inspector, pause, check, live: AWAIT_A })
     check('after the waits, no listener is left', await listening() === idle, String(await listening()))
   } finally {
     await inspector.run('mc.stopB?.(); await mc.fiberA?.dispose(); await mc.fiberB?.dispose()').catch(() => {})
@@ -918,9 +908,7 @@ async function installedAwait(tool, base, holdWait, shape) {
   check('a Turn off of the widget during a held wait gives removed alone',
     offWait.held && off.body?.result?.ok === true && offHeld.body?.status === 'changed' && kinds(offHeld) === JSON.stringify([`${AWAIT_INSTALLED}:removed`]),
     JSON.stringify({ held: offWait.held, off: off.body, ms: offHeld.ms, body: offHeld.body }))
-  const on = await mainRoute(base, 'turnOn', { slug: AWAIT_INSTALLED })
-  const removed = await tool('widget_remove', { slug: AWAIT_INSTALLED })
-  check('the installed await test widget turns on and is removed', on.body?.result?.ok === true && !removed.isError, JSON.stringify({ on: on.body, removed: removed.body?.error ?? 'removed' }))
+  await installedSlugCases({ tool, holdWait, cursor, kinds, check, slug: AWAIT_INSTALLED, dir, offCursor: offHeld.body?.cursor, turnOn: () => mainRoute(base, 'turnOn', { slug: AWAIT_INSTALLED }) })
 }
 
 /**
