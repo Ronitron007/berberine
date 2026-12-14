@@ -160,11 +160,29 @@ describe('Desktop Host update task protection', () => {
     await expect(inspect('inspect')).rejects.toThrow('Host is stopping')
   })
 
-  it('does not classify unavailable task services as idle', async () => {
+  // berberine-trim: fork_trim.out_of_scope. With the rows agent and jobs off, no task can run. Old test:
+  // it('does not classify unavailable task services as idle', async () => {
+  //   const empty = new Context()
+  //   try {
+  //     const unavailable = installDesktopUpdateTaskControl(empty)
+  //     await expect(unavailable('lock')).rejects.toThrow('task services are unavailable')
+  //   } finally { await empty.fiber.dispose() }
+  // })
+  it('reports no work when the trim turned off both task services', async () => {
     const empty = new Context()
     try {
-      const unavailable = installDesktopUpdateTaskControl(empty)
-      await expect(unavailable('lock')).rejects.toThrow('task services are unavailable')
+      const trimmed = installDesktopUpdateTaskControl(empty)
+      expect(await trimmed('inspect')).toBe(false)
+      expect(await trimmed('lock')).toBe(false)
+      await trimmed('unlock')
     } finally { await empty.fiber.dispose() }
+  })
+
+  it('does not classify one unavailable task service as idle', async () => {
+    const partial = new Context()
+    partial.provide('agents', { list: () => [] } as unknown as Context['agents'])
+    try {
+      await expect(installDesktopUpdateTaskControl(partial)('lock')).rejects.toThrow('task services are unavailable')
+    } finally { await partial.fiber.dispose() }
   })
 })

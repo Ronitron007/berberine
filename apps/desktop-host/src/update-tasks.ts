@@ -47,6 +47,9 @@ export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect
     if (action === 'unlock') { locked = false; lockGeneration++ }
     const agents = ctx.get('agents')
     const jobs = ctx.get('jobs')
+    // berberine-trim: fork_trim.out_of_scope. The trim turns off the rows agent and jobs, so no task can run and
+    // Restart to Update asks nothing. One service gone is still an unknown state. Added line:
+    if (agents === undefined && jobs === undefined) return false
     if (agents === undefined || jobs === undefined) throw new Error('desktop update: task services are unavailable')
     if (action === 'lock') {
       locked = true

@@ -28,8 +28,7 @@ export function installDesktopQuitInspection(ctx: Context): () => Promise<Deskto
     const agents = ctx.get('agents')
     const jobs = ctx.get('jobs')
     // berberine-trim: fork_trim.out_of_scope. The trim turns off the rows agent and jobs, so no task can run
-    // and the quit asks nothing. Only one of the two services gone is still an unknown state. Old line:
-    // if (agents === undefined || jobs === undefined) throw new Error('desktop quit: task services are unavailable')
+    // and the quit asks nothing. One service gone is still an unknown state. Added line:
     if (agents === undefined && jobs === undefined) return { activeTasks: false, scheduledTasks: false }
     if (agents === undefined || jobs === undefined) throw new Error('desktop quit: task services are unavailable')
     const liveAgents = agents.list()

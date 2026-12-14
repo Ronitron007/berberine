@@ -7,7 +7,7 @@ const LOCALES = ['en', 'zh', 'ja', 'es', 'fr', 'de', 'ru', 'pt', 'it'] as const
 describe('berberine product name in the shell text (rename.places.display)', () => {
   it.each(LOCALES)('%s has no message with the DSH product name', (locale) => {
     const { messages } = resolveDesktopLocale(locale)
-    expect(Object.entries(messages).filter(([, message]) => message.includes('DeepSeek Harness'))).toEqual([])
+    expect(Object.entries(messages).filter(([, message]) => /DeepSeek Harness|\bDSH\b/u.test(message))).toEqual([])
   })
 
   it.each(LOCALES)('%s names berberine in the quit box, the About item, and the menu items', (locale) => {

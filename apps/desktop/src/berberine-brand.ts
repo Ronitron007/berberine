@@ -3,8 +3,11 @@
 /** Name of the product in each text that a person sees. The operator chose the lowercase form (`rename.decisions`). */
 export const BERBERINE_PRODUCT_NAME = 'berberine'
 
-/** Product name of DeepSeek Harness in the upstream dictionaries. */
-const UPSTREAM_PRODUCT_NAME = 'DeepSeek Harness'
+/**
+ * Product names of DeepSeek Harness in the upstream dictionaries: the full name, and the short name `DSH` as a word.
+ * The `dsh` CLI keeps its name (`rename.keep`).
+ */
+const UPSTREAM_PRODUCT_NAME = /DeepSeek Harness|\bDSH\b/gu
 
 /**
  * Put the berberine name in each message of each dictionary, at module load (`rename.boundary`). The upstream

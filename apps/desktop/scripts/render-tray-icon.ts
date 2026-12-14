@@ -153,7 +153,9 @@ async function main(): Promise<void> {
   const entries = await renderTrayIconEntries(await readFile(TRAY_ICON_PATHS.source))
   await writeFile(TRAY_ICON_PATHS.output, packIco(entries))
   console.info(`tray icon: wrote ${TRAY_ICON_PATHS.output} with ${entries.map(entry => String(entry.size)).join(', ')} px bitmaps`)
-  // berberine-trim: main_widget.menu_bar. The macOS template images; added lines.
+  // berberine-trim: main_widget.menu_bar. The macOS template images; added lines. Only `--templates` writes them,
+  // because the menu bar icon keeps its own glyph while the app icon changes (rename.places.display).
+  if (!process.argv.includes('--templates')) return
   for (const { size, output } of TRAY_TEMPLATE_OUTPUTS) {
     await writeFile(output, await renderTrayTemplate(await readFile(TRAY_ICON_PATHS.source), size))
     console.info(`tray icon: wrote ${output} with a ${String(size)} px template bitmap`)
