@@ -91,7 +91,8 @@ export function connectActions(deps: ConnectActionsDeps) {
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))
-    return { apps, custom: await custom.part(path, last) }
+    // first_run.wizard.steps: a custom agent that waits shows the same check as a named row.
+    return { apps, custom: { ...await custom.part(path, last), ...(shared === undefined ? {} : { check: shared }) } }
   }
 
   /**

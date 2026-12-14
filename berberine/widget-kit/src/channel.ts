@@ -56,6 +56,18 @@ export interface WidgetChannel {
   readonly tools: McpClientLike
   /** Open the stream. The result stops it. */
   subscribe(handlers: StreamHandlers): () => void
+  /**
+   * Send one call at the hide of the page, such as the close of its window. The request has `keepalive`, so it goes on
+   * after the page ends. Nothing reads the answer.
+   */
+  sendAtHide(name: string, args: Record<string, unknown>): void
+}
+
+/** POST one call to `url` with `keepalive`, so it goes on after the page ends. Nothing reads the answer. */
+function postAtHide(url: string, name: string, args: Record<string, unknown>): void {
+  void fetch(url, {
+    method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: name, args }),
+  }).catch(() => undefined) // ignore-error: the page ends, so no one can see the failure
 }
 
 /** Open the channel of `slug` over fetch and server-sent events. */
@@ -136,5 +148,5 @@ export function openChannel(slug: string): WidgetChannel {
     return stop
   }
 
-  return { program, tools, subscribe }
+  return { program, tools, subscribe, sendAtHide: (name, args) => { postAtHide(api('/call'), name, args) } }
 }

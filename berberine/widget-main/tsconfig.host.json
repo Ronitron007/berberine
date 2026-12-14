@@ -9,6 +9,7 @@
     "src/index.ts",
     "src/ask-main.ts",
     "src/shortcuts.ts",
+    "src/first-run.ts",
     "src/connect/index.ts",
     "src/connect/model.ts",
     "src/connect/cli.ts",

@@ -11,8 +11,9 @@ import { Trash2 } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { useCall } from './call.tsx'
-import type { CustomAgent, CustomAgentsPart } from './schema.ts'
+import type { AdapterCheck, CustomAgent, CustomAgentsPart } from './schema.ts'
 import { CallError, CopyButton, SectionProblem } from './settings.tsx'
+import { WaitingHelp } from './wait-check.tsx'
 
 /** The most characters of the ID of a custom agent. It is `CUSTOM_ID_MAX` of main. */
 export const CUSTOM_ID_MAX = 48
@@ -45,6 +46,9 @@ export function customForms(adapterPath: string, id: string): { json: string, co
   return { json, command: `${shellWord(adapterPath)} --app ${id}` }
 }
 
+/** The step that a custom agent needs after the copy of its entry. berberine has no writer for it, so the step is general. */
+export const CUSTOM_AFTER_ADD = 'Restart the agent, or reload its MCP servers, so that it reads the new entry.'
+
 /** A custom agent is Connected after a call at or after its add, else it waits for the first call. */
 export const customConnected = (agent: CustomAgent): boolean => agent.lastRequestAt !== undefined && agent.lastRequestAt >= agent.addedAt
 
@@ -72,8 +76,16 @@ function Forms({ adapterPath, id, onCopy }: { adapterPath: string, id: string, o
   )
 }
 
-/** One custom agent: its state, its two forms, its last call, and Forget. */
-function CustomAgentRow({ agent, adapterPath, refresh, lastCall }: { agent: CustomAgent, adapterPath: string, refresh: () => void, lastCall: (at: number) => string }) {
+/** What a custom row needs to show the help of a wait (`first_run.connect.check`): the clock, the answer of the query, and the last check. */
+export interface WaitContext { now: number, base: unknown, check: AdapterCheck | undefined }
+
+/**
+ * One custom agent: its state, its two forms, its last call, and Forget. While it waits for the first call, it shows the
+ * help of `wait-check.tsx`, with the time of its add as the start of the wait.
+ */
+export function CustomAgentRow({ agent, adapterPath, refresh, lastCall, wait }: {
+  agent: CustomAgent, adapterPath: string, refresh: () => void, lastCall: (at: number) => string, wait: WaitContext
+}) {
   const call = useCall()
   const [busy, setBusy] = useState(false)
   const [refused, setRefused] = useState<string | undefined>(undefined)
@@ -103,14 +115,18 @@ function CustomAgentRow({ agent, adapterPath, refresh, lastCall }: { agent: Cust
       <span className="text-[11px] text-muted-foreground">ID {agent.id}. Add one of these entries to the MCP config of the agent.</span>
       <Forms adapterPath={adapterPath} id={agent.id} />
       {agent.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCall(agent.lastRequestAt)}</span>}
+      {connected ? null : <WaitingHelp appId={agent.id} hint={CUSTOM_AFTER_ADD} since={agent.addedAt} refresh={refresh} {...wait} />}
       <span className="text-[11px] text-muted-foreground" data-brne="custom-forget-note">Forget removes this row only. It does not change the config of the agent.</span>
       <CallError message={refused} />
     </li>
   )
 }
 
-/** The row Other MCP agent: a name field, and the two forms of its ID. A copy keeps the agent. */
-function OtherAgentRow({ adapterPath, namedIds, refresh }: { adapterPath: string, namedIds: readonly string[], refresh: () => void }) {
+/**
+ * The row Other MCP agent: a name field, and the two forms of its ID. A copy keeps the agent, and `onKept` gets its ID:
+ * the setup wizard then follows the row of that agent.
+ */
+export function OtherAgentRow({ adapterPath, namedIds, refresh, onKept }: { adapterPath: string, namedIds: readonly string[], refresh: () => void, onKept?: (id: string) => void }) {
   const call = useCall()
   const [name, setName] = useState('')
   const [refused, setRefused] = useState<string | undefined>(undefined)
@@ -119,8 +135,10 @@ function OtherAgentRow({ adapterPath, namedIds, refresh }: { adapterPath: string
   async function keep(): Promise<void> {
     setRefused(undefined)
     const answer = await call('addCustomAgent', { name })
-    if (answer.ok) setName('')
-    else setRefused(answer.code === undefined ? answer.message : `${answer.code}: ${answer.message}`)
+    if (answer.ok) {
+      setName('')
+      onKept?.(id)
+    } else setRefused(answer.code === undefined ? answer.message : `${answer.code}: ${answer.message}`)
     refresh()
   }
   return (
@@ -140,13 +158,14 @@ function OtherAgentRow({ adapterPath, namedIds, refresh }: { adapterPath: string
  * The rows of the custom agents that match `query`, then the row Other MCP agent, which the search never hides. They go
  * in the list of the named agents.
  */
-export function CustomAgentsView({ part, namedIds, query, refresh, lastCall }: {
-  part: CustomAgentsPart, namedIds: readonly string[], query: string, refresh: () => void, lastCall: (at: number) => string
+export function CustomAgentsView({ part, namedIds, query, refresh, now, base, lastCall }: {
+  part: CustomAgentsPart, namedIds: readonly string[], query: string, refresh: () => void, now: number, base: unknown, lastCall: (at: number) => string
 }) {
+  const wait: WaitContext = { now, base, check: part.check }
   return (
     <>
       {part.problem === undefined ? null : <li><SectionProblem text={part.problem} /></li>}
-      {customRows(part.agents, query).map((agent) => <CustomAgentRow key={agent.id} agent={agent} adapterPath={part.adapterPath} refresh={refresh} lastCall={lastCall} />)}
+      {customRows(part.agents, query).map((agent) => <CustomAgentRow key={agent.id} agent={agent} adapterPath={part.adapterPath} refresh={refresh} lastCall={lastCall} wait={wait} />)}
       <OtherAgentRow adapterPath={part.adapterPath} namedIds={namedIds} refresh={refresh} />
     </>
   )

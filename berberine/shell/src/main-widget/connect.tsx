@@ -9,15 +9,16 @@
  * @module @berberine/shell/main-widget/connect
  */
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Plug, Search, Unplug, Wrench } from 'lucide-react'
+import { Plug, Search, Unplug, Wrench } from 'lucide-react'
 import { usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { useCall } from './call.tsx'
 import { CustomAgentsView, customConnected, customRows } from './custom-agents.tsx'
-import { AdapterCheckSchema, ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type AdapterCheck, type ConnectApp, type ConnectChange } from './schema.ts'
+import { ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type ConnectApp, type ConnectChange } from './schema.ts'
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
+import { WaitingHelp } from './wait-check.tsx'
 
 /** The state of a row (`connect.wizard.states`, `first_run.connect.drift`). */
 export type ConnectState = 'needs-repair' | 'connected' | 'waiting' | 'not-found' | 'not-connected'
@@ -30,6 +31,9 @@ function calledSinceAdd(app: ConnectApp): boolean {
   if (app.lastRequestAt === undefined) return false
   return app.change?.kind !== 'add' || app.lastRequestAt >= app.change.startedAt
 }
+
+/** The start of the last add of the row in this host run, the start of its wait for the first call (`first_run.connect.check`). */
+const addStart = (app: ConnectApp): number | undefined => app.change?.kind === 'add' ? app.change.startedAt : undefined
 
 /**
  * connect.wizard.states and first_run.connect.drift: the rules in the order of the spec. The first rule that holds gives
@@ -65,7 +69,7 @@ export function lastCallText(at: number, now: number): string {
  * The time for the texts of the last calls and for the wait of a row. It moves each `everyMs`, and only while the panel
  * shows (`main_widget.refresh.open`).
  */
-function useClock(everyMs: number): number {
+export function useClock(everyMs: number): number {
   const visible = usePageVisible()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -75,17 +79,6 @@ function useClock(everyMs: number): number {
     return () => { clearInterval(timer) }
   }, [visible, everyMs])
   return now
-}
-
-/** first_run.connect.check: a row that waits this long shows the hint, the button Check the connection, and the last check. */
-export const CHECK_HINT_MS = 60_000
-
-/**
- * True when the row waited for the first call for {@link CHECK_HINT_MS} or more. A row with no add in this host run has
- * waited since before the host started, so it counts as a long wait.
- */
-export function waitedLong(app: ConnectApp, now: number): boolean {
-  return app.change?.kind !== 'add' || now - app.change.startedAt >= CHECK_HINT_MS
 }
 
 type ConnectAction = 'connectApp' | 'disconnectApp'
@@ -108,7 +101,6 @@ const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: s
 }
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
-const CHECK_ANSWER_SCHEMA = z.object({ check: AdapterCheckSchema })
 
 /**
  * The failed end of the last change: the error code, its text, and for `cli-not-found` the command to copy. A failure
@@ -131,52 +123,8 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
   )
 }
 
-/**
- * first_run.connect.check: the hint of a row that waits for 60 s or more, the button Check the connection, and the
- * result of the last check. The check answers at once, and the row reads its end in the next answer of the query.
- */
-function AdapterCheckView({ app, base, refresh }: { app: ConnectApp, base: unknown, refresh: () => void }) {
-  const call = useCall()
-  const [started, keep] = useAnswerUntilRefresh<AdapterCheck>(base)
-  const [calling, setCalling] = useState(false)
-  const [refused, setRefused] = useState<string | undefined>(undefined)
-  const check = started ?? app.check
-  const running = calling || check?.state === 'running'
-  async function press(): Promise<void> {
-    setCalling(true)
-    setRefused(undefined)
-    const answer = await call('checkAdapter', {})
-    setCalling(false)
-    if (answer.ok) {
-      const parsed = CHECK_ANSWER_SCHEMA.safeParse(answer.result)
-      if (parsed.success) keep(parsed.data.check)
-    } else {
-      setRefused(answer.message)
-    }
-    refresh()
-  }
-  const result = check?.state === 'done' ? check.result : undefined
-  return (
-    <div className="flex flex-col gap-1.5" data-brne="connect-check" data-check={running ? 'running' : result === undefined ? 'none' : result.ok ? 'ok' : result.code}>
-      <span className="text-[11px] text-muted-foreground">No call yet. Do the step above. If the agent still does not call, check the connection.</span>
-      <span className="flex items-center gap-2">
-        <Button variant="outline" size="xs" disabled={running} onClick={() => { void press() }} data-brne="check-adapter" data-app={app.id}>
-          <Activity />{running ? 'Checking…' : 'Check the connection'}
-        </Button>
-        {result?.ok === true ? <span className="text-[11px] text-muted-foreground" data-brne="check-ok">The adapter answered. The agent has not called yet.</span> : null}
-      </span>
-      {result === undefined || result.ok ? null : (
-        <div className="brnem-callout" data-tone="error" role="alert" data-brne="check-error" data-code={result.code}>
-          <strong>The check failed</strong> with <code className="font-mono">{result.code}</code>. {result.message}
-        </div>
-      )}
-      <CallError message={refused} />
-    </div>
-  )
-}
-
 /** One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer. */
-function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknown, refresh: () => void, now: number }) {
+export function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknown, refresh: () => void, now: number }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<ConnectChange>(base)
   const [calling, setCalling] = useState(false)
@@ -227,8 +175,7 @@ function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknow
       ) : null}
       <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
       {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
-      {state === 'waiting' ? <span className="text-[11px] text-muted-foreground" data-brne="connect-after-add">{app.afterAdd}</span> : null}
-      {state === 'waiting' && waitedLong(app, now) ? <AdapterCheckView app={app} base={base} refresh={refresh} /> : null}
+      {state === 'waiting' ? <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={base} refresh={refresh} /> : null}
       <ChangeFailure app={app} change={change} />
       <CallError message={refused} />
     </li>
@@ -240,7 +187,7 @@ function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknow
  * so that the row shows Connected soon after the first call of its chat app. The timer runs only while the panel shows
  * (`main_widget.refresh.open`). The core reads the query one time when the panel shows again.
  */
-function usePoll(on: boolean, refresh: () => void): void {
+export function usePoll(on: boolean, refresh: () => void): void {
   const latest = useRef(refresh)
   const visible = usePageVisible()
   useEffect(() => { latest.current = refresh })
@@ -259,6 +206,17 @@ export function agentRows(rows: readonly ConnectApp[], query: string): ConnectAp
   const needle = query.trim().toLowerCase()
   const shown = needle === '' ? rows : rows.filter((app) => app.name.toLowerCase().includes(needle) || app.id.toLowerCase().includes(needle))
   return [...shown.filter((app) => app.found), ...shown.filter((app) => !app.found)]
+}
+
+/** first_run.agents.search: the search field above the list of agents, in the Connect tab and in the wizard. */
+export function AgentSearch({ query, onQuery }: { query: string, onQuery: (query: string) => void }) {
+  return (
+    <label className="brnem-filter">
+      <Search aria-hidden="true" />
+      <Input value={query} onChange={(event) => { onQuery(event.target.value) }} placeholder="Find an agent"
+        aria-label="Find an agent" spellCheck={false} autoComplete="off" data-brne="connect-search" />
+    </label>
+  )
 }
 
 /**
@@ -282,15 +240,11 @@ export function ConnectAppsView({ apps, custom, refresh }: { apps: unknown, cust
   return (
     <Section title="Chat apps" dw="connect-apps" extra={extra}>
       <p className="brnem-section-note">Connect adds berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
-      <label className="brnem-filter">
-        <Search aria-hidden="true" />
-        <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="Find an agent"
-          aria-label="Find an agent" spellCheck={false} autoComplete="off" data-brne="connect-search" />
-      </label>
+      <AgentSearch query={query} onQuery={setQuery} />
       {shown.length === 0 && (part === undefined || customRows(part.agents, query).length === 0) ? <p className="brnem-section-note" data-brne="connect-search-empty">No agent matches the search.</p> : null}
       <ul className="brnem-settings-list">
         {shown.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
-        {part === undefined ? null : <CustomAgentsView part={part} namedIds={rows.map((app) => app.id)} query={query} refresh={refresh} lastCall={(at) => lastCallText(at, now)} />}
+        {part === undefined ? null : <CustomAgentsView part={part} namedIds={rows.map((app) => app.id)} query={query} refresh={refresh} now={now} base={custom} lastCall={(at) => lastCallText(at, now)} />}
       </ul>
     </Section>
   )

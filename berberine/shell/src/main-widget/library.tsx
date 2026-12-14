@@ -22,6 +22,7 @@ import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
+import { DoseMark } from './dose-mark.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -219,17 +220,6 @@ const FIRST_TAB_EVENT = 'berberine-panel-first-tab'
 const CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
 /** The title of the Connect tab in the program of main. Electron main reads it in the active tab to see that the tab shows. */
 const CONNECT_TAB_TITLE = 'Connect'
-
-/** The Dose mark of the brand for a light surface (docs/brand/logos/logo-dose-scored.svg): an Ink tablet on Hive. */
-function DoseMark() {
-  return (
-    <svg viewBox="0 0 256 256" className="size-[18px] shrink-0" aria-hidden="true" data-brne="dose-mark">
-      <rect width="256" height="256" rx="36" className="fill-hive" />
-      <rect x="56" y="72" width="144" height="112" rx="22" className="fill-ink" />
-      <rect x="126" y="88" width="4" height="80" rx="1" className="fill-hive" />
-    </svg>
-  )
-}
 
 /**
  * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT} and at the event
