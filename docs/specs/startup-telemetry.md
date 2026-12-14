@@ -97,7 +97,7 @@ Electron main keeps one timeline for each start of the app. A mark is one record
 | `app-ready` | main | `app.whenReady()` resolves and `main()` starts | |
 | `host-spawn` | main | Electron main starts a host process | `attempt`: 1 for the first host, then 2, 3, and so on |
 | `host-ready` | main | the host sends its ready event | `attempt` |
-| `stream-open` | main | `GET /api/widgets/events` answers 200 | `attempt`: the count of opens for this host |
+| `stream-open` | main | `GET /api/widgets/events` answers 200 | `attempt`: the count of tries to open the stream for this host |
 | `stream-fail` | main | the events stream ends or fails, not by an abort of Electron main | `attempt`, `error` |
 | `stream-retry` | main | Electron main waits before the next open of the stream | `waitMs` |
 | `hello` | main | the `hello` frame comes | `slugs`: the count of slugs |
@@ -130,7 +130,7 @@ berberine has no widget worker threads. Each widget runs in the host as a Cordis
 
 ### Host marks `startup_telemetry.timeline.host`
 
-- The host sends each host mark to Electron main as the IPC message `{ type: 'berberine-startup', mark }`. `apps/desktop/src/host-protocol.ts` and `host-process.ts` accept the message. Electron main drops a message that does not parse, and it does not fail the host.
+- The host sends each host mark to Electron main as the IPC message `{ type: 'berberine-startup', mark }`. `apps/desktop/src/host-process.ts` takes the message before it checks the other host events. Electron main drops a message that does not parse, and it does not fail the host.
 
 - The host sends a mark only when `process.send` exists. The host ignores a send that fails.
 
@@ -160,7 +160,7 @@ Electron main appends one record for each start of the app to `$DSH_HOME/berberi
 
 - When the record is not written 10 minutes after `app-ready`, Electron main writes it then, with `complete` false.
 
-- When the app quits before that time, Electron main writes it at `will-quit`, with `complete` false.
+- When the app quits before that time, Electron main writes it at `will-quit`, with `complete` false. It does not write it at `before-quit`, because the operator can cancel that quit.
 
 - Electron main writes at most one record for each start. A write that fails gives one warning in the log file.
 
@@ -176,20 +176,20 @@ Electron main appends one record for each start of the app to `$DSH_HOME/berberi
 | `writtenAtMs` | The `ms` when Electron main wrote the record |
 | `firstShownMs` | The `ms` of the first `window-show` mark, or null |
 | `allShownMs` | The `ms` when each expected window had its `window-show` mark, or null. With no expected window, it is the `ms` of the first `hello`. |
-| `expected` | The expected windows of the first `hello` |
+| `expected` | The expected windows at the write: the set of the first `hello`, less each slug that left it |
 | `held` | For each expected window with no `window-show` mark, its slug and its last `window-held` reason |
 | `slowest` | The longest gap between two marks that follow each other, from `app-ready` to `allShownMs`, or to the write when `allShownMs` is null. It has `from`, `to`, and `ms`. `sample` marks do not count. |
 | `marks` | Each mark up to the write, in the order of `ms` |
 
-Marks after the write go only to the log file.
+Marks after the write go only to the log file. The samples go on after the write, until 120 s after `app-ready`.
 
 ## Checks `startup_telemetry.checks`
 
 - `corepack pnpm exec vitest run apps/desktop/tests/berberine-log-file.spec.ts` checks the log file with a temporary folder. It covers the line format, the three caps, the buffer before the open, and the stop after a failed write.
 
-- `corepack pnpm exec vitest run apps/desktop/tests/berberine-startup.spec.ts apps/desktop/tests/berberine-windows.spec.ts` checks the timeline: the `ms` of a host mark, the record and its write conditions, `slowest`, and the deadline. A window that the host shows, whose load did not end, must record `window-held` with the reason `not-loaded`. When its load ends, it must record `window-show`.
+- `corepack pnpm exec vitest run apps/desktop/tests/berberine-startup.spec.ts` checks the timeline, with the Electron fakes of `berberine-windows-abort.spec.ts`. It covers the `ms` of a host mark, the record and its write conditions, `slowest`, and the deadline. A window that the host shows, whose load did not end, must record `window-held` with the reason `not-loaded`. When its load ends, it must record `window-show`.
 
-- `DSH_SMOKE_STARTUP=1 node tools/smoke-desktop.mjs` boots the app with a new home. `startup.jsonl` must get one record with `complete` true. Its marks must include each name of the table, except `stream-fail`, `stream-retry`, `load-fail`, and `window-held`, which a normal start does not need. The log file of the start must have at least one `main` line, one `host` line, and one `startup` line.
+- `DSH_SMOKE_STARTUP=1 node tools/smoke-desktop.mjs` boots the app with a new home. `startup.jsonl` must get one record with `complete` true. Its marks must include each name of the table, except `stream-fail`, `stream-retry`, `load-fail`, and `window-held`, which a normal start does not need. A smoke run sets `BERBERINE_SEED=off`, so `seed-end` comes with `skipped` and with no `seed-start`. The log file of the start must have at least one `main` line, one `host` line, and one `startup` line.
 
 ## Later `startup_telemetry.later`
 
