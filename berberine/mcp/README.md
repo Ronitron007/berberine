@@ -195,7 +195,11 @@ The fences do not refuse the page (spec `agent_library.fence_warn`). Each findin
 
 - Stdin end stops the adapter with exit 0.
 
-- `mcpSettings.lastRequests()` gives the time of the last `/mcp` POST of each agent name. It is in memory only.
+- `mcpSettings.lastRequests()` gives the time of the last `/mcp` POST of each agent name (`first_run.connect.seen`).
+
+- The server keeps these times in `$DSH_HOME/berberine/agents-seen.json`, so they stay after a host restart. It writes the file at most one time in 60 s, and at the stop of the host. A file that does not parse counts as empty, and the server logs one warning.
+
+- The agent name `berberine-check` gets no time.
 
 ## Limits `mcp_readme.limits`
 

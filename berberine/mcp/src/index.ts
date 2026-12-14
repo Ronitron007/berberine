@@ -46,10 +46,12 @@ import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { AgentsSeen } from './agents-seen.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
+export { CHECK_AGENT } from './agents-seen.ts'
 // The check tools/page-rebuild.mjs runs the page gates with no host (`kit.gates`).
 export { runPageGates } from './page-gate.ts'
 export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
@@ -81,8 +83,6 @@ const FORWARD_HEADER = 'x-berberine-forward'
 const execFileAsync = promisify(execFile)
 /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
 const MAX_AGENTS = 64
-/** The most agent names whose last request time the server keeps (`connect.host`); the least recent name goes first. */
-const MAX_LAST_REQUEST_NAMES = 256
 const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
 const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
 const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
@@ -445,6 +445,8 @@ export interface Config {
   portFile?: string
   /** The settings file of the modes (`modes.settings`). Defaults to `$DSH_HOME/berberine/settings.json`. */
   settingsFile?: string
+  /** The last request time of each agent name (`first_run.connect.seen`). Defaults to `$DSH_HOME/berberine/agents-seen.json`. */
+  seenFile?: string
   /**
    * Electron main forwards each request (`safe_host.port`). Defaults to `BERBERINE_MCP_FORWARDED=1`
    * with an IPC channel to the parent process.
@@ -814,7 +816,7 @@ export class McpSettingsService extends Service {
   /** One write at a time, so two switches do not lose a key: each write reads the file that the last one wrote. */
   private writes: Promise<unknown> = Promise.resolve()
 
-  /** The last request time of each agent name (`connect.host`), owned by `apply`; read only. */
+  /** The last request time of each agent name (`connect.host`, `first_run.connect.seen`), owned by `apply`; read only. */
   private readonly lastRequestAt: ReadonlyMap<string, number>
 
   constructor(ctx: Context, settingsFile: string, portFile: string, lastRequestAt: ReadonlyMap<string, number> = new Map()) {
@@ -826,7 +828,8 @@ export class McpSettingsService extends Service {
 
   /**
    * The time (`Date.now()`) of the last authenticated POST on `/mcp` for each agent name, the `agent` of the token
-   * handshake (`connect.host`). In memory only: a host restart clears it. The name is the label the caller sent.
+   * handshake (`connect.host`). The times stay after a host restart (`first_run.connect.seen`). The name is the label the
+   * caller sent. The adapter check `berberine-check` has no time.
    * @returns a copy, so the caller can not change the map of the server.
    */
   lastRequests(): Record<string, number> {
@@ -958,6 +961,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const tokenFile = config.tokenFile ?? dshHomePath('berberine', 'mcp-tokens.json')
   const portFile = config.portFile ?? dshHomePath('berberine', 'mcp.json')
   const settingsFile = config.settingsFile ?? dshHomePath('berberine', 'settings.json')
+  const seenFile = config.seenFile ?? dshHomePath('berberine', 'agents-seen.json')
   /** New for each host start (each plugin start), so a stale port file or another server does not match. */
   const nonce = randomBytes(16).toString('base64url')
   const forwarded = config.forwarded ?? (process.env[FORWARDED_ENV] === '1' && process.connected)
@@ -1336,14 +1340,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return outcome
   }
 
-  /**
-   * The last request time of each agent name (`connect.host`): the `agent` of the token row, not its `agentId`. Each
-   * authenticated POST on `/mcp` deletes then sets the name, so the first key is the least recent one. In memory only.
-   */
-  const lastRequestAt = new Map<string, number>()
+  // first_run.connect.seen: the last request time of each agent name starts from the file and stays after a restart.
+  const seen = await AgentsSeen.load(seenFile, ctx.logger, writeFileAtomic)
+  ctx.effect(() => () => seen.stop(), 'mcp: the file of the last request times')
 
   // main_widget.settings: the Settings tab reads and writes the settings file and reads the port file of this row.
-  new McpSettingsService(ctx, settingsFile, portFile, lastRequestAt)
+  new McpSettingsService(ctx, settingsFile, portFile, seen.times)
 
   /** The installer, while the plugin manager and the profile are there (`widget_phase2.creation`). */
   let installer: WidgetInstaller | undefined
@@ -1490,14 +1492,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       send(res, 401, { error: 'missing or unknown bearer token; POST /mcp/token { agent, challenge } first' }, { 'www-authenticate': 'Bearer' })
       return
     }
-    if (req.method === 'POST') {
-      lastRequestAt.delete(row.agent)
-      lastRequestAt.set(row.agent, Date.now())
-      for (const name of lastRequestAt.keys()) {
-        if (lastRequestAt.size <= MAX_LAST_REQUEST_NAMES) break
-        lastRequestAt.delete(name)
-      }
-    }
+    if (req.method === 'POST') seen.record(row.agent)
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
     await mcpNode(authed, res)

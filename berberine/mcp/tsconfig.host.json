@@ -17,7 +17,8 @@
     "src/seed.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
-    "src/hold.ts"
+    "src/hold.ts",
+    "src/agents-seen.ts"
   ],
   "references": [
     {
