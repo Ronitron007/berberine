@@ -71,6 +71,8 @@ export const WidgetSchema = z.object({
   look: LookSchema.optional(),
   /** The live value of the chip (`window_manager.pill`): the state key that `window.chip` names, as text. The row shows it muted. */
   chip: z.string().optional(),
+  /** The page comes from an older build of the app, a stale page (`skins.old_pages`). The row shows Reload. */
+  stalePage: z.literal(true).optional(),
 })
 export type Widget = z.infer<typeof WidgetSchema>
 

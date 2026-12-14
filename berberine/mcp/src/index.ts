@@ -48,12 +48,14 @@ import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesT
 import { hold, ServerStoppedError } from './hold.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
+import { appShellHash, stalePages } from './shell-hash.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
 export { CHECK_AGENT } from './agents-seen.ts'
 // The check tools/page-rebuild.mjs runs the page gates with no host (`kit.gates`).
 export { runPageGates } from './page-gate.ts'
+export { shellHash } from './shell-hash.ts'
 export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 // The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
 export { hold, ServerStoppedError } from './hold.ts'
@@ -736,12 +738,18 @@ export class WidgetInstallerService extends Service {
   }
 
   /**
-   * main_widget.widgets: reload the agent bundle of `slug` for the operator, the same call as `widget_reload`. The gates
+   * main_widget.widgets: reload the agent bundle of `slug` for the operator, the reload path of `widget_reload`. The gates
    * run again on its source folder, and the new bundle replaces the old one. A Turn off of the slug stays.
+   * skins.old_pages: it runs as the app, as a seed install does, so it works when the mode `library` is off.
    * @throws {CreationError} `not-installed` when no agent bundle has the slug, or the failure of a gate.
    */
   reload(slug: string): Promise<InstallOutcome> {
-    return this.installer.reload(slug)
+    return this.installer.reload(slug, { byApp: true })
+  }
+
+  /** skins.old_pages: the slugs of `slugs` whose live page comes from an older shell of the app, a stale page. */
+  stalePages(slugs: readonly string[]): Promise<Set<string>> {
+    return stalePages(this.installer.root, slugs)
   }
 
   /**
@@ -950,7 +958,7 @@ async function runSeed(kitRead: Promise<unknown>, seed: () => Promise<SeedOutcom
     await kitRead
     startupMark('seed-start')
     const outcome = await seed()
-    startupMark('seed-end', { installed: outcome.installed.length, failed: outcome.failed.length })
+    startupMark('seed-end', { installed: outcome.installed.length, rebuilt: outcome.rebuilt.length, failed: outcome.failed.length })
   } catch (error) {
     logger.warn('mcp: seed: the seed install did not run', error)
     startupMark('seed-end', { skipped: 'failed' })
@@ -1377,12 +1385,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       kit: () => ctx.get('kit'),
     })
     new WidgetInstallerService(inner, installer)
+    // skins.old_pages: the shell hash of the app, one time for each host start, before the first query needs it.
+    void appShellHash().catch((error: unknown) => { ctx.logger.warn('mcp: the shell hash of the app was not calculated, so no page shows as stale', error) })
     // canvas.ship: the desktop app installs the widgets of widget/seed/ one time for each profile. The page gates need a
     // whole kit, so the seed waits for the start of the kit. BERBERINE_SEED=off turns it off, for the checks.
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), installed: async (slug) => (await seeding.source(slug)) !== undefined, profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
     } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')

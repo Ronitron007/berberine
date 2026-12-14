@@ -9,11 +9,18 @@
  *    version, as after an app update. An install of the same sources builds the page again: a new build name, not a
  *    reused build, and the render check loads the build that the install keeps, the build that is served.
  * Before this rule, step 3 kept the old build, and the render check loaded a new build that the install then removed
- * (the review of PR #180). Prints `page-rebuild: pass` and exits 0 only when each check passes.
+ * (the review of PR #180).
+ * The shell hash (`skins.foresight`, unit skins.stale_pages): the name of a page build also hashes the files of
+ * @berberine/shell and @berberine/widget-kit that a page build reads.
+ * 4. The record page-builds.json of the slug folder gives each build its shell hash, the hash of the shell of its core.
+ * 5. A copy of the shell with the same files gives the same build: the hash reads the files, not their folder.
+ * 6. A copy of the shell with one other token value in dist/tokens/berberine-tokens.css builds the page again.
+ * 7. A copy of the shell with one changed part, src/ui/button.tsx, builds the page again.
+ * Prints `page-rebuild: pass` and exits 0 only when each check passes.
  * Needs `corepack pnpm run build:artifacts` first. It starts no host and no app, and writes only in a new folder in
  * $TMPDIR, which it removes when each check passes.
  */
-import { cpSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -70,8 +77,28 @@ function gateTools() {
   }
 }
 
+/**
+ * A copy of the shell of the repository in `work/<name>/shell`, with no node_modules and no tsconfig.json, as in the
+ * packaged app: the tsconfig.json of the repository extends a file outside the shell. Its node_modules is a link to the
+ * node_modules of the shell, and `work/<name>/widget-kit` is a link to widget-kit, so `@source "../widget-kit/src"` of
+ * page.css resolves. `change` edits the copy. Gives the folder of the copy.
+ */
+function shellCopy(name, change) {
+  const shell = realpathSync(join(ROOT, 'berberine/shell'))
+  const copy = join(work, name, 'shell')
+  mkdirSync(dirname(copy), { recursive: true })
+  cpSync(shell, copy, { recursive: true, filter: (source) => {
+    const parts = source.slice(shell.length).split(/[\\/]/)
+    return !parts.includes('node_modules') && source !== join(shell, 'tsconfig.json')
+  } })
+  symlinkSync(realpathSync(join(shell, 'node_modules')), join(copy, 'node_modules'), 'dir')
+  symlinkSync(realpathSync(join(ROOT, 'berberine/widget-kit')), join(work, name, 'widget-kit'), 'dir')
+  change?.(copy)
+  return copy
+}
+
 try {
-  const { runPageGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
+  const { runPageGates, shellHash } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const bundle = writePageWidget(join(work, 'bundle'), SLUG)
   const folders = { slugDir: join(work, 'profile', SLUG), stagingRoot: join(work, 'profile', '.page-staging') }
   const loaded = []
@@ -109,6 +136,41 @@ try {
     updated.failed === undefined && updated.build !== undefined && updated.build.name !== first.build?.name && !updated.build.reused
       && existsSync(join(slugDir(), updated.build.name)) && updated.loaded.length === 1 && updated.loaded[0] === join(slugDir(), `${updated.build.name}.tmp`),
     JSON.stringify({ first: first.build, updated }))
+
+  // ---- skins.foresight: the shell hash ----
+  const record = () => JSON.parse(readFileSync(join(slugDir(), 'page-builds.json'), 'utf8')).builds
+  const appShell = await shellHash(kit.core['@berberine/shell'], kit.core['@berberine/widget-kit'])
+  const written = record()
+  check('the record page-builds.json gives each build the shell hash of its core, and the shell hash is in the name of the build',
+    /^[0-9a-f]{64}$/.test(appShell) && written[first.build?.name] === appShell && written[updated.build?.name] === appShell,
+    JSON.stringify({ appShell, written }))
+
+  const sameCopy = shellCopy('same-shell')
+  const sameShell = await install({ ...kit, core: { ...kit.core, '@berberine/shell': sameCopy } })
+  check('a copy of the shell with the same files gives the same build',
+    sameShell.failed === undefined && sameShell.build?.name === first.build?.name && sameShell.build.reused === true, JSON.stringify({ first: first.build, sameShell }))
+
+  const token = shellCopy('token-shell', (copy) => {
+    const file = join(copy, 'dist/tokens/berberine-tokens.css')
+    const text = readFileSync(file, 'utf8')
+    const value = /#[0-9A-Fa-f]{6}\b/.exec(text)?.[0]
+    if (value === undefined) throw new Error('berberine-tokens.css has no colour value')
+    writeFileSync(file, text.replace(value, value.toLowerCase() === '#010203' ? '#030201' : '#010203'))
+  })
+  const tokenBuild = await install({ ...kit, core: { ...kit.core, '@berberine/shell': token } })
+  check('a change of one token value in the shell gives a new build',
+    tokenBuild.failed === undefined && tokenBuild.build !== undefined && tokenBuild.build.name !== first.build?.name && !tokenBuild.build.reused
+      && record()[tokenBuild.build.name] !== undefined && record()[tokenBuild.build.name] !== appShell,
+    JSON.stringify({ first: first.build, tokenBuild, record: record() }))
+
+  const part = shellCopy('part-shell', (copy) => {
+    const file = join(copy, 'src/ui/button.tsx')
+    writeFileSync(file, `${readFileSync(file, 'utf8')}\n// page-rebuild: a change of one part\n`)
+  })
+  const partBuild = await install({ ...kit, core: { ...kit.core, '@berberine/shell': part } })
+  check('a change of one part of the shell gives a new build',
+    partBuild.failed === undefined && partBuild.build !== undefined && ![first.build?.name, tokenBuild.build?.name].includes(partBuild.build.name) && !partBuild.build.reused,
+    JSON.stringify({ first: first.build, token: tokenBuild.build, partBuild }))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }
