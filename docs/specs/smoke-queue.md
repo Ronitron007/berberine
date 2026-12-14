@@ -27,7 +27,7 @@ The widget keeps each open ticket and the last 20 closed tickets.
 
 ## Lock custody `smoke_queue.custody`
 
-1. While custody is on, the widget keeps the folder `/tmp/berberine-smoke.lock`.
+1. While custody is on, the widget keeps the folder `/tmp/berberine-smoke.lock`. The folder holds the file `held-by-smoke-queue-do-not-remove`. Thus a plain `rmdir` by another agent fails. The widget takes back a folder that holds this file.
 
 2. A grant changes only the ticket status. The folder stays. A requester does not run `mkdir` or `rmdir`.
 
@@ -37,7 +37,7 @@ The widget keeps each open ticket and the last 20 closed tickets.
 
 5. Block stops new grants. It does not stop a granted run.
 
-6. A grant ends after `minutes` plus 5 minutes, when no smoke run is visible. The ticket becomes `expired`. A smoke run is a `node` process of a named check script in `tools/`, or a `package:mac` process.
+6. A grant ends when `minutes` plus 5 minutes are over and no smoke run showed for 5 minutes. A gap between two runs does not end it. The ticket becomes `expired`. A smoke run is a `node` process of a named check script in `tools/`, or a `package:mac` process.
 
 7. When the widget stops, it frees the folder if runs are allowed and no ticket is granted.
 
@@ -86,7 +86,7 @@ To wait with no model tokens, run `node ~/berberine-widgets/smoke-queue/wait.mjs
 | berberine cannot wake an agent. | A requester that ends its turn gets no result by itself. | The result stays in the ticket. |
 | `widget_await` holds at most 45 s. | A wait in the model costs tokens at each round. | `wait.mjs` holds the loop outside the model. |
 | An await cannot filter by ticket id. | Each waiter wakes for each ticket. | Each waiter reads only its own ticket. |
-| The lock is a folder. | An agent with a shell can remove it. | `CLAUDE.md` forbids it. The widget takes the folder again in 2 s. |
+| The lock is a folder. | An agent with a shell can remove it with `rm -rf`. A release folder has no marker file, so `rmdir` removes it. | The marker file stops a plain `rmdir` of the widget folder. `CLAUDE.md` forbids both. The widget takes the folder again in 2 s. |
 | A host restart resets the cursor. | A waiter gets `reset`. | The waiter reads the ticket again. |
 | The widget stops with the app. | There is no queue while berberine is closed. | The widget frees the folder. |
 | The smoke master is one session. | If it ends, no ticket moves. The hourly check ends with it, and after 30 days. | `ticket` gives the time since the widget last saw the master. |
