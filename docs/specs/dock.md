@@ -215,6 +215,32 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 - The page of a widget can not find, change, or click the dock.
 
+### The menu of an item `dock.window.menu`
+
+On 2026-12-14 the operator asked for this menu ([Ronitron007/berberine#374](https://github.com/Ronitron007/berberine/issues/374)). It replaces the item "A menu on an item" of `dock.later`.
+
+- A right click on an item opens a native menu at the mouse point. A Control click also opens it, because macOS gives a Control click as a context menu event.
+
+- The menu has two items, "Open" and "Settings…".
+
+- "Open" does the same as a click on the item (`dock.window.items`).
+
+- "Settings…" opens the panel of `main` with the focus. The panel shows the Widgets tab with the detail of the widget open (`main_widget.widgets.list`). This is the detail that the Details item of the row menu opens.
+
+- "Settings…" does not change the window. The window stays minimised, and the item stays in the dock.
+
+- When the panel already shows, "Settings…" changes the panel to the Widgets tab and the detail of the widget.
+
+- The filter field of the list clears, so the filter can not hide the detail.
+
+- The list of the panel can be without the slug for a short time, for example before the first query of the panel ends. Then the panel opens the detail when the slug comes. A Back, or a new open of a detail by the operator, ends the wait.
+
+- The dock page sends only the slug of the item, on the dock channel (`{ menu: <slug> }`). Electron main makes the menu. As for a click, Electron main accepts the command only from the main frame of the dock window. The slug must be the slug of an item.
+
+- Electron main tells the panel the slug through a DOM event, as it does for the first tab (`main_widget.provisional`). The event carries only the slug.
+
+- With no panel, for example on Windows and Linux, the menu has "Open" only.
+
 ### The end of the chip `dock.window.chip`
 
 - The dock replaces the chip window. Electron main opens no chip.
@@ -309,7 +335,6 @@ The research of 2026-12-09 looked at these items:
 
 - A sound
 
-- A menu on an item
 
 ## Accepted review findings `dock.accepted`
 
