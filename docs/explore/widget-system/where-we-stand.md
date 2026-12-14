@@ -74,6 +74,9 @@ The operator made these decisions. They outrank every other document.
 | `widget.port_owner` | Electron main owns the MCP port and forwards each request to the current host. Decided on 2026-11-09. |
 | `widget.connect_stdio` | Each desktop chat app connects to deepWidgets through one stdio adapter that comes with the app. The config of each app gets the same entry. Decided on 2026-11-29. The Connect step of the setup wizard ships before the consent, also decided on 2026-11-29: until the consent ships, the adapter uses the handshake of today, and `gap.token` stays open. Open: where the consent shows, and where the credentials stay. |
 | `widget.ui_sdk_under_openui` | React 19, with OpenUI as the program layer and Vercel UI SDK as the control primitives under it. `@deepwidgets/shell/ui/*` wraps each UI SDK control, and the OpenUI catalog exposes the wrapper. The agent bridge `createAgent()` waits until it is stable. Decided on 2026-12-01, from the spike `ui_sdk_spike`. It supersedes the removal of OpenUI in `product-direction.md` of 2026-11-29. |
+| `widget.restore_desktop` | A click on the dock item of a `normal` widget whose desktop is not in front takes the operator to that desktop, and the widget gets the focus. The code of 2026-12-14 does this. Decided on 2026-12-15 (`dock_spaces.questions`). |
+| `widget.popup_desktop` | A widget with auto-minimise opens on the desktop in front, through `path.bring_here`. Decided on 2026-12-15 (`dock_spaces.questions`). |
+| `widget.switcher_key` | The key of the widget switcher is ⌃⌥Tab. ⌘Tab is not available, because macOS keeps it. Decided on 2026-12-15 (`dock_spaces.questions`). |
 
 ## The design `standing.design`
 
