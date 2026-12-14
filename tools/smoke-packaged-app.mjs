@@ -4,7 +4,7 @@
  *
  * Verifies against a real built `berberine.app`:
  * 1. Bundle structure, `Info.plist` (`com.rohanmalik.berberine`, `berberine`, `LSUIElement`, `berberine://`),
- *    `codesign --verify --deep --strict`, menu-bar template icons, `.d.ts` retention in `app.asar.unpacked`, and
+ *    `codesign --verify --deep --strict`, the `.icns` app icon, menu-bar template icons, `.d.ts` in `app.asar.unpacked`, and
  *    absence of unpacked `typescript`.
  * 2. Default data home `~/.berberine` when `DSH_HOME` is unset.
  * 3. Live packaged boot under an isolated `DSH_HOME`: `LSUIElement` accessory app (no Dock icon), menu-bar icon and
@@ -625,13 +625,13 @@ try {
   check('native build matches the release file', plist.CFBundleVersion === String(release.build), plist.CFBundleVersion)
   const schemes = plist.CFBundleURLTypes?.[0]?.CFBundleURLSchemes ?? []
   check('URL scheme is berberine://', JSON.stringify(schemes) === JSON.stringify(['berberine']), JSON.stringify(schemes))
+  for (const [name, ok, detail] of await (await import('../apps/desktop/scripts/berberine-icon.mjs')).packagedIconChecks(APP_PATH, plist)) check(name, ok, detail)
 
   const codesignRes = await capture('/usr/bin/codesign', ['--verify', '--deep', '--strict', APP_PATH])
   check('codesign --verify --deep --strict passes', codesignRes.status === 0, `${codesignRes.stdout}${codesignRes.stderr}`)
 
   const resources = join(APP_PATH, 'Contents', 'Resources')
-  check('trayTemplate.png shipped', existsSync(join(resources, 'trayTemplate.png')))
-  check('trayTemplate@2x.png shipped', existsSync(join(resources, 'trayTemplate@2x.png')))
+  for (const file of ['trayTemplate.png', 'trayTemplate@2x.png']) check(`${file} shipped`, existsSync(join(resources, file)))
   check('no app-update.yml in standalone/unsigned build', !existsSync(join(resources, 'app-update.yml')))
 
   const unpackedModules = join(resources, 'app.asar.unpacked', 'dsh', 'node_modules')
