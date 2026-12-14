@@ -152,7 +152,7 @@ The operator decided this rule on 2026-12-15. Before that date, a slug with no w
 
 - For the first slug that is not live, the tool gives the tool error `unknown-widget` with that slug. It gives the error at once and holds nothing. The next step is the next step of `unknown-widget` of the other tools.
 
-- A widget that the operator turned off, a removed widget, and a failed widget are not live.
+- A widget that the operator turned off and a removed widget are not live. A failed widget, and a widget that safe mode keeps off, stay live for this rule, because `widget_describe` accepts them.
 
 - The tool does not examine the slugs again during a held wait. A `removed` record ends the wait when the filters let it match. With other filters, the wait stays held until its time limit. The next call with that slug gives `unknown-widget`.
 
