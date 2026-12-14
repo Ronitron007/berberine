@@ -42,6 +42,32 @@ export function connectState(app: ConnectApp): ConnectState {
   return STATE_RULES.find(([, holds]) => holds(app))?.[0] ?? 'not-connected'
 }
 
+/**
+ * first_run.connect.seen: the text of the last call of a chat app at `at`, as seen at `now`, such as "Last call 2 h ago".
+ * A time after `now` counts as now, because the clock of the page and the clock of the host can differ a little.
+ */
+export function lastCallText(at: number, now: number): string {
+  const minutes = Math.floor(Math.max(0, now - at) / 60_000)
+  if (minutes < 1) return 'Last call just now'
+  if (minutes < 60) return `Last call ${String(minutes)} min ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `Last call ${String(hours)} h ago`
+  return `Last call ${String(Math.floor(hours / 24))} d ago`
+}
+
+/** The time for the texts of the last calls. It moves each 30 s, and only while the panel shows (`main_widget.refresh.open`). */
+function useClock(): number {
+  const visible = usePageVisible()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!visible) return
+    setNow(Date.now())
+    const timer = setInterval(() => { setNow(Date.now()) }, 30_000)
+    return () => { clearInterval(timer) }
+  }, [visible])
+  return now
+}
+
 type ConnectAction = 'connectApp' | 'disconnectApp'
 
 /** What each state shows: its text, the tone of its badge (the tones of main.css), and the action of its button. */
@@ -81,7 +107,7 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
 }
 
 /** One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer. */
-function ConnectRow({ app, base, refresh }: { app: ConnectApp, base: unknown, refresh: () => void }) {
+function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknown, refresh: () => void, now: number }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<ConnectChange>(base)
   const [calling, setCalling] = useState(false)
@@ -126,6 +152,7 @@ function ConnectRow({ app, base, refresh }: { app: ConnectApp, base: unknown, re
         </span>
       </div>
       <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
+      {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
       {state === 'waiting' ? <span className="text-[11px] text-muted-foreground" data-brne="connect-after-add">{app.afterAdd}</span> : null}
       <ChangeFailure app={app} change={change} />
       <CallError message={refused} />
@@ -156,6 +183,7 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
   const running = rows.some((app) => app.change?.state === 'running')
   const waiting = rows.some((app) => connectState(app) === 'waiting')
   usePoll(running || waiting, refresh)
+  const now = useClock()
   const extra = { 'data-busy': running ? 'true' : 'false' }
   if (parsed === undefined) return <Section title="Chat apps" dw="connect-apps" extra={extra}><Loading /></Section>
   if (!parsed.success) return <Section title="Chat apps" dw="connect-apps" extra={extra}><SectionProblem text={`The host gave the chat apps in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
@@ -163,7 +191,7 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
     <Section title="Chat apps" dw="connect-apps" extra={extra}>
       <p className="brnem-section-note">Connect adds berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
       <ul className="brnem-settings-list">
-        {rows.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} />)}
+        {rows.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
       </ul>
     </Section>
   )

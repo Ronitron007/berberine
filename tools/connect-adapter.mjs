@@ -5,6 +5,8 @@
  * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
  * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
  * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
+ * first_run.connect.seen: the time of 'test-app' just before the restart is the same time after the restart, on the same
+ * DSH_HOME; a tools/list with --app berberine-check gets no time.
  * process B: a fake server with a wrong proof gets zero /mcp POSTs and id 3 gets -32001. No --app exits 2.
  * process C (turn_delivery.acceptance): a widget_await of 45 s with no change gives timeout; a notifications/cancelled
  * during a second wait brings the listener count of the host back; a SIGKILL of the host during a wait gives
@@ -192,7 +194,6 @@ async function main() {
   check('tools/list -> id 1 has widget_list', one.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(one).slice(0, 200))
   const after = await inspector.run(LAST)
   check("lastRequests()['test-app'] is a finite time after", Number.isFinite(after['test-app']), JSON.stringify(after))
-  inspector.close()
 
   a.send({ jsonrpc: '2.0', id: 10, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '0' } } })
   const init = await until('initialize', () => answerOf(a, 10))
@@ -201,6 +202,9 @@ async function main() {
   a.send({ jsonrpc: '2.0', id: 11, method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'check', version: '0' } } } })
   const discover = await until('server/discover', () => answerOf(a, 11))
   check('modern server/discover answers', discover.result !== undefined, JSON.stringify(discover).slice(0, 200))
+  // The calls above came within 60 s of the first write, so only the write at the stop of the host keeps this time.
+  const stopped = (await inspector.run(LAST))['test-app']
+  inspector.close()
 
   // Restart the host on the same home: new nonce, the same adapter works.
   host.kill('SIGTERM')
@@ -208,6 +212,19 @@ async function main() {
   inspectPort = await freePort()
   host = await startHost(port, inspectPort)
   await until('a port file with a new nonce', () => { const f = portFile(); return f !== undefined && f.nonce !== first.nonce })
+  const restarted = await connectInspector(inspectPort)
+  const kept = await restarted.run(LAST)
+  check("first_run.connect.seen: after a host restart on the same DSH_HOME, lastRequests()['test-app'] is the time before the stop",
+    Number.isFinite(stopped) && kept['test-app'] === stopped, JSON.stringify({ stopped, kept }))
+  const probe = adapter({ BERBERINE_HOME: home, DSH_HOME: home }, ['--app', 'berberine-check'])
+  probe.send({ jsonrpc: '2.0', id: 20, method: 'tools/list', params: {} })
+  const probed = await until('tools/list id 20 of berberine-check', () => answerOf(probe, 20))
+  probe.child.stdin.end()
+  await probe.exit
+  const checked = await restarted.run(LAST)
+  check("first_run.connect.check: a tools/list of --app berberine-check works and gets no time",
+    probed.result?.tools?.some((t) => t.name === 'widget_list') && checked['berberine-check'] === undefined, JSON.stringify(checked))
+  restarted.close()
   a.send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
   const two = await until('tools/list id 2', () => answerOf(a, 2), 20_000)
   check('after a host restart tools/list id 2 works on the same adapter', two.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(two).slice(0, 200))

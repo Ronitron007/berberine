@@ -234,7 +234,7 @@ export interface ConnectAppRow {
   preview: string
   /** What the chat app needs after the add, such as a restart. */
   afterAdd: string
-  /** The time of the last request of this chat app at the MCP server, since the host started. */
+  /** The time of the last request of this chat app at the MCP server. It stays after a host restart (`first_run.connect.seen`). */
   lastRequestAt?: number
   /** The change that runs now, or the end of the last change since the host started. */
   change?: ConnectChange
