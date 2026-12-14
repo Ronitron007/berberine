@@ -4,7 +4,8 @@
  * main. A click on Connect is the approval of the operator for the exact entry or command that its row shows. Connect
  * and Disconnect call `connectApp` and `disconnectApp`, which start the change and answer at once
  * (`connect.wizard.async`). The row reads the end of the change in the next answer of the query. A search field above
- * the rows filters them, and the agents that this computer has come first (`first_run.agents.search`).
+ * the rows filters them, and the agents that this computer has come first (`first_run.agents.search`). The custom
+ * agents and the row Other MCP agent come last (`first_run.agents.custom`, `custom-agents.tsx`).
  * @module @berberine/shell/main-widget/connect
  */
 import { useEffect, useRef, useState } from 'react'
@@ -14,7 +15,8 @@ import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { useCall } from './call.tsx'
-import { AdapterCheckSchema, ConnectAppSchema, ConnectChangeSchema, type AdapterCheck, type ConnectApp, type ConnectChange } from './schema.ts'
+import { CustomAgentsView, customConnected, customRows } from './custom-agents.tsx'
+import { AdapterCheckSchema, ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type AdapterCheck, type ConnectApp, type ConnectChange } from './schema.ts'
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
 
 /** The state of a row (`connect.wizard.states`, `first_run.connect.drift`). */
@@ -259,12 +261,17 @@ export function agentRows(rows: readonly ConnectApp[], query: string): ConnectAp
   return [...shown.filter((app) => app.found), ...shown.filter((app) => !app.found)]
 }
 
-/** The Connect tab: one row for each named agent. `apps` is null while the query loads. */
-export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () => void }) {
+/**
+ * The Connect tab: one row for each named agent, then the custom agents. `apps` and `custom` are null while the query
+ * loads. The rows of the custom agents show when `custom` parses.
+ */
+export function ConnectAppsView({ apps, custom, refresh }: { apps: unknown, custom?: unknown, refresh: () => void }) {
   const parsed = apps === null || apps === undefined ? undefined : z.array(ConnectAppSchema).safeParse(apps)
   const rows = parsed?.success === true ? parsed.data : []
+  const customPart = CustomAgentsPartSchema.safeParse(custom)
+  const part = customPart.success ? customPart.data : undefined
   const running = rows.some((app) => app.change?.state === 'running')
-  const waiting = rows.some((app) => connectState(app) === 'waiting')
+  const waiting = rows.some((app) => connectState(app) === 'waiting') || (part?.agents.some((agent) => !customConnected(agent)) ?? false)
   usePoll(running || waiting, refresh)
   const now = useClock(waiting ? 1_000 : 30_000)
   const [query, setQuery] = useState('')
@@ -280,9 +287,10 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
         <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="Find an agent"
           aria-label="Find an agent" spellCheck={false} autoComplete="off" data-brne="connect-search" />
       </label>
-      {shown.length === 0 ? <p className="brnem-section-note" data-brne="connect-search-empty">No agent matches the search.</p> : null}
+      {shown.length === 0 && (part === undefined || customRows(part.agents, query).length === 0) ? <p className="brnem-section-note" data-brne="connect-search-empty">No agent matches the search.</p> : null}
       <ul className="brnem-settings-list">
         {shown.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
+        {part === undefined ? null : <CustomAgentsView part={part} namedIds={rows.map((app) => app.id)} query={query} refresh={refresh} lastCall={(at) => lastCallText(at, now)} />}
       </ul>
     </Section>
   )

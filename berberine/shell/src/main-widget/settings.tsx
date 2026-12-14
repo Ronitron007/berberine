@@ -372,7 +372,7 @@ export function ApprovedAgentsView() {
 }
 
 /** A button that copies `text`. It says for a moment that it copied, or that the copy failed. */
-export function CopyButton({ text, label, dw }: { text: string, label: string, dw: string }) {
+export function CopyButton({ text, label, dw, onCopy }: { text: string, label: string, dw: string, onCopy?: () => void }) {
   const [copied, setCopied] = useState<'copied' | 'failed' | undefined>(undefined)
   useEffect(() => {
     if (copied === undefined) return
@@ -380,7 +380,7 @@ export function CopyButton({ text, label, dw }: { text: string, label: string, d
     return () => { clearTimeout(timer) }
   }, [copied])
   function copy(): void {
-    void navigator.clipboard.writeText(text).then(() => { setCopied('copied') }, () => { setCopied('failed') })
+    void navigator.clipboard.writeText(text).then(() => { setCopied('copied'); onCopy?.() }, () => { setCopied('failed') })
   }
   return (
     <Button variant="ghost" size="xs" onClick={copy} aria-label={`Copy ${label}`} data-brne={dw} data-copied={copied ?? ''}>

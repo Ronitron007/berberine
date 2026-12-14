@@ -56,6 +56,7 @@ import { askFront, askMain, askQuit } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
 import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD } from './connect/index.ts'
+import { CUSTOM_AGENTS_RECORD, CUSTOM_NAME_MAX, type CustomAgentRefusal } from './connect/custom.ts'
 
 export const name = 'berberine-widget-main'
 export const inject = ['widgets', 'widgetRecords']
@@ -83,7 +84,8 @@ export const CATALOG = 'berberine-main@1'
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
  * one closed line (`main_widget.settings`). The query `connectApps` feeds the Connect tab (`connect.wizard`). The buttons of `ConnectApps` call
- * `connectApp` and `disconnectApp` (also Repair, `first_run.connect.drift`), and `checkAdapter` (`first_run.connect.check`), then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
+ * `connectApp` and `disconnectApp` (also Repair, `first_run.connect.drift`), `checkAdapter` (`first_run.connect.check`), and `addCustomAgent` and
+ * `forgetCustomAgent` for the custom agents of `c.custom` (`first_run.agents.custom`), then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
  * (`connect.wizard.async`), and while the panel shows a row that waits for the first call. The runtime also sends a
  * `data` frame to the page of main on each change of another widget. The page runs each query on a frame only while the
  * panel is open, and one time when the panel opens (`main_widget.refresh.open`).
@@ -91,10 +93,10 @@ export const CATALOG = 'berberine-main@1'
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
 settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
-connectTab = Tab("Connect", [ConnectApps(c.apps, Action([@Run(c)]))])
+connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
 s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null})
-c = Query("connectApps", {}, {apps: null})
+c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
 /** The time limit of an action that changes a plugin row. A remove runs pnpm in the profile. */
@@ -207,8 +209,10 @@ const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
+const customAddInput = z.object({ name: z.string().max(CUSTOM_NAME_MAX) })
 
 export type { AdapterCheck, ConnectAppRow, ConnectChange, ConnectKind, ConnectResult } from './connect/actions.ts'
+export type { CustomAgentRow, CustomAgentsPart } from './connect/custom.ts'
 export type { AdapterCheckCode, AdapterCheckResult } from './connect/check.ts'
 
 /** The status of the login item that macOS gives (`main_widget.settings`). Same values as `apps/desktop/src/berberine-login-item.ts`. */
@@ -291,7 +295,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal
+  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -765,7 +769,8 @@ export function apply(ctx: Context): void {
     .catch((error: unknown) => { ctx.logger.warn('widget-main: rename: the entries of the chat apps were not moved', error) })
   /** The actions of the Connect tab (`connect.writers.actions`, `first_run.connect.check`). */
   const connect = connectActions({
-    writers, adapterPath: () => adapterPath(resolveDshHome()), logger: ctx.logger, busy: (message) => refuse('connect-busy', message),
+    writers, adapterPath: () => adapterPath(resolveDshHome()), logger: ctx.logger, busy: (message) => refuse('connect-busy', message), refuse,
+    customFile: () => join(resolveDshHome(), 'berberine', CUSTOM_AGENTS_RECORD),
     lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
   })
 
@@ -803,6 +808,8 @@ export function apply(ctx: Context): void {
       { name: 'connectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => connect.startConnectChange(app, 'add')) },
       { name: 'disconnectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => connect.startConnectChange(app, 'remove')) },
       { name: 'checkAdapter', kind: 'mutation', handler: () => answer(() => connect.startAdapterCheck()) },
+      { name: 'addCustomAgent', kind: 'mutation', args: customAddInput, handler: ({ name }) => answer(() => connect.addCustom(name)) },
+      { name: 'forgetCustomAgent', kind: 'mutation', args: z.object({ id: z.string() }), handler: ({ id }) => answer(() => connect.forgetCustom(id)) },
       {
         name: 'program',
         kind: 'query',
