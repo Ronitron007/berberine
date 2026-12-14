@@ -23,6 +23,7 @@ import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetL
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { chipPlaceWrites, LEGACY_WINDOW_FIELDS, withoutChipPlace } from './window-legacy.ts'
+const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The widget runtime of `@berberine/widgets`. */
@@ -1213,6 +1214,8 @@ export function apply(ctx: Context, config: Config): void {
     return opened
   })
   ready.catch((error: unknown) => { ctx.logger.error('widgets: the storage domain did not open; each widget call fails', error) })
+  // startup_telemetry.timeline.host: the service is ready when its storage domain opens.
+  ready.then(() => { startupMark('widgets-ready') }).catch(() => undefined) // ignore-error: the catch above logs a failed open
   // window_manager.route: each slug with a window record has its window route, also while it is turned off. A read that
   // fails adds no route: the slug gets its route when its entry starts.
   ready.then((opened) => { for (const slug of opened.table('windows').keys()) addWindowRoute(slug) }).catch(() => undefined)
@@ -2110,6 +2113,9 @@ export function apply(ctx: Context, config: Config): void {
       ...(failure === undefined ? {} : { failure }),
     }
     entry.seeded.catch((error: unknown) => { ctx.logger.error(`widgets: the seed of ${slug} failed; its calls fail`, error) })
+    // startup_telemetry.timeline.host: the entry starts, and it is ready when its seed and its window defaults are written.
+    startupMark('widget-start', { slug })
+    entry.seeded.then(() => { startupMark('widget-ready', { slug }) }).catch(() => undefined) // ignore-error: the catch above logs a failed seed
     widgets.set(slug, entry)
     entry.routes = addRoutes(entry)
     addWindowRoute(slug)

@@ -108,6 +108,8 @@ import { useBerberineUserData } from './berberine-user-data.ts'
 import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 // berberine-trim: added import; startup_telemetry.log_file.
 import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
+// berberine-trim: added import; startup_telemetry.timeline.
+import { StartupTimeline } from './berberine-startup.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
@@ -123,7 +125,18 @@ const traceSteps = new DesktopTraceSteps()
 // berberine-trim: widget_mvp.windows. One panel window for each widget of the ready Host.
 // berberine-trim: agent_library.serving. The window URL of a slug follows its page state, on the origin of the slug.
 // const widgetWindows = new DesktopWidgetWindows(slug => `${SCHEME}://app/widget/?slug=${encodeURIComponent(slug)}`)
-const widgetWindows = new DesktopWidgetWindows()
+// berberine-trim: added lines; startup_telemetry.timeline. The startup timeline of this start. Each mark goes to the log
+// file, and one record goes to `$DSH_HOME/berberine/startup.jsonl`. The path is read at the write, after the migration.
+const startupTimeline = new StartupTimeline({
+  origin: performance.timeOrigin,
+  about: { pid: process.pid, version: app.getVersion(), packaged: app.isPackaged },
+  log: (mark) => { logFile.line('startup', JSON.stringify(mark)) },
+  warn: (text) => { console.warn(text) },
+  recordFile: () => join(resolveDshHome(undefined, process.env), 'berberine', 'startup.jsonl'),
+})
+// berberine-trim: startup_telemetry.timeline. The windows give their marks to the timeline.
+// const widgetWindows = new DesktopWidgetWindows()
+const widgetWindows = new DesktopWidgetWindows(startupTimeline)
 // berberine-trim: agent_library.build_gate.render. One render check at a time, for each Host.
 const renderChecks = new DesktopRenderCheck()
 
@@ -455,6 +468,10 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
+  // berberine-trim: added lines; startup_telemetry.timeline. A quit before the record writes it with `complete` false.
+  // Not at `before-quit`: the operator can cancel that quit, and the start goes on.
+  startupTimeline.start()
+  app.on('will-quit', () => { startupTimeline.quit() })
   // berberine-trim: rename.migration. Added lines. A home of the old app name becomes the berberine home, after the
   // single-instance lock and before the first read of the home. Never fatal.
   // A running app of the old name owns the old home and the MCP port. berberine goes on only after it ends.
@@ -689,6 +706,8 @@ async function main(): Promise<void> {
     owner => isMandatory() || updateOverlays.input(owner).blocked)
   // berberine-trim: widget_phase2.isolation.supervisor. `restartHost` is set below, after the backend exists.
   const supervisor = new DesktopHostSupervisor(() => restartHost())
+  // berberine-trim: added line; startup_telemetry.timeline. The count of Host starts of this app start.
+  let hostAttempts = 0
   // berberine-trim: safe_host.port. The first Host start opens the port; a taken port fails that start loudly.
   let mcpPortStart: Promise<McpPortOwner> | undefined
   let mcpPortOwner: McpPortOwner | undefined
@@ -735,6 +754,8 @@ async function main(): Promise<void> {
       onFront: slug => frontWindow(windowOfPage(widgetWindows.captureTarget(slug)?.page)),
       // berberine-trim: added option; startup_telemetry.log_file.
       onOutputLine: (source, line) => { logFile.line(source, line) },
+      // berberine-trim: added option; startup_telemetry.timeline.host.
+      onStartupMark: (mark) => { startupTimeline.hostMark(mark) },
     })
     return {
       start: async () => {
@@ -743,7 +764,11 @@ async function main(): Promise<void> {
         mcpPortStart ??= startMcpPortOwner(hostEnvironment, activeProject)
         mcpPortOwner = await mcpPortStart
         mcpLink = mcpPortOwner.link()
+        // berberine-trim: added lines; startup_telemetry.timeline.
+        const attempt = ++hostAttempts
+        startupTimeline.mark('host-spawn', { attempt })
         const ready = await host.start()
+        startupTimeline.mark('host-ready', { attempt })
         const cookie = ready.authenticationCookie
         hostCookie = cookie
         hostUrl = ready.url
