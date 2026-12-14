@@ -123,7 +123,7 @@ Rules:
 | Input | Rule |
 |---|---|
 | `since` | Required. A cursor from `widget_list`, `widget_changes`, or an earlier `widget_await`. |
-| `slugs` | No list: each widget that the agent can see, also one that registers later. A slug with no widget yet is valid. The tool gives `unknown-widget` for the slug `main`. |
+| `slugs` | No list: each widget that the agent can see, also one that registers later. Each slug of a list must name a live widget at the start of the call. For another slug, and for the slug `main`, the tool gives `unknown-widget`. |
 | `kinds` | No list: each kind. A list selects from `added`, `removed`, `state`, `program`, `call`. |
 | `actions` | Narrows `state` and `call` records to these action names. Other kinds in `kinds` still match. |
 | `excludeSelf` | With `true`, a record whose `by` is the agent id of the caller does not match. |
@@ -134,7 +134,7 @@ Rules:
 | `{status: "changed", cursor, changes}` | Each match after `since`, in order. `cursor` is the place after the last record that the host examined. |
 | `{status: "timeout", cursor, nextStep}` | No match up to `cursor`. `nextStep` tells the agent to call `widget_await` again with `since` set to `cursor` if still waiting, instead of polling or external timers. |
 | `{status: "reset", cursor, nextStep}` | The log can not answer from `since`. `nextStep` tells the agent to call `widget_list` and `widget_describe`, then wait from the new cursor. |
-| A tool error | Bad input, the mode refusal, or `server-stopped` (`turn_delivery.ends`). |
+| A tool error | Bad input, `unknown-widget` (`turn_delivery.tool.slugs`), the mode refusal, or `server-stopped` (`turn_delivery.ends`). |
 
 Notes on the result shape `turn_delivery.tool.shape`:
 
@@ -142,7 +142,23 @@ Notes on the result shape `turn_delivery.tool.shape`:
 
 - A cursor that does not parse gives `reset`, as the method `changes` of the runtime does.
 
-- A slug with a typo waits until its time limit, because a slug with no widget yet is valid. This spec accepts that cost.
+- A slug with no live widget gives `unknown-widget`. `turn_delivery.tool.slugs` gives the rule.
+
+The slugs of a call `turn_delivery.tool.slugs`:
+
+The operator decided this rule on 2026-12-15. Before that date, a slug with no widget was valid. Thus a slug with a typo waited until each time limit and gave no sign.
+
+- The tool examines each slug of `slugs` at the start of the call, before it reads the log. A slug is live when `widget_describe` accepts it.
+
+- For the first slug that is not live, the tool gives the tool error `unknown-widget` with that slug. It gives the error at once and holds nothing. The next step is the next step of `unknown-widget` of the other tools.
+
+- A widget that the operator turned off, a removed widget, and a failed widget are not live.
+
+- The tool does not examine the slugs again during a held wait. A `removed` record ends the wait when the filters let it match. With other filters, the wait stays held until its time limit. The next call with that slug gives `unknown-widget`.
+
+- `widget_reload` logs `removed` and `added` in one step with no gap. Thus a wait on a live slug stays correct through a reload.
+
+- To wait for a widget that registers later, give no `slugs` list and `kinds: ["added"]`. Then read `slug` of each change.
 
 Rules, each with its reason:
 
@@ -345,6 +361,10 @@ The column "Check" names the script that runs each case. The plan gives the unit
 | The client closes during a wait | The count of listeners returns to its value before the wait | `tools/widgets-mcp.mjs` |
 | A `widget_call` during a held wait of the same agent | It answers in at most 200 ms | `tools/widgets-mcp.mjs` |
 | The slug `main` | `unknown-widget`, and no record of `main` is in a result | `tools/widgets-mcp.mjs` |
+| A slug with no live widget, alone and in a list with a live slug | `unknown-widget` with that slug, in at most 1 s, and the count of listeners does not change | `tools/widgets-mcp.mjs` |
+| The slug of a widget that was removed, and of a widget that the operator turned off | `unknown-widget` | `tools/widgets-mcp.mjs` |
+| A widget goes away during a held wait with no `kinds` list | `changed` with the `removed` record. The next call with that slug gives `unknown-widget`. | `tools/widgets-mcp.mjs` |
+| No `slugs` list and `kinds: ["added"]`, and a widget installs during the wait | `changed` with the `added` record of that widget | `tools/widgets-mcp.mjs` |
 | The description of `widget_await` in `tools/list` | It names `kinds: ["call"]` with `actions` as the filter for one action | `tools/widgets-mcp.mjs` |
 | Behind the forwarder of Electron main, a fake host holds a POST for 45 s. Then it answers. | The answer arrives | `tools/widgets-mcp-port.mjs` |
 | Behind the forwarder, a fake host holds a POST for 45 s. Then it resets the connection. | 502 with no `Retry-After`, not before 45 s | `tools/widgets-mcp-port.mjs` |
