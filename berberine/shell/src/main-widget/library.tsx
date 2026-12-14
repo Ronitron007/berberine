@@ -17,6 +17,7 @@ import { Button } from '../ui/button.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
 import { useAppQuit } from './call.tsx'
 import { ConnectAppsView } from './connect.tsx'
+import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
@@ -174,7 +175,7 @@ const Shortcuts = defineComponent({
 })
 
 function ConnectAppsPart({ apps, custom, refresh }: { apps: unknown, custom: unknown, refresh: TriggerPlan | undefined }) {
-  return <ConnectAppsView apps={apps} custom={custom} refresh={useRefresh(refresh)} />
+  return <><SetupGuideButton /><ConnectAppsView apps={apps} custom={custom} refresh={useRefresh(refresh)} /></>
 }
 
 const ConnectApps = defineComponent({
@@ -214,11 +215,11 @@ const Tab = defineComponent({
 const FIRST_TAB_EVENT = 'berberine-panel-first-tab'
 
 /**
- * The DOM event of Electron main that makes the panel show its Connect tab, at the first start of the app
- * (`connect.wizard.first_start`). Same name as `PANEL_CONNECT_TAB_EVENT` of `apps/desktop/src/berberine-menu-bar.ts`.
+ * The DOM event that makes the panel show its Connect tab. The smoke run of `DSH_SMOKE_CONNECT` sends it. Since
+ * `first_run.wizard.first_start`, the first start opens the setup window, not this tab.
  */
 const CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
-/** The title of the Connect tab in the program of main. Electron main reads it in the active tab to see that the tab shows. */
+/** The title of the Connect tab in the program of main. */
 const CONNECT_TAB_TITLE = 'Connect'
 
 /**
