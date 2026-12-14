@@ -261,7 +261,7 @@ function stringFindings(text, names) {
     // A variant selects; it paints nothing. `[stroke='#ccc']:stroke-border` matches the colour that recharts writes.
     const value = utilityOf(token)
     if (FIXED.test(value)) out.push(`the fixed colour ${token}; read a skin token`)
-    const named = (/\[([^\]]*)\]/.exec(value)?.[1].match(/[a-zA-Z]+/g) ?? []).find((word) => NAMED.has(word.toLowerCase()))
+    const named = (/\[([^\]]*)\]/.exec(value)?.[1].replace(/--[\w-]+/g, '').match(/[a-zA-Z]+/g) ?? []).find((word) => NAMED.has(word.toLowerCase()))
     if (named !== undefined) out.push(`the named colour ${named} in ${token}; read a skin token`)
     out.push(...readFindings(value, names))
   }
