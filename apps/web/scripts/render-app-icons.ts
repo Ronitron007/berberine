@@ -18,7 +18,7 @@
  * @module render-app-icons
  */
 
-// berberine-trim: added line; packaged_app. icon.svg is the berberine tile, with no DSH whale groups, so this
+// berberine-trim: added comment, not code; packaged_app. icon.svg is the berberine tile, with no DSH whale groups, so this
 // script throws "no shadowed tile group" and writes no PNG. The PNGs in public/ stay as DSH made them.
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
