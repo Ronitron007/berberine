@@ -3728,15 +3728,12 @@ async function checkServing(slug, dir, tool, deadline) {
   return await install('page at the end', dir) ?? await step('page at the end', onPage())
 }
 
-/**
- * The marks that a normal start gives (startup_telemetry.checks). stream-fail, stream-retry, load-fail, and window-held
- * need a fault or a slow load. A smoke run sets BERBERINE_SEED=off, so the seed install gives seed-end with no seed-start.
- */
-const STARTUP_MARKS = ['app-ready', 'host-spawn', 'host-ready', 'stream-open', 'hello', 'window-created', 'load-start', 'load-end',
-  'window-show', 'widgets-ready', 'widget-start', 'widget-ready', 'kit-start', 'kit-end', 'seed-end', 'sample']
-
 /** startup_telemetry.checks: the startup record and the log file of this start. */
 async function checkStartup(deadline) {
+  // The marks that a normal start gives. stream-fail, stream-retry, load-fail, and window-held need a fault or a slow
+  // load. A smoke run sets BERBERINE_SEED=off, so the seed install gives seed-end with no seed-start.
+  const STARTUP_MARKS = ['app-ready', 'host-spawn', 'host-ready', 'stream-open', 'hello', 'window-created', 'load-start', 'load-end',
+    'window-show', 'widgets-ready', 'widget-start', 'widget-ready', 'kit-start', 'kit-end', 'seed-end', 'sample']
   const file = join(home, 'berberine', 'startup.jsonl')
   let records = []
   while (records.length === 0 && Date.now() < deadline) {
