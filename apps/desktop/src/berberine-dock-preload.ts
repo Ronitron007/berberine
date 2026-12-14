@@ -1,7 +1,7 @@
 /**
  * The dock part of the bar preload (`dock.window` in `docs/specs/dock.md`). The dock window loads the dock page of the
  * shell build with the bar preload, and only there does this part give the page its bridge, `berberineDock`: the last
- * state of Electron main, and the click on an item. The header and the widget pages never get it: a header page is a
+ * state of Electron main, the click on an item, and the right click on an item. The header and the widget pages never get it: a header page is a
  * `data:` URL, and a widget page has no preload.
  * @module berberine-dock-preload
  */
@@ -17,6 +17,8 @@ export interface DockBridge {
   onState(listener: (message: DockMessage) => void): () => void
   /** Ask Electron main to open the window of the item of `slug`. */
   open(slug: string): void
+  /** Ask Electron main to show the menu of the item of `slug` at the mouse point (`dock.window.menu`). */
+  menu(slug: string): void
 }
 
 /**
@@ -44,6 +46,7 @@ export function exposeDock(): void {
       return () => { listeners.delete(listener) }
     },
     open: (slug) => { if (typeof slug === 'string') ipcRenderer.send(WIDGET_DOCK_IPC.command, { open: slug }) },
+    menu: (slug) => { if (typeof slug === 'string') ipcRenderer.send(WIDGET_DOCK_IPC.command, { menu: slug }) },
   }
   contextBridge.exposeInMainWorld('berberineDock', bridge)
 }

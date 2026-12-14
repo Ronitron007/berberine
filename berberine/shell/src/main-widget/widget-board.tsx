@@ -22,6 +22,32 @@ import { BUSY_TEXT, DetailView, useDetail, useRowControl } from './widget-row.ts
 interface Open { slug: string, intent: OpenIntent }
 
 /**
+ * The DOM event of Electron main that opens the detail of one widget, for Settings… of a dock item (`dock.window.menu`).
+ * Its `detail` is the slug. Same name as `PANEL_DETAIL_EVENT` of `apps/desktop/src/berberine-menu-bar.ts`. The Panel
+ * also shows the Widgets tab at this event (`library.tsx`).
+ */
+export const DETAIL_EVENT = 'berberine-panel-detail'
+
+/**
+ * The slug that the last {@link DETAIL_EVENT} asks for, until its row is in the list. The event clears the filter, so
+ * the filter can not hide the detail. A Back or an open by the operator ends the wait.
+ */
+function useDetailRequest(setQuery: (query: string) => void): [string | undefined, (slug: string | undefined) => void] {
+  const [wanted, setWanted] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    const request = (event: Event): void => {
+      const slug: unknown = event instanceof CustomEvent ? event.detail : undefined
+      if (typeof slug !== 'string' || slug === '') return
+      setQuery('')
+      setWanted(slug)
+    }
+    window.addEventListener(DETAIL_EVENT, request)
+    return () => { window.removeEventListener(DETAIL_EVENT, request) }
+  }, [setQuery])
+  return [wanted, setWanted]
+}
+
+/**
  * One widget: its row or its detail. The widget keeps its control state, its detail cache, and the focus across the two
  * faces, and while it moves between the groups.
  */
@@ -128,11 +154,18 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
   const [query, setQuery] = useState('')
   const [offOpen, setOffOpen] = useState(false)
   const batch = useBatch(onChanged)
+  const [wanted, setWanted] = useDetailRequest(setQuery)
   const slugs = widgets.map((widget) => widget.slug).join('\n')
   // A widget that goes away closes its detail.
   useEffect(() => {
     if (open !== undefined && !slugs.split('\n').includes(open.slug)) setOpen(undefined)
   }, [open, slugs])
+  // Settings… of a dock item: the detail opens once its row is in the list.
+  useEffect(() => {
+    if (wanted === undefined || !slugs.split('\n').includes(wanted)) return
+    setOpen({ slug: wanted, intent: 'details' })
+    setWanted(undefined)
+  }, [wanted, slugs, setWanted])
   const filtering = showsFilter(widgets.length)
   const shownQuery = filtering ? query : ''
   // One parent for the lines and the rows: a widget that moves between the groups keeps its key in one array, so React
@@ -166,7 +199,8 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
               onBatch={() => { batch.run(item.group) }} onToggle={() => { setOffOpen(!offOpen) }} />
           : <WidgetFace key={item.widget.slug} widget={item.widget} group={item.group} place={item.place} visible={item.visible}
               open={open?.slug === item.widget.slug ? open : undefined}
-              onOpen={(intent) => { setOpen({ slug: item.widget.slug, intent }) }} onBack={() => { setOpen(undefined) }} onChanged={onChanged} />)}
+              onOpen={(intent) => { setWanted(undefined); setOpen({ slug: item.widget.slug, intent }) }}
+              onBack={() => { setWanted(undefined); setOpen(undefined) }} onChanged={onChanged} />)}
       </div>
     </div>
   )

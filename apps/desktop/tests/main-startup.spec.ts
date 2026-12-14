@@ -409,6 +409,7 @@ vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   handle() { return Promise.resolve(new Response(null, { status: 404 })) }
   hostReady() {}
   hostGone() {}
+  setDockSettings() {}
   stop() {}
 } }))
 // berberine MCP port: the real owner binds the fixed port 47615 of a running app. This harness never emits

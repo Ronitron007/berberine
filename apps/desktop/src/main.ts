@@ -1643,6 +1643,9 @@ async function main(): Promise<void> {
       // berberine-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
       connectSeen: join(resolveDshHome(undefined, process.env), 'berberine', 'connect-seen'),
     })
+    // berberine-trim: dock.window.menu; added lines. Settings… of a dock item opens the panel on the detail of the widget.
+    const panel = menuBar
+    widgetWindows.setDockSettings((slug) => { panel.open({ detail: slug }) })
   }
   const backgroundNotice = process.platform === 'win32'
     ? new DesktopBackgroundNotice({ markerPath: join(app.getPath('userData'), 'background-close-confirmed'),

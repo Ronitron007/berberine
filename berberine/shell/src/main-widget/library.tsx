@@ -21,7 +21,7 @@ import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
-import { WidgetBoard } from './widget-board.tsx'
+import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -232,11 +232,11 @@ function DoseMark() {
 }
 
 /**
- * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT}. The event
- * {@link CONNECT_TAB_EVENT} opens the Connect tab. Quit sits at the end of the tab bar, and it is not a tab
+ * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT} and at the event
+ * {@link DETAIL_EVENT}, whose detail the Widgets tab opens. The event {@link CONNECT_TAB_EVENT} opens the Connect tab. Quit sits at the end of the tab bar, and it is not a tab
  * (`main_widget.panel`).
  */
-function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: string, title: string, children: unknown }[], render: (children: unknown) => ReactNode }) {
+export function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: string, title: string, children: unknown }[], render: (children: unknown) => ReactNode }) {
   const [active, setActive] = useState('0')
   const appQuit = useAppQuit()
   const connectTab = tabs.find((tab) => tab.title === CONNECT_TAB_TITLE)?.value
@@ -244,9 +244,11 @@ function PanelTabs({ title, tabs, render }: { title: string, tabs: { value: stri
     const first = (): void => { setActive('0') }
     const connect = (): void => { if (connectTab !== undefined) setActive(connectTab) }
     window.addEventListener(FIRST_TAB_EVENT, first)
+    window.addEventListener(DETAIL_EVENT, first)
     window.addEventListener(CONNECT_TAB_EVENT, connect)
     return () => {
       window.removeEventListener(FIRST_TAB_EVENT, first)
+      window.removeEventListener(DETAIL_EVENT, first)
       window.removeEventListener(CONNECT_TAB_EVENT, connect)
     }
   }, [connectTab])

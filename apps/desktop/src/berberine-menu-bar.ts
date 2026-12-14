@@ -38,6 +38,11 @@ export const PANEL_FIRST_TAB_EVENT = 'berberine-panel-first-tab'
  * `berberine/shell/src/main-widget/library.tsx`.
  */
 export const PANEL_CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
+/**
+ * The DOM event that makes the page of main show the detail of one widget on its Widgets tab (`dock.window.menu`). Its
+ * `detail` is the slug. Same name as `berberine/shell/src/main-widget/library.tsx`.
+ */
+export const PANEL_DETAIL_EVENT = 'berberine-panel-detail'
 /** The title of the Connect tab in the program of main (`PROGRAM` of `@berberine/widget-main`). */
 const CONNECT_TAB_TITLE = 'Connect'
 /**
@@ -213,14 +218,21 @@ export class DesktopMenuBar {
    * Show the panel under the icon with key focus. A second launch, a `berberine://open` link, and the menu item call this.
    * `show()` of menubar activates the app, so the panel takes keyboard focus.
    * @param options - `firstTab`: the page shows its first tab, the Widgets tab, as a second launch asks
-   *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again.
+   *   (`main_widget.provisional`). The page only switches its tab; it loads nothing again. `detail`: the page shows the
+   *   detail of the widget of this slug on the Widgets tab, as Settings… of a dock item asks (`dock.window.menu`).
    */
-  open(options: { readonly firstTab?: boolean } = {}): void {
+  open(options: { readonly firstTab?: boolean, readonly detail?: string } = {}): void {
     const panel = this.panel
     if (options.firstTab === true && panel !== undefined && !panel.isDestroyed()) {
       // A page that still loads gets the event after its load. It then shows its first tab anyway.
       void panel.webContents.executeJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(PANEL_FIRST_TAB_EVENT)})); true`)
         .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show its first tab', error) })
+    }
+    if (options.detail !== undefined && panel !== undefined && !panel.isDestroyed()) {
+      // The slug goes into the script only as a JSON string. A page that still loads does not get the event.
+      const event = `new CustomEvent(${JSON.stringify(PANEL_DETAIL_EVENT)}, { detail: ${JSON.stringify(options.detail)} })`
+      void panel.webContents.executeJavaScript(`window.dispatchEvent(${event}); true`)
+        .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show the detail of a widget', error) })
     }
     void this.menubar.showWindow().catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not open', error) })
   }
