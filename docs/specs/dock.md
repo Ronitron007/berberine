@@ -239,6 +239,8 @@ On 2026-12-14 the operator asked for this menu ([Ronitron007/berberine#374](http
 
 - Electron main tells the panel the slug through a DOM event, as it does for the first tab (`main_widget.provisional`). The event carries only the slug.
 
+- The page mounts the list only after the first show of the panel and the first query `widgets`. Thus Electron main sends the event again every 250 ms until the page shows the detail, for at most 10 s (`apps/desktop/src/berberine-panel-detail.ts`). A newer Settings… stops the older loop. The connect tab of the first start uses the same loop.
+
 - With no panel, for example on Windows and Linux, the menu has "Open" only.
 
 ### The end of the chip `dock.window.chip`
@@ -347,3 +349,11 @@ The review of `dock.look` on 2026-12-12 found these points. They stay as they ar
 - `looks.queue_untested`: no spec fails when the panel sends a look change with no queue.
 
 - `look.turned_off_flip`: a widget that is off has no registered definition. Thus its tile shows the operator choice, else the default look, and not the look of its definition.
+
+The review of `dock.menu` on 2026-12-14 found these points. They stay for the same reason.
+
+- `menu.gone_slug_wait`: when the widget goes away between Settings… and the detail, the panel waits for the slug until a Back or another open. A reinstall of that slug in this time opens its detail.
+
+- `menu.extra_event`: the script of Electron main sends the event before it looks for the detail. Thus one more event comes up to 250 ms after the detail opens. A Back of the operator in that time opens the detail again (inferred, not seen).
+
+- `menu.loop_after_close`: the loop does not stop when the panel closes. For a slug that never comes, it sends the event for 10 s. Each event shows the Widgets tab and clears the filter (inferred, not seen).
