@@ -7,16 +7,16 @@
  * @module @berberine/shell/main-widget/connect
  */
 import { useEffect, useRef, useState } from 'react'
-import { Plug, Unplug } from 'lucide-react'
+import { Activity, Plug, Unplug, Wrench } from 'lucide-react'
 import { usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { useCall } from './call.tsx'
-import { ConnectAppSchema, ConnectChangeSchema, type ConnectApp, type ConnectChange } from './schema.ts'
+import { AdapterCheckSchema, ConnectAppSchema, ConnectChangeSchema, type AdapterCheck, type ConnectApp, type ConnectChange } from './schema.ts'
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
 
-/** The state of a row (`connect.wizard.states`). */
-export type ConnectState = 'connected' | 'waiting' | 'not-found' | 'not-connected'
+/** The state of a row (`connect.wizard.states`, `first_run.connect.drift`). */
+export type ConnectState = 'needs-repair' | 'connected' | 'waiting' | 'not-found' | 'not-connected'
 
 /**
  * True when the chat app called after the start of its last add. After an add, a request from before it is old: the
@@ -28,11 +28,13 @@ function calledSinceAdd(app: ConnectApp): boolean {
 }
 
 /**
- * connect.wizard.states: the rules in the order of the spec. The first rule that holds gives the state, and a row that no
- * rule takes is Not connected. A row with an entry and no app bundle thus shows its entry, so that the operator can
- * remove it.
+ * connect.wizard.states and first_run.connect.drift: the rules in the order of the spec. The first rule that holds gives
+ * the state, and a row that no rule takes is Not connected. A row with an entry and no app bundle thus shows its entry,
+ * so that the operator can remove it. An entry whose command is not the fixed path needs repair, also after a call:
+ * an entry of another home or an old path can start an adapter that still answers.
  */
 const STATE_RULES: readonly (readonly [ConnectState, (app: ConnectApp) => boolean])[] = [
+  ['needs-repair', (app) => app.entry && app.command !== app.adapterPath],
   ['connected', (app) => app.entry && calledSinceAdd(app)],
   ['waiting', (app) => app.entry],
   ['not-found', (app) => !app.found],
@@ -55,35 +57,54 @@ export function lastCallText(at: number, now: number): string {
   return `Last call ${String(Math.floor(hours / 24))} d ago`
 }
 
-/** The time for the texts of the last calls. It moves each 30 s, and only while the panel shows (`main_widget.refresh.open`). */
-function useClock(): number {
+/**
+ * The time for the texts of the last calls and for the wait of a row. It moves each `everyMs`, and only while the panel
+ * shows (`main_widget.refresh.open`).
+ */
+function useClock(everyMs: number): number {
   const visible = usePageVisible()
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     if (!visible) return
     setNow(Date.now())
-    const timer = setInterval(() => { setNow(Date.now()) }, 30_000)
+    const timer = setInterval(() => { setNow(Date.now()) }, everyMs)
     return () => { clearInterval(timer) }
-  }, [visible])
+  }, [visible, everyMs])
   return now
 }
 
-type ConnectAction = 'connectApp' | 'disconnectApp'
+/** first_run.connect.check: a row that waits this long shows the hint, the button Check the connection, and the last check. */
+export const CHECK_HINT_MS = 60_000
 
-/** What each state shows: its text, the tone of its badge (the tones of main.css), and the action of its button. */
-const STATE_VIEW: Record<ConnectState, { text: string, tone: string, action: ConnectAction | undefined }> = {
-  'connected': { text: 'Connected', tone: 'live', action: 'disconnectApp' },
-  'waiting': { text: 'Waiting for the first call', tone: 'safe-mode', action: 'disconnectApp' },
-  'not-connected': { text: 'Not connected', tone: 'turned-off', action: 'connectApp' },
-  'not-found': { text: 'Not found', tone: 'turned-off', action: undefined },
+/**
+ * True when the row waited for the first call for {@link CHECK_HINT_MS} or more. A row with no add in this host run has
+ * waited since before the host started, so it counts as a long wait.
+ */
+export function waitedLong(app: ConnectApp, now: number): boolean {
+  return app.change?.kind !== 'add' || now - app.change.startedAt >= CHECK_HINT_MS
 }
 
-const BUTTON: Record<ConnectAction, { text: string, dw: string, Icon: typeof Plug }> = {
-  connectApp: { text: 'Connect', dw: 'connect', Icon: Plug },
-  disconnectApp: { text: 'Disconnect', dw: 'disconnect', Icon: Unplug },
+type ConnectAction = 'connectApp' | 'disconnectApp'
+type ConnectButton = 'connect' | 'disconnect' | 'repair'
+
+/** What each state shows: its text, the tone of its badge (the tones of main.css), and its button. */
+const STATE_VIEW: Record<ConnectState, { text: string, tone: string, button: ConnectButton | undefined }> = {
+  'needs-repair': { text: 'Needs repair', tone: 'failed', button: 'repair' },
+  'connected': { text: 'Connected', tone: 'live', button: 'disconnect' },
+  'waiting': { text: 'Waiting for the first call', tone: 'safe-mode', button: 'disconnect' },
+  'not-connected': { text: 'Not connected', tone: 'turned-off', button: 'connect' },
+  'not-found': { text: 'Not found', tone: 'turned-off', button: undefined },
+}
+
+/** Repair is the add of `connect.writers`: it writes the entry that the row shows (`first_run.connect.drift`). */
+const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: string, Icon: typeof Plug }> = {
+  connect: { action: 'connectApp', text: 'Connect', dw: 'connect', Icon: Plug },
+  disconnect: { action: 'disconnectApp', text: 'Disconnect', dw: 'disconnect', Icon: Unplug },
+  repair: { action: 'connectApp', text: 'Repair', dw: 'repair', Icon: Wrench },
 }
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
+const CHECK_ANSWER_SCHEMA = z.object({ check: AdapterCheckSchema })
 
 /**
  * The failed end of the last change: the error code, its text, and for `cli-not-found` the command to copy. A failure
@@ -91,7 +112,7 @@ const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
  */
 function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange | undefined }) {
   if (change?.state !== 'done' || change.outcome.ok) return null
-  if (change.kind === 'add' ? app.entry : !app.entry) return null
+  if (change.kind === 'add' ? app.entry && app.command === app.adapterPath : !app.entry) return null
   const { code, message, command } = change.outcome
   return (
     <div className="brnem-callout flex flex-col gap-1.5" data-tone="error" role="alert" data-brne="connect-error" data-code={code}>
@@ -102,6 +123,50 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
           <CopyButton text={command} label="the command" dw="copy-connect-command" />
         </span>
       ) : null}
+    </div>
+  )
+}
+
+/**
+ * first_run.connect.check: the hint of a row that waits for 60 s or more, the button Check the connection, and the
+ * result of the last check. The check answers at once, and the row reads its end in the next answer of the query.
+ */
+function AdapterCheckView({ app, base, refresh }: { app: ConnectApp, base: unknown, refresh: () => void }) {
+  const call = useCall()
+  const [started, keep] = useAnswerUntilRefresh<AdapterCheck>(base)
+  const [calling, setCalling] = useState(false)
+  const [refused, setRefused] = useState<string | undefined>(undefined)
+  const check = started ?? app.check
+  const running = calling || check?.state === 'running'
+  async function press(): Promise<void> {
+    setCalling(true)
+    setRefused(undefined)
+    const answer = await call('checkAdapter', {})
+    setCalling(false)
+    if (answer.ok) {
+      const parsed = CHECK_ANSWER_SCHEMA.safeParse(answer.result)
+      if (parsed.success) keep(parsed.data.check)
+    } else {
+      setRefused(answer.message)
+    }
+    refresh()
+  }
+  const result = check?.state === 'done' ? check.result : undefined
+  return (
+    <div className="flex flex-col gap-1.5" data-brne="connect-check" data-check={running ? 'running' : result === undefined ? 'none' : result.ok ? 'ok' : result.code}>
+      <span className="text-[11px] text-muted-foreground">No call yet. Do the step above. If the agent still does not call, check the connection.</span>
+      <span className="flex items-center gap-2">
+        <Button variant="outline" size="xs" disabled={running} onClick={() => { void press() }} data-brne="check-adapter" data-app={app.id}>
+          <Activity />{running ? 'Checking…' : 'Check the connection'}
+        </Button>
+        {result?.ok === true ? <span className="text-[11px] text-muted-foreground" data-brne="check-ok">The adapter answered. The agent has not called yet.</span> : null}
+      </span>
+      {result === undefined || result.ok ? null : (
+        <div className="brnem-callout" data-tone="error" role="alert" data-brne="check-error" data-code={result.code}>
+          <strong>The check failed</strong> with <code className="font-mono">{result.code}</code>. {result.message}
+        </div>
+      )}
+      <CallError message={refused} />
     </div>
   )
 }
@@ -131,9 +196,8 @@ function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknow
     refresh()
   }
 
-  const action = view.action
-  const button = action === undefined ? undefined : BUTTON[action]
-  const busyText = change?.state === 'running' && change.kind === 'remove' ? 'Disconnecting…' : 'Connecting…'
+  const button = view.button === undefined ? undefined : BUTTON[view.button]
+  const busyText = change?.state === 'running' && change.kind === 'remove' ? 'Disconnecting…' : state === 'needs-repair' ? 'Repairing…' : 'Connecting…'
   return (
     <li className="brnem-connect-row" data-brne="connect-app" data-app={app.id} data-state={state} data-busy={busy ? 'true' : 'false'}>
       <div className="flex items-center justify-between gap-3">
@@ -143,17 +207,24 @@ function ConnectRow({ app, base, refresh, now }: { app: ConnectApp, base: unknow
             <span className="brnem-status-dot" aria-hidden="true" />
             {view.text}
           </span>
-          {action === undefined || button === undefined ? null : (
+          {button === undefined ? null : (
             <Button variant="outline" size="xs" disabled={busy} aria-label={`${button.text} ${app.name}`}
-              onClick={() => { void press(action) }} data-brne={button.dw} data-app={app.id}>
+              onClick={() => { void press(button.action) }} data-brne={button.dw} data-app={app.id}>
               <button.Icon />{busy ? busyText : button.text}
             </Button>
           )}
         </span>
       </div>
+      {state === 'needs-repair' ? (
+        <span className="flex min-w-0 flex-col gap-0.5 text-[11px] text-muted-foreground">
+          The entry starts another program. Repair writes the entry below.
+          <code className="brnem-preview" title={app.command} data-brne="connect-current-command">{app.command ?? 'The entry has no command.'}</code>
+        </span>
+      ) : null}
       <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
       {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
       {state === 'waiting' ? <span className="text-[11px] text-muted-foreground" data-brne="connect-after-add">{app.afterAdd}</span> : null}
+      {state === 'waiting' && waitedLong(app, now) ? <AdapterCheckView app={app} base={base} refresh={refresh} /> : null}
       <ChangeFailure app={app} change={change} />
       <CallError message={refused} />
     </li>
@@ -183,7 +254,7 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
   const running = rows.some((app) => app.change?.state === 'running')
   const waiting = rows.some((app) => connectState(app) === 'waiting')
   usePoll(running || waiting, refresh)
-  const now = useClock()
+  const now = useClock(waiting ? 1_000 : 30_000)
   const extra = { 'data-busy': running ? 'true' : 'false' }
   if (parsed === undefined) return <Section title="Chat apps" dw="connect-apps" extra={extra}><Loading /></Section>
   if (!parsed.success) return <Section title="Chat apps" dw="connect-apps" extra={extra}><SectionProblem text={`The host gave the chat apps in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>

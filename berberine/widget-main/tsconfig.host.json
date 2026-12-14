@@ -19,7 +19,9 @@
     "src/connect/claude-code.ts",
     "src/connect/cursor.ts",
     "src/connect/vscode.ts",
-    "src/connect/codex.ts"
+    "src/connect/codex.ts",
+    "src/connect/actions.ts",
+    "src/connect/check.ts"
   ],
   "references": [
     {

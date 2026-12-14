@@ -179,16 +179,29 @@ export const ConnectChangeSchema = z.discriminatedUnion('state', [
 ])
 export type ConnectChange = z.infer<typeof ConnectChangeSchema>
 
+/** The check of the adapter that runs now, or the end of the last check (`first_run.connect.check`, type `AdapterCheck` of main). */
+export const AdapterCheckSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('running'), startedAt: z.number() }),
+  z.object({
+    state: z.literal('done'), startedAt: z.number(), endedAt: z.number(),
+    result: z.union([z.object({ ok: z.literal(true) }), z.object({ ok: z.literal(false), code: z.string(), message: z.string() })]),
+  }),
+])
+export type AdapterCheck = z.infer<typeof AdapterCheckSchema>
+
 /** One chat app of the Connect tab (`connect.wizard`): a row of the query `connectApps` of main (type `ConnectAppRow`). */
 export const ConnectAppSchema = z.object({
   id: z.string(),
   name: z.string(),
   found: z.boolean(),
   entry: z.boolean(),
+  command: z.string().optional(),
+  adapterPath: z.string(),
   preview: z.string(),
   afterAdd: z.string(),
   lastRequestAt: z.number().optional(),
   change: ConnectChangeSchema.optional(),
+  check: AdapterCheckSchema.optional(),
 })
 export type ConnectApp = z.infer<typeof ConnectAppSchema>
 

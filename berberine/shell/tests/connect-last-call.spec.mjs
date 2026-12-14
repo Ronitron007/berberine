@@ -39,7 +39,7 @@ function render(apps) {
   return node
 }
 
-const row = (fields) => ({ name: 'Cursor', found: true, entry: true, preview: '{"berberine":{}}', afterAdd: 'Restart Cursor.', ...fields })
+const row = (fields) => ({ name: 'Cursor', found: true, entry: true, command: '/home/bin/berberine-mcp', adapterPath: '/home/bin/berberine-mcp', preview: '{"berberine":{}}', afterAdd: 'Restart Cursor.', ...fields })
 
 describe('first_run.connect.seen: the time of the last call', () => {
   it('gives the text of each bucket', () => {
