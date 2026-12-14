@@ -1,16 +1,18 @@
 /**
- * The Connect tab of the main widget (`connect.wizard`): one row for each chat app of the first set, with its name, its
+ * The Connect tab of the main widget (`connect.wizard`): one row for each named agent, with its name, its
  * state, the exact entry or command that Connect writes, and one button. The data comes from the query `connectApps` of
  * main. A click on Connect is the approval of the operator for the exact entry or command that its row shows. Connect
  * and Disconnect call `connectApp` and `disconnectApp`, which start the change and answer at once
- * (`connect.wizard.async`). The row reads the end of the change in the next answer of the query.
+ * (`connect.wizard.async`). The row reads the end of the change in the next answer of the query. A search field above
+ * the rows filters them, and the agents that this computer has come first (`first_run.agents.search`).
  * @module @berberine/shell/main-widget/connect
  */
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Plug, Unplug, Wrench } from 'lucide-react'
+import { Activity, Plug, Search, Unplug, Wrench } from 'lucide-react'
 import { usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
+import { Input } from '../ui/input.tsx'
 import { useCall } from './call.tsx'
 import { AdapterCheckSchema, ConnectAppSchema, ConnectChangeSchema, type AdapterCheck, type ConnectApp, type ConnectChange } from './schema.ts'
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
@@ -247,7 +249,17 @@ function usePoll(on: boolean, refresh: () => void): void {
   }, [on, visible])
 }
 
-/** The Connect tab: one row for each chat app. `apps` is null while the query loads. */
+/**
+ * first_run.agents.search: the rows whose name or ID has `query`, with case ignored. The agents that this computer has
+ * come first, then the others, each part in the order of the host, which is the order of the spec tables.
+ */
+export function agentRows(rows: readonly ConnectApp[], query: string): ConnectApp[] {
+  const needle = query.trim().toLowerCase()
+  const shown = needle === '' ? rows : rows.filter((app) => app.name.toLowerCase().includes(needle) || app.id.toLowerCase().includes(needle))
+  return [...shown.filter((app) => app.found), ...shown.filter((app) => !app.found)]
+}
+
+/** The Connect tab: one row for each named agent. `apps` is null while the query loads. */
 export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () => void }) {
   const parsed = apps === null || apps === undefined ? undefined : z.array(ConnectAppSchema).safeParse(apps)
   const rows = parsed?.success === true ? parsed.data : []
@@ -255,14 +267,22 @@ export function ConnectAppsView({ apps, refresh }: { apps: unknown, refresh: () 
   const waiting = rows.some((app) => connectState(app) === 'waiting')
   usePoll(running || waiting, refresh)
   const now = useClock(waiting ? 1_000 : 30_000)
+  const [query, setQuery] = useState('')
+  const shown = agentRows(rows, query)
   const extra = { 'data-busy': running ? 'true' : 'false' }
   if (parsed === undefined) return <Section title="Chat apps" dw="connect-apps" extra={extra}><Loading /></Section>
   if (!parsed.success) return <Section title="Chat apps" dw="connect-apps" extra={extra}><SectionProblem text={`The host gave the chat apps in a shape that the page can not read: ${z.prettifyError(parsed.error)}`} /></Section>
   return (
     <Section title="Chat apps" dw="connect-apps" extra={extra}>
       <p className="brnem-section-note">Connect adds berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
+      <label className="brnem-filter">
+        <Search aria-hidden="true" />
+        <Input value={query} onChange={(event) => { setQuery(event.target.value) }} placeholder="Find an agent"
+          aria-label="Find an agent" spellCheck={false} autoComplete="off" data-brne="connect-search" />
+      </label>
+      {shown.length === 0 ? <p className="brnem-section-note" data-brne="connect-search-empty">No agent matches the search.</p> : null}
       <ul className="brnem-settings-list">
-        {rows.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
+        {shown.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
       </ul>
     </Section>
   )

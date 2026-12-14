@@ -12,8 +12,13 @@ import { claudeDesktopWriter } from './claude-desktop.ts'
 import { runCommand } from './cli.ts'
 import { codexWriter } from './codex.ts'
 import { cursorWriter } from './cursor.ts'
+import { geminiCliWriter } from './gemini-cli.ts'
+import { hermesWriter } from './hermes.ts'
+import { lmStudioWriter } from './lm-studio.ts'
 import { CHAT_APP_IDS, ENTRY_NAME, OLD_ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv } from './model.ts'
 import { vscodeWriter } from './vscode.ts'
+import { windsurfWriter } from './windsurf.ts'
+import { zedWriter } from './zed.ts'
 
 export { CHAT_APP_IDS, ENTRY_NAME, OLD_ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectErrorCode, type ConnectOutcome, type RunResult } from './model.ts'
 export { backupPath } from './safe-edit.ts'
@@ -26,6 +31,7 @@ export function hostConnectEnv(): ConnectEnv {
     appRoots: ['/Applications', join(home, 'Applications')],
     path: process.env.PATH ?? '',
     codexHome: process.env.CODEX_HOME || undefined,
+    hermesHome: process.env.HERMES_HOME || undefined,
     claudeConfigDir: process.env.CLAUDE_CONFIG_DIR || undefined,
     run: runCommand,
   }
@@ -34,7 +40,7 @@ export function hostConnectEnv(): ConnectEnv {
 /** The fixed path of the adapter (`connect.path`): `$DSH_HOME/bin/berberine-mcp`. */
 export const adapterPath = (dshHome: string): string => join(dshHome, 'bin', 'berberine-mcp')
 
-/** One writer for each chat app of the first set, in the order of the spec table. */
+/** One writer for each named agent, in the order of the spec tables (`connect.writers`, `first_run.agents.named`). */
 export function connectWriters(env: ConnectEnv): Record<ChatAppId, ChatAppWriter> {
   return {
     'claude-desktop': claudeDesktopWriter(env),
@@ -42,6 +48,11 @@ export function connectWriters(env: ConnectEnv): Record<ChatAppId, ChatAppWriter
     'cursor': cursorWriter(env),
     'vscode': vscodeWriter(env),
     'codex': codexWriter(env),
+    'hermes': hermesWriter(env),
+    'gemini-cli': geminiCliWriter(env),
+    'zed': zedWriter(env),
+    'windsurf': windsurfWriter(env),
+    'lm-studio': lmStudioWriter(env),
   }
 }
 
