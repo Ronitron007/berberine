@@ -580,6 +580,8 @@ beforeEach(() => {
   vi.stubEnv('DSH_CLIENT_VERSION', '1.2.3')
   // berberine supervisor: it reads `$DSH_HOME/berberine/crash.json` and `provisional.json`. A real record would change its decisions.
   vi.stubEnv('DSH_HOME', join(userData, 'dsh-home'))
+  // startup_telemetry.log_file: BERBERINE_HOME wins over DSH_HOME, so a test never writes a log file in a real home.
+  vi.stubEnv('BERBERINE_HOME', join(userData, 'dsh-home'))
   harness.analyticsEnabled = true
 })
 
@@ -2351,7 +2353,10 @@ describe('desktop main startup', () => {
     harness.app.quit()
     try {
       await host.stopping.promise
-      await vi.advanceTimersByTimeAsync(10_000)
+      // berberine-trim: startup_telemetry.timeline. The startup samples and the deadline end at 10 minutes, and a quit
+      // that waits for the Host does not stop them before will-quit.
+      // await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
       harness.powerMonitor.emit('resume')
       expect(harness.updateCheck).toHaveBeenCalledTimes(4)
       expect(vi.getTimerCount()).toBe(0)
