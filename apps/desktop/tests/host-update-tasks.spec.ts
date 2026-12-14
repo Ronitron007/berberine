@@ -168,13 +168,18 @@ describe('Desktop Host update task protection', () => {
   //     await expect(unavailable('lock')).rejects.toThrow('task services are unavailable')
   //   } finally { await empty.fiber.dispose() }
   // })
-  it('reports no work when the trim turned off both task services', async () => {
+  it('reports no work when the trim turned off both task services, and the lock still refuses requests', async () => {
     const empty = new Context()
     try {
       const trimmed = installDesktopUpdateTaskControl(empty)
       expect(await trimmed('inspect')).toBe(false)
       expect(await trimmed('lock')).toBe(false)
-      await trimmed('unlock')
+      const response = { writeHead: vi.fn(), end: vi.fn() }
+      const next = vi.fn(async () => {})
+      await empty.waterfall('connection/request', Readable.from([]) as IncomingMessage, response as unknown as ServerResponse, next)
+      expect(response.writeHead).toHaveBeenCalledWith(503)
+      expect(next).not.toHaveBeenCalled()
+      expect(await trimmed('unlock')).toBe(false)
     } finally { await empty.fiber.dispose() }
   })
 
