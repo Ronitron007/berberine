@@ -219,6 +219,8 @@ export const CustomAgentsPartSchema = z.object({
   adapterPath: z.string(),
   agents: z.array(CustomAgentSchema),
   problem: z.string().optional(),
+  /** The last check of the adapter, the same as in each named row (`first_run.connect.check`). */
+  check: AdapterCheckSchema.optional(),
 })
 export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
 

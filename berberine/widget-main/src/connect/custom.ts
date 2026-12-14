@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { z } from 'zod'
+import type { AdapterCheck } from './actions.ts'
 import { CHECK_AGENT } from './check.ts'
 import { CHAT_APP_IDS } from './model.ts'
 
@@ -139,6 +140,8 @@ export interface CustomAgentsPart {
   adapterPath: string
   agents: CustomAgentRow[]
   problem?: string
+  /** The last check of the adapter since the host started, as in each named row (`first_run.connect.check`). */
+  check?: AdapterCheck
 }
 
 /** What the actions of the custom agents need from main. */

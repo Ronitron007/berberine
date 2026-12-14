@@ -54,7 +54,7 @@
  *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
  *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - first_run.connect.drift and first_run.connect.check: the Repair of an entry of another home, and checkAdapter (tools/widgets-main-check-adapter.mjs).
- * - first_run.agents.custom: addCustomAgent, a call through the adapter with a custom ID, and Forget (tools/widgets-main-custom.mjs).
+ * - first_run.agents.custom and first_run.wizard: custom agents (tools/widgets-main-custom.mjs), and the record writes of the wizard (tools/widgets-main-first-run.mjs).
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -1316,7 +1316,7 @@ async function connectPart(port) {
       && typeof outcome.message === 'string' && failed.entry === false,
     JSON.stringify({ answer: codex.body, change: failed?.change }))
   await import('./widgets-main-check-adapter.mjs').then(({ checkAdapterPart }) => checkAdapterPart({ route, check, home, osHome }))
-  await import('./widgets-main-custom.mjs').then(({ customAgentsPart }) => customAgentsPart({ route, check, home }))
+  for (const [file, part] of [['custom', 'customAgentsPart'], ['first-run', 'firstRunPart']]) await (await import(`./widgets-main-${file}.mjs`))[part]({ route, check, home })
 }
 
 /**
