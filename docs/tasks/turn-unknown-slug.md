@@ -51,6 +51,8 @@ You can change these files:
 
 - `tools/connect-adapter.mjs`: only the slug and the filters of a held case
 
+- A new module `berberine/mcp/src/await-filter.ts`, and a new check file `tools/widgets-mcp-await-slugs.mjs`. `turn.unknown_slug.size` tells why.
+
 These items are out of scope:
 
 - `berberine/widgets/src/index.ts`, `berberine/mcp/src/hold.ts`, and `berberine/mcp/src/adapter.ts`. If the unit needs a change there, stop and report.
@@ -76,6 +78,20 @@ These items are out of scope:
 - A check that holds a wait on a slug with no widget must change. Give it a live slug and a filter that nothing matches. Each held case of `tools/connect-adapter.mjs` still holds 45 s.
 
 - Do not start the desktop app. Do not run `tools/smoke-desktop.mjs` or a `DSH_SMOKE_*` command.
+
+## Size limits `turn.unknown_slug.size`
+
+The pre-commit hook runs `tools/slop-check.mjs`. It locks three items at their size on `main`: the file `tools/widgets-mcp.mjs`, the function `buildServer` of `berberine/mcp/src/index.ts`, and the function `awaitPart` of `tools/widgets-mcp.mjs`. It also locks the file `berberine/mcp/src/index.ts`. A new file can have at most 400 lines, and a new function at most 80 lines.
+
+- Put the slug rule in the new module `berberine/mcp/src/await-filter.ts`. Move the match filter of `widget_await` there also, so `buildServer` and `index.ts` do not grow.
+
+- Put the new cases in the new file `tools/widgets-mcp-await-slugs.mjs`. `awaitPart` calls it. Move the case of the slug `main` there also, so `awaitPart` and `tools/widgets-mcp.mjs` do not grow.
+
+- Move code to get under a limit. Do not join lines, and do not delete a comment that is still correct.
+
+- Do not raise a value in `tools/slop-baseline.json`. Do not skip the hook.
+
+- `node tools/slop-check.mjs` must exit with 0 before the commit.
 
 ## Check `turn.unknown_slug.check`
 
@@ -105,7 +121,10 @@ node tools/mcp-hold.mjs
 node tools/widgets-install-replay.mjs
 node tools/widgets-action-replay.mjs
 node tools/widgets-crash-replay.mjs
+node tools/slop-check.mjs
 ```
+
+`lint` on `main` fails with 37 errors in files that this unit does not change. Run `lint` on the base too. Write each error that the base also has under `Findings`. The new and changed files must have no lint finding.
 
 Under machine load, the watchdog can stop a healthy host. Run a failed host check one more time before you report it.
 
