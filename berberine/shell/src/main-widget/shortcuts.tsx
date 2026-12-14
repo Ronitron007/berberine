@@ -109,7 +109,7 @@ function ShortcutRowView({ row, here, locked, error, onChange, onCancel, onOff, 
           {here
             ? 'Press the new key. Esc cancels.'
             : row.keys.length === 0 ? 'Off' : row.keys.map((key, index) => <kbd key={index} className="brnem-kind font-mono">{key}</kbd>)}
-          {row.status === 'refused' && !here ? <span className="text-destructive" data-brne="shortcut-refused"> macOS refused this key</span> : null}
+          {row.status === 'refused' && !here ? <span className="text-destructive-text" data-brne="shortcut-refused"> macOS refused this key</span> : null}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">

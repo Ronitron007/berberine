@@ -4,21 +4,14 @@
    classes from one file. The values come from `berberine-tokens.css`. tools/brand-classes.mjs checks that each class
    of a part gives a CSS rule. */
 
-/* The palette of docs/brand/README.md as Tailwind colours, for example `border-bark` or `text-flashbang`. Hive is a
-   fill only: no part writes `text-hive` on a light surface. */
+/* The Tailwind colours of the look that the token map of styles.css and page.css does not give. Each one reads a skin
+   token, so a part gets each colour from the skin (skins.rule): no part reads the palette. */
 @theme inline {
-  --color-hive: var(--bb-hive);
-  --color-root: var(--bb-root);
-  --color-bark: var(--bb-bark);
-  --color-ink: var(--bb-ink);
-  --color-flashbang: var(--bb-flashbang);
-  --color-berry: var(--bb-berry);
-  --color-berry-fill: var(--bb-berry-fill);
   /* The fill of a field: Input, the Select trigger, and a Switch that is off. */
   --color-well: var(--well);
   /* The brand face for the wordmark and the headings: `font-brand`. */
   --font-brand: var(--bb-font-brand);
-  /* The focus outline: Bark on light (4.62:1 on Flashbang), Hive on charcoal. */
+  /* The focus outline: Bark on light, Hive on charcoal. */
   --color-focus: var(--bb-focus);
 }
 
@@ -38,13 +31,13 @@
   @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }
 }
 
-/* The Hive fill: Ink text, a Bark border (the brand: yellow needs a border on light), and Root when pressed. */
+/* The accent fill: its text, its border (the brand: yellow needs a border on light), and its pressed fill. */
 @utility brne-accent {
   background-color: var(--primary);
   color: var(--primary-foreground);
-  border-color: var(--bb-bark);
-  box-shadow: -1px -1px 0 rgb(255 255 255 / 0.18), 1px 1px 3px var(--bb-depth-shadow);
-  &:where(:active) { background-color: var(--bb-root); box-shadow: inset 1px 1px 2px rgb(0 0 0 / 0.35); translate: 0 1px; }
+  border-color: var(--primary-border);
+  box-shadow: -1px -1px 0 var(--bb-accent-hilite), 1px 1px 3px var(--bb-depth-shadow);
+  &:where(:active) { background-color: var(--primary-pressed); box-shadow: inset 1px 1px 2px var(--bb-accent-press-shadow); translate: 0 1px; }
   @media (prefers-reduced-transparency: reduce) { box-shadow: none !important; }
   @media (prefers-contrast: more) { box-shadow: 0 0 0 1px var(--foreground) !important; }
   @media (forced-colors: active) { box-shadow: none !important; border: 1px solid CanvasText !important; }

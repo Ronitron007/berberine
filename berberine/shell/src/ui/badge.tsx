@@ -5,14 +5,14 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
-        default: "border-bark bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
+        default: "border-primary-border bg-primary text-primary-foreground [a&]:hover:bg-primary/90",
         secondary: "border-input bg-secondary text-secondary-foreground [a&]:hover:bg-secondary/90",
         destructive:
-          "border-berry bg-destructive text-flashbang [a&]:hover:bg-destructive/90",
+          "border-destructive bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90",
         outline:
           "border-input text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "border-transparent [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
