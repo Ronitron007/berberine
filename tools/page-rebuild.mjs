@@ -16,6 +16,8 @@
  * 5. A copy of the shell with the same files gives the same build: the hash reads the files, not their folder.
  * 6. A copy of the shell with one other token value in dist/tokens/berberine-tokens.css builds the page again.
  * 7. A copy of the shell with one changed part, src/ui/button.tsx, builds the page again.
+ * 8. A change of the panel only, src/main-widget/list-row.tsx and its build in dist/widget, keeps the shell hash. A change
+ *    of src/ui changes it. The hash does not follow the `exports` of the shell (`skins.foresight`).
  * Prints `page-rebuild: pass` and exits 0 only when each check passes.
  * Needs `corepack pnpm run build:artifacts` first. It starts no host and no app, and writes only in a new folder in
  * $TMPDIR, which it removes when each check passes.
@@ -171,6 +173,18 @@ try {
   check('a change of one part of the shell gives a new build',
     partBuild.failed === undefined && partBuild.build !== undefined && ![first.build?.name, tokenBuild.build?.name].includes(partBuild.build.name) && !partBuild.build.reused,
     JSON.stringify({ first: first.build, token: tokenBuild.build, partBuild }))
+
+  // A change of the panel only: its source and its build, as after `build:web`. No page build reads either file.
+  const panel = shellCopy('panel-shell', (copy) => {
+    const row = join(copy, 'src/main-widget/list-row.tsx')
+    writeFileSync(row, `${readFileSync(row, 'utf8')}\n// page-rebuild: a change of the panel only\n`)
+    mkdirSync(join(copy, 'dist/widget'), { recursive: true })
+    writeFileSync(join(copy, 'dist/widget/page-rebuild-panel.js'), '// page-rebuild: a new build of the panel\n')
+  })
+  const panelHash = await shellHash(panel, join(work, 'panel-shell', 'widget-kit'))
+  const partHash = await shellHash(part, join(work, 'part-shell', 'widget-kit'))
+  check('a change of the panel only keeps the shell hash, and a change of src/ui changes it',
+    panelHash === appShell && partHash !== appShell, JSON.stringify({ appShell, panelHash, partHash }))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }

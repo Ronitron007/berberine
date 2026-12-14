@@ -52,19 +52,13 @@ async function importedFile(from: string, spec: string): Promise<string | undefi
   return undefined
 }
 
-/** Each target path of an `exports` map: a string, or the strings of its nested condition objects. */
-function exportTargets(map: unknown): string[] {
-  if (typeof map === 'string') return [map]
-  if (map === null || typeof map !== 'object') return []
-  return Object.values(map).flatMap(exportTargets)
-}
-
 /**
  * The shell hash (`skins.foresight`): one hash of each file of `@berberine/shell` and of `@berberine/widget-kit` that a
- * page build reads. These are each file that `page.css` of the shell names with `@import` or `@source`, each file that
- * an entry of `exports` of the shell names, each file that `files` of `widget-kit` names, and the files that these
- * files import with a relative path inside the two packages. A path that is not there counts as missing. The hash uses
- * the path of each file relative to its package, so two folders with the same files give the same hash.
+ * page build reads. These are `page.css` of the shell, each file that it names with `@import` or `@source`, and the
+ * files that these files import with a relative path inside the two packages. The hash does not follow the `exports`
+ * of the shell, because `./dist/*` names the built panel, which no page build reads. A path that is not there counts as
+ * missing. The hash uses the path of each file relative to its package, so two folders with the same files give the
+ * same hash.
  */
 async function computeShellHash(shellDir: string, kitDir: string): Promise<string> {
   const shell = await realpath(shellDir)
@@ -105,25 +99,6 @@ async function computeShellHash(shellDir: string, kitDir: string): Promise<strin
     if (file === undefined) found.set(`import:${spec}`, undefined)
     else await addPath(file, `import:${spec}`)
   }
-
-  const shellManifest = JSON.parse(await readFile(join(shell, 'package.json'), 'utf8')) as { exports?: unknown }
-  for (const target of exportTargets(shellManifest.exports)) {
-    const star = target.indexOf('*')
-    if (star === -1) { await addPath(resolve(shell, target)); continue }
-    // A subpath pattern names each file whose path starts with the part before `*` and ends with the part after it.
-    const prefix = target.slice(0, star)
-    const suffix = target.slice(star + 1)
-    const folder = resolve(shell, prefix.endsWith('/') ? prefix : dirname(prefix))
-    if ((await stat(folder).catch(() => undefined))?.isDirectory() !== true) { found.set(target, undefined); continue } // ignore-error: a missing folder counts as missing in the hash
-    for (const file of await walkFiles(folder, { skipHidden: true })) {
-      const rel = `./${relative(shell, file)}`
-      if (rel.startsWith(prefix) && rel.endsWith(suffix)) found.set(label(file), file)
-    }
-  }
-
-  const kitManifest = JSON.parse(await readFile(join(kit, 'package.json'), 'utf8')) as { files?: unknown }
-  const kitFiles = Array.isArray(kitManifest.files) ? kitManifest.files.filter((entry): entry is string => typeof entry === 'string') : []
-  for (const entry of kitFiles) await addPath(resolve(kit, entry))
 
   await followImports(found, inPackages, label)
   return hashFound(found)
