@@ -2,7 +2,8 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-// berberine-trim: packaged_app. apps/desktop/resources/icon.svg is the berberine tile (1f631d6601, #365), with no DSH whale groups to crop; these tests need that DSH tile.
+// berberine-trim: packaged_app. apps/desktop/resources/icon.svg is the berberine tile (1f631d6601, #365),
+// with no DSH whale groups to crop. These tests need the DSH tile.
 // import {
 //   APP_ICON_VARIANTS, ICON_OUTPUT_DIRECTORY, MASKABLE_ARTWORK_SCALE, TILE_SOURCE,
 //   maskableDocument, roundedDocument, tileDocument,
@@ -19,7 +20,8 @@ describe('web install icons', () => {
     }
   })
 
-  // berberine-trim: packaged_app. apps/desktop/resources/icon.svg is the berberine tile (1f631d6601, #365), with no DSH whale groups to crop; these tests need that DSH tile.
+  // berberine-trim: packaged_app. apps/desktop/resources/icon.svg is the berberine tile (1f631d6601, #365),
+  // with no DSH whale groups to crop. These tests need the DSH tile.
   // it('crops the desktop shadow and scales only the maskable artwork', async () => {
   //   const source = await readFile(TILE_SOURCE, 'utf8')
   //   const tile = tileDocument(source)
