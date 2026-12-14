@@ -17,14 +17,10 @@
  *   `outline-focus`; no Tailwind colour outside the palette and the token map, such as `bg-black` or `text-white`; no
  *   `rounded-full` outside `ROUND`. Each control in `FOCUSABLE` must write `outline-focus`, and each part in `PARTS`
  *   must be in the scan.
- * - The skin scan (spec `skins`, parts `skins.rule` and `skins.checks`; unit `skins.clean_parts`): `scanSkins` takes a
- *   list of files and gives the findings. It reads each part and each sheet of `SCAN_FOLDERS` and each sheet of the
- *   shell. A part or a sheet gets each colour from a skin token. A finding is a fixed colour value, a read of a palette
- *   entry, a read of a token that has no value in each skin, a Tailwind colour class or a palette class, a `dark:`
- *   class, a `text-destructive` class, a `.dark` selector, or a read of `data-ds-dark-theme`. The scan reads the token
- *   names from the skin source, but it does not scan the skin source, the generated token sheet, or a `brne-core`
- *   block. The tool sets the exit code; the function only gives the findings, so a later check of an agent page can
- *   use it.
+ * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings, and the tool sets the exit code.
+ *   It reads each part and sheet of `SCAN_FOLDERS` and each sheet of the shell, but not the skin source, the token sheet,
+ *   or a `brne-core` block. A finding is a fixed or named colour, a palette or Tailwind palette read, a token with no value
+ *   in each skin, a Tailwind colour or palette class, a `dark:` or `text-destructive` class, `.dark`, or `data-ds-dark-theme`.
  * Prints `brand-classes: pass` and exits 0 only when each class has a rule and the skin scan has no finding. Needs
  * `build:artifacts` and the shell build (`build:web`) first, as `page.css` imports the token sheets of `dist/tokens`.
  * It starts no host and needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the end.
@@ -45,8 +41,7 @@ const ts = createRequire(join(ROOT, 'package.json'))('typescript')
 const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve('vite'))('postcss')
 
 /** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
-const SKIN_SOURCE = join(SHELL, 'src/skins.tokens.json')
-const TOKEN_SHEET = join(SHELL, 'src/berberine-tokens.css')
+const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
 /** The folders of the parts and the surfaces that the skin scan reads (`skins.checks`). */
 const SCAN_FOLDERS = ['berberine/shell/src/ui', 'berberine/shell/src/components', 'berberine/shell/src/main-widget',
   'berberine/shell/src/setup', 'berberine/shell/src/dock', 'berberine/widget-kit/src']
@@ -55,27 +50,29 @@ const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code'])
 /** Properties whose colour gives only an alpha mask and paints no colour, such as `mask-image: linear-gradient(#000, transparent)`. */
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
 /** The named colours of CSS Color 4. `transparent`, `currentcolor`, and the system colours, such as `CanvasText`, are not fixed colours. */
-const NAMED = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood '
-  + 'cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen '
-  + 'darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray '
-  + 'darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia '
-  + 'gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender '
-  + 'lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink '
-  + 'lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta '
-  + 'maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise '
-  + 'mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid '
-  + 'palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red '
-  + 'rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow '
-  + 'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
+const NAMED = new Set((
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue ' +
+  'darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise ' +
+  'darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ' +
+  'ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue ' +
+  'lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen ' +
+  'mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred ' +
+  'papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow ' +
+  'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
 /** A fixed colour value: a hex colour or a colour function. */
 const FIXED = /(?:^|[^\w&-])(#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\()/
 /** The Tailwind utilities that take a colour. */
 const COLOUR_UTILITY = '(?:bg|text|border(?:-[xytrblse])?|outline|fill|stroke|ring|ring-offset|from|via|to|decoration|divide|placeholder|caret|accent|shadow|inset-shadow|inset-ring)'
-/** A Tailwind colour class of the Tailwind palette, such as `bg-blue-50` or `text-white`. */
-const TAILWIND_COLOUR = new RegExp(`^${COLOUR_UTILITY}-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe)-\\d+)(?:/\\d+)?$`)
+/** A colour of the Tailwind palette, such as `blue-50` or `white`, and an opacity suffix: `/50`, `/12.5`, `/[0.5]`, or `/(--a)`. */
+const TAILWIND_HUE = '(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe)-\\d+)'
+const OPACITY = '(?:/(?:[\\d.]+|\\[[^\\]]*\\]|\\([^)]*\\)))?'
+/** A Tailwind colour class, such as `bg-blue-50/[0.5]`, and a read of a Tailwind palette variable, such as `var(--color-red-500)`. */
+const TAILWIND_COLOUR = new RegExp(`^${COLOUR_UTILITY}-${TAILWIND_HUE}${OPACITY}$`)
+const TAILWIND_VAR = new RegExp(`^--color-${TAILWIND_HUE}$`)
 /** A `.dark` selector, and the attribute of the DSH dark theme. The skin map follows `prefers-color-scheme` (skins.surfaces). */
 const DARK_SELECTOR = /(?:^|[^\w-])\.dark(?![\w-])/
 const DARK_THEME = /data-ds-dark-theme|dsDarkTheme/
+const CORE_END = '/* brne-core:end */'
 
 /** Classes that give no CSS rule by design. */
 const MARKERS = new Map([
@@ -245,6 +242,7 @@ function readFindings(text, names) {
   for (const match of text.matchAll(/\(\s*(--[\w-]+)/g)) {
     const name = match[1]
     if (names.palette.has(name)) out.push(`reads the palette entry ${name}; read a skin token`)
+    else if (TAILWIND_VAR.test(name)) out.push(`reads the Tailwind palette variable ${name}; read a skin token`)
     else if (/^--(bb|dsw|ds)-/.test(name) && !names.tokens.has(name) && !names.shared.has(name) && !NON_COLOUR.has(name)) {
       out.push(`reads ${name}, which has no value in each skin; read a skin token`)
     }
@@ -252,14 +250,19 @@ function readFindings(text, names) {
   return out
 }
 
-/** The findings of one string of a part: each whitespace token is a class or a word of a value. */
+/** The findings of each string of a part, in `className`, a `const`, a record, or a style: each token is a class or a word.
+ * A string that is one named colour (`fill="white"`) and a named colour in an arbitrary value (`bg-[white]`) are findings. */
 function stringFindings(text, names) {
   const out = []
+  if (NAMED.has(text.trim().toLowerCase())) out.push(`the named colour ${JSON.stringify(text)}; read a skin token`)
   for (const token of text.split(/\s+/)) {
     if (token === '') continue
+    out.push(...classFindings(token, names))
     // A variant selects; it paints nothing. `[stroke='#ccc']:stroke-border` matches the colour that recharts writes.
     const value = utilityOf(token)
     if (FIXED.test(value)) out.push(`the fixed colour ${token}; read a skin token`)
+    const named = (/\[([^\]]*)\]/.exec(value)?.[1].match(/[a-zA-Z]+/g) ?? []).find((word) => NAMED.has(word.toLowerCase()))
+    if (named !== undefined) out.push(`the named colour ${named} in ${token}; read a skin token`)
     out.push(...readFindings(value, names))
   }
   if (DARK_SELECTOR.test(text)) out.push(`a .dark selector in ${JSON.stringify(text.slice(0, 120))}; the skin follows prefers-color-scheme`)
@@ -279,19 +282,18 @@ function classFindings(token, names) {
   }
   const name = token.slice(start).replace(/^!/, '').replace(/!$/, '')
   if (parts.includes('dark')) out.push(`the dark: class ${token}; the skin map gives the value of each skin`)
-  if (/^text-destructive(\/\d+)?$/.test(name)) out.push(`the class ${token}: text-destructive is the error fill; write text-destructive-text`)
+  if (new RegExp(`^text-destructive${OPACITY}$`).test(name)) out.push(`the class ${token}: text-destructive is the error fill; write text-destructive-text`)
   if (TAILWIND_COLOUR.test(name)) out.push(`the Tailwind colour class ${token}; use a class of a skin token`)
   const palette = [...names.palette].map((entry) => entry.slice('--bb-'.length)).sort((a, b) => b.length - a.length)
-  const brand = new RegExp(`^${COLOUR_UTILITY}-(?:${palette.map((entry) => entry.replace(/[-]/g, '\\-')).join('|')})(?:/\\d+)?$`)
+  const brand = new RegExp(`^${COLOUR_UTILITY}-(?:${palette.map((entry) => entry.replace(/[-]/g, '\\-')).join('|')})${OPACITY}$`)
   if (palette.length > 0 && brand.test(name)) out.push(`the palette class ${token}; use a class of a skin token`)
   return out
 }
 
-/** The findings of one part: its classes, and each string of the file. */
+/** The findings of one part: each string literal and each part of each template string of the file. */
 function partFindings(file, names) {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const out = []
-  for (const token of classesOf([file]).keys()) out.push(...classFindings(token, names))
   const visit = (node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names))
     else if (ts.isTemplateExpression(node)) for (const text of [node.head.text, ...node.templateSpans.map((span) => span.literal.text)]) out.push(...stringFindings(text, names))
@@ -301,10 +303,12 @@ function partFindings(file, names) {
   return out
 }
 
-/** The findings of one sheet. A `brne-core` block is out: each page keeps the block of the template (`page-files`). */
+/** The findings of one sheet, less the `brne-core` block between its markers, as `coreBlock` of page-gate.ts reads it:
+ * each page keeps the block of the template (`page-files`). */
 function sheetFindings(file, names) {
-  const root = postcss.parse(readFileSync(file, 'utf8'), { from: file })
-  root.walkAtRules('layer', (rule) => { if (rule.params.trim() === 'brne-core' && rule.nodes !== undefined) rule.remove() })
+  const text = readFileSync(file, 'utf8')
+  const [begin, end] = [text.indexOf('/* brne-core:begin'), text.indexOf(CORE_END)]
+  const root = postcss.parse(begin === -1 || end < begin ? text : text.slice(0, begin) + text.slice(end + CORE_END.length), { from: file })
   const out = []
   root.walkAtRules((rule) => {
     if (rule.name === 'custom-variant' && /^dark\b/.test(rule.params.trim())) out.push(`@custom-variant ${rule.params.trim()}; the skin follows prefers-color-scheme`)

@@ -11,8 +11,8 @@ const alertVariants = cva(
         default: "bg-card border-input text-card-foreground",
         destructive:
           "bg-card border-destructive-text text-destructive-text *:data-[slot=alert-description]:text-destructive-text/90 [&>svg]:text-current",
-        // The states of the Alert of components/alert.tsx (skins.tokens): the text, the fill, and the border of each
-        // state. The icon of that Alert also marks the state, so the border need not pass 3:1.
+        // The states info, success, and warning (skins.tokens): the text, the fill, and the border of each state. The text
+        // colour and the fill mark the state, so the border is not the only mark and need not pass 3:1.
         info: "bg-info-fill border-info-border text-info [&>svg]:text-current",
         success: "bg-success-fill border-success-border text-success [&>svg]:text-current",
         warning: "bg-warning-fill border-warning-border text-warning [&>svg]:text-current",

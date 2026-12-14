@@ -124,7 +124,14 @@ const PAIRS = [
   ['Alert success: text on its fill', 'var(--success)', 'var(--success-fill)', TEXT],
   ['Alert warning: text on its fill', 'var(--warning)', 'var(--warning-fill)', TEXT],
   ['info text on a card', 'var(--info)', 'var(--card)', TEXT],
-  ['success text on a card (setup mark connected)', 'var(--success)', 'var(--card)', TEXT],
+  ['success text on a card', 'var(--success)', 'var(--card)', TEXT],
+  // The Alert description (text-muted-foreground) on the fill of each state.
+  ['Alert info: description on its fill', 'var(--muted-foreground)', 'var(--info-fill)', TEXT],
+  ['Alert success: description on its fill', 'var(--muted-foreground)', 'var(--success-fill)', TEXT],
+  ['Alert warning: description on its fill', 'var(--muted-foreground)', 'var(--warning-fill)', TEXT],
+  // The marks of the setup page (setup.css .brnes-mark): 11 px text on a tint of its tone over the card.
+  ['setup mark: text on the accent tint', 'var(--foreground)', on('--primary', 40), TEXT],
+  ['setup mark connected: success text on its tint', 'var(--success)', on('--success', 10), TEXT],
   ['warning text on a card', 'var(--warning)', 'var(--card)', TEXT],
   // The border of an invalid field (aria-invalid:border-destructive-text) is the only mark of the state.
   ['invalid field: error border against a card', 'var(--destructive-text)', 'var(--card)', NON_TEXT],
