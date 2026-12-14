@@ -107,9 +107,11 @@ These items come from the code on 2026-12-14.
 |---|---|
 | `adapter-missing` | The fixed path does not exist. |
 | `adapter-not-executable` | The fixed path is not a file that the operator can run. |
-| `adapter-failed` | The adapter exited, or it wrote an error to standard error, before it answered. |
+| `adapter-failed` | The adapter exited, did not start, or gave an error answer, before it answered `tools/list`. The message adds the text of standard error. |
 | `no-answer` | The adapter gave no answer to `tools/list` in the time limit. |
-| `bad-answer` | The answer to `tools/list` has no tool `widget_list`. |
+| `bad-answer` | The answer to `tools/list` has no tool `widget_list`, or the adapter wrote a line that is not JSON-RPC to standard output. |
+
+- Text on standard error alone is not a failure, because the app binary that runs as Node can write warnings there.
 
 - The agent name `berberine-check` never shows in a list of agents, and it never makes a row Connected.
 
