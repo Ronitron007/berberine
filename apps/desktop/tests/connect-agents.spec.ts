@@ -178,6 +178,113 @@ describe('first_run.agents.named: the Hermes writer', () => {
   })
 })
 
+/**
+ * The lines that an edit adds and removes: the lines before the first change and after the last change must be the
+ * same bytes. Each line keeps its line end.
+ */
+function lineDiff(before: string, after: string): { removed: string[]; added: string[] } {
+  const a = before.split(/(?<=\n)/u)
+  const b = after.split(/(?<=\n)/u)
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head += 1
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1
+  return { removed: a.slice(head, a.length - tail), added: b.slice(head, b.length - tail) }
+}
+
+/** The shapes of a real Hermes config: comment blocks under sections, a block scalar first, long lines, wide comments. */
+const REAL_SHAPES = `welcome: |
+      Hello from Hermes.
+      This block scalar is the first indented line.
+model:
+  default: hermes-4-405b    # the model, with a wide gap before this comment
+  provider: nous
+  system_prompt: "You are Hermes, a helpful assistant. Answer with care, and cite each source that you use in the answer."
+
+# =============================================================================
+# Database
+# =============================================================================
+db:
+  mode: wal
+  # synchronous: FULL
+  # cache_size: 2000
+
+# === Runtime Limits ===
+limits:
+  max_turns: 90
+  # timeout: 600
+`
+
+describe('first_run.agents.named: the Hermes writer changes only the lines of its entry', () => {
+  const file = (home: string): string => join(home, '.hermes', 'config.yaml')
+  const ENTRY_LINES = ['mcp_servers:\n', '  berberine:\n', `    command: ${ADAPTER}\n`, '    args:\n', '      - --app\n', '      - hermes\n']
+
+  it.each([['LF', '\n'], ['CRLF', '\r\n']])('appends the table to a %s file with no mcp_servers, and a removal gives the bytes back', async (_name, eol) => {
+    const { env, home } = await setup()
+    const original = REAL_SHAPES.replaceAll('\n', eol)
+    await put(file(home), original)
+    const hermes = connectWriters(env).hermes
+    expect(await hermes.add(ADAPTER)).toEqual({ ok: true })
+    const text = await readFile(file(home), 'utf8')
+    expect(text.startsWith(original)).toBe(true)
+    expect(text.slice(original.length)).toBe(ENTRY_LINES.join('').replaceAll('\n', eol))
+    expect(parseYaml(text)).toMatchObject({ mcp_servers: { berberine: { command: ADAPTER, args: ['--app', 'hermes'] } } })
+    expect(await hermes.remove()).toEqual({ ok: true })
+    expect(await readFile(file(home), 'utf8')).toBe(original)
+  })
+
+  it('adds one line end first to a file whose last line has none', async () => {
+    const { env, home } = await setup()
+    await put(file(home), 'model: x')
+    expect(await connectWriters(env).hermes.add(ADAPTER)).toEqual({ ok: true })
+    expect(await readFile(file(home), 'utf8')).toBe(`model: x\n${ENTRY_LINES.join('')}`)
+  })
+
+  it('inserts the entry at the end of an mcp_servers map with the indent of its other entries, and only adds lines', async () => {
+    const { env, home } = await setup()
+    const original = `${REAL_SHAPES}mcp_servers:\n    search:    # wide comment\n        command: search-mcp\n        # args: [--slow]\n\n# === After ===\ntail: 1\n`
+    await put(file(home), original)
+    const hermes = connectWriters(env).hermes
+    expect(await hermes.add(ADAPTER)).toEqual({ ok: true })
+    const text = await readFile(file(home), 'utf8')
+    expect(lineDiff(original, text)).toEqual({
+      removed: [],
+      added: ['    berberine:\n', `        command: ${ADAPTER}\n`, '        args:\n', '            - --app\n', '            - hermes\n'],
+    })
+    expect(await hermes.remove()).toEqual({ ok: true })
+    expect(await readFile(file(home), 'utf8')).toBe(original)
+  })
+
+  it('replaces only the lines of an entry for another path', async () => {
+    const { env, home } = await setup()
+    const original = `${REAL_SHAPES}mcp_servers:\n  berberine:\n    command: /old/berberine-mcp\n    args: [--app, hermes]\n    enabled: false\n  search:\n    command: search-mcp\n`
+    await put(file(home), original)
+    expect(await connectWriters(env).hermes.add(ADAPTER)).toEqual({ ok: true })
+    expect(lineDiff(original, await readFile(file(home), 'utf8'))).toEqual({
+      // The line `  berberine:` is the same, so the diff starts after it.
+      removed: ['    command: /old/berberine-mcp\n', '    args: [--app, hermes]\n', '    enabled: false\n'],
+      added: ENTRY_LINES.slice(2),
+    })
+  })
+
+  it('fills an empty mcp_servers: {} in place', async () => {
+    const { env, home } = await setup()
+    await put(file(home), 'model: x\nmcp_servers: {}\ntail: 1\n')
+    expect(await connectWriters(env).hermes.add(ADAPTER)).toEqual({ ok: true })
+    const text = await readFile(file(home), 'utf8')
+    expect(parseYaml(text)).toEqual({ model: 'x', mcp_servers: { berberine: { command: ADAPTER, args: ['--app', 'hermes'] } }, tail: 1 })
+    expect(text.endsWith('tail: 1\n')).toBe(true)
+  })
+
+  it('refuses an mcp_servers flow map with entries, and changes nothing', async () => {
+    const { env, home } = await setup()
+    const original = 'mcp_servers: {search: {command: s}}\n'
+    await put(file(home), original)
+    expect(await connectWriters(env).hermes.add(ADAPTER)).toMatchObject({ ok: false, code: 'config-unreadable' })
+    expect(await readFile(file(home), 'utf8')).toBe(original)
+  })
+})
+
 /** The JSON writers of `first_run.agents.named`: the file, the key of the table of servers, and the bundles or CLIs. */
 interface JsonAgent { id: ChatAppId; file: string[]; key: string; entry: Record<string, unknown>; bundle?: string; cli?: string }
 const JSON_AGENTS: readonly JsonAgent[] = [

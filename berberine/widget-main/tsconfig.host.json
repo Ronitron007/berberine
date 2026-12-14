@@ -21,6 +21,7 @@
     "src/connect/vscode.ts",
     "src/connect/codex.ts",
     "src/connect/hermes.ts",
+    "src/connect/hermes-yaml.ts",
     "src/connect/gemini-cli.ts",
     "src/connect/zed.ts",
     "src/connect/windsurf.ts",
