@@ -18,7 +18,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
-import { widgetRoute, widgetUrl, type WidgetPageMode, type WidgetPages } from './berberine-origin.ts'
+import { widgetRoute, widgetUrl, type WidgetPages } from './berberine-origin.ts'
 import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
 import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
@@ -26,8 +26,10 @@ import type { ShortcutWindows } from './berberine-shortcuts.ts'
 import {
   sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
-import { WidgetWindowBars, type WidgetBar } from './berberine-window-bar.ts'
+import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { WidgetDock } from './berberine-dock.ts'
+import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
+import type { WidgetWindow } from './berberine-window-entry.ts'
 import type { DockLook } from './berberine-dock-protocol.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
@@ -47,61 +49,6 @@ const LOAD_FAILURE_SETTLE_MS = 250
 const NATIVE_MOVE_SETTLE_MS = 300
 /** The wait before a send of an operator choice that did not reach the Host goes again, while the same Host is ready. */
 const CHOICE_RETRY_MS = 1_000
-
-/**
- * The main-frame document of the current load of a window (`agent_library.serving.failures`). Each new document has
- * its own render frame, so an event of the document that the load replaced does not count for it.
- */
-interface LoadDocument {
-  readonly url: string
-  readonly processId: number
-  readonly routingId: number
-  /** True after `did-frame-finish-load` of this render frame: the document loaded. */
-  done: boolean
-}
-
-/** One open panel window and the page that it shows. */
-interface WidgetWindow {
-  readonly window: BrowserWindow
-  /** `page` for the built page of the slug, `shell` for the shared shell, `failed` for the shell with the notice. */
-  mode: WidgetPageMode
-  /** The stamp of the page link that the window shows, or undefined for no page link. */
-  stamp: string | undefined
-  /** The count of loads. The result of an older load is not used. */
-  loads: number
-  /** The last load whose failure the policy counted. Each load attempt counts one failure at most. */
-  counted: number
-  /** The times of the recent failures of the agent page. */
-  failures: number[]
-  /** The shown state that the Host gave (`main_widget.window_state`). A hidden window loads, but it does not show. */
-  shown: boolean
-  /** True after a load of the window ended: a Show can show it at once. */
-  loaded?: true
-  /** The place of the window in the default column. */
-  readonly row: number
-  /** The view of the page, under the header. Its webContents loads the page of the slug. */
-  readonly page: WebContentsView
-  /** The header over the top of the window (`window_manager.header`). */
-  readonly bar: WidgetBar
-  /**
-   * True from a `will-move`, which comes only for a move by the operator, such as a drag area of the page. A move of
-   * this module and a change of the displays set it false: on macOS, `moved` also comes for a move from code and for a
-   * move of macOS (`window_manager.move`).
-   */
-  nativeMove: boolean
-  /**
-   * True after a `moved` of the move that `nativeMove` marks. Only then does a frame wait for the drop of the operator.
-   * Thus a frame waits at most {@link NATIVE_MOVE_SETTLE_MS} after the last `moved`, when `nativeMoved` ends the mark. A
-   * `will-move` with no `moved` never stops a frame (stale_move_mark_blocks_frames).
-   */
-  nativeMoving: boolean
-  /** The timer that sends the end position of a move with a drag area of the page. */
-  nativeMoveTimer?: ReturnType<typeof setTimeout>
-  /** The main-frame document that committed after the current load began. An error page or a failed load clears it. */
-  document?: LoadDocument | undefined
-  /** After a rejection with errno -3: the check that runs when the window stops loading. */
-  settle?: (() => void) | undefined
-}
 
 /** How the widget origin reaches the shared shell and the Host. Electron main gives these. */
 export interface WidgetOriginServers {
@@ -155,6 +102,11 @@ export class DesktopWidgetWindows {
   private retry: ReturnType<typeof setTimeout> | undefined
   private failures = 0
   private stopped = false
+  /** The count of opens of the events stream for the current Host (`stream-open`, `stream-fail`). */
+  private opens = 0
+
+  /** @param startup - the startup timeline (`startup_telemetry.timeline`). The default records nothing. */
+  constructor(private readonly startup: WindowMarks = NO_WINDOW_MARKS) {}
 
   /**
    * Take the page state of the Host (`agent_library.serving.changes`). The window of each slug whose page link changed
@@ -212,6 +164,7 @@ export class DesktopWidgetWindows {
     if (this.stopped) return
     this.target = { url, cookie }
     this.failures = 0
+    this.opens = 0
     this.connect()
   }
 
@@ -245,19 +198,24 @@ export class DesktopWidgetWindows {
     if (this.stopped || target === undefined) return
     const reading = new AbortController()
     this.reading = reading
-    void this.read(target, reading.signal).catch((error: unknown) => {
+    const attempt = ++this.opens
+    let failure = 'the stream ended'
+    void this.read(target, reading.signal, attempt).catch((error: unknown) => {
       if (!reading.signal.aborted) console.warn('berberine-windows: GET /api/widgets/events failed', error)
+      failure = error instanceof Error ? error.message : String(error)
     }).finally(() => {
       if (this.reading !== reading) return
       this.reading = undefined
+      this.startup.mark('stream-fail', { attempt, error: failure })
       // The stream ended: open it again with backoff. Its `hello` syncs the windows.
       const wait = Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** this.failures)
       this.failures += 1
+      this.startup.mark('stream-retry', { waitMs: wait })
       this.retry = setTimeout(() => { this.connect() }, wait)
     })
   }
 
-  private async read(target: WidgetHostTarget, signal: AbortSignal): Promise<void> {
+  private async read(target: WidgetHostTarget, signal: AbortSignal, attempt: number): Promise<void> {
     const response = await fetch(new URL('/api/widgets/events', target.url), {
       headers: { accept: 'text/event-stream', cookie: target.cookie },
       signal,
@@ -266,6 +224,7 @@ export class DesktopWidgetWindows {
       await response.body?.cancel()
       throw new Error(`GET /api/widgets/events answered ${String(response.status)}`)
     }
+    this.startup.mark('stream-open', { attempt })
     const events = response.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream())
     for await (const event of events) {
       if (signal.aborted) return
@@ -273,6 +232,8 @@ export class DesktopWidgetWindows {
       if (frame === undefined) continue
       if (frame.type === 'hello') {
         this.failures = 0
+        // The first hello names the expected windows: shown, also after a choice that waits, and not minimised.
+        this.startup.hello(frame.slugs.map(({ slug, data }) => ({ slug, expected: (this.pending.get(slug)?.shown ?? data.shown) && data.minimised !== true })))
         this.sync(frame.slugs)
       }
       else if (frame.type === 'added' || frame.type === 'window') this.obey(frame.slug, frame.data)
@@ -361,6 +322,7 @@ export class DesktopWidgetWindows {
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
     const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, page, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
+    this.startup.mark('window-created', { slug, shown, minimised: data.minimised === true })
     window.on('resize', () => {
       if (!window.isDestroyed()) page.setBounds(pageBounds(window.getContentBounds()))
     })
@@ -428,6 +390,15 @@ export class DesktopWidgetWindows {
       this.bars.watch()
     }
     this.syncDock()
+    this.report(slug, entry)
+  }
+
+  /** Give the startup timeline the state of the window of `slug`: visible, or held with its reason. */
+  private report(slug: string, entry: WidgetWindow): void {
+    const state: WindowState = !entry.shown ? 'host-hidden'
+      : this.data.get(slug)?.minimised === true ? 'minimised'
+        : entry.loaded === true ? 'visible' : 'not-loaded'
+    this.startup.windowState(slug, state)
   }
 
   /** Give the dock one item for each shown window that is minimised (`dock.window.items`). */
@@ -454,16 +425,20 @@ export class DesktopWidgetWindows {
     // Only a document of this load tells whether this load loaded.
     entry.document = undefined
     entry.settle = undefined
+    this.startup.mark('load-start', { slug, load, mode })
     const ended = (): void => {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
+      this.startup.mark('load-end', { slug, load })
       if (entry.shown && this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
       }
+      this.report(slug, entry)
     }
     const failed = (error: unknown): void => {
       console.warn(`berberine-windows: the window of ${slug} did not load ${url}`, error)
+      this.startup.mark('load-fail', { slug, load, error: error instanceof Error ? error.message : String(error) })
       if (mode !== 'page' || this.stopped) { window.destroy(); return }
       // A renderer that ends during the load also rejects the load. The wait lets the gone event of the same attempt
       // count first, so the attempt counts one failure, not two.
@@ -541,6 +516,7 @@ export class DesktopWidgetWindows {
   private close(slug: string): void {
     const entry = this.windows.get(slug)
     this.windows.delete(slug)
+    this.startup.windowGone(slug)
     if (entry !== undefined && !entry.window.isDestroyed()) entry.window.destroy()
     this.syncDock()
   }

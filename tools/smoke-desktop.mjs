@@ -26,6 +26,9 @@
  * (agent_library.guide). The check then removes an installed case.
  * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/berberine read-only and asks the MCP port for a token.
  * The answer must be 500, and the output of the app must have the ctx.logger line of @berberine/mcp (safe_host.log).
+ * With DSH_SMOKE_STARTUP=1, $DSH_HOME/berberine/startup.jsonl must get one record with complete true and each mark of
+ * startup_telemetry.timeline that a normal start gives, and the log file of the start must have a main, a host, and a
+ * startup line (startup_telemetry.checks).
  * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
  * Selects in the shared shell, and a page from library_template with a Select through the page gates. The keys, the
  * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
@@ -721,6 +724,7 @@ try {
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_STARTUP === '1') failed = await checkStartup(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
       }
     }
@@ -3724,6 +3728,38 @@ async function checkServing(slug, dir, tool, deadline) {
   return await install('page at the end', dir) ?? await step('page at the end', onPage())
 }
 
+/** startup_telemetry.checks: the startup record and the log file of this start. */
+async function checkStartup(deadline) {
+  // The marks that a normal start gives. stream-fail, stream-retry, load-fail, and window-held need a fault or a slow
+  // load. A smoke run sets BERBERINE_SEED=off, so the seed install gives seed-end with no seed-start.
+  const STARTUP_MARKS = ['app-ready', 'host-spawn', 'host-ready', 'stream-open', 'hello', 'window-created', 'load-start', 'load-end',
+    'window-show', 'widgets-ready', 'widget-start', 'widget-ready', 'kit-start', 'kit-end', 'seed-end', 'sample']
+  const file = join(home, 'berberine', 'startup.jsonl')
+  let records = []
+  while (records.length === 0 && Date.now() < deadline) {
+    try { records = readFileSync(file, 'utf8').split('\n').filter(line => line !== '').map(line => JSON.parse(line)) } catch { records = [] }
+    if (records.length === 0) await delay(500)
+  }
+  if (records.length !== 1) return `startup: ${file} has ${String(records.length)} records, not 1`
+  const [record] = records
+  note(`startup record complete=${String(record.complete)} firstShownMs=${String(record.firstShownMs)} allShownMs=${String(record.allShownMs)} slowest=${JSON.stringify(record.slowest)}`)
+  if (record.complete !== true) return `startup: the record is not complete: ${JSON.stringify(record.held)}`
+  const names = new Set(record.marks.map(mark => mark.name))
+  const missing = STARTUP_MARKS.filter(name => !names.has(name))
+  if (missing.length > 0) return `startup: the record has no mark ${missing.join(', ')}`
+  if (!record.marks.some(mark => mark.name === 'window-show' && mark.slug === 'sample')) return 'startup: the record has no window-show of sample'
+  if (typeof record.firstShownMs !== 'number' || typeof record.allShownMs !== 'number' || record.slowest === null) return 'startup: the record has no first shown, all shown, or slowest step'
+  const logs = join(home, 'berberine', 'logs')
+  const logFiles = readdirSync(logs).filter(name => /^berberine-\d{8}T\d{6}Z-\d+\.log$/u.test(name))
+  if (logFiles.length !== 1) return `startup: ${logs} has ${String(logFiles.length)} log files of this start, not 1`
+  const lines = readFileSync(join(logs, logFiles[0]), 'utf8').split('\n')
+  for (const source of ['main', 'host', 'startup']) {
+    if (!lines.some(line => new RegExp(`^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z ${source} `, 'u').test(line))) return `startup: the log file has no ${source} line`
+  }
+  note(`startup log file=${logFiles[0]} lines=${String(lines.length)}`)
+  return undefined
+}
+
 async function checkLog(deadline) {
   const folder = join(home, 'berberine')
   const tokenRequest = (port) => rawRequest(port, '/mcp/token', { headers: { 'content-type': 'application/json' }, body: tokenBody('smoke log') })
@@ -4384,7 +4420,7 @@ async function checkMain(deadline) {
  */
 async function checkMainQuit(target, deadline) {
   // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
-  const after = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK']
+  const after = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP']
   const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
   if (later.length > 0) {
     note(`main quit: skipped, the run also has ${later.join(', ')}`)

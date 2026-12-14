@@ -46,7 +46,7 @@ import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
-import { seedWidgets } from './seed.ts'
+import { seedWidgets, type SeedOutcome } from './seed.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
 
 export type { CreationErrorCode } from './creation.ts'
@@ -932,6 +932,28 @@ export class McpSettingsService extends Service {
   }
 }
 
+/** startup_telemetry.timeline.host: send one mark to Electron main. A host with no IPC parent sends nothing, and a failed send is dropped. */
+const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) }
+
+/**
+ * canvas.ship: run the seed install after the kit start. startup_telemetry.timeline.host: `seed-start` and `seed-end`
+ * frame it, and `seed-end` also comes when it does not run.
+ * @param kitRead - `read()` of the kit, which waits for the kit start.
+ * @param seed - the seed install.
+ * @param logger - the logger of the row.
+ */
+async function runSeed(kitRead: Promise<unknown>, seed: () => Promise<SeedOutcome>, logger: Context['logger']): Promise<void> {
+  try {
+    await kitRead
+    startupMark('seed-start')
+    const outcome = await seed()
+    startupMark('seed-end', { installed: outcome.installed.length, failed: outcome.failed.length })
+  } catch (error) {
+    logger.warn('mcp: seed: the seed install did not run', error)
+    startupMark('seed-end', { skipped: 'failed' })
+  }
+}
+
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const tokenFile = config.tokenFile ?? dshHomePath('berberine', 'mcp-tokens.json')
   const portFile = config.portFile ?? dshHomePath('berberine', 'mcp.json')
@@ -1358,11 +1380,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void withKit.kit.read()
-          .then(() => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), installed: async (slug) => (await seeding.source(slug)) !== undefined, profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }))
-          .catch((error: unknown) => { ctx.logger.warn('mcp: seed: the seed install did not run', error) })
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), installed: async (slug) => (await seeding.source(slug)) !== undefined, profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
-    }
+    } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')
   })
 

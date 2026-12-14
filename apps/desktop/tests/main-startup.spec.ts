@@ -2353,7 +2353,10 @@ describe('desktop main startup', () => {
     harness.app.quit()
     try {
       await host.stopping.promise
-      await vi.advanceTimersByTimeAsync(10_000)
+      // berberine-trim: startup_telemetry.timeline. The startup samples and the deadline end at 10 minutes, and a quit
+      // that waits for the Host does not stop them before will-quit.
+      // await vi.advanceTimersByTimeAsync(10_000)
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
       harness.powerMonitor.emit('resume')
       expect(harness.updateCheck).toHaveBeenCalledTimes(4)
       expect(vi.getTimerCount()).toBe(0)
