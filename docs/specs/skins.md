@@ -292,7 +292,9 @@ The operator asked on 2026-12-12 for a little foresight in this version. The ses
 
 - The key is `skin.mode`, not `skin`. A later skin can have a light skin map and a dark skin map. Then a second key, `skin.name`, names the skin, and `skin.mode` stays.
 
-- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. The first group is `page.css` and each file that an `@import` or an `@source` line of `page.css` names. The second group is each file that `@berberine/shell` exports, with its imports in the shell. The third group is the source of `widget-kit`. The list in this spec has no file names, because `page.css` and the exports are the authority.
+- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. The first group is `page.css` and each file that an `@import` or an `@source` line of `page.css` names. The second group is each file that a file of the first group imports with a relative path. The `@source` lines name the source of `widget-kit` and each file of the shell that a page can import, because Tailwind must read the classes of these files. The list in this spec has no file names, because `page.css` is the authority.
+
+- The hash does not follow the `exports` of the shell. The entry `./dist/*` names the built page of the panel, which no page build reads. With that entry in the hash, a change of the panel only makes each page a stale page.
 
 - Today the name hashes only the version of each core package, and these two versions are always `0.0.0` (`skins.today`). Thus each later change of a skin or of a part makes the next install build the page again. No person raises a version by hand.
 

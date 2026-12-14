@@ -29,9 +29,6 @@
 /* The core's state views use the utility classes `text-xs underline` (agent_library.main_split). */
 @source "../../widget-kit/src";
 
-/* DSH dark mode: body[data-ds-dark-theme] (boot-theme.ts). shadcn `dark:` classes follow it. */
-@custom-variant dark (&:is(body[data-ds-dark-theme] *));
-
 @theme inline {
   --font-sans: var(--dsw-font-family);
   --font-mono: var(--ds-font-family-code);
@@ -51,6 +48,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-text: var(--destructive-text);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -68,8 +66,8 @@
   --radius-2xl: var(--dsw-radius-panel);
 }
 
-/* The one mapping table. Declared on body, where DSH declares the aliases,
-   so body[data-ds-dark-theme] flips every value without a second table. */
+/* The one mapping table. Declared on body, where berberine-tokens.css declares the skin maps, so the dark skin map
+   under prefers-color-scheme flips every value without a second table. */
 body {
   --background: var(--dsw-alias-bg-base);
   --foreground: var(--dsw-alias-label-primary);
@@ -87,16 +85,18 @@ body {
   --accent-foreground: var(--dsw-alias-label-primary);
   --destructive: var(--dsw-alias-state-error-primary);
   --destructive-foreground: var(--bb-on-berry);
+  /* The error text on a page or a card (skins.tokens): --destructive is the error fill. */
+  --destructive-text: var(--bb-error-text);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
   /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
-  --chart-1: var(--dsw-alias-brand-primary);
-  --chart-2: var(--dsw-alias-state-success-primary);
-  --chart-3: var(--dsw-alias-state-warn-primary);
-  --chart-4: var(--dsw-alias-state-error-primary);
-  --chart-5: var(--dsw-alias-label-tertiary);
+  --chart-1: var(--bb-chart-1);
+  --chart-2: var(--bb-chart-2);
+  --chart-3: var(--bb-chart-3);
+  --chart-4: var(--bb-chart-4);
+  --chart-5: var(--bb-chart-5);
   --radius: var(--dsw-radius-md);
 }
 

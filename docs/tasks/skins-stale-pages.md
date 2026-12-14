@@ -34,7 +34,7 @@ Read these files before you edit code:
 
 - `berberine/shell/src/main-widget/list-row.tsx`, `groups.ts`, and the detail view
 
-- `berberine/shell/page.css` and `berberine/shell/package.json`: the `@import` lines, the `@source` lines, and `exports`
+- `berberine/shell/page.css`: the `@import` lines and the `@source` lines
 
 - `tools/page-rebuild.mjs`, `tools/widgets-main.mjs`, and the parts `DSH_SMOKE_CANVAS` and `DSH_SMOKE_MAIN` of `tools/smoke-desktop.mjs`
 
@@ -72,7 +72,9 @@ These items are out of scope:
 
 ## Rules for the work `skins.stale_pages.rules`
 
-- The shell hash is one hash of these files: each file that `page.css` names with `@import` or `@source`, each file that an entry of `exports` of the shell names, and the source of `widget-kit`. Follow the lines of `page.css` and the entries of `exports`. Do not keep a list of names in the code.
+- The shell hash is one hash of these files: `page.css`, each file that `page.css` names with `@import` or `@source`, and each file that one of these files imports with a relative path. Follow the lines of `page.css`. Do not keep a list of names in the code.
+
+- The shell hash does not follow the `exports` of the shell. A change of the panel only, such as a change of `src/main-widget/list-row.tsx`, must not change the shell hash (`skins.foresight`).
 
 - The name of a page build mixes the shell hash in, with the inputs of today.
 
