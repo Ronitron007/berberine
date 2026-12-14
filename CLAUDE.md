@@ -247,6 +247,8 @@ Only one app run or smoke run can occur on this Mac at a time. The widget `smoke
 
 - Do not run `mkdir` or `rmdir` on the lock. Do not start a run with no granted ticket.
 
+- This section replaces each lock step of a task file. Run each granted command with `BERBERINE_SMOKE_LOCK_HELD=1`.
+
 - File a ticket with `widget_call` on `smoke-queue`, action `request`. Wait for your result with `widget_await`, as `smoke_queue.requester` in [the spec](docs/specs/smoke-queue.md) tells.
 
 - Ask the operator when a call fails, or when the widget last saw the master more than 75 minutes ago.
