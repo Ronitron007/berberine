@@ -2,7 +2,7 @@
 
 This document explores two open design questions of the operator. It gives the facts, each case, the options, and one recommendation for each case. It is not a spec. The operator decides, and then a spec goes into `docs/specs/`.
 
-The base is `994edb5249`. Nobody started the app or a spike for this document, because the operator uses this Mac. Each fact that needs a live run has a spike in `dock_spaces.spikes`.
+The base is `994edb5249`. Each fact that needs a live run has a spike in `dock_spaces.spikes`. On 2026-12-14 the operator approved a live run. `dock_spaces.results` gives what the run showed.
 
 The labels are these:
 
@@ -120,13 +120,13 @@ The cells use the words of `dock_spaces.terms`. "Focus" means that the window ge
 
 These come from the read. Each one needs its spike before a fix. None is a decision.
 
-- **`finding.top_full_screen`:** a window of the layer `top` has no `fullScreenAuxiliary`. It can stay out of sight over an app in full screen (inferred). Spike `spike.top_full_screen`.
+- **`finding.top_full_screen`:** a window of the layer `top` has no `fullScreenAuxiliary`. It can stay out of sight over an app in full screen (inferred). Spike `spike.top_full_screen`. The spike did not show this fault (`results.top_full_screen`).
 
-- **`finding.visible_guard`:** if `isVisible()` gives false for a window on another Space, a dock click opens it unseen. A click on its row of On screen then does nothing (a guess). Spike `spike.visible_other_space`.
+- **`finding.visible_guard`:** if `isVisible()` gives false for a window on another Space, a dock click opens it unseen. A click on its row of On screen then does nothing (a guess). Spike `spike.visible_other_space`. The spike did not show this fault (`results.visible_other_space`).
 
-- **`finding.panel_close_hide`:** `giveFocusBack` calls `app.hide()`, and then it shows only the windows with `isVisible()` true. A window on another Space with `isVisible()` false then stays hidden until berberine becomes active again (a guess). Spike `spike.panel_close`.
+- **`finding.panel_close_hide`:** `giveFocusBack` calls `app.hide()`, and then it shows only the windows with `isVisible()` true. A window on another Space with `isVisible()` false then stays hidden until berberine becomes active again (a guess). Spike `spike.panel_close`. The spike did not show this fault (`results.panel_close`).
 
-- **`finding.home_lost`:** each app start, and each Turn off and Turn on, puts a `normal` window on the current Space. Thus "locked on a desktop" lasts only until the next start (inferred). Spike `spike.new_window_space`.
+- **`finding.home_lost`:** each app start, and each Turn off and Turn on, puts a `normal` window on the current Space. Thus "locked on a desktop" lasts only until the next start (inferred). Spike `spike.new_window_space`. The spike showed this for Turn off and Turn on (`results.new_window_space`). The operator accepts it (2026-12-14).
 
 ## Facts `dock_spaces.facts`
 
@@ -206,7 +206,7 @@ A popup is a window with auto-minimise on.
 
 - **`path.go`:** one `show()` call on the window. Electron gives `show()` no guard of `isVisible()`, and it activates berberine (verified, read). Thus `path.go` takes the place of `showInactive()`, `app.focus()`, and `focus()` in `openFromDock`, and of the guard in `frontWindow`. On the same Space, `show()` gives "here, with focus" (inferred).
 
-- **`path.bring_here`:** `setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true })`, then `show()`, then `setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true })` ([electron/electron#5362](https://github.com/electron/electron/issues/5362)). After the calls, the current Space is the home Space of the window (inferred).
+- **`path.bring_here`:** `setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true })`, then `showInactive()`. After a wait of 300 ms, `setVisibleOnAllWorkspaces(false, { skipTransformProcessType: true })`, then `app.focus({ steal: true })` and `focus()`. After the calls, the current Space is the home Space of the window (verified, ran: `results.bring_here`). The first form of this path, with `show()` and no wait ([electron/electron#5362](https://github.com/electron/electron/issues/5362)), failed in the spike.
 
 - **`path.quiet`:** `showInactive()`, as today.
 
@@ -255,6 +255,45 @@ No package fits. Each global key hook costs Accessibility, and AltTab and Contex
 - **`questions.switcher_key`:** the switcher key: ⌃⌥Tab, or ⌥Tab with a change of the rule `needs-modifier`? Recommendation: ⌃⌥Tab.
 
 This document settles each other point with its reason in `dock_spaces.cases` and `dock_spaces.switcher.points`.
+
+## Spike results `dock_spaces.results`
+
+The run took place on 2026-12-14, on macOS 27.0 with Electron 44.7.0, at `917952a308`. The spike app used a temporary home. The primary display had three desktops and some full-screen Spaces. Each claim in this section is verified (ran), unless it says otherwise.
+
+The run read the facts as follows:
+
+- The active Space came from `CGSGetActiveSpace`.
+
+- The Spaces of the window came from `CGSCopySpacesForWindows`.
+
+- The front app came from `NSWorkspace`.
+
+- The windows on screen came from `CGWindowListCopyWindowInfo`.
+
+The run called the code of Electron main over its inspector. It did not click the dock or the panel. A key combination of ⌃← or ⌃→ changed the desktop. In this section, Desktop A is the home Space of `sample`, and Desktop B is the other desktop.
+
+The operator used the Mac during part of the run. One run of `results.bring_here` gave no clear result, because the Space changed during it. The run does not count it.
+
+| Spike | Result | Runs |
+|---|---|---|
+| `results.go_restore` | The code of today (`openFromDock`) takes macOS to Desktop A. `sample` gets the focus, and berberine is the front app. This is the expected result. | 2 |
+| `results.visible_other_space` | On Desktop B, `isVisible()` gives true, `isFocused()` gives false, and `isVisibleOnAllWorkspaces()` gives false. The calls of the row On screen (`show()`, then `focus()`) take macOS to Desktop A. The guard of `frontWindow` does not stop the click. | 1 |
+| `results.quiet_restore` | The calls of Show in the panel (`present`, then `showInactive()`) show `sample` on Desktop A only. The operator stays on Desktop B, and Desktop B shows no window. This is the expected result. | 1 |
+| `results.bring_here` | The first form of `path.bring_here` takes macOS to Desktop A. A form with `showInactive()` and no wait also takes macOS to Desktop A. The form with a wait of 300 ms moves `sample` to Desktop B. The operator stays on Desktop B, and `sample` gets the focus. After a change to Desktop A and back, `sample` is on Desktop B only. The run did not try waits between 0 ms and 300 ms. | 2 that failed, 3 that passed |
+| `results.top_full_screen` | TextEdit in full screen took the place of Safari, because a browser cannot get full control. A `top` window shows over TextEdit in full screen with the flags of today. It shows when TextEdit goes to full screen after it, and when it shows again in the full-screen Space. The call with `visibleOnFullScreen` changes nothing. The app stays an accessory app, so no Dock icon shows. | 1 |
+| `results.full_screen_normal` | A change of the layer to `normal` in a full-screen Space keeps the window in that Space. When that Space closes, the window moves to a desktop and stays shown. The spike list did not have this step. | 1 |
+| `results.new_window_space` | `close` and then `open` of the window, the calls of Turn off and Turn on, put the new window on Desktop B. The run did not quit and start the app. | 2, 1 with no clear result |
+| `results.panel_close` | The panel opened on Desktop B and closed by a click, through `open()` and `hideWindow()` of the menu bar. Finder was the front app again. `sample` stayed on Desktop A and showed there. | 1 |
+| `results.switcher_keys` | `globalShortcut.register` gives true for `Control+Alt+Tab`, `Control+Alt+Shift+Tab`, `Alt+Tab`, and `Command+Tab`. The run did not press the keys, because the operator used the Mac. | 1 |
+| `results.not_run` | `spike.switcher_panel` and `spike.fast_tap` did not run, because the operator used the Mac. `spike.other_display` did not run, because the Mac had one display. | 0 |
+
+The results change the document as follows:
+
+- `path.bring_here` now has the form that passed.
+
+- `case.one.top.full_screen` needs no change of `setLayer` for TextEdit. Safari did not get a test (inferred).
+
+- `case.one.normal.full_screen` assumes that a `normal` window never shows over a full-screen app. `results.full_screen_normal` shows that a `normal` window can live in a full-screen Space.
 
 ## Spikes `dock_spaces.spikes`
 
