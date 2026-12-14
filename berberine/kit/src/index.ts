@@ -44,6 +44,7 @@ import { appCoreFolders, appReactIsFolder, CORE, firstManifestText, isCore, isLi
 import type { CoreName } from './folder.ts'
 import { immaturePackage, logBlock, NOT_FOUND_CODES, outputTail, passed, pnpmCode, refusedPackage, runPnpm, wasRefused } from './pnpm.ts'
 import type { PnpmCommand, PnpmRun } from './pnpm.ts'
+const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 
 export { CORE } from './folder.ts'
 export type { CoreName } from './folder.ts'
@@ -268,11 +269,10 @@ export class KitService extends Service {
    * kit.service.start. It never rejects: a failure makes the kit unavailable, with the reason in the host log.
    */
   private async start(): Promise<void> {
+    startupMark('kit-start')
     try {
-      const core = appCoreFolders()
-      const reactIs = appReactIsFolder()
-      this.core = core
-      this.reactIs = reactIs
+      this.core = appCoreFolders()
+      this.reactIs = appReactIsFolder()
       await mkdir(join(this.dir, 'versions'), { recursive: true })
       this.pnpmVersion = await this.checkPnpm()
       // kit.service.lock: the start waits for a change of another process, so it never removes a version in work.
@@ -280,11 +280,11 @@ export class KitService extends Service {
       this.availability = { available: true }
       this.ctx.logger.info(`${message} (pnpm ${this.pnpmVersion})`)
     } catch (error) {
-      const reason = errorText(error)
-      this.availability = { available: false, reason }
-      this.ctx.logger.warn(`kit: the widget kit is unavailable, so a widget with page/ does not install: ${reason}`)
+      this.availability = { available: false, reason: errorText(error) }
+      this.ctx.logger.warn(`kit: the widget kit is unavailable, so a widget with page/ does not install: ${errorText(error)}`)
     } finally {
       this.startDone = true
+      startupMark('kit-end', { available: this.availability.available })
     }
   }
 

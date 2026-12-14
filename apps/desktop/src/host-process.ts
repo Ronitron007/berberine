@@ -3,6 +3,8 @@
 import { spawn, type ChildProcess, type Serializable } from 'node:child_process'
 // berberine-trim: added import; startup_telemetry.log_file. The log file gets each line of the Host output.
 import { createInterface } from 'node:readline'
+// berberine-trim: added import; startup_telemetry.timeline.host. The Host sends its startup marks.
+import { STARTUP_MESSAGE } from './berberine-startup.ts'
 import { DesktopParentAuthentication } from './parent-authentication.ts'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -315,6 +317,8 @@ export interface DesktopHostProcessOptions {
   readonly onFront?: (slug: string) => boolean
   // berberine-trim: added option; startup_telemetry.log_file. Gets each line of the stdout and the stderr of the Host.
   readonly onOutputLine?: (source: 'host' | 'host-err', line: string) => void
+  // berberine-trim: added option; startup_telemetry.timeline.host. Gets the `mark` of each `berberine-startup` message.
+  readonly onStartupMark?: (mark: unknown) => void
 }
 
 /** One Web backend running under the Electron executable in Node mode. */
@@ -399,6 +403,12 @@ export class DesktopHostProcess {
             console.error('desktop plugin operation diagnostic sink failed')
           }
         }
+        return
+      }
+      // berberine-trim: added branch; startup_telemetry.timeline.host. The timeline parses the mark and drops a mark that
+      // does not parse, so a bad mark never fails the Host.
+      if (typeof message === 'object' && message !== null && 'type' in message && message.type === STARTUP_MESSAGE) {
+        this.options.onStartupMark?.('mark' in message ? message.mark : undefined)
         return
       }
       if (receivers.some(receive => receive(message))) return
