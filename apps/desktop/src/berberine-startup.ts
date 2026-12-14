@@ -134,6 +134,7 @@ export class StartupTimeline implements WindowMarks {
   private seedEnded = false
   private written = false
   private readonly timers: ReturnType<typeof setTimeout>[] = []
+  private deadline: ReturnType<typeof setTimeout> | undefined
 
   constructor(private readonly options: StartupTimelineOptions) {
     this.now = options.now ?? Date.now
@@ -146,9 +147,8 @@ export class StartupTimeline implements WindowMarks {
     const span = this.options.sampleForMs ?? 120_000
     this.takeSample()
     for (let after = every; after <= span; after += every) this.timers.push(setTimeout(() => { this.takeSample() }, after))
-    const deadline = setTimeout(() => { this.write(false) }, this.options.deadlineMs ?? 10 * 60_000)
-    this.timers.push(deadline)
-    for (const timer of this.timers) timer.unref?.()
+    this.deadline = setTimeout(() => { this.write(false) }, this.options.deadlineMs ?? 10 * 60_000)
+    for (const timer of [...this.timers, this.deadline]) timer.unref?.()
   }
 
   mark(name: StartupMarkName, fields: Readonly<Record<string, MarkField>> = {}, at = this.now()): void {
@@ -199,14 +199,10 @@ export class StartupTimeline implements WindowMarks {
     this.check()
   }
 
-  /** Stop the sample timer and the deadline, at `before-quit`. The record still goes at {@link StartupTimeline.quit}. */
-  stop(): void {
-    for (const timer of this.timers.splice(0)) clearTimeout(timer)
-  }
-
-  /** Write the record at the quit when it is not written yet. */
+  /** At `will-quit`: write the record when it is not written yet, and stop the samples. */
   quit(): void {
     this.write(false)
+    for (const timer of this.timers.splice(0)) clearTimeout(timer)
   }
 
   private takeSample(): void {
@@ -227,7 +223,8 @@ export class StartupTimeline implements WindowMarks {
   private write(complete: boolean): void {
     if (this.written) return
     this.written = true
-    this.stop()
+    // The samples go on until 120 s after app-ready, also after the record. They go only to the log file.
+    clearTimeout(this.deadline)
     const writtenAtMs = Math.round(this.now() - this.options.origin)
     const marks = [...this.marks].sort((a, b) => a.ms - b.ms)
     const shown = [...this.firstShown.values()]

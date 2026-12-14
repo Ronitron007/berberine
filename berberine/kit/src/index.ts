@@ -271,8 +271,8 @@ export class KitService extends Service {
   private async start(): Promise<void> {
     startupMark('kit-start')
     try {
-      this.core = appCoreFolders()
-      this.reactIs = appReactIsFolder()
+      // Both resolve before either field is set, so a failure leaves both unset, as before.
+      [this.core, this.reactIs] = [appCoreFolders(), appReactIsFolder()]
       await mkdir(join(this.dir, 'versions'), { recursive: true })
       this.pnpmVersion = await this.checkPnpm()
       // kit.service.lock: the start waits for a change of another process, so it never removes a version in work.

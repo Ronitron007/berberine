@@ -468,10 +468,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
-  // berberine-trim: added lines; startup_telemetry.timeline. A quit stops the samples and the deadline. A quit before the
-  // record writes it with `complete` false.
+  // berberine-trim: added lines; startup_telemetry.timeline. A quit before the record writes it with `complete` false.
+  // Not at `before-quit`: the operator can cancel that quit, and the start goes on.
   startupTimeline.start()
-  app.on('before-quit', () => { startupTimeline.stop() })
   app.on('will-quit', () => { startupTimeline.quit() })
   // berberine-trim: rename.migration. Added lines. A home of the old app name becomes the berberine home, after the
   // single-instance lock and before the first read of the home. Never fatal.
