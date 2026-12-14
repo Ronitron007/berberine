@@ -21,6 +21,7 @@ timer   # on again (widget_rows)
 credentials   # start keep set
 storage   # start keep set
 storage-json   # start keep set
+storage-sqlite   # SQLite storage backend for widgets (perf_storage.route)
 storage-domain   # start keep set
 cordis-host-runner pending tools   # creation row. tools: row tools, off
 cordis-client-runner   # start keep set

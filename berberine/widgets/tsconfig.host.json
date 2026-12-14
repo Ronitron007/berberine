@@ -14,6 +14,7 @@
     "src/records.ts",
     "src/storage-legacy.ts",
     "src/storage-migrate.ts",
+    "src/storage-sqlite.ts",
     "src/storage-writer.ts",
     "src/watchdog.ts",
     "src/watchdog-worker.ts",
@@ -36,6 +37,9 @@
     },
     {
       "path": "../../packages/storage/storage-domain"
+    },
+    {
+      "path": "../../packages/storage/storage-sqlite"
     },
     {
       "path": "../../packages/client/connection/tsconfig.host.json"
