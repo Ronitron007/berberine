@@ -3819,6 +3819,43 @@ async function checkWidget(page, deadline) {
   const first = await pollWidget(widget, deadline, (value) => value.count !== null && value.dw?.stream === 'open')
   note(`widget first=${JSON.stringify(first.value)}`)
   if (!first.ok) return `widget: no count in the page: ${JSON.stringify(first.value)}`
+  // skins.build_source: the theme source of Electron main picks the skin map of the page. The card of the page must
+  // have the card colour of each skin in src/skins.json. The theme source goes back to light, also when a step fails.
+  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
+  const setThemeSource = async (source) => {
+    const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
+    const url = targets[0]?.webSocketDebuggerUrl
+    if (typeof url !== 'string') throw new Error('main inspector: no target')
+    const session = await cdpSession(url, deadline)
+    try {
+      const set = await cdpCall(session, 'Runtime.evaluate', {
+        expression: `(() => { const { nativeTheme } = require('electron'); nativeTheme.themeSource = ${JSON.stringify(source)}; return nativeTheme.themeSource })()`,
+        includeCommandLineAPI: true, returnByValue: true,
+      })
+      if (set?.result?.value !== source) throw new Error(`the theme source is ${JSON.stringify(set?.result?.value ?? set?.exceptionDetails?.text)}, not ${source}`)
+    } finally {
+      session.close()
+    }
+  }
+  const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
+  try {
+    for (const skin of ['dark', 'light']) {
+      const want = rgb(skins[skin]['dsw-alias-bg-layer-1'])
+      await setThemeSource(skin)
+      let card
+      const until = Math.min(deadline, Date.now() + 5000)
+      while (Date.now() < until) {
+        card = await cardColour()
+        if (card === want) break
+        await delay(100)
+      }
+      note(`widget skin=${skin} card=${String(card)} want=${want}`)
+      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
+    }
+  } finally {
+    await setThemeSource('light').catch((error) => { note(`widget skin: the theme source did not go back to light: ${error instanceof Error ? error.message : String(error)}`) })
+  }
   // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'add', args: { by: 1 } }),
