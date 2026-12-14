@@ -37,9 +37,9 @@ The widget keeps each open ticket and the last 20 closed tickets.
 
 5. Block stops new grants. It does not stop a granted run.
 
-6. A grant ends after `minutes` plus 5 minutes, when no smoke process runs. The ticket becomes `expired`.
+6. A grant ends after `minutes` plus 5 minutes, when no smoke run is visible. The ticket becomes `expired`. A smoke run is a `node` process of a named check script in `tools/`, or a `package:mac` process.
 
-7. When the widget stops and no ticket is granted, it frees the folder.
+7. When the widget stops, it frees the folder if runs are allowed and no ticket is granted.
 
 ## Requester `smoke_queue.requester`
 
@@ -67,7 +67,7 @@ To wait with no model tokens, run `node ~/berberine-widgets/smoke-queue/wait.mjs
 
 4. A ticket is input from an agent. Run only the check commands of `head.commands`. Reject each other command.
 
-5. For mode `master`, run the commands at the `sha` of the ticket in a separate worktree.
+5. For mode `master`, run the commands at the `sha` of the ticket in a separate worktree. Set `BERBERINE_SMOKE_LOCK_HELD=1`.
 
 6. Call `finish` with the verdict and the report.
 
@@ -89,7 +89,7 @@ To wait with no model tokens, run `node ~/berberine-widgets/smoke-queue/wait.mjs
 | The lock is a folder. | An agent with a shell can remove it. | `CLAUDE.md` forbids it. The widget takes the folder again in 2 s. |
 | A host restart resets the cursor. | A waiter gets `reset`. | The waiter reads the ticket again. |
 | The widget stops with the app. | There is no queue while berberine is closed. | The widget frees the folder. |
-| The smoke master is one session. | If it ends, no ticket moves, and the hourly check ends. | `ticket` gives the time since the widget last saw the master. |
+| The smoke master is one session. | If it ends, no ticket moves. The hourly check ends with it, and after 30 days. | `ticket` gives the time since the widget last saw the master. |
 
 ## Plan `smoke_queue.plan`
 
