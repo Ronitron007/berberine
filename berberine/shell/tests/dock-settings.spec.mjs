@@ -2,7 +2,8 @@
  * Settings… of a dock item (spec dock, part dock.window.menu). Electron main dispatches the DOM event
  * `berberine-panel-detail` with the slug in the page of main. The Panel then shows its first tab, the Widgets tab, and
  * the Widgets tab opens the detail of the slug. The filter clears, so it can not hide the detail. A slug that is not in
- * the list yet opens when it comes, and a Back of the operator ends that wait.
+ * the list yet opens when it comes, and a Back of the operator ends that wait. Electron main sends the event again until
+ * its script finds the detail, because the board mounts after the first show of the panel (`berberine-panel-detail.ts`).
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -15,11 +16,13 @@ let WidgetBoard
 let DETAIL_EVENT
 let PanelTabs
 let CallProvider
+let detailScript
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ WidgetBoard, DETAIL_EVENT } = await import('../src/main-widget/widget-board.tsx'))
   ;({ PanelTabs } = await import('../src/main-widget/library.tsx'))
   ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ detailScript } = await import('../../../apps/desktop/src/berberine-panel-detail.ts'))
 })
 
 let mounted
@@ -87,6 +90,18 @@ describe('dock.window.menu: Settings… opens the detail of the widget', () => {
     act(() => { node.querySelector('[data-brne=detail-back]').click() })
     draw(board([widget('sample'), widget('late'), widget('later')]))
     expect(openSlugs(node)).toEqual([])
+  })
+
+  it('the script of Electron main finds no detail before the board mounts, and opens it after (event_before_mount)', () => {
+    const run = () => new Function(`return ${detailScript('sample')}`)()
+    expect(run()).toBe(false)
+    const { node } = mount(board([widget('sample'), widget('other')]))
+    expect(openSlugs(node)).toEqual([])
+    let shown
+    act(() => { shown = run() })
+    expect(shown).toBe(false)
+    expect(openSlugs(node)).toEqual(['sample'])
+    expect(run()).toBe(true)
   })
 
   it('ignores an event with no slug', () => {

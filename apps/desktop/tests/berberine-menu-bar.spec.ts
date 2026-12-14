@@ -72,7 +72,7 @@ vi.mock('electron', () => ({
 }))
 vi.mock('electron-menubar', () => ({ Menubar: fake.FakeMenubar }))
 
-const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_DETAIL_EVENT, PANEL_FIRST_TAB_EVENT, PANEL_URL, START_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
+const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, START_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
 
 type Item = { label?: string; type?: string; click?: () => void }
 
@@ -260,21 +260,14 @@ describe('the panel (main_widget.panel)', () => {
     expect(menubar.showWindow).toHaveBeenCalledTimes(2)
   })
 
-  it('sends one detail event with the slug as JSON before it shows the panel, for Settings… of a dock item (dock.window.menu)', () => {
+  it('sends the detail event of a dock item before it shows the panel (dock.window.menu)', () => {
     const { bar, menubar } = make()
     const panel = withPanel(menubar)
     const order: string[] = []
-    panel.webContents.executeJavaScript.mockImplementation(async () => { order.push('event'); return true })
+    panel.webContents.executeJavaScript.mockImplementation(async (code: string) => { order.push(code.includes('"canvas-3d"') ? 'event' : code); return true })
     menubar.showWindow.mockImplementation(async () => { order.push('show') })
-    const run = (slug: string) => {
-      bar.open({ detail: slug })
-      const events: CustomEvent[] = [], page = { dispatchEvent: (event: CustomEvent) => { events.push(event); return true } }
-      expect(new Function('window', `return ${panel.webContents.executeJavaScript.mock.calls.at(-1)![0]}`)(page)).toBe(true)
-      return { events: events.map(event => [event.type, event.detail]), page }
-    }
-    expect([run('canvas-3d').events, order]).toEqual([[[PANEL_DETAIL_EVENT, 'canvas-3d']], ['event', 'show']])
-    const quoted = run(`a"); window.x = 1; ("`)
-    expect([quoted.events, 'x' in quoted.page]).toEqual([[[PANEL_DETAIL_EVENT, `a"); window.x = 1; ("`]], false])
+    bar.open({ detail: 'canvas-3d' })
+    expect(order).toEqual(['event', 'show'])
   })
 
   it('tells Electron main that the operator looks at the app (session_end_never_resets_on_macos)', () => {

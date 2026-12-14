@@ -13,6 +13,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, Menu, nativeImage, Tray, type App } from 'electron'
 import { Menubar } from 'electron-menubar'
 import { widgetHost } from './berberine-origin.ts'
+import { DETAIL_DEADLINE_MS, showPanelDetail } from './berberine-panel-detail.ts'
 
 /** The page of the main widget on the widget origin of `main`: the second entry of the shared shell. */
 export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=main`
@@ -38,11 +39,6 @@ export const PANEL_FIRST_TAB_EVENT = 'berberine-panel-first-tab'
  * `berberine/shell/src/main-widget/library.tsx`.
  */
 export const PANEL_CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
-/**
- * The DOM event that makes the page of main show the detail of one widget on its Widgets tab (`dock.window.menu`). Its
- * `detail` is the slug. Same name as `berberine/shell/src/main-widget/library.tsx`.
- */
-export const PANEL_DETAIL_EVENT = 'berberine-panel-detail'
 /** The title of the Connect tab in the program of main (`PROGRAM` of `@berberine/widget-main`). */
 const CONNECT_TAB_TITLE = 'Connect'
 /**
@@ -91,6 +87,8 @@ export class DesktopMenuBar {
   private crashes: number[] = []
   /** True after dispose(): the first start stops. */
   private disposed = false
+  /** The count of the requests of a detail: a newer request stops the loop of an older one. */
+  private detailRequests = 0
 
   /**
    * Create the icon and the panel. The panel loads its page at once, from disk, so it needs no Host to load
@@ -228,11 +226,13 @@ export class DesktopMenuBar {
       void panel.webContents.executeJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(PANEL_FIRST_TAB_EVENT)})); true`)
         .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show its first tab', error) })
     }
-    if (options.detail !== undefined && panel !== undefined && !panel.isDestroyed()) {
-      // The slug goes into the script only as a JSON string. A page that still loads does not get the event.
-      const event = `new CustomEvent(${JSON.stringify(PANEL_DETAIL_EVENT)}, { detail: ${JSON.stringify(options.detail)} })`
-      void panel.webContents.executeJavaScript(`window.dispatchEvent(${event}); true`)
-        .catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not show the detail of a widget', error) })
+    if (options.detail !== undefined) {
+      const request = ++this.detailRequests
+      const current = (): boolean => !this.disposed && request === this.detailRequests
+      const page = () => { const window = this.panel; return window === undefined || window.isDestroyed() ? undefined : window.webContents }
+      void showPanelDetail(page, options.detail, current).then((shown) => {
+        if (!shown && current()) console.warn(`berberine-menu-bar: the panel did not show the detail of ${options.detail ?? ''} in ${String(DETAIL_DEADLINE_MS / 1000)} s`)
+      })
     }
     void this.menubar.showWindow().catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not open', error) })
   }

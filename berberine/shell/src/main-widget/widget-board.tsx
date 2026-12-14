@@ -23,7 +23,8 @@ interface Open { slug: string, intent: OpenIntent }
 
 /**
  * The DOM event of Electron main that opens the detail of one widget, for Settings… of a dock item (`dock.window.menu`).
- * Its `detail` is the slug. Same name as `PANEL_DETAIL_EVENT` of `apps/desktop/src/berberine-menu-bar.ts`. The Panel
+ * Its `detail` is the slug. Same name as `PANEL_DETAIL_EVENT` of `apps/desktop/src/berberine-panel-detail.ts`. Electron main sends it
+ * again until the detail shows, because the board mounts only after the first show of the panel and the first query. The Panel
  * also shows the Widgets tab at this event (`library.tsx`).
  */
 export const DETAIL_EVENT = 'berberine-panel-detail'
