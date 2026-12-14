@@ -617,7 +617,7 @@ The operator did not decide these items. A later decision can change each one.
 
 - **The close of the panel:** the close gives the focus back to the widget window that had it (`panel_close_takes_widget_focus` in `apps/desktop/src/berberine-menu-bar.ts`). With auto-minimise, that window is minimised by then. A `focus()` of a hidden window can show it (a guess). The unit `wm.auto_minimise` checks that the close does not open it.
 
-- **A restore with the focus on another Space:** a window of the layer `normal` stays on its one Space. Nobody checked if a click on its minimised form, which gives the focus, moves the operator to that Space. The unit `wm.auto_minimise` records the result.
+- **A restore with the focus on another Space:** closed on 2026-12-15. A restore with the focus takes the operator to the Space of the window (`results.go_restore` in `docs/explore/widget-system/dock-spaces-switcher.md`). The operator decided that a window with auto-minimise opens on the desktop in front instead (`widget.popup_desktop`). Thus the unit `wm.auto_minimise` opens such a window through `path.bring_here` of that document.
 
 ## Not in this spec `window_manager.later`
 
