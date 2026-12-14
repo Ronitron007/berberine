@@ -47,7 +47,11 @@ export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect
     if (action === 'unlock') { locked = false; lockGeneration++ }
     const agents = ctx.get('agents')
     const jobs = ctx.get('jobs')
-    if (agents === undefined || jobs === undefined) throw new Error('desktop update: task services are unavailable')
+    // berberine-trim: fork_trim.out_of_scope. The trim turns off the rows agent and jobs, so no task can run and
+    // Restart to Update asks nothing. One service gone is still an unknown state. The lock still refuses and drains
+    // requests. Old line:
+    // if (agents === undefined || jobs === undefined) throw new Error('desktop update: task services are unavailable')
+    if ((agents === undefined) !== (jobs === undefined)) throw new Error('desktop update: task services are unavailable')
     if (action === 'lock') {
       locked = true
       const generation = ++lockGeneration
@@ -57,6 +61,8 @@ export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect
       if (stopped) throw new Error('desktop update: Host is stopping')
       if (generation !== lockGeneration) throw new Error('desktop update: admission lock was superseded')
     }
+    // berberine-trim: fork_trim.out_of_scope. With both task services off, nothing is a task. Added line.
+    if (agents === undefined || jobs === undefined) return false
     return hasDesktopActiveTasks(agents.list(), jobs)
   }
 }

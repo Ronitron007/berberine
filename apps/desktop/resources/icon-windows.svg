@@ -1,57 +1,30 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+<!-- berberine mark: Ronitron007/berberine-site public/favicon.svg, 64 units scaled 16 times into the 1024 tile at (40 32). -->
 <g transform="translate(32 32) scale(0.9375) translate(-40 -32)">
-<g filter="url(#dw_tile_shadow)">
-<rect rx="192" width="1024" height="1024" transform="translate(40 32)" fill="url(#dw_tile_bg)"/>
-<rect x="43" y="35" rx="189" width="1018" height="1018" stroke="url(#dw_tile_rim)" stroke-width="6"/>
-<g id="tray-glyph" filter="url(#dw_glyph_shadow)">
-<rect x="280" y="272" width="296" height="344" rx="68" fill="url(#dw_card_primary)"/>
-<rect x="624" y="272" width="200" height="168" rx="56" fill="url(#dw_card_accent)"/>
-<rect x="624" y="488" width="200" height="328" rx="56" fill="url(#dw_card_secondary)"/>
-<rect x="280" y="664" width="296" height="152" rx="52" fill="url(#dw_card_secondary)"/>
+<g filter="url(#brne_tile_shadow)">
+<rect rx="192" width="1024" height="1024" transform="translate(40 32)" fill="#1A1A1D"/>
+<rect x="43" y="35" rx="189" width="1018" height="1018" stroke="url(#brne_tile_rim)" stroke-width="6"/>
+<g id="tray-glyph">
+<rect x="200" y="448" width="704" height="192" rx="96" fill="#FFC41F"/>
+<rect x="536" y="448" width="32" height="192" fill="#0A0A0B"/>
 </g>
 </g>
 </g>
 <defs>
-<filter id="dw_tile_shadow" x="-8" y="-16" width="1120" height="1120" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<filter id="brne_tile_shadow" x="-8" y="-16" width="1120" height="1120" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
 <feFlood flood-opacity="0" result="BackgroundImageFix"/>
 <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
 <feOffset dy="12"/>
 <feGaussianBlur stdDeviation="20"/>
 <feComposite in2="hardAlpha" operator="out"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.03 0 0 0 0 0.05 0 0 0 0 0.1 0 0 0 0.28 0"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.3 0"/>
 <feBlend mode="normal" in2="BackgroundImageFix" result="shadow"/>
 <feBlend mode="normal" in="SourceGraphic" in2="shadow" result="shape"/>
 </filter>
-<filter id="dw_glyph_shadow" x="240" y="240" width="624" height="624" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="10"/>
-<feGaussianBlur stdDeviation="14"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.02 0 0 0 0 0.04 0 0 0 0 0.09 0 0 0 0.35 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="shadow"/>
-<feBlend mode="normal" in="SourceGraphic" in2="shadow" result="shape"/>
-</filter>
-<linearGradient id="dw_tile_bg" x1="160" y1="64" x2="920" y2="1024" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#1E293B"/>
-<stop offset="0.55" stop-color="#111827"/>
-<stop offset="1" stop-color="#0B0F19"/>
-</linearGradient>
-<linearGradient id="dw_tile_rim" x1="552" y1="32" x2="552" y2="1056" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#94A3B8" stop-opacity="0.38"/>
-<stop offset="0.5" stop-color="#475569" stop-opacity="0.14"/>
-<stop offset="1" stop-color="#0F172A" stop-opacity="0.4"/>
-</linearGradient>
-<linearGradient id="dw_card_primary" x1="280" y1="272" x2="576" y2="616" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#FFFFFF"/>
-<stop offset="1" stop-color="#E2E8F0"/>
-</linearGradient>
-<linearGradient id="dw_card_accent" x1="624" y1="272" x2="824" y2="440" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#5EEAD4"/>
-<stop offset="1" stop-color="#2DD4BF"/>
-</linearGradient>
-<linearGradient id="dw_card_secondary" x1="280" y1="488" x2="824" y2="816" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#E2E8F0"/>
-<stop offset="1" stop-color="#CBD5E1"/>
+<linearGradient id="brne_tile_rim" x1="552" y1="32" x2="552" y2="1056" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.05"/>
+<stop offset="1" stop-color="#000000" stop-opacity="0.3"/>
 </linearGradient>
 </defs>
 </svg>

@@ -1,5 +1,8 @@
 /** Typed shell copy for every shipped language owned by the Electron shell. */
 
+// berberine-trim: rename.places.display. Each dictionary names berberine. Added import.
+import { brandDesktopDictionaries } from './berberine-brand.ts'
+
 export const en = {
   cliCommandMenu: 'Manage dsh Command…',
   cliCommandTitle: 'Manage dsh Command',
@@ -1578,6 +1581,8 @@ export const pt = {
 } satisfies DesktopMessages
 
 const dictionaries = { en, zh, ja, es, fr, de, ru, pt }
+// berberine-trim: rename.places.display. Each dictionary names berberine in place of DeepSeek Harness. Added line.
+brandDesktopDictionaries(dictionaries)
 
 /** Locale payload exposed to the Desktop-owned renderer. */
 export interface DesktopLocale {

@@ -4428,7 +4428,7 @@ async function checkMainQuit(target, deadline) {
   }
   const mark = `berberine-smoke before-quit ${String(Date.now())}`
   await withMenuBar(deadline, `function () { this.menubar.app.once('before-quit', () => { console.log(${JSON.stringify(mark)}) }); return true }`)
-  // The quit confirmation of before-quit shows a native box. The check logs the box and answers Quit in place of the operator.
+  // With no task, quit shows no box (box=none). When a box shows, the check logs it and answers Quit for the operator.
   const box = `berberine-smoke quit-confirmation ${String(Date.now())}`
   await withMainInstance('DesktopQuitConfirmation', 'confirm', deadline, `function () { this.options.show = async (options) => { console.log(${JSON.stringify(box)} + ' ' + JSON.stringify(options.detail ?? '')); return { response: 0, checkboxChecked: false } }; return true }`)
   await withMenuBar(deadline, clickIconDeclaration())

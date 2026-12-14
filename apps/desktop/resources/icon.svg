@@ -1,43 +1,16 @@
 <svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect rx="224" width="1024" height="1024" fill="url(#dw_tile_bg)"/>
-<rect x="3" y="3" rx="221" width="1018" height="1018" stroke="url(#dw_tile_rim)" stroke-width="6"/>
-<g id="tray-glyph" filter="url(#dw_glyph_shadow)">
-<rect x="240" y="240" width="296" height="344" rx="68" fill="url(#dw_card_primary)"/>
-<rect x="584" y="240" width="200" height="168" rx="56" fill="url(#dw_card_accent)"/>
-<rect x="584" y="456" width="200" height="328" rx="56" fill="url(#dw_card_secondary)"/>
-<rect x="240" y="632" width="296" height="152" rx="52" fill="url(#dw_card_secondary)"/>
+<!-- berberine mark: Ronitron007/berberine-site public/favicon.svg, 64 units scaled 16 times. -->
+<rect rx="224" width="1024" height="1024" fill="#1A1A1D"/>
+<rect x="3" y="3" rx="221" width="1018" height="1018" stroke="url(#brne_tile_rim)" stroke-width="6"/>
+<g id="tray-glyph">
+<rect x="160" y="416" width="704" height="192" rx="96" fill="#FFC41F"/>
+<rect x="496" y="416" width="32" height="192" fill="#0A0A0B"/>
 </g>
 <defs>
-<filter id="dw_glyph_shadow" x="200" y="208" width="624" height="624" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-<feFlood flood-opacity="0" result="BackgroundImageFix"/>
-<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
-<feOffset dy="10"/>
-<feGaussianBlur stdDeviation="14"/>
-<feColorMatrix type="matrix" values="0 0 0 0 0.02 0 0 0 0 0.04 0 0 0 0 0.09 0 0 0 0.35 0"/>
-<feBlend mode="normal" in2="BackgroundImageFix" result="shadow"/>
-<feBlend mode="normal" in="SourceGraphic" in2="shadow" result="shape"/>
-</filter>
-<linearGradient id="dw_tile_bg" x1="120" y1="32" x2="880" y2="992" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#1E293B"/>
-<stop offset="0.55" stop-color="#111827"/>
-<stop offset="1" stop-color="#0B0F19"/>
-</linearGradient>
-<linearGradient id="dw_tile_rim" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#94A3B8" stop-opacity="0.38"/>
-<stop offset="0.5" stop-color="#475569" stop-opacity="0.14"/>
-<stop offset="1" stop-color="#0F172A" stop-opacity="0.4"/>
-</linearGradient>
-<linearGradient id="dw_card_primary" x1="240" y1="240" x2="536" y2="584" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#FFFFFF"/>
-<stop offset="1" stop-color="#E2E8F0"/>
-</linearGradient>
-<linearGradient id="dw_card_accent" x1="584" y1="240" x2="784" y2="408" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#5EEAD4"/>
-<stop offset="1" stop-color="#2DD4BF"/>
-</linearGradient>
-<linearGradient id="dw_card_secondary" x1="240" y1="456" x2="784" y2="784" gradientUnits="userSpaceOnUse">
-<stop offset="0" stop-color="#E2E8F0"/>
-<stop offset="1" stop-color="#CBD5E1"/>
+<linearGradient id="brne_tile_rim" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.16"/>
+<stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.05"/>
+<stop offset="1" stop-color="#000000" stop-opacity="0.3"/>
 </linearGradient>
 </defs>
 </svg>
