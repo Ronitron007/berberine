@@ -12,15 +12,11 @@
  *   template (`page.css`) must have each class of `src/ui`, because an agent page imports the parts.
  *   The values of `defaultVariants` of `cva` are variant names, not classes.
  * - `MARKERS` lists the classes that give no rule by design, each with its reason.
- * - The brand rules (docs/brand/README.md, spec `design.tokens`) for each part of `src/ui`: no shadow class, because the
- *   depth comes from the `brne-*` utilities of `src/glass.css`; no `ring-*` focus, because the focus mark is
- *   `outline-focus`; no Tailwind colour outside the palette and the token map, such as `bg-black` or `text-white`; no
- *   `rounded-full` outside `ROUND`. Each control in `FOCUSABLE` must write `outline-focus`, and each part in `PARTS`
- *   must be in the scan.
- * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings, and the tool sets the exit code.
- *   It reads each part and sheet of `SCAN_FOLDERS` and each sheet of the shell, but not the skin source, the token sheet,
- *   or a `brne-core` block. A finding is a fixed or named colour, a palette or Tailwind palette read, a token with no value
- *   in each skin, a Tailwind colour or palette class, a `dark:` or `text-destructive` class, `.dark`, or `data-ds-dark-theme`.
+ * - The brand rules (docs/brand/README.md, spec `design.tokens`) for each part of `src/ui`: no shadow class (depth comes
+ *   from the `brne-*` utilities of `src/glass.css`), no `ring-*` focus, no `rounded-full` outside `ROUND`. Each control in
+ *   `FOCUSABLE` writes `outline-focus`, and each part in `PARTS` is in the scan.
+ * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings of `SCAN_FOLDERS` and each sheet
+ *   of the shell (not the skin source, the token sheet, or a `brne-core` block); the tool sets the exit code.
  * Prints `brand-classes: pass` and exits 0 only when each class has a rule and the skin scan has no finding. Needs
  * `build:artifacts` and the shell build (`build:web`) first, as `page.css` imports the token sheets of `dist/tokens`.
  * It starts no host and needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the end.
@@ -42,25 +38,23 @@ const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve
 
 /** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
-/** The folders of the parts and the surfaces that the skin scan reads (`skins.checks`). */
-const SCAN_FOLDERS = ['berberine/shell/src/ui', 'berberine/shell/src/components', 'berberine/shell/src/main-widget',
-  'berberine/shell/src/setup', 'berberine/shell/src/dock', 'berberine/widget-kit/src']
-/** Custom properties of DSH that hold no colour. A part may read them, though no skin gives them. */
-const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code'])
-/** Properties whose colour gives only an alpha mask and paints no colour, such as `mask-image: linear-gradient(#000, transparent)`. */
+const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
+const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code']) // DSH properties with no colour, which no skin gives
+// The colour of a mask gives only alpha and paints nothing, such as `mask-image: linear-gradient(#000, transparent)`.
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
 /** The named colours of CSS Color 4. `transparent`, `currentcolor`, and the system colours, such as `CanvasText`, are not fixed colours. */
 const NAMED = new Set((
-  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue ' +
-  'darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise ' +
-  'darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ' +
-  'ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue ' +
-  'lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen ' +
-  'mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred ' +
-  'papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow ' +
-  'springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
-/** A fixed colour value: a hex colour or a colour function. */
-const FIXED = /(?:^|[^\w&-])(#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\()/
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon ' +
+  'darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon ' +
+  'lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen ' +
+  'mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell ' +
+  'sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
+/** A fixed colour value: a hex colour or a colour function. In a part, `HEX` alone fails only in a colour context. */
+const HEX = /(?:^|[^\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])/
+const FUNC = /(?:^|[^\w&-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/
+/** The JSX attributes and the style keys whose value is a colour: there a named colour or a hex value is a finding. */
+const COLOUR_ATTRS = /^(fill|stroke|color|stopColor|floodColor|lightingColor)$/
+const COLOUR_KEYS = /^(color|background|backgroundColor|border\w*Color|outlineColor|fill|stroke|caretColor|accentColor|textDecorationColor|boxShadow|textShadow)$/
 /** The Tailwind utilities that take a colour. */
 const COLOUR_UTILITY = '(?:bg|text|border(?:-[xytrblse])?|outline|fill|stroke|ring|ring-offset|from|via|to|decoration|divide|placeholder|caret|accent|shadow|inset-shadow|inset-ring)'
 /** A colour of the Tailwind palette, such as `blue-50` or `white`, and an opacity suffix: `/50`, `/12.5`, `/[0.5]`, or `/(--a)`. */
@@ -250,17 +244,26 @@ function readFindings(text, names) {
   return out
 }
 
-/** The findings of each string of a part, in `className`, a `const`, a record, or a style: each token is a class or a word.
- * A string that is one named colour (`fill="white"`) and a named colour in an arbitrary value (`bg-[white]`) are findings. */
-function stringFindings(text, names) {
+/** True when the string `node` is the value of a colour attribute (`fill="white"`) or of a colour key of an object. */
+function colourContext(node) {
+  const parent = ts.isJsxExpression(node.parent) ? node.parent.parent : node.parent
+  if (ts.isJsxAttribute(parent)) return COLOUR_ATTRS.test(parent.name.getText())
+  return ts.isPropertyAssignment(parent) && parent.initializer === node && COLOUR_KEYS.test(parent.name.getText().replace(/['"]/g, ''))
+}
+
+/** The findings of a string of a part. A colour class, a colour function, a colour in an arbitrary value, and a whole hex
+ * string fail anywhere. A named colour or another hex value fails only in a colour context or in a `color-mix()`. */
+function stringFindings(text, names, context = false) {
   const out = []
-  if (NAMED.has(text.trim().toLowerCase())) out.push(`the named colour ${JSON.stringify(text)}; read a skin token`)
+  const colour = context || text.includes('color-mix(')
+  if (HEX.test(text) && /^#[0-9a-fA-F]+$/.test(text.trim())) out.push(`the fixed colour ${text.trim()}; read a skin token`)
   for (const token of text.split(/\s+/)) {
     if (token === '') continue
     out.push(...classFindings(token, names))
     // A variant selects; it paints nothing. `[stroke='#ccc']:stroke-border` matches the colour that recharts writes.
     const value = utilityOf(token)
-    if (FIXED.test(value)) out.push(`the fixed colour ${token}; read a skin token`)
+    if (FUNC.test(value) || (HEX.test(value) && (colour || value.includes('[')))) out.push(`the fixed colour ${token}; read a skin token`)
+    if (colour && NAMED.has(token.replace(/[,;]$/, '').toLowerCase())) out.push(`the named colour ${token} in a colour value; read a skin token`)
     const named = (/\[([^\]]*)\]/.exec(value)?.[1].replace(/--[\w-]+/g, '').match(/[a-zA-Z]+/g) ?? []).find((word) => NAMED.has(word.toLowerCase()))
     if (named !== undefined) out.push(`the named colour ${named} in ${token}; read a skin token`)
     out.push(...readFindings(value, names))
@@ -272,16 +275,9 @@ function stringFindings(text, names) {
 
 /** The findings of one class of a part. */
 function classFindings(token, names) {
-  const out = [], parts = []
-  let depth = 0
-  let start = 0
-  for (let at = 0; at < token.length; at += 1) {
-    if (token[at] === '[') depth += 1
-    else if (token[at] === ']') depth -= 1
-    else if (token[at] === ':' && depth === 0) { parts.push(token.slice(start, at)); start = at + 1 }
-  }
-  const name = token.slice(start).replace(/^!/, '').replace(/!$/, '')
-  if (parts.includes('dark')) out.push(`the dark: class ${token}; the skin map gives the value of each skin`)
+  const out = []
+  const name = utilityOf(token).replace(/^!/, '').replace(/!$/, '')
+  if (/(^|:)dark:/.test(token.slice(0, token.length - utilityOf(token).length))) out.push(`the dark: class ${token}; the skin map gives the value of each skin`)
   if (new RegExp(`^text-destructive${OPACITY}$`).test(name)) out.push(`the class ${token}: text-destructive is the error fill; write text-destructive-text`)
   if (TAILWIND_COLOUR.test(name)) out.push(`the Tailwind colour class ${token}; use a class of a skin token`)
   const palette = [...names.palette].map((entry) => entry.slice('--bb-'.length)).sort((a, b) => b.length - a.length)
@@ -290,13 +286,17 @@ function classFindings(token, names) {
   return out
 }
 
-/** The findings of one part: each string literal and each part of each template string of the file. */
+/** The findings of one part: each string literal, and each template string with its string literals put in place
+ * (`bg-${'blue'}-50` gives `bg-blue-50`). Another `${}` becomes a space, so it never makes a class. */
 function partFindings(file, names) {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const out = []
   const visit = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names))
-    else if (ts.isTemplateExpression(node)) for (const text of [node.head.text, ...node.templateSpans.map((span) => span.literal.text)]) out.push(...stringFindings(text, names))
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names, colourContext(node)))
+    else if (ts.isTemplateExpression(node)) {
+      const text = node.head.text + node.templateSpans.map((span) => (ts.isStringLiteral(span.expression) ? span.expression.text : ' ') + span.literal.text).join('')
+      out.push(...stringFindings(text, names, colourContext(node)))
+    }
     ts.forEachChild(node, visit)
   }
   visit(source)
@@ -322,7 +322,7 @@ function sheetFindings(file, names) {
     const where = `${decl.prop}: ${decl.value}`.slice(0, 160)
     out.push(...readFindings(decl.value, names).map((finding) => `${finding} (${where})`))
     if (MASK.test(decl.prop)) return
-    if (FIXED.test(decl.value)) out.push(`a fixed colour value; read a skin token (${where})`)
+    if (HEX.test(decl.value) || FUNC.test(decl.value)) out.push(`a fixed colour value; read a skin token (${where})`)
     const named = (decl.value.replace(/var\([^)]*\)/g, '').match(/(?<![\w-])[a-zA-Z]+(?![\w-])/g) ?? []).find((word) => NAMED.has(word.toLowerCase()))
     if (named !== undefined) out.push(`the named colour ${named}; read a skin token (${where})`)
   })
