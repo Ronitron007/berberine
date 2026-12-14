@@ -106,10 +106,17 @@ import { migrateDataHome } from './berberine-migration.ts'
 import { homedir } from 'node:os'
 import { useBerberineUserData } from './berberine-user-data.ts'
 import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
+// berberine-trim: added import; startup_telemetry.log_file.
+import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
 const userDataFolders = useBerberineUserData(app)
+
+// berberine-trim: added lines; startup_telemetry.log_file. The log file of this start. Its lines wait in memory until
+// main() opens it after the migration of the data home.
+const logFile = new BerberineLogFile()
+copyConsole(logFile)
 
 /** berberine trace: the start-up steps for `POST /api/trace` (`floating_widget.sources`). */
 const traceSteps = new DesktopTraceSteps()
@@ -466,6 +473,8 @@ async function main(): Promise<void> {
     }
   }
   for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
+  // berberine-trim: added line; startup_telemetry.log_file. After the migration, so the home does not move under the file.
+  logFile.open(join(resolveDshHome(undefined, process.env), 'berberine', 'logs'), new Date(performance.timeOrigin), process.pid)
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
@@ -724,6 +733,8 @@ async function main(): Promise<void> {
       onShortcuts: request => widgetShortcuts.answer(request),
       // berberine-trim: added option; main_widget.widgets.list. A row click of the panel brings its window to the front.
       onFront: slug => frontWindow(windowOfPage(widgetWindows.captureTarget(slug)?.page)),
+      // berberine-trim: added option; startup_telemetry.log_file.
+      onOutputLine: (source, line) => { logFile.line(source, line) },
     })
     return {
       start: async () => {
