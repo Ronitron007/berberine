@@ -79,7 +79,7 @@ These items come from the code on 2026-12-14.
 
 - The server reads the file at its start. A file that does not parse counts as empty, and the server logs one warning.
 
-- The file holds at most the 64 names of the newest calls, as the memory map does now.
+- The file holds at most the 256 names of the newest calls, as the memory map does (`MAX_LAST_REQUEST_NAMES`). The code is `berberine/mcp/src/agents-seen.ts`.
 
 - A row shows the time of the last call, such as "Last call 2 h ago".
 
