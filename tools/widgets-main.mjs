@@ -53,6 +53,7 @@
  *   claude-code answers in at most 1 s with the change that runs. A second connectApp gives connect-busy, and a mutation
  *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
  *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
+ * - first_run.connect.drift and first_run.connect.check: the Repair of an entry of another home, and checkAdapter (tools/widgets-main-check-adapter.mjs).
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -1313,6 +1314,7 @@ async function connectPart(port) {
     codex.body?.result?.ok === true && outcome?.ok === false && outcome.code === 'cli-not-found' && outcome.command === `codex mcp add berberine -- ${fixedPath} --app codex`
       && typeof outcome.message === 'string' && failed.entry === false,
     JSON.stringify({ answer: codex.body, change: failed?.change }))
+  await import('./widgets-main-check-adapter.mjs').then(({ checkAdapterPart }) => checkAdapterPart({ route, check, home, osHome }))
 }
 
 /**

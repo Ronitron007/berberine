@@ -54,7 +54,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 import { askFront, askMain, askQuit } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
-import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD, type ChatAppId, type ConnectOutcome } from './connect/index.ts'
+import { connectActions } from './connect/actions.ts'
+import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD } from './connect/index.ts'
 
 export const name = 'berberine-widget-main'
 export const inject = ['widgets', 'widgetRecords']
@@ -82,7 +83,7 @@ export const CATALOG = 'berberine-main@1'
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
  * one closed line (`main_widget.settings`). The query `connectApps` feeds the Connect tab (`connect.wizard`). The buttons of `ConnectApps` call
- * `connectApp` and `disconnectApp`, then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
+ * `connectApp` and `disconnectApp` (also Repair, `first_run.connect.drift`), and `checkAdapter` (`first_run.connect.check`), then run `refresh`. `ConnectApps` runs `refresh` each second while a change runs
  * (`connect.wizard.async`), and while the panel shows a row that waits for the first call. The runtime also sends a
  * `data` frame to the page of main on each change of another widget. The page runs each query on a frame only while the
  * panel is open, and one time when the panel opens (`main_widget.refresh.open`).
@@ -207,38 +208,8 @@ const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
 
-/** An add or a removal of the entry `berberine` of one chat app. */
-export type ConnectKind = 'add' | 'remove'
-
-/** The end of a change: the outcome of the writer, or `handler-error` for a defect of the writer. */
-export type ConnectResult = ConnectOutcome | { ok: false, code: 'handler-error', message: string }
-
-/**
- * connect.wizard.async: the change of one chat app that runs now, or the end of its last change. The times are in ms
- * since the epoch. A done change keeps `startedAt`: the page shows Connected after an add only for a request at or
- * after that time, because the chat app can call between the write of its config and the end of the change.
- */
-export type ConnectChange =
-  | { state: 'running', kind: ConnectKind, startedAt: number }
-  | { state: 'done', kind: ConnectKind, startedAt: number, endedAt: number, outcome: ConnectResult }
-
-/** One chat app in the answer of `connectApps` (`connect.writers.actions`). The page derives the state of the row. */
-export interface ConnectAppRow {
-  id: ChatAppId
-  name: string
-  /** The app bundle or the CLI of the chat app is on this computer. */
-  found: boolean
-  /** The config of the chat app has the entry `berberine`, and the entry is not off (Codex `enabled = false`). */
-  entry: boolean
-  /** The exact entry that Connect writes, or the exact command that it runs. */
-  preview: string
-  /** What the chat app needs after the add, such as a restart. */
-  afterAdd: string
-  /** The time of the last request of this chat app at the MCP server. It stays after a host restart (`first_run.connect.seen`). */
-  lastRequestAt?: number
-  /** The change that runs now, or the end of the last change since the host started. */
-  change?: ConnectChange
-}
+export type { AdapterCheck, ConnectAppRow, ConnectChange, ConnectKind, ConnectResult } from './connect/actions.ts'
+export type { AdapterCheckCode, AdapterCheckResult } from './connect/check.ts'
 
 /** The status of the login item that macOS gives (`main_widget.settings`). Same values as `apps/desktop/src/berberine-login-item.ts`. */
 export type LoginItemStatus = 'enabled' | 'requires-approval' | 'not-registered' | 'not-found'
@@ -792,51 +763,11 @@ export function apply(ctx: Context): void {
   void migrateConnectEntries(hostConnectEnv(), resolveDshHome(), join(resolveDshHome(), 'berberine', RENAME_AGENTS_RECORD))
     .then((lines) => { for (const line of lines) ctx.logger.info(`widget-main: rename: ${line}`) })
     .catch((error: unknown) => { ctx.logger.warn('widget-main: rename: the entries of the chat apps were not moved', error) })
-  /**
-   * connect.wizard.async: the change of each chat app. One change at a time for each chat app, so two clicks never race
-   * on one config file. Each chat app has its own config, so the changes of two chat apps can run together.
-   */
-  const connectChanges = new Map<ChatAppId, ConnectChange>()
-
-  /** connect.writers.actions: each chat app of the first set, with its entry, its last request, and its change. */
-  async function connectApps(): Promise<{ apps: ConnectAppRow[] }> {
-    const mcp = ctx.get('mcpSettings')
-    const last = mcp === undefined ? {} : host(() => mcp.lastRequests())
-    const path = adapterPath(resolveDshHome())
-    const apps = await Promise.all(CHAT_APP_IDS.map(async (id): Promise<ConnectAppRow> => {
-      const writer = writers[id]
-      const [isFound, entry] = await Promise.all([writer.detect(), writer.state()])
-      const at = last[id]
-      const change = connectChanges.get(id)
-      return {
-        id, name: writer.name, found: isFound, entry, preview: writer.preview(path), afterAdd: writer.afterAdd,
-        ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }),
-      }
-    }))
-    return { apps }
-  }
-
-  /**
-   * connect.wizard.async: start an add or a removal of the entry of one chat app, and answer at once with the change.
-   * The action does not wait for the writer: a CLI writer can run for 60 s, and the mutation queue of main would hold
-   * each other action of main that long (connect_blocks_main_queue). The page reads the end in `connectApps`.
-   */
-  function startConnectChange(id: ChatAppId, kind: ConnectKind): { app: ChatAppId, change: ConnectChange } {
-    const writer = writers[id]
-    if (connectChanges.get(id)?.state === 'running') refuse('connect-busy', `${writer.name} has a change that runs now; try again when it ends`)
-    const change: ConnectChange = { state: 'running', kind, startedAt: Date.now() }
-    connectChanges.set(id, change)
-    // A writer gives each expected failure as its outcome, so a throw is a defect. It must still end the change, or the
-    // row stays busy, and a rejection with no handler ends the host.
-    void Promise.resolve()
-      .then(() => kind === 'add' ? writer.add(adapterPath(resolveDshHome())) : writer.remove())
-      .catch((error: unknown): ConnectResult => {
-        ctx.logger.error(`widget-main: the ${kind} of the entry of ${id} failed with a defect`, error)
-        return { ok: false, code: 'handler-error', message: error instanceof Error ? error.message : String(error) }
-      })
-      .then((outcome) => { connectChanges.set(id, { state: 'done', kind, startedAt: change.startedAt, endedAt: Date.now(), outcome }) })
-    return { app: id, change }
-  }
+  /** The actions of the Connect tab (`connect.writers.actions`, `first_run.connect.check`). */
+  const connect = connectActions({
+    writers, adapterPath: () => adapterPath(resolveDshHome()), logger: ctx.logger, busy: (message) => refuse('connect-busy', message),
+    lastRequests: () => { const mcp = ctx.get('mcpSettings'); return mcp === undefined ? {} : host(() => mcp.lastRequests()) },
+  })
 
   /** Set the login item through Electron main, which reads its status back. A dev run refuses with `dev-run`. */
   async function setLoginItem(open: boolean): Promise<LoginItemSetting> {
@@ -868,9 +799,10 @@ export function apply(ctx: Context): void {
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
       { name: 'kitRemove', kind: 'mutation', args: kitRemoveInput, handler: ({ name }) => answer(() => startKitChange({ kind: 'remove', name })) },
       { name: 'setRefuseBuilds', kind: 'mutation', args: refuseBuildsInput, handler: ({ names }) => answer(() => setRefuseBuilds(names)) },
-      { name: 'connectApps', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: connectApps },
-      { name: 'connectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'add')) },
-      { name: 'disconnectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => startConnectChange(app, 'remove')) },
+      { name: 'connectApps', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: connect.connectApps },
+      { name: 'connectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => connect.startConnectChange(app, 'add')) },
+      { name: 'disconnectApp', kind: 'mutation', args: connectInput, handler: ({ app }) => answer(() => connect.startConnectChange(app, 'remove')) },
+      { name: 'checkAdapter', kind: 'mutation', handler: () => answer(() => connect.startAdapterCheck()) },
       {
         name: 'program',
         kind: 'query',
