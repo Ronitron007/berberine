@@ -272,7 +272,7 @@ The run read the facts as follows:
 
 The run called the code of Electron main over its inspector. It did not click the dock or the panel. A key combination of ⌃← or ⌃→ changed the desktop. In this section, Desktop A is the home Space of `sample`, and Desktop B is the other desktop.
 
-The operator used the Mac during part of the run. One run of `results.bring_here` gave no clear result, because the Space changed during it. The run does not count it.
+The operator used the Mac during part of the first run. One run of `results.bring_here` gave no clear result, because the Space changed during it. The run does not count it. A second run on the same day did the switcher spikes with no use of the Mac by the operator. TextEdit took the place of Safari.
 
 | Spike | Result | Runs |
 |---|---|---|
@@ -284,12 +284,16 @@ The operator used the Mac during part of the run. One run of `results.bring_here
 | `results.full_screen_normal` | A change of the layer to `normal` in a full-screen Space keeps the window in that Space. When that Space closes, the window moves to a desktop and stays shown. The spike list did not have this step. | 1 |
 | `results.new_window_space` | `close` and then `open` of the window, the calls of Turn off and Turn on, put the new window on Desktop B. The run did not quit and start the app. | 2, 1 with no clear result |
 | `results.panel_close` | The panel opened on Desktop B and closed by a click, through `open()` and `hideWindow()` of the menu bar. Finder was the front app again. `sample` stayed on Desktop A and showed there. | 1 |
-| `results.switcher_keys` | `globalShortcut.register` gives true for `Control+Alt+Tab`, `Control+Alt+Shift+Tab`, `Alt+Tab`, and `Command+Tab`. The run did not press the keys, because the operator used the Mac. | 1 |
-| `results.not_run` | `spike.switcher_panel` and `spike.fast_tap` did not run, because the operator used the Mac. `spike.other_display` did not run, because the Mac had one display. | 0 |
+| `results.switcher_keys` | `globalShortcut.register` gives true for `Control+Alt+Tab`, `Control+Alt+Shift+Tab`, `Alt+Tab`, and `Command+Tab`. With TextEdit in front, three presses of each of the first three keys gave three calls. One press of ⌘Tab gave no call, because the app switcher of macOS took the key and put another app in front. Thus a `true` from `register` does not prove that a key works. | 1 |
+| `results.switcher_panel` | The test window had the type `panel`. One press of ⌃⌥Tab ran `show()` and `focus()`, and the window had the focus 16 ms after the call. The page got the `keyup` of Alt and of Control. TextEdit stayed the front app, but the panel held the keys. After Escape hid the panel, typed text went into TextEdit. The run sent Escape into the page from Electron main, because the tool refuses a key while a window of berberine holds the keys. | 1 |
+| `results.fast_tap` | Twelve presses of ⌃⌥Tab each showed the panel, and the page got the release each time. The release came 25 ms to 32 ms after the call. Two presses were 75 ms apart, and ten presses were about 200 ms apart. The tool did not allow more fast presses, because the panel held the keys at the next press. No press lost its release. A person holds keys longer than the tool, so this is a hard case (inferred). | 12 |
+| `results.not_run` | `spike.other_display` did not run, because the Mac had one display. The quit and start of `spike.new_window_space` and the full-screen part of `spike.bring_here` did not run. | 0 |
 
 The results change the document as follows:
 
 - `path.bring_here` now has the form that passed.
+
+- The switcher of `dock_spaces.switcher.recommendation` works without Accessibility permission. ⌃⌥Tab reaches the app, and a `panel` window reads the release of ⌃⌥ while the app in front stays in front. ⌘Tab is not available.
 
 - `case.one.top.full_screen` needs no change of `setLayer` for TextEdit. Safari did not get a test (inferred).
 
