@@ -38,9 +38,11 @@ The session settled these points, because the operator did not decide them. The 
 
 - A widget with a stale page shows Reload in the panel. A seed widget with a stale page installs again at a host start (`skins.old_pages`).
 
+- Reload in the panel is an act of the operator. Thus the action `reload` of `main` does not need the mode `library` (`skins.old_pages`).
+
 - One file, the skin source, holds each colour value (`skins.source`).
 
-A fresh reviewer read this spec on 2026-12-14 at commit `994edb5249`. The parts `skins.today`, `skins.rule`, `skins.source`, `skins.tokens`, `skins.dark`, `skins.switch`, `skins.surfaces`, `skins.old_pages`, `skins.checks`, and `skins.foresight` hold the fixes for its findings.
+A fresh reviewer read this spec on 2026-12-14 at commit `994edb5249`. The parts `skins.today`, `skins.rule`, `skins.source`, `skins.tokens`, `skins.dark`, `skins.switch`, `skins.surfaces`, `skins.old_pages`, `skins.checks`, and `skins.foresight` hold the fixes for its findings. A second fresh reviewer verified the fixes at commit `86b2a5de87`, and the same parts hold the fixes for its gaps.
 
 
 ## What exists today `skins.today`
@@ -49,15 +51,15 @@ A read at commit `d8ea684e71` verified each line.
 
 | Item | State |
 |---|---|
-| The parts | Most colours come from a custom property. Some parts hold a fixed colour. `components/alert.tsx` uses Tailwind blue, green, and amber classes with `dark:` classes. `ui/badge.tsx`, `ui/switch.tsx`, `ui/slider.tsx`, `ui/dialog.tsx`, and `ui/button.tsx` use palette classes, such as `text-flashbang`, `border-ink`, and `bg-ink/40`. |
+| The parts | Most colours come from a custom property. Some parts hold a fixed colour. `components/alert.tsx` uses Tailwind blue, green, and amber classes with `dark:` classes. `ui/alert.tsx`, `ui/badge.tsx`, `ui/switch.tsx`, `ui/slider.tsx`, `ui/dialog.tsx`, and `ui/button.tsx` use palette classes, such as `border-berry`, `text-flashbang`, `border-ink`, and `bg-ink/40`. `ui/button.tsx` also has `dark:` classes. |
 | The cream | It is the skin map of `body` in `berberine/shell/src/berberine-tokens.css`. |
 | The charcoal | It is a second skin map in the same file, under `body[data-ds-dark-theme]`. |
 | The attribute `data-ds-dark-theme` | No widget page sets it. Thus the charcoal never shows (`berberine/shell/tests/contrast.spec.mjs`, finding `dark_tokens_unreachable`). |
 | The header, the menu, and the tips | One sheet with fixed light values (`apps/desktop/src/berberine-window-bar.ts`, `BAR_PAGE`, and `berberine-window-tips.ts`, `TIP_SHEET`). The page is a `data:` page with the policy `default-src 'none'`. Thus it cannot load a sheet of the shell. |
 | The dock | A page of the shell with its own sheet, `berberine/shell/src/dock/dock.css`. The sheet has fixed light values and `color-scheme: light`. It does not load the token map. |
-| The panel and the setup window | They load `src/styles.css`, so they use the token map. `setup/setup.css` holds two fixed colour values. |
+| The panel and the setup window | They load `src/styles.css`, so they use the token map. `setup/setup.css` reads palette colours directly and holds fixed `rgb()` values. Its dark blocks are under `body[data-ds-dark-theme]`, so they never show. |
 | The fill of a widget window | It is `#FFFFFF` (`apps/desktop/src/berberine-windows.ts`). |
-| The error colour | One token, `--dsw-alias-state-error-primary`, gives the error fill (`--destructive`) and the error text. |
+| The error colour | One token, `--dsw-alias-state-error-primary`, gives the error fill (`--destructive`) and the error text. The parts and the panel write error text with the class `text-destructive`, which reads the fill. |
 | The red on charcoal | The Berry fill gives 2.65:1 on the charcoal plate. Text needs 4.5:1. |
 | `glass.css` and `main-widget/main.css` | They read some palette colours directly, such as `var(--bb-bark)`. These values do not change with the skin. |
 | The name of a page build | It hashes the kit version, the name and the version of each core package, and the page files (`berberine/mcp/src/page-gate.ts`, `buildHash`). The version of `@berberine/shell` and of `@berberine/widget-kit` is always `0.0.0`. |
@@ -111,9 +113,11 @@ A skin token is each custom property that a skin map sets. These are the groups:
 
 - The error fill and the error text are two skin tokens. Today one token gives both (`skins.today`).
 
+- The token map gives the error text its own shadcn name. Each `text-destructive` class of the shell changes to the class of that name. The class `bg-destructive` keeps the error fill.
+
 - The Alert gets the tokens of info, success, and warning in place of its Tailwind colour classes.
 
-- The palette classes of the Badge, the Switch, the Slider, the Dialog, and the Button become skin tokens.
+- The palette classes of the Alert of `ui/`, the Badge, the Switch, the Slider, the Dialog, and the Button become skin tokens.
 
 - The border of the accent fill and its pressed fill become skin tokens. Today `glass.css` reads Bark and Root for them.
 
@@ -181,7 +185,7 @@ flowchart LR
 
 - A missing key means `system`.
 
-- Electron main reads the key `skin.mode` from `settings.json` at its start, before it makes a window. It only reads the file, as it reads the file `connect-seen` of the data home.
+- Electron main reads the key `skin.mode` from `settings.json` at its start, before it makes a window. It only reads the file. It gets the data home from `resolveDshHome`, as the host does.
 
 - The host sends each later change to Electron main with the IPC message `berberine-skin`.
 
@@ -218,11 +222,15 @@ flowchart LR
 
 - In the dark skin, the header and the window fill of that page are dark. Thus the page shows a cream card in a dark frame (inferred).
 
-- Each page build records the hash of the shell files that it used (`skins.foresight`). When that hash is not the hash of the shell of the app, the page is a stale page.
+- The page gates write the shell hash of each build in a record in the folder of the slug, outside the served build (`skins.foresight`). Today the gates keep only the name of the build, which mixes the page files in (`skins.today`).
+
+- When the shell hash of the live build is not the shell hash of the app, the page is a stale page. A build with no record is a stale page.
 
 - The query `widgets` of `main` marks a widget with a stale page. Its row in the panel shows Reload, as the row of a failed widget does.
 
 - Reload calls the action `reload` of `main`. That action builds the page again from the source folder of the widget and keeps the state.
+
+- The action `reload` of `main` runs as the app, as a seed install does. Thus it works when the mode `library` is off. Today it gives `mode-off` for a page widget in that case (`berberine/mcp/src/creation.ts`, `installNow`). The tool `widget_reload` keeps the mode check.
 
 - At a host start, the seed install also installs a seed widget again when its page is stale. Thus `canvas` gets both skins with no step of the operator. A seed widget that the operator removed stays removed.
 
@@ -246,17 +254,17 @@ Each check can fail.
 
 - A new check with no host reads each sheet and each part of the shell and of `widget-kit`, and each page of Electron main. The shell folders are `src/ui`, `src/components`, `src/main-widget`, `src/setup`, and `src/dock`.
 
-- That check fails on a colour value outside the skin source, a palette read, a Tailwind colour class, and a `dark:` class. It also fails when a colour token that a file reads has no value in one of the skins.
+- That check fails on a colour value outside the skin source, a palette read, and a Tailwind colour class. It fails on a `dark:` class and on a `text-destructive` class. It also fails when a colour token that a file reads has no value in one of the skins.
 
 - The vitest specs of Electron main check the start and the message. Electron main must read `skin.mode` before it makes a window. Each of the three values must give the same value of `nativeTheme.themeSource`. The message `nativeThemeSet` of the DSH window must change nothing. The fill of a widget window must follow the skin.
 
-- `tools/widgets-main.mjs` checks `setSkin`: each of the three values, a refused value, and the other keys of `settings.json`. It also checks that the query `widgets` marks a stale page, and that `reload` clears the mark.
+- `tools/widgets-main.mjs` checks `setSkin`: each of the three values, a refused value, and the other keys of `settings.json`. It also checks that the query `widgets` marks a stale page, and that `reload` clears the mark, also with the mode `library` off.
 
 - `tools/page-rebuild.mjs` checks the name of a page build for the same sources. A change of one token value must give a new build, and a change of one part must give a new build.
 
 - `DSH_SMOKE_CANVAS=1` also starts one time with a stale page of `canvas`. The start must build that page again.
 
-- A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, each of these surfaces must have the dark card colour: the page of `sample`, its header, the menu of the header, a tip, the dock, and the panel. With `light`, the card must be `rgb(255, 255, 255)` and the text must be Ink.
+- A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, the page of `sample`, its header, and the menu of the header must have the dark card colour. So must a tip, the dock, and the panel. With `light`, the card must be `rgb(255, 255, 255)` and the text must be Ink.
 
 - In the same run, a change of the setting must show with no reload. With `system`, `nativeTheme.themeSource` must be `system`. The image of `widget_screenshot` in the dark skin must differ from the image in the light skin. The check saves a screenshot of each surface in each skin in `$TMPDIR/berberine-skins/`.
 
@@ -270,11 +278,11 @@ The operator asked on 2026-12-12 for a little foresight in this version. The ses
 
 - The key is `skin.mode`, not `skin`. A later skin can have a light skin map and a dark skin map. Then a second key, `skin.name`, names the skin, and `skin.mode` stays.
 
-- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. These files are `page.css`, the token sheets in `dist/tokens/`, the parts, the library, and the source of `widget-kit`.
+- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. The first group is `page.css` and each file that an `@import` or an `@source` line of `page.css` names. The second group is each file that `@berberine/shell` exports, with its imports in the shell. The third group is the source of `widget-kit`. The list in this spec has no file names, because `page.css` and the exports are the authority.
 
 - Today the name hashes only the version of each core package, and these two versions are always `0.0.0` (`skins.today`). Thus each later change of a skin or of a part makes the next install build the page again. No person raises a version by hand.
 
-- Each page build records that hash of the shell files. Thus the host knows a stale page with no build (`skins.old_pages`).
+- This hash of the shell files is the shell hash. The page gates store it for each build, apart from the name of the build. Thus the host knows a stale page with no build (`skins.old_pages`).
 
 - The host keeps the source folder of each agent widget, which `widget_describe` gives as `source`. Thus a later action can run the build again for each slug. This version adds no such action.
 
