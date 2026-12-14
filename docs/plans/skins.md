@@ -60,7 +60,7 @@ flowchart LR
 
 - `skins.clean_parts`, `skins.main_pages`, and `skins.guide_text` all change `tools/brand-classes.mjs`. Thus they run one after the other.
 
-- From `skins.build_source` until `skins.setting` merges, the theme source is `light`. Thus each surface of `main` shows the light skin, also on a Mac with the dark appearance, and `main` never shows a mix of the two skins. A release build can start between two units. Such a build has the light skin only.
+- From `skins.build_source` until `skins.setting` merges, the theme source is `light`. Thus each surface of `main` shows the light skin, also on a Mac with the dark appearance. `main` never shows a mix of the two skins. A release build can start between two units. Such a build has the light skin only.
 
 - The dark skin shows in the app only after `skins.setting` merges. Until then, only the checks show it.
 
