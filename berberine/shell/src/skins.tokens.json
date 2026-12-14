@@ -1,0 +1,658 @@
+{
+  "$description": "The skin source of berberine (spec skins, part skins.source). scripts/skins.ts writes src/berberine-tokens.css and src/skins.json from this file with Style Dictionary. Edit only this file, then run: corepack pnpm --filter @berberine/shell run skins",
+  "palette": {
+    "$description": "The brand palette (docs/brand/README.md) and the structural colours of each skin. :root gets each entry as a custom property. A skin points at an entry with an alias.",
+    "bb-ink": {
+      "$type": "color",
+      "$value": "#0A0A0B"
+    },
+    "bb-flashbang": {
+      "$type": "color",
+      "$value": "#F3F0E6"
+    },
+    "bb-bone": {
+      "$type": "color",
+      "$value": "#E8E2D2"
+    },
+    "bb-hive": {
+      "$type": "color",
+      "$value": "#FFC41F",
+      "$description": "Fill only: never yellow text on light (1.46:1 on the light page)."
+    },
+    "bb-root": {
+      "$type": "color",
+      "$value": "#C99A0E"
+    },
+    "bb-bark": {
+      "$type": "color",
+      "$value": "#8A6608"
+    },
+    "bb-berry": {
+      "$type": "color",
+      "$value": "#8E1D1D"
+    },
+    "bb-berry-fill": {
+      "$type": "color",
+      "$value": "#A33A32"
+    },
+    "bb-ok-dark": {
+      "$type": "color",
+      "$value": "#7A8A32"
+    },
+    "bb-ok-light": {
+      "$type": "color",
+      "$value": "#5C6B24"
+    },
+    "bb-light-page": {
+      "$type": "color",
+      "$value": "#F4F5F6",
+      "$description": "The white of the operator (skins.decisions): the page and a card of the light skin."
+    },
+    "bb-light-fill": {
+      "$type": "color",
+      "$value": "#E8EAED"
+    },
+    "bb-light-well": {
+      "$type": "color",
+      "$value": "#FCFCFD"
+    },
+    "bb-light-hair": {
+      "$type": "color",
+      "$value": "#D9DCE0"
+    },
+    "bb-light-line": {
+      "$type": "color",
+      "$value": "#76767C"
+    },
+    "bb-light-muted": {
+      "$type": "color",
+      "$value": "#5C5C61"
+    },
+    "bb-light-warn-text": {
+      "$type": "color",
+      "$value": "#6E5206"
+    },
+    "bb-light-shadow": {
+      "$type": "color",
+      "$value": "rgba(0, 0, 0, 0.14)"
+    },
+    "bb-light-hilite": {
+      "$type": "color",
+      "$value": "rgba(255, 255, 255, 0.7)"
+    },
+    "bb-charcoal-bg": {
+      "$type": "color",
+      "$value": "#0A0A0B"
+    },
+    "bb-charcoal-bg2": {
+      "$type": "color",
+      "$value": "#121214"
+    },
+    "bb-charcoal-plate": {
+      "$type": "color",
+      "$value": "#1A1A1D"
+    },
+    "bb-charcoal-well": {
+      "$type": "color",
+      "$value": "#141416"
+    },
+    "bb-charcoal-muted": {
+      "$type": "color",
+      "$value": "#8A8578"
+    },
+    "bb-charcoal-line": {
+      "$type": "color",
+      "$value": "#7A766C"
+    },
+    "bb-charcoal-hair": {
+      "$type": "color",
+      "$value": "#2A2A2E"
+    },
+    "bb-charcoal-panel-mist": {
+      "$type": "color",
+      "$value": "#161618"
+    },
+    "bb-charcoal-error-text": {
+      "$type": "color",
+      "$value": "#E5766C",
+      "$description": "The error text of the dark skin: 5.90:1 on the charcoal card. Never a fill."
+    },
+    "bb-charcoal-ok-text": {
+      "$type": "color",
+      "$value": "#9DAF4A"
+    },
+    "bb-charcoal-shadow": {
+      "$type": "color",
+      "$value": "rgba(0, 0, 0, 0.55)"
+    },
+    "bb-charcoal-hilite": {
+      "$type": "color",
+      "$value": "rgba(255, 255, 255, 0.05)"
+    },
+    "bb-ink-veil": {
+      "$type": "color",
+      "$value": "rgba(10, 10, 11, 0.4)",
+      "$description": "The backdrop of a Dialog: Ink at 40%."
+    },
+    "bb-flashbang-bg": {
+      "$type": "color",
+      "$value": "#F3F0E6",
+      "$description": "The cream of the old light skin. Only setup/setup.css reads bb-flashbang-bg, bb-flashbang-muted, and bb-flashbang-panel-mist, until skins.clean_parts."
+    },
+    "bb-flashbang-muted": {
+      "$type": "color",
+      "$value": "#5A574E"
+    },
+    "bb-flashbang-panel-mist": {
+      "$type": "color",
+      "$value": "#F6F3EA"
+    }
+  },
+  "shared": {
+    "$description": "The values that each skin shares. root goes on :root, and body goes on body before the light skin map.",
+    "root": {
+      "bb-radius": {
+        "$type": "dimension",
+        "$value": "6px"
+      },
+      "bb-radius-sm": {
+        "$type": "dimension",
+        "$value": "4px"
+      },
+      "bb-radius-xs": {
+        "$type": "dimension",
+        "$value": "3px"
+      },
+      "bb-radius-lg": {
+        "$type": "dimension",
+        "$value": "8px"
+      },
+      "bb-radius-xl": {
+        "$type": "dimension",
+        "$value": "12px"
+      },
+      "bb-radius-panel": {
+        "$type": "dimension",
+        "$value": "16px"
+      },
+      "bb-font-brand": {
+        "$type": "fontFamily",
+        "$value": "'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif",
+        "$description": "The wordmark and heading face (docs/brand/README.md, Wordmark). styles.css loads it; an agent page falls back."
+      },
+      "bb-focus-width": {
+        "$type": "dimension",
+        "$value": "2px"
+      },
+      "bb-focus-offset": {
+        "$type": "dimension",
+        "$value": "3px"
+      }
+    },
+    "body": {
+      "$description": "The DSH radius scale takes the berberine radius. DSH declares it on :root, so body wins.",
+      "dsw-radius-xs": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius-xs}"
+      },
+      "dsw-radius-sm": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius-sm}"
+      },
+      "dsw-radius-md": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius}"
+      },
+      "dsw-radius-lg": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius-lg}"
+      },
+      "dsw-radius-xl": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius-xl}"
+      },
+      "dsw-radius-panel": {
+        "$type": "dimension",
+        "$value": "{shared.root.bb-radius-panel}"
+      }
+    }
+  },
+  "skin": {
+    "light": {
+      "$description": "The light skin (skins.light): the white #F4F5F6, Ink text, and yellow accents. It is the skin map of body.",
+      "dsw-alias-bg-base": {
+        "$type": "color",
+        "$value": "{palette.bb-light-page}",
+        "$description": "The page."
+      },
+      "dsw-alias-bg-layer-1": {
+        "$type": "color",
+        "$value": "{palette.bb-light-page}",
+        "$description": "A card."
+      },
+      "dsw-alias-bg-layer-2": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "A popover."
+      },
+      "dsw-alias-bg-skeleton": {
+        "$type": "color",
+        "$value": "{palette.bb-light-well}",
+        "$description": "The well: the fill of a field."
+      },
+      "dsw-alias-interactive-bg-hover": {
+        "$type": "color",
+        "$value": "{palette.bb-light-well}",
+        "$description": "The hover fill."
+      },
+      "dsw-alias-interactive-bg-hover-solid": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The secondary fill and the muted fill."
+      },
+      "dsw-alias-state-warn-bg": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The fill of a shell notice."
+      },
+      "dsw-alias-markdown-inline-code": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The fill of the program text and the state viewer."
+      },
+      "bb-backdrop": {
+        "$type": "color",
+        "$value": "{palette.bb-ink-veil}",
+        "$description": "The backdrop of a Dialog."
+      },
+      "dsw-alias-label-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The text."
+      },
+      "dsw-alias-label-secondary": {
+        "$type": "color",
+        "$value": "{palette.bb-light-muted}",
+        "$description": "The muted text."
+      },
+      "dsw-alias-label-tertiary": {
+        "$type": "color",
+        "$value": "{palette.bb-light-muted}",
+        "$description": "The muted text."
+      },
+      "dsw-alias-label-primary-inverted": {
+        "$type": "color",
+        "$value": "{palette.bb-light-page}",
+        "$description": "The text on a fill of the text colour."
+      },
+      "dsw-alias-link": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "A link."
+      },
+      "dsw-alias-state-business-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The action kind query and a number of the state viewer."
+      },
+      "dsw-alias-state-done-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
+        "$description": "A boolean of the state viewer. Yellow text is allowed on charcoal: Root on Ink is 7.64:1."
+      },
+      "dsw-alias-button-primary-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The accent fill."
+      },
+      "dsw-alias-button-primary-text": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The text on the accent fill."
+      },
+      "dsw-alias-button-primary-border": {
+        "$type": "color",
+        "$value": "{palette.bb-bark}",
+        "$description": "The border of the accent fill: yellow needs a border on light."
+      },
+      "bb-accent-pressed": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The pressed accent fill."
+      },
+      "dsw-alias-brand-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The brand colour."
+      },
+      "dsw-alias-border-l1": {
+        "$type": "color",
+        "$value": "{palette.bb-light-hair}",
+        "$description": "The hairline."
+      },
+      "dsw-alias-border-l2": {
+        "$type": "color",
+        "$value": "{palette.bb-light-line}",
+        "$description": "The line of a field."
+      },
+      "dsw-alias-border-l3": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "A strong line."
+      },
+      "bb-thumb-border": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The border of a Slider or Switch thumb: it is on the accent fill in each skin."
+      },
+      "bb-focus": {
+        "$type": "color",
+        "$value": "{palette.bb-bark}",
+        "$description": "The focus outline: Bark passes 3:1 on the light page, Hive on charcoal."
+      },
+      "dsw-alias-state-error-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
+        "$description": "The error fill."
+      },
+      "bb-on-berry": {
+        "$type": "color",
+        "$value": "{palette.bb-flashbang}",
+        "$description": "The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill."
+      },
+      "bb-error-text": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
+        "$description": "The error text on a page or a card."
+      },
+      "dsw-alias-state-success-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-ok-light}",
+        "$description": "The success tone."
+      },
+      "bb-success-text": {
+        "$type": "color",
+        "$value": "{palette.bb-ok-light}",
+        "$description": "The success text on a page or a card."
+      },
+      "dsw-alias-state-warn-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The warning tone: a fill or a dot, not text."
+      },
+      "dsw-alias-state-warn-label": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The text on the warning tone."
+      },
+      "bb-warning-text": {
+        "$type": "color",
+        "$value": "{palette.bb-light-warn-text}",
+        "$description": "The warning text on a page or a card."
+      },
+      "bb-info-text": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The info text on a page or a card. The brand has no blue."
+      },
+      "dsw-alias-state-idle-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-light-muted}",
+        "$description": "The idle tone."
+      },
+      "bb-depth-shadow": {
+        "$type": "color",
+        "$value": "{palette.bb-light-shadow}",
+        "$description": "The dark of the soft depth pair."
+      },
+      "bb-depth-hilite": {
+        "$type": "color",
+        "$value": "{palette.bb-light-hilite}",
+        "$description": "The light of the soft depth pair."
+      },
+      "bb-chart-1": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "Chart colour 1."
+      },
+      "bb-chart-2": {
+        "$type": "color",
+        "$value": "{palette.bb-ok-light}",
+        "$description": "Chart colour 2."
+      },
+      "bb-chart-3": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "Chart colour 3."
+      },
+      "bb-chart-4": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
+        "$description": "Chart colour 4."
+      },
+      "bb-chart-5": {
+        "$type": "color",
+        "$value": "{palette.bb-light-muted}",
+        "$description": "Chart colour 5."
+      }
+    },
+    "dark": {
+      "$description": "The dark skin (skins.dark): the charcoal skin map. It is the skin map of body under @media (prefers-color-scheme: dark).",
+      "dsw-alias-bg-base": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg}",
+        "$description": "The page."
+      },
+      "dsw-alias-bg-layer-1": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-plate}",
+        "$description": "A card."
+      },
+      "dsw-alias-bg-layer-2": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "A popover."
+      },
+      "dsw-alias-bg-skeleton": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-well}",
+        "$description": "The well: the fill of a field."
+      },
+      "dsw-alias-interactive-bg-hover": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-well}",
+        "$description": "The hover fill."
+      },
+      "dsw-alias-interactive-bg-hover-solid": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "The secondary fill and the muted fill."
+      },
+      "dsw-alias-state-warn-bg": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "The fill of a shell notice."
+      },
+      "dsw-alias-markdown-inline-code": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-well}",
+        "$description": "The fill of the program text and the state viewer."
+      },
+      "bb-backdrop": {
+        "$type": "color",
+        "$value": "{palette.bb-ink-veil}",
+        "$description": "The backdrop of a Dialog."
+      },
+      "dsw-alias-label-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-bone}",
+        "$description": "The text."
+      },
+      "dsw-alias-label-secondary": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-muted}",
+        "$description": "The muted text."
+      },
+      "dsw-alias-label-tertiary": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-muted}",
+        "$description": "The muted text."
+      },
+      "dsw-alias-label-primary-inverted": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The text on a fill of the text colour."
+      },
+      "dsw-alias-link": {
+        "$type": "color",
+        "$value": "{palette.bb-bone}",
+        "$description": "A link."
+      },
+      "dsw-alias-state-business-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-bone}",
+        "$description": "The action kind query and a number of the state viewer."
+      },
+      "dsw-alias-state-done-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "A boolean of the state viewer. Yellow text is allowed on charcoal: Root on Ink is 7.64:1."
+      },
+      "dsw-alias-button-primary-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The accent fill."
+      },
+      "dsw-alias-button-primary-text": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The text on the accent fill."
+      },
+      "dsw-alias-button-primary-border": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The border of the accent fill: yellow needs a border on light."
+      },
+      "bb-accent-pressed": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The pressed accent fill."
+      },
+      "dsw-alias-brand-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The brand colour."
+      },
+      "dsw-alias-border-l1": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-hair}",
+        "$description": "The hairline."
+      },
+      "dsw-alias-border-l2": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-line}",
+        "$description": "The line of a field."
+      },
+      "dsw-alias-border-l3": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "A strong line."
+      },
+      "bb-thumb-border": {
+        "$type": "color",
+        "$value": "{palette.bb-ink}",
+        "$description": "The border of a Slider or Switch thumb: it is on the accent fill in each skin."
+      },
+      "bb-focus": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "The focus outline: Bark passes 3:1 on the light page, Hive on charcoal."
+      },
+      "dsw-alias-state-error-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-berry-fill}",
+        "$description": "The error fill."
+      },
+      "bb-on-berry": {
+        "$type": "color",
+        "$value": "{palette.bb-flashbang}",
+        "$description": "The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill."
+      },
+      "bb-error-text": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-error-text}",
+        "$description": "The error text on a page or a card."
+      },
+      "dsw-alias-state-success-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-ok-dark}",
+        "$description": "The success tone."
+      },
+      "bb-success-text": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-ok-text}",
+        "$description": "The success text on a page or a card."
+      },
+      "dsw-alias-state-warn-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The warning tone: a fill or a dot, not text."
+      },
+      "dsw-alias-state-warn-label": {
+        "$type": "color",
+        "$value": "{palette.bb-bone}",
+        "$description": "The text on the warning tone."
+      },
+      "bb-warning-text": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "The warning text on a page or a card."
+      },
+      "bb-info-text": {
+        "$type": "color",
+        "$value": "{palette.bb-bone}",
+        "$description": "The info text on a page or a card. The brand has no blue."
+      },
+      "dsw-alias-state-idle-primary": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-muted}",
+        "$description": "The idle tone."
+      },
+      "bb-depth-shadow": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-shadow}",
+        "$description": "The dark of the soft depth pair."
+      },
+      "bb-depth-hilite": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-hilite}",
+        "$description": "The light of the soft depth pair."
+      },
+      "bb-chart-1": {
+        "$type": "color",
+        "$value": "{palette.bb-hive}",
+        "$description": "Chart colour 1."
+      },
+      "bb-chart-2": {
+        "$type": "color",
+        "$value": "{palette.bb-ok-dark}",
+        "$description": "Chart colour 2."
+      },
+      "bb-chart-3": {
+        "$type": "color",
+        "$value": "{palette.bb-root}",
+        "$description": "Chart colour 3."
+      },
+      "bb-chart-4": {
+        "$type": "color",
+        "$value": "{palette.bb-berry-fill}",
+        "$description": "Chart colour 4."
+      },
+      "bb-chart-5": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-muted}",
+        "$description": "Chart colour 5."
+      }
+    }
+  }
+}
