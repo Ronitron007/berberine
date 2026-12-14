@@ -4,7 +4,9 @@
  * `berberine-windows.ts` keeps the choices of each slug and sends them one at a time.
  * @module berberine-window-choice
  */
-import { choiceBody, settleChoice, withPending, type PendingChoice, type WidgetWindowData } from './berberine-window-place.ts'
+import {
+  choiceBody, settleChoice, withPending, type HostWindowData, type PendingChoice, type WidgetWindowData,
+} from './berberine-window-place.ts'
 
 /** The ready Host that serves the events. */
 export interface WidgetHostTarget {
@@ -83,4 +85,60 @@ export function settleWindowChoice(pending: WindowChoice | undefined, sent: Wind
   }
   const rest = settleChoice(pending, sent)
   return pending.reset === true ? { ...rest, reset: true } : rest
+}
+
+/**
+ * One send of the choices of a slug, until its answer comes. `berberine-windows.ts` gives it each frame of the slug and
+ * the close of the slug while it waits.
+ */
+export class ChoiceSend {
+  /**
+   * True after a frame with each sent value. Only then does a stored answer make the window match the last frame
+   * (MirrorConverges). Else the frame of the write is still on its way, and a match would show the old data for a moment.
+   */
+  private seen = false
+  /** True after a close of the slug: the answer settles no choice that came after the close (RemoveForgets). */
+  private dropped = false
+
+  constructor(readonly choice: WindowChoice) {}
+
+  /** Take one frame of the slug of the send. */
+  frame(frame: HostWindowData): void {
+    if (frameHasChoice(frame, this.choice)) this.seen = true
+  }
+
+  /** The close of the slug: the answer of the send settles nothing. */
+  drop(): void {
+    this.dropped = true
+  }
+
+  /**
+   * The choices that still wait after the answer `stored` or `refused`, and true when the window takes the data of the
+   * last frame again.
+   * @param pending - the choices that wait now.
+   * @param outcome - the answer of the Host.
+   */
+  settle(pending: WindowChoice | undefined, outcome: 'stored' | 'refused'): { readonly rest: WindowChoice | undefined; readonly rematch: boolean } {
+    if (this.dropped) return { rest: pending, rematch: false }
+    return { rest: settleWindowChoice(pending, this.choice), rematch: outcome === 'refused' || this.seen }
+  }
+}
+
+/**
+ * True when the window data of a frame has each value of a send: the frame of the write of the send came, or a frame
+ * with the same values. Without such a frame, the frame of the write is still on its way.
+ * @param frame - the window data of one frame of the Host.
+ * @param sent - the choices of the send.
+ */
+function frameHasChoice(frame: HostWindowData, sent: WindowChoice): boolean {
+  if (sent.reset === true) return frame.position === undefined
+  const values: PendingChoice = {
+    shown: frame.shown,
+    layer: frame.layer,
+    locked: frame.locked,
+    size: { width: frame.width, height: frame.height },
+    minimised: frame.minimised,
+    ...(frame.position === undefined ? {} : { position: frame.position }),
+  }
+  return settleChoice(sent, values) === undefined
 }

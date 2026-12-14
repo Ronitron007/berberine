@@ -24,18 +24,17 @@ import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
 import type { ShortcutWindows } from './berberine-shortcuts.ts'
 import {
-  sendWindowChoice, settleWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
+  ChoiceSend, sendWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
-import type { DockLook } from './berberine-dock-protocol.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
-  newWindowData, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint, type WidgetChipText,
+  newWindowData, placeWindow, WIDGET_SIZE_MAX, WIDGET_SIZE_MIN, type HostWindowData, type ScreenPoint,
   type WidgetWindowData,
 } from './berberine-window-place.ts'
 
@@ -70,18 +69,14 @@ export class DesktopWidgetWindows {
    * stays after the window closes.
    */
   private readonly data = new Map<string, WidgetWindowData>()
-  /** The window data of each slug in the last frame of the Host. */
-  private readonly host = new Map<string, WidgetWindowData>()
+  /** The last frame of each slug: window data, shown state, title and chip value, and look (`dock.look.record`). */
+  private readonly host = new Map<string, HostWindowData>()
   /** The operator choices of each slug that the Host does not have yet (`window_manager.route`). */
   private readonly pending = new Map<string, WindowChoice>()
-  /** The slugs with a send in progress. A slug sends one choice at a time, so the Host gets them in their order. */
-  private readonly sending = new Set<string>()
+  /** The send in progress of each slug. A slug sends one choice at a time, so the Host gets them in their order. */
+  private readonly sending = new Map<string, ChoiceSend>()
   /** The slugs that the stream of the current Host listed. A send waits for its slug, so its route exists. */
   private readonly listed = new Set<string>()
-  /** The title and the chip value of each slug in the last frame of the Host (`dock.window.items`). */
-  private readonly chipTexts = new Map<string, WidgetChipText>()
-  /** The look of each slug in the last frame of the Host (`dock.look.record`). */
-  private readonly looks = new Map<string, DockLook | undefined>()
   /** The bars of the windows. Their controls change the window data. */
   readonly bars = new WidgetWindowBars({
     toggleLayer: (slug) => { this.toggleLayer(slug) },
@@ -271,13 +266,11 @@ export class DesktopWidgetWindows {
   private obey(slug: string, frame: HostWindowData): void {
     if (this.stopped) return
     this.listed.add(slug)
-    const { shown: hostShown, chip, look, ...host } = frame
-    this.host.set(slug, host)
-    this.chipTexts.set(slug, chip)
-    this.looks.set(slug, look)
+    this.host.set(slug, frame)
+    this.sending.get(slug)?.frame(frame)
     const pending = this.pending.get(slug)
-    const next = shownData(host, pending)
-    const shown = pending?.shown ?? hostShown
+    const next = shownData(frame, pending)
+    const shown = pending?.shown ?? frame.shown
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) {
       this.data.set(slug, next)
@@ -416,9 +409,9 @@ export class DesktopWidgetWindows {
     const items = [...this.windows]
       .filter(([slug, entry]) => entry.shown && !entry.window.isDestroyed() && this.data.get(slug)?.minimised === true)
       .map(([slug]) => {
-        const text = this.chipTexts.get(slug)
+        const frame = this.host.get(slug)
         const data = this.data.get(slug)
-        return { slug, title: text?.title ?? slug, value: text?.value ?? '', look: this.looks.get(slug), minimisedAt: data?.minimisedAt, attentionAt: data?.attentionAt }
+        return { slug, title: frame?.chip.title ?? slug, value: frame?.chip.value ?? '', look: frame?.look, minimisedAt: data?.minimisedAt, attentionAt: data?.attentionAt }
       })
     this.dock.setItems(items)
   }
@@ -523,7 +516,10 @@ export class DesktopWidgetWindows {
     this.load(slug, entry)
   }
 
+  /** Close the window of a slug that the Host does not list. Its choices go, and a send settles nothing (RemoveForgets). */
   private close(slug: string): void {
+    this.pending.delete(slug)
+    this.sending.get(slug)?.drop()
     const entry = this.windows.get(slug)
     this.windows.delete(slug)
     this.startup.windowGone(slug)
@@ -578,19 +574,20 @@ export class DesktopWidgetWindows {
 
   /**
    * Send the choices of `slug` that wait, one send at a time. A send waits for a ready Host whose stream lists the slug.
-   * A send that the Host refuses drops its choices, and the window takes the data of the Host again. A send that does not
-   * reach the Host keeps its choices until a Host takes them. They go again after {@link CHOICE_RETRY_MS}, at once when
-   * another Host is ready, or at the next frame of the slug.
+   * A send that the Host refuses or stores drops its choices, and the window takes the last frame ({@link ChoiceSend.settle}).
+   * A send that does not reach the Host keeps its choices until a Host takes them. They go again after
+   * {@link CHOICE_RETRY_MS}, at once when another Host is ready, or at the next frame of the slug.
    */
   private flush(slug: string): void {
     const pending = this.pending.get(slug)
     const target = this.target
     if (pending === undefined || target === undefined || this.stopped || this.sending.has(slug) || !this.listed.has(slug)) return
-    this.sending.add(slug)
     // A reset goes alone and first: the route refuses it with a position, and a later choice goes after it.
-    const sent: WindowChoice = pending.reset === true ? { reset: true } : pending
-    void this.send(target, slug, sent).then((outcome) => {
+    const send = new ChoiceSend(pending.reset === true ? { reset: true } : pending)
+    this.sending.set(slug, send)
+    void this.send(target, slug, send.choice).then((outcome) => {
       this.sending.delete(slug)
+      if (this.stopped) return
       if (outcome === 'later') {
         // retry_lost_across_host_swap: a send to a Host that is gone goes to the next Host at once. A `hello` of that
         // Host found this send in progress, so its own flush did nothing. `flush` reads the current Host.
@@ -598,10 +595,10 @@ export class DesktopWidgetWindows {
         else setTimeout(() => { this.flush(slug) }, CHOICE_RETRY_MS)
         return
       }
-      const rest = settleWindowChoice(this.pending.get(slug), sent)
+      const { rest, rematch } = send.settle(this.pending.get(slug), outcome)
       if (rest === undefined) this.pending.delete(slug)
       else this.pending.set(slug, rest)
-      if (outcome === 'refused') this.rematch(slug)
+      if (rematch) this.rematch(slug)
       this.flush(slug)
     })
   }
@@ -611,12 +608,13 @@ export class DesktopWidgetWindows {
     return sendWindowChoice(target, slug, choice, () => this.target === target)
   }
 
-  /** After a refused send, the window takes the data of the Host, with the choices that still wait. */
+  /** After a send ended, the window takes the data and the shown state of the Host, with the choices that still wait. */
   private rematch(slug: string): void {
     const host = this.host.get(slug)
     const entry = this.windows.get(slug)
     if (host === undefined || entry === undefined) return
     this.apply(slug, entry, shownData(host, this.pending.get(slug)))
+    this.show(slug, entry, this.pending.get(slug)?.shown ?? host.shown)
   }
 
   /** The window data of a slug. A slug with no data gets the data of a new widget. */
@@ -640,7 +638,7 @@ export class DesktopWidgetWindows {
 
   /** The title of the widget of `slug` for its header: the title in the last frame of the Host, else the slug. */
   private titleOf(slug: string): string {
-    return this.chipTexts.get(slug)?.title ?? slug
+    return this.host.get(slug)?.chip.title ?? slug
   }
 
   /** Move a window from code. The `moved` event of this move is not a move by the operator. */
