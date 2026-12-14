@@ -403,6 +403,8 @@ The Settings tab of the main widget gets the section "Plugins" under Advanced, a
 
 - The operator removes a package in the section "Widget kit" (`kit.pane`). An Add of the operator in that section needs no card.
 
+- The section "Widget kit" also lists each denied package, with Clear. The unit `grants.card` builds this list, because the section "Plugins" comes later, with `grants.plugins` (`grants.plan.settled`). The part "Denied" of "Plugins" then lists only the denied plugins.
+
 A grant is for a slug, not for the code of the widget:
 
 - A reinstall, a reload, Turn off, Turn on, and an agent `widget_remove` keep the grant, as they keep the window data (`window_manager.data`).
