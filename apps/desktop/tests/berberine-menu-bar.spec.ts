@@ -1,7 +1,4 @@
 /** The macOS menu bar and its panel (main_widget.menu_bar, main_widget.panel), with fakes of Electron and electron-menubar. */
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
@@ -29,7 +26,7 @@ const fake = await vi.hoisted(async () => {
     readonly showInactive = vi.fn(() => { this.visible = true })
     readonly focus = vi.fn(() => { fake.focused = this })
     readonly webContents = Object.assign(new EventEmitter(), {
-      setWindowOpenHandler: vi.fn<(handler: () => { action: string }) => void>(),
+      setWindowOpenHandler: vi.fn<(handler: (details: { url: string }) => { action: string }) => void>(),
       loadURL: vi.fn(async (_url: string) => {}),
       executeJavaScript: vi.fn(async (_code: string) => true),
     })
@@ -72,12 +69,13 @@ vi.mock('electron', () => ({
 }))
 vi.mock('electron-menubar', () => ({ Menubar: fake.FakeMenubar }))
 
-const { DesktopMenuBar, PANEL_CONNECT_TAB_EVENT, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, START_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
+const { DesktopMenuBar, PANEL_CRASH_WINDOW_MS, PANEL_FIRST_TAB_EVENT, PANEL_URL, START_DEADLINE_MS } = await import('../src/berberine-menu-bar.ts')
+const { SETUP_URL } = await import('../src/berberine-setup-window.ts')
 
 type Item = { label?: string; type?: string; click?: () => void }
 
-function make(extra: { connectSeen?: string; checkForUpdates?: () => void } = {}) {
-  const options = { iconPath: 'trayTemplate.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), ...extra }
+function make(extra: { panelLoaded?: () => void; checkForUpdates?: () => void } = {}) {
+  const options = { iconPath: 'trayTemplate.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn<(error: Error) => void>(), attention: vi.fn(), setupGuide: vi.fn(), ...extra }
   const bar = new DesktopMenuBar(fake.app as never, options)
   const menubar = fake.menubars.at(-1)!
   return { bar, menubar, options }
@@ -118,17 +116,17 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
       browserWindow: { width: 420, height: 600, resizable: false },
     })
     const items = (bar.contextMenu as unknown as { items: Item[] }).items.filter(item => item.type !== 'separator')
-    expect(items.map(item => item.label)).toEqual(['Open berberine', 'About berberine', 'Quit berberine'])
+    expect(items.map(item => item.label)).toEqual(['Open berberine', 'Setup Guide…', 'About berberine', 'Quit berberine'])
     items[0]!.click!()
     expect(menubar.showWindow).toHaveBeenCalledOnce()
-    items[1]!.click!()
-    expect(options.about).toHaveBeenCalledOnce()
     items[2]!.click!()
+    expect(options.about).toHaveBeenCalledOnce()
+    items[3]!.click!()
     expect(options.quit).toHaveBeenCalledOnce()
   })
 
   it('refuses an icon that does not load', () => {
-    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn(), attention: vi.fn() }))
+    expect(() => new DesktopMenuBar(fake.app as never, { iconPath: 'missing.png', about: vi.fn(), quit: vi.fn(), failed: vi.fn(), attention: vi.fn(), setupGuide: vi.fn() }))
       .toThrow('no icon at missing.png')
   })
 
@@ -167,7 +165,7 @@ describe('the panel (main_widget.panel)', () => {
   it('denies new windows and navigation', () => {
     const { menubar } = make()
     const panel = withPanel(menubar)
-    expect(panel.webContents.setWindowOpenHandler.mock.calls[0]![0]()).toEqual({ action: 'deny' })
+    expect(panel.webContents.setWindowOpenHandler.mock.calls[0]![0]({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
     const event = { preventDefault: vi.fn() }
     panel.webContents.emit('will-navigate', event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
@@ -295,68 +293,31 @@ describe('the panel (main_widget.panel)', () => {
   })
 })
 
-describe('the first start (connect.wizard.first_start)', () => {
-  const marker = (): string => join(mkdtempSync(join(tmpdir(), 'berberine-menu-bar-')), 'berberine', 'connect-seen')
-
-  it('opens the panel on the Connect tab and writes the marker after the page shows that tab', async () => {
-    const file = marker()
-    const { menubar } = make({ connectSeen: file })
+describe('the setup window (first_run.wizard.first_start, first_run.wizard.reopen)', () => {
+  it('tells Electron main once that the page of the panel loaded, also after an end of the renderer in the first load', () => {
+    const panelLoaded = vi.fn()
+    const { menubar } = make({ panelLoaded })
     const panel = withPanel(menubar)
-    panel.visible = true
-    panel.webContents.emit('did-finish-load')
-    expect(menubar.showWindow).toHaveBeenCalledOnce()
-    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
-    expect(PANEL_CONNECT_TAB_EVENT).toBe('berberine-panel-connect-tab')
-    expect(panel.webContents.executeJavaScript.mock.calls[0]![0]).toContain(`new Event(${JSON.stringify(PANEL_CONNECT_TAB_EVENT)})`)
-  })
-
-  it('writes no marker while the panel is hidden, and writes it when the panel shows (first_start_seen_while_hidden)', async () => {
-    const file = marker()
-    const { bar, menubar } = make({ connectSeen: file })
-    const panel = withPanel(menubar)
-    panel.webContents.emit('did-finish-load')
-    await vi.waitFor(() => { expect(panel.webContents.executeJavaScript.mock.calls.length).toBeGreaterThanOrEqual(2) })
-    expect(existsSync(file)).toBe(false)
-    panel.visible = true
-    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
-    bar.dispose()
-  })
-
-  it('writes no marker while the page shows another tab', async () => {
-    const file = marker()
-    const { bar, menubar } = make({ connectSeen: file })
-    const panel = withPanel(menubar)
-    panel.visible = true
-    panel.webContents.executeJavaScript.mockResolvedValue(false)
-    panel.webContents.emit('did-finish-load')
-    await vi.waitFor(() => { expect(panel.webContents.executeJavaScript).toHaveBeenCalled() })
-    await Promise.resolve()
-    expect(existsSync(file)).toBe(false)
-    bar.dispose()
-  })
-
-  it('starts after the page loads again when the renderer ended during the first load, and starts once', async () => {
-    const file = marker()
-    const { menubar } = make({ connectSeen: file })
-    const panel = withPanel(menubar)
-    panel.visible = true
     panel.webContents.emit('render-process-gone', {}, { reason: 'crashed' })
+    expect(panelLoaded).not.toHaveBeenCalled()
+    panel.webContents.emit('did-finish-load')
+    panel.webContents.emit('did-finish-load')
+    expect(panelLoaded).toHaveBeenCalledOnce()
     expect(menubar.showWindow).not.toHaveBeenCalled()
-    panel.webContents.emit('did-finish-load')
-    panel.webContents.emit('did-finish-load')
-    expect(menubar.showWindow).toHaveBeenCalledOnce()
-    await vi.waitFor(() => { expect(existsSync(file)).toBe(true) })
   })
 
-  it('opens nothing when the marker exists', () => {
-    const file = marker()
-    mkdirSync(join(file, '..'), { recursive: true })
-    writeFileSync(file, '')
-    const { menubar } = make({ connectSeen: file })
+  it('opens the setup window from the menu item and from a window.open of the setup page in the panel', () => {
+    const { menubar, options } = make()
+    const item = fake.menus.at(-1)!.items.find(entry => entry.label === 'Setup Guide…')!
+    item.click!()
+    expect(options.setupGuide).toHaveBeenCalledOnce()
     const panel = withPanel(menubar)
-    panel.webContents.emit('did-finish-load')
-    expect(menubar.showWindow).not.toHaveBeenCalled()
-    expect(panel.webContents.executeJavaScript).not.toHaveBeenCalled()
+    const handler = panel.webContents.setWindowOpenHandler.mock.calls[0]![0]
+    expect(SETUP_URL).toBe('dsh-app://w-main.widget/widget/setup.html')
+    expect(handler({ url: SETUP_URL })).toEqual({ action: 'deny' })
+    expect(options.setupGuide).toHaveBeenCalledTimes(2)
+    expect(handler({ url: 'https://example.com/' })).toEqual({ action: 'deny' })
+    expect(options.setupGuide).toHaveBeenCalledTimes(2)
   })
 
   it('wires Check for Updates in the context menu and updates its label dynamically', () => {
@@ -364,12 +325,12 @@ describe('the first start (connect.wizard.first_start)', () => {
     const { bar } = make({ checkForUpdates })
     const tray = fake.trays.at(-1)!
     const labels = () => fake.menus.at(-1)!.items.filter(i => i.type !== 'separator').map(i => i.label)
-    expect(labels()).toEqual(['Open berberine', 'Check for Updates…', 'About berberine', 'Quit berberine'])
+    expect(labels()).toEqual(['Open berberine', 'Setup Guide…', 'Check for Updates…', 'About berberine', 'Quit berberine'])
     const item = fake.menus.at(-1)!.items.find(i => i.label === 'Check for Updates…')!
     item.click!()
     expect(checkForUpdates).toHaveBeenCalledOnce()
     bar.setUpdateMenuLabel('Restart to Update (v0.3.2)')
-    expect(labels()).toEqual(['Open berberine', 'Restart to Update (v0.3.2)', 'About berberine', 'Quit berberine'])
+    expect(labels()).toEqual(['Open berberine', 'Setup Guide…', 'Restart to Update (v0.3.2)', 'About berberine', 'Quit berberine'])
     expect(tray.setContextMenu).not.toHaveBeenCalled()
     bar.dispose()
   })

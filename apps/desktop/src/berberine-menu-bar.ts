@@ -3,17 +3,15 @@
  * widget. The specs are `main_widget.menu_bar` and `main_widget.panel` in `docs/specs/main-widget.md`.
  * The app has no Dock icon because its `Info.plist` sets `LSUIElement`; this module never calls `app.dock.hide()`.
  * `electron-menubar` puts the panel under the icon, shows it on the active Space and over an app in full screen,
- * and hides it when it loses focus. At the first start of the app, the panel opens by itself on its Connect tab
- * (`connect.wizard.first_start` in `docs/specs/connect.md`).
+ * and hides it when it loses focus. The item "Setup Guide…" of the menu, and a `window.open` of the setup page from the
+ * panel, open the setup window (`first_run.wizard.reopen` in `docs/specs/first-run.md`).
  * @module berberine-menu-bar
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
-import { setTimeout as delay } from 'node:timers/promises'
 import { BrowserWindow, Menu, nativeImage, Tray, type App } from 'electron'
 import { Menubar } from 'electron-menubar'
 import { widgetHost } from './berberine-origin.ts'
 import { DETAIL_DEADLINE_MS, showPanelDetail } from './berberine-panel-detail.ts'
+import { SETUP_URL } from './berberine-setup-window.ts'
 
 /** The page of the main widget on the widget origin of `main`: the second entry of the shared shell. */
 export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=main`
@@ -34,20 +32,6 @@ export const PANEL_CRASH_WINDOW_MS = 60_000
  * as `berberine/shell/src/main-widget/library.tsx`.
  */
 export const PANEL_FIRST_TAB_EVENT = 'berberine-panel-first-tab'
-/**
- * The DOM event that makes the page of main show its Connect tab (`connect.wizard.first_start`). Same name as
- * `berberine/shell/src/main-widget/library.tsx`.
- */
-export const PANEL_CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
-/** The title of the Connect tab in the program of main (`PROGRAM` of `@berberine/widget-main`). */
-const CONNECT_TAB_TITLE = 'Connect'
-/**
- * The first start sends the event again at this interval until the page shows the Connect tab: the page shows its tabs
- * only after the Host starts and gives the program.
- */
-export const CONNECT_TAB_RETRY_MS = 250
-/** The first start stops after this time. The marker stays unwritten, so the next start opens the tab again. */
-export const CONNECT_TAB_DEADLINE_MS = 180_000
 
 /** What Electron main gives the menu bar. */
 export interface DesktopMenuBarOptions {
@@ -62,11 +46,10 @@ export interface DesktopMenuBarOptions {
   readonly failed: (error: Error) => void
   /** The operator looks at the app: the panel shows or takes the focus. */
   readonly attention: () => void
-  /**
-   * The marker file `$DSH_HOME/berberine/connect-seen`. With no file, the start is a first start: the panel opens by
-   * itself on its Connect tab, and the file is written after the page shows that tab.
-   */
-  readonly connectSeen?: string
+  /** Open the setup window (`first_run.wizard.reopen`): the menu item "Setup Guide…" and the panel call this. */
+  readonly setupGuide: () => void
+  /** The first load of the page of the panel ended (`first_run.wizard.first_start`). Called one time. */
+  readonly panelLoaded?: () => void
 }
 
 /** The menu bar icon for the whole run, and the panel with the page of the main widget. */
@@ -85,7 +68,7 @@ export class DesktopMenuBar {
   private focusedBefore: BrowserWindow | undefined
   /** The times of the recent ends of the renderer of the panel. */
   private crashes: number[] = []
-  /** True after dispose(): the first start stops. */
+  /** True after dispose(): a loop of a detail stops. */
   private disposed = false
   /** The count of the requests of a detail: a newer request stops the loop of an older one. */
   private detailRequests = 0
@@ -142,11 +125,9 @@ export class DesktopMenuBar {
     this.menubar.once('before-load', () => {
       clearTimeout(this.startDeadline)
       const panel = this.menubar.window
-      const marker = options.connectSeen
+      const loaded = options.panelLoaded
       // The first start waits for a page that loaded: the first load, or the load after an end of the renderer.
-      if (panel !== undefined && marker !== undefined && !existsSync(marker)) {
-        panel.webContents.once('did-finish-load', () => { void this.firstStart(marker) })
-      }
+      if (panel !== undefined && loaded !== undefined) panel.webContents.once('did-finish-load', () => { loaded() })
     })
     // panel_close_takes_widget_focus: menubar emits `show` before the panel takes the focus.
     this.menubar.on('show', () => {
@@ -162,7 +143,12 @@ export class DesktopMenuBar {
     this.menubar.on('before-load', () => {
       const panel = this.menubar.window
       if (panel === undefined) return
-      panel.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+      // first_run.wizard.reopen: the button Setup guide of the Connect tab opens the setup page; Electron main opens the
+      // setup window in its place. Each other window is denied.
+      panel.webContents.setWindowOpenHandler((details) => {
+        if (details.url === SETUP_URL) options.setupGuide()
+        return { action: 'deny' }
+      })
       panel.webContents.on('will-navigate', (event) => { event.preventDefault() })
       panel.on('focus', () => { options.attention() })
       // The panel is the only window of the app: an ended renderer loads the page again, as a widget window does
@@ -205,6 +191,7 @@ export class DesktopMenuBar {
       : [{ label: this.updateMenuLabel, click: this.options.checkForUpdates }]
     return Menu.buildFromTemplate([
       { label: 'Open berberine', click: () => { this.open() } },
+      { label: 'Setup Guide…', click: () => { this.options.setupGuide() } },
       ...updateItem,
       { label: 'About berberine', click: this.options.about },
       { type: 'separator' },
@@ -235,38 +222,6 @@ export class DesktopMenuBar {
       })
     }
     void this.menubar.showWindow().catch((error: unknown) => { console.warn('berberine-menu-bar: the panel did not open', error) })
-  }
-
-  /**
-   * connect.wizard.first_start: open the panel, send the event of the Connect tab until the panel shows with that tab,
-   * then write the marker. The panel hides when it loses focus, also before the page has its tabs: a hidden panel
-   * writes no marker, and the loop keeps trying, so an open by the operator before the deadline still counts
-   * (first_start_seen_while_hidden). A start that ends first writes no marker, so the next start opens the tab again.
-   */
-  private async firstStart(marker: string): Promise<void> {
-    this.open()
-    const expression = `(() => {
-      window.dispatchEvent(new Event(${JSON.stringify(PANEL_CONNECT_TAB_EVENT)}))
-      return document.querySelector('[data-brne=tab][data-state=active]')?.textContent === ${JSON.stringify(CONNECT_TAB_TITLE)}
-    })()`
-    const end = Date.now() + CONNECT_TAB_DEADLINE_MS
-    while (Date.now() < end) {
-      const panel = this.panel
-      if (this.disposed || panel === undefined || panel.isDestroyed()) return
-      // A page that loads again (after a crash of its renderer) rejects the call; the next try reaches the new page.
-      const shown: unknown = await panel.webContents.executeJavaScript(expression).catch(() => false)
-      if (shown === true && panel.isVisible()) {
-        try {
-          mkdirSync(dirname(marker), { recursive: true })
-          writeFileSync(marker, '')
-        } catch (error) {
-          console.warn('berberine-menu-bar: the marker of the first start was not written; the next start opens the Connect tab again', error)
-        }
-        return
-      }
-      await delay(CONNECT_TAB_RETRY_MS)
-    }
-    console.warn(`berberine-menu-bar: the page did not show the Connect tab in ${String(CONNECT_TAB_DEADLINE_MS / 1000)} s; the next start opens it again`)
   }
 
   /**
