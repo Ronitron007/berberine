@@ -205,6 +205,23 @@ export const ConnectAppSchema = z.object({
 })
 export type ConnectApp = z.infer<typeof ConnectAppSchema>
 
+/** One custom agent (`first_run.agents.custom`, type `CustomAgentRow` of main). */
+export const CustomAgentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  addedAt: z.number(),
+  lastRequestAt: z.number().optional(),
+})
+export type CustomAgent = z.infer<typeof CustomAgentSchema>
+
+/** The part `custom` of the query `connectApps` (type `CustomAgentsPart` of main). */
+export const CustomAgentsPartSchema = z.object({
+  adapterPath: z.string(),
+  agents: z.array(CustomAgentSchema),
+  problem: z.string().optional(),
+})
+export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
+
 /** The launch-at-login switch, as Electron main reads it back. `settable` is false in a dev run. */
 export const LoginItemAnswerSchema = z.union([
   z.object({

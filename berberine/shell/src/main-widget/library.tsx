@@ -172,15 +172,15 @@ const Shortcuts = defineComponent({
   component: ({ props }) => <ShortcutsPart shortcuts={props.shortcuts} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
-function ConnectAppsPart({ apps, refresh }: { apps: unknown, refresh: TriggerPlan | undefined }) {
-  return <ConnectAppsView apps={apps} refresh={useRefresh(refresh)} />
+function ConnectAppsPart({ apps, custom, refresh }: { apps: unknown, custom: unknown, refresh: TriggerPlan | undefined }) {
+  return <ConnectAppsView apps={apps} custom={custom} refresh={useRefresh(refresh)} />
 }
 
 const ConnectApps = defineComponent({
   name: 'ConnectApps',
-  description: 'The Connect tab: one row for each chat app, with its state, the exact entry or command that Connect writes, and Connect or Disconnect. apps is null while the query loads. refresh runs after each button, each second while a change runs, and each second while the panel shows a row that waits for the first call.',
-  props: z.object({ apps: z.unknown(), refresh: action().optional() }),
-  component: ({ props }) => <ConnectAppsPart apps={props.apps} refresh={props.refresh as TriggerPlan | undefined} />,
+  description: 'The Connect tab: one row for each chat app, with its state, the exact entry or command that Connect writes, and Connect or Disconnect. Then each custom agent with its two entries to copy and Forget, and the row Other MCP agent. apps and custom are null while the query loads. refresh runs after each button, each second while a change runs, and each second while the panel shows a row that waits for the first call.',
+  props: z.object({ apps: z.unknown(), custom: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <ConnectAppsPart apps={props.apps} custom={props.custom} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 const Advanced = defineComponent({

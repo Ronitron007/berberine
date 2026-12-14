@@ -89,9 +89,15 @@ function talk(path: string, limitMs: number): Promise<AdapterCheckResult> {
     })
     lines.on('line', (line) => {
       const answer = parse(line)
-      if (answer === undefined) return finish(failed('bad-answer', `The adapter wrote a line that is not JSON-RPC: ${line.slice(0, STDERR_LIMIT)}`))
+      if (answer === undefined) {
+        finish(failed('bad-answer', `The adapter wrote a line that is not JSON-RPC: ${line.slice(0, STDERR_LIMIT)}`))
+        return
+      }
       if (answer.id !== 1 && answer.id !== 2) return
-      if (answer.error !== undefined) return finish(failed('adapter-failed', withStderr(`The adapter answered with an error: ${errorText(answer.error)}`)))
+      if (answer.error !== undefined) {
+        finish(failed('adapter-failed', withStderr(`The adapter answered with an error: ${errorText(answer.error)}`)))
+        return
+      }
       if (answer.id === 1) {
         send({ jsonrpc: '2.0', method: 'notifications/initialized' })
         send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
@@ -108,7 +114,7 @@ interface Answer { id?: unknown, result?: unknown, error?: unknown }
 function parse(line: string): Answer | undefined {
   try {
     const value: unknown = JSON.parse(line)
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Answer : undefined
+    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined
   } catch {
     return undefined
   }
