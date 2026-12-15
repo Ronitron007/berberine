@@ -50,7 +50,7 @@ export function SectionProblem({ text }: { text: string }) {
 /** The refusal of a switch, under the section. */
 export function CallError({ message }: { message: string | undefined }) {
   if (message === undefined) return null
-  return <span className="text-xs text-destructive" role="alert" data-brne="control-error">{message}</span>
+  return <span className="text-xs text-destructive-text" role="alert" data-brne="control-error">{message}</span>
 }
 
 /**
@@ -196,9 +196,9 @@ function KitLastLine({ last }: { last: KitLast }) {
       <SubTitle>Last change</SubTitle>
       <span className="text-muted-foreground">
         <code className="font-mono text-foreground">{kitChangeText(last)}</code> at <span className="tabular-nums">{time}</span>
-        {last.error === undefined ? <> · made kit version <span className="tabular-nums">{last.version}</span></> : <> · failed with <code className="font-mono text-destructive">{last.error.code}</code></>}
+        {last.error === undefined ? <> · made kit version <span className="tabular-nums">{last.version}</span></> : <> · failed with <code className="font-mono text-destructive-text">{last.error.code}</code></>}
       </span>
-      {last.error === undefined ? null : <span className="line-clamp-4 break-words text-destructive" title={last.error.message} data-brne="kit-last-error">{last.error.message}</span>}
+      {last.error === undefined ? null : <span className="line-clamp-4 break-words text-destructive-text" title={last.error.message} data-brne="kit-last-error">{last.error.message}</span>}
     </div>
   )
 }
@@ -403,7 +403,7 @@ export function McpPortView({ port }: { port: unknown }) {
         <dt className="pt-1 text-muted-foreground">Port</dt>
         <dd className="m-0 flex min-w-0 items-center gap-2">
           {number === undefined
-            ? <span className="text-destructive" data-brne="mcp-port-error">{error ?? 'No port'}</span>
+            ? <span className="text-destructive-text" data-brne="mcp-port-error">{error ?? 'No port'}</span>
             : <><code className="font-mono text-[12px] tabular-nums" data-brne="mcp-port">{number}</code><CopyButton text={String(number)} label="the port" dw="copy-port" /></>}
         </dd>
         <dt className="pt-1 text-muted-foreground">File</dt>
@@ -499,7 +499,7 @@ export function QuitAppView() {
       <Button variant="outline" size="sm" onClick={appQuit.quit} disabled={appQuit.busy} data-brne="quit-app">
         <Power aria-hidden="true" />{appQuit.busy ? 'Quitting…' : 'Quit berberine'}
       </Button>
-      {appQuit.error === undefined ? null : <span className="text-xs text-destructive" role="alert" data-brne="control-error">{appQuit.error}</span>}
+      {appQuit.error === undefined ? null : <span className="text-xs text-destructive-text" role="alert" data-brne="control-error">{appQuit.error}</span>}
     </div>
   )
 }

@@ -38,10 +38,34 @@
   --bb-charcoal-hilite: rgba(255, 255, 255, 0.05);
   /* The backdrop of a Dialog: Ink at 40%. */
   --bb-ink-veil: rgba(10, 10, 11, 0.4);
-  /* The cream of the old light skin. Only setup/setup.css reads bb-flashbang-bg, bb-flashbang-muted, and bb-flashbang-panel-mist, until skins.clean_parts. */
-  --bb-flashbang-bg: #F3F0E6;
-  --bb-flashbang-muted: #5A574E;
-  --bb-flashbang-panel-mist: #F6F3EA;
+  /* The fill of a success Alert on the light skin. */
+  --bb-light-ok-fill: #EEF1E2;
+  /* The border of a success Alert on the light skin. */
+  --bb-light-ok-line: #C9D29E;
+  /* The fill of a warning Alert on the light skin. */
+  --bb-light-warn-fill: #FFF4D1;
+  /* The border of a warning Alert on the light skin. */
+  --bb-light-warn-line: #F0D68A;
+  /* The fill of a success Alert on the dark skin. */
+  --bb-charcoal-ok-fill: #1C200F;
+  /* The border of a success Alert on the dark skin. */
+  --bb-charcoal-ok-line: #3D4620;
+  /* The fill of a warning Alert on the dark skin. */
+  --bb-charcoal-warn-fill: #211A07;
+  /* The border of a warning Alert on the dark skin. */
+  --bb-charcoal-warn-line: #5C4708;
+  /* The light edge of the accent fill. */
+  --bb-glint: rgba(255, 255, 255, 0.18);
+  /* The inner shadow of the pressed accent fill. */
+  --bb-press-shade: rgba(0, 0, 0, 0.35);
+  /* The Hive glow of the setup page on the light skin. */
+  --bb-light-glow-brand: color-mix(in srgb, #FFC41F 38%, transparent);
+  /* The Berry glow of the setup page on the light skin. */
+  --bb-light-glow-error: color-mix(in srgb, #A33A32 16%, transparent);
+  /* The Hive glow of the setup page on the dark skin. */
+  --bb-charcoal-glow-brand: color-mix(in srgb, #FFC41F 14%, transparent);
+  /* No colour: a layer that one skin does not draw. */
+  --bb-no-glow: transparent;
   --bb-radius: 6px;
   --bb-radius-sm: 4px;
   --bb-radius-xs: 3px;
@@ -102,6 +126,10 @@ body {
   --dsw-alias-button-primary-border: var(--bb-bark);
   /* The pressed accent fill. */
   --bb-accent-pressed: var(--bb-root);
+  /* The light edge of the accent fill. */
+  --bb-accent-hilite: var(--bb-glint);
+  /* The inner shadow of the pressed accent fill. */
+  --bb-accent-press-shadow: var(--bb-press-shade);
   /* The brand colour. */
   --dsw-alias-brand-primary: var(--bb-hive);
   /* The hairline. */
@@ -114,30 +142,48 @@ body {
   --bb-thumb-border: var(--bb-ink);
   /* The focus outline: Bark passes 3:1 on the light page, Hive on charcoal. */
   --bb-focus: var(--bb-bark);
-  /* The error fill. */
+  /* The error text on a page or a card. The brne-core block of each page reads it. */
   --dsw-alias-state-error-primary: var(--bb-berry);
+  /* The error fill. */
+  --bb-error-fill: var(--bb-berry);
   /* The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill. */
   --bb-on-berry: var(--bb-flashbang);
-  /* The error text on a page or a card. */
-  --bb-error-text: var(--bb-berry);
   /* The success tone. */
   --dsw-alias-state-success-primary: var(--bb-ok-light);
   /* The success text on a page or a card. */
   --bb-success-text: var(--bb-ok-light);
+  /* The fill of a success Alert. */
+  --bb-success-fill: var(--bb-light-ok-fill);
+  /* The border of a success Alert. The icon also marks the state. */
+  --bb-success-border: var(--bb-light-ok-line);
   /* The warning tone: a fill or a dot, not text. */
   --dsw-alias-state-warn-primary: var(--bb-root);
   /* The text on the warning tone. */
   --dsw-alias-state-warn-label: var(--bb-ink);
   /* The warning text on a page or a card. */
   --bb-warning-text: var(--bb-light-warn-text);
+  /* The fill of a warning Alert. */
+  --bb-warning-fill: var(--bb-light-warn-fill);
+  /* The border of a warning Alert. The icon also marks the state. */
+  --bb-warning-border: var(--bb-light-warn-line);
   /* The info text on a page or a card. The brand has no blue. */
   --bb-info-text: var(--bb-ink);
+  /* The fill of an info Alert. */
+  --bb-info-fill: var(--bb-light-fill);
+  /* The border of an info Alert. The icon also marks the state. */
+  --bb-info-border: var(--bb-light-hair);
   /* The idle tone. */
   --dsw-alias-state-idle-primary: var(--bb-light-muted);
   /* The dark of the soft depth pair. */
   --bb-depth-shadow: var(--bb-light-shadow);
   /* The light of the soft depth pair. */
   --bb-depth-hilite: var(--bb-light-hilite);
+  /* The fill of the frosted card of the setup page, before its transparency. */
+  --bb-glass-mist: var(--bb-light-well);
+  /* The Hive glow of the setup page. */
+  --bb-glow-brand: var(--bb-light-glow-brand);
+  /* The Berry glow of the setup page. The dark skin has none. */
+  --bb-glow-error: var(--bb-light-glow-error);
   /* Chart colour 1. */
   --bb-chart-1: var(--bb-hive);
   /* Chart colour 2. */
@@ -193,6 +239,10 @@ body {
     --dsw-alias-button-primary-border: var(--bb-root);
     /* The pressed accent fill. */
     --bb-accent-pressed: var(--bb-root);
+    /* The light edge of the accent fill. */
+    --bb-accent-hilite: var(--bb-glint);
+    /* The inner shadow of the pressed accent fill. */
+    --bb-accent-press-shadow: var(--bb-press-shade);
     /* The brand colour. */
     --dsw-alias-brand-primary: var(--bb-hive);
     /* The hairline. */
@@ -205,30 +255,48 @@ body {
     --bb-thumb-border: var(--bb-ink);
     /* The focus outline: Bark passes 3:1 on the light page, Hive on charcoal. */
     --bb-focus: var(--bb-hive);
+    /* The error text on a page or a card. The brne-core block of each page reads it. */
+    --dsw-alias-state-error-primary: var(--bb-charcoal-error-text);
     /* The error fill. */
-    --dsw-alias-state-error-primary: var(--bb-berry-fill);
+    --bb-error-fill: var(--bb-berry-fill);
     /* The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill. */
     --bb-on-berry: var(--bb-flashbang);
-    /* The error text on a page or a card. */
-    --bb-error-text: var(--bb-charcoal-error-text);
     /* The success tone. */
     --dsw-alias-state-success-primary: var(--bb-ok-dark);
     /* The success text on a page or a card. */
     --bb-success-text: var(--bb-charcoal-ok-text);
+    /* The fill of a success Alert. */
+    --bb-success-fill: var(--bb-charcoal-ok-fill);
+    /* The border of a success Alert. The icon also marks the state. */
+    --bb-success-border: var(--bb-charcoal-ok-line);
     /* The warning tone: a fill or a dot, not text. */
     --dsw-alias-state-warn-primary: var(--bb-root);
     /* The text on the warning tone. */
     --dsw-alias-state-warn-label: var(--bb-bone);
     /* The warning text on a page or a card. */
     --bb-warning-text: var(--bb-root);
+    /* The fill of a warning Alert. */
+    --bb-warning-fill: var(--bb-charcoal-warn-fill);
+    /* The border of a warning Alert. The icon also marks the state. */
+    --bb-warning-border: var(--bb-charcoal-warn-line);
     /* The info text on a page or a card. The brand has no blue. */
     --bb-info-text: var(--bb-bone);
+    /* The fill of an info Alert. */
+    --bb-info-fill: var(--bb-charcoal-bg2);
+    /* The border of an info Alert. The icon also marks the state. */
+    --bb-info-border: var(--bb-charcoal-hair);
     /* The idle tone. */
     --dsw-alias-state-idle-primary: var(--bb-charcoal-muted);
     /* The dark of the soft depth pair. */
     --bb-depth-shadow: var(--bb-charcoal-shadow);
     /* The light of the soft depth pair. */
     --bb-depth-hilite: var(--bb-charcoal-hilite);
+    /* The fill of the frosted card of the setup page, before its transparency. */
+    --bb-glass-mist: var(--bb-charcoal-panel-mist);
+    /* The Hive glow of the setup page. */
+    --bb-glow-brand: var(--bb-charcoal-glow-brand);
+    /* The Berry glow of the setup page. The dark skin has none. */
+    --bb-glow-error: var(--bb-no-glow);
     /* Chart colour 1. */
     --bb-chart-1: var(--bb-hive);
     /* Chart colour 2. */

@@ -47,6 +47,18 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive-text: var(--destructive-text);
+  --color-primary-border: var(--primary-border);
+  --color-thumb-border: var(--thumb-border);
+  --color-backdrop: var(--backdrop);
+  --color-info: var(--info);
+  --color-info-fill: var(--info-fill);
+  --color-info-border: var(--info-border);
+  --color-success: var(--success);
+  --color-success-fill: var(--success-fill);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-fill: var(--warning-fill);
+  --color-warning-border: var(--warning-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -72,21 +84,38 @@ body {
   --popover-foreground: var(--dsw-alias-label-primary);
   --primary: var(--dsw-alias-button-primary-fill);
   --primary-foreground: var(--dsw-alias-button-primary-text);
+  /* The border of the accent fill, its pressed fill, and the border of a thumb on it (skins.tokens). */
+  --primary-border: var(--dsw-alias-button-primary-border);
+  --primary-pressed: var(--bb-accent-pressed);
+  --thumb-border: var(--bb-thumb-border);
   --secondary: var(--dsw-alias-interactive-bg-hover-solid);
   --secondary-foreground: var(--dsw-alias-label-primary);
   --muted: var(--dsw-alias-interactive-bg-hover-solid);
   --muted-foreground: var(--dsw-alias-label-tertiary);
   --accent: var(--dsw-alias-interactive-bg-hover);
   --accent-foreground: var(--dsw-alias-label-primary);
-  --destructive: var(--dsw-alias-state-error-primary);
+  --destructive: var(--bb-error-fill);
   --destructive-foreground: var(--bb-on-berry);
-  /* The error text on a page or a card (skins.tokens): --destructive is the error fill. */
-  --destructive-text: var(--bb-error-text);
+  /* The error text on a page or a card (skins.tokens): --destructive is the error fill. The brne-core block of each
+     page reads --dsw-alias-state-error-primary, so that token is the error text. */
+  --destructive-text: var(--dsw-alias-state-error-primary);
+  /* The states of an Alert (skins.tokens): the text, the fill, and the border of info, success, and warning. */
+  --info: var(--bb-info-text);
+  --info-fill: var(--bb-info-fill);
+  --info-border: var(--bb-info-border);
+  --success: var(--bb-success-text);
+  --success-fill: var(--bb-success-fill);
+  --success-border: var(--bb-success-border);
+  --warning: var(--bb-warning-text);
+  --warning-fill: var(--bb-warning-fill);
+  --warning-border: var(--bb-warning-border);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
   /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
+  /* The backdrop of a Dialog. */
+  --backdrop: var(--bb-backdrop);
   --chart-1: var(--bb-chart-1);
   --chart-2: var(--bb-chart-2);
   --chart-3: var(--bb-chart-3);

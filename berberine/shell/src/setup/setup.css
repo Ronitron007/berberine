@@ -1,22 +1,17 @@
 /* The setup page (first_run.wizard). Plain CSS on the tokens of styles.css and berberine-tokens.css, after main.css.
-   The setup window has no material (design.material), so the page paints its own backdrop: the Flashbang fill with two
-   soft glows of Hive and Berry. The card is the one frosted glass of the stack (design.blur): it blurs that backdrop.
+   It reads skin tokens only (skins.rule), so each skin gives its values: the sheet has no block for one skin.
+   The setup window has no material (design.material), so the page paints its own backdrop: the page fill with the
+   soft glows of the skin, Hive and Berry on the light skin and Hive only on the dark skin. The card is the one frosted glass of the stack (design.blur): it blurs that backdrop.
    The controls on the card get their depth from the parts (design.depth), and no control sets backdrop-filter. */
 
 body {
   min-height: 100vh;
   background:
-    radial-gradient(60% 55% at 12% 8%, color-mix(in srgb, var(--bb-hive) 38%, transparent), transparent 70%),
-    radial-gradient(55% 50% at 92% 96%, color-mix(in srgb, var(--bb-berry-fill) 16%, transparent), transparent 72%),
-    var(--bb-flashbang-bg);
-  /* The muted text on glass is one step darker than on a solid fill (design.density). */
-  --muted-foreground: color-mix(in srgb, var(--bb-flashbang-muted) 82%, var(--bb-ink));
-}
-body[data-ds-dark-theme] {
-  background:
-    radial-gradient(60% 55% at 12% 8%, color-mix(in srgb, var(--bb-hive) 14%, transparent), transparent 70%),
-    var(--bb-charcoal-bg);
-  --muted-foreground: var(--bb-charcoal-muted);
+    radial-gradient(60% 55% at 12% 8%, var(--bb-glow-brand), transparent 70%),
+    radial-gradient(55% 50% at 92% 96%, var(--bb-glow-error), transparent 72%),
+    var(--background);
+  /* The muted text on glass is one step nearer the text colour than on a solid fill (design.density). */
+  --muted-foreground: color-mix(in srgb, var(--dsw-alias-label-secondary) 82%, var(--dsw-alias-label-primary));
 }
 
 .brnes-page { box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; height: 100vh; padding: 18px 24px 14px; }
@@ -27,8 +22,8 @@ body[data-ds-dark-theme] {
 
 .brnes-dots { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .brnes-dot { width: 8px; height: 8px; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 16%, transparent); transition: width 180ms ease, background-color 180ms ease; }
-.brnes-dot[data-state='done'] { background: var(--bb-bark); }
-.brnes-dot[data-state='current'] { width: 22px; background: var(--bb-hive); box-shadow: inset 0 0 0 1px var(--bb-bark); }
+.brnes-dot[data-state='done'] { background: var(--primary-border); }
+.brnes-dot[data-state='current'] { width: 22px; background: var(--primary); box-shadow: inset 0 0 0 1px var(--primary-border); }
 
 /* The frosted card (design.density, Frosted): the diagonal fill, the blur, a light rim, and a soft drop. */
 .brnes-card {
@@ -40,16 +35,13 @@ body[data-ds-dark-theme] {
   overflow: hidden;
   padding: 22px 28px 20px;
   border-radius: 22px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--bb-flashbang-panel-mist) 78%, transparent), color-mix(in srgb, var(--bb-flashbang-panel-mist) 64%, transparent));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--bb-glass-mist) 78%, transparent), color-mix(in srgb, var(--bb-glass-mist) 64%, transparent));
   backdrop-filter: blur(22px) saturate(120%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75), inset 0 0 0 1px rgb(255 255 255 / 0.35), 0 1px 2px rgb(40 32 16 / 0.08), 0 18px 40px -12px rgb(92 72 48 / 0.28);
+  /* The light rim and the soft drop come from the soft depth pair of the skin (design.depth). */
+  box-shadow: inset 0 1px 0 var(--bb-depth-hilite), inset 0 0 0 1px color-mix(in srgb, var(--bb-depth-hilite) 50%, transparent), 0 1px 2px color-mix(in srgb, var(--bb-depth-shadow) 60%, transparent), 0 18px 40px -12px var(--bb-depth-shadow);
 }
-body[data-ds-dark-theme] .brnes-card {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--bb-charcoal-panel-mist) 82%, transparent), color-mix(in srgb, var(--bb-charcoal-panel-mist) 70%, transparent));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 18px 40px -12px rgb(0 0 0 / 0.6);
-}
-@media (prefers-reduced-transparency: reduce) { .brnes-card { backdrop-filter: none; background: color-mix(in srgb, var(--bb-flashbang-panel-mist) 95%, transparent); } }
-@media (prefers-contrast: more) { .brnes-card { background: color-mix(in srgb, var(--bb-flashbang-panel-mist) 90%, transparent); box-shadow: 0 0 0 1px var(--foreground); } }
+@media (prefers-reduced-transparency: reduce) { .brnes-card { backdrop-filter: none; background: color-mix(in srgb, var(--bb-glass-mist) 95%, transparent); } }
+@media (prefers-contrast: more) { .brnes-card { background: color-mix(in srgb, var(--bb-glass-mist) 90%, transparent); box-shadow: 0 0 0 1px var(--foreground); } }
 @media (forced-colors: active) { .brnes-card { backdrop-filter: none; background: Canvas; box-shadow: none; border: 1px solid CanvasText; } }
 
 .brnes-step { display: flex; flex: 1 1 auto; flex-direction: column; gap: 12px; min-height: 0; }
@@ -61,7 +53,7 @@ body[data-ds-dark-theme] .brnes-card {
 .brnes-scroll[data-fade='both'] { mask-image: linear-gradient(to bottom, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* The actions of a step, out of the scroll: they show at each size of the window. */
 .brnes-step-foot { display: flex; flex: none; flex-direction: column; gap: 10px; }
-.brnes-help { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--bb-hive) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-bark) 20%, transparent); }
+.brnes-help { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--primary) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-border) 20%, transparent); }
 .brnes-step > * { animation: brnes-in 240ms ease both; }
 @keyframes brnes-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .brnes-step > * { animation: none; } .brnes-dot { transition: none; } }
@@ -73,12 +65,12 @@ body[data-ds-dark-theme] .brnes-card {
 
 /* Welcome and Done: the content in the middle of the card. */
 .brnes-welcome { align-items: center; justify-content: center; gap: 18px; text-align: center; }
-.brnes-hero { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; background: color-mix(in srgb, white 55%, transparent); box-shadow: -2px -2px 0 var(--bb-depth-hilite), 3px 4px 12px var(--bb-depth-shadow); }
-.brnes-hero--done { background: var(--bb-hive); color: var(--bb-ink); box-shadow: inset 0 0 0 1px var(--bb-bark), 3px 4px 12px var(--bb-depth-shadow); }
+.brnes-hero { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 24px; background: color-mix(in srgb, var(--well) 55%, transparent); box-shadow: -2px -2px 0 var(--bb-depth-hilite), 3px 4px 12px var(--bb-depth-shadow); }
+.brnes-hero--done { background: var(--primary); color: var(--primary-foreground); box-shadow: inset 0 0 0 1px var(--primary-border), 3px 4px 12px var(--bb-depth-shadow); }
 .brnes-hero--done svg { width: 38px; height: 38px; stroke-width: 2.5; }
 .brnes-points { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; text-align: left; font-size: 14px; line-height: 20px; color: var(--foreground); }
 .brnes-points li { display: flex; align-items: center; gap: 10px; }
-.brnes-points svg { flex: none; width: 18px; height: 18px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--bb-hive) 55%, transparent); color: var(--bb-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-bark) 45%, transparent); }
+.brnes-points svg { flex: none; width: 18px; height: 18px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 55%, transparent); color: var(--primary-foreground); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-border) 45%, transparent); }
 
 /* Pick your agent: two columns of raised choices. */
 .brnes-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -107,8 +99,8 @@ body[data-ds-dark-theme] .brnes-card {
 .brnes-choice-name { min-width: 0; overflow: hidden; font-size: 14px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; color: var(--foreground); }
 .brnes-choice-marks { display: inline-flex; flex: none; align-items: center; gap: 6px; color: var(--muted-foreground); }
 .brnes-choice-marks > svg { width: 16px; height: 16px; }
-.brnes-mark { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--bb-hive) 40%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-bark) 35%, transparent); font-size: 11px; font-weight: 500; line-height: 16px; color: var(--bb-ink); }
-.brnes-mark[data-kind='connected'] { background: color-mix(in srgb, var(--bb-ok-light) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bb-ok-light) 45%, transparent); color: var(--bb-ok-light); }
+.brnes-mark { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 40%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary-border) 35%, transparent); font-size: 11px; font-weight: 500; line-height: 16px; color: var(--foreground); }
+.brnes-mark[data-kind='connected'] { background: color-mix(in srgb, var(--success) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 45%, transparent); color: var(--success); }
 @media (prefers-reduced-motion: reduce) { .brnes-choice { transition: none; } .brnes-choice:hover { transform: none; } }
 .brnes-loading { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
 .brnes-page .brnem-filter { margin: 0; }
@@ -124,11 +116,11 @@ body[data-ds-dark-theme] .brnes-card {
 .brnes-examples { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .brnes-example { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 10px 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
 .brnes-example-title { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--foreground); }
-.brnes-example-title svg { width: 14px; height: 14px; color: var(--bb-bark); }
+.brnes-example-title svg { width: 14px; height: 14px; color: var(--primary-border); }
 .brnes-example-text { grid-column: 1; font-size: 12.5px; line-height: 18px; color: var(--muted-foreground); }
 .brnes-example [data-brne='setup-copy-example'] { grid-column: 2; grid-row: 1 / span 2; }
 .brnes-waiting { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted-foreground); }
-.brnes-pulse { width: 8px; height: 8px; border-radius: 999px; background: var(--bb-hive); box-shadow: 0 0 0 0 color-mix(in srgb, var(--bb-hive) 60%, transparent); animation: brnes-pulse 1.6s ease-out infinite; }
+.brnes-pulse { width: 8px; height: 8px; border-radius: 999px; background: var(--primary); box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 60%, transparent); animation: brnes-pulse 1.6s ease-out infinite; }
 @keyframes brnes-pulse { to { box-shadow: 0 0 0 8px transparent; } }
 @media (prefers-reduced-motion: reduce) { .brnes-pulse { animation: none; } }
 

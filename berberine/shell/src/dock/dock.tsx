@@ -42,8 +42,8 @@ declare global {
   }
 }
 
-/** The look of an item from an older Host with no look: the default glyph on Bone. */
-const fallbackLook = (item: DockItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: '#E8E2D2', foreground: '#0A0A0B' })
+/** The look of an item from an older Host with no look: the default glyph in the text colour on the muted fill of the skin. */
+const fallbackLook = (item: DockItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
 /**
  * The icon square of an item: 28 points, the icon 16 points high on the colour of the widget. With an attention, the dot

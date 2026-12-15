@@ -134,18 +134,75 @@
       "$value": "rgba(10, 10, 11, 0.4)",
       "$description": "The backdrop of a Dialog: Ink at 40%."
     },
-    "bb-flashbang-bg": {
+    "bb-light-ok-fill": {
       "$type": "color",
-      "$value": "#F3F0E6",
-      "$description": "The cream of the old light skin. Only setup/setup.css reads bb-flashbang-bg, bb-flashbang-muted, and bb-flashbang-panel-mist, until skins.clean_parts."
+      "$value": "#EEF1E2",
+      "$description": "The fill of a success Alert on the light skin."
     },
-    "bb-flashbang-muted": {
+    "bb-light-ok-line": {
       "$type": "color",
-      "$value": "#5A574E"
+      "$value": "#C9D29E",
+      "$description": "The border of a success Alert on the light skin."
     },
-    "bb-flashbang-panel-mist": {
+    "bb-light-warn-fill": {
       "$type": "color",
-      "$value": "#F6F3EA"
+      "$value": "#FFF4D1",
+      "$description": "The fill of a warning Alert on the light skin."
+    },
+    "bb-light-warn-line": {
+      "$type": "color",
+      "$value": "#F0D68A",
+      "$description": "The border of a warning Alert on the light skin."
+    },
+    "bb-charcoal-ok-fill": {
+      "$type": "color",
+      "$value": "#1C200F",
+      "$description": "The fill of a success Alert on the dark skin."
+    },
+    "bb-charcoal-ok-line": {
+      "$type": "color",
+      "$value": "#3D4620",
+      "$description": "The border of a success Alert on the dark skin."
+    },
+    "bb-charcoal-warn-fill": {
+      "$type": "color",
+      "$value": "#211A07",
+      "$description": "The fill of a warning Alert on the dark skin."
+    },
+    "bb-charcoal-warn-line": {
+      "$type": "color",
+      "$value": "#5C4708",
+      "$description": "The border of a warning Alert on the dark skin."
+    },
+    "bb-glint": {
+      "$type": "color",
+      "$value": "rgba(255, 255, 255, 0.18)",
+      "$description": "The light edge of the accent fill."
+    },
+    "bb-press-shade": {
+      "$type": "color",
+      "$value": "rgba(0, 0, 0, 0.35)",
+      "$description": "The inner shadow of the pressed accent fill."
+    },
+    "bb-light-glow-brand": {
+      "$type": "color",
+      "$value": "color-mix(in srgb, {palette.bb-hive} 38%, transparent)",
+      "$description": "The Hive glow of the setup page on the light skin."
+    },
+    "bb-light-glow-error": {
+      "$type": "color",
+      "$value": "color-mix(in srgb, {palette.bb-berry-fill} 16%, transparent)",
+      "$description": "The Berry glow of the setup page on the light skin."
+    },
+    "bb-charcoal-glow-brand": {
+      "$type": "color",
+      "$value": "color-mix(in srgb, {palette.bb-hive} 14%, transparent)",
+      "$description": "The Hive glow of the setup page on the dark skin."
+    },
+    "bb-no-glow": {
+      "$type": "color",
+      "$value": "transparent",
+      "$description": "No colour: a layer that one skin does not draw."
     }
   },
   "shared": {
@@ -320,6 +377,16 @@
         "$value": "{palette.bb-root}",
         "$description": "The pressed accent fill."
       },
+      "bb-accent-hilite": {
+        "$type": "color",
+        "$value": "{palette.bb-glint}",
+        "$description": "The light edge of the accent fill."
+      },
+      "bb-accent-press-shadow": {
+        "$type": "color",
+        "$value": "{palette.bb-press-shade}",
+        "$description": "The inner shadow of the pressed accent fill."
+      },
       "dsw-alias-brand-primary": {
         "$type": "color",
         "$value": "{palette.bb-hive}",
@@ -353,17 +420,17 @@
       "dsw-alias-state-error-primary": {
         "$type": "color",
         "$value": "{palette.bb-berry}",
+        "$description": "The error text on a page or a card. The brne-core block of each page reads it."
+      },
+      "bb-error-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-berry}",
         "$description": "The error fill."
       },
       "bb-on-berry": {
         "$type": "color",
         "$value": "{palette.bb-flashbang}",
         "$description": "The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill."
-      },
-      "bb-error-text": {
-        "$type": "color",
-        "$value": "{palette.bb-berry}",
-        "$description": "The error text on a page or a card."
       },
       "dsw-alias-state-success-primary": {
         "$type": "color",
@@ -374,6 +441,16 @@
         "$type": "color",
         "$value": "{palette.bb-ok-light}",
         "$description": "The success text on a page or a card."
+      },
+      "bb-success-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-light-ok-fill}",
+        "$description": "The fill of a success Alert."
+      },
+      "bb-success-border": {
+        "$type": "color",
+        "$value": "{palette.bb-light-ok-line}",
+        "$description": "The border of a success Alert. The icon also marks the state."
       },
       "dsw-alias-state-warn-primary": {
         "$type": "color",
@@ -390,10 +467,30 @@
         "$value": "{palette.bb-light-warn-text}",
         "$description": "The warning text on a page or a card."
       },
+      "bb-warning-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-light-warn-fill}",
+        "$description": "The fill of a warning Alert."
+      },
+      "bb-warning-border": {
+        "$type": "color",
+        "$value": "{palette.bb-light-warn-line}",
+        "$description": "The border of a warning Alert. The icon also marks the state."
+      },
       "bb-info-text": {
         "$type": "color",
         "$value": "{palette.bb-ink}",
         "$description": "The info text on a page or a card. The brand has no blue."
+      },
+      "bb-info-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-light-fill}",
+        "$description": "The fill of an info Alert."
+      },
+      "bb-info-border": {
+        "$type": "color",
+        "$value": "{palette.bb-light-hair}",
+        "$description": "The border of an info Alert. The icon also marks the state."
       },
       "dsw-alias-state-idle-primary": {
         "$type": "color",
@@ -409,6 +506,21 @@
         "$type": "color",
         "$value": "{palette.bb-light-hilite}",
         "$description": "The light of the soft depth pair."
+      },
+      "bb-glass-mist": {
+        "$type": "color",
+        "$value": "{palette.bb-light-well}",
+        "$description": "The fill of the frosted card of the setup page, before its transparency."
+      },
+      "bb-glow-brand": {
+        "$type": "color",
+        "$value": "{palette.bb-light-glow-brand}",
+        "$description": "The Hive glow of the setup page."
+      },
+      "bb-glow-error": {
+        "$type": "color",
+        "$value": "{palette.bb-light-glow-error}",
+        "$description": "The Berry glow of the setup page. The dark skin has none."
       },
       "bb-chart-1": {
         "$type": "color",
@@ -538,6 +650,16 @@
         "$value": "{palette.bb-root}",
         "$description": "The pressed accent fill."
       },
+      "bb-accent-hilite": {
+        "$type": "color",
+        "$value": "{palette.bb-glint}",
+        "$description": "The light edge of the accent fill."
+      },
+      "bb-accent-press-shadow": {
+        "$type": "color",
+        "$value": "{palette.bb-press-shade}",
+        "$description": "The inner shadow of the pressed accent fill."
+      },
       "dsw-alias-brand-primary": {
         "$type": "color",
         "$value": "{palette.bb-hive}",
@@ -570,6 +692,11 @@
       },
       "dsw-alias-state-error-primary": {
         "$type": "color",
+        "$value": "{palette.bb-charcoal-error-text}",
+        "$description": "The error text on a page or a card. The brne-core block of each page reads it."
+      },
+      "bb-error-fill": {
+        "$type": "color",
         "$value": "{palette.bb-berry-fill}",
         "$description": "The error fill."
       },
@@ -577,11 +704,6 @@
         "$type": "color",
         "$value": "{palette.bb-flashbang}",
         "$description": "The text on the error fill: 7.86:1 on Berry, 5.74:1 on the Berry fill."
-      },
-      "bb-error-text": {
-        "$type": "color",
-        "$value": "{palette.bb-charcoal-error-text}",
-        "$description": "The error text on a page or a card."
       },
       "dsw-alias-state-success-primary": {
         "$type": "color",
@@ -592,6 +714,16 @@
         "$type": "color",
         "$value": "{palette.bb-charcoal-ok-text}",
         "$description": "The success text on a page or a card."
+      },
+      "bb-success-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-ok-fill}",
+        "$description": "The fill of a success Alert."
+      },
+      "bb-success-border": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-ok-line}",
+        "$description": "The border of a success Alert. The icon also marks the state."
       },
       "dsw-alias-state-warn-primary": {
         "$type": "color",
@@ -608,10 +740,30 @@
         "$value": "{palette.bb-root}",
         "$description": "The warning text on a page or a card."
       },
+      "bb-warning-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-warn-fill}",
+        "$description": "The fill of a warning Alert."
+      },
+      "bb-warning-border": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-warn-line}",
+        "$description": "The border of a warning Alert. The icon also marks the state."
+      },
       "bb-info-text": {
         "$type": "color",
         "$value": "{palette.bb-bone}",
         "$description": "The info text on a page or a card. The brand has no blue."
+      },
+      "bb-info-fill": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-bg2}",
+        "$description": "The fill of an info Alert."
+      },
+      "bb-info-border": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-hair}",
+        "$description": "The border of an info Alert. The icon also marks the state."
       },
       "dsw-alias-state-idle-primary": {
         "$type": "color",
@@ -627,6 +779,21 @@
         "$type": "color",
         "$value": "{palette.bb-charcoal-hilite}",
         "$description": "The light of the soft depth pair."
+      },
+      "bb-glass-mist": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-panel-mist}",
+        "$description": "The fill of the frosted card of the setup page, before its transparency."
+      },
+      "bb-glow-brand": {
+        "$type": "color",
+        "$value": "{palette.bb-charcoal-glow-brand}",
+        "$description": "The Hive glow of the setup page."
+      },
+      "bb-glow-error": {
+        "$type": "color",
+        "$value": "{palette.bb-no-glow}",
+        "$description": "The Berry glow of the setup page. The dark skin has none."
       },
       "bb-chart-1": {
         "$type": "color",

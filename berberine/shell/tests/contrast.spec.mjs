@@ -97,8 +97,9 @@ const PAIRS = [
   ['Input and Select: placeholder on the well', 'var(--muted-foreground)', 'var(--well)', TEXT],
   ['Input and Select: line against the well', 'var(--input)', 'var(--well)', NON_TEXT],
   ['Switch off: thumb on the well', 'var(--foreground)', 'var(--well)', NON_TEXT],
-  ['Hive fill: Bark border against the page', 'var(--bb-bark)', 'var(--background)', NON_TEXT],
-  ['Hive fill: Bark border against a card', 'var(--bb-bark)', 'var(--card)', NON_TEXT],
+  // The border of the accent fill (Button default, Badge default, Checkbox and Switch on): yellow needs a border on light.
+  ['accent fill: its border against the page', 'var(--primary-border)', 'var(--background)', NON_TEXT],
+  ['accent fill: its border against a card', 'var(--primary-border)', 'var(--card)', NON_TEXT],
   ['focus outline against the page', 'var(--ring)', 'var(--background)', NON_TEXT],
   ['focus outline against a card', 'var(--ring)', 'var(--card)', NON_TEXT],
   ['focus outline (color-focus) against a card', 'var(--bb-focus)', 'var(--card)', NON_TEXT],
@@ -117,13 +118,25 @@ const PAIRS = [
   ['state viewer: number', 'var(--dsw-alias-state-business-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
   ['state viewer: boolean', 'var(--dsw-alias-state-done-primary)', 'var(--dsw-alias-markdown-inline-code)', TEXT],
   ['state viewer: string on a card', 'var(--dsw-alias-state-success-primary)', 'var(--card)', TEXT],
-  // The state tokens of info, success, and warning (skins.tokens): the text on a card and on a tint of itself.
-  ['info text on a card', 'var(--bb-info-text)', 'var(--card)', TEXT],
-  ['info text on its tint', 'var(--bb-info-text)', on('--bb-info-text', 12), TEXT],
-  ['success text on a card', 'var(--bb-success-text)', 'var(--card)', TEXT],
-  ['success text on its tint', 'var(--bb-success-text)', on('--bb-success-text', 12), TEXT],
-  ['warning text on a card', 'var(--bb-warning-text)', 'var(--card)', TEXT],
-  ['warning text on its tint', 'var(--bb-warning-text)', on('--bb-warning-text', 12), TEXT],
+  // The Alert states of info, success, and warning (skins.tokens, the classes text-info, bg-info-fill, and the like): the
+  // text and its icon on the fill of the state, and the text on a card. The icon marks the state, so no border pair.
+  ['Alert info: text on its fill', 'var(--info)', 'var(--info-fill)', TEXT],
+  ['Alert success: text on its fill', 'var(--success)', 'var(--success-fill)', TEXT],
+  ['Alert warning: text on its fill', 'var(--warning)', 'var(--warning-fill)', TEXT],
+  ['info text on a card', 'var(--info)', 'var(--card)', TEXT],
+  ['success text on a card', 'var(--success)', 'var(--card)', TEXT],
+  // The Alert description (text-muted-foreground) on the fill of each state.
+  ['Alert info: description on its fill', 'var(--muted-foreground)', 'var(--info-fill)', TEXT],
+  ['Alert success: description on its fill', 'var(--muted-foreground)', 'var(--success-fill)', TEXT],
+  ['Alert warning: description on its fill', 'var(--muted-foreground)', 'var(--warning-fill)', TEXT],
+  // The marks of the setup page (setup.css .brnes-mark): 11 px text on a tint of its tone over the card.
+  ['setup mark: text on the accent tint', 'var(--foreground)', on('--primary', 40), TEXT],
+  ['setup mark connected: success text on its tint', 'var(--success)', on('--success', 10), TEXT],
+  ['warning text on a card', 'var(--warning)', 'var(--card)', TEXT],
+  // The border of an invalid field (aria-invalid:border-destructive-text) is the only mark of the state.
+  ['invalid field: error border against a card', 'var(--destructive-text)', 'var(--card)', NON_TEXT],
+  ['invalid field: error border against the well', 'var(--destructive-text)', 'var(--well)', NON_TEXT],
+  ['Alert destructive: error text on a card', 'var(--destructive-text)', 'var(--card)', TEXT],
   // The controls of #250 (ui_sdk.controls): Combobox, Slider, Dialog, and Popover.
   ['Combobox: value text on the well', 'var(--foreground)', 'var(--well)', TEXT],
   ['Combobox: placeholder on the well', 'var(--muted-foreground)', 'var(--well)', TEXT],
@@ -134,7 +147,7 @@ const PAIRS = [
   ['Slider: track line against a card', 'var(--input)', 'var(--card)', NON_TEXT],
   ['Slider: track line against the page', 'var(--input)', 'var(--background)', NON_TEXT],
   ['Slider: thumb against the well', 'var(--foreground)', 'var(--well)', NON_TEXT],
-  ['Slider: Ink rim of the thumb against the Hive fill (the fill is Bone on charcoal)', 'var(--bb-ink)', 'var(--primary)', NON_TEXT],
+  ['Slider and Switch: border of the thumb against the accent fill (border-thumb-border)', 'var(--thumb-border)', 'var(--primary)', NON_TEXT],
   ['Slider: label on a card', 'var(--muted-foreground)', 'var(--card)', TEXT],
   ['Popover and Dialog trigger: text on a card', 'var(--card-foreground)', 'var(--card)', TEXT],
   ['Popover and Dialog trigger: line against the page', 'var(--input)', 'var(--background)', NON_TEXT],
