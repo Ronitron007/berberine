@@ -28,6 +28,7 @@ import {
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
+import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
@@ -91,6 +92,16 @@ export class DesktopWidgetWindows {
   private readonly dockOwner: WidgetDockOwner = { open: (slug) => { this.openFromDock(slug) } }
   /** The dock of the minimised windows (`dock.window`). Its hover check reads the hover hook of the bars. */
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
+  /** The widget switcher (`switcher`). The windows give it their opens and focus events, and a pick opens a window. */
+  readonly switcher = new WidgetSwitcher({
+    widgets: () => [...this.windows].filter(([, { window }]) => !window.isDestroyed()).map(([slug, { shown }]) => {
+      const frame = this.host.get(slug)
+      return { slug, title: frame?.chip.title ?? slug, value: frame?.chip.value ?? '', look: frame?.look, shown, minimised: this.data.get(slug)?.minimised === true }
+    }),
+    focusedSlug: () => [...this.windows].find(([, { window }]) => !window.isDestroyed() && window.isFocused())?.[0],
+    pick: (slug, docked) => { if (docked) this.openFromDock(slug); else bringWidget(this.windows.get(slug)?.window, true) },
+    refocus: (slug) => { bringWidget(this.windows.get(slug)?.window, false) },
+  }, () => this.bars.cursorPoint())
   private watchingDisplays = false
   /** The page state of the Host. It stays across a Host restart, because the page files stay. */
   private pages: WidgetPages | undefined
@@ -186,6 +197,7 @@ export class DesktopWidgetWindows {
     this.halt()
     this.bars.stop()
     this.dock.stop()
+    this.switcher.stop()
     for (const { window } of this.windows.values()) if (!window.isDestroyed()) window.hide()
   }
 
@@ -325,6 +337,7 @@ export class DesktopWidgetWindows {
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
     const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, page, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
+    this.switcher.order.opened(slug)
     this.startup.mark('window-created', { slug, shown, minimised: data.minimised === true })
     window.on('resize', () => {
       if (!window.isDestroyed()) page.setBounds(pageBounds(window.getContentBounds()))
@@ -333,6 +346,7 @@ export class DesktopWidgetWindows {
     // empty webContents of the window.
     window.on('focus', () => {
       if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
+      if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
     window.once('closed', () => {
       clearTimeout(entry.nativeMoveTimer)

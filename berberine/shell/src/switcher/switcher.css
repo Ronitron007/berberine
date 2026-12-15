@@ -1,0 +1,26 @@
+/* The switcher page (switcher.window, switcher.provisional): one solid soft surface with no material, as the dock. A
+   transparent window has no material, so a CSS blur there sees nothing (design.blur). Each tile is the icon on the colour
+   of the widget, as an item of the dock, 72 points square, in rows of at most 8. The selection has a ring of the text
+   colour. A widget in the dock has a small dot at the bottom-right corner of its tile. The title and the chip value of the
+   selection show under the tiles. The sizes match switcherLayout of apps/desktop/src/berberine-switcher-list.ts.
+   The page loads the token sheet, and each colour reads a skin token (skins.rule), as the dock: the surface is the card,
+   the text is the text, and the title is the muted text of the skin. */
+@import "../berberine-tokens.css";
+/* On body, where the token sheet declares the skin maps, so each var() resolves to the active skin. */
+body { --brns-surface: var(--dsw-alias-bg-layer-1); --brns-fg: var(--dsw-alias-label-primary); --brns-muted: var(--dsw-alias-label-secondary); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brns-fg); font: 13px/18px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; cursor: default; }
+#root { height: 100%; }
+.brns-switcher { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; align-items: center; padding: 16px; overflow-y: auto; scrollbar-width: none; background: var(--brns-surface); border-radius: 18px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
+.brns-switcher::-webkit-scrollbar { display: none; }
+.brns-tiles { display: grid; grid-template-columns: repeat(auto-fill, 72px); gap: 12px; justify-content: center; width: 100%; }
+/* A glyph uses the system face at weight 600, as the items of the dock do. */
+.brns-tile { all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; justify-content: center; width: 72px; height: 72px; border-radius: 16px; font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 28px; font-weight: 600; line-height: 1; text-box: trim-both cap alphabetic; }
+.brns-tile[data-selected='true'] { outline: 3px solid var(--brns-fg); outline-offset: 3px; }
+.brns-docked { position: absolute; right: 5px; bottom: 5px; box-sizing: border-box; width: 10px; height: 10px; border-radius: 50%; background: var(--brns-fg); border: 2px solid var(--brns-surface); pointer-events: none; }
+.brns-caption { flex: none; box-sizing: border-box; display: flex; align-items: baseline; justify-content: center; gap: 8px; width: 100%; height: 40px; margin: 0; padding: 11px 4px 0; white-space: nowrap; }
+.brns-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--brns-muted); }
+.brns-value { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) {
+  .brns-switcher { background: Canvas; box-shadow: none; border: 1px solid CanvasText; }
+  .brns-tile[data-selected='true'] { outline-color: Highlight; }
+}

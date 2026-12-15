@@ -104,6 +104,8 @@
  * With DSH_SMOKE_FIRST_RUN=1, tools/smoke-first-run.mjs checks the setup window at the first start, the steps, the
  * record first-run.json, and two later starts with no setup window (first_run.wizard). It restarts the app two times.
  * With DSH_SMOKE_KEYS=1, tools/smoke-desktop-keys.mjs checks the global keys of the widget windows (window_manager.shortcuts).
+ * With DSH_SMOKE_SWITCHER=1, tools/smoke-switcher.mjs checks the widget switcher (switcher): it calls the handler of the
+ * next key, sends the keys of the switcher page, and checks the list, the pick, Escape, and the front app.
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
  * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
@@ -226,6 +228,7 @@ import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
+import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
 import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
@@ -708,6 +711,9 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_KEYS === '1') {
           failed = await checkKeys({ deadline, note, pollUntil, pollPage, withMainInstance, withWidgetWindows, withMenuBar, holdPanelOpen, pressMainTab,
             clickMain, shootMain, cdpSession, cdpCall, writeTileBundle, installBundle, removeBundle, root, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
+        }
+        if (failed === undefined && process.env.DSH_SMOKE_SWITCHER === '1') {
+          failed = await checkSwitcher({ deadline, note, pollUntil, withMainInstance, withWidgetWindows, writeTileBundle, installBundle, removeBundle, root })
         }
         // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
