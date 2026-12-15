@@ -1,6 +1,6 @@
 /**
  * The keys of the switcher page (spec switcher, part switcher.flow, unit sw.panel). → moves the selection forward and ←
- * moves it back, with ⌃⌘ held or not. Tab does nothing. The key-up of the last of ⌃ and ⌘ picks the selection.
+ * moves it back, with ⌃⌥ held or not. Tab does nothing. The key-up of the last of ⌃ and ⌥ picks the selection.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act } from 'react'
@@ -17,7 +17,7 @@ beforeAll(async () => {
 
 const item = (slug) => ({ slug, title: slug, value: '', docked: false })
 const key = (type, name, held = {}) => { window.dispatchEvent(new KeyboardEvent(type, { key: name, cancelable: true, ...held })) }
-const HELD = { ctrlKey: true, metaKey: true }
+const HELD = { ctrlKey: true, altKey: true }
 
 beforeEach(() => {
   act(() => { show({ session: 4, items: [item('a'), item('b'), item('c')], selected: 1 }) })
@@ -39,7 +39,7 @@ describe('switcher.flow: the keys of the page', () => {
     for (const call of Object.values(bridge)) expect(call).not.toHaveBeenCalled()
   })
 
-  it.each([['Control', { metaKey: true }, 'Meta'], ['Meta', { ctrlKey: true }, 'Control']])('the release of %s waits for the other modifier', (first, held, last) => {
+  it.each([['Control', { altKey: true }, 'Alt'], ['Alt', { ctrlKey: true }, 'Control']])('the release of %s waits for the other modifier', (first, held, last) => {
     key('keyup', first, held)
     expect(bridge.pick).not.toHaveBeenCalled()
     key('keyup', last)
@@ -48,7 +48,7 @@ describe('switcher.flow: the keys of the page', () => {
 
   it('a key-up with no open switcher picks nothing', () => {
     act(() => { show({ session: 4, items: [], selected: 0 }) })
-    key('keyup', 'Meta')
+    key('keyup', 'Alt')
     key('keydown', 'ArrowRight', HELD)
     for (const call of Object.values(bridge)) expect(call).not.toHaveBeenCalled()
   })

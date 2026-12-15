@@ -43,7 +43,7 @@ declare global {
 const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
 /** True for a modifier of the next key. Its release picks the selection. */
-const isModifier = (key: string): boolean => key === 'Control' || key === 'Meta'
+const isModifier = (key: string): boolean => key === 'Control' || key === 'Alt'
 
 /** One tile: the icon on the colour of the widget, and a dot for a widget in the dock. */
 function Tile({ item, selected, session }: { item: SwitcherItem, selected: boolean, session: number }) {
@@ -87,7 +87,7 @@ function Switcher() {
     // The release: the key-up of the last held modifier of the next key.
     const onKeyUp = (event: KeyboardEvent): void => {
       const { session, items } = current.current
-      if (items.length === 0 || !isModifier(event.key) || event.ctrlKey || event.metaKey) return
+      if (items.length === 0 || !isModifier(event.key) || event.ctrlKey || event.altKey) return
       bridge.pick(session)
     }
     window.addEventListener('keydown', onKeyDown)

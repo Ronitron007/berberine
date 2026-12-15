@@ -7,10 +7,10 @@
  * - Two widgets: sample and smoke-tile-7. The check sends the focus events of smoke-tile-7 and then of sample, because
  *   another app can take a real focus at any time. A press opens the switcher with sample first and the selection on
  *   smoke-tile-7, and the page shows that selection. The global keys stop while the switcher has the keys. A release (the
- *   key-up of Command and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
+ *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
  *   keys work again.
- * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌘ moves the
- *   selection one time, and ← with ⌃⌘ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
+ * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌥ moves the
+ *   selection one time, and ← with ⌃⌥ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
  *   window shows.
  * - Escape changes nothing: no record changes, no choice waits, and the focus goes back to the widget that had it.
  * - With a second app in front (tools/fixtures/shortcut-holder.mjs), a press opens the switcher, and the front app does
@@ -25,8 +25,8 @@ import { berberinePids, macWindows, startHolder, stopHolder } from './smoke-desk
 
 const TILE_N = 7
 const TILE = `smoke-tile-${String(TILE_N)}`
-const NEXT = 'Control+Command+Right'
-const BACK = 'Control+Command+Left'
+const NEXT = 'Control+Alt+Right'
+const BACK = 'Control+Alt+Left'
 
 /** The state of the switcher and of the two test windows in Electron main, read in DesktopWidgetWindows. */
 const READ = `function () {
@@ -72,9 +72,9 @@ const keys = (events) => `function () {
   return true
 }`
 
-/** The release of the next key: the key-up of Command while Control is held, then the key-up of Control. */
-const RELEASE = [{ type: 'keyUp', keyCode: 'Meta', modifiers: ['control'] }, { type: 'keyUp', keyCode: 'Control', modifiers: [] }]
-const PRESS = (keyCode) => ['keyDown', 'keyUp'].map((type) => ({ type, keyCode, modifiers: ['control', 'meta'] }))
+/** The release of the next key: the key-up of Alt while Control is held, then the key-up of Control. */
+const RELEASE = [{ type: 'keyUp', keyCode: 'Alt', modifiers: ['control'] }, { type: 'keyUp', keyCode: 'Control', modifiers: [] }]
+const PRESS = (keyCode) => ['keyDown', 'keyUp'].map((type) => ({ type, keyCode, modifiers: ['control', 'alt'] }))
 const ESCAPE = [{ type: 'keyDown', keyCode: 'Escape', modifiers: [] }, { type: 'keyUp', keyCode: 'Escape', modifiers: [] }]
 
 /** The helpers of one run, bound to its deadline. */

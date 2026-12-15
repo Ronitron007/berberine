@@ -49,7 +49,7 @@ export function shortcutFileStore(home: string): Pick<ShortcutsOptions, 'file' |
  * The keys of the widget switcher (`switcher.keys`). In the unit `sw.panel` they are fixed. The back key has the
  * modifiers of the next key with ←.
  */
-export const SWITCHER_KEYS = { next: 'Control+Command+Right', back: 'Control+Command+Left' } as const
+export const SWITCHER_KEYS = { next: 'Control+Alt+Right', back: 'Control+Alt+Left' } as const
 
 /** The function of each key of the switcher. */
 export interface SwitcherKeyActions {
