@@ -8,21 +8,27 @@
  * the live route. The lock is {@link acquireWidgetsWriter}.
  * @module @berberine/widgets/storage-migrate
  */
-import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { mkdir, open, readFile, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   WIDGET_TABLES,
+  findAbandonedStages,
+  findLegacyConflicts,
   parseLegacyWidgets,
+  preserveAsConflict,
   publishLegacyBackup,
+  restoreStage,
+  settleStagedBackup,
+  sha256Hex,
   type LegacyDocument,
   type WidgetTable,
 } from './storage-legacy.ts'
 import {
   WidgetsStorageError,
   acquireWidgetsWriter,
+  isHeldWidgetsWriter,
   thisProcessHoldsWriter,
   type WidgetsStorageCode,
   type WidgetsWriter,
@@ -71,11 +77,16 @@ export interface MigrateResult {
   dbPath: string
 }
 
-/** Test seam. Production calls omit it. */
+/** Options for {@link migrateWidgetsStorage}. */
 export interface MigrateOptions {
   /**
-   * Stop at one point. `before-commit` throws after `ROLLBACK`. `after-commit` throws after the commit
-   * and the `user_version` stamp, before publishing the backup.
+   * Already-held writer lock for `home`, passed explicitly by the startup plugin so migration does
+   * not rely on ambient in-process lock state. Must still be held for `home`.
+   */
+  writer?: WidgetsWriter
+  /**
+   * Test seam. Stop at one point. `before-commit` throws after `ROLLBACK`. `after-commit` throws
+   * after the commit and the `user_version` stamp, before publishing the backup.
    */
   interrupt?: MigrateInterrupt
 }
@@ -86,16 +97,30 @@ interface MigrationMarker {
   mtimeMs: number
 }
 
+type ExistingDbState =
+  | { status: 'skipped-marked', marker: { source_sha256: string, source_mtime_ms: number } }
+  | { status: 'skipped-populated' }
+
 /**
  * Validate `home/storages/widgets.json` and, when it is a legacy unit, copy it into `widgets.db`.
- * Takes {@link acquireWidgetsWriter} for the call and releases it before returning, unless this process
- * already holds the lock. A second live holder throws {@link WidgetsStorageError} `writer-held` and does
- * not open the database.
+ * Uses `options.writer` when provided (verifying it is held for `home`), otherwise acquires
+ * {@link acquireWidgetsWriter} for the call and releases it before returning unless this process
+ * already holds the lock. A second live holder throws {@link WidgetsStorageError} `writer-held`
+ * and does not open the database.
  * @param home - Data home that contains `storages`.
- * @param options - Test seam. Omit it outside the migration check.
+ * @param options - Optional explicit held writer lock and test seam.
  * @returns which path the call took. A `skipped-*` status does not replace rows already in `widgets.db`.
  */
 export async function migrateWidgetsStorage(home: string, options?: MigrateOptions): Promise<MigrateResult> {
+  if (options?.writer !== undefined) {
+    if (!(await isHeldWidgetsWriter(options.writer, home))) {
+      throw new WidgetsStorageError(
+        'writer-unavailable',
+        `the supplied widgets writer lock is not currently held for ${join(home, 'storages')}.`,
+      )
+    }
+    return migrateBody(home, options)
+  }
   const alreadyHeld = await thisProcessHoldsWriter(home)
   let writer: WidgetsWriter | undefined
   try {
@@ -107,15 +132,29 @@ export async function migrateWidgetsStorage(home: string, options?: MigrateOptio
 }
 
 async function migrateBody(home: string, options: MigrateOptions | undefined): Promise<MigrateResult> {
-  const jsonPath = join(home, 'storages', 'widgets.json')
-  const dbPath = join(home, 'storages', 'widgets.db')
+  const storageDir = join(home, 'storages')
+  const jsonPath = join(storageDir, 'widgets.json')
+  const dbPath = join(storageDir, 'widgets.db')
   const backupPath = `${jsonPath}.migrated`
+  await recoverAbandonedStages(storageDir, jsonPath, dbPath, backupPath)
+  const conflicts = await findLegacyConflicts(storageDir)
+  if (conflicts.length > 0) {
+    throw new WidgetsStorageError(
+      'legacy-conflict',
+      `unresolved legacy migration conflict file(s) exist in ${storageDir}: ${conflicts.join(', ')}. Reconcile them with ${dbPath} and move them aside before starting again.`,
+    )
+  }
   let bytes: Buffer
   try {
     bytes = await readFile(jsonPath)
   } catch (error) {
     if (errno(error) === 'ENOENT') return { status: 'skipped-no-json', jsonPath, dbPath }
     throw error
+  }
+  const existing = await existingState(dbPath)
+  if (existing !== undefined) {
+    warnLeftoverJson(jsonPath, dbPath, existing, sha256Hex(bytes))
+    return { status: existing.status, jsonPath, dbPath }
   }
   const info = await stat(jsonPath)
   if (info.size !== bytes.length) {
@@ -125,22 +164,12 @@ async function migrateBody(home: string, options: MigrateOptions | undefined): P
     )
   }
   const document = parseLegacyWidgets(jsonPath, bytes)
-  if (existsSync(dbPath) && (await stat(dbPath)).size > 0) {
-    const found = inspectExisting(dbPath)
-    if (found !== undefined) {
-      const reason = found === 'skipped-marked' ? 'the migration marker' : 'widget rows'
-      console.warn(`${jsonPath} was left in place because ${dbPath} already has ${reason}. The database was not replaced.`)
-      return { status: found, jsonPath, dbPath }
-    }
-  }
+  const sourceSha256 = sha256Hex(bytes)
   const db = await openWritable(dbPath)
   try {
-    importAll(db, document, {
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-      mtimeMs: Math.round(info.mtimeMs),
-    }, options?.interrupt)
+    importAll(db, document, { sha256: sourceSha256, mtimeMs: Math.round(info.mtimeMs) }, options?.interrupt)
     if (options?.interrupt === 'after-commit') throw new MigrateInterrupted('after-commit')
-    await publishLegacyBackup(jsonPath, backupPath, bytes)
+    await publishLegacyBackup(jsonPath, backupPath, sourceSha256)
   } finally {
     db.close()
   }
@@ -148,11 +177,45 @@ async function migrateBody(home: string, options: MigrateOptions | undefined): P
 }
 
 /**
+ * Settle each stage file of a cutover that did not end. The marker row decides, and no path writes
+ * `widgets.db`:
+ * - marker: finish the backup when the bytes match the marker, else keep them as a conflict file;
+ * - rows with no marker: keep the bytes as a conflict file;
+ * - no import in the database: put the bytes back at `widgets.json`, and the normal import follows.
+ */
+async function recoverAbandonedStages(storageDir: string, jsonPath: string, dbPath: string, backupPath: string): Promise<void> {
+  const stages = await findAbandonedStages(storageDir)
+  if (stages.length === 0) return
+  const existing = await existingState(dbPath)
+  for (const stagePath of stages) {
+    if (existing === undefined) await restoreStage(jsonPath, stagePath)
+    else if (existing.status === 'skipped-populated') await preserveAsConflict(jsonPath, stagePath)
+    else await settleStagedBackup(jsonPath, stagePath, backupPath, existing.marker.source_sha256)
+  }
+}
+
+async function existingState(dbPath: string): Promise<ExistingDbState | undefined> {
+  if (!existsSync(dbPath) || (await stat(dbPath)).size === 0) return undefined
+  return inspectExisting(dbPath)
+}
+
+function warnLeftoverJson(jsonPath: string, dbPath: string, existing: ExistingDbState, fileSha256: string): void {
+  if (existing.status === 'skipped-marked' && existing.marker.source_sha256 !== fileSha256) {
+    console.warn(
+      `${jsonPath} differs from the committed migration marker in ${dbPath} (divergent or unreadable legacy file) and was left in place. Inspect it before removing; the database was not replaced.`,
+    )
+    return
+  }
+  const reason = existing.status === 'skipped-marked' ? 'the migration marker' : 'widget rows'
+  console.warn(`${jsonPath} was left in place because ${dbPath} already has ${reason}. The database was not replaced.`)
+}
+
+/**
  * Read a database that already exists. This opens it read-only and writes nothing, including the schema stamp.
  * @param dbPath - Existing `widgets.db`.
  * @returns why the import must stop, or `undefined` when the file has neither a marker nor widget rows.
  */
-function inspectExisting(dbPath: string): 'skipped-marked' | 'skipped-populated' | undefined {
+function inspectExisting(dbPath: string): ExistingDbState | undefined {
   let db: DatabaseSync
   try {
     db = new DatabaseSync(dbPath, { readOnly: true })
@@ -167,8 +230,9 @@ function inspectExisting(dbPath: string): 'skipped-marked' | 'skipped-populated'
         `${dbPath} has schema version ${version}, not ${SQLITE_SCHEMA_VERSION}. widgets.json was not renamed.`,
       )
     }
-    if (markerRow(db) !== undefined) return 'skipped-marked'
-    if (hasWidgetRows(db)) return 'skipped-populated'
+    const marker = markerRow(db)
+    if (marker !== undefined) return { status: 'skipped-marked', marker }
+    if (hasWidgetRows(db)) return { status: 'skipped-populated' }
     return undefined
   } catch (error) {
     if (error instanceof WidgetsStorageError) throw error

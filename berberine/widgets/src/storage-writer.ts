@@ -24,7 +24,13 @@ const SQLITE_BUSY = 5
 const SQLITE_LOCKED = 6
 
 /** Failure codes callers can switch on. */
-export type WidgetsStorageCode = 'invalid-json' | 'writer-held' | 'writer-unavailable' | 'unreadable-db' | 'backup-exists'
+export type WidgetsStorageCode =
+  | 'invalid-json'
+  | 'writer-held'
+  | 'writer-unavailable'
+  | 'unreadable-db'
+  | 'backup-exists'
+  | 'legacy-conflict'
 
 /**
  * A refused migration or a refused writer lock.
@@ -58,14 +64,19 @@ export interface WidgetsWriter {
   release(): Promise<void>
 }
 
-/** In-process registry of held lock keys so same-process calls never open or close a locked inode. */
-const heldLocks = new Set<string>()
+type LockEntry = { state: 'acquiring' } | { state: 'held', writer: WidgetsWriter }
+
+/**
+ * In-process state of canonical lock keys (`acquiring` before any lock-file I/O, `held` once owned).
+ * Synchronous reservation prevents overlapping same-process opens/closes from dropping POSIX `fcntl` locks.
+ */
+const lockStates = new Map<string, LockEntry>()
 
 /**
  * Take the exclusive OS-managed writer lock for `home`.
- * A live holder in this process or another process throws {@link WidgetsStorageError} with code
- * `writer-held`. If a previous holder crashed, the OS has already released its lock and acquisition
- * succeeds immediately without unlinking the shared lock file.
+ * A live holder (or an in-progress acquisition) in this process or another process throws
+ * {@link WidgetsStorageError} with code `writer-held`. If a previous holder crashed, the OS has already
+ * released its lock and acquisition succeeds immediately without unlinking the shared lock file.
  * @param home - Data home. The lock covers `home/storages`.
  * @returns the held lock. Call `release` when leaving the host.
  */
@@ -73,24 +84,27 @@ export async function acquireWidgetsWriter(home: string): Promise<WidgetsWriter>
   const dir = join(home, 'storages')
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const key = await lockKey(dir)
-  if (heldLocks.has(key)) throw heldError(dir, 'this process')
+  if (lockStates.has(key)) throw heldError(dir, 'this process')
+  lockStates.set(key, { state: 'acquiring' })
   const lockPath = join(dir, LOCK_FILE)
   const ownerPath = join(dir, OWNER_FILE)
-  await ensureLockFile(lockPath)
-  const db = await openExclusiveLock(lockPath, dir, ownerPath)
-  heldLocks.add(key)
+  let db: DatabaseSync | undefined
   try {
+    await ensureLockFile(lockPath)
+    db = await openExclusiveLock(lockPath, dir, ownerPath)
     await writeOwnerPid(ownerPath, process.pid)
+    const writer = buildWriter(home, key, ownerPath, db)
+    lockStates.set(key, { state: 'held', writer })
+    return writer
   } catch (error) {
-    heldLocks.delete(key)
-    closeQuietly(db)
+    if (db !== undefined) closeQuietly(db)
+    lockStates.delete(key)
     throw error
   }
-  return buildWriter(home, key, ownerPath, db)
 }
 
 /**
- * Whether this process currently holds the writer lock for `home`.
+ * Whether this process currently holds the writer lock for `home` (`held`, not merely `acquiring`).
  * Checked in memory so POSIX `fcntl` locks are never perturbed by extra opens or closes.
  * @param home - Data home.
  * @returns true when this process holds the lock for `home/storages`.
@@ -98,7 +112,24 @@ export async function acquireWidgetsWriter(home: string): Promise<WidgetsWriter>
 export async function thisProcessHoldsWriter(home: string): Promise<boolean> {
   const dir = join(home, 'storages')
   try {
-    return heldLocks.has(await lockKey(dir))
+    return lockStates.get(await lockKey(dir))?.state === 'held'
+  } catch (error) {
+    if (errno(error) === 'ENOENT') return false
+    throw error
+  }
+}
+
+/**
+ * Whether `writer` is the active, unreleased writer lock currently held for `home`.
+ * @param writer - Writer handle passed explicitly by the caller.
+ * @param home - Data home being migrated.
+ * @returns true when `writer` currently holds the lock for `home/storages`.
+ */
+export async function isHeldWidgetsWriter(writer: WidgetsWriter, home: string): Promise<boolean> {
+  const dir = join(home, 'storages')
+  try {
+    const entry = lockStates.get(await lockKey(dir))
+    return entry?.state === 'held' && entry.writer === writer
   } catch (error) {
     if (errno(error) === 'ENOENT') return false
     throw error
@@ -160,7 +191,7 @@ function buildWriter(home: string, key: string, ownerPath: string, db: DatabaseS
         try {
           db.close()
         } finally {
-          heldLocks.delete(key)
+          lockStates.delete(key)
         }
       }
     },

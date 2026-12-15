@@ -1,3 +1,14 @@
 - insert:
+    - id: storage-sqlite
+      name: '@berberine/widgets/storage-sqlite'
+      config:
+        path: !!js dshHomePath('storages/widgets.db')
+        journalMode: wal
     - id: berberine-widgets
       name: '@berberine/widgets'
+
+- id: storage-domain
+  config:
+    backend: json
+    routes:
+      widgets: sqlite
