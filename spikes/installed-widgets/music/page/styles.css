@@ -1,0 +1,223 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+/* Your styles go below this line. */
+.music {
+  --knob-accent: oklch(0.66 0.19 38);
+  --knob-accent-soft: color-mix(in srgb, oklch(0.66 0.19 38) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: calc(100vh - 48px);
+  min-height: 260px;
+  font-size: 12px;
+  color: var(--foreground);
+  overflow-x: hidden;
+}
+.music-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-right: 64px;
+}
+.music-btn, .music-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--muted);
+  color: var(--foreground);
+  border-radius: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.music-btn:hover:not(:disabled), .music-chip:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--foreground) 28%, var(--border));
+}
+.music-btn.on { background: var(--knob-accent); border-color: var(--knob-accent); color: #fff; }
+.music-btn.on-subtle { background: color-mix(in srgb, var(--foreground) 10%, var(--muted)); }
+.music-btn.drop-ready {
+  background: var(--knob-accent-soft);
+  border-color: var(--knob-accent);
+  color: var(--knob-accent);
+  font-weight: 600;
+}
+.music-btn:disabled, .music-chip:disabled { opacity: .45; cursor: default; }
+.music-state { color: var(--muted-foreground); margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; }
+
+/* Live OLED oscilloscope + loop plotter */
+.music-scope {
+  position: relative;
+  height: 82px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, var(--border));
+  background: #161513;
+}
+.music-scope-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.music-scope-tabs {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  display: flex;
+  gap: 3px;
+}
+.scope-pill {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(22, 21, 19, 0.78);
+  color: rgba(255, 255, 255, 0.62);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 9.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.scope-pill.on {
+  border-color: var(--knob-accent);
+  color: #fff;
+  background: color-mix(in srgb, oklch(0.66 0.19 38) 38%, #161513);
+}
+.scope-pill.warn {
+  border-color: #facc15;
+  color: #161513;
+  background: #facc15;
+  font-weight: 600;
+}
+
+/* Hardware rotary knob rack */
+.music-rack {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 6px;
+  padding: 8px 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--muted) 72%, var(--card));
+}
+.knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  user-select: none;
+  min-width: 0;
+}
+.knob-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 999px;
+}
+.knob-dial:focus-visible {
+  outline: 2px solid var(--knob-accent);
+  outline-offset: 2px;
+}
+.knob-track {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 15%, transparent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.knob-arc {
+  fill: none;
+  stroke: color-mix(in srgb, var(--foreground) 32%, transparent);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.knob.active .knob-arc {
+  stroke: var(--knob-accent);
+}
+.knob-cap {
+  fill: var(--card);
+  stroke: color-mix(in srgb, var(--foreground) 22%, var(--border));
+  stroke-width: 1.4;
+}
+.knob.active .knob-cap {
+  stroke: color-mix(in srgb, var(--knob-accent) 55%, var(--border));
+}
+.knob-needle {
+  stroke: var(--foreground);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.knob.active .knob-needle {
+  stroke: var(--knob-accent);
+}
+.knob-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.knob.active .knob-label { color: var(--foreground); }
+.knob-val {
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+  line-height: 1.1;
+}
+.knob.active .knob-val { color: var(--knob-accent); font-weight: 600; }
+
+/* Track mute pads */
+.music-blocks { display: flex; flex-wrap: wrap; gap: 5px; }
+.music-chip.live {
+  background: color-mix(in srgb, var(--card) 75%, var(--muted));
+}
+.music-chip.muted { opacity: .5; }
+.music-led {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--knob-accent);
+  flex-shrink: 0;
+}
+.music-chip.muted .music-led {
+  background: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+}
+
+.music-note, .music-error { border-radius: 6px; padding: 6px 8px; background: var(--muted); }
+.music-error { color: var(--dsw-alias-state-error-primary, #d33); white-space: pre-wrap; }
+.music-link { margin-left: 8px; background: none; border: none; color: var(--knob-accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.music-editor { flex: 1; min-height: 100px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.music-editor .cm-editor { height: 100%; }
+.music-log { list-style: none; margin: 0; padding: 0; max-height: 72px; overflow: auto; color: var(--muted-foreground); font-size: 11px; }
+.music-log b { color: var(--foreground); font-weight: 500; }
+.music-time { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 360px) {
+  .music-rack { gap: 4px; padding: 6px 4px; }
+  .knob-dial { width: 42px; height: 42px; }
+  .knob-dial svg { width: 42px; height: 42px; }
+}

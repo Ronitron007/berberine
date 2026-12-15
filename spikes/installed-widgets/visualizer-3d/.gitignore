@@ -1,0 +1,5 @@
+# The real Venice API key. Copy src/secrets.example.ts to src/secrets.ts and paste your own key.
+src/secrets.ts
+
+.DS_Store
+node_modules/

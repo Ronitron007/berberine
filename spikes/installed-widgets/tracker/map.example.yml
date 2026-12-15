@@ -1,0 +1,58 @@
+# An example map file of the tracker (spec tracker.map): the facets of berberine, their order, and the specs in each one.
+# The tracker reads docs/map.yml of origin/main. When the repository has no such file, it reads
+# <data home>/berberine/tracker/map.yml (default ~/.berberine/berberine/tracker/map.yml). Copy this file there. A spec that the map does not name shows in Loose ends.
+- facet: Widget runtime
+  icon: cpu
+  about: How a widget runs in the host, keeps its state, and survives a crash.
+  parts:
+    - spec: floating_widget
+    - spec: widget_rows
+      state: done
+    - spec: widget_mvp
+    - spec: widget_phase2
+    - spec: widget_fv
+    - spec: safe_host
+    - spec: turn_delivery
+    - spec: commit_at_end
+    - spec: handoff
+      state: dropped
+      why: "replaced by the docs/tasks protocol"
+    - spec: handoff_evidence
+      state: dropped
+      why: "replaced by the docs/tasks protocol"
+- facet: Agent surface
+  icon: plug
+  about: How an agent finds, calls, and makes widgets over MCP.
+  parts:
+    - spec: mcp_consent
+      state: deferred
+      why: "deferred.mcp_consent in docs/explore/widget-system/where-we-stand.md"
+    - spec: modes
+    - spec: agent_library
+    - spec: grants
+    - spec: connect
+- facet: Interface
+  icon: layout-dashboard
+  about: What the operator sees and touches.
+  parts:
+    - spec: ui_sdk
+    - spec: design
+    - spec: main_widget
+    - spec: window_manager
+    - spec: dock
+    - spec: kit
+    - spec: canvas
+    - spec: react19
+- facet: Shipping
+  icon: package
+  about: How berberine gets to a Mac as an app.
+  parts:
+    - spec: packaged_app
+    - spec: rename
+      state: done
+- facet: Fork upkeep
+  icon: git-fork
+  about: Staying close to DeepSeek Harness.
+  parts:
+    - spec: fork_trim
+    - spec: ts_move

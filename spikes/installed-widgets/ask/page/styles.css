@@ -1,0 +1,49 @@
+/* The styles of the widget page. The base sheet gives Tailwind, the DSH tokens, and the classes of the shadcn pieces. */
+@import "@berberine/shell/page.css";
+@source "./";
+
+/* brne-core:begin. Do not change this block: the install compares it with the template. */
+@layer brne-core {
+  .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }
+  .brne-state { display: flex !important; flex-direction: column !important; gap: 6px !important; align-items: flex-start !important; padding: 12px !important; color: var(--muted-foreground) !important; }
+  .brne-state strong { color: var(--foreground) !important; font-weight: 500 !important; }
+  .brne-state--error strong { color: var(--dsw-alias-state-error-primary) !important; }
+  .brne-skeleton { height: 12px !important; width: 100% !important; border-radius: var(--dsw-radius-xs) !important; background: var(--dsw-alias-bg-skeleton, var(--muted)) !important; }
+  .brne-skeleton + .brne-skeleton { width: 70% !important; }
+}
+/* brne-core:end */
+
+/* Your styles go below this line. */
+
+/* The ask inbox: calm when nothing is open, bold when an agent is waiting on the operator.
+   The top-right corner stays clear for the window pill (52 by 24 points, 6 points in). */
+.ask-idle { display: flex; align-items: center; gap: 8px; min-height: 40px; padding-right: 64px; font-size: 13px; color: var(--muted-foreground); }
+.ask-dot { width: 8px; height: 8px; border-radius: 999px; background: #FFC41F; flex: none; }
+.ask-recent { font-size: 11px; color: var(--muted-foreground); }
+
+.ask-card { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 2px solid #FFC41F; border-radius: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ask-card { animation: ask-pulse 900ms ease-out 1; }
+}
+@keyframes ask-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 196, 31, 0.65); }
+  100% { box-shadow: 0 0 0 14px rgba(255, 196, 31, 0); }
+}
+.ask-head { display: flex; align-items: center; gap: 8px; padding-right: 64px; font-size: 12px; color: var(--muted-foreground); }
+.ask-from { padding: 2px 8px; border-radius: 999px; background: #FFC41F; color: #0A0A0B; font-weight: 600; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+.ask-more { margin-left: auto; }
+.ask-link { all: unset; cursor: pointer; font-size: 12px; font-weight: 500; color: var(--foreground); text-decoration: underline; text-decoration-color: #FFC41F; text-underline-offset: 3px; }
+.ask-link:hover { text-decoration-thickness: 2px; }
+.ask-link:focus-visible { outline: 2px solid #FFC41F; outline-offset: 2px; border-radius: 4px; }
+.ask-prompt { margin: 0; font-size: 15px; line-height: 1.35; font-weight: 600; color: var(--foreground); }
+.ask-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask-btn { min-height: 34px; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--foreground); font-size: 13px; font-weight: 500; cursor: pointer; }
+.ask-btn:hover:not(:disabled) { border-color: #FFC41F; }
+.ask-btn--primary { background: #FFC41F; border-color: #FFC41F; color: #0A0A0B; font-weight: 600; }
+.ask-btn:disabled { opacity: 0.5; cursor: default; }
+.ask-btn:focus-visible, .ask-field:focus-visible, .ask-check input:focus-visible { outline: 2px solid #FFC41F; outline-offset: 2px; }
+.ask-field { width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--background, var(--card)); color: var(--foreground); font: inherit; font-size: 13px; }
+textarea.ask-field { min-height: 72px; resize: vertical; }
+.ask-checks { display: flex; flex-direction: column; gap: 6px; }
+.ask-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--foreground); cursor: pointer; }
+.ask-error { margin: 0; font-size: 12px; color: var(--dsw-alias-state-error-primary, #e03131); }
