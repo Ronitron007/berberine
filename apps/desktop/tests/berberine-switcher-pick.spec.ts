@@ -1,0 +1,134 @@
+/**
+ * A pick of the widget switcher through the windows of Electron main (`switcher.pick` in docs/specs/switcher.md), with
+ * fakes of Electron and of the Host: the dock path writes `minimised` false, the path of `frontWindow` writes nothing,
+ * and Escape gives the focus back.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fake } from './helpers/switcher-electron.ts'
+
+vi.mock('electron', async () => (await import('./helpers/switcher-electron.ts')).electron)
+vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
+  WidgetWindowBars: class {
+    attach() { return { setState: () => {} } }
+    watch() {}
+    stop() {}
+    dragging() { return false }
+    cursorPoint() { return { x: 10, y: 10 } }
+  },
+}))
+// The dock has its own spec (berberine-dock.spec.ts).
+vi.mock('../src/berberine-dock.ts', () => ({ WidgetDock: class { setItems() {} stop() {} } }))
+
+const { WIDGET_SWITCHER_IPC } = await import('../src/berberine-switcher-protocol.ts')
+const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
+
+type FakeWindow = InstanceType<typeof fake.FakeWindow>
+
+beforeEach(() => {
+  fake.windows.length = 0
+  fake.listeners.clear()
+  vi.spyOn(console, 'info').mockImplementation(() => {})
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('a pick through the windows of Electron main', () => {
+  const DATA = { layer: 'top', locked: false, width: 320, height: 300, resizable: false, minimised: false, chosen: [] }
+  const posts: unknown[] = []
+  let windows: InstanceType<typeof DesktopWidgetWindows> | undefined
+
+  beforeEach(() => { posts.length = 0 })
+  afterEach(() => {
+    windows?.stop()
+    windows = undefined
+  })
+
+  /** The Host lists `sample` on screen and `docked` in the dock, and stores each POST. */
+  async function start() {
+    vi.stubGlobal('fetch', async (_url: URL, init: { method?: string; body?: string; signal: AbortSignal }) => {
+      if (init.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          const hello = {
+            type: 'hello', slugs: ['sample', 'docked', 'hidden'],
+            windows: { sample: { ...DATA, shown: true }, docked: { ...DATA, shown: true, minimised: true, minimisedAt: 5 }, hidden: { ...DATA, shown: false } },
+            chips: { sample: { title: 'Sample', value: '7' } },
+          }
+          controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(hello)}\n\n`))
+          init.signal.addEventListener('abort', () => { controller.error(init.signal.reason) })
+        },
+      })
+      return new Response(body, { headers: { 'content-type': 'text/event-stream' } })
+    })
+    const appFocus = vi.spyOn(fake.app, 'focus')
+    const open = new DesktopWidgetWindows()
+    windows = open
+    open.setPages({ root: '/profile/berberine-widgets', pages: new Map() })
+    open.hostReady('http://127.0.0.1:1', 'cookie')
+    await vi.waitFor(() => { expect(fake.windows.filter(window => window.visible)).toHaveLength(1) })
+    const byTitle = (title: string): FakeWindow => fake.windows.find(window => window.options.title === title)!
+    open.switcher.prepare()
+    const panel = byTitle('berberine switcher')
+    const sends: { session: number; items: { slug: string; docked: boolean }[]; selected: number }[] = []
+    panel.webContents.send = (_channel: unknown, message: unknown) => { sends.push(message as typeof sends[number]) }
+    panel.webContents.emit('did-finish-load')
+    const command = (value: unknown): void => {
+      fake.listeners.get(WIDGET_SWITCHER_IPC.command)?.({ sender: panel.webContents, senderFrame: panel.webContents.mainFrame }, value)
+    }
+    return { open, appFocus, sample: byTitle('berberine sample'), docked: byTitle('berberine docked'), sends, command }
+  }
+
+  it('lists the windows on screen and in the dock, and a release after one press picks the widget of the focus before', async () => {
+    const { open, appFocus, sample, docked, sends, command } = await start()
+    // The operator used `docked`, minimised it, and then used `sample`.
+    docked.emit('focus')
+    sample.focus()
+    open.switcher.press(1)
+    expect(sends.at(-1)?.items).toEqual([
+      { slug: 'sample', title: 'Sample', value: '7', look: undefined, docked: false },
+      { slug: 'docked', title: 'docked', value: '', look: undefined, docked: true },
+    ])
+    expect(sends.at(-1)?.selected).toBe(1)
+    command({ session: sends.at(-1)!.session, pick: true })
+    await vi.waitFor(() => { expect(posts).toEqual([{ minimised: false }]) })
+    expect(docked.visible, 'the widget leaves the dock').toBe(true)
+    expect(docked.focused).toBe(true)
+    if (process.platform === 'darwin') expect(appFocus).toHaveBeenCalledWith({ steal: true })
+  })
+
+  it('a pick of a widget on screen brings it to the front with the focus and writes nothing', async () => {
+    const { open, appFocus, sample, docked, sends, command } = await start()
+    // The operator used `sample`, then `docked`, and then another app took the focus.
+    sample.focus()
+    sample.blur()
+    docked.emit('focus')
+    open.switcher.press(1)
+    expect(sends.at(-1)?.items.map(item => item.slug)).toEqual(['docked', 'sample'])
+    sample.calls.length = 0
+    command({ session: sends.at(-1)!.session, pick: true })
+    expect(sample.calls).toEqual(['show', 'focus'])
+    expect(sample.focused).toBe(true)
+    if (process.platform === 'darwin') expect(appFocus).toHaveBeenCalledWith({ steal: true })
+    await new Promise((resolve) => { setTimeout(resolve, 30) })
+    expect(posts).toEqual([])
+  })
+
+  it('Escape gives the focus back to the widget that had it', async () => {
+    const { open, sample, sends, command } = await start()
+    sample.focus()
+    open.switcher.press(1)
+    expect(sample.focused).toBe(false)
+    command({ session: sends.at(-1)!.session, close: true })
+    expect(sample.focused).toBe(true)
+    await new Promise((resolve) => { setTimeout(resolve, 30) })
+    expect(posts).toEqual([])
+  })
+})

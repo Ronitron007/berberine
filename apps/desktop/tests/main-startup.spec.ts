@@ -410,6 +410,8 @@ vi.mock('../src/berberine-windows.ts', () => ({ DesktopWidgetWindows: class {
   hostReady() {}
   hostGone() {}
   setDockSettings() {}
+  // switcher.keys: main wires the keys of the widget switcher to it.
+  readonly switcher = { setKeyHold() {}, prepare() {}, press() {} }
   stop() {}
 } }))
 // berberine MCP port: the real owner binds the fixed port 47615 of a running app. This harness never emits

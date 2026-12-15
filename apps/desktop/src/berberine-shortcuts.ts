@@ -5,7 +5,9 @@
  * focus. The operator changes a key in the section Shortcuts of the Settings tab of `main`. The page talks only to the
  * host, so the host passes each request to Electron main with the IPC message `berberine-shortcuts`, as it does for the
  * login item. Electron main keeps the keys in `<home>/berberine/shortcuts.json` and is its only writer
- * (`window_manager.shortcuts.file`). Only macOS registers keys.
+ * (`window_manager.shortcuts.file`). Only macOS registers keys. This module also registers the fixed keys of the widget
+ * switcher (`switcher.keys`): the next key and the back key. While the switcher has the keys, each key stops
+ * ({@link DesktopShortcuts.holdForSwitcher}), so a press of Tab reaches the switcher page one time only.
  * @module berberine-shortcuts
  */
 import { readFileSync } from 'node:fs'
@@ -43,6 +45,21 @@ export function shortcutFileStore(home: string): Pick<ShortcutsOptions, 'file' |
   }
 }
 
+/**
+ * The keys of the widget switcher (`switcher.keys`). In the unit `sw.panel` they are fixed. The back key is the next key
+ * with ⇧ added.
+ */
+export const SWITCHER_KEYS = { next: 'Control+Alt+Tab', back: 'Control+Alt+Shift+Tab' } as const
+
+/** The function of each key of the switcher. */
+export interface SwitcherKeyActions {
+  readonly next: () => void
+  readonly back: () => void
+}
+
+/** Why each key stops: a recording of the section Shortcuts, or an open switcher that has the keys. */
+type KeyHold = 'record' | 'switcher'
+
 /** The calls of `globalShortcut` that this module uses; a test passes a stub. */
 export type ShortcutRegistry = Pick<GlobalShortcut, 'register' | 'unregister' | 'isRegistered' | 'setSuspended' | 'isSuspended'>
 
@@ -58,6 +75,8 @@ export interface ShortcutsOptions {
   readonly write: (text: string) => Promise<void>
   /** The function of each shortcut: the one that its key runs. */
   readonly actions: Readonly<Record<ShortcutId, () => void>>
+  /** The function of each key of the widget switcher. Without it, no switcher key registers. */
+  readonly switcher?: SwitcherKeyActions | undefined
 }
 
 /**
@@ -75,6 +94,10 @@ export class DesktopShortcuts {
   private readonly registered: Record<ShortcutId, string | null> = { front: null, minimise: null }
   /** The shortcuts whose stored key macOS refused at the start (`refused`). */
   private readonly refusedKeys = new Set<ShortcutId>()
+  /** The keys of the switcher that registered at the start. */
+  private readonly switcherKeys: string[] = []
+  /** The reasons why each key stops now. The keys stop while one reason is held. */
+  private readonly holds = new Set<KeyHold>()
   private recording: { readonly id: ShortcutId; readonly timer: ReturnType<typeof setTimeout> } | undefined
   /** The requests of the host run one at a time, so the file and the keys change in their order. */
   private queue: Promise<unknown> = Promise.resolve()
@@ -116,6 +139,22 @@ export class DesktopShortcuts {
         console.warn(`berberine-shortcuts: macOS refused ${accelerator} of ${id}`)
       }
     }
+    const switcher = this.options.switcher
+    if (switcher === undefined) return
+    for (const [accelerator, action] of [[SWITCHER_KEYS.next, switcher.next], [SWITCHER_KEYS.back, switcher.back]] as const) {
+      if (this.registerCallback(accelerator, () => { this.runSwitcher(action) })) this.switcherKeys.push(accelerator)
+      else console.warn(`berberine-shortcuts: macOS refused ${accelerator} of the switcher`)
+    }
+  }
+
+  /**
+   * Stop each key while the widget switcher has the keys, and start them again after it closes (`switcher.flow`). A
+   * stopped key is not a global key, so a press of the next key reaches the switcher page as one `keydown`, and it does
+   * not also run the next key. A recording keeps the keys stopped after the switcher closes.
+   * @param on - true while the switcher has the keys.
+   */
+  holdForSwitcher(on: boolean): void {
+    this.setHold('switcher', on)
   }
 
   /**
@@ -142,12 +181,29 @@ export class DesktopShortcuts {
       if (accelerator !== null) this.shortcut.unregister(accelerator)
       this.registered[id] = null
     }
+    for (const accelerator of this.switcherKeys.splice(0)) this.shortcut.unregister(accelerator)
+    this.setHold('switcher', false)
   }
 
   /** The function of a shortcut: the one that its key runs. The smoke check `DSH_SMOKE_KEYS` calls it. */
   trigger(id: ShortcutId): void {
     try { this.options.actions[id]() } catch (error) {
       console.warn(`berberine-shortcuts: ${SHORTCUT_NAMES[id]} failed`, error)
+    }
+  }
+
+  /**
+   * The function of a key of the switcher: the one that its key runs. The smoke check `DSH_SMOKE_SWITCHER` calls it,
+   * because a check can not press a global key.
+   */
+  triggerSwitcher(key: keyof SwitcherKeyActions): void {
+    const action = this.options.switcher?.[key]
+    if (action !== undefined) this.runSwitcher(action)
+  }
+
+  private runSwitcher(action: () => void): void {
+    try { action() } catch (error) {
+      console.warn('berberine-shortcuts: the switcher failed', error)
     }
   }
 
@@ -181,7 +237,7 @@ export class DesktopShortcuts {
   private record(id: ShortcutId): ShortcutsAnswer {
     if (this.fileError !== undefined) return this.refuse('bad-file', this.badFileText())
     this.endRecording()
-    this.shortcut.setSuspended(true)
+    this.setHold('record', true)
     const timer = setTimeout(() => { if (this.recording?.timer === timer) this.endRecording() }, RECORD_LIMIT_MS)
     this.recording = { id, timer }
     return { ok: true, state: this.state() }
@@ -191,7 +247,15 @@ export class DesktopShortcuts {
     if (this.recording === undefined) return
     clearTimeout(this.recording.timer)
     this.recording = undefined
-    this.shortcut.setSuspended(false)
+    this.setHold('record', false)
+  }
+
+  /** Hold or end one reason to stop the keys. The keys stop while one reason is held. */
+  private setHold(reason: KeyHold, on: boolean): void {
+    if (on) this.holds.add(reason)
+    else this.holds.delete(reason)
+    const suspended = this.holds.size > 0
+    if (this.shortcut.isSuspended() !== suspended) this.shortcut.setSuspended(suspended)
   }
 
   /**
@@ -233,8 +297,12 @@ export class DesktopShortcuts {
   }
 
   private register(id: ShortcutId, accelerator: string): boolean {
+    return this.registerCallback(accelerator, () => { this.trigger(id) })
+  }
+
+  private registerCallback(accelerator: string, callback: () => void): boolean {
     try {
-      return this.shortcut.register(accelerator, () => { this.trigger(id) })
+      return this.shortcut.register(accelerator, callback)
     } catch (error) {
       console.warn(`berberine-shortcuts: register ${accelerator} threw`, error)
       return false
