@@ -15,8 +15,7 @@
  * - The brand rules (docs/brand/README.md, spec `design.tokens`) for each part of `src/ui`: no shadow class (depth comes
  *   from the `brne-*` utilities of `src/glass.css`), no `ring-*` focus, no `rounded-full` outside `ROUND`. Each control in
  *   `FOCUSABLE` writes `outline-focus`, and each part in `PARTS` is in the scan.
- * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings of `SCAN_FOLDERS`, `MAIN_FILES`,
- *   and each sheet of the shell (not the skin source, the token sheet, or a `brne-core` block); the tool sets the exit code.
+ * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` scans `SCAN_FOLDERS`, the sheets of the shell, and `MAIN_FILES` (brand-classes-main.mjs).
  * Prints `brand-classes: pass` and exits 0 only when each class has a rule and the skin scan has no finding. Needs
  * `build:artifacts` and the shell build (`build:web`) first, as `page.css` imports the token sheets of `dist/tokens`.
  * It starts no host and needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the end.
@@ -27,6 +26,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { MAIN_FILES, mainFindings } from './brand-classes-main.mjs'
 import { buildStaged, stageWith } from './fixtures/chart-page.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -38,7 +38,7 @@ const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve
 
 /** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
-const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src'), MAIN_FILES = ['window-bar', 'window-tips', 'skin', 'windows', 'menu-bar', 'setup-window', 'dock'].map((name) => `apps/desktop/src/berberine-${name}.ts`) // skins.checks; MAIN_FILES: Electron main files with a page or a fill (skins.main_pages)
+const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
 const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code']) // DSH properties with no colour, which no skin gives
 // The colour of a mask gives only alpha and paints nothing, such as `mask-image: linear-gradient(#000, transparent)`.
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
@@ -290,12 +290,12 @@ function classFindings(token, names) {
  * (`bg-${'blue'}-50` gives `bg-blue-50`). Another `${}` becomes a space, so it never makes a class. */
 function partFindings(file, names) {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-  const out = []
+  const out = [], main = MAIN_FILES.includes(relative(ROOT, file)) // a file of Electron main: each string is a colour context
   const visit = (node) => {
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names, colourContext(node)))
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names, colourContext(node)), ...(main ? mainFindings(node, node.text, ts, NAMED) : []))
     else if (ts.isTemplateExpression(node)) {
       const text = node.head.text + node.templateSpans.map((span) => (ts.isStringLiteral(span.expression) ? span.expression.text : ' ') + span.literal.text).join('')
-      out.push(...stringFindings(text, names, colourContext(node)))
+      out.push(...stringFindings(text, names, colourContext(node)), ...(main ? mainFindings(node, text, ts, NAMED) : []))
     }
     ts.forEachChild(node, visit)
   }
