@@ -1,0 +1,219 @@
+{
+  "nodes": [
+    {
+      "id": "g_main",
+      "type": "group",
+      "x": -40,
+      "y": 0,
+      "width": 1180,
+      "height": 330,
+      "label": "Electron main (the app process)",
+      "color": "5"
+    },
+    {
+      "id": "g_pages",
+      "type": "group",
+      "x": 1260,
+      "y": 0,
+      "width": 1180,
+      "height": 330,
+      "label": "Pages (inside the windows and the panel)",
+      "color": "6"
+    },
+    {
+      "id": "g_host",
+      "type": "group",
+      "x": -40,
+      "y": 520,
+      "width": 1180,
+      "height": 820,
+      "label": "Host (the background Node process)",
+      "color": "4"
+    },
+    {
+      "id": "title",
+      "type": "text",
+      "x": -640,
+      "y": -240,
+      "width": 3080,
+      "height": 150,
+      "text": "# The core modules of berberine `core_modules`\n\nThe core does one job. An agent makes a widget, the widget shows on the screen, it works, and it keeps its data after a restart. This board shows only the modules that this job needs. The code is `main` at `da7f73382d`. The choice of core modules is a judgment, not a measurement."
+    },
+    {
+      "id": "app_shell",
+      "type": "text",
+      "x": 0,
+      "y": 50,
+      "width": 480,
+      "height": 240,
+      "text": "## App shell\n\nStarts the app and the host. Owns the port that agents call.\n\n- `DesktopHostProcess`\n- `McpPortOwner`\n\n`apps/desktop/src/main.ts`"
+    },
+    {
+      "id": "windows",
+      "type": "text",
+      "x": 620,
+      "y": 50,
+      "width": 480,
+      "height": 240,
+      "text": "## Windows\n\nGives each widget one floating window.\n\n- `open`, `show`, `close`\n\n`apps/desktop/src/berberine-windows.ts`"
+    },
+    {
+      "id": "page",
+      "type": "text",
+      "x": 1300,
+      "y": 50,
+      "width": 480,
+      "height": 240,
+      "text": "## Widget page\n\nDraws the widget and keeps it live.\n\n- `mountWidget`, `openChannel`\n\n`berberine/widget-kit/src/`"
+    },
+    {
+      "id": "panel",
+      "type": "text",
+      "x": 1920,
+      "y": 50,
+      "width": 480,
+      "height": 240,
+      "text": "## Panel\n\nThe menu bar panel. It is a built-in widget with the slug `main`.\n\n- `show`, `hide`\n- `remove`, through the widget maker\n\n`berberine/widget-main/src/index.ts`"
+    },
+    {
+      "id": "agent",
+      "type": "text",
+      "x": -640,
+      "y": 70,
+      "width": 400,
+      "height": 200,
+      "text": "## Agent\n\nClaude, Codex, Gemini, or another MCP client. It is outside the app.",
+      "color": "3"
+    },
+    {
+      "id": "door",
+      "type": "text",
+      "x": 0,
+      "y": 590,
+      "width": 480,
+      "height": 260,
+      "text": "## Agent door (MCP)\n\nThe tools that an agent calls.\n\n- `widget_list`, `widget_describe`, `widget_call`\n- `widget_install`, `widget_remove`\n\n`berberine/mcp/src/index.ts`"
+    },
+    {
+      "id": "maker",
+      "type": "text",
+      "x": 0,
+      "y": 1050,
+      "width": 480,
+      "height": 260,
+      "text": "## Widget maker\n\nChecks the code of an agent, then installs it.\n\n- `runGates`\n- `WidgetInstaller`\n\n`berberine/mcp/src/creation.ts`"
+    },
+    {
+      "id": "runtime",
+      "type": "text",
+      "x": 620,
+      "y": 590,
+      "width": 480,
+      "height": 260,
+      "text": "## Widget runtime\n\nKnows each widget and runs its actions. The center of the app.\n\n- `register`, `call`, `update`\n\n`berberine/widgets/src/index.ts`",
+      "color": "1"
+    },
+    {
+      "id": "storage",
+      "type": "text",
+      "x": 620,
+      "y": 1050,
+      "width": 480,
+      "height": 260,
+      "text": "## Storage\n\nKeeps the state, the program, and the window place of each widget on disk.\n\n- `writeNow`\n\n`berberine/widgets/src/index.ts`, domain `widgets`"
+    },
+    {
+      "id": "outside",
+      "type": "text",
+      "x": 1300,
+      "y": 1050,
+      "width": 1100,
+      "height": 260,
+      "text": "## Not in the core\n\nThese parts exist and some are on, but the job above works without them. This is not a list of parts to delete.\n\nDock, shortcuts, chips, skins, setup wizard, crash and watchdog system, widget kit for extra packages, canvas, trace, startup logs, and the migration from the old name."
+    }
+  ],
+  "edges": [
+    {
+      "id": "agent__app_shell",
+      "fromNode": "agent",
+      "fromSide": "right",
+      "toNode": "app_shell",
+      "toSide": "left",
+      "label": "MCP request"
+    },
+    {
+      "id": "app_shell__door",
+      "fromNode": "app_shell",
+      "fromSide": "bottom",
+      "toNode": "door",
+      "toSide": "top",
+      "label": "starts the host, forwards agent requests"
+    },
+    {
+      "id": "door__runtime",
+      "fromNode": "door",
+      "fromSide": "right",
+      "toNode": "runtime",
+      "toSide": "left",
+      "label": "call"
+    },
+    {
+      "id": "door__maker",
+      "fromNode": "door",
+      "fromSide": "bottom",
+      "toNode": "maker",
+      "toSide": "top",
+      "label": "install"
+    },
+    {
+      "id": "maker__runtime",
+      "fromNode": "maker",
+      "fromSide": "right",
+      "toNode": "runtime",
+      "toSide": "left",
+      "label": "new widget registers"
+    },
+    {
+      "id": "runtime__storage",
+      "fromNode": "runtime",
+      "fromSide": "bottom",
+      "toNode": "storage",
+      "toSide": "top",
+      "label": "read, write",
+      "fromEnd": "arrow"
+    },
+    {
+      "id": "runtime__windows",
+      "fromNode": "runtime",
+      "fromSide": "top",
+      "toNode": "windows",
+      "toSide": "bottom",
+      "label": "widget added, removed, shown"
+    },
+    {
+      "id": "windows__page",
+      "fromNode": "windows",
+      "fromSide": "right",
+      "toNode": "page",
+      "toSide": "left",
+      "label": "loads"
+    },
+    {
+      "id": "page__runtime",
+      "fromNode": "page",
+      "fromSide": "bottom",
+      "toNode": "runtime",
+      "toSide": "right",
+      "label": "actions, live state",
+      "fromEnd": "arrow"
+    },
+    {
+      "id": "panel__runtime",
+      "fromNode": "panel",
+      "fromSide": "bottom",
+      "toNode": "runtime",
+      "toSide": "right",
+      "label": "show, hide"
+    }
+  ]
+}
