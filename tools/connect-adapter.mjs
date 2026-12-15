@@ -256,8 +256,12 @@ async function main() {
 
 /** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
 const HELD_MS = 45_000
-/** A slug with no widget: no record matches it, and a slug with no widget yet is valid (`turn_delivery.tool`). */
-const QUIET_SLUG = 'connect-adapter-quiet'
+/**
+ * A live slug and a filter that no record of the check matches: nothing changes the program of `sample`. A slug with no
+ * live widget gives unknown-widget (`turn_delivery.tool.slugs`).
+ */
+const QUIET_SLUG = 'sample'
+const QUIET_KINDS = ['program']
 
 /** The listener count of the service `widgets` in the host (`listening()`), as `awaitPart` of tools/widgets-mcp.mjs reads it. */
 const LISTENING = `
@@ -301,10 +305,10 @@ async function heldChecks(host, port, inspectPort) {
 
     // A wait of 45 s with no change, and a cancel on stdin during a second wait, at the same time.
     const started = Date.now()
-    const waitId = call('widget_await', { since, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    const waitId = call('widget_await', { since, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: HELD_MS })
     const waitAnswer = answer(waitId, HELD_MS + 30_000).then((line) => ({ line, ms: Date.now() - started }))
     await heldUntil(idle + 1)
-    const cancelId = call('widget_await', { since, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    const cancelId = call('widget_await', { since, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: HELD_MS })
     await heldUntil(idle + 2)
     c.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: cancelId, reason: 'connect-adapter check' } })
     let afterCancel
@@ -321,7 +325,7 @@ async function heldChecks(host, port, inspectPort) {
 
     // A kill of the host during a wait.
     const killSince = await cursor()
-    const killId = call('widget_await', { since: killSince, slugs: [QUIET_SLUG], timeoutMs: HELD_MS })
+    const killId = call('widget_await', { since: killSince, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: HELD_MS })
     await heldUntil(idle + 1)
     // The kill lands after the send budget, so an adapter that gives outcome-unknown only inside the budget fails.
     await sleep(SEND_BUDGET_MS + 1000)
@@ -333,7 +337,7 @@ async function heldChecks(host, port, inspectPort) {
     inspectPort = await freePort()
     host = await startHost(port, inspectPort)
     inspector = await connectInspector(inspectPort)
-    const again = toolBody(await answer(call('widget_await', { since: killSince, slugs: [QUIET_SLUG], timeoutMs: 2000 }), 30_000))
+    const again = toolBody(await answer(call('widget_await', { since: killSince, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: 2000 }), 30_000))
     check('a kill of the host during a wait through the adapter gives outcome-unknown; after the host starts again, the same cursor gives reset',
       killed.error?.code === -32002 && killed.error?.data?.reason === 'outcome-unknown' && again?.status === 'reset',
       `${JSON.stringify({ killed: killed.error, again })} adapter log: ${c.err().trim().split('\n').at(-1) ?? ''}`.slice(0, 600))
