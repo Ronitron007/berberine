@@ -36,7 +36,7 @@ The work has three stages, in this order:
 
 - **Auto-minimise:** an option of one widget window. While it is on, the window minimises when it loses the focus (`window_manager.auto_minimise`).
 
-- **Choice protection:** the setting `window.protectChoices`. While it is on, an agent can not change a field with an operator choice (`window_manager.agent_choices`).
+- **Choice protection:** the setting `window.protectChoices`, which is not built. While it is on, an agent can not change a field with an operator choice (`window_manager.agent_choices.protection`).
 
 ## The decisions `window_manager.decisions`
 
@@ -51,7 +51,7 @@ The work has three stages, in this order:
 | A header on top of each widget, with the title, one window button, and a more menu. Show on All Desktops is in the menu, with a mark while it is on. | The operator, 2026-12-09 (`window_manager.header`) |
 | The lock is not a control of the header. It stays only in the panel (`window_manager.panel`) and in `window_set`. | The operator, 2026-12-09: "I really dont want to lock position on most days" (`window_manager.header`) |
 | The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
-| An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
+| An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. The switch is not built (`window_manager.agent_choices.protection`). | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
@@ -281,11 +281,11 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - `window_get` gives the window data of a slug, with `chosen`.
 
-- `window_set` changes `layer`, `locked`, `x` and `y`, or `width` and `height`. The unit `wm.agent_minimise` adds `minimised`, and the unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
+- `window_set` changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
 
-- While choice protection is on, a field with an operator choice gives the error `operator-choice`. Its next step tells the agent to ask the operator. While choice protection is off, the field changes (`window_manager.agent_choices`).
+- An agent can change a field with an operator choice. The field then leaves `chosen` (`window_manager.agent_choices`).
 
-- A lock stops each move, also a move by an agent. `window_set` of `x` and `y` on a locked window gives the error `window-locked`, and its next step tells the agent to ask the operator to unlock the window. The operator decided this on 2026-11-29.
+- A lock stops each move, also a move by an agent. `window_set` of `x` and `y` on a locked window gives the error `window-locked`. Its next step tells the agent to unlock the window first (`window_manager.agent_choices`). The operator decided on 2026-11-29 that a lock also stops an agent.
 
 - `window_set` does nothing for a field that it refuses. A call with one refused field changes no field.
 
@@ -435,7 +435,23 @@ The DSH shortcut service is not a part of this design. It acts only in the focus
 
 ## Agent changes of operator choices `window_manager.agent_choices`
 
-The operator decided this on 2026-12-10, on the message board. Before this decision, `window_set` refused each field with an operator choice. Now an agent can change such a field, unless the operator turns on choice protection.
+The operator decided this on 2026-12-10, on the message board. Before this decision, `window_set` refused each field with an operator choice. Now an agent can change such a field. The decision also has a switch that brings back the refusal (choice protection). [Ronitron007/berberine#428](https://github.com/Ronitron007/berberine/pull/428) merged on 16 December 2026. It built the rule without the switch.
+
+These parts are built:
+
+- An agent change of a field with an operator choice writes the field. It also removes the name of the field from `chosen`, because the value is now the value of an agent.
+
+- A lock stops each move of an agent, also when an agent set the lock. `window_set` of `x` and `y` on a locked window gives `window-locked`, and the call changes no field.
+
+- `window_set` with `locked` false, `x`, and `y` in one call also gives `window-locked`.
+
+- The next step of `window-locked` tells the agent to unlock the window first with `locked` false. The agent then sends `x` and `y` in a second call.
+
+- The guide of the mode `window` and the descriptions of `window_get` and `window_set` tell agents these rules.
+
+### Choice protection `window_manager.agent_choices.protection`
+
+Choice protection is not built. The operator did not cancel the switch. The implementer left it out, and it stays a possible later unit. The design is:
 
 - The setting is `window.protectChoices` in `$DSH_HOME/berberine/settings.json` (`modes.settings`). Its value is `true` or `false`. A missing key means `false`.
 
@@ -449,25 +465,17 @@ The operator decided this on 2026-12-10, on the message board. Before this decis
 
 - The MCP server reads the setting at each call of `window_set`, as it reads the modes. It gives the value to the runtime with the change.
 
-- The runtime checks `chosen` on the domain write chain, as before. Thus an operator choice that lands just before an agent change still refuses the change while choice protection is on.
+- While choice protection is on, a field with an operator choice gives `operator-choice`, and the call changes no field. The next step tells the agent to ask the operator.
 
-- While choice protection is off, an agent change of a field with an operator choice writes the field. It also removes the name of the field from `chosen`, because the value is now the value of an agent.
+- The runtime checks `chosen` on the domain write chain. Thus an operator choice that lands just before an agent change still refuses the change while choice protection is on.
 
-- Thus a later switch to on protects only the fields that the operator set after the last agent change.
-
-- While choice protection is on, `window_set` works as before. A field with an operator choice gives `operator-choice`, and the call changes no field.
-
-- A lock stops each move of an agent, also while choice protection is off. `window_set` of `x` and `y` on a locked window gives `window-locked`.
-
-- While choice protection is off, the next step of `window-locked` tells the agent that `window_set` with `locked` false unlocks the window. The agent then sends `x` and `y` in a second call.
+- A later switch to on protects only the fields that the operator set after the last agent change.
 
 - `window_get` gives `protectChoices`, the value of the setting. Thus an agent knows if `chosen` stops a change.
 
-- The guide of the mode `window` and the descriptions of `window_get` and `window_set` tell agents these rules.
-
 ## Minimise and restore by an agent `window_manager.agent_minimise`
 
-The operator asked for this on 2026-12-10, on the message board.
+The operator asked for this on 2026-12-10, on the message board. [Ronitron007/berberine#428](https://github.com/Ronitron007/berberine/pull/428) built it, and it merged on 16 December 2026. No smoke run checked it.
 
 - `window_set` takes `minimised`. The value `true` minimises the window. The value `false` restores the window at its last size and place.
 
@@ -524,8 +532,8 @@ The operator asked for this option on 2026-12-10, on the message board. A widget
 | Code | When |
 |---|---|
 | `not-resizable` | A size for a slug with `resizable` false |
-| `operator-choice` | `window_set` names a field with an operator choice while choice protection is on (`window_manager.agent_choices`) |
-| `window-locked` | `window_set` moves a locked window |
+| `operator-choice` | Not built. `window_set` names a field with an operator choice while choice protection is on (`window_manager.agent_choices.protection`) |
+| `window-locked` | `window_set` moves a locked window, also with `locked` false in the same call |
 | `window-hidden` | `widget_screenshot` names a hidden window |
 | `window-loading` | `widget_screenshot` names a window whose page loads, or whose renderer ended. The agent can try again in a moment. |
 | `capture-failed` | Electron main could not make the image |
@@ -559,7 +567,7 @@ The operator did not decide these items. A later decision can change each one.
 | The time limit of a recording | 30 s with no key (`window_manager.shortcuts.change`) |
 | The place of the section Shortcuts | After Launch at login, in the Settings tab |
 | The shortcut file | `<home>/berberine/shortcuts.json`, written only by Electron main |
-| The switch of choice protection | "Protect my window choices", under the switch of the mode `window` in the section MCP modes |
+| The switch of choice protection (not built) | "Protect my window choices", under the switch of the mode `window` in the section MCP modes |
 | The name of the menu item of auto-minimise | Minimise When Inactive |
 | A switch of auto-minimise to on | The window does not minimise at once. It minimises at its next loss of focus. |
 

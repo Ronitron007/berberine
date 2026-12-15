@@ -2,6 +2,10 @@
 
 This guide covers one-time setup, cutting a release, staging a release, rolling back, and tracing what shipped when.
 
+## State
+
+The first public release is 0.3.3 build 4, on 16 December 2026 (tag `berberine-v0.3.3`, [release run](https://github.com/Ronitron007/berberine/actions/runs/49638900508)). The R2 bucket, the site, the runner, and the 11 repository secrets are in use. Do the one-time setup again only for a new account or a new Mac.
+
 ## How the pipeline works
 
 1. **Git is the source of truth** for version, build number, and release notes:
@@ -55,27 +59,27 @@ cd ~/actions-runner
 ./svc.sh status
 ```
 
-### 4. Set the 11 repository secrets on `Ronitron007/deepWidgets`
+### 4. Set the 11 repository secrets on `Ronitron007/berberine`
 
 Export your `Developer ID Application` certificate as a `.p12` from Keychain Access and create an App Store Connect API key (`.p8`, Key ID, Issuer ID), then run:
 
 ```bash
-base64 -i DeveloperID_Application.p12 | gh secret set MACOS_CERTIFICATE_P12_BASE64 --repo Ronitron007/deepWidgets
-gh secret set MACOS_CERTIFICATE_PASSWORD --repo Ronitron007/deepWidgets
-gh secret set MACOS_SIGNING_IDENTITY --repo Ronitron007/deepWidgets      # e.g. "Rohan Malik (CPZSPGH2U2)"
-gh secret set MACOS_TEAM_ID --repo Ronitron007/deepWidgets               # e.g. "CPZSPGH2U2"
+base64 -i DeveloperID_Application.p12 | gh secret set MACOS_CERTIFICATE_P12_BASE64 --repo Ronitron007/berberine
+gh secret set MACOS_CERTIFICATE_PASSWORD --repo Ronitron007/berberine
+gh secret set MACOS_SIGNING_IDENTITY --repo Ronitron007/berberine      # e.g. "Rohan Malik (CPZSPGH2U2)"
+gh secret set MACOS_TEAM_ID --repo Ronitron007/berberine               # e.g. "CPZSPGH2U2"
 
-base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set APPLE_API_KEY_P8_BASE64 --repo Ronitron007/deepWidgets
-gh secret set APPLE_API_KEY_ID --repo Ronitron007/deepWidgets
-gh secret set APPLE_API_ISSUER --repo Ronitron007/deepWidgets
+base64 -i AuthKey_XXXXXXXXXX.p8 | gh secret set APPLE_API_KEY_P8_BASE64 --repo Ronitron007/berberine
+gh secret set APPLE_API_KEY_ID --repo Ronitron007/berberine
+gh secret set APPLE_API_ISSUER --repo Ronitron007/berberine
 
-gh secret set R2_ACCOUNT_ID --repo Ronitron007/deepWidgets
-gh secret set R2_ACCESS_KEY_ID --repo Ronitron007/deepWidgets
-gh secret set R2_SECRET_ACCESS_KEY --repo Ronitron007/deepWidgets
-gh secret set R2_BUCKET --repo Ronitron007/deepWidgets                   # berberine-releases
+gh secret set R2_ACCOUNT_ID --repo Ronitron007/berberine
+gh secret set R2_ACCESS_KEY_ID --repo Ronitron007/berberine
+gh secret set R2_SECRET_ACCESS_KEY --repo Ronitron007/berberine
+gh secret set R2_BUCKET --repo Ronitron007/berberine                   # berberine-releases
 ```
 
-Verify all 11 exist with `gh secret list --repo Ronitron007/deepWidgets`.
+Verify all 11 exist with `gh secret list --repo Ronitron007/berberine`.
 
 ---
 
@@ -84,37 +88,39 @@ Verify all 11 exist with `gh secret list --repo Ronitron007/deepWidgets`.
 1. Update `berberine/release.json` (`version` and `build`) and add a matching entry at the top of `berberine/changelog.json`:
    ```json
    {
-     "version": "0.3.2",
-     "date": "2026-12-12",
+     "version": "0.3.4",
+     "date": "YYYY-MM-DD",
      "notes": "Short user-facing summary of what changed."
    }
    ```
 2. Commit and push to `main`.
 3. Tag the clean commit and push the tag:
    ```bash
-   git tag berberine-v0.3.2
-   git push origin berberine-v0.3.2
+   git tag berberine-v0.3.4
+   git push origin berberine-v0.3.4
    ```
 4. Trigger the release workflow manually:
    ```bash
-   gh workflow run desktop-release.yml --ref berberine-v0.3.2
+   gh workflow run desktop-release.yml --ref berberine-v0.3.4
    ```
    *(To stage a release with `live: false` in `updates/latest.json` before making `/download` public, pass `-f stage=true`.)*
 5. Watch the run: `gh run watch`. When it finishes:
    - `https://berberine.app/download` immediately redirects to the new DMG.
    - `https://berberine.app/api/latest` and `/api/releases` serve the new version and changelog.
    - Installed apps pick up the update from `https://dl.berberine.app/updates/stable-mac.yml` (or right-click the menu bar icon → **Check for Updates…**).
-   - A lightweight GitHub Release appears under `Ronitron007/deepWidgets/releases`.
+   - A lightweight GitHub Release appears under `Ronitron007/berberine/releases`.
 
 ---
 
 ## Rolling back a bad release
 
+A rollback needs an older release in R2. 0.3.3 build 4 is the first one, so you can roll back only after a later release.
+
 `electron-updater` never downgrades an already-updated install, so rolling back stops new downloads and updates immediately (then ship a fixed `N+1` patch version for anyone who already upgraded):
 
 ```bash
 R2_ACCOUNT_ID=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET=berberine-releases \
-  node tools/promote-release-r2.mjs --rollback --version 0.3.1 --build 2 --reason "regression in 0.3.2" --actor "$USER"
+  node tools/promote-release-r2.mjs --rollback --version 0.3.3 --build 4 --reason "regression in 0.3.4" --actor "$USER"
 ```
 
-This restores `updates/latest.json`, `updates/stable-mac.yml`, and `updates/latest-mac.yml` from the immutable archive under `releases/0.3.1/b2/` and appends an immutable `rollback` event under `updates/events/`.
+This restores `updates/latest.json`, `updates/stable-mac.yml`, and `updates/latest-mac.yml` from the immutable archive under `releases/0.3.3/b4/` and appends an immutable `rollback` event under `updates/events/`.
