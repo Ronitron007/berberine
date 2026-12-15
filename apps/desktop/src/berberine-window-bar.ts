@@ -86,7 +86,8 @@ const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
  * place, with no ink, until the mouse leaves the header (`data-ghost`, set by the preload): a second click there does
  * nothing, so a double click on the mark does not minimise the window. The header has the card colour of the skin, the
  * `--card` of the widget page, with no divider. The title has the secondary text colour, and the controls and the mark
- * have the muted text colour while another window has the focus (`window_manager.header`). The menu has the popover
+ * are grey while another window has the focus (`window_manager.header`): a mix of the muted text and the card, because
+ * the secondary text and the muted text of a skin can have the same value. The menu has the popover
  * colour and the hairline border of the skin. The sheet holds no colour value: Electron main writes a light block and a
  * dark block from the skin source (`berberine-skin.ts`, `skins.surfaces`), and the dark block applies under
  * `prefers-color-scheme: dark`, as on the widget page. Each control and mark
@@ -112,7 +113,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
 [data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
 [data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
-[data-focused=false] [data-bar=header] button{color:var(--muted)}
+[data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
 [role^=menuitem]{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:${String(MENU_ITEM_HEIGHT)}px;padding:0 8px 0 6px;border-radius:5px;cursor:default;white-space:nowrap}

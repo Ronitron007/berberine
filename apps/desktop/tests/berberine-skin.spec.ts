@@ -65,6 +65,17 @@ describe('the header page', () => {
     expect(/\[data-bar=tip\]\{[^}]*background:var\(--surface\);border:1px solid var\(--line\)[^}]*color:var\(--secondary\)/.test(PAGE)).toBe(true)
   })
 
+  it('gives the controls of a header with no focus another colour than the controls of a header with the focus', () => {
+    // window_manager.header: the controls and the mark are grey while another window has the focus. The secondary text
+    // and the muted text can have the same value in a skin, so the colour of each rule must differ as an expression.
+    const focused = /\[data-bar=window-button\],\[data-bar=more\],\[data-bar=layer-mark\],\[data-bar=lock-mark\]\{[^}]*color:([^;}]+)/.exec(PAGE)?.[1]
+    const unfocused = /\[data-focused=false\] \[data-bar=header\] button\{color:([^}]+)\}/.exec(PAGE)?.[1]
+    expect(focused).toBe('var(--secondary)')
+    expect(unfocused).toBeDefined()
+    expect(unfocused).not.toBe(focused)
+    expect(unfocused).toBe('color-mix(in srgb,var(--muted) 55%,var(--surface))')
+  })
+
   it('holds no colour value outside the two skin blocks', () => {
     const rest = PAGE.replace(barSkinSheet(), '')
     expect(rest).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/)
