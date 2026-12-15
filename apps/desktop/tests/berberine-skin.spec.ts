@@ -94,7 +94,6 @@ describe('the window fill', () => {
 
   it('is set at once, again on the event updated, and no more after the window closes', () => {
     theme.shouldUseDarkColors = false
-    const before = theme.listenerCount('updated')
     const window = Object.assign(new EventEmitter(), { isDestroyed: () => false })
     const view = { setBackgroundColor: vi.fn() }
     followSkinFill(view, window)
@@ -105,11 +104,26 @@ describe('the window fill', () => {
     theme.shouldUseDarkColors = false
     theme.emit('updated')
     expect(view.setBackgroundColor).toHaveBeenLastCalledWith(source.light['dsw-alias-bg-layer-1'])
-    expect(theme.listenerCount('updated')).toBe(before + 1)
     window.emit('closed')
-    expect(theme.listenerCount('updated')).toBe(before)
     const calls = view.setBackgroundColor.mock.calls.length
     theme.emit('updated')
     expect(view.setBackgroundColor.mock.calls.length).toBe(calls)
+  })
+
+  it('keeps one listener on nativeTheme for 12 targets, fills each open target, and drops a closed one', () => {
+    theme.shouldUseDarkColors = false
+    const targets = Array.from({ length: 12 }, () => ({ owner: Object.assign(new EventEmitter(), { isDestroyed: () => false }), view: { setBackgroundColor: vi.fn() } }))
+    for (const { view, owner } of targets) followSkinFill(view, owner)
+    expect(theme.listenerCount('updated')).toBe(1)
+    const [closed, ...open] = targets
+    closed!.owner.emit('closed')
+    theme.shouldUseDarkColors = true
+    theme.emit('updated')
+    for (const { view } of open) expect(view.setBackgroundColor).toHaveBeenLastCalledWith(source.dark['dsw-alias-bg-layer-1'])
+    expect(closed!.view.setBackgroundColor).toHaveBeenCalledTimes(1)
+    expect(closed!.view.setBackgroundColor).toHaveBeenLastCalledWith(source.light['dsw-alias-bg-layer-1'])
+    expect(theme.listenerCount('updated')).toBe(1)
+    for (const { owner } of open) owner.emit('closed')
+    theme.shouldUseDarkColors = false
   })
 })

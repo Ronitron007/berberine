@@ -110,17 +110,32 @@ interface FillOwner {
   once(event: 'closed', listener: () => void): unknown
 }
 
+/** The fill of each open window or view that follows the skin. */
+const fills = new Set<() => void>()
+/** True once the one listener of the event `updated` of `nativeTheme` is on. */
+let listening = false
+
+/** The event `updated` of `nativeTheme`: each open target gets the card colour of the active skin again. */
+function refill(): void {
+  for (const fill of fills) fill()
+}
+
 /**
- * Give `target` the card colour of the active skin now, and again at each event `updated` of `nativeTheme`. The
- * listener goes away when `owner` closes.
+ * Give `target` the card colour of the active skin now, and again at each event `updated` of `nativeTheme`. One
+ * listener serves each target, so many windows add no more listeners to `nativeTheme`. The target leaves the set when
+ * `owner` closes.
  * @param target - the window or the page view.
  * @param owner - the window that holds `target`, or `target` itself.
  */
 export function followSkinFill(target: Filled, owner: FillOwner): void {
   target.setBackgroundColor(windowFill())
-  const update = (): void => {
+  const fill = (): void => {
     if (!owner.isDestroyed()) target.setBackgroundColor(windowFill())
   }
-  nativeTheme.on('updated', update)
-  owner.once('closed', () => { nativeTheme.removeListener('updated', update) })
+  fills.add(fill)
+  if (!listening) {
+    nativeTheme.on('updated', refill)
+    listening = true
+  }
+  owner.once('closed', () => { fills.delete(fill) })
 }
