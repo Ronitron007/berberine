@@ -17,6 +17,9 @@ import { createRoot } from 'react-dom/client'
 import { ACTION_STEPS, Renderer, useRendererQuery, useTriggerAction, type OpenUIError, type RendererProps } from '@openuidev/react-lang'
 import { NoAnswerError, openChannel, type StreamState, type WidgetChannel } from './channel.ts'
 
+/** The page channel, for a page of the shell that calls a widget with no program, such as the setup page of main. */
+export { openChannel, type StreamHandlers, type WidgetChannel } from './channel.ts'
+
 /** The props of `<Renderer.Root>` that the core makes. The child adds `library` and puts `children` inside. */
 export type RootProps = Required<Pick<RendererProps, 'response' | 'toolProvider' | 'queryLoader' | 'onParseResult' | 'onError' | 'onAction'>>
 

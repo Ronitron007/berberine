@@ -7,7 +7,8 @@
  * - first_run.connect.check: checkAdapter answers at once with the check that runs, and connectApps gives its end. A
  *   missing fixed path gives adapter-missing, a file with mode 0644 gives adapter-not-executable, the real adapter gives
  *   ok, and a stub that never answers gives no-answer in at most 16 s. While that check runs, a mutation of main
- *   answers in at most 1 s.
+ *   answers in at most 1 s. The check of the real adapter gives no row of connectApps a call time, because the check
+ *   starts the adapter with --app berberine-check (check_agent_not_asserted).
  * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host, after the host
  * of `connectPart` started with the temporary HOME `osHome`.
  * @module tools/widgets-main-check-adapter
@@ -84,6 +85,9 @@ export async function checkAdapterPart({ route, check, home, osHome }) {
   chmodSync(fixedPath, 0o755)
   const real = await runCheck()
   check('first_run.connect.check: the real adapter through the fixed path gives ok', real.end?.result?.ok === true, JSON.stringify(real.end))
+  const timed = (await route('main', 'connectApps')).body?.result?.apps?.filter((app) => app.lastRequestAt !== undefined)
+  check('first_run.connect.check: the check of the real adapter gives no row a call time (--app berberine-check)',
+    Array.isArray(timed) && timed.length === 0, JSON.stringify(timed))
 
   writeFileSync(fixedPath, '#!/bin/sh\nexec sleep 60\n')
   chmodSync(fixedPath, 0o755)

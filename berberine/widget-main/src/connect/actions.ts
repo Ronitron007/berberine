@@ -1,11 +1,13 @@
 /**
  * The actions of the Connect tab of main (`connect.writers.actions`, `connect.wizard.async`, `first_run.connect.drift`,
  * and `first_run.connect.check`): the query `connectApps`, the start of a change of one chat app, and the start of the
- * check of the adapter. A change and a check answer at once, and the page reads their end in `connectApps`.
+ * check of the adapter. A change and a check answer at once, and the page reads their end in `connectApps`. The
+ * actions of the custom agents come from `custom.ts` (`first_run.agents.custom`).
  * @module
  */
 import type { Context } from '@deepseek-ai/cordis'
 import { checkAdapter, type AdapterCheckResult } from './check.ts'
+import { customActions, type CustomActionsDeps, type CustomAgentsPart } from './custom.ts'
 import { CHAT_APP_IDS, type ChatAppId, type ChatAppWriter, type ConnectOutcome } from './model.ts'
 
 /** An add or a removal of the entry `berberine` of one chat app. */
@@ -52,8 +54,8 @@ export interface ConnectAppRow {
   check?: AdapterCheck
 }
 
-/** What the actions need from main. */
-export interface ConnectActionsDeps {
+/** What the actions need from main, also for the custom agents (`first_run.agents.custom`). */
+export interface ConnectActionsDeps extends CustomActionsDeps {
   writers: Record<ChatAppId, ChatAppWriter>
   /** The fixed path of the adapter now (`connect.path`). */
   adapterPath: () => string
@@ -71,9 +73,10 @@ export function connectActions(deps: ConnectActionsDeps) {
    */
   const changes = new Map<ChatAppId, ConnectChange>()
   let check: AdapterCheck | undefined
+  const custom = customActions(deps)
 
   /** connect.writers.actions: each chat app of the first set, with its entry, its command, its last request, and its change. */
-  async function connectApps(): Promise<{ apps: ConnectAppRow[] }> {
+  async function connectApps(): Promise<{ apps: ConnectAppRow[], custom: CustomAgentsPart }> {
     const last = deps.lastRequests()
     const path = deps.adapterPath()
     const shared = check
@@ -88,7 +91,8 @@ export function connectActions(deps: ConnectActionsDeps) {
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))
-    return { apps }
+    // first_run.wizard.steps: a custom agent that waits shows the same check as a named row.
+    return { apps, custom: { ...await custom.part(path, last), ...(shared === undefined ? {} : { check: shared }) } }
   }
 
   /**
@@ -132,5 +136,5 @@ export function connectActions(deps: ConnectActionsDeps) {
     return { check: started }
   }
 
-  return { connectApps, startConnectChange, startAdapterCheck }
+  return { connectApps, startConnectChange, startAdapterCheck, addCustom: custom.add, forgetCustom: custom.forget }
 }

@@ -60,7 +60,7 @@ function Combobox({ label, options, value, onValueChange, placeholder = "Search"
             className={clsx(
               "h-8 w-full min-w-0 rounded-md border border-input brne-well py-0 pr-8 pl-2.5 text-sm transition-all outline-none",
               "placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-              "data-disabled:cursor-not-allowed data-disabled:opacity-45 aria-invalid:border-destructive",
+              "data-disabled:cursor-not-allowed data-disabled:opacity-45 aria-invalid:border-destructive-text",
             )}
             data-brne="combobox-input"
           />

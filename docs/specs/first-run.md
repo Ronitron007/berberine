@@ -191,6 +191,8 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 - With a record, no start opens the setup window again.
 
+- When the operator closes the setup window before the end, the page writes `skipped` with its step. Electron main also writes `skipped` 5 s after the close, when no record exists. This write never replaces a record.
+
 - A home that has the marker `connect-seen` of `connect.wizard` and no record is not new. The first start of this version writes the record with `skipped` and opens no window. Thus an operator who used berberine before sees no wizard.
 
 - This part replaces the opening of the panel on the tab Connect at a first start (`connect.wizard.first_start`).
@@ -262,6 +264,33 @@ The operator has not decided these items. A later decision can change each one.
 | The time before a waiting row shows its hint | 60 s |
 | The texts of the steps and the examples | as in `first_run.wizard.steps` and `first_run.wizard.examples` |
 | The rule of the custom ID | `first_run.agents.custom` |
+
+## Status `first_run.status`
+
+On 2026-12-15, each code unit of `docs/plans/first-run.md` is merged.
+
+| Unit | PR |
+|---|---|
+| `first_run.seen` | [Ronitron007/berberine#379](https://github.com/Ronitron007/berberine/pull/379) |
+| `first_run.check` | [Ronitron007/berberine#381](https://github.com/Ronitron007/berberine/pull/381) |
+| `first_run.agents` | [Ronitron007/berberine#384](https://github.com/Ronitron007/berberine/pull/384) |
+| `first_run.custom` | [Ronitron007/berberine#386](https://github.com/Ronitron007/berberine/pull/386) |
+| `first_run.wizard` | [Ronitron007/berberine#388](https://github.com/Ronitron007/berberine/pull/388) |
+| `first_run.window` | [Ronitron007/berberine#391](https://github.com/Ronitron007/berberine/pull/391) |
+
+The spikes of `first_run.spikes` are still open. The operator runs them with the real apps.
+
+## Open points `first_run.open`
+
+The reviews found these edge cases. The coordinator accepted them, because they do not break normal use.
+
+- `first_run.open.stale_add`: the record of the last add lives only in memory. After a Disconnect, a Connect, and a restart with no new call, an old call makes the row Connected.
+
+- `first_run.open.dock_quick_close`: a close of the setup window within about 1 s of its open can leave the Dock icon, because macOS ignores a second Dock change in that time.
+
+- `first_run.open.custom_record`: a hand edit of `custom-agents.json` can give a custom row the ID of a named agent.
+
+- `first_run.open.smoke_flakes`: under heavy load, `DSH_SMOKE_CONNECT` and `DSH_SMOKE_MAIN` failed at different steps, also on the base. The review of `first_run.window` found no cause in that unit.
 
 ## Not in this spec `first_run.later`
 

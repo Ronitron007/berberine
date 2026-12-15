@@ -91,9 +91,8 @@
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
  * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
  * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
- * stub claude sleeps 10 s. The run has no marker file $DSH_HOME/berberine/connect-seen, so the panel must open by
- * itself on the Connect tab, and Electron main must then write the marker (connect.wizard.first_start). Each other run
- * writes the marker before the app starts, so its panel stays closed. The Cursor row shows Not connected. Connect
+ * stub claude sleeps 10 s. The check opens the panel on the Connect tab. Each run sets BERBERINE_FIRST_RUN=off, except
+ * DSH_SMOKE_FIRST_RUN=1 (tools/smoke-first-run.mjs), so no setup window opens (first_run.wizard.first_start). The Cursor row shows Not connected. Connect
  * writes the entry to ~/.cursor/mcp.json, and the row shows Waiting for the first call. The check runs the fixed path
  * with --app cursor and sends tools/list, and the row shows Connected. Disconnect removes the entry, and the row shows
  * Not connected. A second round in the same host run must show Waiting for the first call again after Connect, before
@@ -102,6 +101,8 @@
  * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
  * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
  * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
+ * With DSH_SMOKE_FIRST_RUN=1, tools/smoke-first-run.mjs checks the setup window at the first start, the steps, the
+ * record first-run.json, and two later starts with no setup window (first_run.wizard). It restarts the app two times.
  * With DSH_SMOKE_KEYS=1, tools/smoke-desktop-keys.mjs checks the global keys of the widget windows (window_manager.shortcuts).
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
  * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
@@ -230,6 +231,7 @@ import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
+import { checkFirstRun } from './smoke-first-run.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -368,8 +370,6 @@ const WM_NATIVE_MENU_ITEMS = JSON.stringify([
 ])
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
-/** The marker of the first start (connect.wizard.first_start). */
-const connectSeen = join(home, 'berberine', 'connect-seen')
 /** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
 const connectHome = join(temp, 'os-home')
 const connectBin = join(temp, 'connect-bin')
@@ -408,7 +408,6 @@ if (process.env.DSH_SMOKE_CONNECT === '1') {
   writeFileSync(join(connectBin, 'codex'), `#!/bin/sh\nprintf 'codex %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\n`, { mode: 0o755 })
 } else {
   await mkdir(join(home, 'berberine'), { recursive: true })
-  writeFileSync(connectSeen, '')
 }
 
 let kitLockHolder
@@ -645,6 +644,8 @@ const appEnv = {
   // canvas.ship: the app installs its seed widgets at a start. Only the canvas run wants them, so each other run keeps
   // its widget list. The canvas run also blocks the npm registry: the seed install must need no network.
   BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
+  // first_run.wizard.first_start: only the first-run check wants the setup window at the first start.
+  BERBERINE_FIRST_RUN: process.env.DSH_SMOKE_FIRST_RUN === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
     HOME: connectHome,
@@ -658,14 +659,10 @@ if (process.env.DSH_SMOKE_CONNECT === '1') {
   delete appEnv.CLAUDE_CONFIG_DIR
   delete appEnv.CODEX_HOME
 }
-const child = spawn('corepack', ['pnpm', 'run', 'start:desktop'], {
-  cwd: root,
-  detached: true,
-  stdio: ['ignore', logFd, logFd],
-  env: appEnv,
-})
+const child = startApp()
 
-const groupId = child.pid
+/** The process group of the app; restartApp sets the group of the new app, so descendantPids finds its host. */
+let groupId = child.pid
 if (groupId === undefined) finish(false, 'desktop process did not start')
 const knownGroups = new Set()
 addGroup(String(groupId))
@@ -674,8 +671,8 @@ child.once('error', (error) => { note(`spawn error=${error.message}`) })
 note(`group=${String(groupId)} renderer=${String(rendererPort)} hostInspect=${String(hostInspectPort)} mainInspect=${String(mainInspectPort)}`)
 child.unref()
 /**
- * smoke_main_needs_focus: in DSH_SMOKE_CONNECT, the first start opens the panel before the host is ready, and another
- * app on this shared Mac can take the focus in that time. The run holds the panel open from its start, and gives the
+ * smoke_main_needs_focus: in DSH_SMOKE_CONNECT, the check opens the panel early, and another app on this shared Mac can
+ * take the focus in that time. The run holds the panel open from its start, and gives the
  * option of the app, so checkConnect can set it back.
  */
 const connectHold = process.env.DSH_SMOKE_CONNECT === '1' ? holdPanelOpen(Date.now() + timeoutMs) : undefined
@@ -725,6 +722,9 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_STARTUP === '1') failed = await checkStartup(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_FIRST_RUN === '1') {
+          failed = await checkFirstRun({ deadline, note, withMainInstance, withMenuBar, evaluate, capture, adapterToolsList, restartApp, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
+        }
         if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
       }
     }
@@ -738,6 +738,26 @@ if (stopped.leftover.length > 0 || !stopped.hostGone) {
   finish(false, `processes still alive: ${stopped.leftover.join(',') || hostPid}`)
 }
 finish(failed === undefined, failed ?? 'unknown')
+
+/** Start the app in its own process group, with the environment of the run. */
+function startApp() {
+  return spawn('corepack', ['pnpm', 'run', 'start:desktop'], { cwd: root, detached: true, stdio: ['ignore', logFd, logFd], env: appEnv })
+}
+
+/** Stop the app and start it again on the same home (first_run.wizard.first_start). Gives the failure text, or undefined. */
+async function restartApp(deadline) {
+  const stopped = await stopGroup(hostPid)
+  if (stopped.leftover.length > 0 || !stopped.hostGone) return `processes still alive: ${stopped.leftover.join(',') || hostPid}`
+  hostPid = undefined
+  const next = startApp()
+  if (next.pid === undefined) return 'the app did not start again'
+  groupId = next.pid
+  addGroup(String(next.pid))
+  groupWatcher?.stdin.write(`${String(next.pid)}\n`)
+  next.unref()
+  note(`restart group=${String(next.pid)}`)
+  return await waitForHost(deadline) ? undefined : 'host timeout after the restart'
+}
 
 async function waitForRenderer(deadline) {
   while (Date.now() < deadline) {
@@ -3799,6 +3819,43 @@ async function checkWidget(page, deadline) {
   const first = await pollWidget(widget, deadline, (value) => value.count !== null && value.dw?.stream === 'open')
   note(`widget first=${JSON.stringify(first.value)}`)
   if (!first.ok) return `widget: no count in the page: ${JSON.stringify(first.value)}`
+  // skins.build_source: the theme source of Electron main picks the skin map of the page. The card of the page must
+  // have the card colour of each skin in src/skins.json. The theme source goes back to light, also when a step fails.
+  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
+  const setThemeSource = async (source) => {
+    const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
+    const url = targets[0]?.webSocketDebuggerUrl
+    if (typeof url !== 'string') throw new Error('main inspector: no target')
+    const session = await cdpSession(url, deadline)
+    try {
+      const set = await cdpCall(session, 'Runtime.evaluate', {
+        expression: `(() => { const { nativeTheme } = require('electron'); nativeTheme.themeSource = ${JSON.stringify(source)}; return nativeTheme.themeSource })()`,
+        includeCommandLineAPI: true, returnByValue: true,
+      })
+      if (set?.result?.value !== source) throw new Error(`the theme source is ${JSON.stringify(set?.result?.value ?? set?.exceptionDetails?.text)}, not ${source}`)
+    } finally {
+      session.close()
+    }
+  }
+  const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
+  try {
+    for (const skin of ['dark', 'light']) {
+      const want = rgb(skins[skin]['dsw-alias-bg-layer-1'])
+      await setThemeSource(skin)
+      let card
+      const until = Math.min(deadline, Date.now() + 5000)
+      while (Date.now() < until) {
+        card = await cardColour()
+        if (card === want) break
+        await delay(100)
+      }
+      note(`widget skin=${skin} card=${String(card)} want=${want}`)
+      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
+    }
+  } finally {
+    await setThemeSource('light').catch((error) => { note(`widget skin: the theme source did not go back to light: ${error instanceof Error ? error.message : String(error)}`) })
+  }
   // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'add', args: { by: 1 } }),
@@ -4293,7 +4350,7 @@ async function checkMain(deadline) {
   const dockStart = await checkNoDock(atStart, 'at start')
   if (dockStart !== undefined) return dockStart
   if (atStart.tray.destroyed || !(atStart.tray.bounds.width > 0 && atStart.tray.bounds.height > 0)) return `main: no menu bar icon: ${JSON.stringify(atStart.tray)}`
-  if (JSON.stringify(atStart.items) !== '["Open berberine","About berberine","Quit berberine"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
+  if (JSON.stringify(atStart.items) !== '["Open berberine","Setup Guide…","About berberine","Quit berberine"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
   if (atStart.panel.visible) return 'main: the panel shows before a click'
 
   // The baseline of the writes, with no page of main: the hidden panel shows about:blank for the time of the measure.
@@ -4420,7 +4477,7 @@ async function checkMain(deadline) {
  */
 async function checkMainQuit(target, deadline) {
   // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
-  const after = ['DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP']
+  const after = ['DSH_SMOKE_FIRST_RUN', 'DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP']
   const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
   if (later.length > 0) {
     note(`main quit: skipped, the run also has ${later.join(', ')}`)
@@ -4541,8 +4598,8 @@ async function cursorRound(target, round, fixedPath, deadline, soon) {
 }
 
 /**
- * The Connect tab of main (connect.wizard) with the temporary HOME of DSH_SMOKE_CONNECT. The first start opens the panel
- * on the Connect tab and writes the marker. Then Cursor goes from Not connected to Waiting for the first call, to
+ * The Connect tab of main (connect.wizard) with the temporary HOME of DSH_SMOKE_CONNECT. The check opens the panel on the
+ * Connect tab. Then Cursor goes from Not connected to Waiting for the first call, to
  * Connected after the first call of the fixed path, and back to Not connected, two times in one host run. Then a change
  * of the stub claude runs while the query widgets of main answers.
  */
@@ -4571,9 +4628,11 @@ async function holdPanelOpen(until) {
 }
 
 async function checkConnectPanel(deadline, soon) {
-  const opened = await pollMenuBar(soon(60_000), (value) => value.panel?.visible === true && value.panel.url === MAIN_PAGE_URL)
-  note(`connect panel at the first start=${JSON.stringify(opened.value)}`)
-  if (!opened.ok) return `connect: the panel did not open by itself at the first start: ${JSON.stringify(opened.value)}`
+  await pollMenuBar(soon(60_000), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
+  await withMenuBar(deadline, 'function () { this.open(); return true }')
+  const opened = await pollMenuBar(soon(), (value) => value.panel?.visible === true && value.panel.url === MAIN_PAGE_URL)
+  note(`connect panel=${JSON.stringify(opened.value)}`)
+  if (!opened.ok) return `connect: the panel did not open: ${JSON.stringify(opened.value)}`
   let target
   while (target === undefined && Date.now() < soon()) {
     const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json().catch(() => [])
@@ -4582,16 +4641,17 @@ async function checkConnectPanel(deadline, soon) {
   }
   if (target === undefined) return `connect: no page at ${MAIN_PAGE_URL}`
   const fixedPath = join(home, 'bin', 'berberine-mcp')
-  const first = await pollConnect(target, soon(60_000), (value) => value.active === 'Connect' && connectRow(value, 'cursor')?.state === 'not-connected')
+  const first = await pollConnect(target, soon(60_000), (value) => {
+    if (value.active !== 'Connect') void evaluate(target.webSocketDebuggerUrl, "window.dispatchEvent(new Event('berberine-panel-connect-tab')); true", soon(5000)).catch(() => undefined)
+    return value.active === 'Connect' && connectRow(value, 'cursor')?.state === 'not-connected'
+  })
   note(`connect first read=${JSON.stringify(first.value)}`)
-  if (first.value?.active !== 'Connect') return `connect: the panel did not show the Connect tab at the first start: ${JSON.stringify(first.value)}`
+  if (first.value?.active !== 'Connect') return `connect: the panel did not show the Connect tab: ${JSON.stringify(first.value)}`
   if (!first.ok) return `connect: the Cursor row does not show Not connected: ${JSON.stringify(connectRow(first.value, 'cursor') ?? first.value)}`
   const cursor = connectRow(first.value, 'cursor')
   if (cursor.text !== 'Not connected' || cursor.button !== 'connect' || cursor.disabled !== false || !String(cursor.preview).includes(fixedPath)) {
     return `connect: the Cursor row has no Connect button or no preview of the fixed path: ${JSON.stringify(cursor)}`
   }
-  for (const until = soon(5000); !existsSync(connectSeen) && Date.now() < until;) await delay(200)
-  if (!existsSync(connectSeen)) return `connect: Electron main did not write the marker ${connectSeen} after the panel showed the Connect tab`
 
   // stale_request_shows_connected: the second Connect follows a first call of Cursor in the same host run. The row must
   // wait for a new call.

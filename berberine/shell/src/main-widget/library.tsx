@@ -17,11 +17,13 @@ import { Button } from '../ui/button.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs.tsx'
 import { useAppQuit } from './call.tsx'
 import { ConnectAppsView } from './connect.tsx'
+import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
+import { DoseMark } from './dose-mark.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -172,15 +174,15 @@ const Shortcuts = defineComponent({
   component: ({ props }) => <ShortcutsPart shortcuts={props.shortcuts} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
-function ConnectAppsPart({ apps, refresh }: { apps: unknown, refresh: TriggerPlan | undefined }) {
-  return <ConnectAppsView apps={apps} refresh={useRefresh(refresh)} />
+function ConnectAppsPart({ apps, custom, refresh }: { apps: unknown, custom: unknown, refresh: TriggerPlan | undefined }) {
+  return <><SetupGuideButton /><ConnectAppsView apps={apps} custom={custom} refresh={useRefresh(refresh)} /></>
 }
 
 const ConnectApps = defineComponent({
   name: 'ConnectApps',
-  description: 'The Connect tab: one row for each chat app, with its state, the exact entry or command that Connect writes, and Connect or Disconnect. apps is null while the query loads. refresh runs after each button, each second while a change runs, and each second while the panel shows a row that waits for the first call.',
-  props: z.object({ apps: z.unknown(), refresh: action().optional() }),
-  component: ({ props }) => <ConnectAppsPart apps={props.apps} refresh={props.refresh as TriggerPlan | undefined} />,
+  description: 'The Connect tab: one row for each chat app, with its state, the exact entry or command that Connect writes, and Connect or Disconnect. Then each custom agent with its two entries to copy and Forget, and the row Other MCP agent. apps and custom are null while the query loads. refresh runs after each button, each second while a change runs, and each second while the panel shows a row that waits for the first call.',
+  props: z.object({ apps: z.unknown(), custom: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <ConnectAppsPart apps={props.apps} custom={props.custom} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 const Advanced = defineComponent({
@@ -213,23 +215,12 @@ const Tab = defineComponent({
 const FIRST_TAB_EVENT = 'berberine-panel-first-tab'
 
 /**
- * The DOM event of Electron main that makes the panel show its Connect tab, at the first start of the app
- * (`connect.wizard.first_start`). Same name as `PANEL_CONNECT_TAB_EVENT` of `apps/desktop/src/berberine-menu-bar.ts`.
+ * The DOM event that makes the panel show its Connect tab. The smoke run of `DSH_SMOKE_CONNECT` sends it. Since
+ * `first_run.wizard.first_start`, the first start opens the setup window, not this tab.
  */
 const CONNECT_TAB_EVENT = 'berberine-panel-connect-tab'
-/** The title of the Connect tab in the program of main. Electron main reads it in the active tab to see that the tab shows. */
+/** The title of the Connect tab in the program of main. */
 const CONNECT_TAB_TITLE = 'Connect'
-
-/** The Dose mark of the brand for a light surface (docs/brand/logos/logo-dose-scored.svg): an Ink tablet on Hive. */
-function DoseMark() {
-  return (
-    <svg viewBox="0 0 256 256" className="size-[18px] shrink-0" aria-hidden="true" data-brne="dose-mark">
-      <rect width="256" height="256" rx="36" className="fill-hive" />
-      <rect x="56" y="72" width="144" height="112" rx="22" className="fill-ink" />
-      <rect x="126" y="88" width="4" height="80" rx="1" className="fill-hive" />
-    </svg>
-  )
-}
 
 /**
  * The tabs of the Panel. The first tab opens first, and again at the event {@link FIRST_TAB_EVENT} and at the event

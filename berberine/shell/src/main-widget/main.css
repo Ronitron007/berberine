@@ -31,10 +31,10 @@ body {
 .brnem-tabbar .brnem-tabs-list { flex: 1; min-width: 0; }
 .brnem-quit { flex: none; color: var(--muted-foreground); }
 .brnem-quit:hover { color: var(--foreground); }
-.brnem-quit-error { margin: 0; font-size: 12px; line-height: 16px; color: var(--destructive); }
+.brnem-quit-error { margin: 0; font-size: 12px; line-height: 16px; color: var(--destructive-text); }
 
 /* ---- the Widgets tab: the list in groups, and the detail (main_widget.widgets.list) ---- */
-.brnem-batch-error { margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--destructive); overflow-wrap: anywhere; }
+.brnem-batch-error { margin: 0 0 8px; padding: 0; list-style: none; font-size: 12px; color: var(--destructive-text); overflow-wrap: anywhere; }
 .brnem-filter { position: relative; display: block; margin: 2px 0 4px; }
 .brnem-filter > svg { position: absolute; top: 50%; left: 10px; width: 14px; height: 14px; translate: 0 -50%; color: var(--muted-foreground); pointer-events: none; }
 .brnem-filter input { height: 30px; padding-left: 30px; font-size: 13px; }
@@ -122,7 +122,7 @@ button.brnem-row-body { cursor: pointer; }
 .brnem-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; min-width: 176px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); }
 .brnem-menu-item { all: unset; box-sizing: border-box; display: flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 5px; font-size: 13px; cursor: default; }
 .brnem-menu-item:hover, .brnem-menu-item:focus-visible, .brnem-menu-item:focus { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
-.brnem-menu-item[data-danger='true'] { color: var(--destructive); }
+.brnem-menu-item[data-danger='true'] { color: var(--destructive-text); }
 
 .brnem-detail { display: flex; flex-direction: column; gap: 12px; }
 .brnem-back { all: unset; align-self: flex-start; cursor: pointer; font-size: 12px; font-weight: 500; color: var(--foreground); }
@@ -212,8 +212,8 @@ button.brnem-row-body { cursor: pointer; }
 }
 .brnem-link:hover { text-decoration: underline; }
 .brnem-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
-.brnem-remove { margin-left: auto; color: var(--destructive); }
-.brnem-remove:hover { color: var(--destructive); background: color-mix(in srgb, var(--destructive) 10%, transparent); }
+.brnem-remove { margin-left: auto; color: var(--destructive-text); }
+.brnem-remove:hover { color: var(--destructive-text); background: color-mix(in srgb, var(--destructive-text) 10%, transparent); }
 
 /* ---- notices in the details ---- */
 .brnem-callout { padding: 8px 10px; border-radius: var(--dsw-radius-sm); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }

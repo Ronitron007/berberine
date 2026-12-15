@@ -3,8 +3,11 @@
  * @module
  */
 
-/** The ID of each chat app of the first set (`connect.writers`). The adapter gets it as `--app <id>`. */
-export const CHAT_APP_IDS = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex'] as const
+/**
+ * The ID of each named agent (`connect.writers`, then `first_run.agents.named`), in the order of the spec tables. The
+ * adapter gets it as `--app <id>`.
+ */
+export const CHAT_APP_IDS = ['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex', 'hermes', 'gemini-cli', 'zed', 'windsurf', 'lm-studio'] as const
 export type ChatAppId = typeof CHAT_APP_IDS[number]
 
 /** The result of one command that a CLI writer runs. */
@@ -27,6 +30,8 @@ export interface ConnectEnv {
   path: string
   /** `CODEX_HOME`: the folder of `config.toml`. Unset means `~/.codex`, as for Codex. */
   codexHome?: string | undefined
+  /** `HERMES_HOME`: the folder of `config.yaml`. Unset means `~/.hermes`, as for Hermes. */
+  hermesHome?: string | undefined
   /** `CLAUDE_CONFIG_DIR`: the folder of `.claude.json`. Unset means the home folder, as for Claude Code. */
   claudeConfigDir?: string | undefined
   /** The name of the entry in each config. Unset means {@link ENTRY_NAME}; the rename migration reads the old entry. */

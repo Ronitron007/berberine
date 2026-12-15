@@ -91,6 +91,8 @@ import { DesktopRenderCheck, RENDER_CHECK_HOST } from './berberine-render-check.
 import { slugOfHost, withWidgetCsp } from './berberine-origin.ts'
 // berberine-trim: main_widget.menu_bar. On macOS the app lives in the menu bar, and its panel shows the main widget.
 import { DesktopMenuBar } from './berberine-menu-bar.ts'
+// berberine-trim: first_run.window; added line.
+import { DesktopSetupWindow, FIRST_RUN_RECORD, isFirstStart } from './berberine-setup-window.ts'
 // berberine-trim: main_widget.settings. The Settings tab of the main widget sets the login item through Electron main.
 import { DesktopLoginItem } from './berberine-login-item.ts'
 // berberine-trim: window_manager.tools. The tool widget_screenshot captures the page of a widget window.
@@ -468,6 +470,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
+  // berberine-trim: added line; skins.build_source. The light skin on each Mac until the skin setting (skins.setting):
+  // each page reads its skin from prefers-color-scheme, which follows the theme source. Before the first window.
+  nativeTheme.themeSource = 'light'
   // berberine-trim: added lines; startup_telemetry.timeline. A quit before the record writes it with `complete` false.
   // Not at `before-quit`: the operator can cancel that quit, and the start goes on.
   startupTimeline.start()
@@ -573,6 +578,8 @@ async function main(): Promise<void> {
   let tray: DesktopTray | undefined
   // berberine-trim: main_widget.menu_bar. The menu bar icon and the panel on macOS; added line.
   let menuBar: DesktopMenuBar | undefined
+  // berberine-trim: first_run.wizard.window. The setup window of the wizard on macOS; added line.
+  let setupWindow: DesktopSetupWindow | undefined
   // berberine-trim: main_widget.settings. The login item of the Settings tab; a dev run sets none. Added line.
   const loginItem = new DesktopLoginItem(app, process.platform)
   // berberine-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
@@ -1209,12 +1216,14 @@ async function main(): Promise<void> {
   })
   ipcMain.handle(PLATFORM_IPC.close, (event) => { assertMainApplication(event); platformView.close() })
   // Only the main window may synchronize its palette with the native material.
-  ipcMain.on(DESKTOP_IPC.nativeThemeSet, (event, source: unknown) => {
-    if (mainWindow === undefined || event.sender !== mainWindow.webContents
-      || event.senderFrame !== mainWindow.webContents.mainFrame
-      || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
-    if (source !== 'light' && source !== 'dark' && source !== 'system') return
-    nativeTheme.themeSource = source
+  ipcMain.on(DESKTOP_IPC.nativeThemeSet, (_event, _source: unknown) => {
+    // berberine-trim: skins.build_source. Electron main is the only writer of the theme source (skins.switch), so the
+    // DSH window can not change the skin of the widget windows. The message changes nothing.
+    // if (mainWindow === undefined || event.sender !== mainWindow.webContents
+    //   || event.senderFrame !== mainWindow.webContents.mainFrame
+    //   || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
+    // if (source !== 'light' && source !== 'dark' && source !== 'system') return
+    // nativeTheme.themeSource = source
   })
   ipcMain.handle(DESKTOP_IPC.localeBootstrap, async (event) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame
@@ -1627,6 +1636,10 @@ async function main(): Promise<void> {
   // is fatal: a throw now, or a menu bar that does not start later, shows the fatal dialog, the way to quit.
   // "Quit berberine" takes the quit path of today. Added lines.
   if (darwin) {
+    // berberine-trim: first_run.wizard.window; added lines. The setup window opens on the display of the menu bar icon.
+    const berberineFolder = join(resolveDshHome(undefined, process.env), 'berberine')
+    const setup = new DesktopSetupWindow({ app, record: join(berberineFolder, FIRST_RUN_RECORD), iconBounds: () => menuBar?.tray.getBounds() })
+    setupWindow = setup
     menuBar = new DesktopMenuBar(app, {
       // The app is an LSUIElement app: without the front, the panel can open behind the window of the active app.
       about: () => { app.focus({ steal: true }); app.showAboutPanel() },
@@ -1640,8 +1653,11 @@ async function main(): Promise<void> {
       failed: (error) => { reportFatal(error, 'main') },
       // The DSH window never shows on macOS, so the panel is the user attention that ends a cancelled shutdown.
       attention: () => { sessionEnding = false },
-      // berberine-trim: connect.wizard.first_start; added line. The first start opens the panel on its Connect tab.
-      connectSeen: join(resolveDshHome(undefined, process.env), 'berberine', 'connect-seen'),
+      // berberine-trim: first_run.wizard.first_start. The first start opens the setup window, not the panel on its
+      // Connect tab (connect.wizard.first_start). Old line:
+      // connectSeen: join(resolveDshHome(undefined, process.env), 'berberine', 'connect-seen'),
+      setupGuide: () => { setup.open() },
+      panelLoaded: () => { if (isFirstStart(berberineFolder, process.env)) setup.open() },
     })
     // berberine-trim: dock.window.menu; added lines. Settings… of a dock item opens the panel on the detail of the widget.
     const panel = menuBar
@@ -1927,6 +1943,8 @@ async function main(): Promise<void> {
   //   if (!hasVisibleWindows) focusPrimaryWindow()
   // })
   app.on('activate', (_event, hasVisibleWindows) => {
+    // berberine-trim: first_run.wizard.window; added line. While the setup window exists, the Dock icon shows it.
+    if (setupWindow?.current !== undefined) { setupWindow.open(); return }
     if (!hasVisibleWindows || menuBar !== undefined) focusPrimaryWindow()
   })
   app.on('window-all-closed', () => {

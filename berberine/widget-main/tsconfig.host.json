@@ -9,6 +9,7 @@
     "src/index.ts",
     "src/ask-main.ts",
     "src/shortcuts.ts",
+    "src/first-run.ts",
     "src/connect/index.ts",
     "src/connect/model.ts",
     "src/connect/cli.ts",
@@ -20,8 +21,15 @@
     "src/connect/cursor.ts",
     "src/connect/vscode.ts",
     "src/connect/codex.ts",
+    "src/connect/hermes.ts",
+    "src/connect/hermes-yaml.ts",
+    "src/connect/gemini-cli.ts",
+    "src/connect/zed.ts",
+    "src/connect/windsurf.ts",
+    "src/connect/lm-studio.ts",
     "src/connect/actions.ts",
-    "src/connect/check.ts"
+    "src/connect/check.ts",
+    "src/connect/custom.ts"
   ],
   "references": [
     {

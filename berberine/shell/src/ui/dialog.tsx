@@ -34,7 +34,7 @@ function Dialog({ label, title, children, className }: DialogProps) {
           {label}
         </DialogTrigger>
       </div>
-      <DialogBackdrop className="fixed inset-0 bg-ink/40 transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
+      <DialogBackdrop className="fixed inset-0 bg-backdrop transition-opacity duration-100 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
       <DialogContent
         className={clsx(
           "fixed top-1/2 left-1/2 m-0 flex max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col gap-3 overflow-y-auto rounded-lg border border-input bg-popover p-4 text-popover-foreground brne-raised outline-none",

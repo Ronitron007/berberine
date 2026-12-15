@@ -46,7 +46,7 @@
  *   deletes it and its choice, and keeps the other choices.
  * - main_widget.widgets in safe mode: a second host start with BERBERINE_SAFE_MODE=1. An agent widget keeps the status
  *   safe-mode, and the field turnedOff follows Turn off and Turn on.
- * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 5 chat apps of the first set, and the
+ * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 10 named agents, and the
  *   preview of Cursor names the fixed path. connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and
  *   --app cursor, and connectApps then shows the entry. disconnectApp removes it. An app outside the set is refused.
  * - connect.wizard.async: the PATH of the host has a stub claude that sleeps 3 s, and no codex. connectApp of
@@ -54,6 +54,7 @@
  *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
  *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
  * - first_run.connect.drift and first_run.connect.check: the Repair of an entry of another home, and checkAdapter (tools/widgets-main-check-adapter.mjs).
+ * - first_run.agents.custom and first_run.wizard: custom agents (tools/widgets-main-custom.mjs), and the record writes of the wizard (tools/widgets-main-first-run.mjs).
  * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
  *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
  *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
@@ -1259,7 +1260,7 @@ async function connectPart(port) {
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(bin, 'claude'), `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(cliLog)}\nsleep 3\n`, { mode: 0o755 })
   await stopHost()
-  await startHost(port, { HOME: osHome, PATH: `${bin}:/usr/bin:/bin`, CLAUDE_CONFIG_DIR: '', CODEX_HOME: '' })
+  await startHost(port, { HOME: osHome, PATH: `${bin}:/usr/bin:/bin`, CLAUDE_CONFIG_DIR: '', CODEX_HOME: '', HERMES_HOME: '' })
   let up = await route('main', 'connectApps').catch(() => undefined)
   for (let i = 0; i < 100 && up?.body?.ok !== true; i += 1) {
     await new Promise((resolve) => setTimeout(resolve, 100))
@@ -1267,8 +1268,8 @@ async function connectPart(port) {
   }
   const fixedPath = join(home, 'bin', 'berberine-mcp')
   const apps = up?.body?.result?.apps
-  check('connect: connectApps gives the 5 chat apps of the first set in order',
-    Array.isArray(apps) && JSON.stringify(apps.map((app) => app.id)) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex']), JSON.stringify(up?.body))
+  check('connect: connectApps gives the 10 named agents in order',
+    Array.isArray(apps) && JSON.stringify(apps.map((app) => app.id)) === JSON.stringify(['claude-desktop', 'claude-code', 'cursor', 'vscode', 'codex', 'hermes', 'gemini-cli', 'zed', 'windsurf', 'lm-studio']), JSON.stringify(up?.body))
   const before = apps?.find((app) => app.id === 'cursor')
   check('connect: the Cursor row has no entry, and its preview names the fixed path', before?.entry === false && before.preview.includes(fixedPath) && typeof before.afterAdd === 'string', JSON.stringify(before))
   const added = await route('main', 'connectApp', { app: 'cursor' })
@@ -1315,6 +1316,7 @@ async function connectPart(port) {
       && typeof outcome.message === 'string' && failed.entry === false,
     JSON.stringify({ answer: codex.body, change: failed?.change }))
   await import('./widgets-main-check-adapter.mjs').then(({ checkAdapterPart }) => checkAdapterPart({ route, check, home, osHome }))
+  for (const [file, part] of [['custom', 'customAgentsPart'], ['first-run', 'firstRunPart']]) await (await import(`./widgets-main-${file}.mjs`))[part]({ route, check, home })
 }
 
 /**
