@@ -25,7 +25,9 @@ const fake = await vi.hoisted(async () => {
 
     constructor(readonly options: Record<string, unknown>) {}
     setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
-    setBackgroundColor() {}
+    /** The last fill that Electron main set (skins.surfaces). */
+    fill: string | undefined
+    setBackgroundColor(color: string) { this.fill = color }
   }
   class FakeWindow extends EventEmitter {
     visible = false
@@ -83,6 +85,8 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
+  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
+  nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   WebContentsView: fake.FakeView,
   screen: {
@@ -170,6 +174,8 @@ describe('the size of a widget window', () => {
     expect(window.options).toMatchObject({ width: 400, height: 228, resizable: true })
     expect(window.options).toMatchObject({ minWidth: 80, minHeight: 108, maxWidth: 4096, maxHeight: 4124 })
     expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 400, height: 200 })
+    // skins.surfaces: the page view has the card colour of the active skin, the light skin here.
+    expect(window.page.fill).toBe('#F4F5F6')
   })
 
   it('takes a size of an agent (window_set) as the page size, and the window grows by the header', async () => {

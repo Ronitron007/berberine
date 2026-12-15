@@ -10,8 +10,10 @@
  * With DSH_SMOKE_INSTALL set to a local bundle path, also call pluginManager.installBundle over the host Loader.
  * With DSH_SMOKE_WIDGET set to a widget slug, the check finds the widget window at the widget origin of the slug,
  * dsh-app://w-<slug>.widget/widget/?slug=<slug> (agent_library.serving).
- * It finds the count in that page, posts add from the main window, and finds the new count in the page.
- * Then it writes a new program with ctx.widgets.setProgram over the host Loader and finds its text in the page.
+ * It finds the count in that page. With the theme source dark and then light, the card of the page, the header, and the
+ * fill of the page view must have the card colour of that skin in skins.json (skins.main_pages). It saves the window with
+ * its header in each skin in $TMPDIR/berberine-widget-skin/. Then it posts add from the main window, and finds the new
+ * count in the page. Then it writes a new program with ctx.widgets.setProgram over the host Loader and finds its text in the page.
  * Then it registers a second widget over the Loader, loads its page (with a bar chart of two bars), ends the
  * registration, and checks that the page shows the removed state and does not open its stream again.
  * With DSH_SMOKE_CREATE set to a widget source folder (src/index.ts), an MCP client does the token
@@ -3812,6 +3814,51 @@ async function checkLog(deadline) {
   return 'log: the output of the app has no ctx.logger line of @berberine/mcp'
 }
 
+/** The folder of the screenshots of `checkWidget`: the window of the slug with its header, in each skin. */
+const WIDGET_SKIN_SHOTS = join(tmpdir(), 'berberine-widget-skin')
+
+/**
+ * skins.main_pages: one step on the window of `slug` in Electron main. `watch` records each fill that Electron main sets
+ * on the page view, `unwatch` stops it, `read` gives the background colour of the header and the last recorded fill, and
+ * `capture` gives the page view and the header view as layers for {@link saveWmShot}.
+ */
+async function widgetSkinFrame(slug, deadline, step) {
+  return withWidgetWindows(deadline, `async function () {
+    const entry = this.windows.get(${JSON.stringify(slug)})
+    if (entry === undefined || entry.window.isDestroyed()) return { error: ${JSON.stringify(`${slug} has no window`)} }
+    const view = entry.page
+    const step = ${JSON.stringify(step)}
+    if (step === 'watch') {
+      if (view.__smokeFill === undefined) {
+        const set = view.setBackgroundColor
+        view.__smokeSet = set
+        view.__smokeFill = null
+        view.setBackgroundColor = function (color) { view.__smokeFill = color; return set.call(view, color) }
+      }
+      return { ok: true }
+    }
+    if (step === 'unwatch') {
+      if (view.__smokeSet !== undefined) view.setBackgroundColor = view.__smokeSet
+      delete view.__smokeSet
+      delete view.__smokeFill
+      return { ok: true }
+    }
+    const contents = entry.bar.view.webContents
+    if (step === 'read') {
+      const header = await contents.executeJavaScript("(() => { const header = document.querySelector('[data-bar=header]'); return header === null ? null : getComputedStyle(header).backgroundColor })()")
+      return { header, fill: view.__smokeFill ?? null }
+    }
+    ${capturePageRetry.toString()}
+    const raw = async (source) => {
+      const image = await capturePageRetry(source)
+      const scale = image.getScaleFactors()[0] ?? 1
+      return { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }
+    }
+    const { width, height } = entry.window.getContentBounds()
+    return { size: { width, height }, layers: [{ ...(await raw(view.webContents)), bounds: view.getBounds() }, { ...(await raw(contents)), bounds: entry.bar.view.getBounds() }] }
+  }`)
+}
+
 async function checkWidget(page, deadline) {
   const slug = process.env.DSH_SMOKE_WIDGET
   const widget = await findWidgetPage(slug, deadline)
@@ -3839,22 +3886,34 @@ async function checkWidget(page, deadline) {
     }
   }
   const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
+  // skins.main_pages: the header and the fill of the page view follow the skin too. A View of Electron gives no
+  // getter for its fill, so the check records each fill that Electron main sets on the page view of the slug.
+  const watched = await widgetSkinFrame(slug, deadline, 'watch')
+  if (watched?.error !== undefined) return `widget: ${watched.error}`
   try {
     for (const skin of ['dark', 'light']) {
-      const want = rgb(skins[skin]['dsw-alias-bg-layer-1'])
+      const hex = skins[skin]['dsw-alias-bg-layer-1']
+      const want = rgb(hex)
       await setThemeSource(skin)
       let card
+      let frame
       const until = Math.min(deadline, Date.now() + 5000)
       while (Date.now() < until) {
         card = await cardColour()
-        if (card === want) break
+        frame = await widgetSkinFrame(slug, deadline, 'read')
+        if (card === want && frame?.header === want && frame?.fill?.toUpperCase() === hex.toUpperCase()) break
         await delay(100)
       }
-      note(`widget skin=${skin} card=${String(card)} want=${want}`)
+      note(`widget skin=${skin} card=${String(card)} header=${String(frame?.header)} fill=${String(frame?.fill)} want=${want} ${hex}`)
       if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
+      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of skins.json`
+      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of skins.json`
+      const shot = await widgetSkinFrame(slug, deadline, 'capture')
+      if (shot?.layers !== undefined) await saveWmShot(`${slug}-${skin}.png`, shot, WIDGET_SKIN_SHOTS).catch((error) => { note(`widget skin: no screenshot: ${error instanceof Error ? error.message : String(error)}`) })
     }
   } finally {
     await setThemeSource('light').catch((error) => { note(`widget skin: the theme source did not go back to light: ${error instanceof Error ? error.message : String(error)}`) })
+    await widgetSkinFrame(slug, deadline, 'unwatch').catch(() => undefined) // ignore-error: the window of the slug is gone, so nothing records its fill
   }
   // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {

@@ -15,8 +15,8 @@
  * - The brand rules (docs/brand/README.md, spec `design.tokens`) for each part of `src/ui`: no shadow class (depth comes
  *   from the `brne-*` utilities of `src/glass.css`), no `ring-*` focus, no `rounded-full` outside `ROUND`. Each control in
  *   `FOCUSABLE` writes `outline-focus`, and each part in `PARTS` is in the scan.
- * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings of `SCAN_FOLDERS` and each sheet
- *   of the shell (not the skin source, the token sheet, or a `brne-core` block); the tool sets the exit code.
+ * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` gives the findings of `SCAN_FOLDERS`, `MAIN_FILES`,
+ *   and each sheet of the shell (not the skin source, the token sheet, or a `brne-core` block); the tool sets the exit code.
  * Prints `brand-classes: pass` and exits 0 only when each class has a rule and the skin scan has no finding. Needs
  * `build:artifacts` and the shell build (`build:web`) first, as `page.css` imports the token sheets of `dist/tokens`.
  * It starts no host and needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the end.
@@ -38,7 +38,7 @@ const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve
 
 /** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
-const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
+const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src'), MAIN_FILES = ['window-bar', 'window-tips', 'skin', 'windows', 'menu-bar', 'setup-window', 'dock'].map((name) => `apps/desktop/src/berberine-${name}.ts`) // skins.checks; MAIN_FILES: Electron main files with a page or a fill (skins.main_pages)
 const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code']) // DSH properties with no colour, which no skin gives
 // The colour of a mask gives only alpha and paints nothing, such as `mask-image: linear-gradient(#000, transparent)`.
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
@@ -256,7 +256,7 @@ function colourContext(node) {
 function stringFindings(text, names, context = false) {
   const out = []
   const colour = context || text.includes('color-mix(')
-  if (HEX.test(text) && /^#[0-9a-fA-F]+$/.test(text.trim())) out.push(`the fixed colour ${text.trim()}; read a skin token`)
+  if (HEX.test(text) && /^#[0-9a-fA-F]+$/.test(text.trim()) && text.trim() !== '#00000000') out.push(`the fixed colour ${text.trim()}; read a skin token`) // a transparent view fill passes
   for (const token of text.split(/\s+/)) {
     if (token === '') continue
     out.push(...classFindings(token, names))
@@ -341,11 +341,11 @@ export function scanSkins(files, names = skinNames()) {
   })
 }
 
-/** The files of the skin scan: each part and each sheet of `SCAN_FOLDERS`, and each sheet of the shell. */
+/** The files of the skin scan: each part and each sheet of `SCAN_FOLDERS`, each sheet of the shell, and `MAIN_FILES`. */
 export function skinScanFiles() {
   const parts = SCAN_FOLDERS.flatMap((folder) => filesOf(join(ROOT, folder), (name) => /\.(tsx?|css)$/.test(name)))
   const sheets = [join(SHELL, 'page.css'), ...filesOf(join(SHELL, 'src'), (name) => name.endsWith('.css'))]
-  return [...new Set([...parts, ...sheets])].filter((file) => file !== TOKEN_SHEET).sort()
+  return [...new Set([...parts, ...sheets, ...MAIN_FILES.map((file) => join(ROOT, file))])].filter((file) => file !== TOKEN_SHEET).sort()
 }
 
 async function main() {
