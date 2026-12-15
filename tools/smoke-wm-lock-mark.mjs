@@ -13,7 +13,8 @@ const LOCK_MARK_TOOLTIP = 'Position locked. Click to unlock.'
  * chosen must not name locked. At rest the header then shows the lock mark with its tooltip, and no all-desktops mark,
  * and the check saves locked.png. A click on the lock mark makes isMovable() true, the record has locked false, and
  * chosen names locked: a click that writes as an agent fails here. The lock mark is then gone. A window_set of locked
- * true then gives operator-choice, and the mark stays gone. A script in the page of sample finds no lock mark. At the
+ * true then locks the window again, the mark shows, and locked leaves chosen (window_manager.agent_choices). A
+ * window_set of locked false unlocks it for the next checks. A script in the page of sample finds no lock mark. At the
  * end, the panel sets the layer top again.
  * @param h - the helpers: wmMain, panelLayer, recordOf, windowSet, pageFinds, saveWmShot, and note.
  * @returns a finding, or undefined when each step passed.
@@ -65,9 +66,12 @@ async function lockMarkSteps(h) {
   const relock = await h.windowSet({ locked: true })
   const after = await h.wmMain('await sleep(500); return { movable: read().movable, shown: (await header()).shown }')
   h.note(`wm lock mark relock: ${JSON.stringify({ relock, after })}`)
-  if (!relock.isError || relock.body?.error?.code !== 'operator-choice' || after?.movable !== true || after.shown?.['lock-mark'] !== false) {
-    return `wm lock mark: window_set of locked true after the click of the operator did not give operator-choice, or it locked the window: ${JSON.stringify({ relock, after })}`
+  if (relock.isError || relock.body?.window?.chosen?.includes('locked') !== false || after?.movable !== false || after.shown?.['lock-mark'] !== true) {
+    return `wm lock mark: window_set of locked true after the click of the operator did not lock the window, or chosen still names locked: ${JSON.stringify({ relock, after })}`
   }
+  const unlock = await h.windowSet({ locked: false })
+  const free = await h.wmMain('return until((wm) => wm.movable, 5000)')
+  if (unlock.isError || free?.ok !== true) return `wm lock mark: window_set of locked false did not unlock the window: ${JSON.stringify({ unlock, free })}`
   const inPage = await h.pageFinds("document.querySelector('[data-bar=lock-mark]') !== null")
   if (inPage !== false) return `wm lock mark: a script in the page of sample finds a lock mark, or the page is missing: ${JSON.stringify(inPage)}`
   return undefined

@@ -21,7 +21,7 @@ declare module 'berberine:widget' {
      * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
      * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
      * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
-     * user opens or hides the window. While the dot shows, a request within 10 s of the last one does nothing. A shown
+     * window opens or hides. While the dot shows, a request within 10 s of the last one does nothing. A shown
      * window shows nothing. Ask for an event that needs the user, not for each state change.
      */
     attention(): void
@@ -58,7 +58,7 @@ declare module 'berberine:widget' {
     /** true: the operator can resize the window at its edges. Default false. */
     resizable?: boolean
     /**
-     * The name of one key of the state, for example 'count'. When the operator minimises the window, its item in the dock
+     * The name of one key of the state, for example 'count'. While the window is minimised, its item in the dock
      * shows the live value of this key next to the title on hover. Without it, the item shows only the title. A
      * reinstall can change it.
      */
