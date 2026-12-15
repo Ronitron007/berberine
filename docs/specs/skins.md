@@ -134,6 +134,7 @@ The light skin replaces the cream. The operator chose the white, `#F4F5F6` (`ski
 | The page and a card | `#F3F0E6`, `#EDE8DC` | `#F4F5F6`, the white of the operator |
 | A popover, the secondary fill, the muted fill | `#E8E2D2` | `#E8EAED` |
 | The well | `#F7F4EC` | `#FCFCFD` |
+| The hover fill | `#F7F4EC`, the value of the well | `#DCDFE4` |
 | The hairline | `#D4CFC0` | `#D9DCE0` |
 | The line of a field | `#7A766C` | `#76767C` |
 | The muted text | `#5A574E` | `#5C5C61` |
@@ -144,6 +145,8 @@ The light skin replaces the cream. The operator chose the white, `#F4F5F6` (`ski
 
 The first proposal had `#F4F4F5` for the fills and `#FAFAFA` for the well. On the new white, those fills do not show, because they are almost the colour of the page. Thus the session chose new values. The fills are darker than the page, and the well is lighter than the page, as in the cream skin.
 
+The hover fill had the value of the well until 2026-12-15. On the white, a lighter fill does not show: it gave 1.06:1 on a card. The cream gave 1.11:1 there. Thus the hover fill gets a value of its own, darker than a card and darker than a popover. The well keeps its value, for the fill of a field and for a pressed control.
+
 The session measured these ratios with the contrast formula of WCAG 2:
 
 - Ink gives 18.13:1 on the page, 16.42:1 on the muted fill, and 19.30:1 on the well.
@@ -151,6 +154,8 @@ The session measured these ratios with the contrast formula of WCAG 2:
 - The muted text gives 6.09:1 on the page, 5.52:1 on the muted fill, and 6.48:1 on the well.
 
 - The line of a field gives 4.13:1 on the page, 4.40:1 on the well, and 3.74:1 on the muted fill.
+
+- The hover fill gives 1.22:1 on a card and 1.11:1 on a popover. Ink gives 14.81:1 on the hover fill, and the muted text gives 4.98:1.
 
 - Hive gives 1.46:1 on the page. Thus yellow stays a fill, and no text is yellow on the light skin.
 
@@ -177,6 +182,8 @@ Flashbang stays in the palette only as the text colour on Berry. `docs/brand/REA
 - The error fill of the dark skin stays the Berry fill `#A33A32`. Flashbang text on it gives 5.74:1 (measured).
 
 - Each pair of the contrast check passes on the dark skin. The mark `light only` of the check goes away.
+
+- The hover fill of the dark skin is `#28282C`, a proposal of the session (`skins.open.values`). It gives 1.18:1 on a card and 1.27:1 on a popover (measured). Bone gives 11.36:1 on it. The value before, `#141416`, gave 1.06:1 on a card and 1.02:1 on a popover, so a menu item under the pointer did not show.
 
 ## The skin setting `skins.switch`
 
@@ -265,6 +272,8 @@ flowchart LR
 Each check can fail.
 
 - `berberine/shell/tests/contrast.spec.mjs` runs each pair on the light skin and on the dark skin. No pair has the mark `light only`. The error fill and the error text are two pairs.
+
+- The same spec checks that the hover fill shows. In each skin, the hover fill must give at least 1.1:1 on a card and on a popover.
 
 - A new check with no host reads each sheet and each part of the shell and of `widget-kit`, and each page of Electron main. The shell folders are `src/ui`, `src/components`, `src/main-widget`, `src/setup`, and `src/dock`.
 
