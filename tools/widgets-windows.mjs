@@ -14,7 +14,7 @@
  * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
  *   The frames give the dock item of sample with its title and the count, the key of its window.chip. While sample is
  *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
- *   bad-request, and the service method setWindow refuses minimised with bad-request.
+ *   bad-request.
  * - window_manager.data: after a host restart, the hello frame gives the same values.
  * - dock.window: each Minimise writes minimisedAt, the route refuses chipX and chipY, and a host start deletes the chip
  *   place of a stored record from before the dock, one time (`tools/widgets-dock-window.mjs`).
@@ -322,17 +322,9 @@ async function samplePart() {
     added.body?.ok === true && hasWindow(liveFrame?.window, want) && liveFrame?.chip?.title === 'Sample',
     JSON.stringify({ added: added.body, frames: live.frames.filter((frame) => frame.slug === 'sample') }))
   const badMinimised = await windowRoute('sample', { minimised: 'yes' })
-  const serviceMinimised = await inHost(`
-    try {
-      await loader.ctx.get('widgetRecords').setWindow('sample', { minimised: false })
-      return { stored: true }
-    } catch (error) {
-      return { code: error?.code ?? null, message: String(error?.message) }
-    }`)
   const afterMinimised = await helloWindow('sample')
-  check('a minimised value that is not true or false gives bad-request, and the service method setWindow refuses minimised with bad-request',
-    badMinimised.status === 400 && badMinimised.body?.error?.code === 'bad-request' && serviceMinimised?.code === 'bad-request' && hasWindow(afterMinimised, want),
-    JSON.stringify({ badMinimised: badMinimised.body, serviceMinimised, afterMinimised }))
+  check('a minimised value that is not true or false gives bad-request',
+    badMinimised.status === 400 && badMinimised.body?.error?.code === 'bad-request' && hasWindow(afterMinimised, want), JSON.stringify({ badMinimised: badMinimised.body, afterMinimised }))
   const loneChip = await windowRoute('sample', { chipX: 10 })
   const afterBadChip = await helloWindow('sample')
   check('the chip place of the chip before the dock is an unknown field: a lone chipX gives bad-request (dock.window.chip)',

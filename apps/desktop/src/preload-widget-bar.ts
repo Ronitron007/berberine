@@ -3,10 +3,12 @@
  * (`dock.window`). The header page has no script: this preload wires the drag area, the window button, the lock mark,
  * the all-desktops mark, the more button, and the items of the more menu from the isolated world, and sends each command
  * on the bar channel. It exposes nothing to the main world of the header. In the dock page only, it gives the bridge of
- * the dock channel (`berberine-dock-preload.ts`).
+ * the dock channel (`berberine-dock-preload.ts`). In the switcher page only, it gives the bridge of the switcher channel
+ * (`berberine-switcher-preload.ts`).
  */
 import { ipcRenderer } from 'electron'
 import { exposeDock, isDockPage } from './berberine-dock-preload.ts'
+import { exposeSwitcher, isSwitcherPage } from './berberine-switcher-preload.ts'
 import { parseBarMessage, WIDGET_BAR_IPC, type WidgetBarCommand, type WidgetBarMessage } from './berberine-window-bar-protocol.ts'
 
 let state: WidgetBarMessage | undefined
@@ -124,6 +126,7 @@ function wireMarks(): void {
 }
 
 if (isDockPage(location.href)) exposeDock()
+if (isSwitcherPage(location.href)) exposeSwitcher()
 
 window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')

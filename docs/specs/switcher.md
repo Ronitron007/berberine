@@ -1,6 +1,6 @@
 # The widget switcher `switcher`
 
-On 2026-12-14 the operator asked for a selector of widgets, as ⌘Tab of macOS selects apps. This spec builds it. The operator chose the key on 2026-12-15.
+On 2026-12-14 the operator asked for a selector of widgets, as ⌘Tab of macOS selects apps. This spec builds it. The operator chose the key on 2026-12-15, and changed it on 2026-12-16.
 
 The spec uses the terms of `window_manager.terms` and `dock.terms`. The research and the spikes are in `docs/explore/widget-system/dock-spaces-switcher.md` (`dock_spaces`).
 
@@ -9,8 +9,8 @@ The spec uses the terms of `window_manager.terms` and `dock.terms`. The research
 | Term | Meaning |
 |---|---|
 | switcher | One window of Electron main that shows the list of widgets while the operator holds the key |
-| next key | The key that opens the switcher and moves the selection to the next item. The default is ⌃⌥Tab. |
-| back key | The next key with ⇧ added. It moves the selection to the item before. The default is ⌃⌥⇧Tab. |
+| next key | The key that opens the switcher and moves the selection to the next item. The default is ⌃⌥→. |
+| back key | The modifiers of the next key with ←. It moves the selection to the item before. The default is ⌃⌥←. |
 | item | The part of the switcher for one widget. It shows the look, the title, and the chip value of the widget. |
 | selection | The item that a release picks |
 | release | The key-up of the last held modifier of the next key |
@@ -25,13 +25,13 @@ The operator decided these points:
 | Decision | Choice | Source |
 |---|---|---|
 | The feature | A selector of widgets, as ⌘Tab selects apps | The operator, 2026-12-14 |
-| The key | ⌃⌥Tab | `widget.switcher_key`, 2026-12-15 |
+| The key | ⌃⌥ with the arrow keys → and ←, and no Tab. ⌃⌥Tab is hard to press. The arrow keys replace Tab of the choice of 2026-12-15. | `widget.switcher_key`, 2026-12-16 |
 | A widget of the layer `normal` on another desktop | The pick takes the operator to that desktop. | `widget.restore_desktop`, 2026-12-15 |
 | A widget with auto-minimise on another desktop | The pick opens it on the desktop in front. | `widget.popup_desktop`, 2026-12-15 |
 
 These points follow from the decisions and from the research (`dock_spaces.switcher.points`):
 
-- The switcher works as ⌘Tab works. The operator holds the modifiers, presses Tab, and releases the modifiers. One press and one release go back to the widget before.
+- The switcher works as ⌘Tab works. The operator holds the modifiers, presses an arrow key, and releases the modifiers. One press and one release go back to the widget before.
 
 - The switcher needs no permission of macOS. The spikes showed that a window of the type `panel` reads the release with no Accessibility permission (`results.switcher_panel`, `results.fast_tap`).
 
@@ -91,7 +91,7 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - While the switcher is open, each press of the next key moves the selection to the next item. Each press of the back key moves it to the item before. At the end of the list, the selection goes to the other end.
 
-- The arrow keys ← and → also move the selection.
+- The arrow keys ← and → also move the selection with no modifier. Tab does nothing.
 
 - A release picks the selection and closes the switcher.
 
@@ -137,19 +137,19 @@ This part needs the unit `wm.auto_minimise` (`window_manager.auto_minimise`).
 
 ## The settings `switcher.settings`
 
-- The section Shortcuts of `window_manager.shortcuts.change` gets a third row, Switch widgets. Its default key is ⌃⌥Tab (`Control+Alt+Tab`).
+- The section Shortcuts of `window_manager.shortcuts.change` gets a third row, Switch widgets. Its default key is ⌃⌥→ (`Control+Alt+Right`).
 
 - The row has Change, Turn off, and Reset, as the other rows.
 
-- The back key is not a row. It is always the next key with ⇧ added.
+- The back key is not a row. It always has the modifiers of the next key and the arrow key ←.
 
 - Turn off removes the next key and the back key.
 
 - The file of `window_manager.shortcuts.file` gets the field `switcher`.
 
-- Each rule of `window_manager.shortcuts.keys` applies to the next key. Thus ⌃⌥Tab passes the rule `needs-modifier`, because it has ⌃.
+- Each rule of `window_manager.shortcuts.keys` applies to the next key. Thus ⌃⌥→ passes the rule `needs-modifier`, because it has ⌃.
 
-- A next key with ⇧ gives `has-shift`. The back key adds ⇧, so the next key can not have it.
+- A next key with no → gives `needs-right-arrow`. The row changes only the modifiers.
 
 - The rule `same-key` applies to both keys. Thus the next key and the back key can not be the key of Bring all to front or Minimise all.
 
@@ -157,7 +157,7 @@ This part needs the unit `wm.auto_minimise` (`window_manager.auto_minimise`).
 
 | Code | Meaning | Next step |
 |---|---|---|
-| `has-shift` | The new next key has ⇧. | Choose a key with no ⇧. ⇧ moves the selection back. |
+| `needs-right-arrow` | The new next key does not have the arrow key →. | Press the new modifiers with →. The back key uses the same modifiers with ←. |
 
 ## Provisional choices `switcher.provisional`
 
@@ -179,7 +179,11 @@ These choices are not decisions of the operator. A unit can change them when its
 
 ## Open points `switcher.open`
 
-- **A press while the switcher has the keys:** the press can go to `globalShortcut`, or to the page as a `keydown` of Tab. Nobody checked which one gets it. The unit `sw.panel` checks it first. Each press must move the selection one time only.
+- **A press while the switcher has the keys:** Electron main stops the global keys while the switcher has the focus. Thus the press goes to the page as a `keydown`. On 2026-12-16 the operator held ⌃⌥ and pressed Tab 4 times in a test run. The first press was the only call of `globalShortcut`, and each later press moved the selection one time. Nobody repeated this check with the arrow keys. They use the same path (inferred). The operator merged `sw.panel` with no new run.
+
+- **A conflict with other apps:** a global key takes the press from each app. Window tools such as Rectangle use ⌃⌥← and ⌃⌥→ by default (inferred). With such a tool, one of the two apps does not get the press. The unit `sw.key_setting` lets the operator change the modifiers.
+
+- **A flicker after a pick (P2):** on 2026-12-16 the operator picked `canvas` after `sample` in a test run. All widget windows flickered fast, and the pointer over the canvas changed between the cross and the arrow. A click outside the widgets stopped it. Two presses of the next key during that run lost the focus of the switcher in less than 10 ms. The cause is not known. It can be older than the switcher. The operator asked for the fix later.
 
 - **The focus after a close with no pick:** the spike typed into TextEdit after the switcher closed (`results.switcher_panel`). Nobody checked the focus when a widget window had it before. The unit `sw.panel` checks it.
 

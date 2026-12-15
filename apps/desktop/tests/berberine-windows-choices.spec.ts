@@ -31,6 +31,8 @@ const fake = await vi.hoisted(async () => {
     destroyed = false
     /** The count of showInactive calls: a hidden window that shows for a moment counts one. */
     shows = 0
+    /** The count of focus calls: an open that takes the keys of the operator counts one. */
+    focuses = 0
     readonly contentView = { addChildView: () => {} }
     readonly webContents = new EventEmitter()
 
@@ -57,6 +59,7 @@ const fake = await vi.hoisted(async () => {
       this.shows += 1
     }
 
+    focus() { this.focuses += 1 }
     hide() { this.visible = false }
     setVisibleOnAllWorkspaces() {}
     setAlwaysOnTop() {}
@@ -243,5 +246,31 @@ describe('an operator choice that waits for the Host', () => {
     expect(fake.windows[1]?.visible).toBe(false)
     answer('stored')
     await vi.waitFor(() => { expect(host.posts, 'the new Close goes to the Host').toEqual([{ shown: false }, { shown: false }]) })
+  })
+})
+
+describe('a minimise by an agent (window_manager.agent_minimise)', () => {
+  const minimise = (minimised: boolean, shown = true): void => { push({ type: 'window', slug: SLUG, shown, window: { ...DATA, shown, minimised } }) }
+
+  it('hides the window, and the restore shows it one time with no focus', async () => {
+    const window = await start()
+    const before = window.shows
+    minimise(true)
+    await settled()
+    expect(window.visible).toBe(false)
+    minimise(false)
+    await settled()
+    expect(window.visible).toBe(true)
+    expect(window.shows).toBe(before + 1)
+    expect(window.focuses).toBe(0)
+    expect(host.posts).toEqual([])
+  })
+
+  it('keeps a hidden window hidden', async () => {
+    const window = await start()
+    minimise(true, false)
+    minimise(false, false)
+    await settled()
+    expect(window.visible).toBe(false)
   })
 })

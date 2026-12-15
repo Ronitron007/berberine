@@ -595,7 +595,14 @@ async function main(): Promise<void> {
       front: () => { bringAllToFront(widgetWindows.shortcutWindows()) },
       minimise: () => { minimiseAll(widgetWindows.shortcutWindows()) },
     },
+    // berberine-trim: added option; switcher.keys. The next key and the back key of the widget switcher.
+    switcher: {
+      next: () => { widgetWindows.switcher.press(1) },
+      back: () => { widgetWindows.switcher.press(-1) },
+    },
   })
+  // berberine-trim: added line; switcher.flow. While the switcher has the keys, the global keys stop.
+  widgetWindows.switcher.setKeyHold((on) => { widgetShortcuts.holdForSwitcher(on) })
   widgetShortcuts.start()
   app.on('will-quit', () => { widgetShortcuts.stop() })
   // A recording ends when the panel loses the focus, which a close of the panel also does, and when its page ends.
@@ -1662,6 +1669,8 @@ async function main(): Promise<void> {
     // berberine-trim: dock.window.menu; added lines. Settings… of a dock item opens the panel on the detail of the widget.
     const panel = menuBar
     widgetWindows.setDockSettings((slug) => { panel.open({ detail: slug }) })
+    // berberine-trim: switcher.window; added line. The switcher window and its page wait hidden for the first press.
+    widgetWindows.switcher.prepare()
   }
   const backgroundNotice = process.platform === 'win32'
     ? new DesktopBackgroundNotice({ markerPath: join(app.getPath('userData'), 'background-close-confirmed'),

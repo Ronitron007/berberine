@@ -13,8 +13,8 @@
  *   the icon is the first letter of the title on a colour from the slug. A reinstall can change the look; a choice of
  *   the user wins.
  * - w.attention() in a mutation, or ctx.widgets.attention(SLUG) in a timer, asks for the eye of the user. It acts only
- *   while the window is minimised: its item in the dock jiggles one time and keeps a dot until the user opens it. While
- *   the dot shows, a second request within 10 s does nothing. Ask for an event that needs the user, not for each write.
+ *   while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens or hides.
+ *   While the dot shows, a second request within 10 s does nothing. Ask for an event that needs the user, not for each write.
  * - In the app, a header of 28 points is on top of the window, and the page starts under it. The size in window is the
  *   size of the page. The header shows the title, so the program does not show the title again. The menu of the header
  *   opens over the top-right corner of the page: 184 by 132 points.

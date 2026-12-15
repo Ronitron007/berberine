@@ -4,7 +4,7 @@ Read `docs/tasks/README.md` first. It holds the rules for every task. This file 
 
 ## Goal `sw.panel.goal`
 
-Implement the unit `sw.panel` of `docs/plans/switcher.md`. A press of ⌃⌥Tab opens the widget switcher. The operator holds ⌃⌥, presses Tab to move the selection, and releases ⌃⌥ to open the widget of the selection.
+Implement the unit `sw.panel` of `docs/plans/switcher.md`. A press of ⌃⌥→ opens the widget switcher. The operator holds ⌃⌥, presses → or ← to move the selection, and releases ⌃⌥ to open the widget of the selection.
 
 ## Setup `sw.panel.setup`
 
@@ -35,7 +35,7 @@ Implement the unit `sw.panel` of `docs/plans/switcher.md`. A press of ⌃⌥Tab 
 
 - Follow the spec parts of `sw.panel.read`. The unit does not build `switcher.auto_minimise` or `switcher.settings`.
 
-- The next key is `Control+Alt+Tab`, and the back key is `Control+Alt+Shift+Tab`. In this unit, the keys are fixed. The unit `sw.key_setting` makes them a setting.
+- The next key is `Control+Alt+Right`, and the back key is `Control+Alt+Left`. The operator changed them from ⌃⌥Tab on 2026-12-16. Tab does nothing in the switcher. In this unit, the keys are fixed. The unit `sw.key_setting` makes them a setting.
 
 - The switcher window is a `BrowserWindow` of the type `panel`. Make it once, and keep it hidden between uses.
 
