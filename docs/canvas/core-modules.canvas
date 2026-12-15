@@ -1,0 +1,166 @@
+{
+  "nodes": [
+    {
+      "id": "agent",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "width": 240,
+      "height": 90,
+      "text": "## Agent",
+      "color": "3"
+    },
+    {
+      "id": "app_shell",
+      "type": "text",
+      "x": 360,
+      "y": 0,
+      "width": 240,
+      "height": 90,
+      "text": "## App shell",
+      "color": "5"
+    },
+    {
+      "id": "windows",
+      "type": "text",
+      "x": 720,
+      "y": 0,
+      "width": 240,
+      "height": 90,
+      "text": "## Windows",
+      "color": "5"
+    },
+    {
+      "id": "page",
+      "type": "text",
+      "x": 1080,
+      "y": 0,
+      "width": 240,
+      "height": 90,
+      "text": "## Widget page",
+      "color": "6"
+    },
+    {
+      "id": "door",
+      "type": "text",
+      "x": 360,
+      "y": 220,
+      "width": 240,
+      "height": 90,
+      "text": "## Agent door",
+      "color": "4"
+    },
+    {
+      "id": "runtime",
+      "type": "text",
+      "x": 720,
+      "y": 220,
+      "width": 240,
+      "height": 90,
+      "text": "## Widget runtime",
+      "color": "1"
+    },
+    {
+      "id": "panel",
+      "type": "text",
+      "x": 1080,
+      "y": 220,
+      "width": 240,
+      "height": 90,
+      "text": "## Panel",
+      "color": "6"
+    },
+    {
+      "id": "maker",
+      "type": "text",
+      "x": 360,
+      "y": 440,
+      "width": 240,
+      "height": 90,
+      "text": "## Widget maker",
+      "color": "4"
+    },
+    {
+      "id": "storage",
+      "type": "text",
+      "x": 720,
+      "y": 440,
+      "width": 240,
+      "height": 90,
+      "text": "## Storage",
+      "color": "4"
+    }
+  ],
+  "edges": [
+    {
+      "id": "agent__app_shell",
+      "fromNode": "agent",
+      "fromSide": "right",
+      "toNode": "app_shell",
+      "toSide": "left"
+    },
+    {
+      "id": "app_shell__door",
+      "fromNode": "app_shell",
+      "fromSide": "bottom",
+      "toNode": "door",
+      "toSide": "top"
+    },
+    {
+      "id": "door__runtime",
+      "fromNode": "door",
+      "fromSide": "right",
+      "toNode": "runtime",
+      "toSide": "left"
+    },
+    {
+      "id": "door__maker",
+      "fromNode": "door",
+      "fromSide": "bottom",
+      "toNode": "maker",
+      "toSide": "top"
+    },
+    {
+      "id": "maker__runtime",
+      "fromNode": "maker",
+      "fromSide": "right",
+      "toNode": "runtime",
+      "toSide": "left"
+    },
+    {
+      "id": "runtime__storage",
+      "fromNode": "runtime",
+      "fromSide": "bottom",
+      "toNode": "storage",
+      "toSide": "top"
+    },
+    {
+      "id": "runtime__windows",
+      "fromNode": "runtime",
+      "fromSide": "top",
+      "toNode": "windows",
+      "toSide": "bottom"
+    },
+    {
+      "id": "windows__page",
+      "fromNode": "windows",
+      "fromSide": "right",
+      "toNode": "page",
+      "toSide": "left"
+    },
+    {
+      "id": "page__runtime",
+      "fromNode": "page",
+      "fromSide": "left",
+      "toNode": "runtime",
+      "toSide": "right"
+    },
+    {
+      "id": "panel__runtime",
+      "fromNode": "panel",
+      "fromSide": "left",
+      "toNode": "runtime",
+      "toSide": "right"
+    }
+  ]
+}

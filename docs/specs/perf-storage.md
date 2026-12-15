@@ -4,6 +4,34 @@ Route the `widgets` storage domain from whole-file JSON (`storage-json`) to per-
 
 **Revised v2 · 10 December 2026.** Backed by the spike [storage-sqlite-spike.md](../explore/perf/storage-sqlite-spike.md), the roadmap [roadmap.md](../explore/perf/roadmap.md), and Codex's second-opinion review on board `#2` (migration cutover order, single-writer ownership, durability trade-offs, and `KvUnit.putRecord` replay seam). The plan is in [perf-storage.md](../plans/perf-storage.md).
 
+## Built `perf_storage.built`
+
+The units `perf_storage.migrate` and `perf_storage.route` are on `main` ([Ronitron007/berberine#387](https://github.com/Ronitron007/berberine/pull/387), 15 December 2026). The section `perf_storage.today` describes the storage before them. This section records what the code does where the text below is not exact (read, `berberine/widgets/src/storage-*.ts`).
+
+- **The row.** `storage-sqlite` loads `@berberine/widgets/storage-sqlite`, not the stock package. This plugin takes the writer lock, migrates `widgets.json`, opens the stock SQLite backend, and then registers it as `sqlite`. A failed start closes the backend and releases the lock.
+
+- **The lock.** `storages/widgets.writer` is a SQLite file with an exclusive lock of the operating system. A host that crashes loses the lock at once, so no step reclaims it. `storages/widgets.writer.owner` holds only the process ID for the error text.
+
+- **A second host.** A second host on the same data home does not exit. Its log has `writer-held`, its widget service does not start, and its widget routes give 404. The first host continues to write. This also refuses a CLI host next to the desktop app on one data home.
+
+- **The backup.** After the commit, `widgets.json` moves to a stage file `widgets.json.migrating-*`. The migrator compares its hash with the imported bytes and then publishes `widgets.json.migrated`. It never writes over a backup that exists. The stage file goes away last, so the next start can finish a stopped cutover.
+
+- **A conflict.** When an older host wrote `widgets.json` during the cutover, the start gives `legacy-conflict` and keeps both versions. It can keep one in `widgets.json.conflict-*`. Each start refuses until a person compares the files and moves the extra one aside. No recovery step writes over a row in `widgets.db`.
+
+- **A leftover file.** When the database already has the marker or rows, a `widgets.json` that appears later stays in place. The host logs a warning and uses the database.
+
+- **A downgrade.** An older version does not read `widgets.db`. It finds no `widgets.json`, starts with no widget data, and writes a new `widgets.json`. A later start of the new version ignores that file.
+
+These limits are accepted:
+
+- Two hosts that start in the same millisecond can both get `writer-held`.
+
+- On a disk without hard links, a kill during the backup copy makes the next start fail with the raw error `ENOTSUP`. Move the partial backup aside and start again.
+
+- A person who deletes `widgets.db` starts with no widget data and gets no warning. `widgets.json.migrated` stays.
+
+On `f77bc27e9c`, 1,000 writes next to a 5 MB widget had these times: median 0.0525 ms, p99 0.1593 ms, maximum 18.1 ms (ran, `tools/widgets-storage-bench.mjs`).
+
 ## Goal `perf_storage.goal`
 
 Remove the whole-file JSON write bottleneck (`storage.one_chain_one_file`, `storage.saturation`, `storage.writes_dropped`, `storage.big_state_taxes_all`, `storage.request_records`, `storage.pretty_print`, `loop.serialize_whole_domain`, and `refresh.frame_after_fsync` in `docs/explore/perf/problems.md`) without changing the `ctx.widgets` action contract, `commit_at_end` atomicity, or `widget_fv` crash recovery.

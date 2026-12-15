@@ -231,27 +231,24 @@ const WIDGET = `
         await w.update((s) => ({ ...s, n: s.n + 1 })); return 'done' } },
     ],
   }
-  wc.fiber = wc.loader.ctx.plugin({ name: 'fv-check', inject: ['widgets'], apply(ctx) { wc.ctx = ctx; ctx.widgets.register(wc.def); ctx.widgets.register(wc.def2) } })
+  wc.fiber = wc.loader.ctx.plugin({ name: 'fv-check', inject: ['widgets', 'storageDomain'], apply(ctx) { wc.ctx = ctx; ctx.widgets.register(wc.def); ctx.widgets.register(wc.def2) } })
   await wc.fiber
   return wc.ctx.widgets.get('fv')
 `
 
-/**
- * Delay each rename of the json backend publish while `globalThis.__fvSlow > 0`. While `globalThis.__fvSlowSkip > 0`,
- * a rename does not wait and takes 1 from it. The storage domain is one file, so the skip picks a later write.
- * No product code changes.
- */
+/** Test-only async barrier and failure hook around `KvUnit.putRecord` (`perf_storage.tests`). */
 const SLOW_DISK = `
-  const fsp = process.getBuiltinModule('node:fs/promises')
-  if (!globalThis.__fvRename) {
-    globalThis.__fvRename = fsp.rename
-    fsp.rename = async (...args) => {
-      const skip = globalThis.__fvSlowSkip > 0
-      if (skip) globalThis.__fvSlowSkip -= 1
-      if (globalThis.__fvSlow > 0 && !skip) await new Promise((r) => setTimeout(r, globalThis.__fvSlow))
-      return globalThis.__fvRename(...args)
+  const unit = wc.ctx.storageDomain.get('widgets').unit
+  if (!globalThis.__fvPut) {
+    globalThis.__fvPut = unit.putRecord.bind(unit)
+    unit.putRecord = async (table, key, value) => {
+      if (globalThis.__fvFailTable === table && globalThis.__fvFail > 0) {
+        globalThis.__fvFail -= 1
+        throw Object.assign(new Error('ENOSPC: the replay fails this putRecord on purpose'), { code: 'ENOSPC' })
+      }
+      if (globalThis.__fvSlow > 0 && (!globalThis.__fvSlowTable || globalThis.__fvSlowTable === table)) await new Promise((r) => setTimeout(r, globalThis.__fvSlow))
+      return globalThis.__fvPut(table, key, value)
     }
-    process.getBuiltinModule('node:module').syncBuiltinESMExports()
   }
   return 'patched'
 `
@@ -284,7 +281,7 @@ async function late() {
     await host.inspector.run(WIDGET)
     await seeded(host)
     await host.inspector.run(SLOW_DISK)
-    await host.inspector.run('globalThis.__fvSlow = 1000')
+    await host.inspector.run(`globalThis.__fvSlowTable = 'state'; globalThis.__fvSlow = 1000`)
     const a = await host.post('/api/widgets/fv/call', { action: 'quickWrite', requestId: 'r2' })
     await sleep(1500)
     const after = await state(host)
@@ -342,7 +339,7 @@ async function overlap() {
     await host.inspector.run(WIDGET)
     await seeded(host)
     await host.inspector.run(SLOW_DISK)
-    await host.inspector.run('globalThis.__fvSlow = 1000')
+    await host.inspector.run(`globalThis.__fvSlowTable = 'state'; globalThis.__fvSlow = 1000`)
     const a = host.post('/api/widgets/fv/call', { action: 'quickWrite' })
     await sleep(50)
     const b = host.post('/api/widgets/fv/call', { action: 'rmw' })
@@ -366,9 +363,8 @@ async function crash() {
     await host.inspector.run(WIDGET)
     await seeded(host)
     await host.inspector.run(SLOW_DISK)
-    // The commit is the first storage write of the call, and the request record is the next one. Only the request
-    // record waits on the disk, so the kill lands after the commit and before that record.
-    await host.inspector.run('globalThis.__fvSlowSkip = 1; globalThis.__fvSlow = 5000')
+    // Hold only the `requests` write after the `state` commit lands, so SIGKILL hits between them.
+    await host.inspector.run(`globalThis.__fvSlowTable = 'requests'; globalThis.__fvSlow = 5000`)
     const pending = host.post('/api/widgets/fv/call', { action: 'writeOnce', requestId: 'r1' }).catch((error) => ({ error: error.message }))
     const landed = await waitFor(async () => (await state(host)).rev === 1)
     await host.kill()
@@ -460,7 +456,7 @@ async function nested() {
     for (let i = 0; i < 3; i += 1) await host.post('/api/widgets/fv2/call', { action: 'bump' })
     // The commit of the nested call waits on the disk past its 200 ms limit, so it gives timeout-after-write.
     await host.inspector.run(SLOW_DISK)
-    await host.inspector.run('globalThis.__fvSlow = 600')
+    await host.inspector.run(`globalThis.__fvSlowTable = 'state'; globalThis.__fvSlow = 600`)
     const outer = await host.post('/api/widgets/fv/call', { action: 'nestedAfterWrite', requestId: 'n1' })
     const s = await state(host)
     const other = await host.inspector.run(`return wc.ctx.widgets.get('fv2').rev`)
@@ -493,7 +489,7 @@ async function lateCall() {
     await host.inspector.run(WIDGET)
     await seeded(host)
     await host.inspector.run(SLOW_DISK)
-    await host.inspector.run('globalThis.__fvSlow = 1000')
+    await host.inspector.run(`globalThis.__fvSlowTable = 'state'; globalThis.__fvSlow = 1000`)
     let out
     try {
       out = await host.inspector.run(CALL_RECORDS('quickWrite'))
@@ -509,46 +505,44 @@ async function lateCall() {
   }
 }
 
-/**
- * turn_delivery.call_record, failed storage write: the next rename of the json backend throws, as a full disk does.
- * The json backend removes its temp file and keeps the record as it was.
- */
+/** turn_delivery.call_record, failed storage write: the next `state` putRecord throws, as a full disk does. */
 async function failCall() {
   const host = await startHost(join(work, 'failCall'))
   try {
-    await host.inspector.run(WIDGET)
-    await seeded(host)
-    await host.inspector.run(`
-      const fsp = process.getBuiltinModule('node:fs/promises')
-      if (!globalThis.__fvFailRename) {
-        globalThis.__fvFailRename = fsp.rename
-        fsp.rename = async (...args) => {
-          if (globalThis.__fvFail > 0) {
-            globalThis.__fvFail -= 1
-            throw Object.assign(new Error('ENOSPC: the replay fails this rename on purpose'), { code: 'ENOSPC' })
-          }
-          return globalThis.__fvFailRename(...args)
-        }
-        process.getBuiltinModule('node:module').syncBuiltinESMExports()
-      }
-      globalThis.__fvFail = 1
-      return true`)
+    await host.inspector.run(WIDGET); await seeded(host); await host.inspector.run(SLOW_DISK)
+    await host.inspector.run(`globalThis.__fvFailTable = 'state'; globalThis.__fvFail = 1`)
     let out
-    try {
-      out = await host.inspector.run(CALL_RECORDS('writeOnce'))
-    } finally {
-      await host.inspector.run('globalThis.__fvFail = 0')
-    }
+    try { out = await host.inspector.run(CALL_RECORDS('writeOnce')) } finally { await host.inspector.run('globalThis.__fvFail = 0') }
     const after = await state(host)
     check('failCall: a failed storage write of the commit gives no state record and one call record with outcome handler-error, the code of the call',
       out?.answer?.code === 'handler-error' && out.changes.length === 1 && out.changes[0].kind === 'call' && out.changes[0].action === 'writeOnce'
         && out.changes[0].outcome === 'handler-error' && out.changes[0].rev === 0 && after.rev === 0 && after.n === 0, JSON.stringify({ out, after }))
-  } finally {
-    await host.close()
-  }
+  } finally { await host.close() }
 }
 
-const REPLAYS = { late, natural, overlap, crash, precommit, nested, hang, lateCall, failCall }
+/** perf_storage.tests: a real synchronous SQLite statement crossing timeoutMs never gives timeout with a written state. */
+async function syncOverrun() {
+  const host = await startHost(join(work, 'syncOverrun'))
+  try {
+    await host.inspector.run(WIDGET); await seeded(host)
+    const out = await host.inspector.run(`
+      const unit = wc.ctx.storageDomain.get('widgets').unit, db = unit.db
+      const probe = (n) => { const t = performance.now(); db.prepare('WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ?) SELECT SUM(i) FROM c').get(n); return performance.now() - t }
+      let probeSteps = 200000, probeMs = probe(probeSteps)
+      while (probeMs < 20 && probeSteps < 5000000) { probeSteps *= 2; probeMs = probe(probeSteps) }
+      const steps = Math.min(30000000, Math.max(probeSteps, Math.ceil((450 / probeMs) * probeSteps)))
+      db.exec('CREATE TEMP TRIGGER fv_sync_overrun BEFORE UPDATE ON "u_widgets_state" WHEN NEW.key = \\'fv\\' BEGIN SELECT SUM(i) FROM (WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM c WHERE i < ' + steps + ') SELECT i FROM c); END')
+      const origPut = unit.putRecord.bind(unit); let stmtMs = 0
+      unit.putRecord = (table, key, value) => { const t0 = performance.now(); const r = origPut(table, key, value); if (table === 'state' && key === 'fv') stmtMs = performance.now() - t0; return r }
+      try { const res = await (async () => { ${CALL_RECORDS('quickWrite')} })(); return { ...res, stmtMs, steps, probeMs } } finally { unit.putRecord = origPut; db.exec('DROP TRIGGER IF EXISTS fv_sync_overrun') }`)
+    const after = await state(host); const [st, call] = out?.changes ?? []
+    const okOutcome = (out?.answer?.ok === true && call?.outcome === 'ok') || (out?.answer?.code === 'timeout-after-write' && call?.outcome === 'timeout-after-write')
+    check('syncOverrun: a synchronous SQLite write crossing timeoutMs (>300 ms) never returns timeout with a committed state, and call outcome matches answer',
+      out?.stmtMs > 300 && okOutcome && st?.kind === 'state' && call?.kind === 'call' && call?.rev === 1 && after.rev === 1 && after.n === 1, JSON.stringify({ out, after }))
+  } finally { await host.close() }
+}
+
+const REPLAYS = { late, natural, overlap, crash, precommit, nested, hang, lateCall, failCall, syncOverrun }
 
 let exitCode = 1
 try {

@@ -37,7 +37,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@berberine/kit'
-import type { WidgetChange, WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
+import type { WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -46,6 +46,7 @@ import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
 import type { CreationErrorCode, GateName, InstallOutcome, PageState } from './creation.ts'
@@ -1151,13 +1152,10 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       inputSchema: lenient(awaitInput),
       annotations: { readOnlyHint: true },
     }, tool(awaitInput, async ({ since, slugs, kinds, actions, excludeSelf, timeoutMs }, signal) => {
-      if (slugs?.includes(MAIN_SLUG) === true) throw unknownWidget(MAIN_SLUG)
-      // turn_delivery.tool: the records of main never match, so they never end a wait and are never in a result.
-      const matches = (change: WidgetChange): boolean => change.slug !== MAIN_SLUG
-        && (slugs === undefined || slugs.includes(change.slug))
-        && (kinds === undefined || kinds.includes(change.kind))
-        && (actions === undefined || (change.kind !== 'state' && change.kind !== 'call') || (change.action !== undefined && actions.includes(change.action)))
-        && !(excludeSelf === true && change.by === agentId)
+      // turn_delivery.tool.slugs: the first slug with no live widget gives unknown-widget before the log is read.
+      const dead = firstDeadSlug(slugs, MAIN_SLUG, (slug) => widgets.describe(slug))
+      if (dead !== undefined) throw unknownWidget(dead)
+      const matches = awaitMatcher({ slugs, kinds, actions, excludeSelf }, agentId, MAIN_SLUG)
       const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
       // turn_delivery.tool.place: the examined place. Each round examines the log from it, not from since.
       let place = since

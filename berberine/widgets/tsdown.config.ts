@@ -1,3 +1,3 @@
 import { clientLibrary } from '../../packages/client/tsdown.client.ts'
 
-export default clientLibrary(import.meta.dirname, ['lib/types/index.js', 'lib/types/watchdog-worker.js', 'lib/types/gate.js'])
+export default clientLibrary(import.meta.dirname, ['lib/types/index.js', 'lib/types/watchdog-worker.js', 'lib/types/gate.js', 'lib/types/storage-sqlite.js'])
