@@ -58,6 +58,14 @@ async function withFsHook(method, wrap, work) {
   }
 }
 
+/** Publish `sample` at rev 1 through the real legacy backend. Gives the call that publishes a later rev. */
+async function publishRev1(old) {
+  const unit = await old.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false, layout: 'single' })
+  const put = (n) => unit.putRecord('state', 'sample', { rev: n, data: { count: n } })
+  await put(1)
+  return put
+}
+
 async function testPausedFirstOpenRace(ctx) {
   const home = await ctx.homeOf('paused-first-open')
   const lockPath = join(home, 'storages', 'widgets.writer')
@@ -141,9 +149,7 @@ async function testOverlappingLegacyBeforeRename(ctx) {
   const old = new JsonStorageBackend(dir)
   let err
   try {
-    const unit = await old.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false, layout: 'single' })
-    const put = (n) => unit.putRecord('state', 'sample', { rev: n, data: { count: n } })
-    await put(1)
+    const put = await publishRev1(old)
     await withFsHook('rename', (original) => async (from, to) => {
       if (from === jsonPath) await put(2)
       return original(from, to)
@@ -175,9 +181,7 @@ async function testOverlappingLegacyAfterRename(ctx) {
   const old = new JsonStorageBackend(dir)
   let err
   try {
-    const unit = await old.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false, layout: 'single' })
-    const put = (n) => unit.putRecord('state', 'sample', { rev: n, data: { count: n } })
-    await put(1)
+    const put = await publishRev1(old)
     await withFsHook('link', (original) => async (from, to) => {
       if (to === backupPath) await put(2)
       return original(from, to)
@@ -241,9 +245,7 @@ async function interruptedCutover(ctx, name, method, stop) {
   const old = new JsonStorageBackend(dir)
   let stopped
   try {
-    const unit = await old.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false, layout: 'single' })
-    const put = (n) => unit.putRecord('state', 'sample', { rev: n, data: { count: n } })
-    await put(1)
+    const put = await publishRev1(old)
     await withFsHook(method, (original) => async (from, to) => {
       const hit = await stop({ from, to, jsonPath, backupPath, put, run: () => original(from, to) })
       if (hit) throw new Error('interrupted')
