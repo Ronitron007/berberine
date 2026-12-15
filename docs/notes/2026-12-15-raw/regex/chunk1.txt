@@ -1,0 +1,1550 @@
+### id 1 | apps/desktop/src/berberine-brand.ts:10:31 | literal | use: const UPSTREAM_PRODUCT_NAME
+regex: /DeepSeek Harness|\bDSH\b/gu
+context:
+   7:  * Product names of DeepSeek Harness in the upstream dictionaries: the full name, and the short name `DSH` as a word.
+   8:  * The `dsh` CLI keeps its name (`rename.keep`).
+   9:  */
+>> 10: const UPSTREAM_PRODUCT_NAME = /DeepSeek Harness|\bDSH\b/gu
+   11: 
+   12: /**
+
+### id 2 | apps/desktop/src/berberine-dock-protocol.ts:53:20 | literal | use: const HEX_COLOUR
+regex: /^#[0-9A-Fa-f]{6}$/u
+context:
+   50:  */
+   51: export type DockCommand = { readonly open: string } | { readonly menu: string }
+   52: 
+>> 53: const HEX_COLOUR = /^#[0-9A-Fa-f]{6}$/u
+   54: 
+   55: /** A record of the fields of an object, or undefined for any other value. */
+
+### id 3 | apps/desktop/src/berberine-identity.ts:41:39 | literal | use: regex.test()
+regex: /^[a-f0-9]{40}$/u
+context:
+   38:     version: typeof release.version === 'string' ? release.version : fallbackVersion,
+   39:     development: !packaged,
+   40:     ...(typeof build === 'number' && Number.isSafeInteger(build) && build > 0 && { build }),
+>> 41:     ...(typeof commit === 'string' && /^[a-f0-9]{40}$/u.test(commit) && { commit }),
+   42:     ...(typeof dirty === 'boolean' && typeof commit === 'string' && { dirty }),
+   43:     ...(typeof runtime === 'string' && { runtimeVersion: runtime }),
+
+### id 4 | apps/desktop/src/berberine-log-file.ts:38:23 | literal | use: const LOG_FILE_NAME
+regex: /^berberine-\d{8}T\d{6}Z-\d+(?:\.1)?\.log$/u
+context:
+   35: }
+   36: 
+   37: /** The files of this module: `berberine-<start time>-<pid>.log` and `berberine-<start time>-<pid>.1.log`. */
+>> 38: const LOG_FILE_NAME = /^berberine-\d{8}T\d{6}Z-\d+(?:\.1)?\.log$/u
+   39: 
+   40: /** The start time in a file name, such as `20261214T103718Z`. */
+
+### id 5 | apps/desktop/src/berberine-log-file.ts:42:37 | literal | use: .replace(regex)
+regex: /\.\d{3}Z$/u
+context:
+   39: 
+   40: /** The start time in a file name, such as `20261214T103718Z`. */
+   41: export function logFileStamp(time: Date): string {
+>> 42:   return time.toISOString().replace(/\.\d{3}Z$/u, 'Z').replaceAll(/[-:]/gu, '')
+   43: }
+   44: 
+
+### id 6 | apps/desktop/src/berberine-log-file.ts:42:67 | literal | use: .replaceAll(regex)
+regex: /[-:]/gu
+context:
+   39: 
+   40: /** The start time in a file name, such as `20261214T103718Z`. */
+   41: export function logFileStamp(time: Date): string {
+>> 42:   return time.toISOString().replace(/\.\d{3}Z$/u, 'Z').replaceAll(/[-:]/gu, '')
+   43: }
+   44: 
+
+### id 7 | apps/desktop/src/berberine-log-file.ts:84:30 | literal | use: .split(regex)
+regex: /\r?\n/u
+context:
+   81:   line(source: LogSource, text: string): void {
+   82:     if (this.off) return
+   83:     const time = new Date(this.now()).toISOString()
+>> 84:     const lines = text.split(/\r?\n/u)
+   85:     if (lines.length > 1 && lines.at(-1) === '') lines.pop()
+   86:     for (const one of lines) this.append(`${time} ${source} ${this.cut(one)}\n`)
+
+### id 8 | apps/desktop/src/berberine-log-file.ts:132:96 | literal | use: .replace(regex)
+regex: /\uFFFD+$/u
+context:
+   129:   private cut(text: string): string {
+   130:     if (Buffer.byteLength(text) <= this.limits.lineBytes) return text
+   131:     // A cut inside a character of more than one byte gives U+FFFD at the end. It goes.
+>> 132:     const head = Buffer.from(text).subarray(0, this.limits.lineBytes).toString('utf8').replace(/\uFFFD+$/u, '')
+   133:     return `${head} … (line cut at ${String(this.limits.lineBytes)} bytes)`
+   134:   }
+
+### id 9 | apps/desktop/src/berberine-mcp-adapter-path.ts:34:33 | literal | use: .replace(regex)
+regex: /([\\/])app\.asar(?=[\\/])/u
+context:
+   31: export function mcpAdapterPath(dshDir: string): string {
+   32:   const packageJson = createRequire(join(dshDir, 'package.json')).resolve('@berberine/mcp/package.json')
+   33:   const path = join(dirname(packageJson), 'lib', 'adapter.js')
+>> 34:   const physical = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
+   35:   if (!existsSync(physical)) throw new Error(`the MCP adapter is missing: ${physical}`)
+   36:   return physical
+
+### id 10 | apps/desktop/src/berberine-mcp-port.ts:50:8 | literal | use: regex.test()
+regex: /^\d+$/u
+context:
+   47:   const raw = env.BERBERINE_MCP_PORT
+   48:   if (raw === undefined || raw.trim() === '') return DEFAULT_MCP_PORT
+   49:   const port = Number(raw)
+>> 50:   if (!/^\d+$/u.test(raw.trim()) || !Number.isSafeInteger(port) || port > 65535) {
+   51:     throw new Error(`berberine: BERBERINE_MCP_PORT=${JSON.stringify(raw)} is not a port; set an integer from 0 to 65535, or remove it to use ${String(DEFAULT_MCP_PORT)}`)
+   52:   }
+
+### id 11 | apps/desktop/src/berberine-mcp-port.ts:73:23 | literal | use: const LOOPBACK_HOST
+regex: /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/iu
+context:
+   70:   return DEFAULT_MCP_PORT
+   71: }
+   72: 
+>> 73: const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/iu
+   74: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/u
+   75: 
+
+### id 12 | apps/desktop/src/berberine-mcp-port.ts:74:21 | literal | use: const LOOPBACK_V4
+regex: /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/u
+context:
+   71: }
+   72: 
+   73: const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/iu
+>> 74: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/u
+   75: 
+   76: /** True for a `Host` header of `127.0.0.1`, `localhost`, or `[::1]`, each with an optional port. Same rule as `@berberine/mcp`. */
+
+### id 13 | apps/desktop/src/berberine-mcp-port.ts:79:16 | literal | use: regex.exec()
+regex: /:(\d+)$/u
+context:
+   76: /** True for a `Host` header of `127.0.0.1`, `localhost`, or `[::1]`, each with an optional port. Same rule as `@berberine/mcp`. */
+   77: export function isLoopbackHost(host: string | undefined): boolean {
+   78:   if (host === undefined || !LOOPBACK_HOST.test(host)) return false
+>> 79:   const port = /:(\d+)$/u.exec(host)?.[1]
+   80:   return port === undefined || Number(port) <= 65535
+   81: }
+
+### id 14 | apps/desktop/src/berberine-migration.ts:66:4 | literal | use: array item
+regex: /@deepwidgets\//g
+context:
+   63: 
+   64: /** The names in the metadata of a profile, of a widget folder, and of the kit, in the order of the rewrite. */
+   65: const TOKENS: readonly [RegExp, string][] = [
+>> 66:   [/@deepwidgets\//g, '@berberine/'], // name-check: old-name
+   67:   [/deepwidgets-agent-/g, 'berberine-agent-'], // name-check: old-name
+   68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+
+### id 15 | apps/desktop/src/berberine-migration.ts:67:4 | literal | use: array item
+regex: /deepwidgets-agent-/g
+context:
+   64: /** The names in the metadata of a profile, of a widget folder, and of the kit, in the order of the rewrite. */
+   65: const TOKENS: readonly [RegExp, string][] = [
+   66:   [/@deepwidgets\//g, '@berberine/'], // name-check: old-name
+>> 67:   [/deepwidgets-agent-/g, 'berberine-agent-'], // name-check: old-name
+   68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+   69:   [/deepwidgets-widget-/g, 'berberine-widget-'], // name-check: old-name
+
+### id 16 | apps/desktop/src/berberine-migration.ts:68:4 | literal | use: array item
+regex: /deepwidgets-widgets/g
+context:
+   65: const TOKENS: readonly [RegExp, string][] = [
+   66:   [/@deepwidgets\//g, '@berberine/'], // name-check: old-name
+   67:   [/deepwidgets-agent-/g, 'berberine-agent-'], // name-check: old-name
+>> 68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+   69:   [/deepwidgets-widget-/g, 'berberine-widget-'], // name-check: old-name
+   70:   [/deepwidgets-kit/g, 'berberine-kit'], // name-check: old-name
+
+### id 17 | apps/desktop/src/berberine-migration.ts:69:4 | literal | use: array item
+regex: /deepwidgets-widget-/g
+context:
+   66:   [/@deepwidgets\//g, '@berberine/'], // name-check: old-name
+   67:   [/deepwidgets-agent-/g, 'berberine-agent-'], // name-check: old-name
+   68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+>> 69:   [/deepwidgets-widget-/g, 'berberine-widget-'], // name-check: old-name
+   70:   [/deepwidgets-kit/g, 'berberine-kit'], // name-check: old-name
+   71:   [/deepWidgets widget /g, 'berberine widget '], // name-check: old-name
+
+### id 18 | apps/desktop/src/berberine-migration.ts:70:4 | literal | use: array item
+regex: /deepwidgets-kit/g
+context:
+   67:   [/deepwidgets-agent-/g, 'berberine-agent-'], // name-check: old-name
+   68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+   69:   [/deepwidgets-widget-/g, 'berberine-widget-'], // name-check: old-name
+>> 70:   [/deepwidgets-kit/g, 'berberine-kit'], // name-check: old-name
+   71:   [/deepWidgets widget /g, 'berberine widget '], // name-check: old-name
+   72: ]
+
+### id 19 | apps/desktop/src/berberine-migration.ts:71:4 | literal | use: array item
+regex: /deepWidgets widget /g
+context:
+   68:   [/deepwidgets-widgets/g, 'berberine-widgets'], // name-check: old-name
+   69:   [/deepwidgets-widget-/g, 'berberine-widget-'], // name-check: old-name
+   70:   [/deepwidgets-kit/g, 'berberine-kit'], // name-check: old-name
+>> 71:   [/deepWidgets widget /g, 'berberine widget '], // name-check: old-name
+   72: ]
+   73: 
+
+### id 20 | apps/desktop/src/berberine-migration.ts:76:4 | literal | use: array item
+regex: /@deepwidgets\/(shell|widget-kit)\b/g
+context:
+   73: 
+   74: /** The names in the page sources of an agent widget: the imports, the virtual module, and the `dw` prefix of the core. */
+   75: const SOURCE_TOKENS: readonly [RegExp, string][] = [
+>> 76:   [/@deepwidgets\/(shell|widget-kit)\b/g, '@berberine/$1'], // name-check: old-name
+   77:   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
+   78:   [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+
+### id 21 | apps/desktop/src/berberine-migration.ts:77:4 | literal | use: array item
+regex: /deepwidgets:widget\b/g
+context:
+   74: /** The names in the page sources of an agent widget: the imports, the virtual module, and the `dw` prefix of the core. */
+   75: const SOURCE_TOKENS: readonly [RegExp, string][] = [
+   76:   [/@deepwidgets\/(shell|widget-kit)\b/g, '@berberine/$1'], // name-check: old-name
+>> 77:   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
+   78:   [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+   79:   [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+
+### id 22 | apps/desktop/src/berberine-migration.ts:78:4 | literal | use: array item
+regex: /(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g
+context:
+   75: const SOURCE_TOKENS: readonly [RegExp, string][] = [
+   76:   [/@deepwidgets\/(shell|widget-kit)\b/g, '@berberine/$1'], // name-check: old-name
+   77:   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
+>> 78:   [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+   79:   [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+   80:   [/(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g, 'brnem-'], // name-check: old-name
+
+### id 23 | apps/desktop/src/berberine-migration.ts:79:4 | literal | use: array item
+regex: /(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g
+context:
+   76:   [/@deepwidgets\/(shell|widget-kit)\b/g, '@berberine/$1'], // name-check: old-name
+   77:   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
+   78:   [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+>> 79:   [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+   80:   [/(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g, 'brnem-'], // name-check: old-name
+   81:   // Only the names of the core: a page can have other text with `dw-`.
+
+### id 24 | apps/desktop/src/berberine-migration.ts:80:4 | literal | use: array item
+regex: /(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g
+context:
+   77:   [/deepwidgets:widget\b/g, 'berberine:widget'], // name-check: old-name
+   78:   [/(?<![A-Za-z0-9_-])data-dw(?![A-Za-z0-9_-])/g, 'data-brne'], // name-check: old-name
+   79:   [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+>> 80:   [/(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g, 'brnem-'], // name-check: old-name
+   81:   // Only the names of the core: a page can have other text with `dw-`.
+   82:   [/(?<![A-Za-z0-9_-])dw-(core|surface|state|skeleton|notice)(?![A-Za-z0-9_])/g, 'brne-$1'], // name-check: old-name
+
+### id 25 | apps/desktop/src/berberine-migration.ts:82:4 | literal | use: array item
+regex: /(?<![A-Za-z0-9_-])dw-(core|surface|state|skeleton|notice)(?![A-Za-z0-9_])/g
+context:
+   79:   [/(?<![A-Za-z0-9_$])dataset\.dw(?![A-Za-z0-9_$])/g, 'dataset.brne'], // name-check: old-name
+   80:   [/(?<![A-Za-z0-9_-])dwm-(?=[a-z])/g, 'brnem-'], // name-check: old-name
+   81:   // Only the names of the core: a page can have other text with `dw-`.
+>> 82:   [/(?<![A-Za-z0-9_-])dw-(core|surface|state|skeleton|notice)(?![A-Za-z0-9_])/g, 'brne-$1'], // name-check: old-name
+   83: ]
+   84: 
+
+### id 26 | apps/desktop/src/berberine-migration.ts:107:55 | literal | use: .replace(regex)
+regex: /[.*+?^${}()|[\]\\]/g
+context:
+   104: 
+   105: const isDir = (path: string): boolean => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true
+   106: const set = (value: string | undefined): value is string => value !== undefined && value.trim() !== ''
+>> 107: const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+   108: 
+   109: /**
+
+### id 27 | apps/desktop/src/berberine-migration.ts:119:25 | new RegExp | use: .replace(regex)
+regex: new RegExp(`${escape(from)}(?=[\\\\/"'\\s]|$)`, 'gm')
+context:
+   116:   for (const move of moves) {
+   117:     // Also the form with no leading separator: pnpm writes `link:../../../<path>` relative to the file system root.
+   118:     for (const [from, to] of [[move.from, move.to], [move.from.slice(1), move.to.slice(1)]] as const) {
+>> 119:       out = out.replace(new RegExp(`${escape(from)}(?=[\\\\/"'\\s]|$)`, 'gm'), () => {
+   120:         kept.push(to)
+   121:         return `\u0000${String(kept.length - 1)}\u0000`
+
+### id 28 | apps/desktop/src/berberine-migration.ts:126:22 | literal | use: .replace(regex)
+regex: /\u0000(\d+)\u0000/g
+context:
+   123:     }
+   124:   }
+   125:   for (const [pattern, replacement] of tokens) out = out.replace(pattern, replacement)
+>> 126:   return out.replace(/\u0000(\d+)\u0000/g, (_, index: string) => kept[Number(index)] ?? '')
+   127: }
+   128: 
+
+### id 29 | apps/desktop/src/berberine-migration.ts:240:8 | literal | use: regex.test()
+regex: /^versions\/[1-9]\d*$/
+context:
+   237:  */
+   238: function migrateKit(kit: string, lines: string[]): void {
+   239:   const current = readlinkSync(join(kit, 'current'), { encoding: 'utf8' })
+>> 240:   if (!/^versions\/[1-9]\d*$/.test(current)) return
+   241:   const version = join(kit, current)
+   242:   const oldCore = join(version, 'core', `@${OLD.data}`)
+
+### id 30 | apps/desktop/src/berberine-old-app.ts:14:17 | literal | use: const OLD_APP
+regex: /(?:^|\/)deepWidgets(?:\.app\/|$)/i
+context:
+   11: import { profileOwner, running } from './profile-lock.ts'
+   12: 
+   13: /** The executable of the app before the rename, in its bundle or alone. */
+>> 14: const OLD_APP = /(?:^|\/)deepWidgets(?:\.app\/|$)/i // name-check: old-name
+   15: 
+   16: /** The name of the app before the rename, for the dialog. */
+
+### id 31 | apps/desktop/src/berberine-origin.ts:11:14 | literal | use: const SLUG
+regex: /^[a-z0-9][a-z0-9-]{0,62}$/u
+context:
+   8: import { isAbsolute } from 'node:path'
+   9: 
+   10: /** The slug pattern of the Host runtime (`berberine/widgets/src/index.ts`). */
+>> 11: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
+   12: /**
+   13:  * The host name of a widget origin. The prefix `w-` keeps each label away from the Punycode prefix `xn--`, and the
+
+### id 32 | apps/desktop/src/berberine-origin.ts:16:21 | literal | use: const WIDGET_HOST
+regex: /^w-([a-z0-9][a-z0-9-]{0,62})\.widget$/u
+context:
+   13:  * The host name of a widget origin. The prefix `w-` keeps each label away from the Punycode prefix `xn--`, and the
+   14:  * suffix `.widget` keeps each name away from the host names `app`, `shell`, and `widget-check`.
+   15:  */
+>> 16: const WIDGET_HOST = /^w-([a-z0-9][a-z0-9-]{0,62})\.widget$/u
+   17: /** The longest stamp of one page link. A stamp is the link target and its time, for example `page-<hash>@<ms>`. */
+   18: const STAMP_MAX = 256
+
+### id 33 | apps/desktop/src/berberine-origin.ts:90:9 | literal | use: regex.test()
+regex: /%2f|%5c/iu
+context:
+   87:   const api = '/api/widgets/'
+   88:   if (pathname.startsWith(api)) {
+   89:     // The URL parser removes dot segments. An encoded slash or backslash could make one at the Host, so it is refused.
+>> 90:     if (/%2f|%5c/iu.test(pathname)) return { kind: 'status', status: 400 }
+   91:     if (pathname.startsWith(`${api}${slug}/`)) return { kind: 'api' }
+   92:     const other = pathname.slice(api.length)
+
+### id 34 | apps/desktop/src/berberine-page-path.ts:13:19 | literal | use: const BUILD_TMP
+regex: /^page-[0-9a-f]{16}\.tmp$/u
+context:
+   10: import { basename, dirname, extname, relative, resolve, sep } from 'node:path'
+   11: 
+   12: /** The folder name of a build while the gates run. */
+>> 13: const BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/u
+   14: 
+   15: const MIME: Readonly<Record<string, string>> = {
+
+### id 35 | apps/desktop/src/berberine-port-file.ts:29:19 | literal | use: regex.exec()
+regex: /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/u
+context:
+   26: function startMs(pid: number): number | undefined {
+   27:   try {
+   28:     const out = execFileSync('ps', ['-o', 'etime=', '-p', String(pid)], { encoding: 'utf8', env: { ...process.env, LC_ALL: 'C' }, stdio: ['ignore', 'pipe', 'ignore'] })
+>> 29:     const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/u.exec(out)
+   30:     if (match === null) return undefined
+   31:     const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = match
+
+### id 36 | apps/desktop/src/berberine-render-check.ts:32:14 | literal | use: const SLUG
+regex: /^[a-z0-9][a-z0-9-]{0,62}$/u
+context:
+   29: const MAX_LINES = 5
+   30: 
+   31: /** The slug pattern of the Host runtime (`berberine/widgets/src/index.ts`). */
+>> 32: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
+   33: 
+   34: /** One query answer of the test run. */
+
+### id 37 | apps/desktop/src/berberine-shortcut-keys.ts:147:52 | literal | use: .replace(regex)
+regex: /Arrow(Up|Down|Left|Right)$/u
+context:
+   144: export function acceleratorOf(binding: NormalizedBinding): string {
+   145:   const aria = presentBinding(binding, 'macos').aria
+   146:   if (aria === undefined) throw new Error('a two-key chord has no accelerator')
+>> 147:   return aria.replace('Meta+', 'Command+').replace(/Arrow(Up|Down|Left|Right)$/u, '$1')
+   148: }
+   149: 
+
+### id 38 | apps/desktop/src/berberine-shortcut-keys.ts:173:16 | literal | use: regex.test()
+regex: /^[A-Z]$/u
+context:
+   170:     if (modifier === undefined || modifiers.has(modifier)) return undefined
+   171:     modifiers.add(modifier)
+   172:   }
+>> 173:   const code = /^[A-Z]$/u.test(keyName) ? `Key${keyName}` : /^[0-9]$/u.test(keyName) ? `Digit${keyName}`
+   174:     : /^F([1-9]|1[0-9]|2[0-4])$/u.test(keyName) ? keyName : ACCELERATOR_KEYS[keyName]
+   175:   if (code === undefined) return undefined
+
+### id 39 | apps/desktop/src/berberine-shortcut-keys.ts:173:61 | literal | use: regex.test()
+regex: /^[0-9]$/u
+context:
+   170:     if (modifier === undefined || modifiers.has(modifier)) return undefined
+   171:     modifiers.add(modifier)
+   172:   }
+>> 173:   const code = /^[A-Z]$/u.test(keyName) ? `Key${keyName}` : /^[0-9]$/u.test(keyName) ? `Digit${keyName}`
+   174:     : /^F([1-9]|1[0-9]|2[0-4])$/u.test(keyName) ? keyName : ACCELERATOR_KEYS[keyName]
+   175:   if (code === undefined) return undefined
+
+### id 40 | apps/desktop/src/berberine-shortcut-keys.ts:174:7 | literal | use: regex.test()
+regex: /^F([1-9]|1[0-9]|2[0-4])$/u
+context:
+   171:     modifiers.add(modifier)
+   172:   }
+   173:   const code = /^[A-Z]$/u.test(keyName) ? `Key${keyName}` : /^[0-9]$/u.test(keyName) ? `Digit${keyName}`
+>> 174:     : /^F([1-9]|1[0-9]|2[0-4])$/u.test(keyName) ? keyName : ACCELERATOR_KEYS[keyName]
+   175:   if (code === undefined) return undefined
+   176:   try {
+
+### id 41 | apps/desktop/tests/berberine-brand.spec.ts:10:61 | literal | use: regex.test()
+regex: /DeepSeek Harness|\bDSH\b/u
+context:
+   7: describe('berberine product name in the shell text (rename.places.display)', () => {
+   8:   it.each(LOCALES)('%s has no message with the DSH product name', (locale) => {
+   9:     const { messages } = resolveDesktopLocale(locale)
+>> 10:     expect(Object.entries(messages).filter(([, message]) => /DeepSeek Harness|\bDSH\b/u.test(message))).toEqual([])
+   11:   })
+   12: 
+
+### id 42 | apps/desktop/tests/berberine-log-file.spec.ts:134:33 | literal | use: .toMatch(regex)
+regex: /^berberine-log: the log file is off for this start/u
+context:
+   131:     log.line('main', 'lost')
+   132:     log.line('main', 'lost too')
+   133:     expect(warnings).toHaveLength(1)
+>> 134:     expect(warnings[0]).toMatch(/^berberine-log: the log file is off for this start/u)
+   135:     expect(readdirSync(dir)).toEqual([])
+   136:   })
+
+### id 43 | apps/desktop/tests/berberine-log-file.spec.ts:149:33 | literal | use: .toMatch(regex)
+regex: /^berberine-log: the log file is off for this start/u
+context:
+   146:     expect(() => { log.line('main', 'later') }).not.toThrow()
+   147:     chmodSync(dir, 0o700)
+   148:     expect(warnings).toHaveLength(1)
+>> 149:     expect(warnings[0]).toMatch(/^berberine-log: the log file is off for this start/u)
+   150:     expect(lines(join(dir, 'berberine-20261214T103718Z-8.log')).map(line => line.slice(25))).toEqual(['main first line that fits in the file'])
+   151:   })
+
+### id 44 | apps/desktop/tests/berberine-mcp-adapter-path.spec.ts:63:47 | literal | use: .toThrow(regex)
+regex: /app\.asar\.unpacked/
+context:
+   60:     await mkdir(join(pkg, 'lib'), { recursive: true })
+   61:     await writeFile(join(dsh, 'package.json'), '{"name":"dsh"}')
+   62:     await writeFile(join(pkg, 'package.json'), '{"name":"@berberine/mcp","exports":{"./package.json":"./package.json"}}')
+>> 63:     expect(() => mcpAdapterPath(dsh)).toThrow(/app\.asar\.unpacked/)
+   64:     const unpacked = join(dir, 'app.asar.unpacked', 'dsh', 'node_modules', '@berberine', 'mcp', 'lib')
+   65:     await mkdir(unpacked, { recursive: true })
+
+### id 45 | apps/desktop/tests/berberine-migration.spec.ts:137:48 | literal | use: .toMatch(regex)
+regex: /stopped/
+context:
+   134:     const { source } = oldHome(user, old)
+   135: 
+   136:     const first = migrateDataHome(user, {}, home)
+>> 137:     expect(first.lines.join('\n')).not.toMatch(/stopped/)
+   138:     expect(lstatSync(old).isFile()).toBe(true)
+   139:     expect(readFileSync(old, 'utf8')).toContain('stops the app before the rename')
+
+### id 46 | apps/desktop/tests/berberine-migration.spec.ts:220:42 | literal | use: .toMatch(regex)
+regex: /stopped/
+context:
+   217:     mkdirSync(join(againOld, OLD), { recursive: true })
+   218:     const lines = migrate(again, {}, join(again, '.berberine')).lines
+   219:     expect(lines).toContain(`${againOld} is a folder again; the app before the rename made it after the move`)
+>> 220:     expect(lines.join('\n')).not.toMatch(/stopped/)
+   221:     expect(existsSync(join(again, '.berberine', MOVE_RECORD))).toBe(false)
+   222:   })
+
+### id 47 | apps/desktop/tests/berberine-migration.spec.ts:243:93 | literal | use: .toMatch(regex)
+regex: /stopped/
+context:
+   240:       const user = userFolder()
+   241:       const home = join(user, '.berberine')
+   242:       oldHome(user, join(user, `.${OLD}`))
+>> 243:       expect(migrate(user, {}, home, at).lines.join('\n'), `stop at ${String(at)}`).toMatch(/stopped/)
+   244:       expect(migrate(user, {}, home).lines.join('\n'), `stop at ${String(at)}`).not.toMatch(/stopped|both/)
+   245:       expect(tree(user), `stop at ${String(at)}`).toEqual(want)
+
+### id 48 | apps/desktop/tests/berberine-migration.spec.ts:244:93 | literal | use: .toMatch(regex)
+regex: /stopped|both/
+context:
+   241:       const home = join(user, '.berberine')
+   242:       oldHome(user, join(user, `.${OLD}`))
+   243:       expect(migrate(user, {}, home, at).lines.join('\n'), `stop at ${String(at)}`).toMatch(/stopped/)
+>> 244:       expect(migrate(user, {}, home).lines.join('\n'), `stop at ${String(at)}`).not.toMatch(/stopped|both/)
+   245:       expect(tree(user), `stop at ${String(at)}`).toEqual(want)
+   246:       expect(migrate(user, {}, home).lines, `stop at ${String(at)}`).toEqual([])
+
+### id 49 | apps/desktop/tests/berberine-migration.spec.ts:262:74 | literal | use: .toMatch(regex)
+regex: /stopped/
+context:
+   259:       const again = userFolder()
+   260:       const againHome = join(again, '.berberine')
+   261:       oldHome(again, join(again, `.${OLD}`))
+>> 262:       expect(migrate(again, {}, againHome, at).lines.join('\n')).toMatch(/stopped/)
+   263:       const againVersion = join(againHome, 'berberine', 'kit', 'versions', '1')
+   264:       expect(readFileSync(join(againVersion, 'package.json'), 'utf8')).toContain('@berberine/shell')
+
+### id 50 | apps/desktop/tests/berberine-migration.spec.ts:282:72 | literal | use: .toMatch(regex)
+regex: /stopped/
+context:
+   279:     const again = userFolder()
+   280:     const againHome = join(again, '.berberine')
+   281:     const { source } = oldHome(again, join(again, `.${OLD}`))
+>> 282:     expect(migrate(again, {}, againHome, at).lines.join('\n')).toMatch(/stopped/)
+   283:     expect(existsSync(join(againHome, 'profiles', 'desktop', 'berberine-widgets', 'a.b', 'berberine-widget.json'))).toBe(true)
+   284:     expect(readFileSync(join(source, 'page', 'main.tsx'), 'utf8')).toContain(`@${OLD}/widget-kit`)
+
+### id 51 | apps/desktop/tests/berberine-startup.spec.ts:311:33 | literal | use: .toMatch(regex)
+regex: /^berberine-startup: the startup record was not written/u
+context:
+   308:     line.start()
+   309:     line.quit()
+   310:     expect(warnings).toHaveLength(1)
+>> 311:     expect(warnings[0]).toMatch(/^berberine-startup: the startup record was not written/u)
+   312:   })
+   313: 
+
+### id 52 | apps/desktop/tests/berberine-window-bar-page.spec.ts:24:31 | new RegExp | use: regex.exec()
+regex: new RegExp(`data-bar="${name}"[^>]* data-tip="([^"]+)"`)
+context:
+   21: /** The header page, as its HTML. */
+   22: const PAGE = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
+   23: /** The tooltip of one control or mark of the header page: the text of its label (berberine-window-tips.ts). */
+>> 24: const tip = (name: string) => new RegExp(`data-bar="${name}"[^>]* data-tip="([^"]+)"`).exec(PAGE)?.[1]
+   25: /** The markup of one control or mark of the header page. */
+   26: const tag = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>`).exec(PAGE)?.[0] ?? ''
+
+### id 53 | apps/desktop/tests/berberine-window-bar-page.spec.ts:26:31 | new RegExp | use: regex.exec()
+regex: new RegExp(`<button [^>]*data-bar="${name}"[^>]*>`)
+context:
+   23: /** The tooltip of one control or mark of the header page: the text of its label (berberine-window-tips.ts). */
+   24: const tip = (name: string) => new RegExp(`data-bar="${name}"[^>]* data-tip="([^"]+)"`).exec(PAGE)?.[1]
+   25: /** The markup of one control or mark of the header page. */
+>> 26: const tag = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>`).exec(PAGE)?.[0] ?? ''
+   27: /** The markup inside one control or mark of the header page. */
+   28: const body = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>(.*?)</button>`).exec(PAGE)?.[1] ?? ''
+
+### id 54 | apps/desktop/tests/berberine-window-bar-page.spec.ts:28:32 | new RegExp | use: regex.exec()
+regex: new RegExp(`<button [^>]*data-bar="${name}"[^>]*>(.*?)</button>`)
+context:
+   25: /** The markup of one control or mark of the header page. */
+   26: const tag = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>`).exec(PAGE)?.[0] ?? ''
+   27: /** The markup inside one control or mark of the header page. */
+>> 28: const body = (name: string) => new RegExp(`<button [^>]*data-bar="${name}"[^>]*>(.*?)</button>`).exec(PAGE)?.[1] ?? ''
+   29: 
+   30: describe('the header page', () => {
+
+### id 55 | apps/desktop/tests/berberine-window-bar-page.spec.ts:33:30 | literal | use: .toMatch(regex)
+regex: /<script/i
+context:
+   30: describe('the header page', () => {
+   31:   it('keeps its CSP with no script, and has the window button, the title, the marks, and the more button in order', () => {
+   32:     expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
+>> 33:     expect(PAGE).not.toMatch(/<script/i)
+   34:     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
+   35:     const order = ['header', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise', 'close']
+
+### id 56 | apps/desktop/tests/berberine-window-bar-page.spec.ts:39:30 | literal | use: .toMatch(regex)
+regex: /#FF5F57|#FEBC2E/i
+context:
+   36:     expect(order.map(at).every(index => index > -1)).toBe(true)
+   37:     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
+   38:     // No red and yellow circles, and no control that locks a window (window_manager.header).
+>> 39:     expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
+   40:     expect(PAGE).not.toMatch(/data-bar="lock"|Lock Position/i)
+   41:   })
+
+### id 57 | apps/desktop/tests/berberine-window-bar-page.spec.ts:40:30 | literal | use: .toMatch(regex)
+regex: /data-bar="lock"|Lock Position/i
+context:
+   37:     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
+   38:     // No red and yellow circles, and no control that locks a window (window_manager.header).
+   39:     expect(PAGE).not.toMatch(/#FF5F57|#FEBC2E/i)
+>> 40:     expect(PAGE).not.toMatch(/data-bar="lock"|Lock Position/i)
+   41:   })
+   42: 
+
+### id 58 | apps/desktop/tests/berberine-window-bar-page.spec.ts:63:19 | literal | use: regex.exec()
+regex: /\[data-bar=title\]\{([^}]*)\}/
+context:
+   60: 
+   61:   it('gives the title the space that the controls and the mark leave, with an ellipsis when it is cut', () => {
+   62:     expect(PAGE).toContain('display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr)')
+>> 63:     const title = /\[data-bar=title\]\{([^}]*)\}/.exec(PAGE)?.[1] ?? ''
+   64:     expect(title).toContain('min-width:0')
+   65:     expect(title).toContain('overflow:hidden')
+
+### id 59 | apps/desktop/tests/berberine-window-bar-page.spec.ts:69:31 | literal | use: .toMatch(regex)
+regex: /position:absolute|left:|right:/
+context:
+   66:     expect(title).toContain('text-overflow:ellipsis')
+   67:     expect(title).toContain('white-space:nowrap')
+   68:     expect(title).toContain('pointer-events:none')
+>> 69:     expect(title).not.toMatch(/position:absolute|left:|right:/)
+   70:     // The three columns: the window button, the title, and the mark with the more button.
+   71:     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
+
+### id 60 | apps/desktop/tests/berberine-window-bar-page.spec.ts:79:40 | literal | use: .toMatch(regex)
+regex: /click to show it only on this desktop/i
+context:
+   76:     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
+   77:     expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise. Double-click to close.')
+   78:     expect(tip('layer-mark')).toBe(LAYER_MARK_TOOLTIP)
+>> 79:     expect(LAYER_MARK_TOOLTIP).toMatch(/click to show it only on this desktop/i)
+   80:     expect(tip('more')).toBe(MORE_TOOLTIP)
+   81:     expect(MORE_TOOLTIP).toMatch(/click/i)
+
+### id 61 | apps/desktop/tests/berberine-window-bar-page.spec.ts:81:34 | literal | use: .toMatch(regex)
+regex: /click/i
+context:
+   78:     expect(tip('layer-mark')).toBe(LAYER_MARK_TOOLTIP)
+   79:     expect(LAYER_MARK_TOOLTIP).toMatch(/click to show it only on this desktop/i)
+   80:     expect(tip('more')).toBe(MORE_TOOLTIP)
+>> 81:     expect(MORE_TOOLTIP).toMatch(/click/i)
+   82:     // The header draws the label itself: no native tooltip on a control or a mark, and one label element.
+   83:     for (const name of ['window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
+
+### id 62 | apps/desktop/tests/berberine-window-bar-page.spec.ts:83:108 | literal | use: .toMatch(regex)
+regex: / title=/
+context:
+   80:     expect(tip('more')).toBe(MORE_TOOLTIP)
+   81:     expect(MORE_TOOLTIP).toMatch(/click/i)
+   82:     // The header draws the label itself: no native tooltip on a control or a mark, and one label element.
+>> 83:     for (const name of ['window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
+   84:     expect(PAGE.match(/role="tooltip"/g)).toHaveLength(1)
+   85:     expect(PAGE).toContain('<div data-bar="tip" role="tooltip" hidden></div>')
+
+### id 63 | apps/desktop/tests/berberine-window-bar-page.spec.ts:84:23 | literal | use: .match(regex)
+regex: /role="tooltip"/g
+context:
+   81:     expect(MORE_TOOLTIP).toMatch(/click/i)
+   82:     // The header draws the label itself: no native tooltip on a control or a mark, and one label element.
+   83:     for (const name of ['window-button', 'lock-mark', 'layer-mark', 'more']) expect(tag(name)).not.toMatch(/ title=/)
+>> 84:     expect(PAGE.match(/role="tooltip"/g)).toHaveLength(1)
+   85:     expect(PAGE).toContain('<div data-bar="tip" role="tooltip" hidden></div>')
+   86:   })
+
+### id 64 | apps/desktop/tests/berberine-window-bar-page.spec.ts:90:31 | literal | use: .toMatch(regex)
+regex: /^<path d="M12 17v5"\/>/
+context:
+   87: 
+   88:   it('draws the all-desktops mark with the Lucide pin, and no layers shape', () => {
+   89:     expect(body('layer-mark')).toContain(PIN_SHAPE)
+>> 90:     expect(PIN_SHAPE).toMatch(/^<path d="M12 17v5"\/>/)
+   91:     expect(PAGE).not.toContain('M12.83 2.18')
+   92:     // The pin is only the all-desktops mark, not a control that locks a window.
+
+### id 65 | apps/desktop/tests/berberine-window-bar-page.spec.ts:97:18 | literal | use: const item
+regex: /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
+context:
+   94:   })
+   95: 
+   96:   it('names the four menu items Show on All Desktops, Reset Position, Minimise, and Close, with no Lock Position', () => {
+>> 97:     const item = /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
+   98:     const items = [...PAGE.matchAll(item)].map(match => [match[1], match[2]])
+   99:     expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise'], ['close', 'Close']])
+
+### id 66 | apps/desktop/tests/berberine-window-bar-page.spec.ts:118:30 | literal | use: .toMatch(regex)
+regex: /\[data-(?:hover|menu|layer)=[a-z]+\] \[data-bar=lock-mark\]/
+context:
+   115:     expect(PAGE).toContain('[data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}')
+   116:     expect(PAGE).toContain('[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}')
+   117:     // No rule ties the lock mark to the hover, the menu, or the layer.
+>> 118:     expect(PAGE).not.toMatch(/\[data-(?:hover|menu|layer)=[a-z]+\] \[data-bar=lock-mark\]/)
+   119:   })
+   120: })
+
+### id 67 | apps/desktop/tests/berberine-window-bar-preload.client.spec.ts:125:50 | literal | use: .toMatch(regex)
+regex: /click to show it only on this desktop/i
+context:
+   122:     // An agent sets the layer top again: the mark shows with its label, and its click turns the layer off again at once.
+   123:     setState({ layer: 'top' })
+   124:     expect(at('layer-mark').dataset.ghost).toBeUndefined()
+>> 125:     expect(at('layer-mark').dataset.tip).toMatch(/click to show it only on this desktop/i)
+   126:     mouse(at('layer-mark'), 'click')
+   127:     // The guard against a double click still holds.
+
+### id 68 | berberine/kit/src/folder.ts:61:33 | literal | use: .replace(regex)
+regex: /([\\/])app\.asar(?=[\\/])/u
+context:
+   58:  * in `CORE`, and `react-is`, is unpacked by `electron-builder` and resolved to its physical path here.
+   59:  */
+   60: function physicalFolder(path: string): string {
+>> 61:   const unpacked = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
+   62:   if (unpacked !== path && !existsSync(unpacked)) {
+   63:     throw new Error(`the core package folder ${path} is missing from app.asar.unpacked at ${unpacked}`)
+
+### id 69 | berberine/kit/src/index.ts:77:14 | literal | use: const NAME
+regex: /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
+context:
+   74: /** How long a start or a change waits for the lock of the kit: one change of another process has two pnpm runs. */
+   75: const LOCK_WAIT_MS = 2 * CHANGE_LIMIT_MS + 60_000
+   76: /** A name of an npm package. */
+>> 77: const NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
+   78: /** A spec of `add`: a package name, then an optional version, range, or tag. */
+   79: const SPEC = /^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:@([0-9A-Za-z.^~<>=|*+ -]+))?$/
+
+### id 70 | berberine/kit/src/index.ts:79:14 | literal | use: const SPEC
+regex: /^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:@([0-9A-Za-z.^~<>=|*+ -]+))?$/
+context:
+   76: /** A name of an npm package. */
+   77: const NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/
+   78: /** A spec of `add`: a package name, then an optional version, range, or tag. */
+>> 79: const SPEC = /^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:@([0-9A-Za-z.^~<>=|*+ -]+))?$/
+   80: /** An exact version, as `pnpm add --save-exact` writes it. */
+   81: const EXACT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+
+### id 71 | berberine/kit/src/index.ts:81:15 | literal | use: const EXACT
+regex: /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+context:
+   78: /** A spec of `add`: a package name, then an optional version, range, or tag. */
+   79: const SPEC = /^((?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*)(?:@([0-9A-Za-z.^~<>=|*+ -]+))?$/
+   80: /** An exact version, as `pnpm add --save-exact` writes it. */
+>> 81: const EXACT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
+   82: /** The time limit of `pnpm --version`. */
+   83: const VERSION_LIMIT_MS = 30_000
+
+### id 72 | berberine/kit/src/index.ts:87:21 | literal | use: const VERSION_DIR
+regex: /^[1-9]\d{0,8}$/
+context:
+   84: /** The major version of pnpm that the kit runs (`kit.folder`). */
+   85: const PNPM_MAJOR = 11
+   86: /** A kit version folder under `versions/`. */
+>> 87: const VERSION_DIR = /^[1-9]\d{0,8}$/
+   88: /**
+   89:  * The file that the kit writes into `node_modules` after pnpm exits with 0. pnpm writes no `.modules.yaml` for a project
+
+### id 73 | berberine/kit/src/index.ts:315:86 | literal | use: regex.test()
+regex: /^\d+\.\d+\.\d+/
+context:
+   312:    */
+   313:   private async checkPnpm(): Promise<string> {
+   314:     const run = await this.pnpmIn(undefined, ['--version'], VERSION_LIMIT_MS)
+>> 315:     const version = run.output.split('\n').map((line) => line.trim()).find((line) => /^\d+\.\d+\.\d+/.test(line))
+   316:     if (!passed(run) || version === undefined) throw new Error(`pnpm gave no version${this.codeText(run)}: ${outputTail(run, 300)}`)
+   317:     if (Number(version.split('.')[0]) !== PNPM_MAJOR) throw new Error(`the kit runs only pnpm ${String(PNPM_MAJOR)}, and the pnpm of this host is ${version}`)
+
+### id 74 | berberine/kit/src/index.ts:385:19 | literal | use: regex.exec()
+regex: /^versions\/([1-9]\d{0,8})$/
+context:
+   382:       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined
+   383:       throw error
+   384:     }
+>> 385:     const match = /^versions\/([1-9]\d{0,8})$/.exec(target)
+   386:     if (match?.[1] === undefined || (await lstat(join(this.dir, target, 'package.json')).catch(() => undefined)) === undefined) {
+   387:       throw new Error(`the link ${link} names ${JSON.stringify(target)}, which is not a kit version. Remove the link to make kit version 1 again`)
+
+### id 75 | berberine/kit/src/pnpm.ts:64:10 | literal | use: regex.exec()
+regex: /\[(ERR_[A-Z0-9_]+)\]/
+context:
+   61: 
+   62: /** The first error code in brackets that pnpm printed, such as `ERR_PNPM_FETCH_404`. */
+   63: export function pnpmCode(output: string): string | undefined {
+>> 64:   return /\[(ERR_[A-Z0-9_]+)\]/.exec(output)?.[1]
+   65: }
+   66: 
+
+### id 76 | berberine/kit/src/pnpm.ts:69:10 | literal | use: regex.exec()
+regex: /berberine-kit: the package (\S+) is refused by kit\.refuseBuilds/
+context:
+   66: 
+   67: /** The package `<name>@<version>` that the pnpmfile of the kit refused, from its error line. */
+   68: export function refusedPackage(output: string): string | undefined {
+>> 69:   return /berberine-kit: the package (\S+) is refused by kit\.refuseBuilds/.exec(output)?.[1]
+   70: }
+   71: 
+
+### id 77 | berberine/kit/src/pnpm.ts:74:10 | literal | use: regex.exec()
+regex: /(\S+@\S+) was published at/
+context:
+   71: 
+   72: /** The package `<name>@<version>` that the release hold refused (`ERR_PNPM_NO_MATURE_MATCHING_VERSION`). */
+   73: export function immaturePackage(output: string): string | undefined {
+>> 74:   return /(\S+@\S+) was published at/.exec(output)?.[1]
+   75: }
+   76: 
+
+### id 78 | berberine/kit/src/pnpm.ts:85:58 | literal | use: regex.test()
+regex: /^\s+at /
+context:
+   82: 
+   83: /** The last lines of a run, for an error message. */
+   84: export function outputTail(run: PnpmRun, chars = 1_500): string {
+>> 85:   const lines = run.output.split('\n').filter((line) => !/^\s+at /.test(line) && !line.startsWith('Progress:'))
+   86:   return lines.join('\n').trim().slice(-chars)
+   87: }
+
+### id 79 | berberine/mcp/src/adapter.ts:38:16 | literal | use: const APP_ID
+regex: /^[\x20-\x7e]{1,64}$/
+context:
+   35: const ANSWER_HEADER = 'x-berberine-answer'
+   36: /** Names the exchange of one send for the adapter `fetch`; it is removed before the request leaves. */
+   37: const EXCHANGE_HEADER = 'x-berberine-adapter-exchange'
+>> 38: const APP_ID = /^[\x20-\x7e]{1,64}$/
+   39: const PROOF = /^[0-9a-f]{64}$/
+   40: const USAGE = 'usage: berberine-mcp --app <id>\n  <id>: the chat app, 1 to 64 printable ASCII characters (for example claude-desktop)\n'
+
+### id 80 | berberine/mcp/src/adapter.ts:39:15 | literal | use: const PROOF
+regex: /^[0-9a-f]{64}$/
+context:
+   36: /** Names the exchange of one send for the adapter `fetch`; it is removed before the request leaves. */
+   37: const EXCHANGE_HEADER = 'x-berberine-adapter-exchange'
+   38: const APP_ID = /^[\x20-\x7e]{1,64}$/
+>> 39: const PROOF = /^[0-9a-f]{64}$/
+   40: const USAGE = 'usage: berberine-mcp --app <id>\n  <id>: the chat app, 1 to 64 printable ASCII characters (for example claude-desktop)\n'
+   41: 
+
+### id 81 | berberine/mcp/src/adapter.ts:180:39 | literal | use: regex.test()
+regex: /^\d+$/
+context:
+   177: /** Seconds of `Retry-After` as ms; a missing or invalid value is 0. */
+   178: function retryAfterMs(headers: IncomingHttpHeaders): number {
+   179:   const value = headers['retry-after']
+>> 180:   return typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) * 1000 : 0
+   181: }
+   182: 
+
+### id 82 | berberine/mcp/src/adapter.ts:306:56 | literal | use: regex.test()
+regex: /\s/
+context:
+   303:       }
+   304:       const token = isObject(parsed) ? parsed.token : undefined
+   305:       const proof = isObject(parsed) ? parsed.proof : undefined
+>> 306:       if (typeof token !== 'string' || token === '' || /\s/.test(token)) return new AdapterFailure('bad-answer', 'the token step answered no usable token')
+   307:       if (typeof proof === 'string' && proofMatches(info.nonce, challenge, proof)) {
+   308:         generation += 1
+
+### id 83 | berberine/mcp/src/creation.ts:64:21 | literal | use: const SOURCE_FILE
+regex: /\.(?:[cm]?[jt]s|[jt]sx)$/
+context:
+   61:  */
+   62: const LEGACY_SEEDS_DIR = '.seeds'
+   63: /** The source files that the loop rule reads: each kind that esbuild bundles. */
+>> 64: const SOURCE_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/
+   65: /** The link to the current built page in the folder of a slug (`agent_library.build_gate.gates`). */
+   66: const PAGE_DIR = 'page'
+
+### id 84 | berberine/mcp/src/creation.ts:77:23 | literal | use: const PAGE_LINK_TMP
+regex: /^\.page-link-/
+context:
+   74:  */
+   75: const TURNED_OFF_FILE = '.turned-off.json'
+   76: /** A link under a temporary name, before the rename over `page`. */
+>> 77: const PAGE_LINK_TMP = /^\.page-link-/
+   78: /** A slug folder under the widget root (the slug pattern of the widgets runtime). */
+   79: const SLUG_DIR = /^[a-z0-9][a-z0-9-]{0,62}$/
+
+### id 85 | berberine/mcp/src/creation.ts:79:18 | literal | use: const SLUG_DIR
+regex: /^[a-z0-9][a-z0-9-]{0,62}$/
+context:
+   76: /** A link under a temporary name, before the rename over `page`. */
+   77: const PAGE_LINK_TMP = /^\.page-link-/
+   78: /** A slug folder under the widget root (the slug pattern of the widgets runtime). */
+>> 79: const SLUG_DIR = /^[a-z0-9][a-z0-9-]{0,62}$/
+   80: 
+   81: /**
+
+### id 86 | berberine/mcp/src/creation.ts:231:33 | literal | use: .replace(regex)
+regex: /([\\/])app\.asar(?=[\\/])/u
+context:
+   228:  * `@deepseek-ai/cordis` inside the archive.
+   229:  */
+   230: export function physicalPath(path: string): string {
+>> 231:   const unpacked = path.replace(/([\\/])app\.asar(?=[\\/])/u, '$1app.asar.unpacked')
+   232:   if (unpacked !== path && !existsSync(unpacked)) {
+   233:     throw new Error(`packaged gate asset is missing from app.asar.unpacked: ${unpacked}`)
+
+### id 87 | berberine/mcp/src/creation.ts:323:120 | literal | use: .split(regex)
+regex: /[\\/]/
+context:
+   320:   if (found?.isFile() !== true) throw new CreationError('bad-source', `the folder ${dir} has no src/index.ts`)
+   321:   // tsgolint prints real paths. On macOS the temporary folder is behind a link (/var is /private/var).
+   322:   const staging = await realpath(await mkdtemp(join(tmpdir(), 'berberine-gates-')))
+>> 323:   await cp(join(dir, 'src'), join(staging, 'src'), { recursive: true, filter: (source) => !relative(dir, source).split(/[\\/]/).includes('node_modules') })
+   324:   return staging
+   325: }
+
+### id 88 | berberine/mcp/src/creation.ts:420:80 | literal | use: regex.test()
+regex: /^[^\s:]+:\d+:\d+: /
+context:
+   417:   const loops: string[] = []
+   418:   for (const file of inputs) loops.push(...endlessLoops(file, await readFile(join(staging, file), 'utf8')))
+   419:   if (code === 0 && loops.length === 0) return { gate: 'lint', ok: true, ms: elapsed(started), diagnostics: [], warnings: [] }
+>> 420:   const lines = output.split('\n').map((line) => line.trim()).filter((line) => /^[^\s:]+:\d+:\d+: /.test(line))
+   421:   const diagnostics = [...loops, ...lines]
+   422:   if (code !== 0 && lines.length === 0) diagnostics.push(`oxlint exited with ${String(code)}: ${output.trim().slice(-600)}`)
+
+### id 89 | berberine/mcp/src/creation.ts:491:20 | literal | use: regex.test()
+regex: /heap|out of memory/i
+context:
+   488:   const warnings: string[] = []
+   489:   if (killed !== undefined) diagnostics.push(killed)
+   490:   else if (result === undefined) {
+>> 491:     const memory = /heap|out of memory/i.test(stderr) ? ` (out of memory: the limit is ${String(TEST_HEAP_MB)} MB)` : ''
+   492:     diagnostics.push(`the test process ended during ${step} with ${String(code ?? signal)}${memory}: ${stderr.trim().split('\n').slice(0, 3).join(' | ').slice(0, 400)}`)
+   493:   }
+
+### id 90 | berberine/mcp/src/creation.ts:645:30 | literal | use: regex.test()
+regex: /widgets: [a-z0-9-]+: window[ .]/
+context:
+   642: 
+   643: /** The next step of a refusal of a gate that is not a page gate, or undefined for the default next step. */
+   644: const testNextStep = (diagnostics: readonly string[]): string | undefined =>
+>> 645:   diagnostics.some((line) => /widgets: [a-z0-9-]+: window[ .]/.test(line)) ? WINDOW_NEXT_STEP : undefined
+   646: 
+   647: /** The diagnostics of a plugin manager result. */
+
+### id 91 | berberine/mcp/src/creation.ts:824:21 | literal | use: regex.exec()
+regex: /^(file|link):(.*)$/s
+context:
+   821:       }
+   822:       // `readBundles` passes the package name only for a package with a bundle patch.
+   823:       const packageName = packageManifest?.patch === true ? packageManifest.name ?? name : name
+>> 824:       const local = /^(file|link):(.*)$/s.exec(spec)
+   825:       const path = local?.[2]?.replace(/^~(?=$|[\\/])/, () => homedir())
+   826:       const localSpec = local === null || path === undefined ? undefined : `${String(local[1])}:${resolve(profileDir, path)}`
+
+### id 92 | berberine/mcp/src/creation.ts:825:40 | literal | use: .replace(regex)
+regex: /^~(?=$|[\\/])/
+context:
+   822:       // `readBundles` passes the package name only for a package with a bundle patch.
+   823:       const packageName = packageManifest?.patch === true ? packageManifest.name ?? name : name
+   824:       const local = /^(file|link):(.*)$/s.exec(spec)
+>> 825:       const path = local?.[2]?.replace(/^~(?=$|[\\/])/, () => homedir())
+   826:       const localSpec = local === null || path === undefined ? undefined : `${String(local[1])}:${resolve(profileDir, path)}`
+   827:       const source = localSpec === undefined ? `${name}@${spec}` : packageName === name ? localSpec : `${name}@${localSpec}`
+
+### id 93 | berberine/mcp/src/creation.ts:857:49 | literal | use: regex.exec()
+regex: /^(?:file|link):(.+)$/s
+context:
+   854: 
+   855:   /** Whether the dependency spec `source` (`link:<path>` or `file:<path>`) is the agent folder of `slug`. */
+   856:   private async isAgentFolder(source: string | undefined, slug: string): Promise<boolean> {
+>> 857:     const local = source === undefined ? null : /^(?:file|link):(.+)$/s.exec(source)
+   858:     if (local?.[1] === undefined) return false
+   859:     // The profile can record the folder behind a link (on macOS /var is /private/var), so the real paths are compared.
+
+### id 94 | berberine/mcp/src/creation.ts:1009:44 | literal | use: regex.test()
+regex: /^\s+disabled: true$/m
+context:
+   1006:    */
+   1007:   private async removeBundleOf(slug: string, name: string): Promise<ChangeResult> {
+   1008:     const patch = await readFile(join(this.folderOfName(slug, name), 'cordis.patch.yml'), 'utf8').catch(() => '')
+>> 1009:     if (name !== legacyBundleName(slug) && /^\s+disabled: true$/m.test(patch)) {
+   1010:       const row = await this.rowOfName(name)
+   1011:       if (row?.enabled === true) {
+
+### id 95 | berberine/mcp/src/index.ts:86:23 | literal | use: const LOOPBACK_HOST
+regex: /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
+context:
+   83: const execFileAsync = promisify(execFile)
+   84: /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
+   85: const MAX_AGENTS = 64
+>> 86: const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
+   87: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
+   88: const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
+
+### id 96 | berberine/mcp/src/index.ts:87:21 | literal | use: const LOOPBACK_V4
+regex: /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
+context:
+   84: /** The token file keeps the newest agents up to this count; a new token drops the oldest (decision `widget.agent_identity`: tokens only name the caller). */
+   85: const MAX_AGENTS = 64
+   86: const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
+>> 87: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
+   88: const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
+   89: /** At least 16 random bytes as base64url (22 characters) or hex (32 characters). */
+
+### id 97 | berberine/mcp/src/index.ts:88:20 | literal | use: const AGENT_NAME
+regex: /^[\x20-\x7e]{1,64}$/
+context:
+   85: const MAX_AGENTS = 64
+   86: const LOOPBACK_HOST = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?$/i
+   87: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
+>> 88: const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
+   89: /** At least 16 random bytes as base64url (22 characters) or hex (32 characters). */
+   90: const CHALLENGE = /^[A-Za-z0-9_-]{22,256}$/
+
+### id 98 | berberine/mcp/src/index.ts:90:19 | literal | use: const CHALLENGE
+regex: /^[A-Za-z0-9_-]{22,256}$/
+context:
+   87: const LOOPBACK_V4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/
+   88: const AGENT_NAME = /^[\x20-\x7e]{1,64}$/
+   89: /** At least 16 random bytes as base64url (22 characters) or hex (32 characters). */
+>> 90: const CHALLENGE = /^[A-Za-z0-9_-]{22,256}$/
+   91: /** The slug pattern of the runtime (`berberine/widgets/src/index.ts`). */
+   92: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+
+### id 99 | berberine/mcp/src/index.ts:92:14 | literal | use: const SLUG
+regex: /^[a-z0-9][a-z0-9-]{0,62}$/
+context:
+   89: /** At least 16 random bytes as base64url (22 characters) or hex (32 characters). */
+   90: const CHALLENGE = /^[A-Za-z0-9_-]{22,256}$/
+   91: /** The slug pattern of the runtime (`berberine/widgets/src/index.ts`). */
+>> 92: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+   93: /**
+   94:  * The slug of the main widget, `MAIN_SLUG` of `@berberine/widgets`. Its actions change the settings and the other
+
+### id 100 | berberine/mcp/src/index.ts:627:19 | literal | use: regex.exec()
+regex: /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/
+context:
+   624: async function processStartMs(pid: number): Promise<number | undefined> {
+   625:   try {
+   626:     const { stdout } = await execFileAsync('ps', ['-o', 'etime=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C' } })
+>> 627:     const match = /^\s*(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)\s*$/.exec(stdout)
+   628:     if (match === null) return undefined
+   629:     const [, days = '0', hours = '0', minutes = '0', seconds = '0'] = match
+
+### id 101 | berberine/mcp/src/index.ts:986:19 | literal | use: regex.exec()
+regex: /^Bearer (\S+)$/
+context:
+   983:   }
+   984: 
+   985:   const agentOf = (authorization: string | undefined): (TokenRow & { token: string }) | undefined => {
+>> 986:     const token = /^Bearer (\S+)$/.exec(authorization ?? '')?.[1]
+   987:     if (token === undefined) return undefined
+   988:     const row = tokens.get(hashToken(token))
+
+### id 102 | berberine/mcp/src/index.ts:1336:46 | literal | use: regex.exec()
+regex: / reaches (.+?), outside the page folder/
+context:
+   1333:     const findings = fenceFindings(fence)
+   1334:     const count = fenceCount(fence)
+   1335:     if (count > 0) {
+>> 1336:       const path = (line: string): string => / reaches (.+?), outside the page folder/.exec(line)?.[1] ?? / the import (".+?")/.exec(line)?.[1] ?? line.split(': ')[0] ?? line
+   1337:       const first = findings.slice(0, 3).map(path).join(', ')
+   1338:       ctx.logger.warn(`mcp: the page of ${outcome.slug} installed with ${String(count)} fence warning(s): ${first}`)
+
+### id 103 | berberine/mcp/src/index.ts:1336:107 | literal | use: regex.exec()
+regex: / the import (".+?")/
+context:
+   1333:     const findings = fenceFindings(fence)
+   1334:     const count = fenceCount(fence)
+   1335:     if (count > 0) {
+>> 1336:       const path = (line: string): string => / reaches (.+?), outside the page folder/.exec(line)?.[1] ?? / the import (".+?")/.exec(line)?.[1] ?? line.split(': ')[0] ?? line
+   1337:       const first = findings.slice(0, 3).map(path).join(', ')
+   1338:       ctx.logger.warn(`mcp: the page of ${outcome.slug} installed with ${String(count)} fence warning(s): ${first}`)
+
+### id 104 | berberine/mcp/src/index.ts:1453:46 | literal | use: .replace(regex)
+regex: /[^a-z0-9]+/g
+context:
+   1450:       return
+   1451:     }
+   1452:     const token = randomBytes(24).toString('base64url')
+>> 1453:     const base = agent.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
+   1454:     const agentId = `${base}-${randomBytes(3).toString('hex')}`
+   1455:     const key = hashToken(token)
+
+### id 105 | berberine/mcp/src/index.ts:1453:74 | literal | use: .replace(regex)
+regex: /^-|-$/g
+context:
+   1450:       return
+   1451:     }
+   1452:     const token = randomBytes(24).toString('base64url')
+>> 1453:     const base = agent.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
+   1454:     const agentId = `${base}-${randomBytes(3).toString('hex')}`
+   1455:     const key = hashToken(token)
+
+### id 106 | berberine/mcp/src/page-build-child.ts:121:21 | literal | use: const CONFIG_READ
+regex: /^(?:package|tsconfig[^/]*|jsconfig[^/]*)\.json$/
+context:
+   118: }
+   119: 
+   120: /** The config files that the resolver and the TypeScript transform read on their own: allowed as plain reads. */
+>> 121: const CONFIG_READ = /^(?:package|tsconfig[^/]*|jsconfig[^/]*)\.json$/
+   122: /** A config file that PostCSS or Tailwind would load. The build has its own config, so a page may not have one. */
+   123: const CONFIG_FILE = /^(?:\.postcssrc|postcss\.config|tailwind\.config)(?:\.[^/]*)?$/i
+
+### id 107 | berberine/mcp/src/page-build-child.ts:123:21 | literal | use: const CONFIG_FILE
+regex: /^(?:\.postcssrc|postcss\.config|tailwind\.config)(?:\.[^/]*)?$/i
+context:
+   120: /** The config files that the resolver and the TypeScript transform read on their own: allowed as plain reads. */
+   121: const CONFIG_READ = /^(?:package|tsconfig[^/]*|jsconfig[^/]*)\.json$/
+   122: /** A config file that PostCSS or Tailwind would load. The build has its own config, so a page may not have one. */
+>> 123: const CONFIG_FILE = /^(?:\.postcssrc|postcss\.config|tailwind\.config)(?:\.[^/]*)?$/i
+   124: /** The stylesheet kinds that Vite or Tailwind reads. */
+   125: const STYLE_FILE = /\.(?:css|pcss|postcss|scss|sass|less|styl|stylus)$/i
+
+### id 108 | berberine/mcp/src/page-build-child.ts:125:20 | literal | use: const STYLE_FILE
+regex: /\.(?:css|pcss|postcss|scss|sass|less|styl|stylus)$/i
+context:
+   122: /** A config file that PostCSS or Tailwind would load. The build has its own config, so a page may not have one. */
+   123: const CONFIG_FILE = /^(?:\.postcssrc|postcss\.config|tailwind\.config)(?:\.[^/]*)?$/i
+   124: /** The stylesheet kinds that Vite or Tailwind reads. */
+>> 125: const STYLE_FILE = /\.(?:css|pcss|postcss|scss|sass|less|styl|stylus)$/i
+   126: 
+   127: /** Each file in the page folder, at any depth. */
+
+### id 109 | berberine/mcp/src/page-build-child.ts:153:57 | literal | use: .replace(regex)
+regex: /\/\*[\s\S]*?\*\//g
+context:
+   150:       continue
+   151:     }
+   152:     if (!STYLE_FILE.test(file)) continue
+>> 153:     const text = (await readFile(file, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+   154:     for (const match of text.matchAll(/@(plugin|config)\b/gi)) {
+   155:       problems.push(`${name(file)}: @${match[1] ?? ''} is not allowed in a page stylesheet. The build loads no plugin or config of the page.`)
+
+### id 110 | berberine/mcp/src/page-build-child.ts:154:39 | literal | use: .matchAll(regex)
+regex: /@(plugin|config)\b/gi
+context:
+   151:     }
+   152:     if (!STYLE_FILE.test(file)) continue
+   153:     const text = (await readFile(file, 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '')
+>> 154:     for (const match of text.matchAll(/@(plugin|config)\b/gi)) {
+   155:       problems.push(`${name(file)}: @${match[1] ?? ''} is not allowed in a page stylesheet. The build loads no plugin or config of the page.`)
+   156:     }
+
+### id 111 | berberine/mcp/src/page-build-child.ts:293:32 | literal | use: .replace(regex)
+regex: /\[plugin [^\]]+\]\s*/
+context:
+   290:   const value = error as { message?: unknown, id?: unknown, loc?: { file?: string, line?: number, column?: number } | undefined, errors?: unknown[] }
+   291:   const message = typeof value.message === 'string' ? value.message : String(error)
+   292:   // The message of a plugin error names the plugin; the text after the name is enough.
+>> 293:   const text = message.replace(/\[plugin [^\]]+\]\s*/, '').replaceAll(root, 'page/')
+   294:   const file = value.loc?.file ?? (typeof value.id === 'string' ? value.id : undefined)
+   295:   const place = file === undefined ? '' : `${file.replaceAll(root, 'page/')}${value.loc?.line === undefined ? '' : `:${String(value.loc.line)}:${String((value.loc.column ?? 0) + 1)}`}: `
+
+### id 112 | berberine/mcp/src/page-gate.ts:67:27 | literal | use: const PAGE_BUILD
+regex: /^page-[0-9a-f]{16}$/
+context:
+   64:  */
+   65: const ALLOWED_PREFIXES = ['@berberine/shell/ui/', '@berberine/shell/components/', '@quickdrawjs/core/', '@quickdrawjs/react/']
+   66: /** A built page in the folder of its slug: `page-<hash>`, and `page-<hash>.tmp` while the gates run. */
+>> 67: export const PAGE_BUILD = /^page-[0-9a-f]{16}$/
+   68: export const PAGE_BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/
+   69: 
+
+### id 113 | berberine/mcp/src/page-gate.ts:68:31 | literal | use: const PAGE_BUILD_TMP
+regex: /^page-[0-9a-f]{16}\.tmp$/
+context:
+   65: const ALLOWED_PREFIXES = ['@berberine/shell/ui/', '@berberine/shell/components/', '@quickdrawjs/core/', '@quickdrawjs/react/']
+   66: /** A built page in the folder of its slug: `page-<hash>`, and `page-<hash>.tmp` while the gates run. */
+   67: export const PAGE_BUILD = /^page-[0-9a-f]{16}$/
+>> 68: export const PAGE_BUILD_TMP = /^page-[0-9a-f]{16}\.tmp$/
+   69: 
+   70: const LINT_LIMIT_MS = 60_000
+
+### id 114 | berberine/mcp/src/page-gate.ts:274:105 | literal | use: .split(regex)
+regex: /[\\/]/
+context:
+   271:   await mkdir(stagingRoot, { recursive: true })
+   272:   const staging = await realpath(await mkdtemp(join(stagingRoot, 'stage-')))
+   273:   const page = join(staging, 'page')
+>> 274:   await cp(join(dir, 'page'), page, { recursive: true, filter: (source) => !relative(dir, source).split(/[\\/]/).includes('node_modules') })
+   275:   for (const [name, target] of Object.entries({ ...kit.extras, ...kit.core })) {
+   276:     const link = join(staging, 'node_modules', name)
+
+### id 115 | berberine/mcp/src/page-gate.ts:333:93 | literal | use: regex.test()
+regex: /^[^\s:]+:\d+:\d+: /
+context:
+   330:   })
+   331:   if (code === 0) return { gate: 'page-types', ok: true, ms: elapsed(started), diagnostics: [], warnings: [] }
+   332:   const strip = (line: string): string => line.replaceAll(`${staging}/`, '')
+>> 333:   const diagnostics = output.split('\n').map((line) => strip(line.trim())).filter((line) => /^[^\s:]+:\d+:\d+: /.test(line))
+   334:   if (diagnostics.length === 0) diagnostics.push(`oxlint exited with ${String(code)}: ${strip(output.trim()).slice(-600)}`)
+   335:   return { gate: 'page-types', ok: false, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings: [] }
+
+### id 116 | berberine/mcp/src/page-gate.ts:340:17 | literal | use: regex.exec()
+regex: /^(?:the page uses )?(\d+) more /
+context:
+   337: 
+   338: /** The count of a summary line of a fence cap, such as `3 more fence warning(s)`. Undefined for a finding. */
+   339: function summaryCount(line: string): number | undefined {
+>> 340:   const count = /^(?:the page uses )?(\d+) more /.exec(line)?.[1]
+   341:   return count === undefined ? undefined : Number(count)
+   342: }
+
+### id 117 | berberine/mcp/src/seed.ts:16:19 | literal | use: const SEED_SLUG
+regex: /^[a-z][a-z0-9-]{0,62}$/
+context:
+   13: /** The name of the seed record in the profile folder. */
+   14: export const SEED_RECORD = 'berberine-seed-widgets.json'
+   15: /** A seed folder name, which is also the slug of its widget. */
+>> 16: const SEED_SLUG = /^[a-z][a-z0-9-]{0,62}$/
+   17: 
+   18: export interface SeedDeps {
+
+### id 118 | berberine/mcp/src/testrun-child.ts:56:14 | literal | use: const SLUG
+regex: /^[a-z0-9][a-z0-9-]{0,62}$/
+context:
+   53: }
+   54: 
+   55: /** The rules of `buildRegistration` in `@berberine/widgets`. */
+>> 56: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+   57: const ACTION = /^[A-Za-z][A-Za-z0-9_]{0,62}$/
+   58: /** The catalog of a definition with no `catalog`, `DEFAULT_CATALOG` of `@berberine/widgets`. */
+
+### id 119 | berberine/mcp/src/testrun-child.ts:57:16 | literal | use: const ACTION
+regex: /^[A-Za-z][A-Za-z0-9_]{0,62}$/
+context:
+   54: 
+   55: /** The rules of `buildRegistration` in `@berberine/widgets`. */
+   56: const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/
+>> 57: const ACTION = /^[A-Za-z][A-Za-z0-9_]{0,62}$/
+   58: /** The catalog of a definition with no `catalog`, `DEFAULT_CATALOG` of `@berberine/widgets`. */
+   59: const DEFAULT_CATALOG = 'shadcn-widgets@1'
+
+### id 120 | berberine/mcp/src/testrun-child.ts:67:20 | literal | use: const GLYPH_TEXT
+regex: /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u
+context:
+   64: const ICON_RULE = 'is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji'
+   65: const COLOR_RULE = 'is a hex colour "#RRGGBB", such as "#3A7BD5"'
+   66: /** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols, at most 8 code points. */
+>> 67: const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u
+   68: /** A part of an emoji: a pictograph, emoji presentation, an emoji modifier, a regional indicator, U+FE0F, or U+20E3. */
+   69: const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
+
+### id 121 | berberine/mcp/src/testrun-child.ts:69:20 | literal | use: const EMOJI_PART
+regex: /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
+context:
+   66: /** The rule of a glyph of `parseIcon` of `@berberine/widgets`: one or two graphemes, of letters, digits, marks, punctuation, or symbols, at most 8 code points. */
+   67: const GLYPH_TEXT = /^[\p{L}\p{N}\p{P}\p{S}][\p{L}\p{N}\p{M}\p{P}\p{S}]{0,7}$/u
+   68: /** A part of an emoji: a pictograph, emoji presentation, an emoji modifier, a regional indicator, U+FE0F, or U+20E3. */
+>> 69: const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}]/u
+   70: const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
+   71: const ACTION_LIMIT_MS = 1_000
+
+### id 122 | berberine/mcp/src/testrun-child.ts:131:61 | literal | use: regex.test()
+regex: /^#[0-9A-Fa-f]{6}$/u
+context:
+   128:   if (resizable !== undefined && typeof resizable !== 'boolean') throw new TypeError(`widgets: ${slug}: window.resizable must be true or false`)
+   129:   if (chip !== undefined && (typeof chip !== 'string' || chip === '')) throw new TypeError(`widgets: ${slug}: window.chip must be the name of one key of the state, a non-empty string`)
+   130:   if (icon !== undefined && !lookIcon(icon)) throw new TypeError(`widgets: ${slug}: window.icon ${ICON_RULE}`)
+>> 131:   if (color !== undefined && !(typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/u.test(color))) throw new TypeError(`widgets: ${slug}: window.color ${COLOR_RULE}`)
+   132: }
+   133: 
+
+### id 123 | berberine/mcp/widget/seed/canvas/src/index.ts:50:13 | literal | use: regex.exec()
+regex: /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i
+context:
+   47: const SHAPE_TYPES = ['geo', 'text', 'note', 'arrow', 'line', 'draw', 'highlight', 'image'] as const
+   48: 
+   49: const rgb = (hex: string): [number, number, number] | null => {
+>> 50:   const m = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(hex.trim())
+   51:   if (m === null) return null
+   52:   const h = m[1]!.length === 3 ? m[1]!.split('').map((c) => c + c).join('') : m[1]!
+
+### id 124 | berberine/shell/scripts/guide.ts:29:11 | literal | use: property find
+regex: /Pass one @-prefixed step bare, e\.g\. Button\("Ask", @ToAssistant\("Tell me more"\)\)\. Put several steps in Action\(\[\.\.\.\]\), e\.g\. Button\("Read", Action\(\[@OpenUrl\("https:\/\/example\.com"\), @ToAssistant\("Summarize this page"\)\]\)\)\. Steps execute in order\.\nButtons without an action
+context:
+   26: const EDITS: { find: string | RegExp, replace: string }[] = [
+   27:   { find: ', @ToAssistant, @OpenUrl', replace: '' },
+   28:   {
+>> 29:     find: /Pass one @-prefixed step bare, e\.g\. Button\("Ask", @ToAssistant\("Tell me more"\)\)\. Put several steps in Action\(\[\.\.\.\]\), e\.g\. Button\("Read", Action\(\[@OpenUrl\("https:\/\/example\.com"\), @ToAssistant\("Summarize this page"\)\]\)\)\. S
+   30:     replace: 'Pass one @-prefixed step bare, e.g. Button("Add", @Run(add)). Put several steps in Action([...]), e.g. Button("Add", Action([@Run(add), @Run(s)])). Steps execute in order.',
+   31:   },
+
+### id 125 | berberine/shell/scripts/guide.ts:32:11 | literal | use: property find
+regex: /^- @ToAssistant\(.*\n/m
+context:
+   29:     find: /Pass one @-prefixed step bare, e\.g\. Button\("Ask", @ToAssistant\("Tell me more"\)\)\. Put several steps in Action\(\[\.\.\.\]\), e\.g\. Button\("Read", Action\(\[@OpenUrl\("https:\/\/example\.com"\), @ToAssistant\("Summarize this page"\)\]\)\)\. S
+   30:     replace: 'Pass one @-prefixed step bare, e.g. Button("Add", @Run(add)). Put several steps in Action([...]), e.g. Button("Add", Action([@Run(add), @Run(s)])). Steps execute in order.',
+   31:   },
+>> 32:   { find: /^- @ToAssistant\(.*\n/m, replace: '' },
+   33:   { find: /^- @OpenUrl\(.*\n/m, replace: '' },
+   34:   { find: /\n\nExample — simple nav:\n```\n.*@OpenUrl.*\n```/, replace: '' },
+
+### id 126 | berberine/shell/scripts/guide.ts:33:11 | literal | use: property find
+regex: /^- @OpenUrl\(.*\n/m
+context:
+   30:     replace: 'Pass one @-prefixed step bare, e.g. Button("Add", @Run(add)). Put several steps in Action([...]), e.g. Button("Add", Action([@Run(add), @Run(s)])). Steps execute in order.',
+   31:   },
+   32:   { find: /^- @ToAssistant\(.*\n/m, replace: '' },
+>> 33:   { find: /^- @OpenUrl\(.*\n/m, replace: '' },
+   34:   { find: /\n\nExample — simple nav:\n```\n.*@OpenUrl.*\n```/, replace: '' },
+   35:   {
+
+### id 127 | berberine/shell/scripts/guide.ts:34:11 | literal | use: property find
+regex: /\n\nExample — simple nav:\n```\n.*@OpenUrl.*\n```/
+context:
+   31:   },
+   32:   { find: /^- @ToAssistant\(.*\n/m, replace: '' },
+   33:   { find: /^- @OpenUrl\(.*\n/m, replace: '' },
+>> 34:   { find: /\n\nExample — simple nav:\n```\n.*@OpenUrl.*\n```/, replace: '' },
+   35:   {
+   36:     find: /^2\. Create a Select with name, items, and binding: .*\n3\. Wrap in FormControl for a label: .*\n4\. Pass \$dateRange in Query args: .*\n5\. When the user changes the Select, .*$/m,
+
+### id 128 | berberine/shell/scripts/guide.ts:36:11 | literal | use: property find
+regex: /^2\. Create a Select with name, items, and binding: .*\n3\. Wrap in FormControl for a label: .*\n4\. Pass \$dateRange in Query args: .*\n5\. When the user changes the Select, .*$/m
+context:
+   33:   { find: /^- @OpenUrl\(.*\n/m, replace: '' },
+   34:   { find: /\n\nExample — simple nav:\n```\n.*@OpenUrl.*\n```/, replace: '' },
+   35:   {
+>> 36:     find: /^2\. Create a Select with name, items, and binding: .*\n3\. Wrap in FormControl for a label: .*\n4\. Pass \$dateRange in Query args: .*\n5\. When the user changes the Select, .*$/m,
+   37:     replace: [
+   38:       '2. Create a Select with a label, the options, and the $variable as its value: `Select("Date range", [{value: "7", label: "Last 7 days"}, {value: "14", label: "Last 14 days"}], $dateRange)`',
+
+### id 129 | berberine/shell/scripts/guide.ts:48:11 | literal | use: property find
+regex: /^## Forms\n\nSimple form — no \$bindings needed\.[\s\S]*?blocks submit when validation fails\.$/m
+context:
+   45:     replace: '- $variables must be bound to a Select/Input component via its value argument, the third argument of Select and of Input, to be interactive',
+   46:   },
+   47:   {
+>> 48:     find: /^## Forms\n\nSimple form — no \$bindings needed\.[\s\S]*?blocks submit when validation fails\.$/m,
+   49:     replace: [
+   50:       '## Forms',
+
+### id 130 | berberine/shell/scripts/guide.ts:85:14 | literal | use: regex.exec()
+regex: /@ToAssistant|@OpenUrl|ENTIRE response|SelectItem|FormControl|Form\(/
+context:
+   82:   // A function gives the replacement as it is: a `$` in the text is not a replacement pattern.
+   83:   text = text.replace(find, () => replace)
+   84: }
+>> 85: const left = /@ToAssistant|@OpenUrl|ENTIRE response|SelectItem|FormControl|Form\(/.exec(text)
+   86: if (left !== null) throw new Error(`guide: the text still has ${left[0]}; update scripts/guide.ts`)
+   87: 
+
+### id 131 | berberine/shell/scripts/skins.ts:43:48 | literal | use: regex.exec()
+regex: /^\{([^{}]+)\}$/
+context:
+   40: /** The CSS value: `var()` for a value that is one alias, else the value. */
+   41: function cssValue(token: TransformedToken): string {
+   42:   const original: unknown = token.original.$value ?? token.original.value
+>> 43:   const alias = typeof original === 'string' ? /^\{([^{}]+)\}$/.exec(original) : null
+   44:   if (alias !== null) return `var(--${alias[1]?.split('.').pop() ?? ''})`
+   45:   return String(token.$value ?? token.value)
+
+### id 132 | berberine/shell/src/main-widget/custom-agents.tsx:29:37 | literal | use: .replace(regex)
+regex: /[^a-z0-9]+/gu
+context:
+   26:  * A `-` at the start or at the end goes away. It is `customAgentId` of main, which keeps the record.
+   27:  */
+   28: export function customAgentId(name: string): string {
+>> 29:   return name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '')
+   30: }
+   31: 
+
+### id 133 | berberine/shell/src/main-widget/custom-agents.tsx:29:66 | literal | use: .replace(regex)
+regex: /^-|-$/gu
+context:
+   26:  * A `-` at the start or at the end goes away. It is `customAgentId` of main, which keeps the record.
+   27:  */
+   28: export function customAgentId(name: string): string {
+>> 29:   return name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '')
+   30: }
+   31: 
+
+### id 134 | berberine/shell/src/main-widget/custom-agents.tsx:41:45 | literal | use: regex.test()
+regex: /^[\w./~+-]+$/u
+context:
+   38: }
+   39: 
+   40: /** `text` as one word of a shell command line. */
+>> 41: const shellWord = (text: string): string => /^[\w./~+-]+$/u.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`
+   42: 
+   43: /** The two forms of the entry of a custom agent (`first_run.agents.custom`): the JSON of `mcpServers`, and the command line. */
+
+### id 135 | berberine/shell/src/main-widget/look-icon.tsx:31:30 | literal | use: .split(regex)
+regex: /[\s_-]+/u
+context:
+   28:  * "M". A title with no letter and no digit gives the first letter of the slug.
+   29:  */
+   30: export function defaultGlyph(title: string, slug: string): string {
+>> 31:   const firsts = title.split(/[\s_-]+/u).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []).slice(0, 2)
+   32:   const letters = firsts.length > 0 ? firsts : [/\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)]
+   33:   return letters.map((letter) => {
+
+### id 136 | berberine/shell/src/main-widget/look-icon.tsx:31:60 | literal | use: regex.exec()
+regex: /[\p{L}\p{N}]/u
+context:
+   28:  * "M". A title with no letter and no digit gives the first letter of the slug.
+   29:  */
+   30: export function defaultGlyph(title: string, slug: string): string {
+>> 31:   const firsts = title.split(/[\s_-]+/u).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []).slice(0, 2)
+   32:   const letters = firsts.length > 0 ? firsts : [/\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)]
+   33:   return letters.map((letter) => {
+
+### id 137 | berberine/shell/src/main-widget/look-icon.tsx:32:49 | literal | use: regex.exec()
+regex: /\p{L}/u
+context:
+   29:  */
+   30: export function defaultGlyph(title: string, slug: string): string {
+   31:   const firsts = title.split(/[\s_-]+/u).flatMap((word) => /[\p{L}\p{N}]/u.exec(word)?.[0] ?? []).slice(0, 2)
+>> 32:   const letters = firsts.length > 0 ? firsts : [/\p{L}/u.exec(slug)?.[0] ?? slug.charAt(0)]
+   33:   return letters.map((letter) => {
+   34:     const point = letter.toUpperCase().codePointAt(0)
+
+### id 138 | berberine/shell/src/main-widget/look-pickers.tsx:33:18 | literal | use: const FULL_HEX
+regex: /^#[0-9a-f]{6}$/iu
+context:
+   30: /** The wait after the last move of the colour picker before the page stores the colour. */
+   31: const COLOR_SETTLE_MS = 250
+   32: /** A complete hex colour. The hex field of `react-colorful` also gives the short form `#RGB` while the operator types. */
+>> 33: const FULL_HEX = /^#[0-9a-f]{6}$/iu
+   34: 
+   35: /** The Lucide names that match `query`: each word of the query is in the name. An empty query gives the first names. */
+
+### id 139 | berberine/shell/src/main-widget/look-pickers.tsx:37:50 | literal | use: .split(regex)
+regex: /[\s-]+/u
+context:
+   34: 
+   35: /** The Lucide names that match `query`: each word of the query is in the name. An empty query gives the first names. */
+   36: export function matchIcons(query: string, names: readonly string[] = iconNames): string[] {
+>> 37:   const words = query.trim().toLowerCase().split(/[\s-]+/u).filter((word) => word !== '')
+   38:   return names.filter((name) => words.every((word) => name.includes(word)))
+   39: }
+
+### id 140 | berberine/shell/src/main-widget/look-pickers.tsx:47:43 | literal | use: .split(regex)
+regex: /[^\p{L}\p{N}]+/u
+context:
+   44:  * `music-2`, and `list-music` first.
+   45:  */
+   46: export function suggestIcons(title: string, names: readonly string[] = iconNames): string[] {
+>> 47:   const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
+   48:   const fits = (part: string): boolean => words.some((word) => part === word || (word.length >= 3 && part.startsWith(word)))
+   49:   const known = new Set(names)
+
+### id 141 | berberine/shell/src/ui/chart.tsx:52:51 | literal | use: .replace(regex)
+regex: /:/g
+context:
+   49:   children: React.ComponentProps<typeof RechartsPrimitive.ResponsiveContainer>["children"];
+   50: }) {
+   51:   const uniqueId = React.useId();
+>> 52:   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
+   53: 
+   54:   return (
+
+### id 142 | berberine/shell/tests/chart-fragments.spec.mjs:23:27 | literal | use: .toMatch(regex)
+regex: /^19\./
+context:
+   20: })
+   21: 
+   22: it('runs with the React 19 of the shell', () => {
+>> 23:   expect(version).toMatch(/^19\./)
+   24: })
+   25: 
+
+### id 143 | berberine/shell/tests/connect-custom.spec.mjs:73:60 | literal | use: .toMatch(regex)
+regex: /more than 48/
+context:
+   70:   it('takes 1 to 48 characters, and refuses the ID of a named agent and berberine-check', () => {
+   71:     expect(customIdProblem('a', NAMED)).toBeUndefined()
+   72:     expect(customIdProblem('a'.repeat(48), NAMED)).toBeUndefined()
+>> 73:     expect(customIdProblem('a'.repeat(49), NAMED)).toMatch(/more than 48/)
+   74:     expect(customIdProblem('', NAMED)).toMatch(/at least one/)
+   75:     expect(customIdProblem('cursor', NAMED)).toMatch(/ID cursor/)
+
+### id 144 | berberine/shell/tests/connect-custom.spec.mjs:74:48 | literal | use: .toMatch(regex)
+regex: /at least one/
+context:
+   71:     expect(customIdProblem('a', NAMED)).toBeUndefined()
+   72:     expect(customIdProblem('a'.repeat(48), NAMED)).toBeUndefined()
+   73:     expect(customIdProblem('a'.repeat(49), NAMED)).toMatch(/more than 48/)
+>> 74:     expect(customIdProblem('', NAMED)).toMatch(/at least one/)
+   75:     expect(customIdProblem('cursor', NAMED)).toMatch(/ID cursor/)
+   76:     expect(customIdProblem('berberine-check', NAMED)).toMatch(/berberine-check/)
+
+### id 145 | berberine/shell/tests/connect-custom.spec.mjs:75:54 | literal | use: .toMatch(regex)
+regex: /ID cursor/
+context:
+   72:     expect(customIdProblem('a'.repeat(48), NAMED)).toBeUndefined()
+   73:     expect(customIdProblem('a'.repeat(49), NAMED)).toMatch(/more than 48/)
+   74:     expect(customIdProblem('', NAMED)).toMatch(/at least one/)
+>> 75:     expect(customIdProblem('cursor', NAMED)).toMatch(/ID cursor/)
+   76:     expect(customIdProblem('berberine-check', NAMED)).toMatch(/berberine-check/)
+   77:   })
+
+### id 146 | berberine/shell/tests/connect-custom.spec.mjs:76:63 | literal | use: .toMatch(regex)
+regex: /berberine-check/
+context:
+   73:     expect(customIdProblem('a'.repeat(49), NAMED)).toMatch(/more than 48/)
+   74:     expect(customIdProblem('', NAMED)).toMatch(/at least one/)
+   75:     expect(customIdProblem('cursor', NAMED)).toMatch(/ID cursor/)
+>> 76:     expect(customIdProblem('berberine-check', NAMED)).toMatch(/berberine-check/)
+   77:   })
+   78: })
+
+### id 147 | berberine/shell/tests/connect-custom.spec.mjs:100:89 | literal | use: .toMatch(regex)
+regex: /ID cursor/
+context:
+   97:     const other = node.querySelector('[data-brne=custom-new]')
+   98:     expect(other.querySelector('[data-brne=custom-forms]')).toBeNull()
+   99:     type(other.querySelector('[data-brne=custom-name]'), 'Cursor')
+>> 100:     expect(other.querySelector('[data-brne=custom-name-problem]')?.textContent).toMatch(/ID cursor/)
+   101:     expect(other.querySelector('[data-brne=custom-forms]')).toBeNull()
+   102:     type(other.querySelector('[data-brne=custom-name]'), 'My Agent')
+
+### id 148 | berberine/shell/tests/connect-custom.spec.mjs:137:87 | literal | use: .toMatch(regex)
+regex: /does not change the config/
+context:
+   134:     expect(state('old-call')).toBe('waiting')
+   135:     const goose = node.querySelector('[data-brne=custom-agent][data-app=goose]')
+   136:     expect(goose.querySelector('[data-brne=custom-command]').textContent).toBe(`${FIXED} --app goose`)
+>> 137:     expect(goose.querySelector('[data-brne=custom-forget-note]').textContent).toMatch(/does not change the config/)
+   138:     await act(async () => { goose.querySelector('[data-brne=custom-forget]').click() })
+   139:     expect(calls).toEqual([{ name: 'forgetCustomAgent', args: { id: 'goose' } }])
+
+### id 149 | berberine/shell/tests/connect-custom.spec.mjs:150:81 | literal | use: .toMatch(regex)
+regex: /does not parse/
+context:
+   147: 
+   148:   it('shows the problem of a record that does not parse', () => {
+   149:     const node = render({ adapterPath: FIXED, agents: [], problem: 'custom-agents.json does not parse' })
+>> 150:     expect(node.querySelector('[data-brne=main-problem]')?.textContent).toMatch(/does not parse/)
+   151:   })
+   152: })
+
+### id 150 | berberine/shell/tests/contrast.spec.mjs:16:72 | literal | use: .replace(regex)
+regex: /\/\*[\s\S]*?\*\//g
+context:
+   13: import { describe, expect, it } from 'vitest'
+   14: 
+   15: const SHELL = fileURLToPath(new URL('../', import.meta.url))
+>> 16: const read = (path) => readFileSync(`${SHELL}${path}`, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+   17: 
+   18: /** The declarations of the first rule whose selector is exactly `selector`. */
+
+### id 151 | berberine/shell/tests/contrast.spec.mjs:20:36 | literal | use: .replace(regex)
+regex: /[[\]]/g
+context:
+   17: 
+   18: /** The declarations of the first rule whose selector is exactly `selector`. */
+   19: function block(css, selector, must) {
+>> 20:   const escaped = selector.replace(/[[\]]/g, '\\$&')
+   21:   for (const match of css.matchAll(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+   22:     if (must === undefined || match[1].includes(must)) {
+
+### id 152 | berberine/shell/tests/contrast.spec.mjs:21:36 | new RegExp | use: .matchAll(regex)
+regex: new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g')
+context:
+   18: /** The declarations of the first rule whose selector is exactly `selector`. */
+   19: function block(css, selector, must) {
+   20:   const escaped = selector.replace(/[[\]]/g, '\\$&')
+>> 21:   for (const match of css.matchAll(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+   22:     if (must === undefined || match[1].includes(must)) {
+   23:       return Object.fromEntries([...match[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+
+### id 153 | berberine/shell/tests/contrast.spec.mjs:23:55 | literal | use: .matchAll(regex)
+regex: /(--[\w-]+)\s*:\s*([^;]+);/g
+context:
+   20:   const escaped = selector.replace(/[[\]]/g, '\\$&')
+   21:   for (const match of css.matchAll(new RegExp(`(?:^|[}\\s])${escaped}\\s*\\{([^}]*)\\}`, 'g'))) {
+   22:     if (must === undefined || match[1].includes(must)) {
+>> 23:       return Object.fromEntries([...match[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]))
+   24:     }
+   25:   }
+
+### id 154 | berberine/shell/tests/contrast.spec.mjs:32:20 | literal | use: regex.exec()
+regex: /@media \(prefers-color-scheme: dark\)\s*\{([\s\S]*)\}\s*$/
+context:
+   29: const TOKENS = read('src/berberine-tokens.css')
+   30: const PRIMITIVES = block(TOKENS, ':root')
+   31: const LIGHT = { ...PRIMITIVES, ...block(TOKENS, 'body') }
+>> 32: const DARK_MEDIA = /@media \(prefers-color-scheme: dark\)\s*\{([\s\S]*)\}\s*$/.exec(TOKENS)
+   33: if (DARK_MEDIA === null) throw new Error('src/berberine-tokens.css has no @media (prefers-color-scheme: dark) block at its end')
+   34: const DARK = { ...LIGHT, ...block(DARK_MEDIA[1], 'body') }
+
+### id 155 | berberine/shell/tests/contrast.spec.mjs:43:15 | literal | use: regex.exec()
+regex: /^#([0-9a-f]{6})$/i
+context:
+   40: /** The sRGB colour of `value` in `vars`: a hex colour, a `var()`, or a `color-mix(in srgb, a p%, b)`. */
+   41: function resolve(value, vars, seen = []) {
+   42:   const text = value.trim()
+>> 43:   const hex = /^#([0-9a-f]{6})$/i.exec(text)
+   44:   if (hex !== null) return [0, 2, 4].map((at) => parseInt(hex[1].slice(at, at + 2), 16))
+   45:   const ref = /^var\((--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(text)
+

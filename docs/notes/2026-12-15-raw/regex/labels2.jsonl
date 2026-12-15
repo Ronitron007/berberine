@@ -1,0 +1,155 @@
+{"id": 156, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS var() value in a contrast test; captures name and fallback"}
+{"id": 157, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS color-mix() value; captures both colours and the percentage"}
+{"id": 158, "target": "plain-text", "label": "3", "confidence": "sure", "note": "agent display name; non-alphanumeric runs replaced to make an id"}
+{"id": 159, "target": "css", "label": "NOT", "confidence": "sure", "note": "first line of generated CSS token sheet read from disk"}
+{"id": 160, "target": "command-line", "label": "NOT", "confidence": "sure", "note": "one command argument, tested to decide shell quoting"}
+{"id": 161, "target": "plain-text", "label": "3", "confidence": "sure", "note": "agent display name; non-alphanumeric runs replaced to make an id"}
+{"id": 162, "target": "plain-text", "label": "3", "confidence": "sure", "note": "leading and trailing hyphen stripped from the slugified name"}
+{"id": 163, "target": "plain-text", "label": "3", "confidence": "sure", "note": "trailing line break stripped from serialized YAML text"}
+{"id": 164, "target": "json", "label": "NOT", "confidence": "sure", "note": "JSON-with-comments config text; captures the first indent"}
+{"id": 165, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; slug captured with exec"}
+{"id": 166, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; prefix test, not anchored at the end"}
+{"id": 167, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; prefix test, not anchored at the end"}
+{"id": 168, "target": "flat-field", "label": "2", "confidence": "sure", "note": "widget slug, whole-value validity test"}
+{"id": 169, "target": "flat-field", "label": "2", "confidence": "sure", "note": "action name, whole-value validity test"}
+{"id": 170, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; agent slug captured and used"}
+{"id": 171, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; prefix test, not anchored at the end"}
+{"id": 172, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; prefix test, not anchored at the end"}
+{"id": 173, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "Loader row id; slug captured and returned"}
+{"id": 174, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "V8 stack trace line; captures the file location"}
+{"id": 175, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "V8 stack trace line; captures the file location"}
+{"id": 176, "target": "flat-field", "label": "2", "confidence": "sure", "note": "hex colour field in a zod schema, whole-value check"}
+{"id": 177, "target": "flat-field", "label": "2", "confidence": "sure", "note": "Lucide icon name, whole-value validity test"}
+{"id": 178, "target": "flat-field", "label": "2", "confidence": "sure", "note": "glyph text of at most 8 code points, whole-value validity test"}
+{"id": 179, "target": "flat-field", "label": "NOT", "confidence": "unsure", "note": "glyph text; unanchored character-class test for any emoji part"}
+{"id": 180, "target": "flat-field", "label": "2", "confidence": "sure", "note": "hex colour value, whole-value validity test"}
+{"id": 181, "target": "plain-text", "label": "3", "confidence": "sure", "note": "widget title split on whitespace, underscore and hyphen runs"}
+{"id": 182, "target": "plain-text", "label": "NOT", "confidence": "unsure", "note": "one word of a title; takes the first letter or digit matched"}
+{"id": 183, "target": "flat-field", "label": "NOT", "confidence": "unsure", "note": "widget slug; takes the first letter matched"}
+{"id": 184, "target": "error-message", "label": "NOT", "confidence": "sure", "note": "SQLite error message in production code; decides if database is locked"}
+{"id": 185, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon and lucide"}
+{"id": 186, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 187, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 188, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 189, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 190, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 191, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 192, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 193, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.icon"}
+{"id": 194, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says window.color is a hex colour"}
+{"id": 195, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error names window.color"}
+{"id": 196, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says unknown field layer"}
+{"id": 197, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says names no field"}
+{"id": 198, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error starts with color is a hex colour"}
+{"id": 199, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS property name of a declaration; mask properties"}
+{"id": 200, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS values and class strings; finds a hex colour"}
+{"id": 201, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS values and class strings; finds a colour function"}
+{"id": 202, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "JSX attribute name taken from the TypeScript AST"}
+{"id": 203, "target": "css", "label": "NOT", "confidence": "sure", "note": "style object key (CSS property name) taken from the TypeScript AST"}
+{"id": 204, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind colour class name; pattern built from string parts"}
+{"id": 205, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS custom property name of the Tailwind palette"}
+{"id": 206, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS selector or string literal; finds a .dark selector"}
+{"id": 207, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS selector, at-rule params or string literal; finds dark-theme attribute"}
+{"id": 208, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind class name; shadow- prefix except shadow-none"}
+{"id": 209, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind class name; ring- prefix"}
+{"id": 210, "target": "plain-text", "label": "3", "confidence": "sure", "note": "class-list string literal split on whitespace"}
+{"id": 211, "target": "plain-text", "label": "NOT", "confidence": "unsure", "note": "class-list template part split on whitespace; separators kept by capture group"}
+{"id": 212, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS sheet text; captures each class name in selectors"}
+{"id": 213, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS class name; undoes CSS escapes through capture groups"}
+{"id": 214, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS value or class string; captures custom property names"}
+{"id": 215, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS custom property name; prefix test"}
+{"id": 216, "target": "source-code", "label": "NOT", "confidence": "unsure", "note": "property name source text from the AST; quote characters stripped"}
+{"id": 217, "target": "css", "label": "NOT", "confidence": "unsure", "note": "trimmed string literal; whole-value test for a hex colour"}
+{"id": 218, "target": "plain-text", "label": "3", "confidence": "sure", "note": "string literal split on whitespace into class tokens"}
+{"id": 219, "target": "css", "label": "NOT", "confidence": "unsure", "note": "token of a colour string; trailing comma or semicolon stripped"}
+{"id": 220, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind utility; captures the arbitrary value in brackets"}
+{"id": 221, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind arbitrary value; custom property names removed"}
+{"id": 222, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind arbitrary value; alphabetic words pulled out"}
+{"id": 223, "target": "css", "label": "NOT", "confidence": "unsure", "note": "Tailwind class; leading important mark stripped"}
+{"id": 224, "target": "css", "label": "NOT", "confidence": "unsure", "note": "Tailwind class; trailing important mark stripped"}
+{"id": 225, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind variant prefix of a class; finds the dark: variant"}
+{"id": 226, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind class name; text-destructive with optional opacity"}
+{"id": 227, "target": "css", "label": "NOT", "confidence": "sure", "note": "Tailwind class name; pattern built from palette entry names"}
+{"id": 228, "target": "css", "label": "NOT", "confidence": "sure", "note": "palette entry name; hyphens escaped to build another regex"}
+{"id": 229, "target": "css", "label": "NOT", "confidence": "sure", "note": "params of a CSS @custom-variant rule"}
+{"id": 230, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS declaration value; var() calls removed"}
+{"id": 231, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS declaration value; alphabetic words pulled out"}
+{"id": 232, "target": "path", "label": "NOT", "confidence": "sure", "note": "file path; .ts or .tsx extension test"}
+{"id": 233, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name; .ts, .tsx or .css extension test"}
+{"id": 234, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout; waits until the tokened local URL is printed"}
+{"id": 235, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "warning lines from widget_install; filters out one expected warning"}
+{"id": 236, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts error message of a refused record names record 0"}
+{"id": 237, "target": "flat-field", "label": "2", "confidence": "sure", "note": "git commit SHA, whole-value validity test"}
+{"id": 238, "target": "date-time", "label": "NOT", "confidence": "sure", "note": "changelog date string; YYYY-MM-DD whole-value test"}
+{"id": 239, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says clean"}
+{"id": 240, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says disagrees"}
+{"id": 241, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says disagrees"}
+{"id": 242, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says different commit"}
+{"id": 243, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says JSON array"}
+{"id": 244, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says duplicate version"}
+{"id": 245, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says YYYY-MM-DD"}
+{"id": 246, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says non-empty"}
+{"id": 247, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout; waits until the tokened local URL is printed"}
+{"id": 248, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts thrown error says HTTPS origin"}
+{"id": 249, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts error message names the setting; regex built from setting name"}
+{"id": 250, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "workflow YAML file text; asserts other triggers are absent"}
+{"id": 251, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts release.json path is named"}
+{"id": 252, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts changelog.json path is named"}
+{"id": 253, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the lock mkdir loop"}
+{"id": 254, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the owner-file printf command"}
+{"id": 255, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "workflow YAML file text; asserts rmdir and LOCK_TAKEN are absent"}
+{"id": 256, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the preflight cleanup command line"}
+{"id": 257, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the after-run cleanup command line"}
+{"id": 258, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the releases prefix assignment"}
+{"id": 259, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the candidates prefix assignment"}
+{"id": 260, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the files array assignment"}
+{"id": 261, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts receipt is appended to files array"}
+{"id": 262, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the upload command line"}
+{"id": 263, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts the promote command"}
+{"id": 264, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts gh release create"}
+{"id": 265, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "shell script of a workflow step; asserts no disk image or zip names"}
+{"id": 266, "target": "path", "label": "NOT", "confidence": "sure", "note": "path setting of an upload-artifact workflow step"}
+{"id": 267, "target": "version", "label": "NOT", "confidence": "unsure", "note": "workflow action reference owner/repo@sha; whole-value assertion"}
+{"id": 268, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "workflow YAML file text; captures secret names"}
+{"id": 269, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "built index.html text; captures the module script src"}
+{"id": 270, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout; waits until the tokened local URL is printed"}
+{"id": 271, "target": "program-output", "label": "4", "confidence": "sure", "note": "host stdout; waits for and asserts the token error log line"}
+{"id": 272, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout; waits until the tokened local URL is printed"}
+{"id": 273, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "child stderr; inspector ws:// URL taken from the match"}
+{"id": 274, "target": "version", "label": "NOT", "confidence": "sure", "note": "react-is version string; major 19 prefix test"}
+{"id": 275, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout; waits until the tokened local URL is printed"}
+{"id": 276, "target": "path", "label": "NOT", "confidence": "sure", "note": "folder names in the kit versions directory; digits-only test"}
+{"id": 277, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "pnpm-workspace.yaml text; asserts the minimumReleaseAge line"}
+{"id": 278, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "pnpm-workspace.yaml text; asserts the dangerouslyAllowAllBuilds line"}
+{"id": 279, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency version in package.json; 2.x.y shape test"}
+{"id": 280, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency version in package.json; 4.x.y shape test"}
+{"id": 281, "target": "version", "label": "NOT", "confidence": "sure", "note": "refused package spec name@version; core-js prefix test"}
+{"id": 282, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "pnpm.log text written by pnpm; asserts core-js postinstall line"}
+{"id": 283, "target": "path", "label": "NOT", "confidence": "sure", "note": "folder names in node_modules/.pnpm; react@ or react-dom@ prefix"}
+{"id": 284, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency version in package.json; 3.x.y shape test"}
+{"id": 285, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts host log says kit version 6 is ready"}
+{"id": 286, "target": "program-output", "label": "4", "confidence": "sure", "note": "host log of this start; polled and asserted for kit start wording"}
+{"id": 287, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts kit-unavailable error message says its start runs"}
+{"id": 288, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts next step text of the error says again"}
+{"id": 289, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts host log says a kit version is ready"}
+{"id": 290, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency version in package.json; starts-with-digit test"}
+{"id": 291, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency version in package.json; starts-with-digit test"}
+{"id": 292, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts next step text of the error says again"}
+{"id": 293, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host log; captures the pnpm version from the ready line"}
+{"id": 294, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts kit unavailable reason names the offline install failure"}
+{"id": 295, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts next step text of server-stopped error"}
+{"id": 296, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; allowed old-name span removed before the check"}
+{"id": 297, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; allowed old-name span removed before the check"}
+{"id": 298, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; allowed old-name span removed before the check"}
+{"id": 299, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; allowed old-name span removed before the check"}
+{"id": 300, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; finds the old product name"}
+{"id": 301, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "repo file lines and paths; finds old dw attribute and class prefixes"}
+{"id": 302, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "git grep output line; captures path, line number and text"}
+{"id": 303, "target": "date-time", "label": "NOT", "confidence": "sure", "note": "ISO timestamp; hyphens and colons removed"}
+{"id": 304, "target": "date-time", "label": "NOT", "confidence": "sure", "note": "ISO timestamp; milliseconds part removed"}
+{"id": 305, "target": "other", "label": "NOT", "confidence": "sure", "note": "HTTP Authorization header (AWS SigV4); captures the SignedHeaders list"}
+{"id": 306, "target": "source-code", "label": "NOT", "confidence": "unsure", "note": "generated Markdown release-notes file; asserts changelog sentence present"}
+{"id": 307, "target": "source-code", "label": "NOT", "confidence": "unsure", "note": "generated Markdown release-notes file; regex built from a sha256 value"}
+{"id": 308, "target": "source-code", "label": "NOT", "confidence": "unsure", "note": "generated Markdown release-notes file; regex built from an event key"}
+{"id": 309, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts rejection message says no entry for version 0.3.1"}
+{"id": 310, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts rejection message says missing in R2"}

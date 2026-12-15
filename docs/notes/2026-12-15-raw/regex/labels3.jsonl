@@ -1,0 +1,155 @@
+{"id": 311, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "S3 XML error response body; captures the Code element"}
+{"id": 312, "target": "version", "label": "NOT", "confidence": "sure", "note": "installed React package version string"}
+{"id": 313, "target": "version", "label": "NOT", "confidence": "sure", "note": "installed React package version string"}
+{"id": 314, "target": "version", "label": "NOT", "confidence": "sure", "note": "installed React package version string"}
+{"id": 315, "target": "path", "label": "NOT", "confidence": "sure", "note": "keychain file path from the keychain list"}
+{"id": 316, "target": "plain-text", "label": "3", "confidence": "sure", "note": "one line of security list-keychains output; strips surrounding quote characters"}
+{"id": 317, "target": "flat-field", "label": "2", "confidence": "sure", "note": "numeric field value read from the lock owner file"}
+{"id": 318, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name in the runner temp folder"}
+{"id": 319, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "lsregister dump text, split on its 80-dash separator lines"}
+{"id": 320, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "one lsregister dump record; captures the identifier value"}
+{"id": 321, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "one lsregister dump record; captures the path value"}
+{"id": 322, "target": "program-output", "label": "4", "confidence": "sure", "note": "log lines printed by the cleanup script, asserted in its test"}
+{"id": 323, "target": "program-output", "label": "4", "confidence": "sure", "note": "log lines printed by the cleanup script, asserted in its test"}
+{"id": 324, "target": "program-output", "label": "4", "confidence": "sure", "note": "usage text logged by the cleanup script, asserted in its test"}
+{"id": 325, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout, waited on until the token URL is printed"}
+{"id": 326, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name of a profile folder entry"}
+{"id": 327, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "text of profile JSON and YAML files, searched for the old name"}
+{"id": 328, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency spec from package.json; strips the link: prefix"}
+{"id": 329, "target": "css", "label": "NOT", "confidence": "sure", "note": "text of the page styles.css file"}
+{"id": 330, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source lines of repo files, counted for type escapes"}
+{"id": 331, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source lines of repo files, counted for silent catches"}
+{"id": 332, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source line, checked for an ignore-error comment tag"}
+{"id": 333, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source line, checked for a module-level let or collection"}
+{"id": 334, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source lines of repo files, counted for test backdoors"}
+{"id": 335, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source lines of test files, counted for cross-package imports"}
+{"id": 336, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source lines of repo files, counted for inline HTML data URLs"}
+{"id": 337, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source line; captures the declared function name"}
+{"id": 338, "target": "path", "label": "NOT", "confidence": "sure", "note": "repo-relative file path, checked for a test file suffix"}
+{"id": 339, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "source line; removes the trailing line comment"}
+{"id": 340, "target": "path", "label": "NOT", "confidence": "sure", "note": "repo-relative file path, checked for ts or tsx extension"}
+{"id": 341, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 342, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 343, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 344, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 345, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 346, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 347, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 348, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 349, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 350, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 351, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 352, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 353, "target": "program-output", "label": "4", "confidence": "sure", "note": "output of the slop-check script, asserted in its test"}
+{"id": 354, "target": "program-output", "label": "4", "confidence": "sure", "note": "deny reason text returned by the commit hook, asserted in its test"}
+{"id": 355, "target": "program-output", "label": "4", "confidence": "sure", "note": "deny reason text returned by the commit hook, asserted in its test"}
+{"id": 356, "target": "program-output", "label": "4", "confidence": "sure", "note": "stdout and stderr of the pre-commit hook, asserted in its test"}
+{"id": 357, "target": "plain-text", "label": "3", "confidence": "sure", "note": "one line of ps output, split on whitespace into columns"}
+{"id": 358, "target": "program-output", "label": "4", "confidence": "sure", "note": "reason text returned by frontRule, asserted in its test"}
+{"id": 359, "target": "program-output", "label": "4", "confidence": "sure", "note": "reason text returned by frontRule, asserted in its test"}
+{"id": 360, "target": "plain-text", "label": "3", "confidence": "sure", "note": "one line of the proc net tcp table, split on whitespace"}
+{"id": 361, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "symlink target of a proc fd entry; captures the socket inode"}
+{"id": 362, "target": "program-output", "label": "4", "confidence": "sure", "note": "lines of the desktop app log, checked for the token error line"}
+{"id": 363, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "lsof output; captures the listening port numbers"}
+{"id": 364, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "probe element text read from the page; captures the pid"}
+{"id": 365, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the widget_screenshot error, checked in the smoke script"}
+{"id": 366, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the widget_screenshot error, checked in the smoke script"}
+{"id": 367, "target": "program-output", "label": "4", "confidence": "sure", "note": "tooltip text read from the header under test, checked for wording"}
+{"id": 368, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "desktop app log text; captures supervisor event JSON blobs"}
+{"id": 369, "target": "command-line", "label": "NOT", "confidence": "sure", "note": "command line of a process in the app process group"}
+{"id": 370, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "desktop app log text; captures the fatal dialog JSON blob"}
+{"id": 371, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name in the temp logs folder"}
+{"id": 372, "target": "command-line", "label": "NOT", "confidence": "sure", "note": "command line of the process named by mcp.json"}
+{"id": 373, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "desktop app log text; captures mcp-port event JSON blobs"}
+{"id": 374, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "warning lines of the install answer, filtered to drop one known warning"}
+{"id": 375, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name in the app logs folder"}
+{"id": 376, "target": "program-output", "label": "4", "confidence": "sure", "note": "lines of the app log file, checked for a line of each source"}
+{"id": 377, "target": "flat-field", "label": "2", "confidence": "sure", "note": "state rev value read from the widget row under test"}
+{"id": 378, "target": "flat-field", "label": "2", "confidence": "sure", "note": "state rev value read from the widget row under test"}
+{"id": 379, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "lsappinfo stdout; captures the app type value"}
+{"id": 380, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "lsappinfo stdout; captures the front app pid"}
+{"id": 381, "target": "command-line", "label": "NOT", "confidence": "sure", "note": "command line of a process in the app process group"}
+{"id": 382, "target": "program-output", "label": "4", "confidence": "sure", "note": "desktop app log text, polled for the kit ready line"}
+{"id": 383, "target": "other", "label": "NOT", "confidence": "sure", "note": "one line of the rows.host.txt list file; captures both tokens"}
+{"id": 384, "target": "flat-field", "label": "NOT", "confidence": "unsure", "note": "one stripped line of rows.host.txt, checked to be a single token"}
+{"id": 385, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "lsappinfo stdout; captures the app type value"}
+{"id": 386, "target": "flat-field", "label": "2", "confidence": "sure", "note": "row value read from the main widget list under test"}
+{"id": 387, "target": "url", "label": "NOT", "confidence": "sure", "note": "URLs loaded by the Select shell window"}
+{"id": 388, "target": "url", "label": "NOT", "confidence": "sure", "note": "script URLs named by the shell start page"}
+{"id": 389, "target": "url", "label": "NOT", "confidence": "sure", "note": "asset file name sliced from a loaded chunk URL"}
+{"id": 390, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "built HTML file text; captures src and href attribute values"}
+{"id": 391, "target": "path", "label": "NOT", "confidence": "sure", "note": "module file path ids listed in build chunks"}
+{"id": 392, "target": "path", "label": "NOT", "confidence": "sure", "note": "module file path ids listed in build chunks"}
+{"id": 393, "target": "path", "label": "NOT", "confidence": "sure", "note": "module file path ids listed in build chunks"}
+{"id": 394, "target": "version", "label": "NOT", "confidence": "sure", "note": "pinned dependency version from the shell package.json"}
+{"id": 395, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "directive name of a CSP violation event, prefix test only"}
+{"id": 396, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "S3 XML error response body; captures the Code element"}
+{"id": 397, "target": "path", "label": "NOT", "confidence": "sure", "note": "R2 object key prefix given on the command line"}
+{"id": 398, "target": "other", "label": "NOT", "confidence": "sure", "note": "HTTP Authorization header value; captures the signed header names"}
+{"id": 399, "target": "other", "label": "NOT", "confidence": "unsure", "note": "HTTP Authorization header value sent by the client, whole-value shape assertion"}
+{"id": 400, "target": "program-output", "label": "4", "confidence": "sure", "note": "stderr of the upload script, asserted in its test"}
+{"id": 401, "target": "program-output", "label": "4", "confidence": "sure", "note": "stderr of the upload script, asserted in its test"}
+{"id": 402, "target": "program-output", "label": "4", "confidence": "sure", "note": "stderr of the upload script, asserted in its test"}
+{"id": 403, "target": "program-output", "label": "4", "confidence": "sure", "note": "stderr of the upload script, asserted to name the file"}
+{"id": 404, "target": "path", "label": "NOT", "confidence": "sure", "note": "file name of a directory entry, checked for a source extension"}
+{"id": 405, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 406, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 407, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout, waited on until the local token URL is printed"}
+{"id": 408, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 409, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "vitest stdout lines, filtered to build a summary string"}
+{"id": 410, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "vitest stdout lines, filtered to build a summary string"}
+{"id": 411, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 412, "target": "program-output", "label": "4", "confidence": "sure", "note": "next step text of the widget_template answer, checked for wording"}
+{"id": 413, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "text of the template src/index.ts file, checked for wording"}
+{"id": 414, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "lint gate diagnostic lines, filtered by file:line:col prefix"}
+{"id": 415, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the mode-off error, checked for wording"}
+{"id": 416, "target": "path", "label": "NOT", "confidence": "sure", "note": "build folder names inside a widget slug folder"}
+{"id": 417, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout, waited on until the local token URL is printed"}
+{"id": 418, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 419, "target": "error-message", "label": "4", "confidence": "sure", "note": "quarantine reason text from the state file, checked for wording"}
+{"id": 420, "target": "flat-field", "label": "2", "confidence": "sure", "note": "hex colour value of a widget look"}
+{"id": 421, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 422, "target": "json", "label": "NOT", "confidence": "sure", "note": "event stream text, tested for a complete hello JSON line"}
+{"id": 423, "target": "version", "label": "NOT", "confidence": "sure", "note": "package source spec of a listed bundle row"}
+{"id": 424, "target": "version", "label": "NOT", "confidence": "sure", "note": "package source spec of a listed bundle row"}
+{"id": 425, "target": "program-output", "label": "4", "confidence": "sure", "note": "next step text of the reload answer, checked for wording"}
+{"id": 426, "target": "version", "label": "NOT", "confidence": "sure", "note": "version string of a core kit package"}
+{"id": 427, "target": "version", "label": "NOT", "confidence": "sure", "note": "version string of the date-fns kit extra"}
+{"id": 428, "target": "version", "label": "NOT", "confidence": "sure", "note": "package spec named by the kit install error"}
+{"id": 429, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "action name of the main widget, matched against two names"}
+{"id": 430, "target": "error-message", "label": "4", "confidence": "sure", "note": "refusal message of the quit action, checked for wording"}
+{"id": 431, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "host stdout, waited on until the local token URL is printed"}
+{"id": 432, "target": "program-output", "label": "4", "confidence": "sure", "note": "lines of the desktop log, searched for the EADDRINUSE line"}
+{"id": 433, "target": "program-output", "label": "4", "confidence": "sure", "note": "desktop log text, checked for a sign the app started"}
+{"id": 434, "target": "other", "label": "NOT", "confidence": "sure", "note": "raw HTTP request head text; captures the x-held header value"}
+{"id": 435, "target": "program-output", "label": "4", "confidence": "sure", "note": "lines of the desktop log, searched for the EADDRINUSE line"}
+{"id": 436, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; the matched local URL with token is returned"}
+{"id": 437, "target": "error-message", "label": "4", "confidence": "sure", "note": "settings error text of the berberine_modes answer, checked for wording"}
+{"id": 438, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "interact guide text returned by the widget_guide tool, checked for a word"}
+{"id": 439, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "interact guide text returned by the widget_guide tool, checked for a word"}
+{"id": 440, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "interact guide text returned by the widget_guide tool, checked for a word"}
+{"id": 441, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the invalid-args error, checked for wording"}
+{"id": 442, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the invalid-args error, checked for wording"}
+{"id": 443, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the operator-choice error, checked for wording"}
+{"id": 444, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the window-locked error, checked for wording"}
+{"id": 445, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the window-locked error, checked for wording"}
+{"id": 446, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the not-resizable error, checked for wording"}
+{"id": 447, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the not-resizable error, checked for wording"}
+{"id": 448, "target": "program-output", "label": "4", "confidence": "sure", "note": "description text of the widget_await tool, checked for wording"}
+{"id": 449, "target": "program-output", "label": "4", "confidence": "sure", "note": "description text of the widget_await tool, checked for wording"}
+{"id": 450, "target": "program-output", "label": "4", "confidence": "sure", "note": "next step text of the widget_await timeout answer, checked for wording"}
+{"id": 451, "target": "program-output", "label": "4", "confidence": "sure", "note": "next step text of the widget_await reset answer, checked for wording"}
+{"id": 452, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the window-locked error, checked for wording"}
+{"id": 453, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the window-locked error, checked for wording"}
+{"id": 454, "target": "error-message", "label": "4", "confidence": "sure", "note": "next step text of the no-window error, checked for wording"}
+{"id": 455, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 456, "target": "flat-field", "label": "2", "confidence": "sure", "note": "fiber id value read from the loader entry"}
+{"id": 457, "target": "flat-field", "label": "2", "confidence": "sure", "note": "fiber id value read from the loader entry"}
+{"id": 458, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 459, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "test process stdout, watched for the step marker to start a hold"}
+{"id": 460, "target": "program-output", "label": "4", "confidence": "sure", "note": "test process stdout after the hold, checked for the result line"}
+{"id": 461, "target": "error-message", "label": "4", "confidence": "sure", "note": "message of the query that threw, checked for its opening words"}
+{"id": 462, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 463, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "host stdout; captures the printed local URL with its token"}
+{"id": 464, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "signing identity value; removes the Developer ID Application prefix"}
+{"id": 465, "target": "plain-text", "label": "NOT", "confidence": "unsure", "note": "env value for the dotenv file, tested for a line break character"}

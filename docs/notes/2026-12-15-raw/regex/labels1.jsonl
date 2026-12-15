@@ -1,0 +1,155 @@
+{"id": 1, "target": "human-or-model-text", "label": "NOT", "confidence": "sure", "note": "upstream product name replaced inside locale dictionary message strings"}
+{"id": 2, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a hex colour field in a dock message"}
+{"id": 3, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a 40 character git commit hash"}
+{"id": 4, "target": "path", "label": "NOT", "confidence": "sure", "note": "log file name tested when pruning the log folder"}
+{"id": 5, "target": "date-time", "label": "NOT", "confidence": "sure", "note": "milliseconds suffix of an ISO date-time string"}
+{"id": 6, "target": "date-time", "label": "NOT", "confidence": "sure", "note": "dashes and colons removed from an ISO date-time string"}
+{"id": 7, "target": "plain-text", "label": "3", "confidence": "sure", "note": "log text split on line breaks"}
+{"id": 8, "target": "plain-text", "label": "3", "confidence": "sure", "note": "trailing U+FFFD characters stripped from a cut line"}
+{"id": 9, "target": "path", "label": "NOT", "confidence": "sure", "note": "app.asar folder segment inside a resolved file path"}
+{"id": 10, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value digits test of the BERBERINE_MCP_PORT environment value"}
+{"id": 11, "target": "url", "label": "NOT", "confidence": "sure", "note": "HTTP Host header tested as loopback host with optional port"}
+{"id": 12, "target": "url", "label": "NOT", "confidence": "sure", "note": "socket IP address tested as 127.x.x.x"}
+{"id": 13, "target": "url", "label": "NOT", "confidence": "sure", "note": "port digits captured from the end of a Host header"}
+{"id": 14, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old @deepwidgets/ scope rewritten in profile JSON, YAML files and link names"}
+{"id": 15, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old deepwidgets-agent- prefix rewritten in profile JSON, YAML files and link names"}
+{"id": 16, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old deepwidgets-widgets name rewritten in profile JSON, YAML files and link names"}
+{"id": 17, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old deepwidgets-widget- prefix rewritten in profile JSON, YAML files and link names"}
+{"id": 18, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old deepwidgets-kit name rewritten in profile JSON, YAML files and link names"}
+{"id": 19, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old deepWidgets widget phrase rewritten in profile JSON, YAML files and link names"}
+{"id": 20, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old package import names rewritten in widget page source files"}
+{"id": 21, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old virtual module name rewritten in widget page source files"}
+{"id": 22, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "data-dw attribute name rewritten in widget page source files"}
+{"id": 23, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "dataset.dw property access rewritten in widget page source files"}
+{"id": 24, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "dwm- name prefix rewritten in widget page source files"}
+{"id": 25, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "dw- core class names rewritten in widget page source files"}
+{"id": 26, "target": "path", "label": "NOT", "confidence": "unsure", "note": "regex metacharacters escaped in a folder path before building another regex"}
+{"id": 27, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "old home folder path found inside config file text and link targets"}
+{"id": 28, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "numbered placeholder markers in rewritten file text, index captured and used"}
+{"id": 29, "target": "path", "label": "NOT", "confidence": "sure", "note": "symlink target tested as versions/<number>"}
+{"id": 30, "target": "path", "label": "NOT", "confidence": "sure", "note": "executable path from ps comm output tested for old app name"}
+{"id": 31, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a widget slug"}
+{"id": 32, "target": "url", "label": "NOT", "confidence": "sure", "note": "widget origin host name, slug captured"}
+{"id": 33, "target": "url", "label": "NOT", "confidence": "sure", "note": "URL pathname tested for encoded slash or backslash"}
+{"id": 34, "target": "path", "label": "NOT", "confidence": "sure", "note": "build folder name tested as page-<hash>.tmp"}
+{"id": 35, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "ps etime output, days hours minutes seconds captured and used"}
+{"id": 36, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a widget slug"}
+{"id": 37, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "key binding name, Arrow prefix dropped using a captured group"}
+{"id": 38, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of an accelerator key name as one capital letter"}
+{"id": 39, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of an accelerator key name as one digit"}
+{"id": 40, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of an accelerator key name as F1 to F24"}
+{"id": 41, "target": "human-or-model-text", "label": "NOT", "confidence": "sure", "note": "locale dictionary messages tested for the upstream product name in a spec"}
+{"id": 42, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the warning line says the log file is off"}
+{"id": 43, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the warning line says the log file is off"}
+{"id": 44, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts the thrown error names app.asar.unpacked"}
+{"id": 45, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines do not say stopped"}
+{"id": 46, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines do not say stopped"}
+{"id": 47, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines say stopped"}
+{"id": 48, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines say neither stopped nor both"}
+{"id": 49, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines say stopped"}
+{"id": 50, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the migration report lines say stopped"}
+{"id": 51, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the warning line says the startup record was not written"}
+{"id": 52, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML, data-tip attribute value captured"}
+{"id": 53, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML, one button opening tag extracted"}
+{"id": 54, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML, inner markup of one button captured"}
+{"id": 55, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML asserted to hold no script tag"}
+{"id": 56, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML asserted to hold no red or yellow hex colours"}
+{"id": 57, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML asserted to hold no lock control or label"}
+{"id": 58, "target": "css", "label": "NOT", "confidence": "sure", "note": "inline CSS of the header page, title rule declarations captured"}
+{"id": 59, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS declarations of the title rule asserted to lack position properties"}
+{"id": 60, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "exported tooltip text constant asserted for expected wording in a spec"}
+{"id": 61, "target": "program-output", "label": "NOT", "confidence": "unsure", "note": "exported tooltip text constant asserted to contain the word click"}
+{"id": 62, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "button opening tag markup asserted to have no title attribute"}
+{"id": 63, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML, role tooltip occurrences counted"}
+{"id": 64, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "SVG path markup constant asserted to start with the pin path"}
+{"id": 65, "target": "xml-html", "label": "NOT", "confidence": "sure", "note": "header page HTML, menu item names and labels captured"}
+{"id": 66, "target": "css", "label": "NOT", "confidence": "sure", "note": "inline CSS of the header page asserted to lack a lock-mark selector"}
+{"id": 67, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the rendered tooltip attribute holds the expected wording"}
+{"id": 68, "target": "path", "label": "NOT", "confidence": "sure", "note": "app.asar folder segment inside a package folder path"}
+{"id": 69, "target": "version", "label": "NOT", "confidence": "unsure", "note": "npm package name, whole-value validity test before a kit remove"}
+{"id": 70, "target": "version", "label": "NOT", "confidence": "sure", "note": "npm package spec name@range, name captured and used"}
+{"id": 71, "target": "version", "label": "NOT", "confidence": "sure", "note": "exact semver version string tested whole"}
+{"id": 72, "target": "path", "label": "NOT", "confidence": "sure", "note": "kit version folder name tested as a number"}
+{"id": 73, "target": "version", "label": "NOT", "confidence": "sure", "note": "pnpm --version output lines tested for a leading version number"}
+{"id": 74, "target": "path", "label": "NOT", "confidence": "sure", "note": "symlink target versions/<number>, number captured"}
+{"id": 75, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "pnpm output, bracketed ERR_ code captured and returned"}
+{"id": 76, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "pnpm output line of the kit pnpmfile, refused package captured"}
+{"id": 77, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "pnpm output, package name@version before published-at captured"}
+{"id": 78, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "pnpm output lines tested as stack trace lines to drop them"}
+{"id": 79, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of the --app id as printable ASCII"}
+{"id": 80, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a 64 character hex proof"}
+{"id": 81, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value digits test of the Retry-After header value"}
+{"id": 82, "target": "flat-field", "label": "NOT", "confidence": "unsure", "note": "token value tested for any whitespace character, not anchored"}
+{"id": 83, "target": "path", "label": "NOT", "confidence": "sure", "note": "file extension of esbuild input file paths"}
+{"id": 84, "target": "path", "label": "NOT", "confidence": "sure", "note": "folder entry name tested for the .page-link- prefix"}
+{"id": 85, "target": "path", "label": "NOT", "confidence": "sure", "note": "folder entry name under the widget root tested as a slug"}
+{"id": 86, "target": "path", "label": "NOT", "confidence": "sure", "note": "app.asar folder segment inside a gate asset path"}
+{"id": 87, "target": "path", "label": "NOT", "confidence": "sure", "note": "relative file path split on slash and backslash"}
+{"id": 88, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "oxlint output lines tested for file:line:col prefix to keep them"}
+{"id": 89, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "test process stderr tested for heap or out of memory wording"}
+{"id": 90, "target": "error-message", "label": "NOT", "confidence": "sure", "note": "gate diagnostic lines tested for a widgets window error to choose advice"}
+{"id": 91, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency spec file: or link: with a path, both parts captured"}
+{"id": 92, "target": "path", "label": "NOT", "confidence": "sure", "note": "leading tilde of a local dependency path"}
+{"id": 93, "target": "version", "label": "NOT", "confidence": "sure", "note": "dependency spec file: or link:, path part captured"}
+{"id": 94, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "cordis.patch.yml YAML text tested for a disabled: true line"}
+{"id": 95, "target": "url", "label": "NOT", "confidence": "sure", "note": "HTTP Host header tested as loopback host with optional port"}
+{"id": 96, "target": "url", "label": "NOT", "confidence": "sure", "note": "socket IP address tested as 127.x.x.x"}
+{"id": 97, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of an agent name as printable ASCII"}
+{"id": 98, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a base64url or hex challenge"}
+{"id": 99, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value slug check passed to zod string regex on tool input"}
+{"id": 100, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "ps etime output, days hours minutes seconds captured and used"}
+{"id": 101, "target": "other", "label": "NOT", "confidence": "sure", "note": "HTTP Authorization header value, bearer token captured and used"}
+{"id": 102, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "fence warning line, the reached path captured and used"}
+{"id": 103, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "fence warning line, the quoted import captured and used"}
+{"id": 104, "target": "plain-text", "label": "3", "confidence": "sure", "note": "agent name, runs of other characters collapsed to a dash"}
+{"id": 105, "target": "plain-text", "label": "3", "confidence": "sure", "note": "leading and trailing dash stripped from the agent id base"}
+{"id": 106, "target": "path", "label": "NOT", "confidence": "sure", "note": "file base name tested as package, tsconfig or jsconfig JSON"}
+{"id": 107, "target": "path", "label": "NOT", "confidence": "sure", "note": "file base name tested as a PostCSS or Tailwind config file"}
+{"id": 108, "target": "path", "label": "NOT", "confidence": "sure", "note": "file extension tested as a stylesheet kind"}
+{"id": 109, "target": "css", "label": "NOT", "confidence": "sure", "note": "stylesheet file text, block comments removed"}
+{"id": 110, "target": "css", "label": "NOT", "confidence": "sure", "note": "stylesheet file text, @plugin and @config at-rules found and named"}
+{"id": 111, "target": "error-message", "label": "NOT", "confidence": "sure", "note": "build error message, bracketed plugin name prefix removed"}
+{"id": 112, "target": "path", "label": "NOT", "confidence": "sure", "note": "built page folder name tested as page-<hash>"}
+{"id": 113, "target": "path", "label": "NOT", "confidence": "sure", "note": "built page folder name tested as page-<hash>.tmp"}
+{"id": 114, "target": "path", "label": "NOT", "confidence": "sure", "note": "relative file path split on slash and backslash"}
+{"id": 115, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "oxlint output lines tested for file:line:col prefix to keep them"}
+{"id": 116, "target": "program-output", "label": "NOT", "confidence": "sure", "note": "fence summary line, the leading count captured and used"}
+{"id": 117, "target": "path", "label": "NOT", "confidence": "sure", "note": "seed folder name tested as a slug"}
+{"id": 118, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a widget slug"}
+{"id": 119, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a widget action name"}
+{"id": 120, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of an icon glyph value by character categories"}
+{"id": 121, "target": "flat-field", "label": "NOT", "confidence": "unsure", "note": "icon glyph value tested for any emoji character, not anchored"}
+{"id": 122, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a hex colour of the window settings"}
+{"id": 123, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "hex colour value, the digits captured and converted to RGB"}
+{"id": 124, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, one sentence found and replaced"}
+{"id": 125, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, the @ToAssistant list line removed"}
+{"id": 126, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, the @OpenUrl list line removed"}
+{"id": 127, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, an example code block removed"}
+{"id": 128, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, numbered steps two to five replaced"}
+{"id": 129, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "lang-core prompt Markdown text, the Forms section replaced"}
+{"id": 130, "target": "source-code", "label": "NOT", "confidence": "sure", "note": "edited guide Markdown text searched for removed step and component names"}
+{"id": 131, "target": "flat-field", "label": "NOT", "confidence": "sure", "note": "design token value tested as one alias reference, inner path captured"}
+{"id": 132, "target": "plain-text", "label": "3", "confidence": "sure", "note": "agent name, runs of other characters collapsed to a dash"}
+{"id": 133, "target": "plain-text", "label": "3", "confidence": "sure", "note": "leading and trailing dash stripped from the agent id"}
+{"id": 134, "target": "command-line", "label": "NOT", "confidence": "sure", "note": "one word of a shell command line tested for needing quotes"}
+{"id": 135, "target": "plain-text", "label": "3", "confidence": "sure", "note": "widget title split on whitespace, underscores and dashes"}
+{"id": 136, "target": "plain-text", "label": "NOT", "confidence": "unsure", "note": "first letter or digit taken from one word of a title"}
+{"id": 137, "target": "plain-text", "label": "NOT", "confidence": "unsure", "note": "first letter taken from a widget slug"}
+{"id": 138, "target": "flat-field", "label": "2", "confidence": "sure", "note": "whole-value test of a typed hex colour"}
+{"id": 139, "target": "plain-text", "label": "3", "confidence": "sure", "note": "icon search query split on whitespace and dashes"}
+{"id": 140, "target": "plain-text", "label": "3", "confidence": "sure", "note": "widget title split on runs of non letter non digit characters"}
+{"id": 141, "target": "plain-text", "label": "3", "confidence": "sure", "note": "React useId string, colons stripped"}
+{"id": 142, "target": "version", "label": "NOT", "confidence": "sure", "note": "React version string asserted to start with 19."}
+{"id": 143, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts the returned id problem text says more than 48"}
+{"id": 144, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts the returned id problem text says at least one"}
+{"id": 145, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts the returned id problem text names ID cursor"}
+{"id": 146, "target": "error-message", "label": "4", "confidence": "sure", "note": "asserts the returned id problem text names berberine-check"}
+{"id": 147, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the rendered problem text names ID cursor"}
+{"id": 148, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the rendered forget note says does not change the config"}
+{"id": 149, "target": "program-output", "label": "4", "confidence": "sure", "note": "asserts the rendered problem text says does not parse"}
+{"id": 150, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS file text, block comments removed"}
+{"id": 151, "target": "css", "label": "NOT", "confidence": "unsure", "note": "square brackets escaped in a CSS selector before building another regex"}
+{"id": 152, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS text, the declarations block of one selector captured"}
+{"id": 153, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS declarations, custom property names and values captured"}
+{"id": 154, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS file text, the dark media block body captured"}
+{"id": 155, "target": "css", "label": "NOT", "confidence": "sure", "note": "CSS value tested as a hex colour, digits captured and parsed"}

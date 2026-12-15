@@ -1,0 +1,1550 @@
+### id 311 | tools/r2-s3-client.mjs:56:17 | literal | use: regex.exec()
+regex: /<Code>(\w+)<\/Code>/u
+context:
+   53:           headers: response.headers,
+   54:           body: buffer,
+   55:           text,
+>> 56:           code: /<Code>(\w+)<\/Code>/u.exec(text)?.[1],
+   57:         })
+   58:       })
+
+### id 312 | tools/react-copies.mjs:87:86 | literal | use: regex.test()
+regex: /^19\./
+context:
+   84: function checkCopies(build, modules, where = () => true) {
+   85:   for (const name of ['react', 'react-dom']) {
+   86:     const found = copies(modules, name)
+>> 87:     check(`${build}: exactly one copy of ${name}, version 19`, found.length === 1 && /^19\./.test(found[0].version) && where(found[0].dir), JSON.stringify(found))
+   88:   }
+   89: }
+
+### id 313 | tools/react-copies.mjs:159:31 | literal | use: regex.test()
+regex: /^19\./
+context:
+   156:     checkCopies(build, modules)
+   157:     const reactIs = copies(modules, 'react-is')
+   158:     check(`${build}: exactly one copy of react-is, version 19, the react-is of the app`,
+>> 159:       reactIs.length === 1 && /^19\./.test(reactIs[0].version) && reactIs[0].dir === realpathSync(answer.value.reactIs),
+   160:       JSON.stringify({ found: reactIs, app: answer.value.reactIs }))
+   161:   } finally {
+
+### id 314 | tools/react-copies.mjs:196:87 | literal | use: regex.test()
+regex: /^19\./
+context:
+   193:   }
+   194:   const found = installed(modules, ['react', 'react-dom', 'react-is'])
+   195:   for (const [name, list] of Object.entries(found)) {
+>> 196:     check(`${build}: exactly one folder of ${name}, version 19`, list.length === 1 && /^19\./.test(list[0].version), JSON.stringify(list))
+   197:   }
+   198:   const core = coreFrom(join(modules, '@berberine', 'widget-kit'), join(modules, '@berberine', 'shell'))
+
+### id 315 | tools/release-run-cleanup.mjs:28:26 | literal | use: const SIGNING_KEYCHAIN
+regex: /\/dsh-macos-signing-[^/]+\/signing\.keychain-db$/u
+context:
+   25: // `withMacOSSigningKeychain` of apps/desktop/scripts/macos-signing-keychain.mjs makes this keychain.
+   26: const SIGNING_DIR_PREFIX = 'dsh-macos-signing-'
+   27: const SIGNING_KEYCHAIN_NAME = 'signing.keychain-db'
+>> 28: const SIGNING_KEYCHAIN = /\/dsh-macos-signing-[^/]+\/signing\.keychain-db$/u
+   29: 
+   30: /** Run one system command. The tests replace this function. */
+
+### id 316 | tools/release-run-cleanup.mjs:49:61 | literal | use: .replace(regex)
+regex: /^"|"$/gu
+context:
+   46: }
+   47: 
+   48: function parseKeychainList(output) {
+>> 49:   return output.split('\n').map(line => line.trim().replace(/^"|"$/gu, '')).filter(path => path !== '')
+   50: }
+   51: 
+
+### id 317 | tools/release-run-cleanup.mjs:64:34 | literal | use: regex.test()
+regex: /^\d+$/u
+context:
+   61:     throw error
+   62:   }
+   63:   const fields = Object.fromEntries(text.split('\n').filter(line => line.includes('=')).map(line => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+>> 64:   if (OWNER_FIELDS.some(name => !/^\d+$/u.test(fields[name] ?? '')) || fields.pid === '0') {
+   65:     throw new Error(`${ctx.ownerFile} does not have the lines ${OWNER_FIELDS.map(name => `${name}=<number>`).join(', ')}. Check the lock by hand.`)
+   66:   }
+
+### id 318 | tools/release-run-cleanup.mjs:144:40 | literal | use: regex.test()
+regex: /^AuthKey_.*\.p8$/u
+context:
+   141: function removeSigningFiles(ctx) {
+   142:   rmSync(join(ctx.workspace, 'apps/desktop/.env.macos'), { force: true })
+   143:   for (const name of readdirSync(ctx.tempFolder)) {
+>> 144:     if (name === 'developer-id.p12' || /^AuthKey_.*\.p8$/u.test(name)) rmSync(join(ctx.tempFolder, name), { force: true })
+   145:   }
+   146: }
+
+### id 319 | tools/release-run-cleanup.mjs:171:35 | literal | use: .split(regex)
+regex: /^-{80}$/mu
+context:
+   168: export function countLiveRecords(dump, workspace, exists = existsSync) {
+   169:   const root = `${resolve(workspace)}/`
+   170:   let count = 0
+>> 171:   for (const record of dump.split(/^-{80}$/mu)) {
+   172:     const id = /^identifier:\s+(\S+)\s*$/mu.exec(record)?.[1]
+   173:     const path = /^path:\s+(.+?)(?: \(0x[0-9a-f]+\))?\s*$/mu.exec(record)?.[1]
+
+### id 320 | tools/release-run-cleanup.mjs:172:16 | literal | use: regex.exec()
+regex: /^identifier:\s+(\S+)\s*$/mu
+context:
+   169:   const root = `${resolve(workspace)}/`
+   170:   let count = 0
+   171:   for (const record of dump.split(/^-{80}$/mu)) {
+>> 172:     const id = /^identifier:\s+(\S+)\s*$/mu.exec(record)?.[1]
+   173:     const path = /^path:\s+(.+?)(?: \(0x[0-9a-f]+\))?\s*$/mu.exec(record)?.[1]
+   174:     if (id === BUNDLE_ID && path?.startsWith(root) && exists(path)) count++
+
+### id 321 | tools/release-run-cleanup.mjs:173:18 | literal | use: regex.exec()
+regex: /^path:\s+(.+?)(?: \(0x[0-9a-f]+\))?\s*$/mu
+context:
+   170:   let count = 0
+   171:   for (const record of dump.split(/^-{80}$/mu)) {
+   172:     const id = /^identifier:\s+(\S+)\s*$/mu.exec(record)?.[1]
+>> 173:     const path = /^path:\s+(.+?)(?: \(0x[0-9a-f]+\))?\s*$/mu.exec(record)?.[1]
+   174:     if (id === BUNDLE_ID && path?.startsWith(root) && exists(path)) count++
+   175:   }
+
+### id 322 | tools/release-run-cleanup.test.mjs:105:32 | literal | use: regex.test()
+regex: /signing keychains failed: security is missing/u
+context:
+   102:   })
+   103:   const { code, lines } = runCleanup(machine, 'after', fake.run)
+   104:   assert.notEqual(code, 0)
+>> 105:   assert.ok(lines.some(line => /signing keychains failed: security is missing/u.test(line)), lines.join('\n'))
+   106:   assert.ok(!existsSync(env), 'runs the signing files part after the keychain part throws')
+   107: })
+
+### id 323 | tools/release-run-cleanup.test.mjs:124:34 | literal | use: regex.test()
+regex: /has 1 record\(s\) of com\.rohanmalik\.berberine/u
+context:
+   121:   for (const mode of ['after', 'preflight']) {
+   122:     const { code, lines } = runCleanup(machine, mode, fake.run)
+   123:     assert.equal(code, 1)
+>> 124:     assert.ok(lines.some(line => /has 1 record\(s\) of com\.rohanmalik\.berberine/u.test(line)), lines.join('\n'))
+   125:   }
+   126: })
+
+### id 324 | tools/release-run-cleanup.test.mjs:283:38 | literal | use: .match(regex)
+regex: /usage: .*--work-folder <path> --temp-folder <path>/u
+context:
+   280:       const options = { mode: 'preflight', run: fake.run, env: THIS_RUN, workFolder: machine.workspace, tempFolder: machine.runnerTemp, tmpDir: machine.tmpDir, lockDir: machine.lockDir, log: line => lines.push(line) }
+   281:       options[missing] = value
+   282:       assert.equal(cleanup(options), 2)
+>> 283:       assert.match(lines.join('\n'), /usage: .*--work-folder <path> --temp-folder <path>/u)
+   284:       assert.deepEqual(fake.calls, [], 'runs no command')
+   285:       for (const path of [...paths, keychain, machine.lockDir, `${machine.lockDir}.owner`]) assert.ok(existsSync(path), `keeps ${path}`)
+
+### id 325 | tools/rename-migration.mjs:91:79 | literal | use: regex.test()
+regex: /token=\S+/
+context:
+   88:   await new Promise((resolve, reject) => {
+   89:     let text = ''
+   90:     const timer = setTimeout(() => reject(new Error('the host did not print its URL in 120 s')), 120_000)
+>> 91:     child.stdout.on('data', (chunk) => { out.write(chunk); text += chunk; if (/token=\S+/.test(text)) { clearTimeout(timer); resolve() } })
+   92:     child.once('exit', (code) => { clearTimeout(timer); reject(Object.assign(new Error(`the host exited with ${String(code)}`), { exitCode: code })) })
+   93:   })
+
+### id 326 | tools/rename-migration.mjs:172:32 | literal | use: regex.test()
+regex: /\.(json|ya?ml)$/
+context:
+   169:   for (const entry of readdirSync(folder, { withFileTypes: true })) {
+   170:     const path = join(folder, entry.name)
+   171:     if (entry.isDirectory() && entry.name !== 'node_modules' && !entry.name.startsWith('page-') && entry.name !== '.plugin-manager') out.push(...textFiles(path))
+>> 172:     else if (entry.isFile() && /\.(json|ya?ml)$/.test(entry.name)) out.push(path)
+   173:   }
+   174:   return out
+
+### id 327 | tools/rename-migration.mjs:191:187 | literal | use: regex.test()
+regex: /deepwidgets/i
+context:
+   188:   // The folder of the user can itself have the old word in its path: it is not a name of the app.
+   189:   const outside = (text) => [realpathSync(user), user].reduce((rest, path) => rest.replaceAll(path, '<user>'), text)
+   190:   // berberine-widget.json names the source folder of the agent, which is not a name of the app and stays.
+>> 191:   const stale = textFiles(profile).filter((file) => !file.endsWith('berberine-widget.json')).filter((file) => { const text = readFileSync(file, 'utf8'); return text.includes(oldHome) || /deepwidgets/i.test(outside(text)) })
+   192:   check('no profile file keeps an old name or the old home path', stale.length === 0, stale.join(', '))
+   193:   const manifest = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'))
+
+### id 328 | tools/rename-migration.mjs:195:189 | literal | use: .replace(regex)
+regex: /^link:/
+context:
+   192:   check('no profile file keeps an old name or the old home path', stale.length === 0, stale.join(', '))
+   193:   const manifest = JSON.parse(readFileSync(join(profile, 'package.json'), 'utf8'))
+   194:   const links = Object.entries(manifest.dependencies ?? {})
+>> 195:   const broken = links.filter(([name, spec]) => !existsSync(join(profile, 'node_modules', name)) || realpathSync(join(profile, 'node_modules', name)) !== realpathSync(String(spec).replace(/^link:/, '')))
+   196:   check('each link dependency of the profile resolves to its folder in berberine-widgets', links.length === 2 && broken.length === 0 && links.every(([, spec]) => String(spec).includes('/berberine-widgets/')), JSON.stringify({ links, broken }))
+   197:   check('the bundle list names the new packages', manifest.dsh.profile.bundles.includes('@berberine/widget-main') && manifest.dsh.profile.bundles.includes('berberine-agent-old-page'), JSON.stringify(manifest.dsh.profile.bundles))
+
+### id 329 | tools/rename-migration.mjs:203:158 | literal | use: regex.test()
+regex: /deepwidgets|dw-core/
+context:
+   200:   // The folder that each install named, from the record of its widget folder.
+   201:   const sourceOf = (slug) => JSON.parse(readFileSync(join(profile, 'berberine-widgets', slug, 'berberine-widget.json'), 'utf8')).source
+   202:   const pageSource = sourceOf('old-page')
+>> 203:   check('the page sources of old-page import @berberine/*', readFileSync(join(pageSource, 'page', 'main.tsx'), 'utf8').includes('@berberine/widget-kit') && !/deepwidgets|dw-core/.test(readFileSync(join(pageSource, 'page', 'styles.css'), 'utf8')) && readFileSyn
+   204: 
+   205:   if (oldTree !== undefined) {
+
+### id 330 | tools/slop-check.mjs:35:24 | new RegExp | use: const TYPE_ESCAPE_RE
+regex: new RegExp(`\\b${'as'}\\s+(?:any|unknown)\\b|@ts-(?:ignore|expect-error|nocheck)`, 'g')
+context:
+   32: const CLAUDE_TARGET_BYTES = 20_000
+   33: const CLAUDE_TARGET_LINE_CHARS = 300
+   34: 
+>> 35: const TYPE_ESCAPE_RE = new RegExp(`\\b${'as'}\\s+(?:any|unknown)\\b|@ts-(?:ignore|expect-error|nocheck)`, 'g')
+   36: const SILENT_CATCH_RE = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+   37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+
+### id 331 | tools/slop-check.mjs:36:25 | literal | use: const SILENT_CATCH_RE
+regex: /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+context:
+   33: const CLAUDE_TARGET_LINE_CHARS = 300
+   34: 
+   35: const TYPE_ESCAPE_RE = new RegExp(`\\b${'as'}\\s+(?:any|unknown)\\b|@ts-(?:ignore|expect-error|nocheck)`, 'g')
+>> 36: const SILENT_CATCH_RE = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+   37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+   38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+
+### id 332 | tools/slop-check.mjs:37:23 | literal | use: const IGNORE_TAG_RE
+regex: /\/\/\s*ignore-error:\s*\S/
+context:
+   34: 
+   35: const TYPE_ESCAPE_RE = new RegExp(`\\b${'as'}\\s+(?:any|unknown)\\b|@ts-(?:ignore|expect-error|nocheck)`, 'g')
+   36: const SILENT_CATCH_RE = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+>> 37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+   38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+   39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+
+### id 333 | tools/slop-check.mjs:38:22 | literal | use: const SINGLETON_RE
+regex: /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+context:
+   35: const TYPE_ESCAPE_RE = new RegExp(`\\b${'as'}\\s+(?:any|unknown)\\b|@ts-(?:ignore|expect-error|nocheck)`, 'g')
+   36: const SILENT_CATCH_RE = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+   37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+>> 38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+   39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+   40: const CROSS_IMPORT_RE = /\.\.\/berberine\//
+
+### id 334 | tools/slop-check.mjs:39:21 | new RegExp | use: const BACKDOOR_RE
+regex: new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+context:
+   36: const SILENT_CATCH_RE = /\.catch\(\s*\(\s*\)\s*=>\s*(?:\{\s*\}|undefined|null|false)\s*\)|\bcatch\s*(?:\([^)]*\))?\s*\{\s*\}/g
+   37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+   38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+>> 39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+   40: const CROSS_IMPORT_RE = /\.\.\/berberine\//
+   41: const INLINE_HTML_RE = new RegExp(`${'data:text'}/html`, 'g')
+
+### id 335 | tools/slop-check.mjs:40:25 | literal | use: const CROSS_IMPORT_RE
+regex: /\.\.\/berberine\//
+context:
+   37: const IGNORE_TAG_RE = /\/\/\s*ignore-error:\s*\S/
+   38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+   39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+>> 40: const CROSS_IMPORT_RE = /\.\.\/berberine\//
+   41: const INLINE_HTML_RE = new RegExp(`${'data:text'}/html`, 'g')
+   42: const FN_DECL_RE = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/
+
+### id 336 | tools/slop-check.mjs:41:24 | new RegExp | use: const INLINE_HTML_RE
+regex: new RegExp(`${'data:text'}/html`, 'g')
+context:
+   38: const SINGLETON_RE = /^(?:let\s+[A-Za-z_$]|const\s+[A-Za-z0-9_$]+\s*=\s*new\s+(?:Map|Set|WeakMap|WeakSet)\s*\()/
+   39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+   40: const CROSS_IMPORT_RE = /\.\.\/berberine\//
+>> 41: const INLINE_HTML_RE = new RegExp(`${'data:text'}/html`, 'g')
+   42: const FN_DECL_RE = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/
+   43: 
+
+### id 337 | tools/slop-check.mjs:42:20 | literal | use: const FN_DECL_RE
+regex: /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/
+context:
+   39: const BACKDOOR_RE = new RegExp(`Runtime\\.${'queryObjects'}|\\b(?:window|globalThis)\\.__(?:dw|brne|berberine)\\w*`, 'g')
+   40: const CROSS_IMPORT_RE = /\.\.\/berberine\//
+   41: const INLINE_HTML_RE = new RegExp(`${'data:text'}/html`, 'g')
+>> 42: const FN_DECL_RE = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/
+   43: 
+   44: const toPosix = (p) => p.split('\\').join('/')
+
+### id 338 | tools/slop-check.mjs:45:29 | literal | use: regex.test()
+regex: /\.(?:spec|test)\.[a-z]+$/u
+context:
+   42: const FN_DECL_RE = /^\s*(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/
+   43: 
+   44: const toPosix = (p) => p.split('\\').join('/')
+>> 45: const isTestFile = (rel) => /\.(?:spec|test)\.[a-z]+$/u.test(rel)
+   46: const isCommentLine = (line) => {
+   47:   const trimmed = line.trim()
+
+### id 339 | tools/slop-check.mjs:142:31 | literal | use: .replace(regex)
+regex: /\/\/.*$/u
+context:
+   139:     const line = lines[i]
+   140:     if (isCommentLine(line)) continue
+   141:     if (skipTag && skipTag.test(line)) continue
+>> 142:     const code = line.replace(/\/\/.*$/u, '')
+   143:     const matches = code.match(re)
+   144:     if (matches && matches.length > 0) {
+
+### id 340 | tools/slop-check.mjs:181:66 | literal | use: regex.test()
+regex: /\.(?:ts|tsx)$/u
+context:
+   178:     record(silentCatches, 'silentCatches', rel, countLineMatches(lines, SILENT_CATCH_RE, IGNORE_TAG_RE))
+   179:     record(testBackdoors, 'testBackdoors', rel, countLineMatches(lines, BACKDOOR_RE))
+   180: 
+>> 181:     if (rel.startsWith('berberine/') && rel.includes('/src/') && /\.(?:ts|tsx)$/u.test(rel)) {
+   182:       const hits = []
+   183:       for (let i = 0; i < lines.length; i++) {
+
+### id 341 | tools/slop-check.test.mjs:63:30 | literal | use: .match(regex)
+regex: /R1 lint/
+context:
+   60:     writeFileSync(join(dir, 'tools', 'sample.mjs'), 'const dead = 1\nexport function ok(v) { return v === 1 }\n')
+   61:     const res = runCheck(dir, ['--skip-dup'])
+   62:     assert.equal(res.status, 1)
+>> 63:     assert.match(res.output, /R1 lint/)
+   64:     assert.match(res.output, /no-unused-vars/)
+   65:   })
+
+### id 342 | tools/slop-check.test.mjs:64:30 | literal | use: .match(regex)
+regex: /no-unused-vars/
+context:
+   61:     const res = runCheck(dir, ['--skip-dup'])
+   62:     assert.equal(res.status, 1)
+   63:     assert.match(res.output, /R1 lint/)
+>> 64:     assert.match(res.output, /no-unused-vars/)
+   65:   })
+   66: 
+
+### id 343 | tools/slop-check.test.mjs:73:30 | literal | use: .match(regex)
+regex: /R2 file-size/
+context:
+   70:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'big.ts'), big)
+   71:     const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   72:     assert.equal(res.status, 1)
+>> 73:     assert.match(res.output, /R2 file-size/)
+   74: 
+   75:     runCheck(dir, ['--write-baseline', '--skip-lint', '--skip-dup'])
+
+### id 344 | tools/slop-check.test.mjs:79:31 | literal | use: .match(regex)
+regex: /has 407 > limit 406/
+context:
+   76:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'big.ts'), `${big}export const extra = 1\n`)
+   77:     const grew = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   78:     assert.equal(grew.status, 1)
+>> 79:     assert.match(grew.output, /has 407 > limit 406/)
+   80: 
+   81:     const longFn = `export function huge() {\n${Array.from({ length: 82 }, (_, i) => `  const a${i} = ${i}; void a${i}`).join('\n')}\n}\n`
+
+### id 345 | tools/slop-check.test.mjs:85:32 | literal | use: .match(regex)
+regex: /R2 fn-size/
+context:
+   82:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'fn.ts'), longFn)
+   83:     const fnRes = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   84:     assert.equal(fnRes.status, 1)
+>> 85:     assert.match(fnRes.output, /R2 fn-size/)
+   86:   })
+   87: 
+
+### id 346 | tools/slop-check.test.mjs:105:30 | literal | use: .match(regex)
+regex: /R3 duplication \(tools\./
+context:
+   102:     writeFileSync(join(dir, 'tools', 'dup-b.mjs'), block)
+   103:     const res = runCheck(dir, ['--skip-lint'])
+   104:     assert.equal(res.status, 1)
+>> 105:     assert.match(res.output, /R3 duplication \(tools\./)
+   106:   })
+   107: 
+
+### id 347 | tools/slop-check.test.mjs:114:30 | literal | use: .match(regex)
+regex: /R4 type-escapes/
+context:
+   111:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'bad.ts'), `export const x = (1 ${cast} as number)\nexport const y = Promise.resolve().catch(() => undefined)\n`)
+   112:     const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   113:     assert.equal(res.status, 1)
+>> 114:     assert.match(res.output, /R4 type-escapes/)
+   115:     assert.match(res.output, /R4 silent-catches/)
+   116: 
+
+### id 348 | tools/slop-check.test.mjs:115:30 | literal | use: .match(regex)
+regex: /R4 silent-catches/
+context:
+   112:     const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   113:     assert.equal(res.status, 1)
+   114:     assert.match(res.output, /R4 type-escapes/)
+>> 115:     assert.match(res.output, /R4 silent-catches/)
+   116: 
+   117:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'bad.ts'), 'export const y = Promise.resolve().catch(() => undefined) // ignore-error: intentional cleanup\n')
+
+### id 349 | tools/slop-check.test.mjs:132:30 | literal | use: .match(regex)
+regex: /R5 singletons/
+context:
+   129: 
+   130:     const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   131:     assert.equal(res.status, 1)
+>> 132:     assert.match(res.output, /R5 singletons/)
+   133:     assert.match(res.output, /R5 test-backdoors/)
+   134:     assert.match(res.output, /R6 cross-package-test/)
+
+### id 350 | tools/slop-check.test.mjs:133:30 | literal | use: .match(regex)
+regex: /R5 test-backdoors/
+context:
+   130:     const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+   131:     assert.equal(res.status, 1)
+   132:     assert.match(res.output, /R5 singletons/)
+>> 133:     assert.match(res.output, /R5 test-backdoors/)
+   134:     assert.match(res.output, /R6 cross-package-test/)
+   135:     assert.match(res.output, /R7 claude-md-budget/)
+
+### id 351 | tools/slop-check.test.mjs:134:30 | literal | use: .match(regex)
+regex: /R6 cross-package-test/
+context:
+   131:     assert.equal(res.status, 1)
+   132:     assert.match(res.output, /R5 singletons/)
+   133:     assert.match(res.output, /R5 test-backdoors/)
+>> 134:     assert.match(res.output, /R6 cross-package-test/)
+   135:     assert.match(res.output, /R7 claude-md-budget/)
+   136:     assert.match(res.output, /R8 inline-html/)
+
+### id 352 | tools/slop-check.test.mjs:135:30 | literal | use: .match(regex)
+regex: /R7 claude-md-budget/
+context:
+   132:     assert.match(res.output, /R5 singletons/)
+   133:     assert.match(res.output, /R5 test-backdoors/)
+   134:     assert.match(res.output, /R6 cross-package-test/)
+>> 135:     assert.match(res.output, /R7 claude-md-budget/)
+   136:     assert.match(res.output, /R8 inline-html/)
+   137:   })
+
+### id 353 | tools/slop-check.test.mjs:136:30 | literal | use: .match(regex)
+regex: /R8 inline-html/
+context:
+   133:     assert.match(res.output, /R5 test-backdoors/)
+   134:     assert.match(res.output, /R6 cross-package-test/)
+   135:     assert.match(res.output, /R7 claude-md-budget/)
+>> 136:     assert.match(res.output, /R8 inline-html/)
+   137:   })
+   138: 
+
+### id 354 | tools/slop-check.test.mjs:159:84 | literal | use: .match(regex)
+regex: /R5 singletons/
+context:
+   156:     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let leaked = 0\nexport const get = () => leaked\n')
+   157:     const deniedCommit = runHook(dir, 'git commit -m "bad"')
+   158:     assert.equal(deniedCommit?.hookSpecificOutput?.permissionDecision, 'deny')
+>> 159:     assert.match(deniedCommit?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+   160: 
+   161:     const deniedPr = runHook(dir, 'gh pr create --base main --title test')
+
+### id 355 | tools/slop-check.test.mjs:163:80 | literal | use: .match(regex)
+regex: /R5 singletons/
+context:
+   160: 
+   161:     const deniedPr = runHook(dir, 'gh pr create --base main --title test')
+   162:     assert.equal(deniedPr?.hookSpecificOutput?.permissionDecision, 'deny')
+>> 163:     assert.match(deniedPr?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+   164:   })
+   165: 
+
+### id 356 | tools/slop-check.test.mjs:183:36 | literal | use: regex.test()
+regex: /R5 singletons/
+context:
+   180:     execFileSync('git', ['add', 'berberine/demo/src/state.ts'], { cwd: dir })
+   181:     assert.throws(
+   182:       () => execFileSync('/bin/sh', [PRE_COMMIT_HOOK], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
+>> 183:       (err) => err.status === 1 && /R5 singletons/.test(`${err.stdout ?? ''}\n${err.stderr ?? ''}`),
+   184:     )
+   185:   })
+
+### id 357 | tools/smoke-desktop-keys-front.mjs:53:43 | literal | use: .split(regex)
+regex: /\s+/
+context:
+   50: export function processTree(root, text) {
+   51:   const children = new Map()
+   52:   for (const line of text.split('\n')) {
+>> 53:     const [pid, ppid] = line.trim().split(/\s+/).map(Number)
+   54:     if (!Number.isInteger(pid) || !Number.isInteger(ppid)) continue
+   55:     children.set(ppid, [...(children.get(ppid) ?? []), pid])
+
+### id 358 | tools/smoke-desktop-keys-front.test.mjs:28:79 | literal | use: .match(regex)
+regex: /berberine \(process 500\) is the front app/
+context:
+   25: })
+   26: 
+   27: test('before Bring all to front, berberine in front fails, also for a process under Electron main', () => {
+>> 28:   assert.match(frontRule(read(MAIN, 0, 1), SPACE, BERBERINE, 'cover').reason, /berberine \(process 500\) is the front app/)
+   29:   assert.match(frontRule(read(502, 0, 1), SPACE, BERBERINE, 'cover').reason, /berberine \(process 502\) is the front app/)
+   30: })
+
+### id 359 | tools/smoke-desktop-keys-front.test.mjs:29:78 | literal | use: .match(regex)
+regex: /berberine \(process 502\) is the front app/
+context:
+   26: 
+   27: test('before Bring all to front, berberine in front fails, also for a process under Electron main', () => {
+   28:   assert.match(frontRule(read(MAIN, 0, 1), SPACE, BERBERINE, 'cover').reason, /berberine \(process 500\) is the front app/)
+>> 29:   assert.match(frontRule(read(502, 0, 1), SPACE, BERBERINE, 'cover').reason, /berberine \(process 502\) is the front app/)
+   30: })
+   31: 
+
+### id 360 | tools/smoke-desktop-linux.mjs:65:38 | literal | use: .split(regex)
+regex: /\s+/u
+context:
+   62: export function parseProcNetTcpListeners(text) {
+   63:   const listeners = new Map()
+   64:   for (const line of text.split('\n').slice(1)) {
+>> 65:     const fields = line.trim().split(/\s+/u)
+   66:     if (fields.length < 10 || fields[3] !== '0A') continue
+   67:     const port = Number.parseInt(fields[1].slice(fields[1].lastIndexOf(':') + 1), 16)
+
+### id 361 | tools/smoke-desktop-linux.mjs:84:23 | literal | use: regex.exec()
+regex: /^socket:\[(\d+)\]$/u
+context:
+   81:     const inodes = new Set()
+   82:     for (const fd of readdirSync(`/proc/${String(pid)}/fd`)) {
+   83:       try {
+>> 84:         const match = /^socket:\[(\d+)\]$/u.exec(readlinkSync(`/proc/${String(pid)}/fd/${fd}`))
+   85:         if (match !== null) inodes.add(match[1])
+   86:       } catch {
+
+### id 362 | tools/smoke-desktop.mjs:239:24 | literal | use: const TOKEN_LOG_LINE
+regex: /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
+context:
+   236: const root = join(import.meta.dirname, '..')
+   237: const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
+   238: /** The error line of `issueToken` in berberine/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/host-log.mjs. */
+>> 239: const TOKEN_LOG_LINE = /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
+   240: const groupWatcherSource = `
+   241: import ctypes, ctypes.util, os, select, sys, traceback
+
+### id 363 | tools/smoke-desktop.mjs:521:43 | literal | use: .matchAll(regex)
+regex: /:(\d+)\s+\(LISTEN\)/g
+context:
+   518: 
+   519: function listenPorts(lsofOutput) {
+   520:   const ports = new Set()
+>> 521:   for (const match of lsofOutput.matchAll(/:(\d+)\s+\(LISTEN\)/g)) {
+   522:     ports.add(Number(match[1]))
+   523:   }
+
+### id 364 | tools/smoke-desktop.mjs:899:19 | literal | use: regex.exec()
+regex: /^probe pid (\d+)$/u
+context:
+   896:     } catch (error) {
+   897:       note(`probe evaluate error=${error instanceof Error ? error.message : 'unknown'}`)
+   898:     }
+>> 899:     const match = /^probe pid (\d+)$/u.exec(text)
+   900:     if (match !== null) {
+   901:       note(`probe text=${text} hostPid=${String(hostPid)}`)
+
+### id 365 | tools/smoke-desktop.mjs:1595:102 | literal | use: regex.test()
+regex: /show the widget/i
+context:
+   1592:   const back = await mainWindowAction('show', 'sample', deadline)
+   1593:   const again = await waitWindowShown('sample', true, Math.min(deadline, Date.now() + 15_000))
+   1594:   note(`wm screenshot hidden: ${JSON.stringify({ error: refused.error, image: refused.image !== undefined, show: back?.ok, shown: again })}`)
+>> 1595:   if (!refused.isError || refused.image !== undefined || refused.error?.code !== 'window-hidden' || !/show the widget/i.test(String(refused.error?.nextStep))) {
+   1596:     return `wm screenshot: after the Hide of main, widget_screenshot did not give window-hidden with its next step: ${JSON.stringify(refused.error ?? refused.text)}`
+   1597:   }
+
+### id 366 | tools/smoke-desktop.mjs:1718:94 | literal | use: regex.test()
+regex: /again/i
+context:
+   1715:   }
+   1716:   note(`wm screenshot crash: ${JSON.stringify({ crashed: crashed?.ok, error: gone.error, image: gone.image !== undefined, reloaded, back: back?.error ?? back?.text })}`)
+   1717:   if (crashed?.ok !== true) return 'wm screenshot: the renderer of the page of sample did not end'
+>> 1718:   if (!gone.isError || gone.image !== undefined || gone.error?.code !== 'window-loading' || !/again/i.test(String(gone.error?.nextStep))) {
+   1719:     return `wm screenshot: with the renderer of the page ended, widget_screenshot did not give window-loading with a next step to call again: ${JSON.stringify(gone.error ?? gone.text)}`
+   1720:   }
+
+### id 367 | tools/smoke-desktop.mjs:1746:143 | literal | use: regex.test()
+regex: /click/i
+context:
+   1743:   if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
+   1744:   const tips = rest.header.tips ?? {}
+   1745:   const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
+>> 1746:   if (tips['window-button'] !== 'Click to minimise. Double-click to close.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
+   1747:     return `wm: a control or a mark of the header has no tooltip that says what a click does: ${JSON.stringify({ untipped, tips })}`
+   1748:   }
+
+### id 368 | tools/smoke-desktop.mjs:2683:37 | literal | use: .matchAll(regex)
+regex: /berberine-supervisor (\{.*\})/g
+context:
+   2680:   let text = ''
+   2681:   try { text = readFileSync(logPath, 'utf8') } catch { return [] }
+   2682:   const events = []
+>> 2683:   for (const match of text.matchAll(/berberine-supervisor (\{.*\})/g)) {
+   2684:     try {
+   2685:       const event = JSON.parse(match[1])
+
+### id 369 | tools/smoke-desktop.mjs:2807:34 | literal | use: regex.test()
+regex: /Electron|desktop-host/u
+context:
+   2804:   while (Date.now() < quitUntil) {
+   2805:     alive = await groupPids()
+   2806:     electron = []
+>> 2807:     for (const pid of alive) if (/Electron|desktop-host/u.test(await commandOf(pid))) electron.push(pid)
+   2808:     if (electron.length === 0) break
+   2809:     await delay(250)
+
+### id 370 | tools/smoke-desktop.mjs:2866:18 | literal | use: regex.exec()
+regex: /berberine-fatal-dialog (\{.*\})/u
+context:
+   2863:   if (after.includes('restart') || after.includes('ready')) return `give-up: the host restarted after the give-up: ${after.join(',')}`
+   2864:   // DesktopFatalRecovery writes the crash report, then shows the dialog. Its show() logs `berberine-fatal-dialog`.
+   2865:   const text = readFileSync(logPath, 'utf8')
+>> 2866:   const dialog = /berberine-fatal-dialog (\{.*\})/u.exec(text.slice(text.indexOf('berberine-supervisor {"at":' + String(gaveUp.at))))
+   2867:   note(`give-up dialog=${dialog?.[1] ?? 'none'}`)
+   2868:   if (dialog === null) return 'give-up: the fatal dialog did not open after the give-up'
+
+### id 371 | tools/smoke-desktop.mjs:2870:71 | literal | use: regex.test()
+regex: /^crash-.*-host\.log$/u
+context:
+   2867:   note(`give-up dialog=${dialog?.[1] ?? 'none'}`)
+   2868:   if (dialog === null) return 'give-up: the fatal dialog did not open after the give-up'
+   2869:   let reports = []
+>> 2870:   try { reports = readdirSync(join(appLogs, 'logs')).filter((file) => /^crash-.*-host\.log$/u.test(file)) } catch { /* no folder */ }
+   2871:   note(`give-up crash reports=${reports.join(',')}`)
+   2872:   if (reports.length !== 1) return `give-up: want one host crash report in the temp logs folder, got ${reports.join(',') || 'none'}`
+
+### id 372 | tools/smoke-desktop.mjs:3263:8 | literal | use: regex.test()
+regex: /Electron/u
+context:
+   3260:   if (file.port === hostHttpPort) return `mcp-port: the host listens on the port of mcp.json ${String(file.port)}`
+   3261:   if (String(file.pid) === String(hostPid)) return 'mcp-port: mcp.json names the host pid, not Electron main'
+   3262:   const owner = await commandOf(String(file.pid))
+>> 3263:   if (!/Electron/u.test(owner)) return `mcp-port: the pid of mcp.json is not Electron main: ${owner.slice(0, 120)}`
+   3264:   const mode = statSync(portFile).mode & 0o777
+   3265:   note(`mcp-port mode=${mode.toString(8)}`)
+
+### id 373 | tools/smoke-desktop.mjs:3315:62 | literal | use: .matchAll(regex)
+regex: /berberine-mcp-port (\{.*\})/g
+context:
+   3312:     await delay(50)
+   3313:   }
+   3314:   let gone
+>> 3315:   for (const match of readFileSync(logPath, 'utf8').matchAll(/berberine-mcp-port (\{.*\})/g)) {
+   3316:     try {
+   3317:       const event = JSON.parse(match[1])
+
+### id 374 | tools/smoke-desktop.mjs:3451:71 | literal | use: regex.test()
+regex: /its args schema refuses \{\}/
+context:
+   3448:   if (installed.isError || installed.body?.slug !== slug) return `canvas: widget_install failed: ${JSON.stringify(installed.body)}`
+   3449:   if (render?.ok !== true) return `canvas: no passed render check: ${JSON.stringify(installed.body?.gates)}`
+   3450:   // The test gate notes each action whose args schema refuses {}; each other warning fails the check.
+>> 3451:   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
+   3452:   if (warnings.length > 0) return `canvas: the install gave warnings: ${JSON.stringify(warnings)}`
+   3453:   if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
+
+### id 375 | tools/smoke-desktop.mjs:3773:53 | literal | use: regex.test()
+regex: /^berberine-\d{8}T\d{6}Z-\d+\.log$/u
+context:
+   3770:   if (!record.marks.some(mark => mark.name === 'window-show' && mark.slug === 'sample')) return 'startup: the record has no window-show of sample'
+   3771:   if (typeof record.firstShownMs !== 'number' || typeof record.allShownMs !== 'number' || record.slowest === null) return 'startup: the record has no first shown, all shown, or slowest step'
+   3772:   const logs = join(home, 'berberine', 'logs')
+>> 3773:   const logFiles = readdirSync(logs).filter(name => /^berberine-\d{8}T\d{6}Z-\d+\.log$/u.test(name))
+   3774:   if (logFiles.length !== 1) return `startup: ${logs} has ${String(logFiles.length)} log files of this start, not 1`
+   3775:   const lines = readFileSync(join(logs, logFiles[0]), 'utf8').split('\n')
+
+### id 376 | tools/smoke-desktop.mjs:3777:29 | new RegExp | use: regex.test()
+regex: new RegExp(`^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z ${source} `, 'u')
+context:
+   3774:   if (logFiles.length !== 1) return `startup: ${logs} has ${String(logFiles.length)} log files of this start, not 1`
+   3775:   const lines = readFileSync(join(logs, logFiles[0]), 'utf8').split('\n')
+   3776:   for (const source of ['main', 'host', 'startup']) {
+>> 3777:     if (!lines.some(line => new RegExp(`^\\d{4}-\\d{2}-\\d{2}T[\\d:.]+Z ${source} `, 'u').test(line))) return `startup: the log file has no ${source} line`
+   3778:   }
+   3779:   note(`startup log file=${logFiles[0]} lines=${String(lines.length)}`)
+
+### id 377 | tools/smoke-desktop.mjs:4099:158 | literal | use: regex.test()
+regex: /^\d+$/u
+context:
+   4096:   if ((calls?.widget ?? 0) === 0) return `main: a pointer on the row of ${slug} did not read the query widget: ${JSON.stringify(calls)}`
+   4097:   if (closedRow?.open !== 'false') return `main: the row of ${slug} opened before the click: ${JSON.stringify(closedRow)}`
+   4098:   if (await clickMain(target, `[data-brne=widget-row][data-slug=${slug}] [data-brne=details]`, deadline) !== true) return `main: no Details in the row of ${slug}`
+>> 4099:   const opened = await pollMain(target, Math.min(deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === slug)?.open === 'true' && /^\d+$/u.test(value.rows.find((row) => row.slug === slug).rev ?? ''))
+   4100:   if (!opened.ok) return `main: the open row of ${slug} shows no state rev: ${JSON.stringify(opened.value?.rows?.find((row) => row.slug === slug) ?? opened.value)}`
+   4101:   return undefined
+
+### id 378 | tools/smoke-desktop.mjs:4226:92 | literal | use: regex.test()
+regex: /^\d+$/u
+context:
+   4223:   // The new page has the row closed: the open row reads the query widget, and shows the rev.
+   4224:   if (ready.ok) {
+   4225:     if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=details]', deadline) !== true) return 'main catch-up: no Details in the row of sample'
+>> 4226:     ready = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
+   4227:   }
+   4228:   const wrapped = await evaluate(target.webSocketDebuggerUrl, "typeof window.__dwSmokeStream?.cut === 'function'", deadline)
+
+### id 379 | tools/smoke-desktop.mjs:4292:16 | literal | use: regex.exec()
+regex: /type="(\w+)"/u
+context:
+   4289:  */
+   4290: async function checkNoDock(state, when) {
+   4291:   const info = await capture('lsappinfo', ['info', String(state.pid)])
+>> 4292:   const type = /type="(\w+)"/u.exec(info.stdout)?.[1]
+   4293:   note(`main dock ${when}: lsappinfo type=${String(type)} app.dock.isVisible=${String(state.dock)}`)
+   4294:   if (type !== 'UIElement' || state.dock !== false) return `main: the Dock has an icon ${when}: lsappinfo type ${String(type)}, app.dock.isVisible ${String(state.dock)}`
+
+### id 380 | tools/smoke-desktop.mjs:4302:10 | literal | use: regex.exec()
+regex: /pid = (\d+)/u
+context:
+   4299: async function frontPid() {
+   4300:   const asn = (await capture('lsappinfo', ['front'])).stdout.trim()
+   4301:   if (asn === '') return undefined
+>> 4302:   return /pid = (\d+)/u.exec((await capture('lsappinfo', ['info', '-only', 'pid', asn])).stdout)?.[1]
+   4303: }
+   4304: 
+
+### id 381 | tools/smoke-desktop.mjs:4499:46 | literal | use: regex.test()
+regex: /Electron|desktop-host/u
+context:
+   4496:   let electron = []
+   4497:   for (const until = quitAt + 30_000; Date.now() < until; await delay(250)) {
+   4498:     electron = []
+>> 4499:     for (const pid of await groupPids()) if (/Electron|desktop-host/u.test(await commandOf(pid))) electron.push(pid)
+   4500:     if (electron.length === 0) break
+   4501:   }
+
+### id 382 | tools/smoke-desktop.mjs:4990:9 | literal | use: regex.test()
+regex: /kit: (?:made kit version 1|kit version \d+ is ready)/u
+context:
+   4987:   // The start takes the lock over and makes kit version 1. Its log line in the output of the app marks the end of the start.
+   4988:   let endedAt
+   4989:   for (const until = Math.min(deadline, Date.now() + 60_000); endedAt === undefined && Date.now() < until; await delay(100)) {
+>> 4990:     if (/kit: (?:made kit version 1|kit version \d+ is ready)/u.test(readFileSync(logPath, 'utf8').slice(logFrom))) endedAt = Date.now()
+   4991:   }
+   4992:   if (endedAt === undefined) return 'main kit: the kit start did not end after the holder of the lock ended'
+
+### id 383 | tools/smoke-desktop.mjs:5593:21 | literal | use: regex.exec()
+regex: /^(\S+) pending (\S+)$/
+context:
+   5590:   const client = new Set(readFileSync(join(folder, 'rows.client.txt'), 'utf8').split('\n').map(stripRowLine).filter((line) => line !== ''))
+   5591:   const host = new Set()
+   5592:   for (const line of hostLines) {
+>> 5593:     const pending = /^(\S+) pending (\S+)$/.exec(line)
+   5594:     if (pending !== null) {
+   5595:       host.add(`${pending[1]}=pending(${pending[2]})`)
+
+### id 384 | tools/smoke-desktop.mjs:5598:9 | literal | use: regex.test()
+regex: /^\S+$/
+context:
+   5595:       host.add(`${pending[1]}=pending(${pending[2]})`)
+   5596:       continue
+   5597:     }
+>> 5598:     if (/^\S+$/.test(line)) {
+   5599:       host.add(`${line}=active`)
+   5600:       continue
+
+### id 385 | tools/smoke-first-run.mjs:77:10 | literal | use: regex.exec()
+regex: /type="(\w+)"/u
+context:
+   74: 
+   75: /** The type of the app in `lsappinfo`: `Foreground` with a Dock icon, `UIElement` with none. */
+   76: async function appType(h, pid) {
+>> 77:   return /type="(\w+)"/u.exec((await h.capture('lsappinfo', ['info', String(pid)])).stdout)?.[1]
+   78: }
+   79: 
+
+### id 386 | tools/smoke-main-rows.mjs:105:19 | literal | use: regex.test()
+regex: /^\d+$/u
+context:
+   102:   const one = await pollRows(h, (value) => value.open === 'false' && shown(value).length === 1 && rowOf(value)?.group === 'on-screen' && rowOf(value).job === 'front' && rowOf(value).tools === '0')
+   103:   h.note(`main rows one=${JSON.stringify(one.value)}`)
+   104:   const sample = rowOf(one.value)
+>> 105:   if (!one.ok || !/^\d+$/u.test(sample.value ?? '') || one.value.filter || JSON.stringify(one.value.heads) !== '[{"group":"on-screen","text":"On screen · 1","expanded":null}]') {
+   106:     return `main rows: with one widget, the list does not show sample On screen with its count, the line On screen · 1, no filter, and no button at rest: ${JSON.stringify(one.value)}`
+   107:   }
+
+### id 387 | tools/smoke-packaged-app.mjs:896:22 | literal | use: const lazySelect
+regex: /^dsh-app:\/\/w-pkg-select-shell\.widget\/widget\/assets\/select-[^/]+\.js$/
+context:
+   893:   const shellWant = JSON.stringify({ triggers: 3, texts: ['Neutral', 'auto', 'M'] })
+   894:   const shellLoad = await cdpReloadUntil(selectShellTarget.webSocketDebuggerUrl, shellSelects, shellWant)
+   895:   check('the Select shell window renders three Select triggers with their values', shellLoad.value === shellWant, shellLoad.value)
+>> 896:   const lazySelect = /^dsh-app:\/\/w-pkg-select-shell\.widget\/widget\/assets\/select-[^/]+\.js$/
+   897:   const selectChunks = shellLoad.urls.filter((url) => lazySelect.test(url))
+   898:   check('the Select shell window loads the lazy chunk select-*.js from the packaged app', selectChunks.length > 0, JSON.stringify(shellLoad.urls))
+
+### id 388 | tools/smoke-packaged-app.mjs:906:100 | literal | use: regex.test()
+regex: /\/widget\/assets\/index-[^/]+\.js$/
+context:
+   903:     'fetch(location.href).then((res) => res.text()).then((html) => JSON.stringify([...new DOMParser().parseFromString(html, "text/html").querySelectorAll("script[src], link[rel=modulepreload]")].map((node) => new URL(node.getAttribute("src") ?? node.getAttribu
+   904:   ).catch((error) => `error: ${error instanceof Error ? error.message : String(error)}`))
+   905:   const startFiles = startLoad.startsWith('[') ? JSON.parse(startLoad) : []
+>> 906:   check('the start load of the shell names its entry and no select-*.js', startFiles.some((url) => /\/widget\/assets\/index-[^/]+\.js$/.test(url)) && !startFiles.some((url) => lazySelect.test(url)), startLoad)
+   907:   await cdpScreenshot(selectShellTarget.webSocketDebuggerUrl, join(SCREENSHOT_DIR, 'packaged-select-shell-window.png'))
+   908:   const removeSelectShell = await mcp.callTool('widget_remove', { slug: 'pkg-select-shell' })
+
+### id 389 | tools/smoke-packaged-app.mjs:949:56 | new RegExp | use: regex.test()
+regex: new RegExp(`^${part}-[^/]+\\.js$`)
+context:
+   946:     ).catch((error) => `error: ${error instanceof Error ? error.message : String(error)}`))
+   947:     const controlsStartFiles = controlsStart.startsWith('[') ? JSON.parse(controlsStart) : []
+   948:     for (const part of ['combobox', 'slider', 'dialog', 'popover']) {
+>> 949:       const chunk = (url) => url.startsWith(assets) && new RegExp(`^${part}-[^/]+\\.js$`).test(url.slice(assets.length))
+   950:       check(`the controls ${kind} window loads the lazy chunk ${part}-*.js, and the start load does not name it`,
+   951:         controlsLoad.urls.some(chunk) && controlsStartFiles.length > 0 && !controlsStartFiles.some(chunk), JSON.stringify({ urls: controlsLoad.urls, start: controlsStartFiles }))
+
+### id 390 | tools/ui-sdk-load.mjs:103:35 | literal | use: .matchAll(regex)
+regex: /(?:src|href)="([^"]+)"/g
+context:
+   100:  */
+   101: function startLoad(chunks, outDir, html, base) {
+   102:   const text = readFileSync(join(outDir, html), 'utf8')
+>> 103:   const named = [...text.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]).filter((ref) => ref.startsWith(base)).map((ref) => ref.slice(base.length))
+   104:   const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
+   105:   const files = new Set()
+
+### id 391 | tools/ui-sdk-load.mjs:194:73 | literal | use: array item
+regex: /\/lucide-react\/dist\/esm\/(?:dynamicIconImports|DynamicIcon)\.js$/u
+context:
+   191: 
+   192: /** The modules that the panel of main loads only when the operator opens a picker (`dock.look.panel`). */
+   193: const LOOK_LAZY = [
+>> 194:   ['the icon set (dynamicIconImports and DynamicIcon of lucide-react)', /\/lucide-react\/dist\/esm\/(?:dynamicIconImports|DynamicIcon)\.js$/u],
+   195:   ['react-colorful', /\/react-colorful\//u],
+   196:   ['the pickers (main-widget/look-pickers.tsx)', /\/berberine\/shell\/src\/main-widget\/look-pickers\.tsx$/u],
+
+### id 392 | tools/ui-sdk-load.mjs:195:22 | literal | use: array item
+regex: /\/react-colorful\//u
+context:
+   192: /** The modules that the panel of main loads only when the operator opens a picker (`dock.look.panel`). */
+   193: const LOOK_LAZY = [
+   194:   ['the icon set (dynamicIconImports and DynamicIcon of lucide-react)', /\/lucide-react\/dist\/esm\/(?:dynamicIconImports|DynamicIcon)\.js$/u],
+>> 195:   ['react-colorful', /\/react-colorful\//u],
+   196:   ['the pickers (main-widget/look-pickers.tsx)', /\/berberine\/shell\/src\/main-widget\/look-pickers\.tsx$/u],
+   197: ]
+
+### id 393 | tools/ui-sdk-load.mjs:196:50 | literal | use: array item
+regex: /\/berberine\/shell\/src\/main-widget\/look-pickers\.tsx$/u
+context:
+   193: const LOOK_LAZY = [
+   194:   ['the icon set (dynamicIconImports and DynamicIcon of lucide-react)', /\/lucide-react\/dist\/esm\/(?:dynamicIconImports|DynamicIcon)\.js$/u],
+   195:   ['react-colorful', /\/react-colorful\//u],
+>> 196:   ['the pickers (main-widget/look-pickers.tsx)', /\/berberine\/shell\/src\/main-widget\/look-pickers\.tsx$/u],
+   197: ]
+   198: 
+
+### id 394 | tools/ui-sdk-load.mjs:220:102 | literal | use: regex.test()
+regex: /^\d+\.\d+\.\d+(?:-[\w.]+)?$/
+context:
+   217: }
+   218: 
+   219: try {
+>> 220:   for (const name of UI_SDK) check(`berberine/shell/package.json pins ${name} to one exact version`, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(PINNED[name])), String(PINNED[name]))
+   221:   await shellBuild()
+   222:   await templateBuild()
+
+### id 395 | tools/ui-sdk-parts.mjs:310:61 | literal | use: regex.test()
+regex: /^script-src/
+context:
+   307:     const problems = async () => {
+   308:       const value = await read()
+   309:       const csp = JSON.parse(String(await evalValue(CSP_READ)))
+>> 310:       const zod = (event) => event.blockedURI === 'eval' && /^script-src/.test(String(event.directive)) && event.script !== null
+   311:       return { errors: value.errors ?? ['no error listener'], programErrors: value.dw?.errors ?? ['no diagnostics'], csp: csp.filter((event) => !zod(event)), zodProbes: csp.filter(zod).length }
+   312:     }
+
+### id 396 | tools/upload-release-r2.mjs:71:104 | literal | use: regex.exec()
+regex: /<Code>(\w+)<\/Code>/u
+context:
+   68:       let text = ''
+   69:       response.setEncoding('utf8')
+   70:       response.on('data', chunk => { if (text.length < 4096) text += chunk })
+>> 71:       response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, code: /<Code>(\w+)<\/Code>/u.exec(text)?.[1] }))
+   72:     })
+   73:     request.on('error', fail)
+
+### id 397 | tools/upload-release-r2.mjs:122:8 | literal | use: regex.test()
+regex: /^(?:[\w.-]+\/)+$/u
+context:
+   119: 
+   120: /** Put each file under `prefix` in order. Print one JSON line for each file. Stop at the first failure. */
+   121: export async function uploadRelease({ prefix, paths, env = process.env, log = line => console.log(line) }) {
+>> 122:   if (!/^(?:[\w.-]+\/)+$/u.test(prefix)) throw new UploadError('r2 upload: --prefix must be key folders that end with /')
+   123:   if (paths.length === 0) throw new UploadError('r2 upload: give at least one file')
+   124:   const config = readConfig(env)
+
+### id 398 | tools/upload-release-r2.test.mjs:21:23 | literal | use: regex.exec()
+regex: /SignedHeaders=([^,]+)/u
+context:
+   18: 
+   19: /** Sign the request again with the fixture credentials, over the headers that the client signed. */
+   20: function signatureMatches(req) {
+>> 21:   const signedNames = /SignedHeaders=([^,]+)/u.exec(req.headers.authorization ?? '')?.[1].split(';') ?? []
+   22:   const headers = Object.fromEntries(signedNames.map(name => [name, req.headers[name]]))
+   23:   const again = aws4.sign({ service: 's3', region: 'auto', method: req.method, host: req.headers.host, path: req.url, headers }, { accessKeyId: ACCESS_KEY_ID, secretAccessKey: SECRET_ACCESS_KEY })
+
+### id 399 | tools/upload-release-r2.test.mjs:102:45 | new RegExp | use: .match(regex)
+regex: new RegExp(`^AWS4-HMAC-SHA256 Credential=${ACCESS_KEY_ID}/\\d{8}/auto/s3/aws4_request, SignedHeaders=[^,]*if-none-match[^,]*, Signature=[0-9a-f]{64}$`)
+context:
+   99:   assert.deepEqual(puts.map(put => put.url), [keyUrl('berberine-0.3.0-mac-arm64.dmg'), keyUrl('receipt.json')])
+   100:   for (const put of puts) {
+   101:     assert.equal(put.headers['if-none-match'], '*')
+>> 102:     assert.match(put.headers.authorization, new RegExp(`^AWS4-HMAC-SHA256 Credential=${ACCESS_KEY_ID}/\\d{8}/auto/s3/aws4_request, SignedHeaders=[^,]*if-none-match[^,]*, Signature=[0-9a-f]{64}$`))
+   103:     assert.ok(put.headers['content-md5'])
+   104:     assert.equal(Object.keys(put.headers).some(name => name.includes('acl')), false, 'an ACL header was sent')
+
+### id 400 | tools/upload-release-r2.test.mjs:130:31 | new RegExp | use: .match(regex)
+regex: new RegExp(`${PREFIX}berberine-0\\.3\\.0-mac-arm64\\.dmg: status 412`)
+context:
+   127:   t.after(() => { r2.close(); rmSync(files.dir, { recursive: true }) })
+   128:   const result = await run(r2.endpoint, ['--prefix', PREFIX, files.dmg, files.receipt])
+   129:   assert.notEqual(result.code, 0)
+>> 130:   assert.match(result.stderr, new RegExp(`${PREFIX}berberine-0\\.3\\.0-mac-arm64\\.dmg: status 412`))
+   131:   assert.equal(r2.requests.some(request => request.url === keyUrl('receipt.json')), false)
+   132:   assert.equal(r2.objects.get(keyUrl('berberine-0.3.0-mac-arm64.dmg')).body, other, 'the stored object was replaced')
+
+### id 401 | tools/upload-release-r2.test.mjs:138:25 | literal | use: array item
+regex: /stored size/
+context:
+   135: })
+   136: 
+   137: for (const [name, tamper, message] of [
+>> 138:   ['size', { size: 1 }, /stored size/],
+   139:   ['hash', { sha256: '0'.repeat(64) }, /stored sha256/],
+   140: ]) {
+
+### id 402 | tools/upload-release-r2.test.mjs:139:40 | literal | use: array item
+regex: /stored sha256/
+context:
+   136: 
+   137: for (const [name, tamper, message] of [
+   138:   ['size', { size: 1 }, /stored size/],
+>> 139:   ['hash', { sha256: '0'.repeat(64) }, /stored sha256/],
+   140: ]) {
+   141:   test(`a ${name} mismatch on the read back fails`, async t => {
+
+### id 403 | tools/upload-release-r2.test.mjs:148:33 | literal | use: .match(regex)
+regex: /berberine-0\.3\.0-mac-arm64\.dmg/
+context:
+   145:     const result = await run(r2.endpoint, ['--prefix', PREFIX, files.dmg, files.receipt])
+   146:     assert.notEqual(result.code, 0)
+   147:     assert.match(result.stderr, message)
+>> 148:     assert.match(result.stderr, /berberine-0\.3\.0-mac-arm64\.dmg/)
+   149:     assertEachPutOnce(r2.requests)
+   150:     assertNoSecret(result)
+
+### id 404 | tools/widget-kit-imports.mjs:56:42 | literal | use: regex.test()
+regex: /\.(?:ts|tsx|mts|js|mjs|jsx)$/
+context:
+   53: 
+   54: function files(dir) {
+   55:   return readdirSync(dir, { recursive: true, withFileTypes: true })
+>> 56:     .filter((entry) => entry.isFile() && /\.(?:ts|tsx|mts|js|mjs|jsx)$/.test(entry.name))
+   57:     .map((entry) => join(entry.parentPath, entry.name))
+   58: }
+
+### id 405 | tools/widgets-action-replay.mjs:166:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   163:     child.stdout.on('data', (chunk) => {
+   164:       out.write(chunk)
+   165:       text += chunk
+>> 166:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   167:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   168:     })
+
+### id 406 | tools/widgets-blame.mjs:73:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   70:     child.stdout.on('data', (chunk) => {
+   71:       out.write(chunk)
+   72:       text += chunk
+>> 73:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   74:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   75:     })
+
+### id 407 | tools/widgets-change-calls.mjs:87:11 | literal | use: regex.test()
+regex: /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/
+context:
+   84:     child.stdout.on('data', (chunk) => {
+   85:       out.write(chunk)
+   86:       text += chunk
+>> 87:       if (/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.test(text)) { clearTimeout(timer); resolve() }
+   88:     })
+   89:     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
+
+### id 408 | tools/widgets-crash-replay.mjs:102:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   99:     child.stdout.on('data', (chunk) => {
+   100:       out.write(chunk)
+   101:       text += chunk
+>> 102:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   103:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   104:     })
+
+### id 409 | tools/widgets-crash-replay.mjs:269:75 | literal | use: regex.test()
+regex: /Tests|Test Files|FAIL|✓|×/
+context:
+   266: async function main() {
+   267:   if (runs('replays')) {
+   268:     const replay = spawnSync(join(ROOT, 'node_modules/.bin/vitest'), ['run', '--root', join(ROOT, '.agents/skills/widget-state-models/crash_lifecycle/replay')], { cwd: ROOT, encoding: 'utf8' })
+>> 269:     const summary = `${replay.stdout ?? ''}`.split('\n').filter((line) => /Tests|Test Files|FAIL|✓|×/.test(line)).slice(-12).join(' | ')
+   270:     check('replays: the crash_lifecycle replays pass', replay.status === 0, `exit ${String(replay.status)}: ${summary}`)
+   271:   }
+
+### id 410 | tools/widgets-crash-replay.mjs:275:72 | literal | use: regex.test()
+regex: /Tests|Test Files|FAIL/
+context:
+   272:   if (runs('specs')) {
+   273:     const specs = ['host-process', 'berberine-supervisor', 'berberine-crash-policy'].map((name) => `apps/desktop/tests/${name}.spec.ts`)
+   274:     const run = spawnSync(join(ROOT, 'node_modules/.bin/vitest'), ['run', ...specs], { cwd: ROOT, encoding: 'utf8' })
+>> 275:     const summary = `${run.stdout ?? ''}`.split('\n').filter((line) => /Tests|Test Files|FAIL/.test(line)).slice(-12).join(' | ')
+   276:     check('specs: the host process, supervisor, and crash policy specs pass', run.status === 0, `exit ${String(run.status)}: ${summary}`)
+   277:   }
+
+### id 411 | tools/widgets-create.mjs:123:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   120:     child.stdout.on('data', (chunk) => {
+   121:       out.write(chunk)
+   122:       text += chunk
+>> 123:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   124:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   125:     })
+
+### id 412 | tools/widgets-create.mjs:281:89 | literal | use: regex.test()
+regex: /widget_guide with mode "create"/
+context:
+   278:     const files = template.body?.files ?? []
+   279:     check('widget_template gives src/index.ts with the slug filled in', !template.isError && files.length === 1 && files[0].path === 'src/index.ts' && files[0].text.includes(`'${SLUG}'`), JSON.stringify(template.body?.error ?? files.map((file) => file.path)))
+   280: 
+>> 281:     check('widget_template and its src/index.ts name the create mode for widget_guide', /widget_guide with mode "create"/.test(template.body?.nextStep ?? '') && /widget_guide with mode "create"/.test(files[0]?.text ?? ''), JSON.stringify(template.body?.error ?
+   282: 
+   283:     const dir = writeWidget(SLUG, files)
+
+### id 413 | tools/widgets-create.mjs:281:162 | literal | use: regex.test()
+regex: /widget_guide with mode "create"/
+context:
+   278:     const files = template.body?.files ?? []
+   279:     check('widget_template gives src/index.ts with the slug filled in', !template.isError && files.length === 1 && files[0].path === 'src/index.ts' && files[0].text.includes(`'${SLUG}'`), JSON.stringify(template.body?.error ?? files.map((file) => file.path)))
+   280: 
+>> 281:     check('widget_template and its src/index.ts name the create mode for widget_guide', /widget_guide with mode "create"/.test(template.body?.nextStep ?? '') && /widget_guide with mode "create"/.test(files[0]?.text ?? ''), JSON.stringify(template.body?.error ?
+   282: 
+   283:     const dir = writeWidget(SLUG, files)
+
+### id 414 | tools/widgets-create.mjs:338:79 | literal | use: regex.test()
+regex: /^\S+:\d+:\d+: /
+context:
+   335:       JSON.stringify(timerError))
+   336:     // A type error: tsgolint prints it with the real path of the staging folder.
+   337:     const typed = await call('widget_install', { dir: writeWidget('create-type', files, (text) => addToApply("const wrong: number = 'text'\n  ctx.logger.info(wrong)")(text).replaceAll(`'${SLUG}'`, "'create-type'")) })
+>> 338:     const typeLines = (typed.body?.error?.diagnostics ?? []).filter((line) => /^\S+:\d+:\d+: /.test(line))
+   339:     check('the gate diagnostics name the files relative to the source folder', typed.body?.error?.gate === 'lint' && typeLines.some((line) => line.includes('TS2322')) && typeLines.every((line) => line.startsWith('src/')), JSON.stringify(typed.body))
+   340: 
+
+### id 415 | tools/widgets-create.mjs:460:130 | literal | use: regex.test()
+regex: /ask the user/i
+context:
+   457:     const error = answer.body?.error
+   458:     check(`with create off, ${name} returns mode-off naming the mode, the setting, and the settings file`,
+   459:       answer.isError && error?.code === 'mode-off' && error.mode === 'create' && error.setting === 'modes.create' && error.settingsFile === settingsFile
+>> 460:         && error.message.includes('create') && error.message.includes('modes.create') && error.message.includes(settingsFile) && /ask the user/i.test(error.nextStep ?? ''),
+   461:       JSON.stringify(answer.body))
+   462:   }
+
+### id 416 | tools/widgets-create.mjs:567:15 | literal | use: const BUILD
+regex: /^page-[0-9a-f]{16}$/
+context:
+   564: 
+   565: const PAGE = 'create-page'
+   566: const PAGE_GATES = 'compile,lint,test,page-files,page-types,page-build,page-render'
+>> 567: const BUILD = /^page-[0-9a-f]{16}$/
+   568: 
+   569: /** The builds page-<hash> in the folder of a slug, and the leftovers of the gates: .tmp builds. */
+
+### id 417 | tools/widgets-describe-stall.mjs:102:11 | literal | use: regex.test()
+regex: /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/
+context:
+   99:     child.stdout.on('data', (chunk) => {
+   100:       out.write(chunk)
+   101:       text += chunk
+>> 102:       if (/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.test(text)) { clearTimeout(timer); resolve() }
+   103:     })
+   104:     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
+
+### id 418 | tools/widgets-hmr-guards.mjs:129:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   126:     child.stdout.on('data', (chunk) => {
+   127:       out.write(chunk)
+   128:       text += chunk
+>> 129:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   130:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   131:     })
+
+### id 419 | tools/widgets-hmr-guards.mjs:258:102 | literal | use: regex.test()
+regex: /did not end/
+context:
+   255:       const removed = await remove(ins, hang, 30_000)
+   256:       check(`dispose-hang: the remove ends after about ${String(DISPOSER_LIMIT_MS)} ms`, removed.value === 'applied' && removed.ms >= DISPOSER_LIMIT_MS - 500 && removed.ms <= DISPOSER_LIMIT_MS + 7_000, JSON.stringify(removed))
+   257:       const item = (readState('quarantine.json') ?? []).find((q) => isRow(q.row, hang.name))
+>> 258:       check('dispose-hang: the row is quarantined with the hash of its files', item !== undefined && /did not end/.test(item.reason) && typeof item.root === 'string' && typeof item.hash === 'string', JSON.stringify(item))
+   259:       const noop = await timed(ins, "return await wc.ctx.get('hmr').runExclusive(async () => 'ran')", 10_000)
+   260:       check('dispose-hang: hmr.runExclusive runs at once after the limit', noop.value === 'ran' && noop.ms < 3_000, JSON.stringify(noop))
+
+### id 420 | tools/widgets-main-look.mjs:27:64 | literal | use: regex.test()
+regex: /^#[0-9a-f]{6}$/u
+context:
+   24:   const rows = async () => new Map((await route('main', 'widgets')).body?.result?.widgets?.map((row) => [row.slug, row]) ?? [])
+   25:   const listed = await rows()
+   26:   const detail = (await route('main', 'widget', { slug: 'sample' })).body?.result
+>> 27:   const hasLook = (look) => typeof look?.color === 'string' && /^#[0-9a-f]{6}$/u.test(look.color) && typeof look.foreground === 'string' && typeof look.icon === 'object'
+   28:   check('the query widgets gives the look of each row, and the query widget gives the same look of sample',
+   29:     listed.size > 0 && [...listed.values()].every((row) => hasLook(row.look)) && JSON.stringify(detail?.look) === JSON.stringify(listed.get('sample')?.look)
+
+### id 421 | tools/widgets-main.mjs:145:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   142:     child.stdout.on('data', (chunk) => {
+   143:       out.write(chunk)
+   144:       text += chunk
+>> 145:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   146:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   147:     })
+
+### id 422 | tools/widgets-main.mjs:242:49 | literal | use: regex.test()
+regex: /"type":"hello"[^\n]*\n/
+context:
+   239:   const reader = answer.body.pipeThrough(new TextDecoderStream()).getReader()
+   240:   let text = ''
+   241:   try {
+>> 242:     while (!text.includes('"type":"hello"') || !/"type":"hello"[^\n]*\n/.test(text)) {
+   243:       const { value, done } = await reader.read()
+   244:       if (done) break
+
+### id 423 | tools/widgets-main.mjs:379:10 | literal | use: regex.test()
+regex: /^berberine-widget-main-legacy@link:/
+context:
+   376:   check('main_widget.refresh.rows: the installer reads the same bundles as listBundles() for a renamed legacy package and a shipped dependency',
+   377:     typeof result.shipped === 'string' && typeof result.plain === 'string' && other !== undefined && same !== undefined && other.listed.length === 2 && same.listed.length === 2
+   378:       && JSON.stringify(other.read) === JSON.stringify(other.listed) && JSON.stringify(same.read) === JSON.stringify(same.listed)
+>> 379:       && /^berberine-widget-main-legacy@link:/.test(legacySource(other.listed) ?? '') && /^link:/.test(legacySource(same.listed) ?? '')
+   380:       && other.listed.find((row) => row.name === result.shipped)?.source === null,
+   381:     JSON.stringify(result))
+
+### id 424 | tools/widgets-main.mjs:379:90 | literal | use: regex.test()
+regex: /^link:/
+context:
+   376:   check('main_widget.refresh.rows: the installer reads the same bundles as listBundles() for a renamed legacy package and a shipped dependency',
+   377:     typeof result.shipped === 'string' && typeof result.plain === 'string' && other !== undefined && same !== undefined && other.listed.length === 2 && same.listed.length === 2
+   378:       && JSON.stringify(other.read) === JSON.stringify(other.listed) && JSON.stringify(same.read) === JSON.stringify(same.listed)
+>> 379:       && /^berberine-widget-main-legacy@link:/.test(legacySource(other.listed) ?? '') && /^link:/.test(legacySource(same.listed) ?? '')
+   380:       && other.listed.find((row) => row.name === result.shipped)?.source === null,
+   381:     JSON.stringify(result))
+
+### id 425 | tools/widgets-main.mjs:504:56 | literal | use: regex.test()
+regex: /turn it on in the main window/
+context:
+   501:     && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `berberine-agent-${SLUG}.b` && row.rows[0].enabled === false && !listed.includes(SLUG),
+   502:     JSON.stringify({ turned: turned.body?.result, reloaded: reloaded.body?.error ?? reloaded.body?.application, row: { status: row?.status, rows: row?.rows }, listed }))
+   503:   check('the reload answer has the warning turned-off, and its next step asks for a Turn on in the main window',
+>> 504:     reloaded.body?.turnedOff?.code === 'turned-off' && /turn it on in the main window/.test(reloaded.body?.nextStep ?? ''), JSON.stringify({ turnedOff: reloaded.body?.turnedOff, nextStep: reloaded.body?.nextStep }))
+   505:   check('the reload of a widget that is off keeps its state', row?.state !== undefined && JSON.stringify(row.state) === JSON.stringify(kept), JSON.stringify({ state: row?.state, kept }))
+   506:   const on = await route('main', 'turnOn', { slug: SLUG })
+
+### id 426 | tools/widgets-main.mjs:791:122 | literal | use: regex.test()
+regex: /^\d+\.\d+\.\d+/
+context:
+   788:   const first = (await waitKit(kitReady, 120_000)).kit
+   789:   check('the part kit of the query settings shows the status ready, the kit version, the 10 core packages with their versions, no extra, and an empty refuse list',
+   790:     kitReady(first) && Number.isInteger(first.version) && first.version >= 1 && first.available === true && first.change === undefined && first.last === undefined
+>> 791:       && JSON.stringify(first.core?.map((item) => item.name)) === JSON.stringify(KIT_CORE) && first.core.every((item) => /^\d+\.\d+\.\d+/.test(item.version))
+   792:       && Array.isArray(first.extras) && first.extras.length === 0
+   793:       && first.refuseBuilds?.ok === true && first.refuseBuilds.file === settingsFile && JSON.stringify(first.refuseBuilds.names) === '[]',
+
+### id 427 | tools/widgets-main.mjs:811:69 | literal | use: regex.test()
+regex: /^4\.\d+\.\d+$/
+context:
+   808:   const addedEnd = await waitKit(kitReady, KIT_CHANGE_MS)
+   809:   const dateFns = addedEnd.kit?.extras?.find((extra) => extra.name === 'date-fns')
+   810:   check('the status goes from changing to ready, with date-fns as an extra at an exact version and a last change with no error',
+>> 811:     kitReady(addedEnd.kit) && addedEnd.seen.includes('changing') && /^4\.\d+\.\d+$/.test(dateFns?.version ?? '') && addedEnd.kit.version === first.version + 1
+   812:       && addedEnd.kit.change === undefined && addedEnd.kit.last?.kind === 'add' && addedEnd.kit.last.spec === 'date-fns@^4' && addedEnd.kit.last.error === undefined
+   813:       && addedEnd.kit.last.version === first.version + 1 && typeof addedEnd.kit.last.endedAt === 'number',
+
+### id 428 | tools/widgets-main.mjs:848:11 | literal | use: regex.test()
+regex: /^core-js(?:@|$)/
+context:
+   845:   const coreJsLast = coreJsEnd.kit?.last
+   846:   check('with core-js refused, kitAdd of core-js answers started, and the change ends with a last change of install-failed that names core-js, and the kit stays',
+   847:     coreJs.body?.result?.ok === true && coreJs.ms <= 1000 && kitReady(coreJsEnd.kit) && coreJsLast?.kind === 'add' && coreJsLast.error?.code === 'install-failed'
+>> 848:       && (/^core-js(?:@|$)/.test(coreJsLast.error.package ?? '') || coreJsLast.error.message.includes('core-js'))
+   849:       && coreJsEnd.kit.version === addedEnd.kit.version && !extraNames(coreJsEnd.kit).includes('core-js'),
+   850:     JSON.stringify({ ms: coreJs.ms, started: coreJs.body, seen: coreJsEnd.seen, last: coreJsLast, version: coreJsEnd.kit?.version }))
+
+### id 429 | tools/widgets-main.mjs:995:10 | literal | use: regex.test()
+regex: /setLoginItem|shortcut/u
+context:
+   992:   for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
+   993:     const hidden = await call('widget_call', { slug: 'main', action, args })
+   994:     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
+>> 995:     if (!/setLoginItem|shortcut/u.test(action)) continue // A CLI host has no Electron main: setLoginItem and shortcut refuse.
+   996:     const refused = await route('main', action, args)
+   997:     check(`${action} refuses in a CLI host with unavailable`, refusedWith(refused) === 'unavailable', JSON.stringify(refused.body))
+
+### id 430 | tools/widgets-main.mjs:1233:166 | literal | use: regex.test()
+regex: /no Electron main/
+context:
+   1230:   check('reload of main refuses the built-in sample with not-installed, the code of the installer',
+   1231:     reloadSample.body?.result?.ok === false && reloadSample.body.result.code === 'not-installed', JSON.stringify(reloadSample.body))
+   1232:   const quit = await route('main', 'quit')
+>> 1233:   check('quit of main refuses in a host with no Electron main', quit.status === 200 && quit.body?.result?.ok === false && quit.body.result.code === 'unavailable' && /no Electron main/.test(quit.body.result.message ?? ''),
+   1234:     JSON.stringify(quit.body))
+   1235: }
+
+### id 431 | tools/widgets-mcp-port.mjs:105:11 | literal | use: regex.test()
+regex: /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/
+context:
+   102:     child.stdout.on('data', (chunk) => {
+   103:       out.write(chunk)
+   104:       text += chunk
+>> 105:       if (/http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.test(text)) { clearTimeout(timer); resolve() }
+   106:     })
+   107:     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
+
+### id 432 | tools/widgets-mcp-port.mjs:202:61 | literal | use: regex.test()
+regex: /\blisten EADDRINUSE\b/u
+context:
+   199: async function desktopOnTakenPort(port, label, seed) {
+   200:   // The default smoke bound (240 s): a first launch of a fresh worktree prepares its runtime first.
+   201:   const smoke = await runSmoke({ BERBERINE_MCP_PORT: String(port) }, join(work, label), seed)
+>> 202:   const inUse = smoke.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(port)}`))
+   203:   const started = /desktop development: DSH_HOME=|Electron|dsh desktop/u.test(smoke.desktopLog)
+   204:   console.log(`  desktop ${label}: exit ${String(smoke.code)}, ${smoke.output.split('\n').at(-1) ?? ''}, app started ${String(started)}, log ${smoke.folder === undefined ? 'missing' : join(smoke.folder, 'desktop.log')}`)
+
+### id 433 | tools/widgets-mcp-port.mjs:203:19 | literal | use: regex.test()
+regex: /desktop development: DSH_HOME=|Electron|dsh desktop/u
+context:
+   200:   // The default smoke bound (240 s): a first launch of a fresh worktree prepares its runtime first.
+   201:   const smoke = await runSmoke({ BERBERINE_MCP_PORT: String(port) }, join(work, label), seed)
+   202:   const inUse = smoke.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(port)}`))
+>> 203:   const started = /desktop development: DSH_HOME=|Electron|dsh desktop/u.test(smoke.desktopLog)
+   204:   console.log(`  desktop ${label}: exit ${String(smoke.code)}, ${smoke.output.split('\n').at(-1) ?? ''}, app started ${String(started)}, log ${smoke.folder === undefined ? 'missing' : join(smoke.folder, 'desktop.log')}`)
+   205:   return { smoke, inUse, started }
+
+### id 434 | tools/widgets-mcp-port.mjs:316:19 | literal | use: regex.exec()
+regex: /^x-held: *(\S+)/imu
+context:
+   313:       if (started || !text.includes('\r\n\r\n')) return
+   314:       started = true
+   315:       const head = text.split('\r\n\r\n')[0]
+>> 316:       const end = /^x-held: *(\S+)/imu.exec(head)?.[1]
+   317:       heldSeen.push({ line: head.split('\r\n')[0], end })
+   318:       setTimeout(() => {
+
+### id 435 | tools/widgets-mcp-port.mjs:417:61 | literal | use: regex.test()
+regex: /\blisten EADDRINUSE\b/u
+context:
+   414:   if (!skipDesktop) {
+   415:     const owned = await freePort()
+   416:     const run = await runSmoke({ BERBERINE_MCP_PORT: String(owned), DSH_SMOKE_HOST_RESTART: 'mcp-port' }, join(work, 'restart'))
+>> 417:     const inUse = run.desktopLog.split('\n').find((line) => /\blisten EADDRINUSE\b/u.test(line) && line.includes(`:${String(owned)}`))
+   418:     const last = run.output.split('\n').at(-1) ?? ''
+   419:     console.log(`  desktop restart: exit ${String(run.code)}, ${last}, log ${run.folder === undefined ? 'missing' : join(run.folder, 'desktop.log')}`)
+
+### id 436 | tools/widgets-mcp.mjs:183:21 | literal | use: regex.exec()
+regex: /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/
+context:
+   180:     child.stdout.on('data', (chunk) => {
+   181:       out.write(chunk)
+   182:       text += chunk
+>> 183:       const match = /http:\/\/127\.0\.0\.1:\d+\/\?token=\S+/.exec(text)
+   184:       if (match !== null) { clearTimeout(timer); resolve(match[0]) }
+   185:     })
+
+### id 437 | tools/widgets-mcp.mjs:338:71 | literal | use: regex.test()
+regex: /modes\.create|create/
+context:
+   335:     writeFileSync(settingsFile, JSON.stringify({ modes: { create: 'no' } }))
+   336:     const wrongType = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
+   337:     check('a settings file with a value that is not a boolean turns no mode off, and berberine_modes reports the error',
+>> 338:       wrongType?.modes?.every((mode) => mode.on === true) === true && /modes\.create|create/.test(wrongType?.settingsError ?? ''),
+   339:       JSON.stringify(wrongType))
+   340:     for (const content of [{}, { modes: {} }]) {
+
+### id 438 | tools/widgets-mcp.mjs:376:58 | literal | use: regex.test()
+regex: /requestId/
+context:
+   373:     const cText = createGuide?.guide ?? ''
+   374:     const lText = libraryGuide?.guide ?? ''
+   375:     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
+>> 376:       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
+   377:       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
+   378:     // commit_at_end.author.text: the create guide says that a mutation stores its state one time, and the types say it too.
+
+### id 439 | tools/widgets-mcp.mjs:376:85 | literal | use: regex.test()
+regex: /widget_changes/
+context:
+   373:     const cText = createGuide?.guide ?? ''
+   374:     const lText = libraryGuide?.guide ?? ''
+   375:     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
+>> 376:       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
+   377:       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
+   378:     // commit_at_end.author.text: the create guide says that a mutation stores its state one time, and the types say it too.
+
+### id 440 | tools/widgets-mcp.mjs:376:117 | literal | use: regex.test()
+regex: /cursor/
+context:
+   373:     const cText = createGuide?.guide ?? ''
+   374:     const lText = libraryGuide?.guide ?? ''
+   375:     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
+>> 376:       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
+   377:       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
+   378:     // commit_at_end.author.text: the create guide says that a mutation stores its state one time, and the types say it too.
+
+### id 441 | tools/widgets-mcp.mjs:400:171 | literal | use: regex.test()
+regex: /interact/
+context:
+   397:       ['window_get', 'window_set', 'chosen', 'operator-choice', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),
+   398:       `${String(windowGuide.length)} characters`)
+   399:     const noMode = await client.callTool({ name: 'widget_guide', arguments: {} })
+>> 400:     check('widget_guide with no mode gives invalid-args with a nextStep that names the modes', noMode.isError === true && body(noMode)?.error?.code === 'invalid-args' && /interact/.test(body(noMode)?.error?.nextStep ?? ''), JSON.stringify(body(noMode)))
+   401: 
+   402:     const list = body(await client.callTool({ name: 'widget_list', arguments: {} }))
+
+### id 442 | tools/widgets-mcp.mjs:426:165 | literal | use: regex.test()
+regex: /widget_describe/
+context:
+   423:     const badSlug = await client.callTool({ name: 'widget_describe', arguments: { slug: 5 } })
+   424:     const schemaErrors = [badArgs, badSlug].map((answer) => ({ isError: answer.isError, error: body(answer)?.error ?? answer.content?.[0]?.text }))
+   425:     check('tool input that fails the schema gives invalid-args with message and a nextStep to widget_describe',
+>> 426:       schemaErrors.every(({ isError, error }) => isError === true && error?.code === 'invalid-args' && typeof error.message === 'string' && error.message !== '' && /widget_describe/.test(error.nextStep ?? '')),
+   427:       JSON.stringify(schemaErrors))
+   428: 
+
+### id 443 | tools/widgets-mcp.mjs:538:97 | literal | use: regex.test()
+regex: /Ask the user/
+context:
+   535:     const refusals = [lock, both].map((answer) => answer.body?.error)
+   536:     check('after the route sets the lock, window_set of the lock gives operator-choice with a next step that asks the user',
+   537:       routeLock.status === 200 && JSON.stringify(routeLock.body?.window?.chosen) === '["locked"]' && lock.isError
+>> 538:         && refusals[0]?.code === 'operator-choice' && refusals[0].message.includes('locked') && /Ask the user/.test(refusals[0].nextStep ?? ''),
+   539:       JSON.stringify({ route: routeLock, lock: lock.body }))
+   540:     check('a window_set of the lock and the layer then changes neither one, and chosen has only the operator lock',
+
+### id 444 | tools/widgets-mcp.mjs:549:109 | literal | use: regex.test()
+regex: /Ask the user to unlock/
+context:
+   546:     const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
+   547:     const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
+   548:     check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
+>> 549:       [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(answer.body.error.nextStep ?? '') && !/locked false/.test(answer.body.error.nextStep))
+   550:         && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
+   551:       JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
+
+### id 445 | tools/widgets-mcp.mjs:549:177 | literal | use: regex.test()
+regex: /locked false/
+context:
+   546:     const moveLayer = await tool('window_set', { slug: 'sample', x: 400, y: 300, layer: 'top' })
+   547:     const afterMove = (await tool('window_get', { slug: 'sample' })).body?.window
+   548:     check('window_set of x and y on the locked window gives window-locked with a next step to ask the user to unlock it, and a call with x, y, and the layer changes no field',
+>> 549:       [move, moveLayer].every((answer) => answer.isError && answer.body?.error?.code === 'window-locked' && /Ask the user to unlock/.test(answer.body.error.nextStep ?? '') && !/locked false/.test(answer.body.error.nextStep))
+   550:         && afterMove !== undefined && !('x' in afterMove) && afterMove.layer === 'normal' && afterMove.locked === true,
+   551:       JSON.stringify({ move: move.body, moveLayer: moveLayer.body, afterMove }))
+
+### id 446 | tools/widgets-mcp.mjs:578:69 | literal | use: regex.test()
+regex: /changed no field/
+context:
+   575:     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
+   576:     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
+   577:     check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
+>> 578:       size.isError && size.body?.error?.code === 'not-resizable' && /changed no field/.test(size.body.error.nextStep ?? '') && !/still change/.test(size.body.error.nextStep)
+   579:         && afterSize?.width === 320 && afterSize.height === 300 && afterSize.layer === 'normal',
+   580:       JSON.stringify({ size: size.body, afterSize }))
+
+### id 447 | tools/widgets-mcp.mjs:578:129 | literal | use: regex.test()
+regex: /still change/
+context:
+   575:     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
+   576:     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
+   577:     check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
+>> 578:       size.isError && size.body?.error?.code === 'not-resizable' && /changed no field/.test(size.body.error.nextStep ?? '') && !/still change/.test(size.body.error.nextStep)
+   579:         && afterSize?.width === 320 && afterSize.height === 300 && afterSize.layer === 'normal',
+   580:       JSON.stringify({ size: size.body, afterSize }))
+
+### id 448 | tools/widgets-mcp.mjs:689:95 | literal | use: regex.test()
+regex: /call widget_await in a loop/
+context:
+   686:     const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
+   687:     check('widget_await has readOnlyHint, takes since, slugs, kinds, actions, excludeSelf, and timeoutMs, and its description names kinds ["call"] with actions and looping on timeout with the returned cursor',
+   688:       awaitTool?.annotations?.readOnlyHint === true && ['since', 'slugs', 'kinds', 'actions', 'excludeSelf', 'timeoutMs'].every((key) => key in (awaitTool.inputSchema?.properties ?? {}))
+>> 689:         && awaitTool.description.includes('set kinds to ["call"] and actions to its name') && /call widget_await in a loop/.test(awaitTool.description) && /since/.test(awaitTool.description),
+   690:       JSON.stringify({ description: awaitTool?.description, schema: awaitTool?.inputSchema }))
+   691: 
+
+### id 449 | tools/widgets-mcp.mjs:689:156 | literal | use: regex.test()
+regex: /since/
+context:
+   686:     const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
+   687:     check('widget_await has readOnlyHint, takes since, slugs, kinds, actions, excludeSelf, and timeoutMs, and its description names kinds ["call"] with actions and looping on timeout with the returned cursor',
+   688:       awaitTool?.annotations?.readOnlyHint === true && ['since', 'slugs', 'kinds', 'actions', 'excludeSelf', 'timeoutMs'].every((key) => key in (awaitTool.inputSchema?.properties ?? {}))
+>> 689:         && awaitTool.description.includes('set kinds to ["call"] and actions to its name') && /call widget_await in a loop/.test(awaitTool.description) && /since/.test(awaitTool.description),
+   690:       JSON.stringify({ description: awaitTool?.description, schema: awaitTool?.inputSchema }))
+   691: 
+
+### id 450 | tools/widgets-mcp.mjs:843:103 | literal | use: regex.test()
+regex: /widget_await.*since/
+context:
+   840:     const next = await tool('widget_await', { since: quiet.body?.cursor, slugs: [AWAIT_A], timeoutMs: 200 })
+   841:     const tooLong = await tool('widget_await', { since: quiet.body?.cursor, timeoutMs: 45_001 })
+   842:     check('no change in the time limit gives timeout with a cursor that a next call accepts and a nextStep to loop with since; timeoutMs above 45000 gives invalid-args',
+>> 843:       quiet.body?.status === 'timeout' && quiet.ms >= 450 && typeof quiet.body.cursor === 'string' && /widget_await.*since/.test(quiet.body.nextStep ?? '') && next.body?.status === 'timeout' && tooLong.isError && tooLong.body?.error?.code === 'invalid-args',
+   844:       JSON.stringify({ quiet, next: next.body, tooLong: tooLong.body }))
+   845: 
+
+### id 451 | tools/widgets-mcp.mjs:849:225 | literal | use: regex.test()
+regex: /widget_list/
+context:
+   846:     // A cursor from before a host start: a cursor of another epoch.
+   847:     const epoch = String(quiet.body?.cursor ?? '').split(':')[0]
+   848:     const old = await timed('widget_await', { since: `${epoch === 'deadbeef' ? 'feedface' : 'deadbeef'}:1`, timeoutMs: 2000 })
+>> 849:     check('a cursor from before a host start gives reset at once with a cursor for now and a nextStep to call widget_list', old.body?.status === 'reset' && old.ms < 1000 && String(old.body.cursor).startsWith(`${epoch}:`) && /widget_list/.test(old.body.nextStep
+   850:       JSON.stringify({ ms: old.ms, body: old.body }))
+   851: 
+
+### id 452 | tools/widgets-mcp.mjs:1006:103 | literal | use: regex.test()
+regex: /locked false first/
+context:
+   1003:   const agentUnlock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: false })
+   1004:   const agentMoved = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+   1005:   check('a lock of an agent gives window-locked with a next step to unlock it with window_set; then the agent unlocks the window and moves it',
+>> 1006:     !agentLock.isError && agentLocked.isError && agentLocked.body?.error?.code === 'window-locked' && /locked false first/.test(agentLocked.body.error.nextStep ?? '') && !/Ask the user/.test(agentLocked.body.error.nextStep)
+   1007:       && !agentUnlock.isError && !agentMoved.isError && agentMoved.body?.window?.x === 300 && JSON.stringify(agentMoved.body.window.chosen) === '[]',
+   1008:     JSON.stringify({ agentLock: agentLock.body?.error ?? 'ok', agentLocked: agentLocked.body, agentUnlock: agentUnlock.body?.error ?? 'ok', agentMoved: agentMoved.body }))
+
+### id 453 | tools/widgets-mcp.mjs:1006:172 | literal | use: regex.test()
+regex: /Ask the user/
+context:
+   1003:   const agentUnlock = await tool('window_set', { slug: RESIZABLE_SLUG, locked: false })
+   1004:   const agentMoved = await tool('window_set', { slug: RESIZABLE_SLUG, x: 300, y: 200 })
+   1005:   check('a lock of an agent gives window-locked with a next step to unlock it with window_set; then the agent unlocks the window and moves it',
+>> 1006:     !agentLock.isError && agentLocked.isError && agentLocked.body?.error?.code === 'window-locked' && /locked false first/.test(agentLocked.body.error.nextStep ?? '') && !/Ask the user/.test(agentLocked.body.error.nextStep)
+   1007:       && !agentUnlock.isError && !agentMoved.isError && agentMoved.body?.window?.x === 300 && JSON.stringify(agentMoved.body.window.chosen) === '[]',
+   1008:     JSON.stringify({ agentLock: agentLock.body?.error ?? 'ok', agentLocked: agentLocked.body, agentUnlock: agentUnlock.body?.error ?? 'ok', agentMoved: agentMoved.body }))
+
+### id 454 | tools/widgets-mcp.mjs:1040:137 | literal | use: regex.test()
+regex: /Tell the user/
+context:
+   1037:   const removed = await tool('widget_remove', { slug: RESIZABLE_SLUG })
+   1038:   const removedAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
+   1039:   check('window_get and window_set give no-window for a turned-off slug and for a removed slug, with a next step to tell the user',
+>> 1040:     off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'no-window' && /Tell the user/.test(answer.body.error.nextStep ?? ''))
+   1041:       && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 500
+   1042:       && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
+
+### id 455 | tools/widgets-row-toggle.mjs:74:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   71:     child.stdout.on('data', (chunk) => {
+   72:       out.write(chunk)
+   73:       text += chunk
+>> 74:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   75:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   76:     })
+
+### id 456 | tools/widgets-row-toggle.mjs:222:79 | literal | use: regex.test()
+regex: /^[1-9]\d*$/
+context:
+   219: 
+   220:     const off = await toggleRow(false)
+   221:     check(`round ${String(round)}: setPluginEnabled off applies, and the Loader keeps the entry with a disposed fiber`,
+>> 222:       off.application === 'applied' && off.error === null && off.sameEntry && /^[1-9]\d*$/.test(off.before) && off.after === 'null', JSON.stringify(off))
+   223:     const offItem = await listed()
+   224:     check(`round ${String(round)}: the widget leaves widget_list`, offItem === undefined, JSON.stringify(offItem))
+
+### id 457 | tools/widgets-row-toggle.mjs:232:100 | literal | use: regex.test()
+regex: /^[1-9]\d*$/
+context:
+   229: 
+   230:     const on = await toggleRow(true)
+   231:     check(`round ${String(round)}: setPluginEnabled on applies, and the same entry gets a running fiber`,
+>> 232:       on.application === 'applied' && on.error === null && on.sameEntry && on.before === 'null' && /^[1-9]\d*$/.test(on.after) && on.after !== off.before, JSON.stringify(on))
+   233:     const onItem = await listed()
+   234:     check(`round ${String(round)}: the widget is back in widget_list`, onItem !== undefined && onItem.off === undefined && onItem.failed === undefined, JSON.stringify(onItem))
+
+### id 458 | tools/widgets-runtime.mjs:74:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   71:     child.stdout.on('data', (chunk) => {
+   72:       out.write(chunk)
+   73:       text += chunk
+>> 74:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   75:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   76:     })
+
+### id 459 | tools/widgets-test-gate.mjs:94:10 | literal | use: regex.test()
+regex: /^STEP timers$/m
+context:
+   91:       return
+   92:     }
+   93:     text += String(chunk)
+>> 94:     if (!/^STEP timers$/m.test(text)) return
+   95:     state = 'waiting'
+   96:     const start = () => {
+
+### id 460 | tools/widgets-test-gate.mjs:163:60 | literal | use: regex.test()
+regex: /^RESULT /m
+context:
+   160: 
+   161:   const ended = await testRun(good, { phase: 'setImmediate', ms: 2_000 })
+   162:   check('a 2 s stop after STEP timers: the test process prints its result and ends during the stop, and the test gate passes',
+>> 163:     ended.test?.ok === true && ended.run?.held >= 2_000 && /^RESULT /m.test(ended.run?.after ?? ''), describe(ended))
+   164: 
+   165:   const action = await testRun(bundle('spin-action', insertAfter(source, 'actions: [\n', `      { name: 'spin', kind: 'query', handler: () => { ${SPIN} return 0 } },\n`)), undefined)
+
+### id 461 | tools/widgets-test-gate.mjs:197:56 | literal | use: regex.test()
+regex: /^no answer in /
+context:
+   194:   check('gate.query_write: a query reads the stored state at each w.state read, so it sees a write that lands while it runs',
+   195:     query('readTwice')?.outcome === 'ok' && query('readTwice')?.result?.before === 0 && query('readTwice')?.result?.after === 1, queryDetail)
+   196:   check('gate.query_write: a query that runs past the limit gives threw, and its late write is refused',
+>> 197:     query('writeAfterTimeout')?.outcome === 'threw' && /^no answer in /.test(query('writeAfterTimeout')?.message ?? '') && queryReport?.faults.length === 0, queryDetail)
+   198:   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
+   199:     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
+
+### id 462 | tools/widgets-watchdog.mjs:125:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   122:     child.stdout.on('data', (chunk) => {
+   123:       out.write(chunk)
+   124:       text += chunk
+>> 125:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   126:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   127:     })
+
+### id 463 | tools/widgets-windows.mjs:114:32 | literal | use: .match(regex)
+regex: /(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/
+context:
+   111:     child.stdout.on('data', (chunk) => {
+   112:       out.write(chunk)
+   113:       text += chunk
+>> 114:       const match = text.match(/(http:\/\/127\.0\.0\.1:\d+\/\?token=\S+)/)
+   115:       if (match) { clearTimeout(timer); resolve(match[1]) }
+   116:     })
+
+### id 464 | tools/write-macos-signing-env.mjs:18:71 | literal | use: .replace(regex)
+regex: /^Developer ID Application: ?/u
+context:
+   15:     DSH_DESKTOP_AUTO_UPDATE_ENV: autoUpdateEnv,
+   16:     ...(env.BERBERINE_DOWNLOAD_ORIGIN ? { BERBERINE_DOWNLOAD_ORIGIN: env.BERBERINE_DOWNLOAD_ORIGIN } : {}),
+   17:     // The packaging code adds this prefix itself and refuses a value that has it.
+>> 18:     DSH_DESKTOP_MACOS_SIGNING_IDENTITY: env.SIGNING_IDENTITY?.replace(/^Developer ID Application: ?/u, ''),
+   19:     DSH_DESKTOP_MACOS_TEAM_ID: env.TEAM_ID,
+   20:     CSC_LINK: `${env.RUNNER_TEMP}/developer-id.p12`,
+
+### id 465 | tools/write-macos-signing-env.mjs:30:32 | literal | use: regex.test()
+regex: /[\r\n]/u
+context:
+   27:     // The name of the setting is safe to print. The value can be a secret.
+   28:     if (typeof value !== 'string' || (name !== 'CSC_KEY_PASSWORD' && value === '')) throw new Error(`signing env: ${name} is missing`)
+   29:     const quote = ["'", '"', '`'].find(mark => !value.includes(mark))
+>> 30:     if (quote === undefined || /[\r\n]/u.test(value)) throw new Error(`signing env: ${name} cannot be written as a dotenv value`)
+   31:     return `${name}=${quote}${value}${quote}`
+   32:   })
+
