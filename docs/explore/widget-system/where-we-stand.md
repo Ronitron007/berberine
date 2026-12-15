@@ -76,7 +76,7 @@ The operator made these decisions. They outrank every other document.
 | `widget.ui_sdk_under_openui` | React 19, with OpenUI as the program layer and Vercel UI SDK as the control primitives under it. `@deepwidgets/shell/ui/*` wraps each UI SDK control, and the OpenUI catalog exposes the wrapper. The agent bridge `createAgent()` waits until it is stable. Decided on 2026-12-01, from the spike `ui_sdk_spike`. It supersedes the removal of OpenUI in `product-direction.md` of 2026-11-29. |
 | `widget.restore_desktop` | A click on the dock item of a `normal` widget whose desktop is not in front takes the operator to that desktop, and the widget gets the focus. The code of 2026-12-14 does this. Decided on 2026-12-15 (`dock_spaces.questions`). |
 | `widget.popup_desktop` | A widget with auto-minimise opens on the desktop in front, through `path.bring_here`. Decided on 2026-12-15 (`dock_spaces.questions`). |
-| `widget.switcher_key` | The keys of the widget switcher are ⌃⌘→ and ⌃⌘←, with no Tab. ⌃⌥Tab is hard to press. ⌘Tab is not available, because macOS keeps it. Decided on 2026-12-16. This replaces ⌃⌥Tab of 2026-12-15 (`dock_spaces.questions`). |
+| `widget.switcher_key` | The keys of the widget switcher are ⌃⌥→ and ⌃⌥←, with no Tab. ⌃⌥Tab is hard to press. ⌘Tab is not available, because macOS keeps it. Decided on 2026-12-16. The arrow keys replace Tab of 2026-12-15 (`dock_spaces.questions`). |
 
 ## The design `standing.design`
 

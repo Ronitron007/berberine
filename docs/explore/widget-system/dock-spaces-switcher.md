@@ -252,7 +252,7 @@ No package fits. Each global key hook costs Accessibility, and AltTab and Contex
 
 - **`questions.popup_desktop`:** a `normal` widget with auto-minimise: open it on the desktop in front, or go to its own desktop? Recommendation: open it on the desktop in front. The operator decided on 2026-12-15: open it on the desktop in front (`widget.popup_desktop`).
 
-- **`questions.switcher_key`:** the switcher key: ⌃⌥Tab, or ⌥Tab with a change of the rule `needs-modifier`? Recommendation: ⌃⌥Tab. The operator decided on 2026-12-15: ⌃⌥Tab (`widget.switcher_key`). On 2026-12-16 the operator changed it to ⌃⌘→ and ⌃⌘←, because ⌃⌥Tab is hard to press.
+- **`questions.switcher_key`:** the switcher key: ⌃⌥Tab, or ⌥Tab with a change of the rule `needs-modifier`? Recommendation: ⌃⌥Tab. The operator decided on 2026-12-15: ⌃⌥Tab (`widget.switcher_key`). On 2026-12-16 the operator changed it to ⌃⌥→ and ⌃⌥←, because ⌃⌥Tab is hard to press.
 
 This document settles each other point with its reason in `dock_spaces.cases` and `dock_spaces.switcher.points`.
 
