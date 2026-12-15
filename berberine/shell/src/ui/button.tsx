@@ -10,17 +10,17 @@ type ButtonProps = React.ComponentProps<"button"> &
   };
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive-text [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "border brne-accent",
         destructive:
-          "border border-berry bg-destructive text-destructive-foreground brne-raised active:brne-pressed dark:bg-berry-fill",
+          "border border-destructive bg-destructive text-destructive-foreground brne-raised active:brne-pressed",
         outline:
           "border border-input bg-card brne-raised hover:bg-accent active:bg-well active:brne-pressed",
         secondary: "border border-input bg-secondary text-secondary-foreground brne-raised hover:bg-secondary/80 active:brne-pressed",
-        ghost: "border border-transparent bg-transparent hover:bg-accent dark:hover:bg-accent/50",
+        ghost: "border border-transparent bg-transparent hover:bg-accent",
         link: "text-foreground underline-offset-4 hover:underline",
       },
       size: {

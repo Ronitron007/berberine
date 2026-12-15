@@ -39,8 +39,8 @@ declare global {
   }
 }
 
-/** The look of an item from an older Host with no look: the default glyph on Bone, as in the dock. */
-const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: '#E8E2D2', foreground: '#0A0A0B' })
+/** The look of an item from an older Host with no look: the default glyph in the text colour on the muted fill of the skin, as in the dock. */
+const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
 /** True for a modifier of the next key. Its release picks the selection. */
 const isModifier = (key: string): boolean => key === 'Control' || key === 'Alt'

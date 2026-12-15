@@ -148,7 +148,7 @@ export function OtherAgentRow({ adapterPath, namedIds, refresh, onKept }: { adap
       <span className="text-[11px] text-muted-foreground">For an agent with no row. Give its name, then copy one entry into its MCP config. berberine writes no file for it.</span>
       <Input value={name} onChange={(event) => { setName(event.target.value) }} placeholder="Name of the agent"
         aria-label="Name of the agent" spellCheck={false} autoComplete="off" data-brne="custom-name" />
-      {problem === undefined ? null : <span className="text-[11px] text-destructive" role="alert" data-brne="custom-name-problem">{problem}</span>}
+      {problem === undefined ? null : <span className="text-[11px] text-destructive-text" role="alert" data-brne="custom-name-problem">{problem}</span>}
       {name.trim() === '' || problem !== undefined ? null : <Forms adapterPath={adapterPath} id={id} onCopy={() => { void keep() }} />}
       <CallError message={refused} />
     </li>

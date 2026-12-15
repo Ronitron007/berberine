@@ -63,7 +63,7 @@ function ProgramField({ slug, rev }: { slug: string, rev: number }) {
         </button>
       </span>
       {!open ? null : loaded === undefined ? <div className="brne-skeleton" />
-        : 'error' in loaded ? <span className="text-destructive">{loaded.error}</span>
+        : 'error' in loaded ? <span className="text-destructive-text">{loaded.error}</span>
           : <pre className="brnem-code" data-brne="program-text">{loaded.text}</pre>}
     </div>
   )
@@ -184,7 +184,7 @@ export function ControlError({ error }: { error: RowControl['error'] }) {
   if (error === undefined) return null
   return (
     <span className="flex flex-col gap-0.5 text-xs" role="alert" data-brne="control-error">
-      <span className="text-destructive">{error.message}</span>
+      <span className="text-destructive-text">{error.message}</span>
       {error.nextStep === undefined ? null : <span className="text-muted-foreground">{error.nextStep}</span>}
     </span>
   )
@@ -406,7 +406,7 @@ export function DetailView({ widget, detail, control, onBack, icon, confirmRemov
       <section className="brnem-detail-section" aria-label="Window">
         <WindowFields widget={widget} control={control} />
       </section>
-      {failure === undefined ? null : <span className="text-xs text-destructive" role="alert" data-brne="detail-error">{failure}</span>}
+      {failure === undefined ? null : <span className="text-xs text-destructive-text" role="alert" data-brne="detail-error">{failure}</span>}
       <details className="brnem-facts" data-brne="facts">
         <summary>
           <span>Details</span>

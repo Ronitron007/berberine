@@ -11,14 +11,6 @@ const AlertSchema = z.object({
   variant: z.enum(["default", "destructive", "info", "success", "warning"]).optional(),
 });
 
-const variantStyles: Record<string, string> = {
-  info: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200 [&>svg]:text-blue-600 dark:[&>svg]:text-blue-400",
-  success:
-    "border-green-200 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-200 [&>svg]:text-green-600 dark:[&>svg]:text-green-400",
-  warning:
-    "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400",
-};
-
 const iconMap = {
   default: null,
   destructive: AlertCircle,
@@ -34,12 +26,11 @@ export const Alert = defineComponent({
     'Alert banner with icon, title, and description. variant: "default" | "destructive" | "info" | "success" | "warning".',
   component: ({ props }) => {
     const v = props.variant ?? "default";
-    const shadcnVariant = v === "destructive" ? "destructive" : "default";
-    const extraClass = variantStyles[v] ?? "";
     const Icon = iconMap[v];
 
+    // Each variant is a variant of the Alert of ui/alert.tsx, which reads the skin tokens of its state.
     return (
-      <ShadcnAlert variant={shadcnVariant} className={extraClass}>
+      <ShadcnAlert variant={v}>
         {Icon && <Icon className="size-4" />}
         <AlertTitle>{props.title}</AlertTitle>
         <AlertDescription>{props.description}</AlertDescription>

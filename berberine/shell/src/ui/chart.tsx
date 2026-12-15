@@ -8,8 +8,9 @@ import * as RechartsPrimitive from "recharts";
 
 import { clsx } from "clsx";
 
-// Format: { THEME_NAME: CSS_SELECTOR }
-const THEMES = { light: "", dark: ".dark" } as const;
+// Format: { THEME_NAME: CSS media query, or "" for the default }. skins.build_source: the dark skin follows
+// prefers-color-scheme, which Electron main drives through nativeTheme.themeSource. No `.dark` selector.
+const THEMES = { light: "", dark: "@media (prefers-color-scheme: dark)" } as const;
 
 export type ChartConfig = {
   [k in string]: {
@@ -79,18 +80,17 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     <style
       dangerouslySetInnerHTML={{
         __html: Object.entries(THEMES)
-          .map(
-            ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+          .map(([theme, media]) => {
+            const rule = `[data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
     const color = itemConfig.theme?.[theme as keyof typeof itemConfig.theme] || itemConfig.color;
     return color ? `  --color-${key}: ${color};` : null;
   })
   .join("\n")}
-}
-`,
-          )
+}`;
+            return media === "" ? `\n${rule}\n` : `\n${media} {\n${rule}\n}\n`;
+          })
           .join("\n"),
       }}
     />

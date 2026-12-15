@@ -1352,7 +1352,10 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(0)
   })
 
-  it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
+  // berberine-trim: skins.build_source. Electron main sets the theme source to light before it makes a window, so the
+  // startup palette is light also when the system is dark. Old line:
+  // it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
+  it.each([[false, '#f9fafb'], [true, '#f9fafb']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     harness.nativeTheme.shouldUseDarkColors = dark
     await import('../src/main.ts')
@@ -1395,7 +1398,9 @@ describe('desktop main startup', () => {
     await harness.preparing.promise
     const window = harness.windows[0]!
     for (const dark of [true, false]) {
-      harness.nativeTheme.systemDark = dark
+      // berberine-trim: skins.build_source. The theme source is light after the start, so the test sets it. Old line:
+      // harness.nativeTheme.systemDark = dark
+      harness.nativeTheme.themeSource = dark ? 'dark' : 'light'
       harness.nativeTheme.emit('updated')
       expect(window.setBackgroundColor).toHaveBeenLastCalledWith(dark ? '#1b1b1c' : '#f9fafb')
     }
@@ -1409,14 +1414,38 @@ describe('desktop main startup', () => {
     const window = harness.windows[0]!
     const listener = harness.ipcOn.mock.calls.find(([channel]) => channel === DESKTOP_IPC.nativeThemeSet)![1]
     const event = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
-    listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, 'dark')
-    listener(event, 'invalid')
-    expect(harness.nativeTheme.themeSource).toBe('system')
-    listener(event, 'dark')
-    expect(harness.nativeTheme.themeSource).toBe('dark')
-    window.webContents.mainFrame.url = 'dsh-app://unowned/'
-    listener(event, 'light')
-    expect(harness.nativeTheme.themeSource).toBe('dark')
+    // berberine-trim: skins.build_source. Electron main is the only writer of the theme source (skins.switch), so the
+    // message of the DSH window changes nothing, also from the owned main frame. Old lines:
+    // listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, 'dark')
+    // listener(event, 'invalid')
+    // expect(harness.nativeTheme.themeSource).toBe('system')
+    // listener(event, 'dark')
+    // expect(harness.nativeTheme.themeSource).toBe('dark')
+    // window.webContents.mainFrame.url = 'dsh-app://unowned/'
+    // listener(event, 'light')
+    // expect(harness.nativeTheme.themeSource).toBe('dark')
+    window.webContents.mainFrame.url = 'dsh-app://app/'
+    for (const source of ['dark', 'system', 'light', 'invalid']) {
+      listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, source)
+      listener(event, source)
+      expect(harness.nativeTheme.themeSource).toBe('light')
+    }
+  })
+
+  it('sets the theme source to light before it makes a window (skins.build_source)', async () => {
+    const writes: { source: unknown, windows: number }[] = []
+    let source: unknown = 'dark'
+    Object.defineProperty(harness.nativeTheme, 'themeSource', {
+      configurable: true,
+      get: () => source,
+      set: (value: unknown) => { writes.push({ source: value, windows: harness.windows.length }); source = value },
+    })
+    onTestFinished(() => { Reflect.deleteProperty(harness.nativeTheme, 'themeSource') })
+    await import('../src/main.ts')
+    await harness.preparing.promise
+    expect(harness.windows.length).toBeGreaterThan(0)
+    expect(writes).toEqual([{ source: 'light', windows: 0 }])
+    expect(harness.nativeTheme.shouldUseDarkColors).toBe(false)
   })
 
   it('serves packaged shell documents instead of rejecting the shell origin', async () => {
@@ -1480,7 +1509,9 @@ describe('desktop main startup', () => {
     expect(window.setVibrancy).toHaveBeenLastCalledWith('sidebar')
     expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#00000000')
     // Hiding under the dark palette picks the dark opaque fill.
-    harness.nativeTheme.shouldUseDarkColors = true
+    // berberine-trim: skins.build_source. The theme source is light after the start, so the test sets it. Old line:
+    // harness.nativeTheme.shouldUseDarkColors = true
+    harness.nativeTheme.themeSource = 'dark'
     window.visible = false
     window.emit('hide')
     expect(window.setVibrancy).toHaveBeenLastCalledWith(null)
@@ -3576,7 +3607,9 @@ it.each([['light', false], ['dark', true]] as const)('opens Platform authorizati
   await harness.hostStarted.promise
   harness.hosts[0]!.ready.resolve()
   await Promise.resolve(invoke(DESKTOP_IPC.boot))
-  harness.nativeTheme.shouldUseDarkColors = shouldUseDarkColors
+  // berberine-trim: skins.build_source. The theme source is light after the start, so the test sets it. Old line:
+  // harness.nativeTheme.shouldUseDarkColors = shouldUseDarkColors
+  harness.nativeTheme.themeSource = shouldUseDarkColors ? 'dark' : 'light'
   const state: AccountView = {
     status: 'signed-out', links: { usageUrl: 'https://platform.deepseek.com/usage', topUpUrl: 'https://platform.deepseek.com/top_up' },
     attempt: { id: 'test-theme-attempt' as NonNullable<AccountView['attempt']>['id'], phase: 'waiting-browser',

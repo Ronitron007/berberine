@@ -10,7 +10,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       className={clsx(
         "h-8 w-full min-w-0 rounded-md border border-input brne-well px-2.5 py-0 text-sm transition-all outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-45",
         "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
-        "aria-invalid:border-destructive",
+        "aria-invalid:border-destructive-text",
         className,
       )}
       {...props}

@@ -30,6 +30,10 @@ The operator decided these points on 2026-12-12:
 
 - In this version, berberine does not build the page of an agent widget again by itself (`skins.old_pages`). The goal is that a new look for a built page is as easy as one more run of the build (`skins.later`).
 
+The operator decided this point on 2026-12-15:
+
+- The white of the light skin is `#F4F5F6`. It replaces the `#FFFFFF` of the first proposal.
+
 The session settled these points, because the operator did not decide them. The operator can change each one:
 
 - The skin setting has three values. The default is `system`, which follows the appearance of macOS.
@@ -123,14 +127,15 @@ A skin token is each custom property that a skin map sets. These are the groups:
 
 ## The light skin `skins.light`
 
-The light skin replaces the cream. The values in this table are a proposal. The operator judges them on screenshots (`skins.open.values`).
+The light skin replaces the cream. The operator chose the white, `#F4F5F6` (`skins.decisions`). Each other value in this table is a proposal of the session. The operator judges them on screenshots (`skins.open.values`).
 
 | Role | Cream today | Light skin |
 |---|---|---|
-| The page and a card | `#F3F0E6`, `#EDE8DC` | `#FFFFFF` |
-| A popover, the secondary fill, the muted fill | `#E8E2D2` | `#F4F4F5` |
-| The well | `#F7F4EC` | `#FAFAFA` |
-| The hairline | `#D4CFC0` | `#E4E4E7` |
+| The page and a card | `#F3F0E6`, `#EDE8DC` | `#F4F5F6`, the white of the operator |
+| A popover, the secondary fill, the muted fill | `#E8E2D2` | `#E8EAED` |
+| The well | `#F7F4EC` | `#FCFCFD` |
+| The hover fill | `#F7F4EC`, the value of the well | `#DCDFE4` |
+| The hairline | `#D4CFC0` | `#D9DCE0` |
 | The line of a field | `#7A766C` | `#76767C` |
 | The muted text | `#5A574E` | `#5C5C61` |
 | The text | Ink `#0A0A0B` | Ink `#0A0A0B` |
@@ -138,17 +143,27 @@ The light skin replaces the cream. The values in this table are a proposal. The 
 | Error | Berry `#8E1D1D` | The same |
 | The dark of the soft depth pair | A warm shadow, `rgba(40, 32, 16, 0.18)` | A neutral shadow, `rgba(0, 0, 0, 0.14)` |
 
+The first proposal had `#F4F4F5` for the fills and `#FAFAFA` for the well. On the new white, those fills do not show, because they are almost the colour of the page. Thus the session chose new values. The fills are darker than the page, and the well is lighter than the page, as in the cream skin.
+
+The hover fill had the value of the well until 2026-12-15. On the white, a lighter fill does not show: it gave 1.06:1 on a card. The cream gave 1.11:1 there. Thus the hover fill gets a value of its own, darker than a card and darker than a popover. The well keeps its value, for the fill of a field and for a pressed control.
+
 The session measured these ratios with the contrast formula of WCAG 2:
 
-- Ink on white gives 19.79:1.
+- Ink gives 18.13:1 on the page, 16.42:1 on the muted fill, and 19.30:1 on the well.
 
-- The muted text gives 6.65:1 on white and 6.05:1 on the muted fill.
+- The muted text gives 6.09:1 on the page, 5.52:1 on the muted fill, and 6.48:1 on the well.
 
-- The line of a field gives 4.51:1 on white and 4.32:1 on the well.
+- The line of a field gives 4.13:1 on the page, 4.40:1 on the well, and 3.74:1 on the muted fill.
 
-- Hive on white gives 1.59:1. Thus yellow stays a fill, and no text is yellow on the light skin.
+- The hover fill gives 1.22:1 on a card and 1.11:1 on a popover. Ink gives 14.81:1 on the hover fill, and the muted text gives 4.98:1.
 
-- Bark on white gives 5.27:1. Thus the accent fill keeps its Bark border.
+- Hive gives 1.46:1 on the page. Thus yellow stays a fill, and no text is yellow on the light skin.
+
+- Bark gives 4.83:1 on the page. Thus the accent fill keeps its Bark border.
+
+- Berry gives 8.21:1 on the page. Flashbang on Berry gives 7.86:1.
+
+- The hairline gives 1.26:1 on the page, and the muted fill gives 1.10:1. No rule sets a least ratio for them. The operator judges them on the screenshots.
 
 Flashbang stays in the palette only as the text colour on Berry. `docs/brand/README.md` records that it is no longer a background.
 
@@ -167,6 +182,8 @@ Flashbang stays in the palette only as the text colour on Berry. `docs/brand/REA
 - The error fill of the dark skin stays the Berry fill `#A33A32`. Flashbang text on it gives 5.74:1 (measured).
 
 - Each pair of the contrast check passes on the dark skin. The mark `light only` of the check goes away.
+
+- The hover fill of the dark skin is `#28282C`, a proposal of the session (`skins.open.values`). It gives 1.18:1 on a card and 1.27:1 on a popover (measured). Bone gives 11.36:1 on it. The value before, `#141416`, gave 1.06:1 on a card and 1.02:1 on a popover, so a menu item under the pointer did not show.
 
 ## The skin setting `skins.switch`
 
@@ -234,6 +251,10 @@ flowchart LR
 
 - At a host start, the seed install also installs a seed widget again when its page is stale. Thus `canvas` gets both skins with no step of the operator. A seed widget that the operator removed stays removed.
 
+- The seed install does this only when the source folder of the installed widget is a seed folder. A seed folder is a path that ends in `widget/seed/<slug>`. When an agent installed the slug from another folder, the seed install does not replace it. That widget shows Reload, which builds from its own source folder.
+
+- The record of the seed install keeps its form.
+
 - An agent can run `widget_reload` for a slug when the modes `create` and `library` are on.
 
 - berberine does not build the page of an agent widget again by itself. `skins.later` records the goal of the operator.
@@ -252,6 +273,8 @@ Each check can fail.
 
 - `berberine/shell/tests/contrast.spec.mjs` runs each pair on the light skin and on the dark skin. No pair has the mark `light only`. The error fill and the error text are two pairs.
 
+- The same spec checks that the hover fill shows. In each skin, the hover fill must give at least 1.1:1 on a card and on a popover.
+
 - A new check with no host reads each sheet and each part of the shell and of `widget-kit`, and each page of Electron main. The shell folders are `src/ui`, `src/components`, `src/main-widget`, `src/setup`, and `src/dock`.
 
 - That check fails on a colour value outside the skin source, a palette read, and a Tailwind colour class. It fails on a `dark:` class and on a `text-destructive` class. It also fails when a colour token that a file reads has no value in one of the skins.
@@ -264,7 +287,7 @@ Each check can fail.
 
 - `DSH_SMOKE_CANVAS=1` also starts one time with a stale page of `canvas`. The start must build that page again.
 
-- A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, the page of `sample`, its header, and the menu of the header must have the dark card colour. So must a tip, the dock, and the panel. With `light`, the card must be `rgb(255, 255, 255)` and the text must be Ink.
+- A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, the page of `sample`, its header, and the menu of the header must have the dark card colour. So must a tip, the dock, and the panel. With `light`, the card must be `rgb(244, 245, 246)` and the text must be Ink.
 
 - In the same run, a change of the setting must show with no reload. With `system`, `nativeTheme.themeSource` must be `system`. The image of `widget_screenshot` in the dark skin must differ from the image in the light skin. The check saves a screenshot of each surface in each skin in `$TMPDIR/berberine-skins/`.
 
@@ -278,7 +301,9 @@ The operator asked on 2026-12-12 for a little foresight in this version. The ses
 
 - The key is `skin.mode`, not `skin`. A later skin can have a light skin map and a dark skin map. Then a second key, `skin.name`, names the skin, and `skin.mode` stays.
 
-- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. The first group is `page.css` and each file that an `@import` or an `@source` line of `page.css` names. The second group is each file that `@berberine/shell` exports, with its imports in the shell. The third group is the source of `widget-kit`. The list in this spec has no file names, because `page.css` and the exports are the authority.
+- The name of a page build hashes the content of each file of `@berberine/shell` and of `@berberine/widget-kit` that a page build reads. The first group is `page.css` and each file that an `@import` or an `@source` line of `page.css` names. The second group is each file that a file of the first group imports with a relative path. The `@source` lines name the source of `widget-kit` and each file of the shell that a page can import, because Tailwind must read the classes of these files. The list in this spec has no file names, because `page.css` is the authority.
+
+- The hash does not follow the `exports` of the shell. The entry `./dist/*` names the built page of the panel, which no page build reads. With that entry in the hash, a change of the panel only makes each page a stale page.
 
 - Today the name hashes only the version of each core package, and these two versions are always `0.0.0` (`skins.today`). Thus each later change of a skin or of a part makes the next install build the page again. No person raises a version by hand.
 
@@ -312,4 +337,6 @@ The operator asked on 2026-12-12 for a little foresight in this version. The ses
 
 ## Open points `skins.open`
 
-- `skins.open.values`: the values of `skins.light` and the red of `skins.dark`. The unit shows the screenshots of each surface in each skin, and the operator judges them.
+- `skins.open.values`: the values of `skins.light` and the red of `skins.dark`. The unit shows the screenshots of each surface in each skin, and the operator judges them. The white, `#F4F5F6`, is not open.
+
+- The chart colours are part of `skins.open.values`. Hive is the first chart colour today, and it gives 1.46:1 on the page of the light skin.

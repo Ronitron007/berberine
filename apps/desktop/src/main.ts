@@ -470,6 +470,9 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
+  // berberine-trim: added line; skins.build_source. The light skin on each Mac until the skin setting (skins.setting):
+  // each page reads its skin from prefers-color-scheme, which follows the theme source. Before the first window.
+  nativeTheme.themeSource = 'light'
   // berberine-trim: added lines; startup_telemetry.timeline. A quit before the record writes it with `complete` false.
   // Not at `before-quit`: the operator can cancel that quit, and the start goes on.
   startupTimeline.start()
@@ -1220,12 +1223,14 @@ async function main(): Promise<void> {
   })
   ipcMain.handle(PLATFORM_IPC.close, (event) => { assertMainApplication(event); platformView.close() })
   // Only the main window may synchronize its palette with the native material.
-  ipcMain.on(DESKTOP_IPC.nativeThemeSet, (event, source: unknown) => {
-    if (mainWindow === undefined || event.sender !== mainWindow.webContents
-      || event.senderFrame !== mainWindow.webContents.mainFrame
-      || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
-    if (source !== 'light' && source !== 'dark' && source !== 'system') return
-    nativeTheme.themeSource = source
+  ipcMain.on(DESKTOP_IPC.nativeThemeSet, (_event, _source: unknown) => {
+    // berberine-trim: skins.build_source. Electron main is the only writer of the theme source (skins.switch), so the
+    // DSH window can not change the skin of the widget windows. The message changes nothing.
+    // if (mainWindow === undefined || event.sender !== mainWindow.webContents
+    //   || event.senderFrame !== mainWindow.webContents.mainFrame
+    //   || !event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
+    // if (source !== 'light' && source !== 'dark' && source !== 'system') return
+    // nativeTheme.themeSource = source
   })
   ipcMain.handle(DESKTOP_IPC.localeBootstrap, async (event) => {
     if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame
