@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-16",
+    "notes": "Setup guide that connects your chat apps, now also Hermes, Gemini CLI, Zed, Windsurf, and LM Studio. A dock for minimised widgets, with a menu for each one. Your agents can now minimise a widget and bring it back. A calmer list of widgets in the panel. A lock mark in the window header that unlocks with one click. New app icon. Much faster saves: widget data moves to a SQLite database at the first start, and the old file stays as a backup."
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-12",
     "notes": "Window header in place of the pill, global keys to bring all widgets to the front and to minimise all, dock eye toggle, no white area below the widget card, and no false fatal dialog at start."
