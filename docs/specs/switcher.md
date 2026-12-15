@@ -9,8 +9,8 @@ The spec uses the terms of `window_manager.terms` and `dock.terms`. The research
 | Term | Meaning |
 |---|---|
 | switcher | One window of Electron main that shows the list of widgets while the operator holds the key |
-| next key | The key that opens the switcher and moves the selection to the next item. The default is ⌃⌘→. |
-| back key | The modifiers of the next key with ←. It moves the selection to the item before. The default is ⌃⌘←. |
+| next key | The key that opens the switcher and moves the selection to the next item. The default is ⌃⌥→. |
+| back key | The modifiers of the next key with ←. It moves the selection to the item before. The default is ⌃⌥←. |
 | item | The part of the switcher for one widget. It shows the look, the title, and the chip value of the widget. |
 | selection | The item that a release picks |
 | release | The key-up of the last held modifier of the next key |
@@ -25,7 +25,7 @@ The operator decided these points:
 | Decision | Choice | Source |
 |---|---|---|
 | The feature | A selector of widgets, as ⌘Tab selects apps | The operator, 2026-12-14 |
-| The key | ⌃⌘ with the arrow keys → and ←, and no Tab. ⌃⌥Tab is hard to press. This replaces the choice of ⌃⌥Tab of 2026-12-15. | `widget.switcher_key`, 2026-12-16 |
+| The key | ⌃⌥ with the arrow keys → and ←, and no Tab. ⌃⌥Tab is hard to press. The arrow keys replace Tab of the choice of 2026-12-15. | `widget.switcher_key`, 2026-12-16 |
 | A widget of the layer `normal` on another desktop | The pick takes the operator to that desktop. | `widget.restore_desktop`, 2026-12-15 |
 | A widget with auto-minimise on another desktop | The pick opens it on the desktop in front. | `widget.popup_desktop`, 2026-12-15 |
 
@@ -137,7 +137,7 @@ This part needs the unit `wm.auto_minimise` (`window_manager.auto_minimise`).
 
 ## The settings `switcher.settings`
 
-- The section Shortcuts of `window_manager.shortcuts.change` gets a third row, Switch widgets. Its default key is ⌃⌘→ (`Control+Command+Right`).
+- The section Shortcuts of `window_manager.shortcuts.change` gets a third row, Switch widgets. Its default key is ⌃⌥→ (`Control+Alt+Right`).
 
 - The row has Change, Turn off, and Reset, as the other rows.
 
@@ -147,7 +147,7 @@ This part needs the unit `wm.auto_minimise` (`window_manager.auto_minimise`).
 
 - The file of `window_manager.shortcuts.file` gets the field `switcher`.
 
-- Each rule of `window_manager.shortcuts.keys` applies to the next key. Thus ⌃⌘→ passes the rule `needs-modifier`, because it has ⌃.
+- Each rule of `window_manager.shortcuts.keys` applies to the next key. Thus ⌃⌥→ passes the rule `needs-modifier`, because it has ⌃.
 
 - A next key with no → gives `needs-right-arrow`. The row changes only the modifiers.
 
@@ -179,9 +179,9 @@ These choices are not decisions of the operator. A unit can change them when its
 
 ## Open points `switcher.open`
 
-- **A press while the switcher has the keys:** Electron main stops the global keys while the switcher has the focus. Thus the press goes to the page as a `keydown`. On 2026-12-16 the operator held ⌃⌥ and pressed Tab 4 times in a test run. The first press was the only call of `globalShortcut`, and each later press moved the selection one time. Nobody repeated this check with ⌃⌘ and the arrow keys. The unit `sw.panel` does it.
+- **A press while the switcher has the keys:** Electron main stops the global keys while the switcher has the focus. Thus the press goes to the page as a `keydown`. On 2026-12-16 the operator held ⌃⌥ and pressed Tab 4 times in a test run. The first press was the only call of `globalShortcut`, and each later press moved the selection one time. Nobody repeated this check with the arrow keys. They use the same path (inferred). The operator merged `sw.panel` with no new run.
 
-- **A conflict with other apps:** a global key takes the press from each app. Xcode uses ⌃⌘← and ⌃⌘→ for Go Back and Go Forward (inferred). Thus these keys probably do not work in Xcode while berberine runs. The unit `sw.key_setting` lets the operator change the modifiers.
+- **A conflict with other apps:** a global key takes the press from each app. Window tools such as Rectangle use ⌃⌥← and ⌃⌥→ by default (inferred). With such a tool, one of the two apps does not get the press. The unit `sw.key_setting` lets the operator change the modifiers.
 
 - **A flicker after a pick (P2):** on 2026-12-16 the operator picked `canvas` after `sample` in a test run. All widget windows flickered fast, and the pointer over the canvas changed between the cross and the arrow. A click outside the widgets stopped it. Two presses of the next key during that run lost the focus of the switcher in less than 10 ms. The cause is not known. It can be older than the switcher. The operator asked for the fix later.
 
