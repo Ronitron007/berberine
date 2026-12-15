@@ -2,6 +2,14 @@
 
 This plan implements `docs/specs/perf-storage.md` (v2). Each unit is one PR with a check that can fail. Each unit names a mutant. The check must fail on the mutant.
 
+## State `perf_storage.plan.state`
+
+| Unit | State on 16 December 2026 |
+|---|---|
+| `perf_storage.migrate` | Merged, [Ronitron007/berberine#324](https://github.com/Ronitron007/berberine/pull/324) |
+| `perf_storage.route` | Merged, [Ronitron007/berberine#387](https://github.com/Ronitron007/berberine/pull/387) |
+| `perf_storage.docs` | The specs changed in one docs PR. `CLAUDE.md` changes in a second PR. |
+
 ## Units `perf_storage.plan.units`
 
 | Unit | Change | Check | Mutant that must fail the check | Needs |

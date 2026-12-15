@@ -53,13 +53,15 @@ A widget definition `def` has these fields:
 
 ### Storage `widget_mvp.runtime.storage`
 
-The runtime opens the storage domain `widgets`, version 1, with the json backend. It has three tables:
+The runtime opens the storage domain `widgets`, version 1. Since 15 December 2026, the sqlite backend keeps it in `$BERBERINE_HOME/storages/widgets.db` (`perf_storage.route`). `widget_fv.durability` states what survives a crash and a power cut. The domain has four tables:
 
 - `state`: one record for each slug: `{ rev, data }`.
 
 - `program`: one record for each slug: `{ rev, text, updatedAt }`. A stored program wins over the seed.
 
 - `requests`: one record for each `(caller, requestId)`: the hash of the call, the result, and the time. A record older than the runtime config `requestTtlMs` (default 10 minutes) is void. This table makes a retried call idempotent after a host restart (`standing.checked.crash_only`).
+
+- `windows`: one record for each slug with the window data (`window_manager.data`).
 
 ### Action contract `widget_mvp.runtime.contract`
 
@@ -141,7 +143,7 @@ The operator has not decided these items yet (`standing.waiting`). The MVP uses 
 | `standing.waiting.tailwind` | Tailwind v4 in the shell only |
 | `standing.waiting.identity` | No rules for each agent. Tokens only name the caller. |
 | `standing.waiting.main_desktop_only` | Not built. Each window shows on all Spaces. |
-| storage backend | json. The sqlite backend is faster (`standing.checked.sqlite`) and comes later. |
+| storage backend | The MVP used json. Since 15 December 2026, it is sqlite (`perf_storage`). |
 | page channel | `fetch` and server-sent events, behind one client module in the shell (`standing.checked.message_port` shows the faster option) |
 
 ## Spikes `widget_mvp.spikes`

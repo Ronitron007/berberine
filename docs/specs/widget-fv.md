@@ -26,6 +26,22 @@ On 8 December 2026, the unit `commit.docs` put the text of `commit_at_end.widget
 
 The replay found these breaks at `deepwidgets/widgets/src/index.ts`, lines 635, 648 to 696, 718, and 774 to 791.
 
+## Durability of a commit `widget_fv.durability`
+
+On 15 December 2026, [Ronitron007/berberine#387](https://github.com/Ronitron007/berberine/pull/387) moved the widget data from `widgets.json` to the SQLite file `widgets.db` (`perf_storage.route`). These rules state what a commit of `widget_fv.action` promises on that storage. `perf_storage.durability` gives the reasons and the measured times.
+
+- A committed call survives a crash or a kill of the host. The next host reads its state and its write mark, so a retry with the same `requestId` does not run the handler again.
+
+- On macOS, a power cut or a crash of the operating system can lose the last commits. SQLite calls `fsync`, which does not force the write cache of the drive to the disk. The database does not become corrupt. Before this change, each write forced that cache two times.
+
+- A call that lost its commit in a power cut also lost its write mark, because both are in one storage write. Thus a retry runs the handler again.
+
+- Only one live host can write the widget data of a data home (`perf_storage.concurrency`).
+
+- The commit is one synchronous SQLite statement. A slow statement holds the event loop of the host, so the timeout of a call can fire only after the statement ends.
+
+- After the first start on SQLite, a downgrade to a version that reads `widgets.json` is not supported. The older version starts with no widget data (`perf_storage.built`).
+
 ## Install records `widget_fv.install`
 
 These rules add to `widget_phase2.creation`.
