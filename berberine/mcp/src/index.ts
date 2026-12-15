@@ -149,15 +149,8 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
   'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the berberine panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
-  'operator-choice': 'The user set this field on the window or in the berberine panel, so only the user can change it. The call changed no field. Ask the user to make the change. To change the other fields, call window_set again without this field.',
-  'window-locked': 'The user locked the window, so it does not move, also not for an agent. The call changed no field. Ask the user to unlock the window on the window or in the berberine panel. To change the other fields, call window_set again without x and y.',
+  'window-locked': 'The window is locked, so it does not move. The call changed no field. To move it, call window_set with locked false first, then send x and y in a second call. Keep the lock if another agent or the user wants it.',
 }
-
-/**
- * The next step of `window-locked` when an agent set the lock: chosen has no `locked`, so the agent can undo the lock
- * itself (window_locked_next_step_on_agent_lock).
- */
-const AGENT_LOCK_NEXT_STEP = 'An agent locked the window, so it does not move. The call changed no field. chosen of window_get has no locked, so you can undo the lock: call window_set with locked false first, then send x and y. Keep the lock if another agent or the user wants it.'
 
 interface ToolError {
   code: ToolErrorCode
@@ -192,7 +185,7 @@ const MODES = [
   { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
-  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, and size', setting: 'modes.window', tools: ['window_get', 'window_set'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
 type ModeName = Mode['name']
@@ -295,17 +288,17 @@ const WINDOW_GUIDE = `# Changing widget windows
 
 Each widget has one floating window. The user controls it on the window and in the berberine panel.
 
-1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, chosen, and look.
-2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, or width and height together.
-3. chosen names each field that the user set. You can not change such a field. window_set then gives operator-choice, and the call changes no field. Ask the user to make the change.
-4. A value that you set is not a choice of the user, so it is not in chosen. The user can change it later.
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, minimised, chosen, and look.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, or minimised.
+3. chosen names each field that the user set. You can change such a field too.
+4. A value that you set is not a choice of the user, so its field leaves chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. When chosen has locked, ask the user to unlock it. Else an agent set the lock, and window_set with locked false undoes it. A lock does not stop a change of the size. A locked window still takes clicks.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. To move it, call window_set with locked false first, then send x and y in a second call. A lock does not stop a change of the size or of minimised. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
-9. Only the user shows or hides a window. You can read shown, but you can not set it.
+9. minimised true puts the window in the dock. minimised false opens it at its last size and place, and it does not take the focus. Only the user shows or hides a window: you can read shown, but you can not set it. A hidden window stays hidden when you change minimised. Ask the user to show the widget.
 10. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
-11. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the user opens or hides the window. window_set does not change them.
+11. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens or hides, also when you set minimised false.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -315,7 +308,7 @@ A widget is one TypeScript bundle: src/index.ts. It exports name, inject = ['wid
 apply calls ctx.widgets.register once. The definition has a slug, a title, a program, an initial state, and actions.
 An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
-To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the user opens or hides the window. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
+To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens or hides. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.
@@ -367,7 +360,7 @@ function isWidgetError(error: unknown): error is Error & { code: WidgetErrorCode
 }
 
 /** True for an error of a change of the window data in the runtime (`window_manager.errors`), with the check of {@link isWidgetError}. */
-function isWindowError(error: unknown): error is Error & { code: WindowErrorCode, lockedBy?: unknown } {
+function isWindowError(error: unknown): error is Error & { code: WindowErrorCode } {
   if (!(error instanceof Error) || error.name !== 'WindowError') return false
   const code = (error as { code?: unknown }).code
   return typeof code === 'string' && Object.hasOwn(NEXT_STEP, code)
@@ -1004,7 +997,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (error instanceof ModeOffError) return modeOff(error.mode)
     if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
-    if (isWindowError(error)) return toolError(error.code, error.message, { nextStep: error.code === 'window-locked' && error.lockedBy === 'agent' ? AGENT_LOCK_NEXT_STEP : undefined })
+    if (isWindowError(error)) return toolError(error.code, error.message)
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -1091,6 +1084,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       y: z.number().int().exactOptional(),
       width: z.number().int().exactOptional(),
       height: z.number().int().exactOptional(),
+      minimised: z.boolean().exactOptional(),
     }).strict()
     const mcp = new McpServer(
       { name: 'berberine', version: '0.0.0' },
@@ -1252,7 +1246,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
-      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, chosen, and look (icon, color, and foreground). chosen names the fields that the user set; window_set can not change them. The look comes from window.icon and window.color of the definition, unless the user chose it.',
+      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, minimised, chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
       inputSchema: lenient(windowGetInput),
       annotations: { readOnlyHint: true },
     }, tool(windowGetInput, ({ slug }) => {
@@ -1261,14 +1255,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'window' }))
 
     mcp.registerTool('window_set', {
-      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, or width and height together (only when resizable is true, from 80 to 4096 points). A field in chosen of window_get gives operator-choice, x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user.',
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), or minimised (true puts the window in the dock, false opens it with no focus). x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user, so its field leaves chosen.',
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)
       return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
     }, {
       mode: 'window',
-      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, or width and height together, each as a whole number. Call widget_guide with mode "window" for the rules.',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. Call widget_guide with mode "window" for the rules.',
     }))
     return mcp
   }

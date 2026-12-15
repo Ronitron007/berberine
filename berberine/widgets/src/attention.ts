@@ -6,7 +6,7 @@
  * The runtime accepts an attention when the slug has no dot, or when the last accepted attention is at least
  * {@link ATTENTION_LIMIT_MS} old, and ignores each other one. The dot goes when the window opens (`minimised` false) or
  * hides (`shown` false), and it stays through a Host start. Neither field is an operator choice, and `window_set` does
- * not change them.
+ * not take them.
  *
  * The attention of a call is a part of its draft (`commit_at_end.rules`): the commit of the call stores it after the
  * state of the call, and a throw or a timeout stores none. A query can not ask: it gets the refusal of a write.
@@ -100,7 +100,7 @@ export function withoutDot(record: WindowRecord): WindowRecord {
 }
 
 /**
- * The dock fields of one change of the route, in place (`dock.window.items`, `dock.attention`): a Minimise writes
+ * The dock fields of one change of the window data, in place (`dock.window.items`, `dock.attention`): a Minimise writes
  * `minimisedAt`, and an open (`minimised` false) or a Close (`shown` false) deletes the dot.
  * @param next - the next record of the change.
  */
