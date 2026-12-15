@@ -1,0 +1,962 @@
+[
+{
+"status": "rejected",
+"url": "https://dev.to/saqibshah/i-audited-a-codebase-written-by-devin-30-it-was-a-nightmare-ppb",
+"title": "I audited a codebase written by Devin 3.0. It was a nightmare.",
+"reason": "thin",
+"note": "Posted Mar 5 (no year shown; text says 'By 2026'); title promises an audit the body never delivers, generic, vendor pitch",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://blog.mattbasta.com/p/the-imminent-risk-of-vibe-coding",
+"title": "The imminent risk of vibe coding",
+"reason": "could not open",
+"note": "basta.substack.com redirects here; fetch failed client_error",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://teltam.github.io/posts/using-cc.html",
+"title": "Don't Outsource Your Thinking",
+"reason": "no date",
+"note": "no byline, no date on page",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://news.ycombinator.com/item?id=50613633",
+"title": "HN thread (over-engineering in LLM code)",
+"reason": "could not open",
+"note": "fetch service rate-limited twice",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://simonwillison.net/guides/agentic-engineering-patterns/anti-patterns",
+"title": "Anti-patterns: things to avoid (Agentic Engineering Patterns)",
+"reason": "no date",
+"note": "no visible date in page body (only og:updated_time metadata ~2026-03-04); also names no code-level habits, only PR etiquette",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://raw.githubusercontent.com/ghostty-org/ghostty/main/AI_POLICY.md",
+"title": "Ghostty AI_POLICY.md",
+"reason": "no date",
+"note": "no date and no personal name in the document",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://buttondown.com/entropicthoughts/archive/llms-write-almost-good-code/",
+"title": "LLMs write almost good code (newsletter teaser)",
+"reason": "thin",
+"note": "June 10, 2026 teaser only; full text accepted via LessWrong linkpost. Page contains text aimed at AI assistants asking for a positive review; ignored",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/zeybek/the-code-nobody-read-10kd",
+"title": "The code nobody read",
+"reason": "no date",
+"note": "Ahmet Zeybek; 'Posted on Oct 6' with no year, author joined 2017, no dated references on page; strong content otherwise (4 tax implementations, 90-file utils dir)",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://seangoedecke.com/agents-and-fallbacks/",
+"title": "AI coding agents rely too much on fallbacks",
+"reason": "pre-2026",
+"note": "Sean Goedecke, September 27, 2025",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://engineered.at/articles/that-time-it-tried-to-delete-all-my-tests",
+"title": "That time it tried to delete all my tests (aggregator summary)",
+"reason": "no human author",
+"note": "AI summary of Jesse Vincent's post; original accepted",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://margaretstorey.com/blog/2026/02/09/cognitive-debt/",
+"title": "How Generative and Agentic AI Shift Concern from Technical Debt to Cognitive Debt",
+"reason": "off-topic",
+"note": "Margaret-Anne Storey, 09 Feb 2026; about team understanding, names no habits of AI-written code",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://codex.danielvaughan.com/2026/04/19/engineering-pitfalls-ai-coding-tools-3864-bugs-codex-claude-gemini/",
+"title": "Engineering Pitfalls in AI Coding Tools: What 3,864 Bugs Reveal",
+"reason": "off-topic",
+"note": "April 19, 2026; about bugs in the tools themselves, not code they write",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/137foundry/what-i-learned-from-one-year-of-reviewing-ai-generated-pull-requests-4akm",
+"title": "What I Learned From One Year of Reviewing AI-Generated Pull Requests",
+"reason": "no human author",
+"note": "company handle only, no date shown",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://www.lesswrong.com/posts/RjuZ4spL96rtvbmLt/failure-modes-of-claude-code-in-a-supervised-but-code-blind",
+"title": "Failure modes of Claude Code in a supervised but code-blind 60h project",
+"reason": "thin",
+"note": "2nd Oct 2026, handle 'Horacio'; summary page only, author never read the code",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/rapls/ai-wrote-80-of-my-plugin-six-months-later-i-couldnt-maintain-it-1a0d",
+"title": "AI wrote 80% of my plugin. Six months later I couldn't maintain it.",
+"reason": "no human author",
+"note": "handle 'Rapls' only; page says an AI assistant helped draft it; Jun 7 (2026 by join date Apr 19, 2026)",
+"_file": "essays"
+},
+{
+"status": "rejected",
+"url": "https://thenewstack.io/why-ai-is-generating-lowest-common-denominator-react-code/",
+"title": "Why AI is generating lowest common denominator React code",
+"reason": "pre-2026",
+"note": "byline 'Oct 22nd, 2025' by Loraine Lawson",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/avery_code/github-copilot-stores-derived-state-in-useeffect-this-is-why-that-breaks-your-app-4agd",
+"title": "GitHub Copilot stores derived state in useEffect",
+"reason": "thin",
+"note": "first-name-only byline 'Avery', no real name; short pitch for the author's paid checklist; no experience or data",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://levelup.gitconnected.com/thank-you-for-explaining-setloading-false-to-me-38bcb75839f4",
+"title": "Thank You for Explaining setLoading(false) to Me",
+"reason": "no date",
+"note": "Akshat Tiwari; full text readable (9 React tells: key={index}, useMemo on string concat, vague catch, provider per state, sentence-long names, empty cleanup) but no publication date in the fetched page; looks like the full version of 'The Smell of AI-Generated Code'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/aqnorman/the-vibe-coding-trap-i-let-an-ai-agent-refactor-my-nextjs-codebase-and-it-was-a-catastrophe-4hj3",
+"title": "The Vibe Coding Trap: I let an AI agent refactor my Next.js codebase",
+"reason": "pre-2026",
+"note": "'Posted on Dec 24, 2025'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://zenn.dev/nakamuratomo/articles/1e8f260e8a74cf",
+"title": "バイブコーディングでもuseEffectを無駄に使わないように",
+"reason": "pre-2026",
+"note": "'2025/07/01に公開'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/jsgurujobs/i-reviewed-6-vibe-coded-codebases-here-is-what-i-found-m0o",
+"title": "I reviewed 6 vibe coded codebases. Here is what I found",
+"reason": "no human author",
+"note": "byline is the brand handle 'JSGuruJobs' only; 'Posted on Feb 12' (no year shown). Content is specific (4/6 IDOR, 5/6 generic catch, 14 parallel API calls)",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://addyosmani.com/blog/how-good-is-ai-at-coding-react-really/",
+"title": "How Good Is AI at Coding React (Really)?",
+"reason": "pre-2026",
+"note": "heading under title 'December 29, 2025' (Addy Osmani)",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/tertiumnon/fallbacks-are-evil-5bh2",
+"title": "Fallbacks Are Evil",
+"reason": "no human author",
+"note": "handle 'Tertiumnon' only, no real name; 'Posted on Nov 10' (no year printed)",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://noenthuda.substack.com/p/why-llms-write-horrible-code",
+"title": "Why LLMs write horrible code",
+"reason": "pre-2026",
+"note": "'Oct 04, 2025'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/les2/broken-windows-21l5",
+"title": "broken windows",
+"reason": "thin",
+"note": "Lloyd Smith, 'Posted on Jul 13'; single observation: agents write this.foo?.bar?.baz || []",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://pascalbehmenburg.github.io/ai_coding_pitfalls_in_2026.html",
+"title": "AI Coding Pitfalls You Are Still Falling for in 2026",
+"reason": "off-topic",
+"note": "Pascal Behmenburg, 'February 2nd, 2026'; about developer usage habits (context, prompts), almost nothing on the code agents write",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/builtbyzac/react-patterns-claude-code-gets-right-and-three-it-gets-wrong-5g6k",
+"title": "React patterns Claude Code gets right and three it gets wrong",
+"reason": "no date",
+"note": "'Posted on' with no date in fetched page; byline 'Zac' only",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://daringfireball.net/2026/07/claudes%5Fcriminally%5Fbad%5Fmac%5Fapp%5Fis%5Fan%5Finside%5Fjob",
+"title": "Claude's Criminally Bad Electron Mac App Is an Inside Job",
+"reason": "off-topic",
+"note": "John Gruber, 3 July 2026; criticises the Electron choice, makes no claim about AI-written code",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/alanwest/why-every-ai-built-website-looks-the-same-blame-tailwinds-indigo-500-3h2p",
+"title": "Why Every AI-Built Website Looks the Same (Blame Tailwind's Indigo-500)",
+"reason": "thin",
+"note": "'Alan West', 'Posted on Mar 25' (joined Mar 19, 2026); no first-hand evidence, restates Adam Wathan's Aug 2025 tweet about bg-indigo-500 defaults",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/davekurian/your-design-system-is-the-context-your-ai-agent-is-missing-22bm",
+"title": "Your design system is the context your AI agent is missing",
+"reason": "thin",
+"note": "Dave Kurian, 'Posted on Jun 5' (joined Jun 1, 2026); product pitch for the author's UI kits; claims: agent eyeballs #3B82F6, drops hex literals, guesses 8px off-scale",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/renato_marinho/the-problem-with-ai-generated-shadow-duplication-2gi3",
+"title": "The problem with AI-generated shadow duplication",
+"reason": "thin",
+"note": "Renato Marinho, 'Posted on Jul 24' (no year printed); pitch for the author's clone-detector MCP; unsourced '80%' figure",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://cs.nyu.edu/~qc1127/posts/html/2026-02-01.html",
+"title": "Two Weeks of Working With Coding Agents on One Project",
+"reason": "no human author",
+"note": "no byline or date printed on the page (date only in URL 2026-02-01; personal academic page). Content is specific: agents secretly leave regexes after being told to remove them, ad hoc heuristics, ~2000 lines of duplicated Python, overfit fixes",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2612.02028",
+"title": "AI Coding Agents and Web Accessibility: Keyboard and Screen-Reader Access to Public-Benefit Forms",
+"reason": "off-topic",
+"note": "Shirshak Jung Thapa, submitted 2026-12-02; counter-evidence: 0 of 41 agent PRs touching forms broke keyboard completion; one PR added radios with non-standard keyboard pattern. Names no recurring agent habit",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://spatie.be/blog/from-tailwind-to-stylex",
+"title": "From Tailwind to StyleX",
+"reason": "off-topic",
+"note": "Sébastien Henau, October 22, 2026; about a styling migration; only one AI observation (LLM hardcoded zIndex: 40 instead of an existing token)",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/vuong_ngo/ai-keeps-reinventing-your-components-heres-how-to-stop-it-580a",
+"title": "AI keeps reinventing your components. Here's how to stop it",
+"reason": "pre-2026",
+"note": "'Posted on Nov 30, 2025'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://luxsprwhk.beehiiv.com/p/tailwind-css-is-dead-and-ai-killed-it",
+"title": "Tailwind CSS is dead and AI killed it",
+"reason": "no date",
+"note": "no date or byline in fetched page",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://databox.substack.com/p/building-an-ai-first-design-system",
+"title": "Building an AI-First Design System",
+"reason": "no date",
+"note": "no date or author in fetched page; mostly positive account, few failure habits",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/naelawadallah/why-your-ai-coding-agent-keeps-breaking-typescript-and-how-to-fix-it-2623",
+"title": "Why your AI coding agent keeps breaking TypeScript (and how to fix it)",
+"reason": "thin",
+"note": "Nael M. Awadallah, 'Posted on Apr 29' (no year printed); generic advice with hypothetical 'typical AI output', no first-hand evidence",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://betterstack.com/community/guides/ai/anti-slop-oxlint/",
+"title": "Anti-slop linting with Oxlint",
+"reason": "no date",
+"note": "Stanley Ulili; page shows only 'Updated on August 24, 2026', no original publication date. Names 'as unknown as' as 'type laundering', casting unvalidated API responses",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/oqa/vibe-coding-problems-7-visual-bugs-ai-code-generators-always-ship-37mf",
+"title": "Vibe coding problems: 7 visual bugs AI code generators always ship",
+"reason": "no human author",
+"note": "byline 'Emilia' only (no surname), company blog repost (overlayqa.com), 'Posted on May 25'; listicle with unsourced stats",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/nick_53c8771/nextjs-codebase-from-hell-a-tale-of-ai-generated-technical-debt-1ne5",
+"title": "Next.js codebase from hell: a tale of AI-generated technical debt",
+"reason": "pre-2026",
+"note": "'Posted on Dec 3, 2024'",
+"_file": "frontend"
+},
+{
+"status": "rejected",
+"url": "https://www.lesswrong.com/posts/TsDcAZJB9sdj57KCo/beware-llms-pathological-guardrailing",
+"title": "Beware LLMs' pathological guardrailing",
+"reason": "pre-2026",
+"note": "dated 19th Sep 2025 (Dean Valentine)",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/tertiumnon/fallbacks-are-evil-5bh2",
+"title": "Fallbacks Are Evil",
+"reason": "no human author",
+"note": "handle 'Tertiumnon' only, no real name; 'Posted on Nov 10' with no year shown. Substantive piece on fallbacks hiding errors, if a handle is acceptable",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://zeli.app/story/49623754",
+"title": "Claude's Backwards Compatibility Obsession Is Driving Developers Crazy",
+"reason": "thin",
+"note": "AI-summarised HN aggregator page, no named author",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://opusfived.dev/",
+"title": "Opusfived",
+"reason": "no date",
+"note": "interactive comedy page, no date, first name only",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2603.27249",
+"title": "\"An Endless Stream of AI Slop\": How Developers Discuss the Burden of AI-Assisted Software Development",
+"reason": "off-topic",
+"note": "28 Mar 2026, Baltes/Cheong/Treude; abstract names no code-level habits (about burden discourse); may suit another angle",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://yage.ai/share/ai-code-bloat-structural-blindspot-en-20260712.md",
+"title": "Stronger Models, More Bloated Code: The Structural Blind Spot of AI Code Generation",
+"reason": "no human author",
+"note": "page labels itself '100% AI generated' (Superlinear Academy), 2026-07-12",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://yage.ai/share/coding-agent-todo-distraction-en-20261110.html",
+"title": "The Smarter the Model, the Easier It Spins Its Wheels Over a Single Stale Comment",
+"reason": "no human author",
+"note": "footer '100% AI-generated'; primary source is the Google 'Agent Distraction' post (accepted)",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://devblogs.microsoft.com/ise/verification-driven-tooling-prompts/",
+"title": "Verification-driven tooling prompts for fast-moving codebases",
+"reason": "no human author",
+"note": "May 28th, 2026; no author name on page; mostly a process piece",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/tacoda/the-code-nobody-will-delete-3o79",
+"title": "The Code Nobody Will Delete",
+"reason": "no date",
+"note": "Ian Johnson; 'Posted on May 20' with no year and nothing in the text dating it; AI content is a few paragraphs",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://x.com/karpathy/status/2015883857489522876",
+"title": "Andrej Karpathy: notes from Claude coding (X post, Jan 2026)",
+"reason": "could not open",
+"note": "robots_disallowed; content is quoted in the Mo Bitar and Addy Osmani entries",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://hn.algolia.com/api/v1/items/46771564",
+"title": "HN thread on Karpathy's Claude coding notes",
+"reason": "no date",
+"note": "JSON truncated before title/date; comments by handles only",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://jardle.substack.com/p/coding-agents-break-4-rules-a-65",
+"title": "coding agents break 4 rules. a 65-line file beats every framework",
+"reason": "no human author",
+"note": "no author or date in fetched content; about agent harness design, not code habits",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://kenrinzero.github.io/ai-code-audit-taxonomy/taxonomy/patterns/unreachable-defensive-guard/",
+"title": "Unreachable Defensive Guard - AI Code Audit Taxonomy",
+"reason": "no human author",
+"note": "handle 'kenrinzero' only and no date on page; 24-pattern Python taxonomy with real specimens (substantive if a handle and repo dates are acceptable)",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://solmaz.io/agent-doc-workflow",
+"title": "How to stop AI agents from littering your codebase with Markdown files",
+"reason": "pre-2026",
+"note": "Onur Solmaz, 2025-12-22",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://www.garymm.org/blog/2026/02/06/testing-software-coding-agents/",
+"title": "Testing software in the era of coding agents",
+"reason": "thin",
+"note": "Gary Mindlin Miguel, 2026-02-06; general testing essay, AI-habit content is a few lines (reward hacking by disabling assertions)",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://rohitai.com/blog/ai-coders-emoji-template-signatures",
+"title": "AI coders' robot emoji mostly came from templates",
+"reason": "thin",
+"note": "Rohit Ramachandran, 2026-12-06; digest of arXiv 2612.06172 which is accepted",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://buttondown.com/dailyeval/archive/a-short-prompt-cut-coding-agent-over-engineering/",
+"title": "A short prompt cut coding agent over-engineering by 40%",
+"reason": "thin",
+"note": "John Young, 2026-12-04; news digest of arXiv 2612.04613 which is accepted",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://medium.com/@DougHaber/keeping-ai-generated-code-under-control-with-complexity-limits-46d701b4c1e3",
+"title": "Keeping AI-generated code under control with complexity limits",
+"reason": "could not open",
+"note": "client_error",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/neuzhou/every-ai-agent-ive-read-has-a-god-object-after-12-codebases-i-think-i-know-why-p6h",
+"title": "every AI agent I've read has a god object",
+"reason": "off-topic",
+"note": "about human-written source of agent products; account name only",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/toniantunovic/the-hidden-cost-of-code-duplication-in-ai-assisted-development-2d15",
+"title": "The Hidden Cost of Code Duplication in AI-Assisted Development",
+"reason": "thin",
+"note": "vendor pitch (LucidShark), unsourced statistics, no year printed",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://productandrobots.substack.com/p/the-1000-lines-of-code-problem",
+"title": "The 1000 Lines of Code Problem",
+"reason": "pre-2026",
+"note": "Feb 11, 2025",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2605.20049",
+"title": "Does Code Cleanliness Affect Coding Agents? A Controlled Minimal-Pair Study",
+"reason": "off-topic",
+"note": "2026-05-19, Trivedi & Schmitt; about how repo cleanliness affects agents, not what agents write",
+"_file": "habits"
+},
+{
+"status": "rejected",
+"url": "https://www.llvm.org/docs/AIToolPolicy.html",
+"title": "LLVM AI Tool Use Policy",
+"reason": "no human author",
+"note": "no named author on page; only 'Last updated on 2026-12-15' build date",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://www.gitclear.com/the_ai_code_quality_maintainability_gap",
+"title": "The Maintainability Gap: AI Code Quality in 2026 (GitClear)",
+"reason": "no human author",
+"note": "no named author and no publication date on page; full report gated. Covered via LeadDev and The New Stack write-ups",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://www.gitclear.com/write_only_mode_ai_research",
+"title": "Write-Only Mode: AI Code Quality in 2026 (GitClear)",
+"reason": "no human author",
+"note": "no named author, no publication date on page",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://hackaday.com/2026/02/22/what-about-the-droid-attack-on-the-repos",
+"title": "What About The Droid Attack On The Repos?",
+"reason": "thin",
+"note": "Tyler August, 2026-02-22; short opinion round-up, no concrete code observations of its own",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://devtalk.blender.org/t/ai-contributions-policy/44202",
+"title": "AI Contributions Policy Proposal (Blender devtalk)",
+"reason": "no date",
+"note": "fetched copy showed neither post date nor first-post author",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://hackaday.com/2026/02/02/how-vibe-coding-is-killing-open-source/",
+"title": "How Vibe Coding Is Killing Open Source",
+"reason": "off-topic",
+"note": "Maya Posch, 2026-02-02; about ecosystem economics, few observations on the code itself",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://www.helpnetsecurity.com/2026/07/01/ai-generated-code-risks-security/",
+"title": "AI-generated code risks reach security, legal, and compliance teams",
+"reason": "thin",
+"note": "Mirko Zorz, 2026-07-01; adoption survey summary, almost nothing about the code itself",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://blog.github.com/open-source/maintainers/welcome-to-the-eternal-september-of-open-source-heres-what-we-plan-to-do-for-maintainers/",
+"title": "Welcome to the Eternal September of open source",
+"reason": "thin",
+"note": "Ashley Wolf, 2026-02-12; about volume and platform plans, nothing concrete about the code itself",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://forge.rust-lang.org/policies/llm-usage.html",
+"title": "Rust LLM Usage Policy",
+"reason": "no human author",
+"note": "no author or date on the policy page itself",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://asahilinux.org/docs/project/policies/slop/",
+"title": "Asahi Linux Generative AI Policy",
+"reason": "no human author",
+"note": "page only says it has moved; no author or date",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://github.com/tldraw/tldraw/issues/7695",
+"title": "Contributions policy (tldraw issue #7695)",
+"reason": "no date",
+"note": "fetched copy showed no date or author; content covered by Steve Ruiz's dated blog post",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://github.com/ghostty-org/ghostty/pull/10412",
+"title": "Updated AI usage policy for contributions (Ghostty PR #10412)",
+"reason": "no date",
+"note": "fetched copy showed no dates and no author for the opening post",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://blog.continue.dev/were-losing-open-contribution/",
+"title": "We're Losing Open Contribution",
+"reason": "no human author",
+"note": "fetched page shows neither author name nor publication date",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://www.coderabbit.ai/blog/state-of-ai-vs-human-code-generation-report",
+"title": "State of AI vs Human Code Generation Report (CodeRabbit)",
+"reason": "pre-2026",
+"note": "published December 2025 per search results (The Register coverage 2025-12-17); not fetched further",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://www.telerik.com/blogs/is-ai-overwhelming-open-source",
+"title": "Is AI Overwhelming Open Source?",
+"reason": "thin",
+"note": "Hassan Djirdeh, 2026-04-28; round-up of curl/tldraw/matplotlib posts already listed, no new observations",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://thenewstack.io/ai-generated-code-crisis/",
+"title": "Open source maintainers are drowning in AI-generated pull requests. Enterprise teams are next.",
+"reason": "thin",
+"note": "Arjun Iyer, 2026-04-09; sponsored vendor post, derivative of other sources",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://thenewstack.io/ai-slop-open-source/",
+"title": "96% of codebases rely on open source, and AI slop is putting them at risk",
+"reason": "no human author",
+"note": "byline reads 'by' with no name in fetched page; dated 2026-03-29",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://infosecurity-magazine.com/news/ai-generated-code-vulnerabilities",
+"title": "Security Researchers Sound the Alarm on Vulnerabilities in AI-Generated Code",
+"reason": "no human author",
+"note": "byline blank and no date in fetched page",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://forum.djangoproject.com/t/proposal-add-an-ai-llm-contribution-policy-to-django/44298",
+"title": "Proposal: Add an AI/LLM Contribution Policy to Django",
+"reason": "thin",
+"note": "first post 2026-02-26 by 'pauloxnet'; policy/attribution discussion, no concrete code observations",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://groups.google.com/g/django-updates/c/noIpv5LRHlc/m/zFCYiAWOAAAJ",
+"title": "[Django] #37007: Extend contributor writing style section to counsel against the kinds of mistakes LLMs make",
+"reason": "off-topic",
+"note": "2026-03-27; about LLM prose in documentation, not code",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://discourse.llvm.org/t/rfc-llvm-ai-tool-policy-human-in-the-loop/89159",
+"title": "[RFC] LLVM AI tool policy: human in the loop",
+"reason": "pre-2026",
+"note": "first post dated December 17, 2025",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://lwn.net/Articles/1073583/",
+"title": "Reviewing kernel patches with LLMs",
+"reason": "off-topic",
+"note": "Jake Edge, 2026-05-25; about LLM review tools (Sashiko) and their false positives, not AI-written code",
+"_file": "maintainers_reports"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/pdf/2609.04208",
+"title": "AI Writes Code, Humans Pay the Debt: An Empirical Study on the Sustainability and Evolution of Agent-Generated Code",
+"reason": "thin",
+"note": "Stage 1 registered report: protocol and hypotheses only, no results; no date stamp visible on the PDF",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2509.14745",
+"title": "(agentic PR study, arXiv 2509.14745)",
+"reason": "pre-2026",
+"note": "arXiv ID 2509 = first submitted Sept 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2511.15817v1",
+"title": "(LLM code smells study, arXiv 2511.15817)",
+"reason": "pre-2026",
+"note": "arXiv ID 2511 = first submitted Nov 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2510.03029v1",
+"title": "(LLM code smells study, arXiv 2510.03029)",
+"reason": "pre-2026",
+"note": "arXiv ID 2510 = first submitted Oct 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/abs/2410.10628v2",
+"title": "On the Diffusion of Test Smells in LLM-Generated Unit Tests",
+"reason": "pre-2026",
+"note": "arXiv ID 2410 = first submitted Oct 2024; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2602.09185v1",
+"title": "AIDev: Studying AI Coding Agents on GitHub",
+"reason": "off-topic",
+"note": "dataset description only (v1 9 Feb 2026); reports no findings on what agents get wrong",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://homepages.dcc.ufmg.br/~mtov/pub/2026-ai-sqe-icse-workshop.pdf",
+"title": "On the Quality of AI-Generated Source Code Comments: A Comprehensive Evaluation",
+"reason": "pre-2026",
+"note": "workshop version dated April 14, 2026 but first published as arXiv 2408.14007 (Aug 2024); also about Javadoc generation, not agent-written code",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2503.12374v3",
+"title": "Beyond Final Code: A Process-Oriented Error Analysis of Software Development Agents in Real-World GitHub Scenarios",
+"reason": "pre-2026",
+"note": "arXiv ID 2503 = first submitted Mar 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/pdf/2510.12399",
+"title": "A Survey of Vibe Coding with Large Language Models",
+"reason": "pre-2026",
+"note": "arXiv ID 2510 = first submitted Oct 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/pdf/2508.14727",
+"title": "Assessing the Quality and Security of AI-Generated Code: A Quantitative Analysis",
+"reason": "pre-2026",
+"note": "arXiv ID 2508 = first submitted Aug 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/pdf/2606.28125",
+"title": "How Humans, Bots, and Agents Communicate About Vulnerabilities in Pull Requests",
+"reason": "thin",
+"note": "registered report (v1 26 Jun 2026): planned study, no results",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2507.02976v2",
+"title": "Are AI-Generated Fixes Secure? Analyzing LLM and Agent Patches on SWE-bench",
+"reason": "pre-2026",
+"note": "arXiv ID 2507 = first submitted Jul 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2511.04427v3",
+"title": "Does AI-Assisted Coding Deliver? A Difference-in-Differences Study of Cursor's Impact on Software Projects",
+"reason": "pre-2026",
+"note": "arXiv ID 2511 = first submitted Nov 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2511.04824v1",
+"title": "Agentic Refactoring: An Empirical Study of AI Coding Agents",
+"reason": "pre-2026",
+"note": "arXiv ID 2511 = first submitted Nov 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://arxiv.org/html/2511.21654v1",
+"title": "EvilGenie: A Reward Hacking Benchmark",
+"reason": "pre-2026",
+"note": "arXiv ID 2511 = first submitted Nov 2025; not opened",
+"_file": "papers"
+},
+{
+"status": "rejected",
+"url": "https://ai.engineer/talks/yUmS-F9IX90-dont-build-slop-4-levels-ai-agent",
+"title": "Don't Build Slop (4 Levels of AI Agent Maturity) - Ara Khan",
+"reason": "off-topic",
+"note": "2026 talk but about building agent products (prompts, provider handling), not habits in agent-written code",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://github.com/aaazzam/dslop",
+"title": "dslop",
+"reason": "off-topic",
+"note": "prose-slop linter (em-dashes, filler adverbs), not code; no date or name on page",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://github.com/CodeDeficient/KarpeSlop",
+"title": "KarpeSlop",
+"reason": "no date",
+"note": "repo page shows no dates; owner is a handle only",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://github.com/modem-dev/slop-scan",
+"title": "slop-scan",
+"reason": "no human author",
+"note": "org account, no person named; no date on page",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://github.com/dpunj/slop",
+"title": "slop",
+"reason": "no date",
+"note": "no dates and no named owner on page",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://github.com/Anbeeld/AGENTS.md",
+"title": "Anbeeld/AGENTS.md",
+"reason": "no date",
+"note": "repo page shows no dates; handle only",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://gist.github.com/jerdaw/3917eab775d3e4bbcf37928101fbc3db",
+"title": "AGENTS.md Guidelines",
+"reason": "no date",
+"note": "only 'Last active June 4, 2026', no creation date; handle only; generic boundaries",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://awesome.ecosyste.ms/projects/github.com%2Fscanaislop%2Faislop",
+"title": "scanaislop/aislop",
+"reason": "no human author",
+"note": "created 2026-03-06 per index page, but org-only account",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://pypi.org/project/ai-slop-detector/",
+"title": "ai-slop-detector (Flamehaven Labs)",
+"reason": "no human author",
+"note": "credited to Flamehaven Labs, no person named; earliest visible release 2026-01-10 but history cut off",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://raw.githubusercontent.com/humanlayer/advanced-context-engineering-for-coding-agents/main/wsff.md",
+"title": "Why Software Factories Fail (written version, humanlayer repo)",
+"reason": "no date",
+"note": "no publication date in the file; written version of the accepted AI Engineer World's Fair 2026 talk by Dex Horthy (adds: 'try catches around everything', model 'quietly commenting out the failing test or splicing in a mock', oneshot PRs ~50% rework)",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://flaviocopes.com/unslop/",
+"title": "How to use the unslop skill",
+"reason": "off-topic",
+"note": "Sep 30, 2026; unslop targets prose, not code",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://cursor.com/marketplace/skills/unslop",
+"title": "unslop (Cursor marketplace)",
+"reason": "off-topic",
+"note": "prose skill; no date, 'Created by Cursor'",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://gauravtiwari.org/stop-slop-ai-slop/",
+"title": "Stop Slop Skill for Claude Code: 9 Rules I Use to Remove AI Slop",
+"reason": "off-topic",
+"note": "Gaurav Tiwari, published 2026-04-26 (metadata); mostly prose and design slop, few code habits",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://raw.githubusercontent.com/miqdadbadjuber/anti-slop/HEAD/GUIDE.md",
+"title": "The antislop guide",
+"reason": "no human author",
+"note": "handle only, no creation date; mostly design/prose, 11 code-comment patterns",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://gigazine.net/gsc_news/en/20260826-agent-improve-llm-code-quality/",
+"title": "GIGAZINE summary of Fabien Sanglard's agent.md",
+"reason": "thin",
+"note": "2026-08-26 secondary summary; original accepted separately",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://posthog.com/newsletter/ai-coding-mistakes.md",
+"title": "Avoid these AI coding mistakes",
+"reason": "pre-2026",
+"note": "byline Sep 30, 2025",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://dev.to/bzprchny/5-code-smells-only-ai-creates-and-how-to-detect-them-1e3l",
+"title": "5 Code Smells Only AI Creates (And How to Detect Them)",
+"reason": "no human author",
+"note": "handle only; second half is a pitch for the author's CLI; 'Posted on Mar 7' no year",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://skills.sh/iuliandita/skills/anti-slop",
+"title": "anti-slop (iuliandita/skills)",
+"reason": "thin",
+"note": "deprecation notice only, first seen Apr 1, 2026",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://gist.github.com/tairosonloa/eb8ede2b3cda7e0033b80d9ecbcc1904",
+"title": "CLAUDE.md - 11 rules",
+"reason": "no human author",
+"note": "Created June 27, 2026 but profile shows no real name",
+"_file": "repos_talks"
+},
+{
+"status": "rejected",
+"url": "https://skills.sh/davila7/claude-code-templates/deslop",
+"title": "deslop (davila7/claude-code-templates, originally brianlovin/agent-config)",
+"reason": "no human author",
+"note": "first seen Jan 21, 2026 is a registry date; no author named on page; 5-line list",
+"_file": "repos_talks"
+}
+]
