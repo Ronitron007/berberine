@@ -149,7 +149,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
   'no-window': 'The widget has no window now: it is turned off, it was removed, or safe mode keeps it off. Tell the user: the berberine panel can turn it on. Do not retry in a loop.',
   'not-resizable': 'The window of this widget does not resize: window_get gives resizable false. The call changed no field. To change the other fields, call window_set again without width and height.',
-  'window-locked': 'The window is locked, so it does not move. The call changed no field. To move it, call window_set with locked false first, then send x and y in a second call. Keep the lock if another agent or the user wants it.',
+  'window-locked': 'The window is locked, so it does not move. The call changed no field. To move it, call window_set with locked false first, then send x and y in a second call. The user set the lock when chosen of window_get names locked: unlock it only when the user wants the move. To change only the other fields, call window_set again without x and y.',
 }
 
 interface ToolError {

@@ -58,7 +58,7 @@ declare module 'berberine:widget' {
     /** true: the operator can resize the window at its edges. Default false. */
     resizable?: boolean
     /**
-     * The name of one key of the state, for example 'count'. When the operator minimises the window, its item in the dock
+     * The name of one key of the state, for example 'count'. While the window is minimised, its item in the dock
      * shows the live value of this key next to the title on hover. Without it, the item shows only the title. A
      * reinstall can change it.
      */
