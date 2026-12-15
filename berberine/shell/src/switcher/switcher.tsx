@@ -3,7 +3,7 @@
  * `switcher.html`. Electron main loads it in the switcher window from dsh-app://app/widget/switcher.html, with the bar
  * preload. The preload gives this page its only bridge, `window.berberineSwitcher`: the state of Electron main and the
  * commands of the page. The page reads no host route. Electron main owns the list and the selection. The page draws them
- * and sends each key of `switcher.flow` as a command: Tab and the arrow keys move the selection, the release of the
+ * and sends each key of `switcher.flow` as a command: the arrow keys → and ← move the selection, the release of the
  * modifiers and Return pick it, a click picks an item, and Escape closes the switcher. Each item shows the icon of the
  * widget on its colour, as an item of the dock does, with the same Lucide loader (`LucideIcon` of `look-icon.tsx`). The
  * title and the chip value of the selection show under the tiles (`switcher.provisional`).
@@ -43,7 +43,7 @@ declare global {
 const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
 /** True for a modifier of the next key. Its release picks the selection. */
-const isModifier = (key: string): boolean => key === 'Control' || key === 'Alt'
+const isModifier = (key: string): boolean => key === 'Control' || key === 'Meta'
 
 /** One tile: the icon on the colour of the widget, and a dot for a widget in the dock. */
 function Tile({ item, selected, session }: { item: SwitcherItem, selected: boolean, session: number }) {
@@ -77,7 +77,7 @@ function Switcher() {
     const onKeyDown = (event: KeyboardEvent): void => {
       const { session, items } = current.current
       if (items.length === 0) return
-      const step = event.key === 'Tab' ? (event.shiftKey ? -1 : 1) : event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+      const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
       if (step !== 0) bridge.step(session, step)
       else if (event.key === 'Enter') bridge.pick(session)
       else if (event.key === 'Escape') bridge.close(session)
@@ -87,7 +87,7 @@ function Switcher() {
     // The release: the key-up of the last held modifier of the next key.
     const onKeyUp = (event: KeyboardEvent): void => {
       const { session, items } = current.current
-      if (items.length === 0 || !isModifier(event.key) || event.ctrlKey || event.altKey) return
+      if (items.length === 0 || !isModifier(event.key) || event.ctrlKey || event.metaKey) return
       bridge.pick(session)
     }
     window.addEventListener('keydown', onKeyDown)

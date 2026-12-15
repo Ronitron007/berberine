@@ -280,11 +280,11 @@ describe('the keys of the switcher', () => {
     return { shortcut, switcher, shortcuts }
   }
 
-  it('registers the next key ⌃⌥Tab and the back key ⌃⌥⇧Tab, and each runs its function', () => {
+  it('registers the next key ⌃⌘→ and the back key ⌃⌘←, and each runs its function', () => {
     const { shortcut, switcher, shortcuts } = keysSetup()
-    expect(SWITCHER_KEYS).toEqual({ next: 'Control+Alt+Tab', back: 'Control+Alt+Shift+Tab' })
-    shortcut.keys.get('Control+Alt+Tab')?.()
-    shortcut.keys.get('Control+Alt+Shift+Tab')?.()
+    expect(SWITCHER_KEYS).toEqual({ next: 'Control+Command+Right', back: 'Control+Command+Left' })
+    shortcut.keys.get('Control+Command+Right')?.()
+    shortcut.keys.get('Control+Command+Left')?.()
     expect(switcher.next).toHaveBeenCalledTimes(1)
     expect(switcher.back).toHaveBeenCalledTimes(1)
     shortcuts.triggerSwitcher('next')

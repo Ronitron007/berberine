@@ -1,11 +1,11 @@
 /**
  * berberine switcher: one window of Electron main that lists the widgets while the operator holds the next key
  * (`switcher` in `docs/specs/switcher.md`). The keys are global keys of `berberine-shortcuts.ts`: the next key
- * ⌃⌥Tab and the back key ⌃⌥⇧Tab. A press opens the switcher with the selection on the second item. While the switcher
- * has the keys, the global keys stop (`DesktopShortcuts.holdForSwitcher`), so each press of Tab reaches the page as one
- * `keydown` and moves the selection one time only. The page reads the release from the `keyup` events of Control and
- * Alt, and a release picks the selection. A pick uses the open path of the dock for a widget in the dock, and the path of
- * `frontWindow` for a widget that is open on screen. Escape and a loss of focus close the switcher with no pick, and the
+ * ⌃⌘→ and the back key ⌃⌘←. A press opens the switcher with the selection on the second item. While the switcher has
+ * the keys, the global keys stop (`DesktopShortcuts.holdForSwitcher`), so each press of an arrow key reaches the page as
+ * one `keydown` and moves the selection one time only. The page reads the release from the `keyup` events of Control and
+ * Command, and a release picks the selection. A pick uses the open path of the dock for a widget in the dock, and the path
+ * of `frontWindow` for a widget that is open on screen. Escape and a loss of focus close the switcher with no pick, and the
  * focus goes back to the widget that had it.
  *
  * The switcher is a `BrowserWindow` of the type `panel`: it takes the keys and the app in front stays in front
@@ -99,8 +99,8 @@ export class WidgetSwitcher {
   ) {}
 
   /**
-   * Give the switcher the hold of the global keys: true while the switcher has the keys, so a press of Tab reaches the
-   * page and not the global key (`DesktopShortcuts.holdForSwitcher`).
+   * Give the switcher the hold of the global keys: true while the switcher has the keys, so a press of an arrow key
+   * reaches the page and not the global key (`DesktopShortcuts.holdForSwitcher`).
    */
   setKeyHold(hold: (on: boolean) => void): void {
     this.hold = hold

@@ -7,7 +7,7 @@
  * login item. Electron main keeps the keys in `<home>/berberine/shortcuts.json` and is its only writer
  * (`window_manager.shortcuts.file`). Only macOS registers keys. This module also registers the fixed keys of the widget
  * switcher (`switcher.keys`): the next key and the back key. While the switcher has the keys, each key stops
- * ({@link DesktopShortcuts.holdForSwitcher}), so a press of Tab reaches the switcher page one time only.
+ * ({@link DesktopShortcuts.holdForSwitcher}), so a press of an arrow key reaches the switcher page one time only.
  * @module berberine-shortcuts
  */
 import { readFileSync } from 'node:fs'
@@ -46,10 +46,10 @@ export function shortcutFileStore(home: string): Pick<ShortcutsOptions, 'file' |
 }
 
 /**
- * The keys of the widget switcher (`switcher.keys`). In the unit `sw.panel` they are fixed. The back key is the next key
- * with ⇧ added.
+ * The keys of the widget switcher (`switcher.keys`). In the unit `sw.panel` they are fixed. The back key has the
+ * modifiers of the next key with ←.
  */
-export const SWITCHER_KEYS = { next: 'Control+Alt+Tab', back: 'Control+Alt+Shift+Tab' } as const
+export const SWITCHER_KEYS = { next: 'Control+Command+Right', back: 'Control+Command+Left' } as const
 
 /** The function of each key of the switcher. */
 export interface SwitcherKeyActions {

@@ -7,10 +7,10 @@
  * - Two widgets: sample and smoke-tile-7. The check sends the focus events of smoke-tile-7 and then of sample, because
  *   another app can take a real focus at any time. A press opens the switcher with sample first and the selection on
  *   smoke-tile-7, and the page shows that selection. The global keys stop while the switcher has the keys. A release (the
- *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
+ *   key-up of Command and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
  *   keys work again.
- * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. Tab with ⌃⌥ moves the
- *   selection one time, and Tab with ⌃⌥⇧ moves it back. A release picks sample: its record has minimised false, and its
+ * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌘ moves the
+ *   selection one time, and ← with ⌃⌘ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
  *   window shows.
  * - Escape changes nothing: no record changes, no choice waits, and the focus goes back to the widget that had it.
  * - With a second app in front (tools/fixtures/shortcut-holder.mjs), a press opens the switcher, and the front app does
@@ -25,8 +25,8 @@ import { berberinePids, macWindows, startHolder, stopHolder } from './smoke-desk
 
 const TILE_N = 7
 const TILE = `smoke-tile-${String(TILE_N)}`
-const NEXT = 'Control+Alt+Tab'
-const BACK = 'Control+Alt+Shift+Tab'
+const NEXT = 'Control+Command+Right'
+const BACK = 'Control+Command+Left'
 
 /** The state of the switcher and of the two test windows in Electron main, read in DesktopWidgetWindows. */
 const READ = `function () {
@@ -72,12 +72,9 @@ const keys = (events) => `function () {
   return true
 }`
 
-/** The release of the next key: the key-up of Alt while Control is held, then the key-up of Control. */
-const RELEASE = [{ type: 'keyUp', keyCode: 'Alt', modifiers: ['control'] }, { type: 'keyUp', keyCode: 'Control', modifiers: [] }]
-const TAB = (shift) => {
-  const modifiers = shift ? ['control', 'alt', 'shift'] : ['control', 'alt']
-  return [{ type: 'keyDown', keyCode: 'Tab', modifiers }, { type: 'keyUp', keyCode: 'Tab', modifiers }]
-}
+/** The release of the next key: the key-up of Command while Control is held, then the key-up of Control. */
+const RELEASE = [{ type: 'keyUp', keyCode: 'Meta', modifiers: ['control'] }, { type: 'keyUp', keyCode: 'Control', modifiers: [] }]
+const PRESS = (keyCode) => ['keyDown', 'keyUp'].map((type) => ({ type, keyCode, modifiers: ['control', 'meta'] }))
 const ESCAPE = [{ type: 'keyDown', keyCode: 'Escape', modifiers: [] }, { type: 'keyUp', keyCode: 'Escape', modifiers: [] }]
 
 /** The helpers of one run, bound to its deadline. */
@@ -173,13 +170,17 @@ async function checkDock(s) {
   if (JSON.stringify(opened.read.items) !== JSON.stringify([TILE, 'sample:docked'])) return `switcher: the list does not mark sample in the dock: ${JSON.stringify(opened.read.items)}`
   const page = await s.pageUntil((p) => p?.selected === 'sample' && p.docked.includes('sample'), 5000)
   if (!page.ok) return `switcher: the page does not show sample selected with the dock mark: ${JSON.stringify(page.value)}`
-  // While the switcher has the keys, each press of Tab reaches the page one time (switcher.open).
-  await s.keys(TAB(false))
+  // While the switcher has the keys, each press of an arrow key reaches the page one time (switcher.open).
+  await s.keys(PRESS('Right'))
   const moved = await s.until((r) => r.selected === 0, 3000)
-  await s.keys(TAB(true))
+  await s.keys(PRESS('Left'))
   const back = await s.until((r) => r.selected === 1, 3000)
-  s.h.note(`switcher tab=${JSON.stringify(moved.value?.selected)} back=${JSON.stringify(back.value?.selected)}`)
-  if (!moved.ok || !back.ok) return `switcher: Tab and ⇧Tab in the page did not move the selection one time each: ${JSON.stringify({ moved: moved.value, back: back.value })}`
+  s.h.note(`switcher right=${JSON.stringify(moved.value?.selected)} back=${JSON.stringify(back.value?.selected)}`)
+  if (!moved.ok || !back.ok) return `switcher: → and ← in the page did not move the selection one time each: ${JSON.stringify({ moved: moved.value, back: back.value })}`
+  await s.keys(PRESS('Tab'))
+  await delay(300)
+  const tab = await s.read()
+  if (!tab.open || tab.selected !== 1) return `switcher: Tab moved the selection or closed the switcher: ${JSON.stringify(tab)}`
   await s.keys(RELEASE)
   const picked = await s.until((r) => !r.open && r.sample?.host === false && r.sample.minimised === false && r.sample.visible === true, 10_000)
   s.h.note(`switcher dock pick=${JSON.stringify(picked.value)}`)
