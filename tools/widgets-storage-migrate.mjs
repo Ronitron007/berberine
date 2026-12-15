@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { runStorageEdgeChecks } from './fixtures/storage-edge-checks.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SCRIPT = fileURLToPath(import.meta.url)
@@ -350,6 +351,7 @@ async function main() {
   await testBackupCollision(full)
   await testInterruptions(full)
   await testWriterLockAndRecovery(full)
+  await runStorageEdgeChecks({ homeOf, record, throws, assertLockReleased, readUnit, dbPaths, writeLegacy, sample })
 }
 
 try {

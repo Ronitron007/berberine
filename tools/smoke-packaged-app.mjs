@@ -50,18 +50,14 @@ import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { CHILD, PAGE_CATALOG, PAGE_NOTE, templateText } from './fixtures/page-widget.mjs'
 import { writeControlsPage, writeControlsShell, writeSelectPage, writeSelectShell } from './fixtures/ui-sdk-widgets.mjs'
-
 import { readBerberineRelease } from '../apps/desktop/scripts/berberine-release.mjs'
-
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-const DEFAULT_APP = join(
-  ROOT,
-  'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app',
-)
+const DEFAULT_APP = join(ROOT, 'apps/desktop/.desktop-build/targets/mac-arm64/unsigned-artifacts/mac-arm64/berberine.app')
 const APP_PATH = resolve(process.env.BERBERINE_SMOKE_APP ?? DEFAULT_APP)
 const LOCK_DIR = '/tmp/berberine-smoke.lock'
 const SCREENSHOT_DIR = process.env.BERBERINE_PACKAGED_SCREENSHOT_DIR ?? join(tmpdir(), 'berberine-packaged-smoke')
@@ -784,6 +780,11 @@ try {
 
   const bumpCall = await mcp.callTool('widget_call', { slug: 'pkg-counter', action: 'bump', args: { step: 5 } })
   check('widget_call mutation works on packaged host-only widget', !bumpCall.isError && bumpCall.parsed?.result?.count === 5, bumpCall.text)
+  const dbPath = join(home, 'storages', 'widgets.db')
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  const wal = String(db.prepare('PRAGMA journal_mode').get()?.journal_mode ?? '').toLowerCase()
+  db.close()
+  check('packaged app routes widgets to storages/widgets.db (WAL) with no widgets.json', existsSync(dbPath) && !existsSync(join(home, 'storages', 'widgets.json')) && wal === 'wal', `db=${String(existsSync(dbPath))}, wal=${wal}`)
   const removeHostWidget = await mcp.callTool('widget_remove', { slug: 'pkg-counter' })
   check('widget_remove cleaned up host-only widget', !removeHostWidget.isError, removeHostWidget.text)
 

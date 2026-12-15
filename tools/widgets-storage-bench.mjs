@@ -12,7 +12,7 @@
  * Prints `widgets-storage-bench: pass` and exits 0 only when every check passes.
  */
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -29,6 +29,9 @@ const requireFromDesktop = createRequire(join(ROOT, 'apps/desktop/package.json')
 const ELECTRON_BIN = requireFromDesktop('electron')
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
+const { SqliteStorageBackend } = await import(pathToFileURL(join(ROOT, 'packages/storage/storage-sqlite/lib/index.js')).href)
+const hashOf = (value) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
+const sha256Text = (text) => createHash('sha256').update(text).digest('hex')
 const results = []
 const children = new Set()
 
@@ -76,6 +79,11 @@ async function startHost(home, { logName = 'host.log', waitWidgets = true } = {}
     const raw = await res.text()
     try { return { status: res.status, body: JSON.parse(raw) } } catch { return { status: res.status, body: raw } }
   }
+  const get = async (path) => {
+    const res = await fetch(base + path, { headers: { cookie } })
+    const raw = await res.text()
+    try { return { status: res.status, body: JSON.parse(raw) } } catch { return { status: res.status, body: raw } }
+  }
   if (waitWidgets) {
     for (let i = 0; i < 60; i += 1) {
       const ready = await post('/api/widgets/sample/call', { action: 'get', args: {} })
@@ -88,7 +96,7 @@ async function startHost(home, { logName = 'host.log', waitWidgets = true } = {}
       await new Promise((resolve) => { child.once('exit', resolve); child.kill('SIGKILL') })
     }
   }
-  return { base, post, close, logPath, getLog: () => combined }
+  return { base, get, post, close, logPath, getLog: () => combined }
 }
 
 async function connectMcp(base) {
@@ -131,13 +139,13 @@ export function apply(ctx: WidgetContext) {
         args: z.object({ count: z.number().int().positive() }),
         handler: async (args) => {
           const times: number[] = []
-          const allStart = Date.now()
+          const allStart = performance.now()
           for (let i = 0; i < args.count; i += 1) {
-            const t0 = Date.now()
+            const t0 = performance.now()
             await ctx.widgets.update<{ count: number }>('sample', (s) => ({ count: s.count + 1 }))
-            times.push(Date.now() - t0)
+            times.push(performance.now() - t0)
           }
-          const totalMs = Date.now() - allStart
+          const totalMs = performance.now() - allStart
           times.sort((a, b) => a - b)
           return {
             p50: times[Math.floor(times.length * 0.5)],
@@ -157,19 +165,33 @@ export function apply(ctx: WidgetContext) {
   if (answer.isError) throw new Error(`widget_install failed: ${JSON.stringify(answer)}`)
 }
 
+async function readPersistedTables(dbPath) {
+  const backend = new SqliteStorageBackend({ path: dbPath, journalMode: 'wal' })
+  try {
+    const unit = await backend.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false })
+    try { return (await unit.loadAll()).tables } finally { await unit.close() }
+  } finally {
+    await backend.close()
+  }
+}
+
 async function testFreshBenchAndSecondHost() {
   const home = join(WORK, 'fresh')
+  const dbPath = join(home, 'storages', 'widgets.db')
+  const jsonPath = join(home, 'storages', 'widgets.json')
+  let startCount = 0
+  let startRev = 0
+  let sampleDefaultProgram = ''
   const host = await startHost(home, { logName: 'host1.log' })
   try {
-    const dbPath = join(home, 'storages', 'widgets.db')
-    const jsonPath = join(home, 'storages', 'widgets.json')
     const db = new DatabaseSync(dbPath, { readOnly: true })
     const mode = db.prepare('PRAGMA journal_mode').get()?.journal_mode
     db.close()
     check('fresh Electron host: storages/widgets.db exists in WAL mode and storages/widgets.json does not exist',
       existsSync(dbPath) && !existsSync(jsonPath) && String(mode).toLowerCase() === 'wal',
       `db=${String(existsSync(dbPath))}, json=${String(existsSync(jsonPath))}, mode=${String(mode)}`)
-
+    const progRes = await host.get('/api/widgets/sample/program')
+    sampleDefaultProgram = String(progRes.body?.text ?? '')
     const mcp = await connectMcp(host.base)
     try {
       await installBenchWidget(mcp, join(WORK, 'bench-big-src'))
@@ -178,80 +200,101 @@ async function testFreshBenchAndSecondHost() {
     } finally {
       await mcp.close()
     }
-
     const before = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
-    const startCount = before.body.result.count
-    const startRev = before.body.rev
+    startCount = before.body.result.count
+    startRev = before.body.rev
     const ran = await host.post('/api/widgets/bench-big/call', { action: 'benchWrites', args: { count: 1000 } })
     const stats = ran.body?.result
     const after = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
-    check('fresh Electron host: 1000 small writes beside a 5 MB sibling complete with median < 1 ms and 0 drops',
+    check('fresh Electron host: 1000 small writes beside a 5 MB sibling complete with high-res median < 1 ms and 0 drops',
       ran.status === 200 && after.body.rev === startRev + 1000 && after.body.result.count === startCount + 1000
-        && stats?.p50 < 1 && stats?.avgMs < 1,
-      `p50=${String(stats?.p50)} ms, avg=${stats?.avgMs?.toFixed(3)} ms, p99=${String(stats?.p99)} ms, max=${String(stats?.max)} ms, total=${String(stats?.totalMs)} ms, rev=${String(after.body.rev)}`)
-
+        && stats?.p50 > 0 && stats?.p50 < 1 && stats?.avgMs < 1,
+      `p50=${stats?.p50?.toFixed(4)} ms, avg=${stats?.avgMs?.toFixed(4)} ms, p99=${stats?.p99?.toFixed(4)} ms, max=${stats?.max?.toFixed(4)} ms, total=${stats?.totalMs?.toFixed(2)} ms, rev=${String(after.body.rev)}`)
     const host2 = await startHost(home, { logName: 'host2.log', waitWidgets: false })
     try {
       const h2Call = await host2.post('/api/widgets/sample/call', { action: 'get', args: {} })
       const h2Log = host2.getLog()
       const h1Add = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 } })
       const h1After = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
-      check('second Electron host on same home logs writer-held, refuses widget routes, and first host keeps writing',
-        h2Log.includes('writer-held') && h2Call.status !== 200 && h1Add.status === 200 && h1After.body?.result?.count === startCount + 1001,
-        `h2Status=${String(h2Call.status)}, hasWriterHeld=${String(h2Log.includes('writer-held'))}, h1Count=${String(h1After.body?.result?.count)}`)
+      check('second Electron host on same home logs storage-sqlite (writer-held), returns 404 on widget route, and first host keeps writing',
+        h2Log.includes('storage-sqlite (writer-held):') && h2Call.status === 404 && h1Add.status === 200 && h1After.body?.result?.count === startCount + 1001,
+        `h2Status=${String(h2Call.status)}, hasWriterHeld=${String(h2Log.includes('storage-sqlite (writer-held):'))}, h1Count=${String(h1After.body?.result?.count)}`)
     } finally {
       await host2.close()
     }
   } finally {
     await host.close()
   }
+  const persisted = await readPersistedTables(dbPath)
+  const diskSample = persisted.state?.sample
+  const diskBlobLen = persisted.state?.['bench-big']?.data?.blob?.length ?? 0
+  check('fresh Electron host: reopening widgets.db after SIGKILL confirms persisted rev 1001+ and 5 MB sibling on disk',
+    diskSample?.rev === startRev + 1001 && diskSample?.data?.count === startCount + 1001 && diskBlobLen === 5 * 1024 * 1024,
+    JSON.stringify({ diskRev: diskSample?.rev, expectedRev: startRev + 1001, diskCount: diskSample?.data?.count, diskBlobLen }))
+  return sampleDefaultProgram
 }
 
-async function testLegacyUpgradeOnBoot() {
+async function verifyMigratedHost(host, requestId, editedProgram, label) {
+  const replay = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 3 }, requestId })
+  const state = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
+  const prog = await host.get('/api/widgets/sample/program')
+  const mcp = await connectMcp(host.base)
+  let win
+  try {
+    const res = await mcp.callTool({ name: 'window_get', arguments: { slug: 'sample' } })
+    win = res.structuredContent?.window ?? JSON.parse(res.content?.[0]?.text ?? '{}').window
+  } finally {
+    await mcp.close()
+  }
+  check(`${label}: migrated requestId replays without double increment, edited program & window choice survive`,
+    replay.status === 200 && replay.body?.replayed === true && replay.body?.rev === 7 && replay.body?.result?.count === 42
+      && state.body?.rev === 7 && state.body?.result?.count === 42
+      && prog.status === 200 && prog.body?.rev === 2 && prog.body?.text === editedProgram
+      && win?.shown === false && win?.layer === 'normal',
+    JSON.stringify({ replay: replay.body, state: state.body, prog: prog.body, window: win }))
+}
+
+async function testLegacyUpgradeOnBoot(sampleDefaultProgram) {
   const home = join(WORK, 'legacy')
   const dir = join(home, 'storages')
   await mkdir(dir, { recursive: true })
   const jsonPath = join(dir, 'widgets.json')
   const backupPath = `${jsonPath}.migrated`
   const dbPath = join(dir, 'widgets.db')
+  const requestId = 'legacy-req-1'
+  const editedProgram = 'root = Stack([CardHeader("Sample", "migrated-program-ok"), TextContent(s.count)])\ns = Query("get", {}, {count: 0})\n'
   const payload = `${JSON.stringify({
     unit: { name: 'widgets', version: 1 },
     global: null,
     tables: {
       state: { sample: { rev: 7, data: { count: 42 } } },
-      program: { sample: { rev: 2, text: 'root = Card([])', updatedAt: 100 } },
-      requests: { 'sample:old': { hash: 'h1', at: Date.now(), outcome: { ok: true, result: { count: 42 }, rev: 7 } } },
+      program: { sample: { rev: 2, text: editedProgram, updatedAt: 100, seed: sha256Text(sampleDefaultProgram) } },
+      requests: { [hashOf(['page', requestId])]: { hash: hashOf(['sample', 'add', { by: 3 }]), at: Date.now(), outcome: { ok: true, result: { count: 42 }, rev: 7 } } },
       windows: { sample: { shown: false, updatedAt: 100, layer: 'normal', chosen: ['layer'] } },
     },
   }, null, 2)}\n`
   await writeFile(jsonPath, payload)
-  const host = await startHost(home)
+  const host1 = await startHost(home, { logName: 'legacy1.log' })
   try {
-    const state = await host.post('/api/widgets/sample/call', { action: 'get', args: {} })
-    const mcp = await connectMcp(host.base)
-    let win
-    try {
-      const res = await mcp.callTool({ name: 'window_get', arguments: { slug: 'sample' } })
-      win = res.structuredContent?.window ?? JSON.parse(res.content?.[0]?.text ?? '{}').window
-    } finally {
-      await mcp.close()
-    }
     check('legacy boot: widgets.json migrates before SQLite opens and publishes widgets.json.migrated',
       existsSync(dbPath) && !existsSync(jsonPath) && existsSync(backupPath) && (await readFile(backupPath, 'utf8')) === payload,
       `db=${String(existsSync(dbPath))}, json=${String(existsSync(jsonPath))}, backup=${String(existsSync(backupPath))}`)
-    check('legacy boot: migrated state (count=42, rev=7) and window choice (shown=false, layer=normal) load on boot',
-      state.body?.rev === 7 && state.body?.result?.count === 42
-        && win?.shown === false && win?.layer === 'normal',
-      JSON.stringify({ state: state.body, window: win }))
+    await verifyMigratedHost(host1, requestId, editedProgram, 'legacy boot')
   } finally {
-    await host.close()
+    await host1.close()
+  }
+  const host2 = await startHost(home, { logName: 'legacy2.log' })
+  try {
+    await verifyMigratedHost(host2, requestId, editedProgram, 'legacy restart')
+  } finally {
+    await host2.close()
   }
 }
 
 let exitCode = 1
 try {
-  await testFreshBenchAndSecondHost()
-  await testLegacyUpgradeOnBoot()
+  const sampleDefaultProgram = await testFreshBenchAndSecondHost()
+  await testLegacyUpgradeOnBoot(sampleDefaultProgram)
   const failed = results.filter((r) => !r.ok).length
   if (failed === 0 && results.length > 0) {
     console.log('widgets-storage-bench: pass')

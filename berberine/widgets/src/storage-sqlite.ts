@@ -1,14 +1,15 @@
 /**
  * Pre-startup SQLite storage backend plugin for widgets (`perf_storage.route`).
  *
- * Acquires the OS-managed single-writer lock (`acquireWidgetsWriter`) and runs the crash-safe
- * legacy migration (`migrateWidgetsStorage`) BEFORE constructing `SqliteStorageBackend`, so SQLite
- * never creates or stamps `widgets.db` ahead of legacy `widgets.json` validation and import.
+ * Acquires the OS-managed single-writer lock (`acquireWidgetsWriter`), runs the crash-safe legacy
+ * migration (`migrateWidgetsStorage`) with that writer handle, constructs `SqliteStorageBackend`,
+ * and verifies database open readiness via `kv.open` BEFORE publishing `sqlite` on the storage hub.
  *
  * Because Cordis runs separate fiber-level disposers concurrently via `Promise.all`, this plugin
- * registers one sequential disposer that unregisters the backend, awaits `backend.close()`, and
- * releases the writer lock in `finally` only after SQLite closes. If migration or backend
- * construction throws, `apply` releases the writer lock before rethrowing.
+ * registers one sequential disposer that unregisters its own backend, awaits `backend.close()`, and
+ * releases the writer lock in `finally` only after SQLite closes. Any partial startup failure
+ * (including duplicate backend registration, corrupt DB open failure, or mid-startup disposal)
+ * closes the backend and releases the writer lock before rethrowing.
  * @module @berberine/widgets/storage-sqlite
  */
 import { basename, dirname, join, resolve } from 'node:path'
@@ -16,6 +17,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { storageBackendServiceKey } from '@deepseek-ai/dsh-storage'
 import { SqliteStorageBackend, type JournalMode } from '@deepseek-ai/dsh-storage-sqlite'
 import z from '@deepseek-ai/schemastery'
+import { WIDGET_TABLES } from './storage-legacy.ts'
 import { WidgetsStorageError, acquireWidgetsWriter, migrateWidgetsStorage, type WidgetsWriter } from './storage-migrate.ts'
 
 /** Cordis plugin name. */
@@ -68,43 +70,83 @@ function resolveHome(config: Config): string {
 }
 
 /**
- * Lock widget storage, migrate any legacy `widgets.json`, and register stock SQLite as backend `sqlite`.
+ * Verify `SqliteStorageBackend` opens the database and `widgets` unit cleanly before publication.
+ * `SqliteStorageBackend` opens its `DatabaseSync` handle asynchronously on construction, so probing
+ * `kv.open` (and immediately releasing the unit slot) surfaces corrupt or incompatible DBs during
+ * plugin startup rather than after publishing `sqlite`.
+ */
+async function verifyBackendReady(backend: SqliteStorageBackend): Promise<void> {
+  const unit = await backend.kv.open({
+    name: 'widgets',
+    version: 1,
+    tables: [...WIDGET_TABLES],
+    hasGlobal: false,
+  })
+  await unit.close()
+}
+
+async function cleanupResources(
+  unregister: (() => void) | undefined,
+  backend: SqliteStorageBackend | undefined,
+  writer: WidgetsWriter | undefined,
+): Promise<void> {
+  unregister?.()
+  try {
+    await backend?.close()
+  } finally {
+    await writer?.release()
+  }
+}
+
+function logStartupError(ctx: Context, error: unknown): void {
+  if (error instanceof WidgetsStorageError) {
+    ctx.logger.error(`storage-sqlite (${error.code}): ${error.message}`)
+    return
+  }
+  const detail = error instanceof Error ? error.message : String(error)
+  ctx.logger.error(`storage-sqlite: ${detail}`)
+}
+
+/**
+ * Lock widget storage, migrate any legacy `widgets.json`, verify SQLite opens cleanly, and register
+ * stock SQLite as backend `sqlite`.
  * @param ctx - Plugin context (must inject `storage`).
  * @param config - Validated plugin configuration.
  */
 export async function apply(ctx: Context, config: Config): Promise<void> {
   let writer: WidgetsWriter | undefined
-  if (config.path !== ':memory:') {
-    const home = resolveHome(config)
-    try {
-      writer = await acquireWidgetsWriter(home)
-    } catch (error) {
-      if (error instanceof WidgetsStorageError) ctx.logger.error(`storage-sqlite (${error.code}): ${error.message}`)
-      throw error
-    }
-  }
-  let backend: SqliteStorageBackend
+  let backend: SqliteStorageBackend | undefined
+  let unregister: (() => void) | undefined
+  let owned = false
   try {
-    if (writer !== undefined) await migrateWidgetsStorage(writer.home)
-    backend = new SqliteStorageBackend({
+    if (config.path !== ':memory:') {
+      const home = resolveHome(config)
+      writer = await acquireWidgetsWriter(home)
+      await migrateWidgetsStorage(writer.home, { writer })
+    }
+    const created = new SqliteStorageBackend({
       path: config.path,
       journalMode: config.journalMode ?? 'wal',
     })
+    backend = created
+    await verifyBackendReady(created)
+    ctx.effect(() => {
+      unregister = ctx.storage.backend.register('sqlite', created)
+      owned = true
+      return async () => {
+        const dispose = unregister
+        unregister = undefined
+        await cleanupResources(dispose, created, writer)
+      }
+    }, 'storage-sqlite.registerBackend')
+    if (!owned) {
+      await cleanupResources(unregister, created, writer)
+      return
+    }
+    ctx.provide(storageBackendServiceKey('sqlite'), created)
   } catch (error) {
-    if (error instanceof WidgetsStorageError) ctx.logger.error(`storage-sqlite (${error.code}): ${error.message}`)
-    await writer?.release()
+    logStartupError(ctx, error)
+    if (!owned) await cleanupResources(unregister, backend, writer)
     throw error
   }
-  ctx.effect(() => {
-    const dispose = ctx.storage.backend.register('sqlite', backend)
-    return async () => {
-      dispose()
-      try {
-        await backend.close()
-      } finally {
-        await writer?.release()
-      }
-    }
-  }, 'storage-sqlite.registerBackend')
-  ctx.provide(storageBackendServiceKey('sqlite'), backend)
 }
