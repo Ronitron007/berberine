@@ -11,15 +11,17 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { chromium } from 'playwright-core'
 
+/** The first and the last time zone of the day, one for each skin, so a date that shifts fails in one of them. */
+const TIME_ZONE = { light: 'Pacific/Kiritimati', dark: 'Pacific/Pago_Pago' }
 /**
  * The parts of before `kit_components.base`: `outline-none` in their classes hides the focus mark. Each part leaves this
  * list when it gets its mark. A part in the list that shows its mark fails the check, so the list can not go stale.
  */
 const NO_FOCUS_MARK = new Set([
-  'press-button', 'type-input', 'choose-checkbox', 'choose-combobox', 'choose-select', 'choose-slider', 'choose-switch',
+  'type-input', 'choose-checkbox', 'choose-combobox', 'choose-select', 'choose-slider', 'choose-switch',
   'move-tabs', 'popups-dialog', 'popups-popover', 'charts-chart',
-  // The control in these stories is a Button.
-  'layout-card', 'popups-tooltip',
+  // The control in this one story is an Input.
+  'popups-tooltip--on-a-field',
 ])
 
 const { values } = parseArgs({ options: { shots: { type: 'string' }, only: { type: 'string', default: '' }, url: { type: 'string', default: 'http://localhost:6016' } } })
@@ -52,7 +54,7 @@ async function focusMark(page) {
 const browser = await chromium.launch({ channel: 'chrome' })
 const failures = []
 for (const colorScheme of ['light', 'dark']) {
-  const context = await browser.newContext({ colorScheme, viewport: { width: 320, height: 300 }, deviceScaleFactor: 2 })
+  const context = await browser.newContext({ colorScheme, timezoneId: TIME_ZONE[colorScheme], viewport: { width: 320, height: 300 }, deviceScaleFactor: 2 })
   for (const id of ids) {
     const page = await context.newPage()
     const problems = []
@@ -85,9 +87,9 @@ for (const colorScheme of ['light', 'dark']) {
     if (seen.failed) problems.push(await page.locator('#error-message').innerText())
     if (seen.parts === 0) problems.push('draws nothing')
     if (seen.width > 320) problems.push(`is ${seen.width} points wide`)
-    const part = id.split('--')[0]
+    const unmarked = NO_FOCUS_MARK.has(id.split('--')[0]) || NO_FOCUS_MARK.has(id)
     const marked = await focusMark(page)
-    if (marked !== undefined && marked === NO_FOCUS_MARK.has(part)) problems.push(marked ? 'shows a focus mark now: take it out of NO_FOCUS_MARK' : 'the real Tab key gives no focus mark')
+    if (marked !== undefined && marked === unmarked) problems.push(marked ? 'shows a focus mark now: take it out of NO_FOCUS_MARK' : 'the real Tab key gives no focus mark')
     if (values.shots !== undefined) await page.screenshot({ path: join(values.shots, `${id}.${colorScheme}.png`) })
     if (problems.length > 0) failures.push(`${id} (${colorScheme}): ${problems.join(' | ').slice(0, 400)}`)
     await page.close()

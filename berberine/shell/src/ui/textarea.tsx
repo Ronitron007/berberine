@@ -21,12 +21,14 @@ export interface TextareaProps {
   help?: string;
   /** What is wrong with the text. The box then shows as invalid. */
   error?: string | undefined;
+  /** Keeps the text as it is. A person can still select and copy it. */
+  readOnly?: boolean;
   disabled?: boolean;
   /** Layout classes of the outer element, such as a width. */
   className?: string;
 }
 
-function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, placeholder, rows = 2, help, error, disabled = false, className }: TextareaProps) {
+function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, placeholder, rows = 2, help, error, readOnly = false, disabled = false, className }: TextareaProps) {
   const invalid = error !== undefined && error !== "";
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="textarea">
@@ -36,6 +38,7 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
         onValueChange={(next) => { onValueChange(next); }}
         {...(onSubmit === undefined ? {} : { submitShortcut: "mod+enter" as const, onSubmit: (text: string) => { onSubmit(text); } })}
         {...(placeholder === undefined ? {} : { placeholder })}
+        readOnly={readOnly}
         rows={rows}
         autoResize
         // `autoResize` sizes the box by its text and ignores `rows`, so the first height is a minimum height.
