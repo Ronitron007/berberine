@@ -123,12 +123,26 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
 | Tabs | A few fixed views in one space. Optional count on a tab. | `tabs` | on Radix, must move (file exists, not in the set) | health-compass, tracker | first |
-| ClosableTabs | Open files as tabs: close, rename, add, scroll to active. | `tabs` | missing | code-viewer, notes | first |
+| ClosableTabs | Open files as tabs: open, close, add, rename, drag to a new order, scroll to active. | `tabs` | missing | code-viewer, notes | first |
 | PrevNext | Previous, position, next, and a jump back to now. | `button` | missing | code-viewer, codex-chess, mulla-daily, visualizer-3d | first |
 | Breadcrumb | Path of the parents. Shortens in the middle. | markup only | missing | tracker | next |
 | Pagination | Numbered pages of a long list. | `pagination` | missing | none | later |
 
 - The docs of UI SDK Tabs show no close button in a tab. A button inside a tab is bad for the keyboard, so `ClosableTabs` needs a short spike (inferred).
+
+- `ClosableTabs` also has the drag and the rename. Rohan asked for both on 2026-12-17, in this one component.
+
+  - A tab drags to a new place. A mark shows where it will land.
+
+  - The bar scrolls when the drag comes near an end.
+
+  - Escape cancels the drag. A plain click still opens the tab.
+
+  - A double-click on a tab starts the rename in place. Enter keeps the new name, and Escape cancels it.
+
+- No widget has both today. Code viewer has the drag (`page/tabs.tsx`, host action `move`). Notes has the rename (`page/library.tsx`, host action `rename`).
+
+- `@ui-sdk/core` 0.1.0-beta.20 exports `createReorder`, a helper for a drag to a new order. A page can not import `@ui-sdk/*`. A part of the shell can, so look at `createReorder` first in the spike. Nobody ran it in a part yet.
 
 ## Layout `page_parts.layout`
 
@@ -282,7 +296,7 @@ These gaps explain why a page skips a part that exists. All verified by a read.
 | Drawing board | Own host state | Records and sync are in the host (`parts/board/host.ts`). | code-viewer, portrait, the seed `canvas` |
 | 3D scene | Own host state | The scene and the camera are in the host. `Stage` is the page-only piece. | canvas3d, visualizer-3d |
 | Question inbox | Own host state | The queue of questions is in the host. `Question` is the page-only piece. | ask |
-| Open files | Own host state | The host keeps the list and reads the files. `ClosableTabs` is the page-only piece. | code-viewer, notes |
+| Open files | Own host state | The host keeps the list, its order, and the names, and reads the files. `ClosableTabs` is the page-only piece: it reports a move or a new name. | code-viewer, notes |
 | Post feed and ticket queue | Own host state | Claim, reply, and done are host actions. `Message` is the page-only piece. | board, council, smoke-queue |
 | Kanban with drag that saves | Own host state | The new column must reach the host. | none |
 | Timer that alerts | Own host state | The alarm must work with the window hidden. `TimeText` is the page-only piece. | none |
