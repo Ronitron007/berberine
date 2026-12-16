@@ -17,7 +17,7 @@ import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
-import { drainBound, hostStopping, runtimeEnding } from './host-stop.ts'
+import { runtimeEnding } from './host-stop.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { shownRecord } from './window-shown.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
@@ -1235,7 +1235,7 @@ export function apply(ctx: Context, config: Config): void {
     // time its started writes take to settle (widget_fv.action). A rename in progress on the disk
     // can not be stopped, so a slow disk can keep the drain past the bound by one write. The domain
     // close below still waits for that write on the domain write chain.
-    const bound = drainBound(2 * longestTimeoutMs + 1_000, !hostCrashing() && hostStopping(ctx.fiber))
+    const bound = 2 * longestTimeoutMs + 1_000
     let timer: ReturnType<typeof setTimeout> | undefined
     const drained = await Promise.race([
       Promise.allSettled([...running]).then(() => true),
