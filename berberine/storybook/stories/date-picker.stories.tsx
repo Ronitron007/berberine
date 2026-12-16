@@ -109,6 +109,7 @@ export const Range: Story = { args: { label: 'Days', range: true, value: ['2026-
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-21', '2026-11-02'])
 } }
 /** A pick of only the first day is no range. After the calendar closes, both fields show the value again. */
+/** The value has no day then, so the other field goes empty too. The same range can come back. */
 export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value: ['2026-10-12', '2026-10-20'] }, play: async ({ canvas, args }) => {
   const first = canvas.getByRole('textbox', { name: 'Days first day' })
   const last = canvas.getByRole('textbox', { name: 'Days last day' })
@@ -116,21 +117,33 @@ export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value:
   await userEvent.tab()
   await expect(args.onValueChange).toHaveBeenCalledExactlyOnceWith(null)
   await expect(first).toHaveValue('')
-  await expect(last).toHaveValue('10/20/2026')
-  await userEvent.click(canvas.getByRole('button', { name: 'Days, choose two days' }))
-  await userEvent.keyboard('{Escape}')
-  await closed()
-  await expect(args.onValueChange).toHaveBeenCalledTimes(1)
-  await expect(last).toHaveValue('10/20/2026')
+  await expect(last).toHaveValue('')
   await userEvent.type(first, '10/12/2026{Enter}')
+  await userEvent.type(last, '10/20/2026{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-12', '2026-10-20'])
-  await userEvent.clear(first)
-  await userEvent.tab()
+  await expect(first).toHaveValue('10/12/2026')
+  // The first day is a typed text now, so it stays, and the last day alone makes the range again.
   await userEvent.clear(last)
   await userEvent.keyboard('{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(null)
-  await expect(first).toHaveValue('')
-  await expect(last).toHaveValue('')
+  await expect(first).toHaveValue('10/12/2026')
+  await userEvent.type(last, '10/20/2026{Enter}')
+  await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-12', '2026-10-20'])
+} }
+/** Between one date and a range, each with a value. */
+export const ChangesItsMode: Story = { render: function Render() {
+  const [range, setRange] = useState(false)
+  return (
+    <>
+      {range ? <DatePicker label="Days" range value={['2026-10-12', '2026-10-20']} onValueChange={fn()} /> : <DatePicker label="Days" value="2026-10-16" onValueChange={fn()} />}
+      <Button size="sm" onClick={() => { setRange(!range) }}>Change</Button>
+    </>
+  )
+}, play: async ({ canvas }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'Change' }))
+  await expect(canvas.getAllByRole('textbox').map((field) => (field as HTMLInputElement).value)).toEqual(['10/12/2026', '10/20/2026'])
+  await userEvent.click(canvas.getByRole('button', { name: 'Change' }))
+  await expect(canvas.getByRole('textbox')).toHaveValue('10/16/2026')
 } }
 /** The parent changes the value by itself, also while one field is empty, the DatePicker is off, or a day is past the limit. */
 export const FollowsTheParent: Story = { render: function Render(args) {
