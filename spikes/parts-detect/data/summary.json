@@ -1,0 +1,433 @@
+[
+ {
+  "widget": "ask",
+  "files": 5,
+  "filesWithElements": 2,
+  "lines": 514,
+  "elements": 41,
+  "byClass": {
+   "has-kit-part": 15,
+   "plain": 15,
+   "control-no-part": 7,
+   "local": 2,
+   "member": 2
+  },
+  "htmlTags": {
+   "button": 9,
+   "div": 7,
+   "span": 6,
+   "form": 5,
+   "input": 5,
+   "p": 2,
+   "label": 1,
+   "section": 1,
+   "textarea": 1
+  },
+  "parts": {
+   "Button": 9,
+   "Input": 3,
+   "Alert": 1,
+   "Checkbox": 1,
+   "Slider": 1
+  },
+  "components": 4,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "board",
+  "files": 5,
+  "filesWithElements": 3,
+  "lines": 1081,
+  "elements": 99,
+  "byClass": {
+   "plain": 48,
+   "has-kit-part": 24,
+   "control-no-part": 20,
+   "local": 5,
+   "member": 2
+  },
+  "htmlTags": {
+   "div": 23,
+   "option": 16,
+   "button": 15,
+   "span": 15,
+   "select": 3,
+   "h3": 2,
+   "input": 2,
+   "p": 2,
+   "section": 2,
+   "strong": 2,
+   "textarea": 2,
+   "article": 1,
+   "form": 1,
+   "h2": 1,
+   "header": 1,
+   "label": 1,
+   "li": 1,
+   "ol": 1,
+   "time": 1
+  },
+  "parts": {
+   "Button": 11,
+   "Tabs": 5,
+   "Alert": 3,
+   "Select": 3,
+   "Input": 2
+  },
+  "components": 6,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "canvas3d",
+  "files": 5,
+  "filesWithElements": 2,
+  "lines": 729,
+  "elements": 39,
+  "byClass": {
+   "plain": 24,
+   "local": 9,
+   "imported": 4,
+   "has-kit-part": 1,
+   "member": 1
+  },
+  "htmlTags": {
+   "mesh": 5,
+   "p": 3,
+   "div": 2,
+   "meshStandardMaterial": 2,
+   "boxGeometry": 1,
+   "button": 1,
+   "capsuleGeometry": 1,
+   "circleGeometry": 1,
+   "coneGeometry": 1,
+   "cylinderGeometry": 1,
+   "directionalLight": 1,
+   "group": 1,
+   "hemisphereLight": 1,
+   "planeGeometry": 1,
+   "span": 1,
+   "sphereGeometry": 1,
+   "torusGeometry": 1
+  },
+  "parts": {
+   "Button": 1
+  },
+  "components": 7,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "codex-chess",
+  "files": 7,
+  "filesWithElements": 2,
+  "lines": 4092,
+  "elements": 28,
+  "byClass": {
+   "plain": 16,
+   "has-kit-part": 6,
+   "control-no-part": 2,
+   "member": 2,
+   "clickable": 1,
+   "local": 1
+  },
+  "htmlTags": {
+   "span": 9,
+   "button": 5,
+   "div": 4,
+   "p": 2,
+   "h1": 1,
+   "header": 1,
+   "i": 1,
+   "nav": 1,
+   "section": 1
+  },
+  "parts": {
+   "Button": 5,
+   "Alert": 1
+  },
+  "components": 3,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "council",
+  "files": 7,
+  "filesWithElements": 2,
+  "lines": 772,
+  "elements": 77,
+  "byClass": {
+   "plain": 49,
+   "has-kit-part": 13,
+   "local": 8,
+   "control-no-part": 5,
+   "member": 2
+  },
+  "htmlTags": {
+   "span": 23,
+   "div": 14,
+   "button": 10,
+   "p": 5,
+   "li": 3,
+   "form": 2,
+   "header": 2,
+   "textarea": 2,
+   "article": 1,
+   "h2": 1,
+   "ol": 1,
+   "path": 1,
+   "strong": 1,
+   "svg": 1
+  },
+  "parts": {
+   "Button": 10,
+   "Alert": 3
+  },
+  "components": 9,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "health-compass",
+  "files": 5,
+  "filesWithElements": 3,
+  "lines": 2985,
+  "elements": 319,
+  "byClass": {
+   "plain": 251,
+   "has-kit-part": 40,
+   "control-no-part": 19,
+   "local": 7,
+   "member": 2
+  },
+  "htmlTags": {
+   "div": 94,
+   "span": 94,
+   "button": 29,
+   "strong": 23,
+   "h3": 16,
+   "section": 12,
+   "article": 8,
+   "input": 7,
+   "option": 7,
+   "h4": 6,
+   "label": 4,
+   "p": 2,
+   "select": 2,
+   "textarea": 2,
+   "details": 1,
+   "main": 1,
+   "nav": 1,
+   "summary": 1
+  },
+  "parts": {
+   "Button": 23,
+   "Tabs": 7,
+   "Input": 5,
+   "Checkbox": 2,
+   "Select": 2,
+   "Alert": 1
+  },
+  "components": 7,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "mulla-daily",
+  "files": 5,
+  "filesWithElements": 2,
+  "lines": 630,
+  "elements": 29,
+  "byClass": {
+   "plain": 17,
+   "has-kit-part": 10,
+   "clickable": 1,
+   "member": 1
+  },
+  "htmlTags": {
+   "div": 14,
+   "button": 10,
+   "span": 4
+  },
+  "parts": {
+   "Button": 10
+  },
+  "components": 4,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "music",
+  "files": 8,
+  "filesWithElements": 2,
+  "lines": 2101,
+  "elements": 64,
+  "byClass": {
+   "plain": 30,
+   "local": 18,
+   "has-kit-part": 12,
+   "clickable": 2,
+   "member": 2
+  },
+  "htmlTags": {
+   "div": 12,
+   "button": 11,
+   "span": 8,
+   "path": 3,
+   "svg": 2,
+   "b": 1,
+   "canvas": 1,
+   "circle": 1,
+   "g": 1,
+   "li": 1,
+   "line": 1,
+   "ol": 1,
+   "p": 1
+  },
+  "parts": {
+   "Button": 11,
+   "Slider": 1
+  },
+  "components": 6,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "portrait",
+  "files": 6,
+  "filesWithElements": 3,
+  "lines": 777,
+  "elements": 7,
+  "byClass": {
+   "plain": 3,
+   "member": 2,
+   "imported": 1,
+   "local": 1
+  },
+  "htmlTags": {
+   "canvas": 1,
+   "div": 1,
+   "p": 1
+  },
+  "parts": {},
+  "components": 3,
+  "helpers": 1,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "smoke-queue",
+  "files": 3,
+  "filesWithElements": 0,
+  "lines": 1085,
+  "elements": 0,
+  "byClass": {},
+  "htmlTags": {},
+  "parts": {},
+  "components": 0,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "tracker",
+  "files": 25,
+  "filesWithElements": 6,
+  "lines": 6573,
+  "elements": 281,
+  "byClass": {
+   "plain": 152,
+   "local": 64,
+   "has-kit-part": 41,
+   "control-no-part": 10,
+   "dynamic": 9,
+   "member": 3,
+   "clickable": 2
+  },
+  "htmlTags": {
+   "span": 80,
+   "div": 45,
+   "button": 34,
+   "p": 9,
+   "li": 5,
+   "strong": 5,
+   "ul": 5,
+   "section": 4,
+   "form": 3,
+   "input": 3,
+   "code": 2,
+   "header": 2,
+   "aside": 1,
+   "label": 1,
+   "mark": 1,
+   "nav": 1,
+   "ol": 1,
+   "svg": 1,
+   "textarea": 1,
+   "time": 1
+  },
+  "parts": {
+   "Button": 34,
+   "Alert": 4,
+   "Input": 3
+  },
+  "components": 25,
+  "helpers": 1,
+  "constants": 0,
+  "opaque": 0
+ },
+ {
+  "widget": "visualizer-3d",
+  "files": 31,
+  "filesWithElements": 2,
+  "lines": 4566,
+  "elements": 55,
+  "byClass": {
+   "plain": 33,
+   "has-kit-part": 15,
+   "control-no-part": 3,
+   "local": 2,
+   "clickable": 1,
+   "member": 1
+  },
+  "htmlTags": {
+   "button": 12,
+   "div": 10,
+   "p": 8,
+   "span": 5,
+   "strong": 3,
+   "pre": 2,
+   "aside": 1,
+   "canvas": 1,
+   "circle": 1,
+   "details": 1,
+   "input": 1,
+   "li": 1,
+   "line": 1,
+   "option": 1,
+   "select": 1,
+   "summary": 1,
+   "svg": 1,
+   "ul": 1
+  },
+  "parts": {
+   "Button": 12,
+   "Alert": 1,
+   "Select": 1,
+   "Slider": 1
+  },
+  "components": 4,
+  "helpers": 0,
+  "constants": 0,
+  "opaque": 0
+ }
+]
