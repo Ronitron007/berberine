@@ -110,13 +110,10 @@ function ShortcutRowView({ row, here, locked, error, onChange, onCancel, onOff, 
         <span className="font-medium text-foreground">{row.name}</span>
         <span className="text-[11px] text-muted-foreground" data-brne="shortcut-keys">
           {here
-            ? row.id === 'switcher' ? 'Press the new modifiers with →. Esc cancels.' : 'Press the new key. Esc cancels.'
+            ? row.id === 'switcher' ? 'Press the new keys, then →.' : 'Press the new key. Esc cancels.'
             : row.keys.length === 0 ? 'Off' : row.keys.map((key, index) => <kbd key={index} className="brnem-kind font-mono">{key}</kbd>)}
           {row.status === 'refused' && !here ? <span className="text-destructive-text" data-brne="shortcut-refused"> macOS refused this key</span> : null}
         </span>
-        {row.id === 'switcher' && row.status === 'on' && !here
-          ? <span className="text-[11px] text-muted-foreground" data-brne="shortcut-hint">Hold, then press → or ← to choose. Let go to open.</span>
-          : null}
       </span>
       <span className="flex shrink-0 items-center gap-1">
         {here
@@ -125,6 +122,9 @@ function ShortcutRowView({ row, here, locked, error, onChange, onCancel, onOff, 
         <Button variant="ghost" size="xs" data-brne="shortcut-off" disabled={locked || row.status === 'off'} onClick={onOff}>Turn off</Button>
         <Button variant="ghost" size="xs" data-brne="shortcut-reset" disabled={locked || (row.isDefault && row.status === 'on')} onClick={onReset}>Reset</Button>
       </span>
+      {row.id === 'switcher' && row.status === 'on' && !here
+        ? <span className="-mt-2 basis-full text-[11px] text-muted-foreground" data-brne="shortcut-hint">Hold, then press → or ← to choose. Let go to open.</span>
+        : null}
       {error === null ? null : <span className="basis-full"><CallError message={error} /></span>}
     </li>
   )

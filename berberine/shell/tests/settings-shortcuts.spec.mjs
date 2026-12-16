@@ -85,7 +85,7 @@ describe('window_manager.shortcuts.change: the section Shortcuts', () => {
     expect(node.querySelectorAll('[data-brne=shortcut-hint]')).toHaveLength(1)
     switcher.querySelector('[data-brne=shortcut-change]').click()
     await tick()
-    expect(switcher.querySelector('[data-brne=shortcut-keys]').textContent).toBe('Press the new modifiers with →. Esc cancels.')
+    expect(switcher.querySelector('[data-brne=shortcut-keys]').textContent).toBe('Press the new keys, then →.')
     press({ key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, ctrlKey: true, metaKey: true })
     await tick()
     expect(calls[1].args).toEqual({ op: 'set', id: 'switcher', key: { code: 'ArrowRight', control: true, alt: false, shift: false, meta: true } })
