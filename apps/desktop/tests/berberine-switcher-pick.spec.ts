@@ -1,7 +1,7 @@
 /**
  * A pick of the widget switcher through the windows of Electron main (`switcher.pick` in docs/specs/switcher.md), with
  * fakes of Electron and of the Host: the dock path writes `minimised` false, the path of `frontWindow` writes nothing,
- * and Escape gives the focus back.
+ * and Escape gives the focus back. The last window that takes the focus keeps it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fake } from './helpers/switcher-electron.ts'
@@ -28,6 +28,7 @@ type FakeWindow = InstanceType<typeof fake.FakeWindow>
 beforeEach(() => {
   fake.windows.length = 0
   fake.listeners.clear()
+  fake.lateFocus = false
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -119,6 +120,19 @@ describe('a pick through the windows of Electron main', () => {
     if (process.platform === 'darwin') expect(appFocus).toHaveBeenCalledWith({ steal: true })
     await new Promise((resolve) => { setTimeout(resolve, 30) })
     expect(posts).toEqual([])
+  })
+
+  // A pick does this: the hide of the switcher gives the focus to the widget of before, and then the picked widget takes
+  // it. Both `focus` events come after that.
+  it('two widgets that take the focus in one turn do not take it from each other again', async () => {
+    const { sample, docked } = await start()
+    docked.showInactive()
+    fake.lateFocus = true
+    sample.focus()
+    docked.focus()
+    await new Promise((resolve) => { setTimeout(resolve, 30) })
+    expect({ sample: sample.keyCount, docked: docked.keyCount }).toEqual({ sample: 1, docked: 1 })
+    expect(docked.focused).toBe(true)
   })
 
   it('Escape gives the focus back to the widget that had it', async () => {
