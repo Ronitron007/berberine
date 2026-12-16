@@ -23,7 +23,7 @@ export function hasDesktopActiveTasks(liveAgents: ReturnType<Context['agents']['
 /**
  * Register update admission on the owning Host context.
  * @param ctx - Booted Desktop profile context; disposal removes the request listener.
- * @returns Task inspector whose lock refuses new API requests, drains admitted requests, and rechecks work.
+ * @returns Task inspector whose lock refuses new API requests, drains admitted writes, and rechecks work.
  */
 export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect' | 'lock' | 'unlock') => Promise<boolean> {
   let locked = false
@@ -31,12 +31,18 @@ export function installDesktopUpdateTaskControl(ctx: Context): (action: 'inspect
   let stopped = false
   ctx.effect(() => () => { stopped = true })
   const pendingRequests = new Set<Promise<void>>()
-  ctx.on('connection/request', async (_request, response, next) => {
+  // berberine-trim: packaged_app.release_build. Each widget window holds a GET event stream open, so a lock that waits
+  // for reads never ends. Old line:
+  // ctx.on('connection/request', async (_request, response, next) => {
+  ctx.on('connection/request', async (request, response, next) => {
     if (locked) {
       response.writeHead(503)
       response.end()
       return
     }
+    // berberine-trim: packaged_app.release_build. The lock refuses a new read, but it does not wait for an open one.
+    // Each API route that writes takes POST (`ConnectionFetchMethod`). Added line.
+    if (request.method === 'GET' || request.method === 'HEAD') { await next(); return }
     const finished = Promise.withResolvers<void>()
     pendingRequests.add(finished.promise)
     try { await next() }
