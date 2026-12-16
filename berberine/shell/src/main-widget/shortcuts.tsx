@@ -1,6 +1,7 @@
 /**
- * The section Shortcuts of the Settings tab (`window_manager.shortcuts.change`): one row for Bring all to front and one
- * for Minimise all, each with its key, its status, Change, Turn off, and Reset. Each control calls the action
+ * The section Shortcuts of the Settings tab (`window_manager.shortcuts.change`, `switcher.settings`): one row for Bring
+ * all to front, one for Minimise all, and one for Switch widgets, each with its key, its status, Change, Turn off, and
+ * Reset. The row Switch widgets also tells how the operator uses its keys, because its back key has no row. Each control calls the action
  * `shortcut` of main with one change, and then runs `refresh`. Electron main checks each key, so the row shows its
  * refusal. The page talks only to the host (`widget.page_channel`).
  * @module @berberine/shell/main-widget/shortcuts
@@ -11,9 +12,12 @@ import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { CallError, Loading, Section, SectionProblem, useSwitchCall } from './settings.tsx'
 
+const ShortcutIdSchema = z.enum(['front', 'minimise', 'switcher'])
+type ShortcutId = z.infer<typeof ShortcutIdSchema>
+
 /** One row of the section. Same shape as `ShortcutRow` of `apps/desktop/src/berberine-shortcut-keys.ts`. */
 const ShortcutRowSchema = z.object({
-  id: z.enum(['front', 'minimise']),
+  id: ShortcutIdSchema,
   name: z.string(),
   accelerator: z.string().nullable(),
   keys: z.array(z.string()),
@@ -21,7 +25,6 @@ const ShortcutRowSchema = z.object({
   isDefault: z.boolean(),
 })
 type ShortcutRow = z.infer<typeof ShortcutRowSchema>
-type ShortcutId = ShortcutRow['id']
 
 /** The time limit of a recording, the same as `RECORD_LIMIT_MS` of `apps/desktop/src/berberine-shortcut-keys.ts`. */
 const RECORD_LIMIT_MS = 30_000
@@ -32,7 +35,7 @@ const ShortcutsAnswerSchema = z.union([
     ok: z.literal(true),
     available: z.literal(true),
     rows: z.array(ShortcutRowSchema),
-    recording: z.enum(['front', 'minimise']).nullable(),
+    recording: ShortcutIdSchema.nullable(),
     file: z.string(),
     fileError: z.string().optional(),
   }),
@@ -107,10 +110,13 @@ function ShortcutRowView({ row, here, locked, error, onChange, onCancel, onOff, 
         <span className="font-medium text-foreground">{row.name}</span>
         <span className="text-[11px] text-muted-foreground" data-brne="shortcut-keys">
           {here
-            ? 'Press the new key. Esc cancels.'
+            ? row.id === 'switcher' ? 'Press the new modifiers with →. Esc cancels.' : 'Press the new key. Esc cancels.'
             : row.keys.length === 0 ? 'Off' : row.keys.map((key, index) => <kbd key={index} className="brnem-kind font-mono">{key}</kbd>)}
           {row.status === 'refused' && !here ? <span className="text-destructive-text" data-brne="shortcut-refused"> macOS refused this key</span> : null}
         </span>
+        {row.id === 'switcher' && row.status === 'on' && !here
+          ? <span className="text-[11px] text-muted-foreground" data-brne="shortcut-hint">Hold, then press → or ← to choose. Let go to open.</span>
+          : null}
       </span>
       <span className="flex shrink-0 items-center gap-1">
         {here

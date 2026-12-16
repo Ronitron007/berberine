@@ -4,6 +4,7 @@
  * @tanstack/react-hotkeys gives the physical code with ⌥ down, so the page sends `KeyK` and the modifiers of the press,
  * and Electron main checks them. Escape, Backspace, and the time limit of 30 s each stop the recording and call
  * the action shortcut with stop-record. A recording does not start when Electron main refuses it, and the refusal shows in the row.
+ * The row Switch widgets (spec switcher, part switcher.settings) shows its next key and tells how to use both keys.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act, createElement as h } from 'react'
@@ -31,7 +32,7 @@ const row = (id, name, accelerator, keys) => ({ id, name, accelerator, keys, sta
 const shortcuts = {
   ok: true,
   available: true,
-  rows: [row('front', 'Bring all to front', 'Control+Alt+Command+B', ['⌃', '⌥', '⌘', 'B']), row('minimise', 'Minimise all', 'Control+Alt+Command+M', ['⌃', '⌥', '⌘', 'M'])],
+  rows: [row('front', 'Bring all to front', 'Control+Alt+Command+B', ['⌃', '⌥', '⌘', 'B']), row('minimise', 'Minimise all', 'Control+Alt+Command+M', ['⌃', '⌥', '⌘', 'M']), row('switcher', 'Switch widgets', 'Control+Alt+Right', ['⌃', '⌥', '→'])],
   recording: null,
   file: '/home/berberine/shortcuts.json',
 }
@@ -63,7 +64,7 @@ function press(init) {
 
 describe('window_manager.shortcuts.change: the section Shortcuts', () => {
   it('shows the note about a key that another app also uses, and a key that macOS refused', () => {
-    const refused = { ...shortcuts, rows: [{ ...shortcuts.rows[0], status: 'refused' }, shortcuts.rows[1]] }
+    const refused = { ...shortcuts, rows: [{ ...shortcuts.rows[0], status: 'refused' }, ...shortcuts.rows.slice(1)] }
     const node = document.createElement('div')
     document.body.append(node)
     const root = createRoot(node)
@@ -73,6 +74,21 @@ describe('window_manager.shortcuts.change: the section Shortcuts', () => {
     expect(node.querySelector('[data-brne=shortcuts-clash-note]')?.textContent).toBe('If another app uses the same key, both react.')
     expect(node.querySelector('[data-brne=shortcut][data-id=front] [data-brne=shortcut-refused]')?.textContent).toContain('macOS refused this key')
     expect(node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-refused]')).toBe(null)
+  })
+
+  it('shows the keys of the switcher, and records new modifiers with →', async () => {
+    const { node, calls } = mount()
+    const switcher = node.querySelector('[data-brne=shortcut][data-id=switcher]')
+    expect(switcher.textContent).toContain('Switch widgets')
+    expect([...switcher.querySelectorAll('kbd')].map((cap) => cap.textContent)).toEqual(['⌃', '⌥', '→'])
+    expect(switcher.querySelector('[data-brne=shortcut-hint]').textContent).toBe('Hold, then press → or ← to choose. Let go to open.')
+    expect(node.querySelectorAll('[data-brne=shortcut-hint]')).toHaveLength(1)
+    switcher.querySelector('[data-brne=shortcut-change]').click()
+    await tick()
+    expect(switcher.querySelector('[data-brne=shortcut-keys]').textContent).toBe('Press the new modifiers with →. Esc cancels.')
+    press({ key: 'ArrowRight', code: 'ArrowRight', keyCode: 39, ctrlKey: true, metaKey: true })
+    await tick()
+    expect(calls[1].args).toEqual({ op: 'set', id: 'switcher', key: { code: 'ArrowRight', control: true, alt: false, shift: false, meta: true } })
   })
 
   it('records ⌃⌥⌘K by its physical code after Electron main stops the keys', async () => {

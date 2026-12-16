@@ -54,11 +54,11 @@ async function openSection(k, state) {
   }
   if (state.target === undefined) return `keys: no page at ${k.h.mainPageUrl}`
   await k.h.pressMainTab(state.target, 2, k.deadline)
-  const first = await k.page(state, (v) => v.active === 'Settings' && v.rows?.length === 2)
+  const first = await k.page(state, (v) => v.active === 'Settings' && v.rows?.length === 3)
   k.h.note(`keys section=${JSON.stringify(first.value)}`)
-  if (!first.ok) return `keys: the Settings tab has no section Shortcuts with two rows: ${JSON.stringify(first.value)}`
+  if (!first.ok) return `keys: the Settings tab has no section Shortcuts with three rows: ${JSON.stringify(first.value)}`
   const keys = first.value.rows.map((item) => `${item.id}=${item.accelerator}:${item.status}`).join(' ')
-  if (keys !== 'front=Control+Alt+Command+B:on minimise=Control+Alt+Command+M:on') return `keys: the rows do not show the default keys as on: ${keys}`
+  if (keys !== 'front=Control+Alt+Command+B:on minimise=Control+Alt+Command+M:on switcher=Control+Alt+Right:on') return `keys: the rows do not show the default keys as on: ${keys}`
   if (first.value.clash !== CLASH_NOTE) return `keys: the section has no note about a key that another app also uses: ${JSON.stringify(first.value.clash)}`
   return undefined
 }

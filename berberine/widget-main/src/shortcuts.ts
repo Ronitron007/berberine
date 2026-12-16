@@ -7,7 +7,7 @@
 import { z } from 'zod'
 import { askMain } from './ask-main.ts'
 
-const shortcutId = z.enum(['front', 'minimise'])
+const shortcutId = z.enum(['front', 'minimise', 'switcher'])
 
 /**
  * The argument of the action `shortcut`: one change of the section. It is the request of Electron main, with no
@@ -49,8 +49,10 @@ const shortcutsStateSchema = z.union([
 ])
 export type ShortcutsState = z.infer<typeof shortcutsStateSchema>
 
-/** The code of a refusal of Electron main for a shortcut (`window_manager.errors`), or `unavailable` with no answer. */
-const SHORTCUT_REFUSALS = ['needs-modifier', 'bad-key', 'same-key', 'refused', 'bad-file', 'platform', 'write-failed', 'unavailable'] as const
+/** The code of a refusal of Electron main for a shortcut (`window_manager.errors`, `switcher.errors`), or `unavailable` with no answer. */
+const SHORTCUT_REFUSALS = [
+  'needs-modifier', 'needs-right-arrow', 'bad-key', 'same-key', 'refused', 'bad-file', 'platform', 'write-failed', 'unavailable',
+] as const
 export type ShortcutRefusal = typeof SHORTCUT_REFUSALS[number]
 
 /** The answer of Electron main. A refusal carries the state that stays. */

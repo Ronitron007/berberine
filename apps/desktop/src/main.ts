@@ -585,8 +585,8 @@ async function main(): Promise<void> {
   // berberine-trim: main_widget.panel. The quit function of the menu item Quit of the menu bar icon. Quit in the panel
   // calls it too, so both reach the confirmation of before-quit. Added line.
   const requestQuit = (): void => { app.quit() }
-  // berberine-trim: window_manager.shortcuts. The global keys Bring all to front and Minimise all of the widget
-  // windows; only macOS registers keys. The app is ready here, and the data home has its new name. Added lines.
+  // berberine-trim: window_manager.shortcuts. The global keys Bring all to front, Minimise all, and Switch widgets of
+  // the widget windows; only macOS registers keys. The app is ready here, and the data home has its new name. Added lines.
   const widgetShortcuts = new DesktopShortcuts({
     shortcut: globalShortcut,
     platform: process.platform,
@@ -594,9 +594,7 @@ async function main(): Promise<void> {
     actions: {
       front: () => { bringAllToFront(widgetWindows.shortcutWindows()) },
       minimise: () => { minimiseAll(widgetWindows.shortcutWindows()) },
-    },
-    // berberine-trim: added option; switcher.keys. The next key and the back key of the widget switcher.
-    switcher: {
+      // switcher.keys: the next key and the back key of the widget switcher.
       next: () => { widgetWindows.switcher.press(1) },
       back: () => { widgetWindows.switcher.press(-1) },
     },

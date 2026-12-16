@@ -13,7 +13,7 @@ const {
   FocusOrder, openSelection, stepSelection, switcherLayout, switcherList, SWITCHER_URL, WidgetSwitcher,
 } = await import('../src/berberine-switcher.ts')
 const { parseSwitcherCommand, parseSwitcherMessage, WIDGET_SWITCHER_IPC } = await import('../src/berberine-switcher-protocol.ts')
-const { DesktopShortcuts, SWITCHER_KEYS } = await import('../src/berberine-shortcuts.ts')
+const { DesktopShortcuts } = await import('../src/berberine-shortcuts.ts')
 
 const widget = (slug: string, fields: Partial<SwitcherWidget> = {}): SwitcherWidget =>
   ({ slug, title: slug.toUpperCase(), value: '', look: undefined, shown: true, minimised: false, ...fields })
@@ -271,24 +271,22 @@ function registry() {
 describe('the keys of the switcher', () => {
   function keysSetup() {
     const shortcut = registry()
-    const switcher = { next: vi.fn(), back: vi.fn() }
+    const actions = { front: vi.fn(), minimise: vi.fn(), next: vi.fn(), back: vi.fn() }
     const shortcuts = new DesktopShortcuts({
-      shortcut, platform: 'darwin', file: '/home/berberine/shortcuts.json', read: () => null, write: async () => {},
-      actions: { front: vi.fn(), minimise: vi.fn() }, switcher,
+      shortcut, platform: 'darwin', file: '/home/berberine/shortcuts.json', read: () => null, write: async () => {}, actions,
     })
     shortcuts.start()
-    return { shortcut, switcher, shortcuts }
+    return { shortcut, actions, shortcuts }
   }
 
   it('registers the next key ⌃⌥→ and the back key ⌃⌥←, and each runs its function', () => {
-    const { shortcut, switcher, shortcuts } = keysSetup()
-    expect(SWITCHER_KEYS).toEqual({ next: 'Control+Alt+Right', back: 'Control+Alt+Left' })
+    const { shortcut, actions, shortcuts } = keysSetup()
     shortcut.keys.get('Control+Alt+Right')?.()
     shortcut.keys.get('Control+Alt+Left')?.()
-    expect(switcher.next).toHaveBeenCalledTimes(1)
-    expect(switcher.back).toHaveBeenCalledTimes(1)
-    shortcuts.triggerSwitcher('next')
-    expect(switcher.next).toHaveBeenCalledTimes(2)
+    expect(actions.next).toHaveBeenCalledTimes(1)
+    expect(actions.back).toHaveBeenCalledTimes(1)
+    shortcuts.trigger('next')
+    expect(actions.next).toHaveBeenCalledTimes(2)
     shortcuts.stop()
     expect(shortcut.keys.size).toBe(0)
   })
@@ -311,7 +309,7 @@ describe('the keys of the switcher', () => {
     const shortcut = registry()
     new DesktopShortcuts({
       shortcut, platform: 'linux', file: '/f', read: () => null, write: async () => {},
-      actions: { front: vi.fn(), minimise: vi.fn() }, switcher: { next: vi.fn(), back: vi.fn() },
+      actions: { front: vi.fn(), minimise: vi.fn(), next: vi.fn(), back: vi.fn() },
     }).start()
     expect(shortcut.register).not.toHaveBeenCalled()
   })

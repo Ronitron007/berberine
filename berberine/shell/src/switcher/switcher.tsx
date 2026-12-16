@@ -42,8 +42,8 @@ declare global {
 /** The look of an item from an older Host with no look: the default glyph in the text colour on the muted fill of the skin, as in the dock. */
 const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
-/** True for a modifier of the next key. Its release picks the selection. */
-const isModifier = (key: string): boolean => key === 'Control' || key === 'Alt'
+/** The modifiers that the next key can have (`switcher.settings`). The release of the last one picks the selection. */
+const MODIFIERS: readonly string[] = ['Control', 'Alt', 'Shift', 'Meta']
 
 /** One tile: the icon on the colour of the widget, and a dot for a widget in the dock. */
 function Tile({ item, selected, session }: { item: SwitcherItem, selected: boolean, session: number }) {
@@ -84,10 +84,11 @@ function Switcher() {
       else return
       event.preventDefault()
     }
-    // The release: the key-up of the last held modifier of the next key.
+    // The release: the key-up of the last held modifier.
     const onKeyUp = (event: KeyboardEvent): void => {
       const { session, items } = current.current
-      if (items.length === 0 || !isModifier(event.key) || event.ctrlKey || event.altKey) return
+      if (items.length === 0 || !MODIFIERS.includes(event.key)) return
+      if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return
       bridge.pick(session)
     }
     window.addEventListener('keydown', onKeyDown)

@@ -1,6 +1,7 @@
 /**
  * The keys of the switcher page (spec switcher, part switcher.flow, unit sw.panel). → moves the selection forward and ←
- * moves it back, with ⌃⌥ held or not. Tab does nothing. The key-up of the last of ⌃ and ⌥ picks the selection.
+ * moves it back, with ⌃⌥ held or not. Tab does nothing. The key-up of the last held modifier picks the selection, also
+ * for a next key that the operator changed (switcher.settings).
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { act } from 'react'
@@ -39,7 +40,12 @@ describe('switcher.flow: the keys of the page', () => {
     for (const call of Object.values(bridge)) expect(call).not.toHaveBeenCalled()
   })
 
-  it.each([['Control', { altKey: true }, 'Alt'], ['Alt', { ctrlKey: true }, 'Control']])('the release of %s waits for the other modifier', (first, held, last) => {
+  it.each([
+    ['Control', { altKey: true }, 'Alt'],
+    ['Alt', { ctrlKey: true }, 'Control'],
+    ['Control', { metaKey: true }, 'Meta'],
+    ['Meta', { shiftKey: true }, 'Shift'],
+  ])('the release of %s waits for the other modifier', (first, held, last) => {
     key('keyup', first, held)
     expect(bridge.pick).not.toHaveBeenCalled()
     key('keyup', last)

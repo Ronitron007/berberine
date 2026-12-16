@@ -34,7 +34,7 @@ function setup(initial: string | null = null, options: SetupOptions = {}) {
   const shortcut = registry(options.refused)
   let file = initial
   const writes: string[] = []
-  const actions = { front: vi.fn(), minimise: vi.fn() }
+  const actions = { front: vi.fn(), minimise: vi.fn(), next: vi.fn(), back: vi.fn() }
   const shortcuts = new DesktopShortcuts({
     shortcut,
     platform: options.platform ?? 'darwin',
@@ -87,20 +87,83 @@ describe('the keys', () => {
 
 describe('the shortcut file', () => {
   it('reads a missing file as the defaults, and refuses a value that this module does not write', () => {
-    expect(parseShortcutFile(null)).toEqual({ keys: { front: undefined, minimise: undefined }, rest: {} })
+    expect(parseShortcutFile(null)).toEqual({ keys: { front: undefined, minimise: undefined, switcher: undefined }, rest: {} })
     expect(parseShortcutFile('{"front":null,"minimise":"Control+Command+K","later":1}'))
-      .toEqual({ keys: { front: null, minimise: 'Control+Command+K' }, rest: { later: 1 } })
+      .toEqual({ keys: { front: null, minimise: 'Control+Command+K', switcher: undefined }, rest: { later: 1 } })
     expect(parseShortcutFile('{')).toHaveProperty('error')
     expect(parseShortcutFile('[]')).toHaveProperty('error')
     expect(parseShortcutFile('{"front":"Alt+K"}')).toHaveProperty('error')
     expect(parseShortcutFile('{"front":"Control+Alt+Command+M"}')).toHaveProperty('error')
+    expect(parseShortcutFile('{"switcher":"Control+Command+K"}')).toHaveProperty('error')
+    expect(parseShortcutFile('{"front":"Control+Command+Left","switcher":"Control+Command+Right"}')).toHaveProperty('error')
+  })
+})
+
+describe('switcher.settings: the keys of Switch widgets', () => {
+  const NEXT = 'Control+Alt+Right'
+  const BACK = 'Control+Alt+Left'
+  const arrow = (mods: Parameters<typeof key>[1]) => key('ArrowRight', mods)
+
+  it('has one row with the next key, and a change moves both keys', async () => {
+    const { shortcuts, shortcut, actions, file } = setup()
+    const first = await shortcuts.answer({ op: 'get' })
+    expect(first.ok && first.state.available && first.state.rows[2])
+      .toEqual({ id: 'switcher', name: 'Switch widgets', accelerator: NEXT, keys: ['⌃', '⌥', '→'], status: 'on', isDefault: true })
+    expect(await shortcuts.answer({ op: 'set', id: 'switcher', key: arrow({ control: true, meta: true }) })).toMatchObject({ ok: true })
+    expect([NEXT, BACK].map(shortcut.isRegistered)).toEqual([false, false])
+    shortcut.keys.get('Control+Command+Right')?.()
+    shortcut.keys.get('Control+Command+Left')?.()
+    expect([actions.next.mock.calls.length, actions.back.mock.calls.length]).toEqual([1, 1])
+    expect(JSON.parse(file()!)).toEqual({ switcher: 'Control+Command+Right' })
+  })
+
+  it('refuses a next key with no → (needs-right-arrow)', async () => {
+    const { shortcuts, shortcut, writes } = setup()
+    for (const code of ['KeyK', 'ArrowLeft']) {
+      expect(await shortcuts.answer({ op: 'set', id: 'switcher', key: key(code, { control: true, meta: true }) })).toMatchObject({ ok: false, code: 'needs-right-arrow' })
+    }
+    expect(shortcut.isRegistered(NEXT)).toBe(true)
+    expect(writes).toEqual([])
+  })
+
+  it('refuses a key of another shortcut for the next key and for the back key (same-key)', async () => {
+    const { shortcuts } = setup()
+    expect(await shortcuts.answer({ op: 'set', id: 'front', key: key('ArrowLeft', { control: true, alt: true }) })).toMatchObject({ ok: false, code: 'same-key', message: '⌃⌥← is a key of Switch widgets' })
+    expect(await shortcuts.answer({ op: 'set', id: 'minimise', key: key('ArrowLeft', { control: true, meta: true }) })).toMatchObject({ ok: true })
+    expect(await shortcuts.answer({ op: 'set', id: 'switcher', key: arrow({ control: true, meta: true }) })).toMatchObject({ ok: false, code: 'same-key', message: '⌃⌘← is a key of Minimise all' })
+  })
+
+  it('Turn off removes both keys, and Reset registers both again', async () => {
+    const { shortcuts, shortcut, file } = setup()
+    await shortcuts.answer({ op: 'off', id: 'switcher' })
+    expect([NEXT, BACK].map(shortcut.isRegistered)).toEqual([false, false])
+    expect(JSON.parse(file()!)).toEqual({ switcher: null })
+    await shortcuts.answer({ op: 'reset', id: 'switcher' })
+    expect([NEXT, BACK].map(shortcut.isRegistered)).toEqual([true, true])
+    expect(JSON.parse(file()!)).toEqual({})
+  })
+
+  it('registers none of its keys when macOS refuses the back key', async () => {
+    const { shortcuts, shortcut } = setup(null, { refused: [BACK] })
+    expect(shortcut.isRegistered(NEXT)).toBe(false)
+    const state = await shortcuts.answer({ op: 'get' })
+    expect(state.ok && state.state.available && state.state.rows[2]).toMatchObject({ id: 'switcher', status: 'refused', accelerator: NEXT })
+  })
+
+  it('keeps a key that another shortcut had before the switcher came', async () => {
+    const { shortcuts, shortcut, actions } = setup(`{"front":"${NEXT}"}`)
+    shortcut.keys.get(NEXT)?.()
+    expect(actions.front).toHaveBeenCalledTimes(1)
+    const state = await shortcuts.answer({ op: 'get' })
+    expect(state.ok && state.state.available && state.state.rows.map(row => row.status)).toEqual(['on', 'on', 'refused'])
+    expect(state.ok && state.state.available && state.state.fileError).toBeUndefined()
   })
 })
 
 describe('DesktopShortcuts', () => {
-  it('registers both default keys at the start, and each key runs its action', () => {
+  it('registers each default key at the start, and each key runs its action', () => {
     const { shortcut, actions } = setup()
-    expect([...shortcut.keys.keys()]).toEqual([DEFAULT_KEYS.front, DEFAULT_KEYS.minimise])
+    expect([...shortcut.keys.keys()]).toEqual([DEFAULT_KEYS.front, DEFAULT_KEYS.minimise, 'Control+Alt+Right', 'Control+Alt+Left'])
     shortcut.keys.get(DEFAULT_KEYS.minimise)?.()
     expect(actions.minimise).toHaveBeenCalledTimes(1)
     expect(actions.front).not.toHaveBeenCalled()
