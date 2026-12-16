@@ -1,0 +1,26 @@
+{
+  "name": "@berberine/storybook",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --port 6016 --disable-telemetry",
+    "build": "storybook build --output-dir dist --disable-telemetry",
+    "check": "node check.mjs"
+  },
+  "devDependencies": {
+    "@berberine/shell": "workspace:*",
+    "@storybook/addon-docs": "11.0.6",
+    "@storybook/react-vite": "11.0.6",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/react": "19.3.3",
+    "lucide-react": "0.575.0",
+    "playwright-core": "1.61.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "3.10.1",
+    "storybook": "11.0.6",
+    "tailwindcss": "4.3.3",
+    "vite": "6.4.3"
+  }
+}

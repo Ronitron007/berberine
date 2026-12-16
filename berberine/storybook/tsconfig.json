@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.client.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "typeRoots": ["../../scripts/types", "./node_modules/@types"]
+  },
+  "include": [".storybook", "stories"]
+}
