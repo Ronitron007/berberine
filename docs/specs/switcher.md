@@ -13,7 +13,7 @@ The spec uses the terms of `window_manager.terms` and `dock.terms`. The research
 | back key | The modifiers of the next key with ←. It moves the selection to the item before. The default is ⌃⌥←. |
 | item | The part of the switcher for one widget. It shows the look, the title, and the chip value of the widget. |
 | selection | The item that a release picks |
-| release | The key-up of the last held modifier of the next key |
+| release | The key-up of the last held modifier. Each of ⌃, ⌥, ⇧, and ⌘ counts, also one that the next key does not use. |
 | pick | The open of the widget of the selection |
 | open on screen | A widget window that is shown and not minimised (`dock.terms`) |
 | in the dock | A widget window that is shown and minimised (`dock.window.items`) |
@@ -103,7 +103,9 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - When no release comes, the switcher stays open. A tap can end before the switcher takes the keys. Then the switcher never sees the release. The operator then uses Return, a click, or Escape.
 
-- A close with no pick writes nothing. The focus goes back to the window that had it before the switcher opened.
+- A close with no pick writes nothing. After Escape, the focus goes back to the window that had it before the switcher opened.
+
+- After a loss of focus, the window that took the focus keeps it. Thus a click on another widget goes to that widget.
 
 ## The pick `switcher.pick`
 
@@ -121,6 +123,8 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - A pick of the widget that has the focus closes the switcher and changes nothing else.
 
+- After a pick, each widget window takes the focus at most one time. Electron sends the event `focus` late. Thus a widget window gives its page the keys only while the window still has the focus. Without this rule, two windows take the focus from each other without end, and all windows flicker ([Ronitron007/berberine#432](https://github.com/Ronitron007/berberine/pull/432)).
+
 - When the widget of the selection goes away while the switcher is open, the pick does nothing, and the switcher closes. A Remove, a Turn off, and a Hide cause this.
 
 ## Auto-minimise `switcher.auto_minimise`
@@ -133,7 +137,7 @@ This part needs the unit `wm.auto_minimise` (`window_manager.auto_minimise`).
 
 - After a pick of another widget, that widget minimises, because the focus went to another window.
 
-- After a close with no pick, the focus goes back to that widget, and it stays open.
+- After Escape, the focus goes back to that widget, and it stays open.
 
 ## The settings `switcher.settings`
 
@@ -181,9 +185,7 @@ These choices are not decisions of the operator. A unit can change them when its
 
 - **A press while the switcher has the keys:** Electron main stops the global keys while the switcher has the focus. Thus the press goes to the page as a `keydown`. On 2026-12-16 the operator held ⌃⌥ and pressed Tab 4 times in a test run. The first press was the only call of `globalShortcut`, and each later press moved the selection one time. Nobody repeated this check with the arrow keys. They use the same path (inferred). The operator merged `sw.panel` with no new run.
 
-- **A conflict with other apps:** a global key takes the press from each app. Window tools such as Rectangle use ⌃⌥← and ⌃⌥→ by default (inferred). With such a tool, one of the two apps does not get the press. The unit `sw.key_setting` lets the operator change the modifiers.
-
-- **A flicker after a pick (P2):** on 2026-12-16 the operator picked `canvas` after `sample` in a test run. All widget windows flickered fast, and the pointer over the canvas changed between the cross and the arrow. A click outside the widgets stopped it. Two presses of the next key during that run lost the focus of the switcher in less than 10 ms. The cause is not known. It can be older than the switcher. The operator asked for the fix later.
+- **A conflict with other apps:** a global key takes the press from each app. Window tools such as Rectangle use ⌃⌥← and ⌃⌥→ by default (inferred). With such a tool, one of the two apps does not get the press. The operator can change the modifiers in the row Switch widgets (`switcher.settings`).
 
 - **The focus after a close with no pick:** the spike typed into TextEdit after the switcher closed (`results.switcher_panel`). Nobody checked the focus when a widget window had it before. The unit `sw.panel` checks it.
 
