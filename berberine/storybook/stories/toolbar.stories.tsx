@@ -66,6 +66,9 @@ export const CopyAndConfirm: Story = { args: { label: 'Note', children: [
   await expect(canvas.getByRole('button', { name: 'Open' })).toHaveFocus()
   await expect(canvas.getByRole('button', { name: 'Delete' })).toBeVisible()
   await expect(press).not.toHaveBeenCalled()
+  // A held arrow key goes past the ConfirmButton.
+  await userEvent.keyboard('{Home}{ArrowRight>3/}')
+  await expect(canvas.getByRole('button', { name: 'Delete' })).not.toHaveFocus()
 } }
 /** The callback of an item focuses the editor again, and the selection is still there. */
 export const ForAnEditor: Story = {

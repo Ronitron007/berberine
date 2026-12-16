@@ -64,7 +64,9 @@ export const Keyboard: Story = { play: async ({ canvas, args }) => {
   canvas.getByRole('button').focus()
   await userEvent.keyboard('{Enter}')
   await waitFor(async () => { await expect(day('October 16, 2026')).toHaveFocus() })
-  await userEvent.keyboard('{ArrowRight}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+  await userEvent.keyboard('{ArrowRight}')
+  await expect(getComputedStyle(day('October 17, 2026')).outlineStyle).toBe('solid')
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
   await expect(args.onValueChange).toHaveBeenCalledExactlyOnceWith('2026-11-07')
 } }
 export const NotADate: Story = { args: { help: 'The day the note is due.' }, play: async ({ canvas, args }) => {
@@ -106,6 +108,29 @@ export const Range: Story = { args: { label: 'Days', range: true, value: ['2026-
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-21', '2026-11-02'])
 } }
 /** A pick of only the first day is no range. After the calendar closes, both fields show the value again. */
+export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value: ['2026-10-12', '2026-10-20'] }, play: async ({ canvas, args }) => {
+  const first = canvas.getByRole('textbox', { name: 'Days first day' })
+  const last = canvas.getByRole('textbox', { name: 'Days last day' })
+  await userEvent.clear(first)
+  await userEvent.tab()
+  await expect(args.onValueChange).toHaveBeenCalledExactlyOnceWith(null)
+  await expect(first).toHaveValue('')
+  await expect(last).toHaveValue('10/20/2026')
+  await userEvent.click(canvas.getByRole('button', { name: 'Days, choose two days' }))
+  await userEvent.keyboard('{Escape}')
+  await closed()
+  await expect(args.onValueChange).toHaveBeenCalledTimes(1)
+  await expect(last).toHaveValue('10/20/2026')
+  await userEvent.type(first, '10/14/2026{Enter}')
+  await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-14', '2026-10-20'])
+  await userEvent.clear(first)
+  await userEvent.tab()
+  await userEvent.clear(last)
+  await userEvent.keyboard('{Enter}')
+  await expect(args.onValueChange).toHaveBeenLastCalledWith(null)
+  await expect(first).toHaveValue('')
+  await expect(last).toHaveValue('')
+} }
 export const HalfARange: Story = { args: { label: 'Days', range: true, value: ['2026-10-12', '2026-10-20'] }, play: async ({ canvas, canvasElement, args }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Days, choose two days' }))
   await userEvent.click(day('October 21, 2026'))

@@ -57,6 +57,33 @@ export const WhileItSends: Story = { render: Live, beforeEach, args: { value: 'A
   await expect(onSend).toHaveBeenCalledTimes(1)
   await expect(box).toHaveValue('A long answer')
 } }
+/** The Composer goes away before the answer, such as in a closed Popover. The answer must not empty the next draft. */
+export const GoesAwayDuringTheSend: Story = {
+  beforeEach,
+  args: { value: 'The first', onSend },
+  render: function Render(args) {
+    const [value, setValue] = useState(args.value)
+    const [thread, setThread] = useState(1)
+    return (
+      <>
+        <Composer {...args} key={thread} value={value} onValueChange={(next) => { args.onValueChange(next); setValue(next) }} />
+        <button type="button" onClick={() => { setThread(thread + 1) }}>Next thread</button>
+      </>
+    )
+  },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Send' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Next thread' }))
+    const box = canvas.getByRole('textbox', { name: 'Message' })
+    // The same text again: the old Composer can not tell it from the text that it sent.
+    await expect(box).toHaveValue('The first')
+    sent.resolve({ ok: true })
+    await new Promise((done) => { setTimeout(done, 100) })
+    await expect(box).toHaveValue('The first')
+    await userEvent.type(box, ' and more')
+    await expect(box).toHaveValue('The first and more')
+  },
+}
 export const AFailedSendKeepsTheText: Story = { render: Live, beforeEach, args: { value: 'Keep me', onSend }, play: async ({ canvas, args }) => {
   const box = canvas.getByRole('textbox', { name: 'Message' })
   await userEvent.click(box)

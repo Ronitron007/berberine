@@ -23,7 +23,9 @@ export const AsksThenConfirms: Story = { args: { label: 'Clear', confirmLabel: '
 } }
 export const Asks: Story = { play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Delete' }))
-  await expect(canvas.getByRole('button', { name: 'Delete?' })).toBeVisible()
+  const button = canvas.getByRole('button', { name: 'Delete?' })
+  await expect(button).toBeVisible()
+  await expect(button).toHaveAttribute('data-variant', 'destructive')
 } }
 export const ADoubleClickDoesNotConfirm: Story = { play: async ({ canvas, args }) => {
   const button = canvas.getByRole('button', { name: 'Delete' })

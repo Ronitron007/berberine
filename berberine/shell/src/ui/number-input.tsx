@@ -12,13 +12,16 @@ export interface NumberInputProps {
   label: string;
   /** Keeps the label for a screen reader only. */
   hideLabel?: boolean;
-  /** The number. `null` is an empty field. */
+  /**
+   * The number. `null` is an empty field. Keep it in page state and set it at once, and save it in `onValueCommit`: a
+   * later answer of the host loses digits.
+   */
   value: number | null;
   /** Runs at each change: each number inside the limits while a person types, and each step. An empty field gives `null`. */
   onValueChange: (value: number | null) => void;
   /** Runs one time at the end of a change: on Enter, when the focus leaves, or at the release of a button or a key. */
   onValueCommit?: (value: number | null) => void;
-  /** The lowest number. A lower typed number becomes `min` at the end of the typing. */
+  /** The lowest number. A lower typed number becomes `min` at the end of the typing. From 0 up, the field takes no minus sign. */
   min?: number;
   /** The highest number. A higher typed number becomes `max` at the end of the typing. */
   max?: number;

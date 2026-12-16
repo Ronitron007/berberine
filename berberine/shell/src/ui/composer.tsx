@@ -21,7 +21,7 @@ export interface ComposerProps {
   label: string;
   /** Keeps the label for a screen reader only. */
   hideLabel?: boolean;
-  /** The text in the box. */
+  /** The text in the box. Keep it in page state and set it at once: a later answer of the host loses letters. */
   value: string;
   /** Runs when a person changes the text, and with an empty text after a send that ended well. */
   onValueChange: (value: string) => void;
@@ -29,7 +29,9 @@ export interface ComposerProps {
    * Sends the text, with no spaces or empty lines at its ends. It runs on the button, and on Command+Enter on a Mac or
    * Ctrl+Enter on other systems. Enter alone starts a new line. Return `{ ok: true }` only when the text arrived. After
    * `{ ok: false, message }` or an error, the text stays. Until the answer, nobody can change the text or send it again.
-   * A refused call of a widget action does not throw: read its answer, and return `ok: false`.
+   * A refused call of a widget action does not throw: read its answer, and return `ok: false`. Keep the Composer mounted
+   * until the answer. A Composer that goes away, such as in a closed Popover or with a new `key`, does not empty the text,
+   * and its text can be sent again.
    */
   onSend: (text: string) => ComposerAnswer | Promise<ComposerAnswer>;
   /** The text of the button. The default is "Send". */
@@ -53,9 +55,13 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
   const running = useRef(false);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  // A send can end after the parent drew the Composer again, or took it away.
-  const latest = useRef({ value, onValueChange });
-  useEffect(() => { latest.current = { value, onValueChange }; });
+  // A send can end after the parent drew the Composer again, or took it away. After that, the text can be a new draft in
+  // another Composer, so this one does not empty it.
+  const latest = useRef<{ value: string; onValueChange: (value: string) => void } | null>(null);
+  useEffect(() => {
+    latest.current = { value, onValueChange };
+    return () => { latest.current = null; };
+  });
 
   const send = async () => {
     if (running.current) return;
@@ -76,7 +82,7 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
       return;
     }
     announce("Sent");
-    if (latest.current.value === value) latest.current.onValueChange("");
+    if (latest.current?.value === value) latest.current.onValueChange("");
     onSent();
   };
   return { send, sending, problem, clearProblem: () => { setProblem(null); } };

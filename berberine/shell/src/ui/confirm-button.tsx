@@ -24,7 +24,10 @@ export type ConfirmButtonProps = {
   className?: string;
 } & (
   | { hideLabel?: false; icon?: ReactNode }
-  /** Only the icon shows until the first press. The label is then the tooltip and the accessible name. */
+  /**
+   * Only the icon shows until the first press. The label is then the tooltip and the accessible name. The button grows
+   * while it asks, so leave room beside it.
+   */
   | { hideLabel: true; icon: ReactNode }
 );
 
@@ -57,8 +60,8 @@ function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant =
         }
       }}
       onKeyDown={(event) => {
-        // A held Enter key presses the button again and again.
-        if (event.repeat) event.preventDefault();
+        // A held Enter key presses the button again and again. Other held keys, such as the arrows of a Toolbar, go on.
+        if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
         if (event.key !== "Escape" || !asking) return;
         // The Dialog or the Popover around the button stays open.
         event.preventDefault();

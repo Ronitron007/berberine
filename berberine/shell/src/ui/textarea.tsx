@@ -11,6 +11,7 @@ export interface TextareaProps {
   label: string;
   /** Keeps the label for a screen reader only. */
   hideLabel?: boolean;
+  /** The text. Keep it in page state and set it at once: a later answer of the host loses letters. */
   value: string;
   onValueChange: (value: string) => void;
   /** Runs on Command+Enter on a Mac, and on Ctrl+Enter on other systems. Enter alone starts a new line. */

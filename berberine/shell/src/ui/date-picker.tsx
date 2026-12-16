@@ -17,7 +17,7 @@ import {
 } from "@ui-sdk/react/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
@@ -44,7 +44,7 @@ export type DatePickerProps = {
 } & (
   | {
     range?: false;
-    /** The date as `YYYY-MM-DD`, with no time and no time zone. `null` is no date. */
+    /** The date as `YYYY-MM-DD`, with no time and no time zone. `null` is no date. Any other text shows an empty field. */
     value: string | null;
     /** Runs when a person picks a day, and on Enter or when the focus leaves after typing. An empty field gives `null`. */
     onValueChange: (value: string | null) => void;
@@ -54,7 +54,10 @@ export type DatePickerProps = {
     range: true;
     /** The first and the last day as `YYYY-MM-DD`, with no time and no time zone. `null` is no range. */
     value: readonly [start: string, end: string] | null;
-    /** Runs when both days are there. When a person empties one field, it gives `null` until both days are there again. */
+    /**
+     * Runs when both days are there. When a person empties one field, it gives `null` until both days are there again.
+     * Set `null` at once in page state, and the other field keeps its day. A later `null` empties both fields.
+     */
     onValueChange: (value: [start: string, end: string] | null) => void;
   }
 );
@@ -109,6 +112,32 @@ function Month({ label }: { label: string }) {
 }
 
 /**
+ * What the fields show, when that is not the value: a range with one empty field. UI SDK keeps the day of the other field
+ * only while its own value stays a range, but the value of the parent is `null` then.
+ */
+function useShownValue({ value }: { value: DatePickerProps["value"] }, controller: ReturnType<typeof createDatePickerController>) {
+  const fields = useRef<HTMLDivElement>(null);
+  const held = value !== null;
+  const [before, setBefore] = useState<[start: string, end: string] | null>(null);
+  if (held && before !== null) setBefore(null);
+  // UI SDK also keeps the field empty when the parent refuses that. `clear` drops that rest, so both fields show the value
+  // again. The change that it asks for has the reason "imperative", and goes no further.
+  const [emptied, setEmptied] = useState(0);
+  useEffect(() => {
+    if (emptied > 0 && held) controller.clear();
+  }, [controller, emptied, held]);
+
+  const range = held && typeof value !== "string" ? [value[0], value[1]] as [start: string, end: string] : null;
+  const noteEmpty = () => {
+    setEmptied((count) => count + 1);
+    const inputs = [...fields.current?.querySelectorAll("input") ?? []];
+    if (inputs.every((input) => input.value === "")) setBefore(null);
+    else if (range !== null) setBefore(range);
+  };
+  return { fields, shown: typeof value === "string" ? value : range ?? before, noteEmpty };
+}
+
+/**
  * One date or a range. It shows and reads dates in the order of the language of the computer, and it also reads
  * `YYYY-MM-DD`. It has no time of day, and it can not take several separate days.
  */
@@ -119,31 +148,28 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
   const problemId = useId();
   const range = choice.range === true;
   const invalid = error !== undefined && error !== "";
-  const held = choice.value !== null;
   const [controller] = useState(createDatePickerController);
-  // UI SDK keeps one field of a range empty while the value is still a range: after the parent refuses the empty field, and
-  // after a person picks only the first day. `clear` drops that rest, so both fields show the value again. The change
-  // that it asks for has the reason "imperative", and goes no further.
-  const [emptied, setEmptied] = useState(0);
-  useEffect(() => {
-    if (emptied > 0 && held) controller.clear();
-  }, [controller, emptied, held]);
+  const { fields, shown, noteEmpty } = useShownValue(choice, controller);
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="date-picker">
       <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "text-[11px] text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
       <DatePickerRoot
         mode={range ? "range" : "single"}
-        value={choice.value === null || typeof choice.value === "string" ? choice.value : [choice.value[0], choice.value[1]]}
+        value={shown}
         controller={controller}
         onOpenChange={(open, details) => {
-          if (!open && range && held && details.reason !== "item-press") controller.clear();
+          if (!open && range && choice.value !== null && details.reason !== "item-press") controller.clear();
         }}
         onValueChange={(next, details) => {
           if (details.reason === "imperative") {
             details.cancel();
             return;
           }
-          if (next === null) setEmptied((count) => count + 1);
+          if (next === null) {
+            noteEmpty();
+            // UI SDK tells it again at each blur of an empty field.
+            if (choice.value === null) return;
+          }
           if (choice.range !== true) choice.onValueChange(typeof next === "string" ? next : null);
           else choice.onValueChange(Array.isArray(next) ? [next[0], next[1]] : null);
         }}
@@ -154,6 +180,7 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
         weekdayFormat="narrow"
         fixedWeeks
         disabled={disabled}
+        ref={fields}
         className="flex min-w-0 flex-col gap-1"
       >
         {(state) => {
