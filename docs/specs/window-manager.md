@@ -323,6 +323,8 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - Neither shortcut changes the panel of `main`.
 
+- The widget switcher adds a third shortcut, Switch widgets. `switcher.settings` in [the spec of the switcher](switcher.md) gives its keys. The rules below also apply to it.
+
 - In this unit, only macOS gets the shortcuts. On Windows and Linux, Electron main registers no key, and the section Shortcuts says that the shortcuts need macOS.
 
 ### Bring all to front `window_manager.shortcuts.front`
@@ -383,7 +385,7 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - A change takes effect at once, with no restart.
 
-- The page talks only to the host (`widget.page_channel`). The host sends each request to Electron main with the IPC message `berberine-shortcuts`, as it does for the login item. Electron main answers with the state of both shortcuts.
+- The page talks only to the host (`widget.page_channel`). The host sends each request to Electron main with the IPC message `berberine-shortcuts`, as it does for the login item. Electron main answers with the state of each shortcut.
 
 - A host with no Electron main, such as a CLI host, answers `unavailable`.
 
@@ -397,7 +399,7 @@ Electron main checks each new key. A key that fails a rule does not change the s
 
 - A key must have exactly one key that is not a modifier. It can be a letter, a digit, a function key, an arrow, Space, or a punctuation key. Another key gives `bad-key`.
 
-- The two shortcuts can not have the same key. The key of the other shortcut gives `same-key`.
+- Two shortcuts can not have the same key. The key of another shortcut gives `same-key`.
 
 - When another app uses the same key, macOS gives each press to both apps. `globalShortcut.register` still gives true. Thus Electron main can not see the clash. The operator accepted this limit on 2026-12-10. A clash check is later work ([Ronitron07/deepWidgets#321](https://github.com/Ronitron007/deepWidgets/issues/321)).
 
@@ -411,13 +413,13 @@ The status of a shortcut is one of these values:
 |---|---|
 | `on` | Electron main registered the key. |
 | `off` | The shortcut has no key. |
-| `refused` | macOS refused the stored key at the start. The row names the key. Change gives a new key. |
+| `refused` | The stored key did not register at the start. macOS refused it, or another shortcut has it. The row names the key. Change gives a new key. |
 
 ### The shortcut file `window_manager.shortcuts.file`
 
 - Electron main keeps the keys in `<home>/berberine/shortcuts.json`. The home is the data home of `packages/util/home-paths`. Electron main is the only writer, and it writes the file in one rename.
 
-- The file has one field for each shortcut: `front` and `minimise`. A value is an accelerator, or `null` after Turn off. A missing field means the default key. Reset removes the field.
+- The file has one field for each shortcut: `front`, `minimise`, and `switcher`. A value is an accelerator, or `null` after Turn off. A missing field means the default key. Reset removes the field.
 
 - Electron main reads the file at its start, before the host starts. Thus the shortcuts also work while the host is down.
 
