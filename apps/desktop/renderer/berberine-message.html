@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self'">
+    <title></title>
+    <link rel="stylesheet" href="berberine-tokens.css">
+    <link rel="stylesheet" href="berberine-message.css">
+  </head>
+  <body class="message-window">
+    <main id="dialog" role="dialog" tabindex="-1" aria-labelledby="title" aria-describedby="detail" hidden>
+      <header>
+        <svg class="mark" viewBox="0 0 256 256" aria-hidden="true">
+          <rect width="256" height="256" rx="36" class="fill"/>
+          <rect x="56" y="72" width="144" height="112" rx="22" class="ink"/>
+          <rect x="126" y="88" width="4" height="80" rx="1" class="fill"/>
+        </svg>
+        <span class="app">berberine</span>
+        <button id="close" class="close" type="button"></button>
+      </header>
+      <h1 id="title"></h1>
+      <p id="detail"></p>
+      <details id="technical-details" hidden>
+        <summary id="technical-details-label"></summary>
+        <pre id="technical-details-content" tabindex="0"></pre>
+      </details>
+      <div id="actions"></div>
+    </main>
+    <script src="update-dialog.js"></script>
+  </body>
+</html>

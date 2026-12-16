@@ -70,6 +70,12 @@ export default defineConfig([
                 source: await readFile(new URL(`../../packages/client/ui-theme/src/styles/${name}`, import.meta.url)),
               })
             }
+            // berberine-trim: packaged_app.release_build; added lines. The skin tokens of the message window.
+            this.emitFile({
+              type: 'asset',
+              fileName: 'berberine-tokens.css',
+              source: await readFile(new URL('../../berberine/shell/src/berberine-tokens.css', import.meta.url)),
+            })
           },
         }],
         root: fileURLToPath(new URL('.', import.meta.url)),

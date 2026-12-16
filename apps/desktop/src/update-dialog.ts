@@ -2,9 +2,13 @@
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type MessageBoxOptions, type MessageBoxReturnValue } from 'electron'
 import type { DesktopLocale } from './locale.ts'
 import type { DesktopUpdateOverlays, DesktopUpdateOverlay } from './update-overlay.ts'
+// berberine-trim: packaged_app.release_build; added import. The window of a dialog with no visible parent.
+import { MESSAGE_PAGE, openMessageWindow, type DesktopMessageWindow } from './berberine-message-window.ts'
 
 /** Channels available only to the isolated update-dialog document. */
-export const UPDATE_DIALOG_IPC = { status: 'dsh-update-dialog:status', changed: 'dsh-update-dialog:changed', respond: 'dsh-update-dialog:respond' } as const
+export const UPDATE_DIALOG_IPC = { status: 'dsh-update-dialog:status', changed: 'dsh-update-dialog:changed', respond: 'dsh-update-dialog:respond',
+  // berberine-trim: packaged_app.release_build; added channel. The page of the own window gives its height.
+  resize: 'dsh-update-dialog:resize' } as const
 
 /** Text and choices supplied by the main process, never by product documents. */
 export interface UpdateDialogView {
@@ -36,6 +40,9 @@ export interface UpdateDialogOptions extends MessageBoxOptions {
 export interface UpdateDialogApi {
   status(): Promise<UpdateDialogView | null>
   respond(revision: number, index: number): Promise<void>
+  // berberine-trim: packaged_app.release_build; added method.
+  /** Give the height of the content to the own window of the dialog. An overlay does not call this. */
+  resize(height: number): Promise<void>
   subscribe(listener: (view: UpdateDialogView | null) => void): () => void
 }
 
@@ -46,7 +53,9 @@ const page = 'dsh-app://shell/update-dialog.html'
 export class DesktopUpdateDialog {
   private disposed = false
   private revision = 0
-  private view: DesktopUpdateOverlay | undefined
+  // berberine-trim: packaged_app.release_build. With no parent, the dialog has a window of its own.
+  // private view: DesktopUpdateOverlay | undefined
+  private view: DesktopUpdateOverlay | DesktopMessageWindow | undefined
   private parent: BrowserWindow | undefined
   private closing: ReturnType<typeof setTimeout> | undefined
   private active: {
@@ -57,6 +66,8 @@ export class DesktopUpdateDialog {
 
   /** Focus the current explanation or confirmation without replacing it or granting permission. */
   focus(): void {
+    // berberine-trim: packaged_app.release_build; added line.
+    if (this.active !== undefined && this.parent === undefined) { this.view?.focus(); return }
     if (this.active === undefined || this.parent?.isDestroyed() !== false) return
     this.parent.focus()
     this.view?.webContents.focus()
@@ -84,18 +95,26 @@ export class DesktopUpdateDialog {
       if (active.view.busyButton !== undefined) return
       return active.respond(index)
     })
+    // berberine-trim: packaged_app.release_build; added handler.
+    ipcMain.handle(UPDATE_DIALOG_IPC.resize, (event, height: unknown) => {
+      this.owned(event)
+      if (typeof height !== 'number' || !Number.isFinite(height) || height <= 0) throw new Error('desktop update: invalid dialog height')
+      if (this.view !== undefined && 'fit' in this.view) this.view.fit(height)
+    })
   }
 
   /**
-   * @param parent - Window blocked by this confirmation.
+   * @param parent - Window blocked by this confirmation. Undefined: the dialog has a window of its own, which blocks nothing.
    * @param options - Main-owned localized content, response choices, and optional cancellation signal.
    * @returns A displayed response, or cancellation on replacement, abort, close, or load failure; backdrop dismissal fades independently.
    */
-  show(parent: BrowserWindow, options: UpdateDialogOptions): Promise<MessageBoxReturnValue> {
+  // berberine-trim: packaged_app.release_build. `parent` can be undefined, here and in the lines below.
+  // show(parent: BrowserWindow, options: UpdateDialogOptions): Promise<MessageBoxReturnValue> {
+  show(parent: BrowserWindow | undefined, options: UpdateDialogOptions): Promise<MessageBoxReturnValue> {
     const locale = typeof this.locale === 'function' ? this.locale() : this.locale
     const buttons = options.buttons ?? [locale.messages.updateAcknowledge]
     const cancelId = options.cancelId ?? buttons.length - 1
-    if (this.disposed || options.signal?.aborted === true || parent.isDestroyed()) {
+    if (this.disposed || options.signal?.aborted === true || parent?.isDestroyed() === true) {
       return Promise.resolve({ response: cancelId, checkboxChecked: false })
     }
     if (this.parent !== parent) { this.cancel(); this.close() }
@@ -103,7 +122,8 @@ export class DesktopUpdateDialog {
     clearTimeout(this.closing)
     this.closing = undefined
     const existing = this.view
-    const surface = existing ?? this.overlays.create(parent, this.preload)
+    const surface = existing ?? (parent === undefined ? openMessageWindow(this.preload) : this.overlays.create(parent, this.preload))
+    const url = parent === undefined ? MESSAGE_PAGE : page
     this.view = surface
     this.parent = parent
     let view: UpdateDialogView = { revision: ++this.revision, locale: locale.id, title: options.title ?? '', message: options.message,
@@ -156,10 +176,10 @@ export class DesktopUpdateDialog {
       surface.webContents.once('destroyed', failed)
       surface.webContents.once('render-process-gone', failed)
       surface.webContents.once('preload-error', failed)
-      surface.webContents.on('will-navigate', (event, url) => { if (url !== page) event.preventDefault() })
+      surface.webContents.on('will-navigate', (event, target) => { if (target !== url) event.preventDefault() })
       surface.webContents.on('will-redirect', (event) => { event.preventDefault() })
       surface.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-      void surface.loadURL(page).catch(failed)
+      void surface.loadURL(url).catch(failed)
     })
   }
 
@@ -174,6 +194,8 @@ export class DesktopUpdateDialog {
     this.close()
     ipcMain.removeHandler(UPDATE_DIALOG_IPC.status)
     ipcMain.removeHandler(UPDATE_DIALOG_IPC.respond)
+    // berberine-trim: packaged_app.release_build; added line.
+    ipcMain.removeHandler(UPDATE_DIALOG_IPC.resize)
   }
 
   private close(): void {
@@ -188,7 +210,7 @@ export class DesktopUpdateDialog {
   private owned(event: IpcMainInvokeEvent): void {
     const surface = this.view
     if (surface === undefined || event.sender !== surface.webContents
-      || event.senderFrame !== surface.webContents.mainFrame || event.senderFrame.url !== page) {
+      || event.senderFrame !== surface.webContents.mainFrame || event.senderFrame.url !== (this.parent === undefined ? MESSAGE_PAGE : page)) {
       throw new Error('desktop update: rejected unowned dialog renderer')
     }
   }
