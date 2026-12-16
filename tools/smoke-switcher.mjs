@@ -10,7 +10,7 @@
  *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
  *   keys work again.
  * - A second press and release go back to sample. Both windows had a real focus now, so the hide of the switcher gives the
- *   focus to smoke-tile-7 before sample takes it. After that, no widget window takes the focus again.
+ *   focus to smoke-tile-7 before sample takes it. After that, no widget window takes the focus again, and sample has it.
  * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌥ moves the
  *   selection one time, and ← with ⌃⌥ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
  *   window shows.
@@ -177,6 +177,8 @@ async function checkSteady(s) {
   s.h.note(`switcher steady focus events=${JSON.stringify(taken)}`)
   if (!(taken?.sample >= 1)) return `switcher: the second release did not give the focus to sample: ${JSON.stringify(taken)}`
   if (Object.values(taken).some((count) => count > 2)) return `switcher: after a pick, the widget windows take the focus from each other: ${JSON.stringify(taken)}`
+  const end = await s.read()
+  if (end.focused !== 'sample') return `switcher: after the second pick, sample does not have the focus: ${JSON.stringify(end)}`
   return undefined
 }
 

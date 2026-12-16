@@ -1,7 +1,7 @@
 /**
  * A pick of the widget switcher through the windows of Electron main (`switcher.pick` in docs/specs/switcher.md), with
  * fakes of Electron and of the Host: the dock path writes `minimised` false, the path of `frontWindow` writes nothing,
- * and Escape gives the focus back. The last window that takes the focus keeps it.
+ * and Escape gives the focus back. The last window that takes the focus keeps it, and its page has the keys.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fake } from './helpers/switcher-electron.ts'
@@ -133,6 +133,21 @@ describe('a pick through the windows of Electron main', () => {
     await new Promise((resolve) => { setTimeout(resolve, 30) })
     expect({ sample: sample.keyCount, docked: docked.keyCount }).toEqual({ sample: 1, docked: 1 })
     expect(docked.focused).toBe(true)
+    expect(docked.page?.webContents.isFocused(), 'the page has the keys').toBe(true)
+  })
+
+  it('a click on another widget while the switcher is open gives that widget the focus', async () => {
+    const { open, sample, docked } = await start()
+    docked.showInactive()
+    sample.focus()
+    open.switcher.press(1)
+    expect(open.switcher.isOpen).toBe(true)
+    fake.lateFocus = true
+    docked.focus()
+    await new Promise((resolve) => { setTimeout(resolve, 30) })
+    expect(open.switcher.isOpen).toBe(false)
+    expect({ sample: sample.focused, docked: docked.focused }).toEqual({ sample: false, docked: true })
+    expect(posts).toEqual([])
   })
 
   it('Escape gives the focus back to the widget that had it', async () => {
