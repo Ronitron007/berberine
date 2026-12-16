@@ -224,6 +224,8 @@ The tiles of the Widgets tab use the query `widgets`, and the detail uses the qu
 
 - On 2026-12-09, the spec `dock` changed Show. Show also sets `minimised` to false, so the window comes back on screen (`dock.eye.rules`). The unit `dock.eye` builds it.
 
+- On 2026-12-16, the operator decided that an agent can also show and hide a window (`window_manager.agent_show`). A widget that is turned off stays off.
+
 ## The Settings tab `main_widget.settings`
 
 The Settings tab has these sections, in this order. Widget kit and Approved agents sit under one closed line, Advanced. Quit deepWidgets is the last row. It uses the quit path of `main_widget.panel`.
