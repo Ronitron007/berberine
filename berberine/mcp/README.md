@@ -91,7 +91,7 @@ The server `instructions` text is sent on connect: `"Call berberine_modes first,
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `library_template` | `library` | Gives the five files of the page folder of a widget: the three fixed files, an example `child.tsx`, and an example `library.tsx`. The example child has the catalog id `<slug>@1`. |
 | `window_get` | `window` | Gives the window data of one widget: `shown`, `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
-| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
+| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, `shown`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`.
 
@@ -110,7 +110,7 @@ A mode is one type of job that an agent does through this server. The spec is `d
 | `interact` | Use widgets that exist. | None. This mode is always on. |
 | `create` | Write, change, or remove a widget. | `modes.create` |
 | `library` | Write the page of a widget with components of the agent. | `modes.library` |
-| `window` | Read and change the window of a widget: its layer, lock, position, and size. | `modes.window` |
+| `window` | Read and change the window of a widget: its layer, lock, position, size, shown state, and minimised state. | `modes.window` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
@@ -132,7 +132,7 @@ When a mode is off, its tools stay in the tool list. A call of `widget_install`,
 
 When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
 
-`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. A change of `minimised` does not show a hidden window. `window_get` and `window_set` give `no-window` for a widget that is turned off, removed, or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
+`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size, of `shown`, or of `minimised`. `shown` true shows a hidden window with no focus, and also opens it when it is minimised, unless the call names `minimised`. `shown` false hides it. `chosen` does not name `shown`. A change of only `minimised` does not show a hidden window. `window_get` and `window_set` give `no-window` for a widget that is turned off, removed, or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
 
 When the mode `library` is off, `library_template` gives `mode-off` (spec `agent_library.guide.mode`). `widget_install` and `widget_reload` also give `mode-off`, with the mode `library`, for a widget folder that has `page/`. A widget folder with no `page/` installs as before. A page that is installed keeps its window.
 

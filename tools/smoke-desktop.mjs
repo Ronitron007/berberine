@@ -1547,7 +1547,7 @@ async function checkWmSteps(deadline) {
  * are not all one color. The page is the window less the header (window_manager.header). With the controls of the
  * header shown, the image is the same as with them hidden: the image holds only the page. A window that another window
  * covers gives the image of the page too. After the Hide of main, the tool gives window-hidden with a next step that
- * tells the agent to ask for a Show. main gives unknown-widget.
+ * tells the agent to call window_set with shown true. main gives unknown-widget.
  */
 async function checkWmScreenshot(deadline) {
   const call = await mcpClient(deadline)
@@ -1591,14 +1591,14 @@ async function checkWmScreenshot(deadline) {
   await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); return until((wm) => !wm.hover, 3000)')
   const failed = await checkWmScreenshotBehind(deadline, shoot, clean, viewOf)
   if (failed !== undefined) return failed
-  // main_widget.window_state: after the Hide of the operator, the tool gives window-hidden, with the next step to ask for a Show.
+  // main_widget.window_state: after the Hide of the operator, the tool gives window-hidden, with the next step to show it.
   const hide = await mainWindowAction('hide', 'sample', deadline)
   if (hide?.ok !== true) return `wm screenshot: the action hide of main did not hide sample: ${JSON.stringify(hide)}`
   const refused = await shoot('sample')
   const back = await mainWindowAction('show', 'sample', deadline)
   const again = await waitWindowShown('sample', true, Math.min(deadline, Date.now() + 15_000))
   note(`wm screenshot hidden: ${JSON.stringify({ error: refused.error, image: refused.image !== undefined, show: back?.ok, shown: again })}`)
-  if (!refused.isError || refused.image !== undefined || refused.error?.code !== 'window-hidden' || !/show the widget/i.test(String(refused.error?.nextStep))) {
+  if (!refused.isError || refused.image !== undefined || refused.error?.code !== 'window-hidden' || !/call window_set with shown true/.test(String(refused.error?.nextStep))) {
     return `wm screenshot: after the Hide of main, widget_screenshot did not give window-hidden with its next step: ${JSON.stringify(refused.error ?? refused.text)}`
   }
   if (back?.ok !== true || again !== true) return `wm screenshot: the action show of main did not show sample again: ${JSON.stringify({ back, again })}`

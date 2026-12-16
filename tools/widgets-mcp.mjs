@@ -15,6 +15,7 @@
  * false in the call, and after window_set unlocks it, they move it. window_set minimises and restores sample. A
  * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
  * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
+ * window_set shows and hides sample, and a hidden sample gives window-hidden (tools/widgets-mcp-window-shown.mjs).
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
@@ -34,6 +35,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
+import { hiddenShotPart, shownPart } from './widgets-mcp-window-shown.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -568,7 +570,7 @@ async function windowPart(client, base, settingsFile) {
 
     const unknown = await Promise.all(['main', 'ghost'].flatMap((slug) => [
       tool('window_get', { slug }),
-      tool('window_set', { slug, layer: 'top' }),
+      tool('window_set', { slug, shown: true }),
     ]))
     const [mainGet, mainSet, ghostGet, ghostSet] = unknown.map((answer) => answer.body?.error)
     check('window_get and window_set treat main as a slug that does not exist: unknown-widget with the text of a slug that does not exist',
@@ -935,6 +937,7 @@ async function mcpOffPart(base) {
     const onApplied = await toggle(true)
     check('the MCP row turns on again', onApplied === 'applied', String(onApplied))
     await offClient.close().catch(() => {})
+    await hiddenShotPart({ inspector, toggle, base, Client, StreamableHTTPClientTransport, body, route: (change) => windowRoute(base, 'sample', change), check })
   } finally {
     await inspector.run('await mc.offFiber?.dispose()').catch(() => {})
     inspector.close()
@@ -970,7 +973,7 @@ async function minimisePart(tool, base, events) {
     hidden.every((answer, index) => !answer.isError && answer.body?.window?.shown === false && answer.body.window.minimised === (index === 0)), JSON.stringify(hidden.map((answer) => answer.body)))
   const bad = await set('yes')
   check('window_set refuses a minimised value that is not true or false with invalid-args', bad.isError && bad.body?.error?.code === 'invalid-args', JSON.stringify(bad.body))
-  await tool('window_set', { slug: 'sample', locked: false })
+  await shownPart({ tool, openEvents: () => openEvents(base), route: (change) => windowRoute(base, 'sample', change), check }) // Its end unlocks sample.
 }
 
 /** The slug of the resizable test widget of {@link resizablePart}. */
@@ -1024,7 +1027,7 @@ async function resizablePart(tool, base) {
   }
   const off = await mainRoute(base, 'turnOff', { slug: RESIZABLE_SLUG })
   const gone = await listed(false)
-  const offAnswers = [await tool('window_get', { slug: RESIZABLE_SLUG }), await tool('window_set', { slug: RESIZABLE_SLUG, layer: 'normal' })]
+  const offAnswers = [await tool('window_get', { slug: RESIZABLE_SLUG }), await tool('window_set', { slug: RESIZABLE_SLUG, shown: true })]
   const on = await mainRoute(base, 'turnOn', { slug: RESIZABLE_SLUG })
   const back = await listed(true)
   const onAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })

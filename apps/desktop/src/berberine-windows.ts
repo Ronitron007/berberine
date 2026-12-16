@@ -568,7 +568,6 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
-    if (prev.minimised !== next.minimised) this.present(slug, entry)
   }
 
   /**

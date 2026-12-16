@@ -109,7 +109,7 @@ function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefi
  */
 export async function captureWidget(slug: string, target: CaptureTarget | undefined): Promise<ScreenshotAnswer> {
   if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
-  if (!target.shown) return { ok: false, code: 'window-hidden', message: `the user hid the window of ${slug}` }
+  if (!target.shown) return { ok: false, code: 'window-hidden', message: `the window of ${slug} is hidden` }
   const before = loading(slug, target)
   if (before !== undefined) return before
   // A capture that fails because a load or a crash started during it is a page that loads, not a failure.

@@ -143,7 +143,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
-  'window-hidden': 'The user hid the window of this widget, so it has no image. Ask the user to show the widget: the Show button of its row in the berberine panel. Then call widget_screenshot again.',
+  'window-hidden': 'The window of this widget is hidden, so it has no image. When the user wants to see the widget, call window_set with shown true. Then call widget_screenshot again. Do not show a widget that the user hid only to take an image.',
   'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
   'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
   'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
@@ -185,7 +185,7 @@ const MODES = [
   { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
-  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, shown state, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
 type ModeName = Mode['name']
@@ -289,16 +289,17 @@ const WINDOW_GUIDE = `# Changing widget windows
 Each widget has one floating window. The user controls it on the window and in the berberine panel.
 
 1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, minimised, chosen, and look.
-2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, or minimised.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, shown, or minimised.
 3. chosen names each field that the user set. You can change such a field too.
 4. A value that you set is not a choice of the user, so its field leaves chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. To move it, call window_set with locked false first, then send x and y in a second call. A lock does not stop a change of the size or of minimised. A locked window still takes clicks.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. To move it, call window_set with locked false first, then send x and y in a second call. A lock does not stop a change of the size, of shown, or of minimised. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
-9. minimised true puts the window in the dock. minimised false opens it at its last size and place, and it does not take the focus. Only the user shows or hides a window: you can read shown, but you can not set it. A hidden window stays hidden when you change minimised. Ask the user to show the widget.
-10. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
-11. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens or hides, also when you set minimised false.
+9. minimised true puts the window in the dock. minimised false opens it at its last size and place, and it does not take the focus. A hidden window stays hidden when you change only minimised.
+10. shown false hides the window, as Close does, and the widget still runs. shown true brings it back on screen with no focus, also out of the dock. With shown true and minimised true in one call, the widget shows only as its item in the dock. When the user asks to see or open a hidden widget, set shown true. The user hid it on purpose, so do not show it when nothing asks for it. shown is never in chosen. A widget that is turned off gives no-window: only the user can turn it on.
+11. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
+12. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens or hides, also when you set minimised false.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -1084,6 +1085,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       y: z.number().int().exactOptional(),
       width: z.number().int().exactOptional(),
       height: z.number().int().exactOptional(),
+      shown: z.boolean().exactOptional(),
       minimised: z.boolean().exactOptional(),
     }).strict()
     const mcp = new McpServer(
@@ -1188,7 +1190,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_screenshot', {
-      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A window that the user hid gives window-hidden.',
+      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A hidden window gives window-hidden.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, async (input) => {
@@ -1211,7 +1213,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, and the fields that only the user can change.',
+      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to show, hide, minimise, and move its window, and what a lock and chosen mean.',
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
     }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }), {
@@ -1246,7 +1248,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
-      description: 'Give the window data of one widget: shown, layer, locked, the position x and y, the size width and height, resizable, minimised, chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
+      description: 'Give the window data of one widget: shown (false: the window is hidden, and window_set with shown true shows it), layer, locked, the position x and y, the size width and height, resizable, minimised, chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
       inputSchema: lenient(windowGetInput),
       annotations: { readOnlyHint: true },
     }, tool(windowGetInput, ({ slug }) => {
@@ -1255,14 +1257,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'window' }))
 
     mcp.registerTool('window_set', {
-      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), or minimised (true puts the window in the dock, false opens it with no focus). x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user, so its field leaves chosen.',
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), shown (true shows a hidden window with no focus, also out of the dock; false hides it), or minimised (true puts the window in the dock, false opens it with no focus). x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user, so its field leaves chosen.',
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)
       return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
     }, {
       mode: 'window',
-      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. Call widget_guide with mode "window" for the rules.',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, shown true or false, or minimised true or false. Call widget_guide with mode "window" for the rules.',
     }))
     return mcp
   }
@@ -1280,7 +1282,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (listed === undefined) throw unknownWidget(slug)
     if (listed.off !== undefined) return toolError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
     if (capture === undefined) return toolError('screenshot-unavailable', 'this host has no Electron main, so it has no widget windows')
-    if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the user hid the window of ${slug}`)
+    if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the window of ${slug} is hidden`)
     const answer = await capture(slug)
     if (answer.ok) {
       // screenshot_has_no_size_cap: Electron main scales a page with a side over 1600 device pixels down, and the text says so.

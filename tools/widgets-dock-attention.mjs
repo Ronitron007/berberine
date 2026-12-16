@@ -149,7 +149,7 @@ async function clearPart({ call, route, windowRoute, helloWindow, restart, waitR
   await route(SLUG, 'ask')
   const asked = await helloWindow(SLUG)
   const closed = await windowRoute(SLUG, { shown: false })
-  await windowRoute(SLUG, { shown: true })
+  await windowRoute(SLUG, { shown: true, minimised: true })
   await route(SLUG, 'ask')
   const askedAgain = await helloWindow(SLUG)
   const hidden = await route('main', 'hide', { slug: SLUG })
