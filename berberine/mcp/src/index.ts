@@ -43,6 +43,7 @@ import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import validatePackageName from 'validate-npm-package-name'
+import { registerSetProgramTool, resolveMergeStatements } from './program-tool.ts'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
@@ -182,7 +183,7 @@ interface ModeSpec {
  * window data (`window_manager.tools`).
  */
 const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
+  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_set_program', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
   { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, shown state, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
@@ -1048,6 +1049,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return settings.error === undefined ? { modes, settingsFile } : { modes, settingsFile, settingsError: settings.error }
   }
 
+  const mergeStatements = resolveMergeStatements()
   function buildServer(agentId: string): McpServer {
     const widgets = ctx.widgets
     const records = ctx.widgetRecords
@@ -1106,7 +1108,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, tool(listInput, () => ({ cursor: widgets.cursor(), widgets: widgets.list().filter((widget) => widget.slug !== MAIN_SLUG) })))
 
     mcp.registerTool('widget_describe', {
-      description: 'Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs) and its current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
+      description: 'Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs), current OpenUI program text, and current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, tool(describeInput, async ({ slug }) => {
@@ -1118,8 +1120,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
-      return { ...located, rev: state.rev, state: state.data }
+      return { ...located, rev: state.rev, state: state.data, program: widgets.getProgram(slug).text }
     }))
+    registerSetProgramTool({ mcp, widgets, merge: mergeStatements, agentId, mainSlug: MAIN_SLUG, unknownWidget, lenient, tool })
 
     mcp.registerTool('widget_call', {
       description: 'Run one widget action. For a mutation, pass a new requestId. After a timeout, retry with the same requestId.',

@@ -19,7 +19,8 @@
     "src/adapter.ts",
     "src/hold.ts",
     "src/await-filter.ts",
-    "src/agents-seen.ts"
+    "src/agents-seen.ts",
+    "src/program-tool.ts"
   ],
   "references": [
     {

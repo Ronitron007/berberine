@@ -583,6 +583,7 @@ interface Runtime extends AttentionRuntime {
   call(slug: string, action: string, args: unknown, options: CallOptions): Promise<CallOutcome>
   update(slug: string, fn: (state: unknown) => unknown, by: string): Promise<unknown>
   setProgram(slug: string, text: string, by: string): Promise<{ rev: number }>
+  getProgram(slug: string): { rev: number, text: string, catalog: string }
   programRecord(slug: string): Promise<ProgramRecord | undefined>
   stateRecord(slug: string): Promise<{ rev: number, data: unknown } | undefined>
   asHost<T>(fn: () => T): T
@@ -806,6 +807,16 @@ export class WidgetsService extends Service {
   /** dock.attention: ask for the eye of the operator from outside a call, for example from a timer (`attention.ts`). */
   attention(slug: string): Promise<void> {
     return runtimeOf(this).attention(slug, this.ctx.fiber)
+  }
+
+  /**
+   * Read the current OpenUI program text, revision, and catalog of a live widget.
+   * @param slug - a live widget.
+   * @returns the program revision, text, and catalog id.
+   * @throws {WidgetError} `unknown-widget`.
+   */
+  getProgram(slug: string): { rev: number, text: string, catalog: string } {
+    return runtimeOf(this).getProgram(slug)
   }
 
   /**
@@ -2352,6 +2363,11 @@ export function apply(ctx: Context, config: Config): void {
     update: (slug, fn, by) => admit(() => update(slug, fn, by)),
     attention: (slug, fiber) => admit(() => attention.request(slug, fiber)),
     setProgram: (slug, text, by) => admit(() => setProgram(slug, text, by)),
+    getProgram: (slug) => {
+      const entry = liveEntry(slug)
+      const record = domain?.table('program').get(slug)
+      return { rev: record?.rev ?? 0, text: record?.text ?? entry.registration.program, catalog: entry.registration.catalog }
+    },
     programRecord,
     stateRecord,
     // A call runs in the async context of its queue slot (`slot`) and of its widget row (the blame store). Host work
