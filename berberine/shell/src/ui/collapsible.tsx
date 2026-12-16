@@ -12,7 +12,7 @@ export interface CollapsibleProps {
   title: string;
   /** Short text at the end of the heading, such as a count. It shows also while the panel is closed. */
   note?: ReactNode;
-  /** The panel. It stays mounted while it is closed, so a field in it keeps its text. */
+  /** The panel. It stays mounted while it is closed, so a field in it keeps its text, and a timer in it runs on. */
   children?: ReactNode;
   /** With `open`, the page owns the state. Without it, the panel owns it and starts with `defaultOpen`. */
   open?: boolean;
@@ -48,7 +48,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
         className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none"
         data-brne="collapsible-panel"
       >
-        <div className="px-2.5 pt-2 pb-1 text-sm">{children}</div>
+        <div className="px-2.5 pt-2 pb-1.5 text-sm">{children}</div>
       </CollapsiblePanel>
     </CollapsibleRoot>
   );

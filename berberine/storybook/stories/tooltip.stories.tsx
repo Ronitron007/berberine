@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
+import { expect, fn, screen, spyOn, userEvent, waitFor } from 'storybook/test'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { Trash2 } from '@berberine/shell/ui/icons.tsx'
+import { Input } from '@berberine/shell/ui/input.tsx'
 import { Tooltip } from '@berberine/shell/ui/tooltip.tsx'
 
 const press = fn()
@@ -35,3 +36,18 @@ export const WithShortcut: Story = { args: { text: 'Send', shortcut: 'mod+enter'
   await userEvent.hover(canvas.getByRole('button', { name: 'Send' }))
   await waitFor(async () => { await expect(screen.getByRole('tooltip')).toBeVisible() }, { timeout: 3000 })
 } }
+/** The wrong use: the tooltip steps aside, and the field keeps its name and its typing. */
+export const OnAField: Story = {
+  args: { text: 'The name of the note', children: <Input aria-label="Name" /> },
+  beforeEach: () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {})
+    return () => { log.mockRestore() }
+  },
+  play: async ({ canvas }) => {
+    const field = await canvas.findByRole('textbox', { name: 'Name' })
+    await userEvent.type(field, 'Plan')
+    await expect(field).toHaveValue('Plan')
+    await expect(screen.queryByRole('tooltip', { hidden: true })).toBeNull()
+    await expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('must be one Button or one link'))
+  },
+}

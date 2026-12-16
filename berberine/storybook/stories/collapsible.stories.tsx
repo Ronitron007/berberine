@@ -40,4 +40,7 @@ export const Stacked: Story = { render: () => (
     <Collapsible title="A long heading that does not fit in a window of 320 points" note="2">Two items.</Collapsible>
   </div>
 ) }
-export const Disabled: Story = { args: { disabled: true } }
+export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas, args }) => {
+  await userEvent.click(canvas.getByRole('button', { name: /Sources/ }), { pointerEventsCheck: 0 })
+  await expect(args.onOpenChange).not.toHaveBeenCalled()
+} }

@@ -1,5 +1,5 @@
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
-import { type ReactElement, useEffect, useRef } from "react";
+import { type ReactElement, useEffect, useRef, useState } from "react";
 
 // berberine `kit_components.base`: one closed Tooltip on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). It takes the
 // place of the native `title`, which a keyboard can not open. The props are ours (`ui_sdk.surface`).
@@ -10,17 +10,24 @@ export interface TooltipProps {
   /** The keys of the same action, such as "mod+enter". The tooltip only shows them. */
   shortcut?: string;
   /**
-   * The one control that the tooltip belongs to: a Button, an Input, a Checkbox, a Switch, or a plain element. The other
-   * parts of the kit do not take a tooltip. A button with `disabled` shows none, so use `aria-disabled` and ignore the press.
+   * One Button or one link. Another child shows no tooltip. For a field, put a small help Button beside it. A Button with
+   * `disabled` shows none: use `aria-disabled` with the class `opacity-45`, and ignore the press.
    */
   children: ReactElement;
 }
 
+/** What can be a trigger. UI SDK sets `type="button"` on it, and its text can take the place of the name of a field. */
+const TRIGGER = "button:not([role]), [role=button], a[href]";
+
 function Tooltip({ text, shortcut, children }: TooltipProps) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const [refused, setRefused] = useState(false);
   useEffect(() => {
-    if (trigger.current === null) console.error(`Tooltip "${text}": its child does not pass on the props and the ref that it gets, so the tooltip can not open.`);
-  }, [text]);
+    if (refused || trigger.current?.matches(TRIGGER)) return;
+    console.error(`Tooltip "${text}": its child must be one Button or one link, so it shows no tooltip.`);
+    if (trigger.current !== null) setRefused(true);
+  }, [text, refused]);
+  if (refused) return children;
   return (
     <TooltipRoot {...(shortcut === undefined ? {} : { shortcut })}>
       <TooltipTrigger ref={trigger} render={children} />
