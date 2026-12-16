@@ -34,7 +34,7 @@ export function rowsReadExpression() {
       value: node.querySelector('[data-brne=row-value]')?.textContent ?? null,
       eye: eye?.dataset.action ?? null, pressed: eye?.getAttribute('aria-pressed') ?? null,
       eyeLabel: eye?.getAttribute('aria-label') ?? null, eyeTitle: eye?.getAttribute('title') ?? null,
-      details: node.querySelector('[data-brne=details]') !== null, turnOn: node.querySelector('[data-brne=turn-on]') !== null,
+      details: node.querySelector('[data-brne=details]') !== null, rowTurnOff: node.querySelector('[data-brne=row-turn-off]') !== null, turnOn: node.querySelector('[data-brne=turn-on]') !== null,
       reload: node.querySelector('[data-brne=reload]') !== null, busy: node.querySelector('[data-brne=row-busy]') !== null,
       tools: tools === null ? null : getComputedStyle(tools).opacity,
       icon: icon?.dataset.icon ?? null, color: icon?.dataset.color ?? null, text: icon?.textContent ?? null,
@@ -93,8 +93,8 @@ async function rowMenu(h, slug, item) {
 }
 
 /**
- * The row of sample alone: On screen, with its count as the value. At rest it shows no button; on hover it shows the eye
- * and Details. Gives the failure text, or undefined.
+ * The row of sample alone: On screen, with its count as the value. At rest it shows no button; on hover it shows Turn
+ * off, the eye, and Details. Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
 async function checkRest(h) {
@@ -108,16 +108,16 @@ async function checkRest(h) {
   const body = await h.evaluate(h.target.webSocketDebuggerUrl, `JSON.stringify(document.querySelector('${SAMPLE} [data-brne=row-toggle]').getBoundingClientRect())`, h.deadline)
   const box = JSON.parse(String(body))
   await moveTo(h, box.left + box.width / 2, box.top + box.height / 2)
-  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'hide' && rowOf(value).details)
+  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'hide' && rowOf(value).details && rowOf(value).rowTurnOff)
   h.note(`main rows hover=${JSON.stringify(rowOf(hover.value))}`)
-  if (!hover.ok) return `main rows: on hover, the row of sample does not show the eye and Details: ${JSON.stringify(rowOf(hover.value) ?? hover.value)}`
+  if (!hover.ok) return `main rows: on hover, the row of sample does not show Turn off, the eye, and Details: ${JSON.stringify(rowOf(hover.value) ?? hover.value)}`
   await rest(h)
   return undefined
 }
 
 /**
  * The groups of sample: In dock after a Minimise of the pill, Hidden after Hide in the detail, and On screen after a
- * click on its row, which shows the window. Then Off after Turn off in the menu of the row, and On screen after Turn on.
+ * click on its row, which shows the window. Then Off after a click on Turn off of the row, and On screen after Turn on.
  * Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
@@ -145,8 +145,8 @@ async function checkGroups(h) {
   const visible = await h.waitWindowShown('sample', true, Math.min(h.deadline, Date.now() + 10_000))
   h.note(`main rows click hidden=${JSON.stringify({ row: rowOf(back.value), calls, visible })}`)
   if (!back.ok || visible !== true || calls?.show !== 1) return `main rows: a click on the row of hidden sample did not show its window with one show: ${JSON.stringify({ row: rowOf(back.value) ?? back.value, calls, visible })}`
-  const menu = await rowMenu(h, 'sample', 'turnOff')
-  if (menu !== undefined) return `main rows: ${menu}`
+  const turnOff = await pointerClick(h, `${SAMPLE} [data-brne=row-turn-off]`)
+  if (turnOff.failed !== undefined) return `main rows: a click on Turn off of the row of sample: ${turnOff.failed}`
   const off = await pollRows(h, (value) => rowOf(value)?.group === 'off' && rowOf(value).hidden && value.heads?.some((head) => head.group === 'off' && head.text === 'Off · 1' && head.expanded === 'false') === true)
   h.note(`main rows off=${JSON.stringify({ row: rowOf(off.value), heads: off.value?.heads })}`)
   if (!off.ok) return `main rows: after Turn off, the row of sample is not in a closed group Off: ${JSON.stringify(off.value)}`

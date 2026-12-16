@@ -1,9 +1,9 @@
 /**
  * The eye and the row jobs of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows).
  * The eye of a row on screen calls hide, and the eye of a hidden row calls show. A row of the group Off has Turn on in
- * place of the eye. While its call waits, the eye keeps the focus and calls nothing more (dock.eye.rules). A click on
- * the body of a row does the job of its group: show for Hidden and In dock, show with front for On screen, and nothing
- * for Off. Show all of Hidden calls show with keepMinimised; Show all of In dock puts each window on screen. The check
+ * place of the eye. Each other row has Turn off before the eye. While its call waits, the eye keeps the focus and calls
+ * nothing more (dock.eye.rules). A click on the body of a row does the job of its group: show for Hidden and In dock,
+ * show with front for On screen, and nothing for Off. Show all of Hidden calls show with keepMinimised; Show all of In dock puts each window on screen. The check
  * renders the board with a tool provider that records each call.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
@@ -94,6 +94,36 @@ describe('main_widget.widgets.list: the eye of a row', () => {
       await new Promise((done) => { setTimeout(done, 0) })
     })
     expect(calls).toEqual([{ name: 'turnOn', args: { slug: 'off' } }])
+  })
+})
+
+describe('main_widget.widgets.list: Turn off of a row', () => {
+  const turnOff = (node, slug) => node.querySelector(`[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-turn-off]`)
+
+  it('turns the widget off from its row, and a row of the group Off has no Turn off', async () => {
+    const { node, calls } = render(undefined, [...widgets, docked])
+    expect(turnOff(node, 'off')).toBe(null)
+    for (const slug of ['shown', 'hidden', 'docked']) {
+      await act(async () => {
+        turnOff(node, slug).click()
+        await new Promise((done) => { setTimeout(done, 0) })
+      })
+    }
+    expect(calls).toEqual(['shown', 'hidden', 'docked'].map((slug) => ({ name: 'turnOff', args: { slug } })))
+  })
+
+  it('calls nothing more while its call waits', async () => {
+    let release
+    const { node, calls } = render(() => new Promise((done) => { release = () => { done({ content: [], structuredContent: { ok: true } }) } }))
+    act(() => { turnOff(node, 'shown').click() })
+    expect(turnOff(node, 'shown').getAttribute('aria-disabled')).toBe('true')
+    act(() => { turnOff(node, 'shown').click() })
+    await clickEye(node, 'shown')
+    expect(calls).toEqual([{ name: 'turnOff', args: { slug: 'shown' } }])
+    await act(async () => {
+      release()
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
   })
 })
 

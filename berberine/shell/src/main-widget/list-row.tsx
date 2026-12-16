@@ -1,13 +1,13 @@
 /**
  * One row of the Widgets tab (`main_widget.widgets.list`): the icon on its colour at 26 points, the title, and the chip
- * value in muted text. At rest the row shows nothing else. On hover or keyboard focus it shows the eye (`dock.eye.rules`)
- * and Details at its end; in the group Off, Turn on takes the place of the eye. A row of the group Needs attention shows
- * the reason and Reload. A click on the body does the main job of the group (`groups.ts`, `rowJob`). A right click,
- * Shift+F10, or the context menu key opens the menu of the row (`row-menu.tsx`).
+ * value in muted text. At rest the row shows nothing else. On hover or keyboard focus it shows Turn off, the eye
+ * (`dock.eye.rules`), and Details at its end; in the group Off, Turn on takes the place of Turn off and the eye. A row of
+ * the group Needs attention shows the reason and Reload. A click on the body does the main job of the group
+ * (`groups.ts`, `rowJob`). A right click, Shift+F10, or the context menu key opens the menu of the row (`row-menu.tsx`).
  * @module @berberine/shell/main-widget/list-row
  */
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
-import { ChevronRight, Eye, EyeOff, Power, RotateCcw } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Power, PowerOff, RotateCcw } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
 import { eyeAction, eyeLabel, eyePressed, widgetOff } from './grid.ts'
 import { rowJob, type GroupId } from './groups.ts'
@@ -38,6 +38,17 @@ function menuItems(widget: Widget, control: RowControl, onOpen: (intent: OpenInt
   items.push(off ? { id: 'turnOn', label: 'Turn on', run: () => { void control.run('turnOn') } } : { id: 'turnOff', label: 'Turn off', run: () => { void control.run('turnOff') } })
   if (widget.agent) items.push({ id: 'remove', label: 'Remove…', danger: true, run: () => { onOpen('remove') } })
   return items
+}
+
+/** Turn off of a row that is not off. While a call of the row waits, it is aria-disabled and calls nothing. */
+function RowTurnOff({ control, name }: { control: RowControl, name: string }) {
+  const busy = control.busy !== undefined
+  return (
+    <button type="button" className="brnem-row-tool" aria-disabled={busy} aria-label={`Turn off ${name}`} title={`Turn off ${name}`}
+      onClick={() => { if (!busy) void control.run('turnOff') }} data-brne="row-turn-off">
+      <PowerOff aria-hidden="true" />
+    </button>
+  )
 }
 
 /** The eye of a row, or Turn on in the group Off. While a call of the row waits, it is aria-disabled and calls nothing. */
@@ -118,6 +129,7 @@ export function ListRow({ widget, group, control, detail, onOpen }: {
           </button>
         )}
       <span className="brnem-row-tools">
+        {widgetOff(widget) ? null : <RowTurnOff control={control} name={name} />}
         <RowToggle widget={widget} group={group} control={control} name={name} />
         <button type="button" className="brnem-row-tool" aria-label={`Details of ${name}`} title="Details" onClick={() => { onOpen('details') }}
           onFocus={detail.fetch} data-brne="details">
