@@ -1,7 +1,7 @@
 /**
  * The window check of the unit `sw.panel` (spec `switcher`). tools/smoke-desktop.mjs runs it with DSH_SMOKE_SWITCHER=1
  * and gives it its helpers in `h`. A check can not press a global key, so it calls the handler of the next key in
- * Electron main (`DesktopShortcuts.triggerSwitcher`), and it sends the keys of the switcher page with
+ * Electron main (`DesktopShortcuts.trigger`), and it sends the keys of the switcher page with
  * `webContents.sendInputEvent`. The spikes of `dock_spaces.results` checked the real keys.
  * - At the start, the next key and the back key are registered, and the switcher window waits hidden with its page loaded.
  * - Two widgets: sample and smoke-tile-7. The check sends the focus events of smoke-tile-7 and then of sample, because
@@ -91,7 +91,7 @@ function switcherRun(h) {
     page: () => windows(PAGE_READ),
     until: (accept, ms) => h.pollUntil(() => windows(READ), accept, soon(ms), 100),
     pageUntil: (accept, ms) => h.pollUntil(() => windows(PAGE_READ), accept, soon(ms), 100),
-    press: () => shortcuts("function () { this.triggerSwitcher('next'); return true }"),
+    press: () => shortcuts("function () { this.trigger('next'); return true }"),
     keys: (events) => windows(keys(events)),
     suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
     // Each window gets a focus event, in this order: the last one is the latest focus (switcher.list).

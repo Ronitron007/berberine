@@ -8,17 +8,33 @@ import { normalizeBinding, presentBinding, bindingKey, type NormalizedBinding } 
 /** The IPC message of the shortcuts, from the host and back, with the same `callId`. Same name as `@berberine/widget-main`. */
 export const SHORTCUTS_MESSAGE = 'berberine-shortcuts'
 
-/** The two shortcuts (`window_manager.shortcuts`). */
-export const SHORTCUT_IDS = ['front', 'minimise'] as const
+/** The shortcuts: the two of `window_manager.shortcuts`, and Switch widgets (`switcher.settings`). */
+export const SHORTCUT_IDS = ['front', 'minimise', 'switcher'] as const
 export type ShortcutId = typeof SHORTCUT_IDS[number]
 
 /** The name of each shortcut in the section Shortcuts. */
-export const SHORTCUT_NAMES: Readonly<Record<ShortcutId, string>> = { front: 'Bring all to front', minimise: 'Minimise all' }
+export const SHORTCUT_NAMES: Readonly<Record<ShortcutId, string>> = {
+  front: 'Bring all to front', minimise: 'Minimise all', switcher: 'Switch widgets',
+}
 
-/** The default keys that the operator chose on 2026-12-09: ⌃⌥⌘B and ⌃⌥⌘M. */
+/** The default keys that the operator chose: ⌃⌥⌘B and ⌃⌥⌘M on 2026-12-09, and ⌃⌥→ on 2026-12-16. */
 export const DEFAULT_KEYS: Readonly<Record<ShortcutId, string>> = {
   front: 'Control+Alt+Command+B',
   minimise: 'Control+Alt+Command+M',
+  switcher: 'Control+Alt+Right',
+}
+
+/** The actions of the global keys. Switch widgets has two keys: the next key and the back key (`switcher.keys`). */
+export type KeyAction = 'front' | 'minimise' | 'next' | 'back'
+
+/**
+ * Each global key of a shortcut, with the action that it runs. The back key of Switch widgets has the modifiers of the
+ * next key with ←.
+ * @param accelerator - the accelerator of the row. For Switch widgets, it is the next key, which ends with →.
+ */
+export function globalKeysOf(id: ShortcutId, accelerator: string): readonly { readonly accelerator: string; readonly action: KeyAction }[] {
+  if (id !== 'switcher') return [{ accelerator, action: id }]
+  return [{ accelerator, action: 'next' }, { accelerator: accelerator.replace(/Right$/u, 'Left'), action: 'back' }]
 }
 
 /** A recording ends after this time with no key (`window_manager.provisional`). */
@@ -63,8 +79,11 @@ export type ShortcutsState =
   }
   | { readonly available: false; readonly reason: 'platform' }
 
-/** The code of a refusal (`window_manager.errors`). `write-failed`: the file did not change, and the key stays. */
-export type ShortcutRefusal = 'needs-modifier' | 'bad-key' | 'same-key' | 'refused' | 'bad-file' | 'platform' | 'write-failed'
+/**
+ * The code of a refusal (`window_manager.errors`, `switcher.errors`). `write-failed`: the file did not change, and the
+ * key stays.
+ */
+export type ShortcutRefusal = 'needs-modifier' | 'needs-right-arrow' | 'bad-key' | 'same-key' | 'refused' | 'bad-file' | 'platform' | 'write-failed'
 
 /** The answer to the host. A refusal also carries the state, so the page shows the keys that stay. */
 export type ShortcutsAnswer =
@@ -83,7 +102,7 @@ export type ShortcutsOp =
 /** The request of the host, with its `callId`. */
 export type ShortcutsRequest = ShortcutsOp & { readonly callId: number }
 
-const isShortcutId = (value: unknown): value is ShortcutId => value === 'front' || value === 'minimise'
+const isShortcutId = (value: unknown): value is ShortcutId => SHORTCUT_IDS.some(id => id === value)
 
 /** Parse a recorded key at the IPC boundary. */
 function parseRecordedKey(value: unknown): RecordedKey | undefined {
@@ -115,9 +134,9 @@ export function parseShortcutsRequest(message: unknown): ShortcutsRequest | unde
   }
 }
 
-/** A key that fails a rule of `window_manager.shortcuts.keys`. */
+/** A key that fails a rule of `window_manager.shortcuts.keys` or of `switcher.settings`. */
 export class KeyRefusal extends Error {
-  constructor(readonly code: 'needs-modifier' | 'bad-key', message: string) { super(message) }
+  constructor(readonly code: 'needs-modifier' | 'needs-right-arrow' | 'bad-key', message: string) { super(message) }
 }
 
 /**
@@ -138,6 +157,19 @@ export function bindingOf(key: RecordedKey): NormalizedBinding {
     throw new KeyRefusal('needs-modifier', 'a shortcut key needs ⌘ or ⌃: macOS refuses a global key with only ⌥ or ⇧')
   }
   return binding
+}
+
+/**
+ * The accelerator of a recorded key for one shortcut. The next key of Switch widgets must also have →, because the
+ * back key has the same modifiers with ← (`switcher.settings`).
+ * @throws KeyRefusal - `bad-key`, `needs-modifier`, or `needs-right-arrow`.
+ */
+export function acceleratorFor(id: ShortcutId, key: RecordedKey): string {
+  const binding = bindingOf(key)
+  if (id === 'switcher' && key.code !== 'ArrowRight') {
+    throw new KeyRefusal('needs-right-arrow', 'Switch widgets needs the arrow key →: press the new modifiers with →. The same modifiers with ← go back')
+  }
+  return acceleratorOf(binding)
 }
 
 /** The Electron accelerator of a binding, as `menuAccelerator` of `keyboard.ts` makes it from the ARIA text. */
@@ -192,28 +224,58 @@ interface ShortcutFile {
 
 /**
  * Parse the text of the shortcut file. A missing file is an empty file. A value that this module does not write, or
- * the same key for both shortcuts, makes the file one that does not parse.
+ * the same key for two shortcuts, makes the file one that does not parse. A file from before the switcher can have its
+ * default key for another shortcut. That file parses, so the operator keeps that key, and the switcher gets no key.
  * @returns the file, or the reason why it does not parse.
  */
 export function parseShortcutFile(text: string | null): ShortcutFile | { readonly error: string } {
-  if (text === null) return { keys: { front: undefined, minimise: undefined }, rest: {} }
+  if (text === null) return { keys: { front: undefined, minimise: undefined, switcher: undefined }, rest: {} }
   let value: unknown
   try { value = JSON.parse(text) } catch (error) {
     return { error: `the file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
   }
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return { error: 'the file is not a JSON object' }
-  const { front, minimise, ...rest } = value as Record<string, unknown>
-  const keys: Record<ShortcutId, StoredKey> = { front: undefined, minimise: undefined }
-  const fields: Readonly<Record<ShortcutId, unknown>> = { front, minimise }
+  const { front, minimise, switcher, ...rest } = value as Record<string, unknown>
+  const keys: Record<ShortcutId, StoredKey> = { front: undefined, minimise: undefined, switcher: undefined }
+  const fields: Readonly<Record<ShortcutId, unknown>> = { front, minimise, switcher }
   for (const id of SHORTCUT_IDS) {
     const field = fields[id]
     if (field === undefined || field === null) { keys[id] = field; continue }
-    if (typeof field !== 'string' || parseAccelerator(field) === undefined) return { error: `the field ${id} is not a shortcut key: ${JSON.stringify(field)}` }
+    if (typeof field !== 'string' || parseAccelerator(field) === undefined || (id === 'switcher' && !field.endsWith('+Right'))) return { error: `the field ${id} is not a shortcut key: ${JSON.stringify(field)}` }
     keys[id] = field
   }
-  const effective = SHORTCUT_IDS.map(id => keys[id] === undefined ? DEFAULT_KEYS[id] : keys[id])
-  if (effective[0] !== null && effective[0] === effective[1]) return { error: `both shortcuts have the key ${String(effective[0])}` }
+  const ids = SHORTCUT_IDS.filter(id => id !== 'switcher' || keys.switcher !== undefined)
+  for (const [index, id] of ids.entries()) {
+    const key = wantedKey(keys, id)
+    const clash = key === null ? undefined : clashOf(keys, id, key, ids.slice(0, index))
+    if (clash !== undefined) return { error: `two shortcuts have the key ${clash.accelerator}` }
+  }
   return { keys, rest }
+}
+
+/** The key that a shortcut must have: the stored key, or the default key. Null after Turn off. */
+export function wantedKey(keys: Readonly<Record<ShortcutId, StoredKey>>, id: ShortcutId): string | null {
+  const stored = keys[id]
+  return stored === undefined ? DEFAULT_KEYS[id] : stored
+}
+
+/**
+ * Find a shortcut that has a global key of `accelerator` (`same-key`). The back key of Switch widgets also counts.
+ * @param id - the shortcut that gets `accelerator`. It never clashes with itself.
+ * @param others - the shortcuts to compare with.
+ * @returns the key and the shortcut that has it, or undefined.
+ */
+export function clashOf(
+  keys: Readonly<Record<ShortcutId, StoredKey>>, id: ShortcutId, accelerator: string, others: readonly ShortcutId[] = SHORTCUT_IDS,
+): { readonly accelerator: string; readonly other: ShortcutId } | undefined {
+  const own = globalKeysOf(id, accelerator)
+  for (const other of others) {
+    const key = wantedKey(keys, other)
+    if (other === id || key === null) continue
+    const shared = globalKeysOf(other, key).find(item => own.some(mine => sameKey(mine.accelerator, item.accelerator)))
+    if (shared !== undefined) return { accelerator: shared.accelerator, other }
+  }
+  return undefined
 }
 
 /** The keycaps of an accelerator that this module wrote. */

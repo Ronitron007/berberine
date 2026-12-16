@@ -1,24 +1,23 @@
 /**
  * berberine shortcuts: the global keys Bring all to front and Minimise all of the widget windows
- * (`window_manager.shortcuts` in `docs/specs/window-manager.md`). Electron main owns the keys: only this module calls
+ * (`window_manager.shortcuts` in `docs/specs/window-manager.md`), and the next key and the back key of the widget
+ * switcher (`switcher.keys` and `switcher.settings` in `docs/specs/switcher.md`). Electron main owns the keys: only this module calls
  * `globalShortcut`. A key works while another app is in front, because a widget window and the panel do not keep the
  * focus. The operator changes a key in the section Shortcuts of the Settings tab of `main`. The page talks only to the
  * host, so the host passes each request to Electron main with the IPC message `berberine-shortcuts`, as it does for the
  * login item. Electron main keeps the keys in `<home>/berberine/shortcuts.json` and is its only writer
- * (`window_manager.shortcuts.file`). Only macOS registers keys. This module also registers the fixed keys of the widget
- * switcher (`switcher.keys`): the next key and the back key. While the switcher has the keys, each key stops
+ * (`window_manager.shortcuts.file`). Only macOS registers keys. While the switcher has the keys, each key stops
  * ({@link DesktopShortcuts.holdForSwitcher}), so a press of an arrow key reaches the switcher page one time only.
  * @module berberine-shortcuts
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
-import type { NormalizedBinding } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { BrowserWindow, GlobalShortcut } from 'electron'
 import {
-  acceleratorOf, bindingOf, DEFAULT_KEYS, fileText, KeyRefusal, keysOf, labelOf, parseShortcutFile, RECORD_LIMIT_MS, sameKey, SHORTCUT_IDS,
-  SHORTCUT_NAMES, type ShortcutId, type ShortcutRefusal, type ShortcutRow, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState,
-  type ShortcutStatus, type StoredKey,
+  acceleratorFor, clashOf, DEFAULT_KEYS, fileText, globalKeysOf, KeyRefusal, keysOf, labelOf, parseShortcutFile, RECORD_LIMIT_MS, SHORTCUT_IDS,
+  SHORTCUT_NAMES, wantedKey, type KeyAction, type ShortcutId, type ShortcutRefusal, type ShortcutRow, type ShortcutsAnswer, type ShortcutsOp,
+  type ShortcutsState, type ShortcutStatus, type StoredKey,
 } from './berberine-shortcut-keys.ts'
 
 export {
@@ -45,18 +44,6 @@ export function shortcutFileStore(home: string): Pick<ShortcutsOptions, 'file' |
   }
 }
 
-/**
- * The keys of the widget switcher (`switcher.keys`). In the unit `sw.panel` they are fixed. The back key has the
- * modifiers of the next key with ←.
- */
-export const SWITCHER_KEYS = { next: 'Control+Alt+Right', back: 'Control+Alt+Left' } as const
-
-/** The function of each key of the switcher. */
-export interface SwitcherKeyActions {
-  readonly next: () => void
-  readonly back: () => void
-}
-
 /** Why each key stops: a recording of the section Shortcuts, or an open switcher that has the keys. */
 type KeyHold = 'record' | 'switcher'
 
@@ -73,10 +60,8 @@ export interface ShortcutsOptions {
   readonly read: () => string | null
   /** Replace the shortcut file in one rename. */
   readonly write: (text: string) => Promise<void>
-  /** The function of each shortcut: the one that its key runs. */
-  readonly actions: Readonly<Record<ShortcutId, () => void>>
-  /** The function of each key of the widget switcher. Without it, no switcher key registers. */
-  readonly switcher?: SwitcherKeyActions | undefined
+  /** The function of each global key. */
+  readonly actions: Readonly<Record<KeyAction, () => void>>
 }
 
 /**
@@ -87,15 +72,13 @@ export class DesktopShortcuts {
   /** `globalShortcut` of Electron. The smoke check `DSH_SMOKE_KEYS` reads it. */
   readonly shortcut: ShortcutRegistry
   private readonly options: ShortcutsOptions
-  private stored: Record<ShortcutId, StoredKey> = { front: undefined, minimise: undefined }
+  private stored: Record<ShortcutId, StoredKey> = { front: undefined, minimise: undefined, switcher: undefined }
   private rest: Readonly<Record<string, unknown>> = {}
   private fileError: string | undefined
-  /** The registered accelerator of each shortcut, or null when it has none. */
-  private readonly registered: Record<ShortcutId, string | null> = { front: null, minimise: null }
+  /** The registered accelerator of each shortcut, or null when it has none. Switch widgets then also has its back key. */
+  private readonly registered: Record<ShortcutId, string | null> = { front: null, minimise: null, switcher: null }
   /** The shortcuts whose stored key macOS refused at the start (`refused`). */
   private readonly refusedKeys = new Set<ShortcutId>()
-  /** The keys of the switcher that registered at the start. */
-  private readonly switcherKeys: string[] = []
   /** The reasons why each key stops now. The keys stop while one reason is held. */
   private readonly holds = new Set<KeyHold>()
   private recording: { readonly id: ShortcutId; readonly timer: ReturnType<typeof setTimeout> } | undefined
@@ -131,19 +114,13 @@ export class DesktopShortcuts {
       this.rest = file.rest
     }
     for (const id of SHORTCUT_IDS) {
-      const accelerator = this.wanted(id)
+      const accelerator = wantedKey(this.stored, id)
       if (accelerator === null) continue
       if (this.register(id, accelerator)) this.registered[id] = accelerator
       else {
         this.refusedKeys.add(id)
         console.warn(`berberine-shortcuts: macOS refused ${accelerator} of ${id}`)
       }
-    }
-    const switcher = this.options.switcher
-    if (switcher === undefined) return
-    for (const [accelerator, action] of [[SWITCHER_KEYS.next, switcher.next], [SWITCHER_KEYS.back, switcher.back]] as const) {
-      if (this.registerCallback(accelerator, () => { this.runSwitcher(action) })) this.switcherKeys.push(accelerator)
-      else console.warn(`berberine-shortcuts: macOS refused ${accelerator} of the switcher`)
     }
   }
 
@@ -178,32 +155,19 @@ export class DesktopShortcuts {
     this.endRecording()
     for (const id of SHORTCUT_IDS) {
       const accelerator = this.registered[id]
-      if (accelerator !== null) this.shortcut.unregister(accelerator)
+      if (accelerator !== null) this.unregister(id, accelerator)
       this.registered[id] = null
     }
-    for (const accelerator of this.switcherKeys.splice(0)) this.shortcut.unregister(accelerator)
     this.setHold('switcher', false)
   }
 
-  /** The function of a shortcut: the one that its key runs. The smoke check `DSH_SMOKE_KEYS` calls it. */
-  trigger(id: ShortcutId): void {
-    try { this.options.actions[id]() } catch (error) {
-      console.warn(`berberine-shortcuts: ${SHORTCUT_NAMES[id]} failed`, error)
-    }
-  }
-
   /**
-   * The function of a key of the switcher: the one that its key runs. The smoke check `DSH_SMOKE_SWITCHER` calls it,
-   * because a check can not press a global key.
+   * The function of a global key: the one that the key runs. The smoke checks `DSH_SMOKE_KEYS` and `DSH_SMOKE_SWITCHER`
+   * call it, because a check can not press a global key.
    */
-  triggerSwitcher(key: keyof SwitcherKeyActions): void {
-    const action = this.options.switcher?.[key]
-    if (action !== undefined) this.runSwitcher(action)
-  }
-
-  private runSwitcher(action: () => void): void {
-    try { action() } catch (error) {
-      console.warn('berberine-shortcuts: the switcher failed', error)
+  trigger(action: KeyAction): void {
+    try { this.options.actions[action]() } catch (error) {
+      console.warn(`berberine-shortcuts: the action ${action} failed`, error)
     }
   }
 
@@ -217,12 +181,12 @@ export class DesktopShortcuts {
         return { ok: true, state: this.state() }
       case 'set': {
         this.endRecording()
-        let binding: NormalizedBinding
-        try { binding = bindingOf(request.key) } catch (error) {
+        let accelerator: string
+        try { accelerator = acceleratorFor(request.id, request.key) } catch (error) {
           if (error instanceof KeyRefusal) return this.refuse(error.code, error.message)
           throw error
         }
-        return this.change(request.id, acceleratorOf(binding))
+        return this.change(request.id, accelerator)
       }
       case 'off':
         this.endRecording()
@@ -266,11 +230,8 @@ export class DesktopShortcuts {
   private async change(id: ShortcutId, next: StoredKey): Promise<ShortcutsAnswer> {
     if (this.fileError !== undefined) return this.refuse('bad-file', this.badFileText())
     const accelerator = next === undefined ? DEFAULT_KEYS[id] : next
-    const other = SHORTCUT_IDS.find(value => value !== id) ?? id
-    const otherKey = this.wanted(other)
-    if (accelerator !== null && otherKey !== null && sameKey(accelerator, otherKey)) {
-      return this.refuse('same-key', `${labelOf(accelerator)} is the key of ${SHORTCUT_NAMES[other]}`)
-    }
+    const clash = accelerator === null ? undefined : clashOf(this.stored, id, accelerator)
+    if (clash !== undefined) return this.refuse('same-key', `${labelOf(clash.accelerator)} is a key of ${SHORTCUT_NAMES[clash.other]}`)
     const old = this.registered[id]
     const fresh = accelerator !== null && accelerator !== old
     if (fresh && !this.register(id, accelerator)) {
@@ -280,24 +241,31 @@ export class DesktopShortcuts {
     try {
       await this.options.write(fileText(stored, this.rest))
     } catch (error) {
-      if (fresh) this.shortcut.unregister(accelerator)
+      if (fresh) this.unregister(id, accelerator)
       return this.refuse('write-failed', `the shortcut file did not change: ${error instanceof Error ? error.message : String(error)}`)
     }
     this.stored = stored
-    if (old !== null && old !== accelerator) this.shortcut.unregister(old)
+    if (old !== null && old !== accelerator) this.unregister(id, old)
     this.registered[id] = accelerator
     this.refusedKeys.delete(id)
     return { ok: true, state: this.state() }
   }
 
-  /** The key that a shortcut must have: the stored key, or the default key. Null after Turn off. */
-  private wanted(id: ShortcutId): string | null {
-    const stored = this.stored[id]
-    return stored === undefined ? DEFAULT_KEYS[id] : stored
+  /** Register each global key of a shortcut, or none of them. */
+  private register(id: ShortcutId, accelerator: string): boolean {
+    const done: string[] = []
+    for (const key of globalKeysOf(id, accelerator)) {
+      if (!this.registerCallback(key.accelerator, () => { this.trigger(key.action) })) {
+        for (const item of done) this.shortcut.unregister(item)
+        return false
+      }
+      done.push(key.accelerator)
+    }
+    return true
   }
 
-  private register(id: ShortcutId, accelerator: string): boolean {
-    return this.registerCallback(accelerator, () => { this.trigger(id) })
+  private unregister(id: ShortcutId, accelerator: string): void {
+    for (const key of globalKeysOf(id, accelerator)) this.shortcut.unregister(key.accelerator)
   }
 
   private registerCallback(accelerator: string, callback: () => void): boolean {
@@ -320,7 +288,7 @@ export class DesktopShortcuts {
   private state(): ShortcutsState {
     if (!this.available) return { available: false, reason: 'platform' }
     const rows = SHORTCUT_IDS.map((id): ShortcutRow => {
-      const accelerator = this.refusedKeys.has(id) ? this.wanted(id) : this.registered[id]
+      const accelerator = this.refusedKeys.has(id) ? wantedKey(this.stored, id) : this.registered[id]
       const status: ShortcutStatus = this.refusedKeys.has(id) ? 'refused' : accelerator === null ? 'off' : 'on'
       return {
         id,
