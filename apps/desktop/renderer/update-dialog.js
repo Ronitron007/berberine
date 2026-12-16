@@ -54,7 +54,14 @@ function render(state) {
   document.getElementById('dialog').scrollTop = 0
   document.body.classList.add('visible')
   document.getElementById('dialog').focus()
+  fitWindow()
 }
+// berberine-trim: packaged_app.release_build; added lines. The page berberine-message.html fills a window of its own,
+// which takes the height of the content. An overlay has no such window.
+function fitWindow() {
+  if (document.body.classList.contains('message-window')) void api.resize(document.getElementById('dialog').offsetHeight)
+}
+document.getElementById('technical-details').addEventListener('toggle', fitWindow)
 let received = false
 const unsubscribe = api.subscribe(state => { received = true; render(state) })
 window.addEventListener('pagehide', unsubscribe, { once: true })

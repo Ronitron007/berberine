@@ -619,29 +619,18 @@ async function main(): Promise<void> {
   const updateOverlays = new DesktopUpdateOverlays()
   const updateDialog = new DesktopUpdateDialog(fileURLToPath(new URL('./preload-update-dialog.cjs', import.meta.url)), () => locale, updateOverlays)
   const isMandatory = (): boolean => mandatoryPolicy?.state.blocking === true
+  // berberine-trim: packaged_app.release_build; added lines. On macOS the DSH main window stays hidden, so an overlay
+  // attached to it would be invisible. Then the dialog gets a window of its own (berberine-message-window.ts). A native
+  // message box with no parent stops each click in the app until its answer, so no update dialog uses one.
+  const usesOwnWindow = (parent: BrowserWindow | undefined): boolean =>
+    menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())
   const ordinaryMessageBox = async (options: UpdateDialogOptions,
     parent = currentDialogWindow()): Promise<Electron.MessageBoxReturnValue> => {
-    // berberine-trim: packaged_app.release_build. On macOS the DSH main window stays hidden, so an overlay
-    // attached to it would be invisible. Use a native message box when the menu bar owns the app UI.
-    if (menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())) {
-      app.focus({ steal: true })
-      const baseButtons = options.buttons ?? [locale.messages.updateAcknowledge]
-      const cancelId = options.cancelId ?? baseButtons.length - 1
-      const buttons = cancelId >= baseButtons.length ? [...baseButtons, locale.messages.updateClose] : [...baseButtons]
-      const detail = [options.detail, options.technicalDetails].filter(Boolean).join('\n\n')
-      return dialog.showMessageBox({
-        type: options.type ?? 'info',
-        title: options.title ?? '',
-        message: options.message,
-        ...(detail === '' ? {} : { detail }),
-        buttons,
-        defaultId: options.defaultId ?? 0,
-        cancelId,
-      })
-    }
     const controller = new AbortController()
     ordinaryDialogs.add(controller)
     try {
+      // berberine-trim: packaged_app.release_build; added line.
+      if (usesOwnWindow(parent)) return await updateDialog.show(undefined, { ...options, signal: controller.signal })
       if (parent === undefined) return { response: options.cancelId ?? 0, checkboxChecked: false }
       return await updateDialog.show(parent, { ...options, signal: controller.signal })
     }
@@ -1003,8 +992,9 @@ async function main(): Promise<void> {
       if (host === undefined) throw new DesktopUpdatePreparationError('tasks-unavailable', locale.messages.updateTasksUnavailable)
       const active = await host.updateTasks('inspect')
       const parent = currentDialogWindow()
-      const useNativeMenuBarPrompt = menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())
-      if (!useNativeMenuBarPrompt && (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout))) return false
+      // berberine-trim: packaged_app.release_build; changed lines, here and at the confirmation below.
+      const ownWindow = usesOwnWindow(parent)
+      if (!ownWindow && (parent === undefined || !await prepareDesktopUpdateWindow(parent, locale.messages.updateFullscreenTimeout))) return false
       const ready = desktopUpdateReadyConfirmation(locale.messages, updates.state.version ?? '', process.platform)
       const confirmation: Electron.MessageBoxOptions = {
         type: active ? 'warning' : 'info', title: locale.messages.updateTitle,
@@ -1015,15 +1005,8 @@ async function main(): Promise<void> {
       }
       if (isMandatory()) {
         if (!await mandatoryUI?.confirm(updates.state.version ?? '', active)) return false
-      } else if (useNativeMenuBarPrompt) {
-        app.focus({ steal: true })
-        const nativeConfirmation: Electron.MessageBoxOptions = active
-          ? confirmation
-          : { ...confirmation, buttons: [locale.messages.installAndRestart, locale.messages.updateLater], defaultId: 0, cancelId: 1 }
-        const result = await dialog.showMessageBox(nativeConfirmation)
-        if (result.response !== 0 || isMandatory()) return false
       } else {
-        const result = await updateDialog.show(parent!, confirmation)
+        const result = await updateDialog.show(ownWindow ? undefined : parent, confirmation)
         if (result.response !== 0 || isMandatory()) return false
       }
       // The update lock rejects new HTTP requests, including analytics intake.
@@ -1103,7 +1086,9 @@ async function main(): Promise<void> {
     const url = new URL(request.url)
     // Shell-owned documents live in the application bundle and never pass through the Host.
     if (url.hostname === 'shell') return serveWebDocument(request, join(app.getAppPath(),
-      url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
+      // berberine-trim: packaged_app.release_build. The skin tokens of the message window are a build asset too.
+      // url.pathname === '/design-platform.css' ? 'lib/welcome' : 'renderer'))
+      ['/design-platform.css', '/berberine-tokens.css'].includes(url.pathname) ? 'lib/welcome' : 'renderer'))
     // berberine-trim: agent_library.build_gate.render. The check route serves only the page of the running check.
     if (url.hostname === RENDER_CHECK_HOST) return renderChecks.handle(request)
     // berberine-trim: agent_library.serving. A widget origin serves only the page, the shared shell, and the API of its slug.
@@ -1385,10 +1370,17 @@ async function main(): Promise<void> {
   /** Present check results only while their captured channel revision remains current. */
   const openUpdatePrompt = (manual = false): Promise<void> => {
     if (channelState?.error !== undefined) {
+      // berberine-trim: packaged_app.release_build; added line. A second click brings the open error to the front.
+      if (manual && configurationPrompt !== undefined) updateDialog.focus()
       return showConfigurationError()
     }
     if (authenticationOperation !== undefined) {
       policyAuth?.focus(); updateDialog.focus()
+    }
+    // berberine-trim: packaged_app.release_build; added lines. A second click brings the open check or answer to the front.
+    if (manual && promptOperation !== undefined && updateDialog.isOpen) {
+      updateDialog.focus()
+      return promptOperation
     }
     if (!isMandatory() && (updates.state.phase === 'downloading' || updates.state.phase === 'verifying')) {
       if (updateDialog.isOpen) {
@@ -1424,8 +1416,10 @@ async function main(): Promise<void> {
           controller = new AbortController()
           ordinaryDialogs.add(controller)
           const parent = currentDialogWindow()
-          const hiddenMenuBarWindow = menuBar !== undefined && (parent === undefined || parent === mainWindow && !parent.isVisible())
-          progress = parent === undefined || hiddenMenuBarWindow ? Promise.resolve() : updateDialog.show(parent, { type: 'info', title: locale.messages.updateCheckTitle,
+          // berberine-trim: packaged_app.release_build; changed lines. The own window opens at the click, so the operator
+          // sees the check, and the answer takes its place in the same window.
+          const ownWindow = usesOwnWindow(parent)
+          progress = parent === undefined && !ownWindow ? Promise.resolve() : updateDialog.show(ownWindow ? undefined : parent, { type: 'info', title: locale.messages.updateCheckTitle,
             message: locale.messages.updateChecking, buttons: [locale.messages.later], cancelId: 0, signal: controller.signal })
           if (!joinedPolicyAuthentication) {
             void checkPolicyManually('deferred').catch((error: unknown) => { console.error(error) })

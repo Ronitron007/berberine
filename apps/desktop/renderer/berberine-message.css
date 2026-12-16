@@ -1,0 +1,44 @@
+/* The page of the message window (apps/desktop/src/berberine-message-window.ts), after berberine-tokens.css. It reads
+   skin tokens only (skins.rule). The content fills the window, and the window takes its height. The buttons have the
+   sizes and the soft depth of the shell Button (design.depth). */
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: 13px/19px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; cursor: default; }
+main { padding: 14px 16px 16px; }
+main:focus { outline: none; }
+
+/* The head moves the window. */
+header { display: flex; align-items: center; gap: 7px; height: 24px; margin: -14px -16px 8px; padding: 14px 16px 0; box-sizing: content-box; -webkit-app-region: drag; }
+.mark { flex: none; width: 18px; height: 18px; }
+.mark .fill { fill: var(--dsw-alias-button-primary-fill); }
+.mark .ink { fill: var(--dsw-alias-button-primary-text); }
+.app { flex: 1; font-size: 13px; font-weight: 600; color: var(--dsw-alias-label-secondary); }
+.close { display: grid; place-items: center; width: 24px; height: 24px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--bb-radius); background: transparent; color: var(--dsw-alias-label-secondary); -webkit-app-region: no-drag; }
+.close::before { content: ""; width: 11px; height: 11px; background: currentColor; mask: url("update-close.svg") center / contain no-repeat; }
+.close:hover { background: var(--dsw-alias-interactive-bg-hover-solid); color: var(--dsw-alias-label-primary); }
+
+h1 { margin: 0; font-size: 15px; font-weight: 600; line-height: 21px; overflow-wrap: anywhere; }
+p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); white-space: pre-wrap; overflow-wrap: anywhere; }
+details { margin-top: 10px; font-size: 12px; line-height: 17px; }
+summary { width: fit-content; color: var(--dsw-alias-label-secondary); border-radius: var(--bb-radius-sm); }
+pre { margin: 8px 0 0; padding: 8px 10px; max-height: 180px; overflow: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--bb-radius-lg); background: var(--dsw-alias-markdown-inline-code); font: 11.5px/16px ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; cursor: text; }
+
+/* The primary button is the last one on the right, as in a macOS alert. */
+#actions { display: flex; flex-flow: row-reverse wrap; gap: 8px; margin-top: 16px; }
+#actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--bb-radius); font: inherit; font-weight: 600; color: inherit; background: var(--dsw-alias-bg-layer-1); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
+#actions button:active { translate: 0 1px; box-shadow: inset 1px 1px 2px var(--bb-depth-shadow); }
+#actions .secondary:hover { background: var(--dsw-alias-interactive-bg-hover); }
+#actions .primary { border-color: var(--dsw-alias-button-primary-border); background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-button-primary-text); box-shadow: -1px -1px 0 var(--bb-accent-hilite), 1px 1px 3px var(--bb-depth-shadow); }
+#actions .primary:active { background: var(--bb-accent-pressed); box-shadow: inset 1px 1px 2px var(--bb-accent-press-shadow); }
+button:disabled { opacity: 0.45; }
+button[aria-busy="true"] { opacity: 1; }
+button[aria-busy="true"]::before { content: ""; width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: message-spin 800ms linear infinite; }
+@keyframes message-spin { to { transform: rotate(360deg); } }
+button:focus-visible, summary:focus-visible, pre:focus-visible { outline: var(--bb-focus-width) solid var(--bb-focus); outline-offset: var(--bb-focus-offset); }
+
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::before { animation: none; } }
+@media (prefers-reduced-transparency: reduce) { #actions button { box-shadow: none; } }
+@media (prefers-contrast: more) { #actions button { box-shadow: 0 0 0 1px var(--dsw-alias-label-primary); } }
+@media (forced-colors: active) { #actions button { box-shadow: none; border: 1px solid CanvasText; } }

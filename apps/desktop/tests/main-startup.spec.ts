@@ -243,7 +243,8 @@ const harness = await vi.hoisted(async () => {
     constructor(readonly image: unknown) { super(); trays.push(this) }
   }
   const backgroundNotice = { close: vi.fn((hide: () => void) => { hide() }), dispose: vi.fn(), markerPath: undefined as string | undefined }
-  const shellDialog = { isOpen: false, focus: vi.fn() }
+  // berberine-trim: packaged_app.release_build; changed line. `own` is the dialog in a window of its own (no parent).
+  const shellDialog = { isOpen: false, focus: vi.fn(), own: vi.fn<(options: Electron.MessageBoxOptions) => Promise<{ response: number }>>() }
   return {
     failWindow(error: Error) { windowFailure = error },
     windows, views, hosts, handlers, app, FakeWindow, FakeView, FakeHost, powerMonitor, nativeTheme, analytics,
@@ -448,7 +449,9 @@ vi.mock('../src/host-process.ts', async importOriginal => ({
 vi.mock('../src/update-dialog.ts', () => ({ DesktopUpdateDialog: class {
   get isOpen() { return harness.shellDialog.isOpen }
   input() { return { revision: 0, blocked: false } }
-  show(owner: { options: { modal?: boolean } }, options: unknown) {
+  show(owner: { options: { modal?: boolean } } | undefined, options: Electron.MessageBoxOptions) {
+    // berberine-trim: packaged_app.release_build; added line.
+    if (owner === undefined) return harness.shellDialog.own(options)
     return (owner.options.modal ? harness.dialog.showMessageBox(owner, options)
       : harness.dialog.showMessageBox(options)) as Promise<Electron.MessageBoxReturnValue>
   }
@@ -932,9 +935,12 @@ describe('desktop main startup', () => {
       await handler(request)
       expect(serveWebDocument).toHaveBeenLastCalledWith(request, join('desktop-test-app', 'renderer'))
     }
-    const tokens = new Request('dsh-app://shell/design-platform.css')
-    await handler(tokens)
-    expect(serveWebDocument).toHaveBeenLastCalledWith(tokens, join('desktop-test-app', 'lib/welcome'))
+    // berberine-trim: packaged_app.release_build; changed lines: the skin tokens of the message window.
+    for (const file of ['design-platform.css', 'berberine-tokens.css']) {
+      const tokens = new Request(`dsh-app://shell/${file}`)
+      await handler(tokens)
+      expect(serveWebDocument).toHaveBeenLastCalledWith(tokens, join('desktop-test-app', 'lib/welcome'))
+    }
     expect(forwardWebRequest).not.toHaveBeenCalled()
     expect((await handler(new Request('dsh-app://unknown/update-dialog.html'))).status).toBe(404)
   })
@@ -2114,6 +2120,85 @@ describe('desktop main startup', () => {
       expect(harness.app.focus).toHaveBeenCalledWith({ steal: true })
       expect(harness.app.showAboutPanel).toHaveBeenCalledOnce()
       expect(harness.app.focus.mock.invocationCallOrder.at(-1)!).toBeLessThan(harness.app.showAboutPanel.mock.invocationCallOrder[0]!)
+    })
+
+    // A native message box with no parent runs `-[NSAlert runModal]`: no window and no menu of the app takes a click until
+    // its answer. Each answer of Check for Updates must show in the window of the dialog.
+    describe('the answer of Check for Updates', () => {
+      /** A ready app with an update source, and the DSH window hidden, as it is on macOS (main_widget.provisional). */
+      async function readyMenuBarApp() {
+        updateSource.on = true
+        await readyWorkspace()
+        harness.windows[0]!.visible = false
+      }
+      /** Click the menu item and give the options of each dialog in its own window, in order. */
+      async function checkForUpdates(state: DesktopUpdateState, respond: (message: string) => number = () => 0) {
+        await readyMenuBarApp()
+        harness.dialog.showMessageBox.mockClear()
+        harness.shellDialog.own.mockReset().mockImplementation((options) => {
+          // The check stays open until its answer takes its place.
+          if (options.message === en.updateChecking) {
+            return new Promise((resolve) => { options.signal!.addEventListener('abort', () => { resolve({ response: 0 }) }, { once: true }) })
+          }
+          return Promise.resolve({ response: respond(options.message) })
+        })
+        harness.updateCheck.mockImplementation(async () => { harness.updateState = state; return state })
+        menuBars[0]!.options.checkForUpdates!()
+        await vi.advanceTimersByTimeAsync(0)
+        return harness.shellDialog.own.mock.calls.map(([options]) => options)
+      }
+      afterEach(() => { expect(harness.dialog.showMessageBox).not.toHaveBeenCalled() })
+
+      it('shows the check at the click, then up to date', async () => {
+        const shown = await checkForUpdates({ phase: 'idle' })
+        expect(shown.map(options => options.message)).toEqual([en.updateChecking, en.updateCurrent])
+        expect(shown[1]!.detail).toBe('Current version: 1.0.0')
+      })
+
+      it('offers Download for an available update, and the install after the download', async () => {
+        harness.updateDownload.mockImplementation(async () => { harness.updateState = { phase: 'ready', version: '1.0.3' }; return harness.updateState })
+        harness.updateInstall.mockImplementation(async () => { await harness.prepareUpdate(); return harness.updateState })
+        const shown = await checkForUpdates({ phase: 'available', version: '1.0.3' }, message => message.includes('available') ? 0 : 1)
+        expect(shown.map(options => options.message)).toEqual([en.updateChecking, 'New version available: 1.0.3', 'Version 1.0.3 is ready to install'])
+        expect(shown[1]!.buttons).toEqual([en.updateDownload])
+        expect(shown[2]!.buttons).toEqual([en.installAndRestart])
+        expect(harness.updateDownload).toHaveBeenCalledOnce()
+        expect(harness.hosts[0]!.stop).not.toHaveBeenCalled()
+      })
+
+      it('downloads nothing when the operator closes the offer', async () => {
+        await checkForUpdates({ phase: 'available', version: '1.0.3' }, () => 1)
+        expect(harness.updateDownload).not.toHaveBeenCalled()
+      })
+
+      it('shows a failed check with its technical details', async () => {
+        const shown = await checkForUpdates({ phase: 'error', failedOperation: 'check', message: 'Feed unavailable' })
+        expect(shown.at(-1)).toMatchObject({ message: en.updateCheckFailed, technicalDetails: 'Feed unavailable' })
+      })
+
+      it('shows a download that runs', async () => {
+        await readyMenuBarApp()
+        harness.updateState = { phase: 'downloading', version: '1.0.3' }
+        harness.shellDialog.own.mockReset().mockResolvedValue({ response: 0 })
+        menuBars[0]!.options.checkForUpdates!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(harness.shellDialog.own).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: en.updateDownloadInProgress }))
+      })
+
+      it('brings the open answer to the front at a second click, with no second check', async () => {
+        await readyMenuBarApp()
+        harness.updateCheck.mockClear()
+        harness.shellDialog.focus.mockClear()
+        harness.shellDialog.own.mockReset().mockImplementation(() => { harness.shellDialog.isOpen = true; return new Promise(() => {}) })
+        menuBars[0]!.options.checkForUpdates!()
+        await vi.advanceTimersByTimeAsync(0)
+        const opened = harness.shellDialog.own.mock.calls.length
+        menuBars[0]!.options.checkForUpdates!()
+        await vi.advanceTimersByTimeAsync(0)
+        expect(harness.shellDialog.focus).toHaveBeenCalledOnce()
+        expect(harness.shellDialog.own).toHaveBeenCalledTimes(opened)
+        expect(harness.updateCheck).toHaveBeenCalledOnce()
+      })
     })
 
     it('quits through the confirmation, and the panel ends a cancelled shutdown', async () => {
