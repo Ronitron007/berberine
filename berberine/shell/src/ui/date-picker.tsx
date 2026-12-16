@@ -13,11 +13,12 @@ import {
   DatePickerContent,
   DatePickerInput,
   DatePickerTrigger,
+  type DatePickerValue,
   createDatePickerController,
 } from "@ui-sdk/react/date-picker";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { clsx } from "clsx";
 
@@ -56,7 +57,8 @@ export type DatePickerProps = {
     value: readonly [start: string, end: string] | null;
     /**
      * Runs when both days are there. When a person empties one field, it gives `null` until both days are there again.
-     * Set `null` at once in page state, and the other field keeps its day. A later `null` empties both fields.
+     * Set `null` at once in page state, and the other field keeps its day. A later `null` empties both fields. While one
+     * field is empty the value is `null` already, so a Clear button of the page needs a new `key` to empty the other one.
      */
     onValueChange: (value: [start: string, end: string] | null) => void;
   }
@@ -112,29 +114,24 @@ function Month({ label }: { label: string }) {
 }
 
 /**
- * What the fields show, when that is not the value: a range with one empty field. UI SDK keeps the day of the other field
- * only while its own value stays a range, but the value of the parent is `null` then.
+ * Keeps the value of the parent in UI SDK, which holds its own value here. A controlled range of UI SDK empties both fields
+ * when a person empties one of them. `check` runs after each change, because a parent that refuses one does not draw again.
  */
-function useShownValue({ value }: { value: DatePickerProps["value"] }, controller: ReturnType<typeof createDatePickerController>) {
-  const fields = useRef<HTMLDivElement>(null);
-  const held = value !== null;
-  const [before, setBefore] = useState<[start: string, end: string] | null>(null);
-  if (held && before !== null) setBefore(null);
-  // UI SDK also keeps the field empty when the parent refuses that. `clear` drops that rest, so both fields show the value
-  // again. The change that it asks for has the reason "imperative", and goes no further.
-  const [emptied, setEmptied] = useState(0);
+function useParentValue(value: DatePickerProps["value"]) {
+  const [controller] = useState(createDatePickerController);
+  const [checks, setChecks] = useState(0);
+  const [round, setRound] = useState(0);
+  const wanted = JSON.stringify(value);
   useEffect(() => {
-    if (emptied > 0 && held) controller.clear();
-  }, [controller, emptied, held]);
-
-  const range = held && typeof value !== "string" ? [value[0], value[1]] as [start: string, end: string] : null;
-  const noteEmpty = () => {
-    setEmptied((count) => count + 1);
-    const inputs = [...fields.current?.querySelectorAll("input") ?? []];
-    if (inputs.every((input) => input.value === "")) setBefore(null);
-    else if (range !== null) setBefore(range);
-  };
-  return { fields, shown: typeof value === "string" ? value : range ?? before, noteEmpty };
+    const differs = () => JSON.stringify(controller.getValue()) !== wanted;
+    if (!differs()) return;
+    // This drops the day that a half empty range left in the other field.
+    controller.clear();
+    controller.setValue(JSON.parse(wanted) as DatePickerValue);
+    // The controller refuses a value while the field is off, and a day past the limits. A new field takes each value.
+    if (differs()) setRound((count) => count + 1);
+  }, [controller, wanted, checks]);
+  return { controller, round, check: () => { setChecks((count) => count + 1); } };
 }
 
 /**
@@ -148,28 +145,24 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
   const problemId = useId();
   const range = choice.range === true;
   const invalid = error !== undefined && error !== "";
-  const [controller] = useState(createDatePickerController);
-  const { fields, shown, noteEmpty } = useShownValue(choice, controller);
+  const { controller, round, check } = useParentValue(choice.value);
   return (
     <Field invalid={invalid} disabled={disabled} className={clsx("flex min-w-0 flex-col gap-1", className)} data-brne="date-picker">
       <FieldLabel id={labelId} className={hideLabel ? "sr-only" : "text-[11px] text-muted-foreground data-disabled:opacity-45"}>{label}</FieldLabel>
       <DatePickerRoot
+        key={round}
         mode={range ? "range" : "single"}
-        value={shown}
+        defaultValue={choice.value === null || typeof choice.value === "string" ? choice.value : [choice.value[0], choice.value[1]]}
         controller={controller}
         onOpenChange={(open, details) => {
-          if (!open && range && choice.value !== null && details.reason !== "item-press") controller.clear();
+          if (open || !range || choice.value === null || details.reason === "item-press") return;
+          // After a person picks only the first day, the fields show the value again.
+          controller.clear();
+          check();
         }}
         onValueChange={(next, details) => {
-          if (details.reason === "imperative") {
-            details.cancel();
-            return;
-          }
-          if (next === null) {
-            noteEmpty();
-            // UI SDK tells it again at each blur of an empty field.
-            if (choice.value === null) return;
-          }
+          if (details.reason === "imperative") return;
+          check();
           if (choice.range !== true) choice.onValueChange(typeof next === "string" ? next : null);
           else choice.onValueChange(Array.isArray(next) ? [next[0], next[1]] : null);
         }}
@@ -180,7 +173,6 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
         weekdayFormat="narrow"
         fixedWeeks
         disabled={disabled}
-        ref={fields}
         className="flex min-w-0 flex-col gap-1"
       >
         {(state) => {

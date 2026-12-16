@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
+import { Button } from '@berberine/shell/ui/button.tsx'
 import { DatePicker, type DatePickerProps } from '@berberine/shell/ui/date-picker.tsx'
 
 type One = Extract<DatePickerProps, { range?: false }>
@@ -121,8 +122,8 @@ export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value:
   await closed()
   await expect(args.onValueChange).toHaveBeenCalledTimes(1)
   await expect(last).toHaveValue('10/20/2026')
-  await userEvent.type(first, '10/14/2026{Enter}')
-  await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-14', '2026-10-20'])
+  await userEvent.type(first, '10/12/2026{Enter}')
+  await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-12', '2026-10-20'])
   await userEvent.clear(first)
   await userEvent.tab()
   await userEvent.clear(last)
@@ -130,6 +131,29 @@ export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value:
   await expect(args.onValueChange).toHaveBeenLastCalledWith(null)
   await expect(first).toHaveValue('')
   await expect(last).toHaveValue('')
+} }
+/** The parent changes the value by itself, also while one field is empty, the DatePicker is off, or a day is past the limit. */
+export const FollowsTheParent: Story = { render: function Render(args) {
+  const [value, setValue] = useState<[string, string] | null>(['2026-10-12', '2026-10-20'])
+  const [off, setOff] = useState(false)
+  return (
+    <>
+      <DatePicker label="Days" range value={value} max="2026-12-31" disabled={off} onValueChange={(next) => { args.onValueChange(next as never); setValue(next) }} />
+      <Button size="sm" onClick={() => { setValue(['2026-11-01', '2026-11-02']) }}>November</Button>
+      <Button size="sm" onClick={() => { setValue(null) }}>None</Button>
+      <Button size="sm" onClick={() => { setOff(true); setValue(['2027-02-01', '2027-02-03']) }}>Off</Button>
+    </>
+  )
+}, play: async ({ canvas, args }) => {
+  const shown = () => canvas.getAllByRole('textbox').map((field) => (field as HTMLInputElement).value)
+  await userEvent.clear(canvas.getByRole('textbox', { name: 'Days first day' }))
+  await userEvent.click(canvas.getByRole('button', { name: 'November' }))
+  await waitFor(async () => { await expect(shown()).toEqual(['11/01/2026', '11/02/2026']) })
+  await userEvent.click(canvas.getByRole('button', { name: 'None' }))
+  await waitFor(async () => { await expect(shown()).toEqual(['', '']) })
+  await userEvent.click(canvas.getByRole('button', { name: 'Off' }))
+  await waitFor(async () => { await expect(shown()).toEqual(['02/01/2027', '02/03/2027']) })
+  await expect(args.onValueChange).toHaveBeenCalledExactlyOnceWith(null)
 } }
 export const HalfARange: Story = { args: { label: 'Days', range: true, value: ['2026-10-12', '2026-10-20'] }, play: async ({ canvas, canvasElement, args }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Days, choose two days' }))
