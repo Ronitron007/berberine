@@ -11,6 +11,14 @@ Run it from the repository root:
 
     node spikes/parts-detect/detect.mjs spikes/installed-widgets spikes/parts-detect/data
 
+Score the stored rules, and the stricter AST pass, against `data/hand-labels.jsonl`. The argument is the
+folder of the 12 widgets (`spikes/installed-widgets` on `spike/installed-widgets` at `672675260a`):
+
+    node data/kit-matching-spike/score-rules.mjs <widgets folder>
+
+The command writes `data/kit-matching-spike/results-rules.json`. `data/component-labels.jsonl` is the
+agent labels for the 80 components (`author` is `grok-agent`). The report is `docs/spikes/kit-matching-rules.md`.
+
 ## Files in `data/`
 
 - `elements.jsonl`: one line for each element. `tag`, `file`, `line`, `how` (`jsx`, or `call` for

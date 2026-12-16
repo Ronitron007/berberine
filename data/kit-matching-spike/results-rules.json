@@ -1,0 +1,389 @@
+{
+  "handLabels": 224,
+  "elements": 1039,
+  "baseline": {
+    "tp": 133,
+    "fp": 44,
+    "fn": 17,
+    "tn": 30,
+    "precision": 0.7514,
+    "recall": 0.8867,
+    "top1OnRealControls": 0.8867,
+    "exactMatch": 0.7277
+  },
+  "refined": {
+    "tp": 135,
+    "fp": 16,
+    "fn": 15,
+    "tn": 58,
+    "precision": 0.894,
+    "recall": 0.9,
+    "top1OnRealControls": 0.9,
+    "exactMatch": 0.8616
+  },
+  "falsePositiveBreakdown": {
+    "plain button with no group role and no data-active": 16,
+    "member button with role=tab, predicted Tabs": 10,
+    "button with data-active, a segment of a hand-made toggle": 2,
+    "button inside a role=group or role=tablist ancestor": 15,
+    "div with role=slider, a custom knob, not an input": 1
+  },
+  "missBreakdown": {
+    "textarea, and the kit has no textarea part": 8,
+    "div with role=group, a hand-made tab row": 7,
+    "div with role=status, a hand-made alert": 2
+  },
+  "falsePositivesDropped": 28,
+  "falsePositivesRemaining": 16,
+  "remainingFalsePositives": [
+    {
+      "widget": "board",
+      "file": "page/library.tsx",
+      "line": 183,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "council",
+      "file": "page/library.tsx",
+      "line": 219,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "health-compass",
+      "file": "page/library.tsx",
+      "line": 605,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "health-compass",
+      "file": "page/library.tsx",
+      "line": 615,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "health-compass",
+      "file": "page/library.tsx",
+      "line": 628,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "health-compass",
+      "file": "page/library.tsx",
+      "line": 638,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "health-compass",
+      "file": "page/library.tsx",
+      "line": 920,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "mulla-daily",
+      "file": "page/library.tsx",
+      "line": 45,
+      "tag": "button",
+      "truth": "member",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "mulla-daily",
+      "file": "page/library.tsx",
+      "line": 48,
+      "tag": "button",
+      "truth": "member",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "music",
+      "file": "page/library.tsx",
+      "line": 624,
+      "tag": "button",
+      "truth": "member",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "tracker",
+      "file": "page/view.tsx",
+      "line": 196,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "tracker",
+      "file": "page/view.tsx",
+      "line": 279,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "tracker",
+      "file": "page/view.tsx",
+      "line": 476,
+      "tag": "button",
+      "truth": "member",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "tracker",
+      "file": "page/view.tsx",
+      "line": 477,
+      "tag": "button",
+      "truth": "member",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "visualizer-3d",
+      "file": "page/library.tsx",
+      "line": 308,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    },
+    {
+      "widget": "visualizer-3d",
+      "file": "page/library.tsx",
+      "line": 409,
+      "tag": "button",
+      "truth": "none",
+      "part": "Button",
+      "cause": "plain button with no group role and no data-active"
+    }
+  ],
+  "droppedByRule": {
+    "role-tab-is-a-member": 10,
+    "data-active-toggle-segment": 2,
+    "button-inside-group-or-tablist": 15,
+    "slider-role-on-non-input": 1
+  },
+  "blast": [
+    {
+      "widget": "ask",
+      "before": 15,
+      "after": 15
+    },
+    {
+      "widget": "board",
+      "before": 24,
+      "after": 18
+    },
+    {
+      "widget": "canvas3d",
+      "before": 1,
+      "after": 1
+    },
+    {
+      "widget": "codex-chess",
+      "before": 6,
+      "after": 4
+    },
+    {
+      "widget": "council",
+      "before": 13,
+      "after": 12
+    },
+    {
+      "widget": "health-compass",
+      "before": 40,
+      "after": 27
+    },
+    {
+      "widget": "mulla-daily",
+      "before": 10,
+      "after": 10
+    },
+    {
+      "widget": "music",
+      "before": 12,
+      "after": 11
+    },
+    {
+      "widget": "portrait",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "widget": "smoke-queue",
+      "before": 0,
+      "after": 0
+    },
+    {
+      "widget": "tracker",
+      "before": 41,
+      "after": 38
+    },
+    {
+      "widget": "visualizer-3d",
+      "before": 15,
+      "after": 15
+    }
+  ],
+  "blastSummary": {
+    "before": {
+      "min": 0,
+      "median": 12.5,
+      "max": 41
+    },
+    "after": {
+      "min": 0,
+      "median": 11.5,
+      "max": 38
+    }
+  },
+  "scan": {
+    "astWalkMs": [
+      {
+        "widget": "ask",
+        "ms": 54.639666000000034,
+        "elementsSeen": 41
+      },
+      {
+        "widget": "board",
+        "ms": 22.449707999999987,
+        "elementsSeen": 99
+      },
+      {
+        "widget": "canvas3d",
+        "ms": 19.91816700000004,
+        "elementsSeen": 39
+      },
+      {
+        "widget": "codex-chess",
+        "ms": 44.37937499999998,
+        "elementsSeen": 28
+      },
+      {
+        "widget": "council",
+        "ms": 12.892165999999975,
+        "elementsSeen": 77
+      },
+      {
+        "widget": "health-compass",
+        "ms": 26.041292,
+        "elementsSeen": 319
+      },
+      {
+        "widget": "mulla-daily",
+        "ms": 27.358292000000006,
+        "elementsSeen": 29
+      },
+      {
+        "widget": "music",
+        "ms": 24.1115420000001,
+        "elementsSeen": 64
+      },
+      {
+        "widget": "portrait",
+        "ms": 13.552458000000001,
+        "elementsSeen": 6
+      },
+      {
+        "widget": "smoke-queue",
+        "ms": 10.520624999999995,
+        "elementsSeen": 0
+      },
+      {
+        "widget": "tracker",
+        "ms": 75.67808300000002,
+        "elementsSeen": 281
+      },
+      {
+        "widget": "visualizer-3d",
+        "ms": 51.118041999999946,
+        "elementsSeen": 55
+      }
+    ],
+    "detectMs": [
+      {
+        "widget": "ask",
+        "ms": 373.08012500000007
+      },
+      {
+        "widget": "board",
+        "ms": 340.1784170000001
+      },
+      {
+        "widget": "canvas3d",
+        "ms": 355.93433300000015
+      },
+      {
+        "widget": "codex-chess",
+        "ms": 359.81375000000025
+      },
+      {
+        "widget": "council",
+        "ms": 346.08220900000015
+      },
+      {
+        "widget": "health-compass",
+        "ms": 382.73862499999996
+      },
+      {
+        "widget": "mulla-daily",
+        "ms": 369.92599999999993
+      },
+      {
+        "widget": "music",
+        "ms": 483.0175839999997
+      },
+      {
+        "widget": "portrait",
+        "ms": 466.58208399999967
+      },
+      {
+        "widget": "smoke-queue",
+        "ms": 402.33250000000044
+      },
+      {
+        "widget": "tracker",
+        "ms": 923.9424589999999
+      },
+      {
+        "widget": "visualizer-3d",
+        "ms": 359.5162499999997
+      }
+    ],
+    "detectTotalMs": 1475.3847909999995
+  },
+  "warningPayload": {
+    "code": "kit-part",
+    "blocking": false,
+    "file": "page/library.tsx",
+    "line": 208,
+    "tag": "button",
+    "part": "Button",
+    "import": "@berberine/shell/ui/button",
+    "message": "This button can be the kit Button."
+  }
+}
