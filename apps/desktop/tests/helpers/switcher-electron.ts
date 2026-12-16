@@ -42,7 +42,15 @@ class FakeWindow extends EventEmitter {
   level: unknown[] = []
   /** The URLs that the webContents of the window loaded. */
   readonly loads: string[] = []
-  readonly contentView = { addChildView: (view: Partial<FakeView>) => { view.owner = this } }
+  /** The first view of the window: the page of a widget window. */
+  page: FakeView | undefined
+  readonly contentView = {
+    addChildView: (view: FakeView) => {
+      view.owner = this
+      this.page ??= view
+    },
+  }
+
   readonly webContents = Object.assign(new EventEmitter(), {
     mainFrame: { name: 'main' },
     isDestroyed: () => this.destroyed,
