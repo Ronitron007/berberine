@@ -9,6 +9,7 @@
     "src/attention.ts",
     "src/gate.ts",
     "src/index.ts",
+    "src/host-stop.ts",
     "src/isolation.ts",
     "src/look.ts",
     "src/records.ts",
