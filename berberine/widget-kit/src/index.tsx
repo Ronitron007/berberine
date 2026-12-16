@@ -165,6 +165,9 @@ type Load =
   | { status: 'removed' }
   | { status: 'ready', text: string }
 
+/** OpenUI dims the content to 0.7 while a query loads. Each change runs the queries again, so the page flickered. */
+const NO_FADE = { opacity: 1 }
+
 function Core({ env }: { env: Env }) {
   const { dw, record, channel, catalog: shellCatalog, Child, pageFailed, openGate } = env
   const [load, setLoad] = useState<Load>({ status: 'loading' })
@@ -320,7 +323,7 @@ function Core({ env }: { env: Env }) {
     body = (
       <ChangeContext.Provider value={changes}>
         <Child root={root}>
-          <Renderer.Content />
+          <Renderer.Content style={NO_FADE} />
           <RefreshBridge dw={dw} queryIdsRef={queryIdsRef} refreshRef={refreshRef} />
           {programErrors.length === 0 ? null : <StateView kind="error" title="The program has errors" detail={programErrors.map((error) => error.message).join(', ')} />}
         </Child>
