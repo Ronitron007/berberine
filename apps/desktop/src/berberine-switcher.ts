@@ -1,12 +1,12 @@
 /**
  * berberine switcher: one window of Electron main that lists the widgets while the operator holds the next key
  * (`switcher` in `docs/specs/switcher.md`). The keys are global keys of `berberine-shortcuts.ts`: the next key
- * ⌃⌥→ and the back key ⌃⌥←. A press opens the switcher with the selection on the second item. While the switcher has
+ * (⌃⌥→ by default) and the back key, its modifiers with ←. A press opens the switcher with the selection on the second item. While the switcher has
  * the keys, the global keys stop (`DesktopShortcuts.holdForSwitcher`), so each press of an arrow key reaches the page as
- * one `keydown` and moves the selection one time only. The page reads the release from the `keyup` events of Control and
- * Alt, and a release picks the selection. A pick uses the open path of the dock for a widget in the dock, and the path
- * of `frontWindow` for a widget that is open on screen. Escape and a loss of focus close the switcher with no pick, and the
- * focus goes back to the widget that had it.
+ * one `keydown` and moves the selection one time only. The page reads the release, the `keyup` of the last held modifier,
+ * and a release picks the selection. A pick uses the open path of the dock for a widget in the dock, and the path
+ * of `frontWindow` for a widget that is open on screen. Escape closes the switcher with no pick, and the focus goes back
+ * to the widget that had it. A loss of focus also closes it, and what took the focus keeps it.
  *
  * The switcher is a `BrowserWindow` of the type `panel`: it takes the keys and the app in front stays in front
  * (`results.switcher_panel` of `dock_spaces`). Electron main makes it once and keeps it hidden between uses, so the first

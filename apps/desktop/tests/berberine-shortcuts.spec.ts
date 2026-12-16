@@ -143,6 +143,20 @@ describe('switcher.settings: the keys of Switch widgets', () => {
     expect(JSON.parse(file()!)).toEqual({})
   })
 
+  it('keeps both old keys and registers neither new key when the write fails', async () => {
+    const { shortcuts, shortcut } = setup(null, { write: () => Promise.reject(new Error('disk full')) })
+    expect(await shortcuts.answer({ op: 'set', id: 'switcher', key: arrow({ control: true, meta: true }) })).toMatchObject({ ok: false, code: 'write-failed' })
+    expect([NEXT, BACK, 'Control+Command+Right', 'Control+Command+Left'].map(shortcut.isRegistered)).toEqual([true, true, false, false])
+  })
+
+  it('gives its keys to another shortcut after Turn off', async () => {
+    const { shortcuts, shortcut, actions } = setup()
+    await shortcuts.answer({ op: 'off', id: 'switcher' })
+    expect(await shortcuts.answer({ op: 'set', id: 'front', key: key('ArrowLeft', { control: true, alt: true }) })).toMatchObject({ ok: true })
+    shortcut.keys.get(BACK)?.()
+    expect([actions.front.mock.calls.length, actions.back.mock.calls.length]).toEqual([1, 0])
+  })
+
   it('registers none of its keys when macOS refuses the back key', async () => {
     const { shortcuts, shortcut } = setup(null, { refused: [BACK] })
     expect(shortcut.isRegistered(NEXT)).toBe(false)

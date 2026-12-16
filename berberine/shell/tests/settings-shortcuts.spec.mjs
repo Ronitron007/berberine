@@ -63,7 +63,7 @@ function press(init) {
 }
 
 describe('window_manager.shortcuts.change: the section Shortcuts', () => {
-  it('shows the note about a key that another app also uses, and a key that macOS refused', () => {
+  it('shows the note about a key that another app also uses, and a key that is not available', () => {
     const refused = { ...shortcuts, rows: [{ ...shortcuts.rows[0], status: 'refused' }, ...shortcuts.rows.slice(1)] }
     const node = document.createElement('div')
     document.body.append(node)
@@ -72,7 +72,7 @@ describe('window_manager.shortcuts.change: the section Shortcuts', () => {
     act(() => { root.render(h(CallProvider, { tools }, h(ShortcutsView, { shortcuts: refused, refresh: () => {} }))) })
     mounted = { root, node }
     expect(node.querySelector('[data-brne=shortcuts-clash-note]')?.textContent).toBe('If another app uses the same key, both react.')
-    expect(node.querySelector('[data-brne=shortcut][data-id=front] [data-brne=shortcut-refused]')?.textContent).toContain('macOS refused this key')
+    expect(node.querySelector('[data-brne=shortcut][data-id=front] [data-brne=shortcut-refused]')?.textContent).toContain('This key is not available')
     expect(node.querySelector('[data-brne=shortcut][data-id=minimise] [data-brne=shortcut-refused]')).toBe(null)
   })
 
