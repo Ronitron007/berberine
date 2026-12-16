@@ -104,7 +104,7 @@ export const PopupInTheSide: Story = {
   },
 }
 
-export const Wide: Story = { render: (args) => <Frame width={640}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
+export const Wide: Story = { parameters: { wide: true }, render: (args) => <Frame width={640}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
   await open()
   await expect(opener()).toBeNull()
   const line = canvas.getByRole('separator', { name: 'Resize History' })
@@ -120,7 +120,7 @@ export const Wide: Story = { render: (args) => <Frame width={640}><SplitView {..
 } }
 
 /** The window gets narrow and wide again. The side keeps its width and its text, and the focus stays in the part. */
-export const WindowChanges: Story = { render: (args) => <Frame width={640}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
+export const WindowChanges: Story = { parameters: { wide: true }, render: (args) => <Frame width={640}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
   canvas.getByRole('separator').focus()
   await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}')
   const width = side().getBoundingClientRect().width

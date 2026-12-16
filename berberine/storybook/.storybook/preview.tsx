@@ -19,9 +19,9 @@ const preview: Preview = {
     const skin = globals['skin'] as Skin
     useLayoutEffect(() => { applySkin(skin) }, [skin])
     // A widget window starts at 320 by 300 points, so each component shows at that size first. In the docs, a story that
-    // opens no popup takes only the height that it needs.
+    // opens no popup takes only the height that it needs. A story for a wide window (`wide`) takes the room that is there.
     return (
-      <div className="bg-card p-4 text-foreground" style={{ width: 320, minHeight: viewMode === 'docs' && parameters['tall'] !== true ? undefined : 300 }}>
+      <div className="bg-card p-4 text-foreground" style={{ width: parameters['wide'] === true ? 'clamp(320px, 100vw, 672px)' : 320, minHeight: viewMode === 'docs' && parameters['tall'] !== true ? undefined : 300 }}>
         <Story />
       </div>
     )
