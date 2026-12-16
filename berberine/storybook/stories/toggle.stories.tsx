@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent } from 'storybook/test'
+import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { Bold, Pin } from '@berberine/shell/ui/icons.tsx'
 import { Toggle } from '@berberine/shell/ui/toggle.tsx'
 
@@ -20,4 +20,11 @@ export const IconOnly: Story = { render: Live, args: { label: 'Bold', hideLabel:
   await expect(args.onPressedChange).toHaveBeenLastCalledWith(true)
   await expect(canvas.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
 } }
-export const Disabled: Story = { args: { disabled: true } }
+export const IconOnlyShowsItsLabel: Story = { render: Live, parameters: { tall: true }, args: { label: 'Bold', hideLabel: true, icon: <Bold /> }, decorators: [(Story) => <div className="pt-12"><Story /></div>], play: async ({ canvas }) => {
+  await userEvent.hover(canvas.getByRole('button', { name: 'Bold' }))
+  await waitFor(async () => { await expect(canvas.getByRole('tooltip')).toBeVisible() }, { timeout: 3000 })
+} }
+export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas, args }) => {
+  await userEvent.click(canvas.getByRole('button', { name: 'Pin' }), { pointerEventsCheck: 0 })
+  await expect(args.onPressedChange).not.toHaveBeenCalled()
+} }

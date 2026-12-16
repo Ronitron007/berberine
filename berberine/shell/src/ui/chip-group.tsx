@@ -52,7 +52,7 @@ function ChipGroup<Value extends string>({ label, hideLabel = false, options, va
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "group inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-input bg-card px-2.5 text-[11px] font-semibold transition-all outline-none",
+              "group inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-input bg-card px-2.5 text-[11px] font-semibold transition-all",
               "hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "data-pressed:border-primary-border data-pressed:bg-primary data-pressed:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-45",
             )}

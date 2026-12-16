@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, fn, userEvent } from 'storybook/test'
+import { expect, fn, userEvent, waitFor } from 'storybook/test'
 import { Columns3, List } from '@berberine/shell/ui/icons.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 
@@ -13,7 +13,16 @@ const Live: Story['render'] = function Render(args) {
   return <SegmentedControl {...args} value={value} onValueChange={(next) => { args.onValueChange(next); setValue(next) }} />
 }
 
-export const Default: Story = { render: Live }
+export const Default: Story = { render: Live, play: async ({ canvas, canvasElement }) => {
+  const mark = canvasElement.querySelector<HTMLElement>('[data-slot=segmented-control-indicator]')
+  const inside = (name: string) => {
+    const [a, b] = [mark?.getBoundingClientRect(), canvas.getByText(name).getBoundingClientRect()]
+    return a !== undefined && a.left <= b.left && a.right >= b.right
+  }
+  await waitFor(async () => { await expect(mark).toBeVisible(); await expect(inside('All')).toBe(true) })
+  await userEvent.click(canvas.getByText('Done'))
+  await waitFor(async () => { await expect(inside('Done')).toBe(true) })
+} }
 export const Keyboard: Story = { render: Live, play: async ({ canvas, args }) => {
   await userEvent.tab()
   await userEvent.keyboard('{ArrowRight}')
@@ -25,4 +34,8 @@ export const Keyboard: Story = { render: Live, play: async ({ canvas, args }) =>
 } }
 export const WithIcons: Story = { render: Live, args: { label: 'View', hideLabel: true, value: 'list', options: [{ value: 'list', label: 'List', icon: <List /> }, { value: 'board', label: 'Board', icon: <Columns3 /> }] } }
 export const FiveOptions: Story = { render: Live, args: { options: ['Backlog', 'To do', 'In progress', 'In review', 'Done'].map((label) => ({ value: label, label })), value: 'In progress' } }
-export const Disabled: Story = { args: { disabled: true } }
+export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas, args }) => {
+  await expect(canvas.getByRole('radio', { name: 'Open' })).toHaveAttribute('aria-disabled', 'true')
+  await userEvent.click(canvas.getByText('Open'), { pointerEventsCheck: 0 })
+  await expect(args.onValueChange).not.toHaveBeenCalled()
+} }

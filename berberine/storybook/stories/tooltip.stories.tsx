@@ -25,6 +25,12 @@ export const NamesAnIconButton: Story = { play: async ({ canvas }) => {
   await userEvent.tab({ shift: true })
   await userEvent.tab()
 } }
+export const LongText: Story = { args: { text: 'aVeryLongFileNameWithNoPlaceToBreakThatIsWiderThanTheWindow.markdown' }, play: async () => {
+  await userEvent.tab()
+  await waitFor(async () => { await expect(screen.getByRole('tooltip')).toBeVisible() })
+  const tip = screen.getByRole('tooltip')
+  await expect(tip.scrollWidth).toBeLessThanOrEqual(tip.clientWidth)
+} }
 export const WithShortcut: Story = { args: { text: 'Send', shortcut: 'mod+enter', children: <Button>Send</Button> }, play: async ({ canvas }) => {
   await userEvent.hover(canvas.getByRole('button', { name: 'Send' }))
   await waitFor(async () => { await expect(screen.getByRole('tooltip')).toBeVisible() }, { timeout: 3000 })

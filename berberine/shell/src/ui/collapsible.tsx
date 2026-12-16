@@ -12,6 +12,7 @@ export interface CollapsibleProps {
   title: string;
   /** Short text at the end of the heading, such as a count. It shows also while the panel is closed. */
   note?: ReactNode;
+  /** The panel. It stays mounted while it is closed, so a field in it keeps its text. */
   children?: ReactNode;
   /** With `open`, the page owns the state. Without it, the panel owns it and starts with `defaultOpen`. */
   open?: boolean;
@@ -33,7 +34,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
     >
       <CollapsibleTrigger
         className={clsx(
-          "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm font-semibold brne-raised transition-colors outline-none",
+          "group flex h-8 w-full min-w-0 items-center gap-2 rounded-md border border-input bg-card px-2.5 text-sm font-semibold brne-raised transition-colors",
           "hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus data-disabled:pointer-events-none data-disabled:opacity-45",
         )}
         data-brne="collapsible-trigger"
@@ -43,6 +44,7 @@ function Collapsible({ title, note, children, open, defaultOpen = false, onOpenC
         <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       </CollapsibleTrigger>
       <CollapsiblePanel
+        keepMounted
         className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-150 data-starting-style:h-0 data-ending-style:h-0 motion-reduce:transition-none"
         data-brne="collapsible-panel"
       >

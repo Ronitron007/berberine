@@ -26,8 +26,8 @@ export const CommandEnterSends: Story = { render: Live, args: { onSubmit: fn(), 
   const box = canvas.getByRole('textbox', { name: 'Message' })
   await userEvent.type(box, 'Hello{Enter}you')
   await expect(args.onSubmit).not.toHaveBeenCalled()
-  await userEvent.keyboard('{Control>}{Enter}{/Control}{Meta>}{Enter}{/Meta}')
-  await expect(args.onSubmit).toHaveBeenCalledWith('Hello\nyou')
+  await userEvent.keyboard(navigator.platform.startsWith('Mac') ? '{Meta>}{Enter}{/Meta}' : '{Control>}{Enter}{/Control}')
+  await expect(args.onSubmit).toHaveBeenCalledExactlyOnceWith('Hello\nyou')
   await expect(box).toHaveValue('Hello\nyou')
   await expect(box).toHaveAccessibleDescription('Command+Enter sends it.')
 } }
@@ -35,4 +35,8 @@ export const Invalid: Story = { args: { value: 'x', error: 'Write at least one s
   await expect(canvas.getByRole('textbox')).toBeInvalid()
   await expect(canvas.getByText('Write at least one sentence.')).toBeVisible()
 } }
-export const Disabled: Story = { args: { disabled: true, value: 'You can not change this.' } }
+export const Disabled: Story = { args: { disabled: true, value: 'You can not change this.' }, play: async ({ canvas, args }) => {
+  await expect(canvas.getByRole('textbox')).toBeDisabled()
+  await userEvent.type(canvas.getByRole('textbox'), 'x')
+  await expect(args.onValueChange).not.toHaveBeenCalled()
+} }

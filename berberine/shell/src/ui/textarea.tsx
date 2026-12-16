@@ -13,7 +13,7 @@ export interface TextareaProps {
   hideLabel?: boolean;
   value: string;
   onValueChange: (value: string) => void;
-  /** Runs on Command+Enter, or on Ctrl+Enter. Enter alone starts a new line. */
+  /** Runs on Command+Enter on a Mac, and on Ctrl+Enter on other systems. Enter alone starts a new line. */
   onSubmit?: (value: string) => void;
   placeholder?: string;
   /** The lines that show when the text is short. The box grows with the text up to 12 lines, and then it scrolls. */
@@ -41,7 +41,7 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
         // `autoResize` sizes the box by its text and ignores `rows`, so the first height is a minimum height.
         style={{ minHeight: `calc(${String(rows)}lh + 0.875rem)` }}
         className={clsx(
-          "max-h-[calc(12lh+0.875rem)] w-full min-w-0 resize-none rounded-md border border-input brne-well px-2.5 py-1.5 text-sm transition-[border-color,opacity] outline-none placeholder:text-muted-foreground",
+          "max-h-[calc(12lh+0.875rem)] w-full min-w-0 resize-none rounded-md border border-input brne-well px-2.5 py-1.5 text-sm transition-[border-color,opacity] placeholder:text-muted-foreground",
           "focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
           "aria-invalid:border-destructive-text disabled:cursor-not-allowed disabled:opacity-45",
         )}

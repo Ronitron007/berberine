@@ -52,7 +52,7 @@ function SegmentedControl<Value extends string>({ label, hideLabel = false, opti
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "relative inline-flex min-w-0 flex-auto items-center justify-center gap-1 rounded-sm px-1 text-xs font-semibold text-muted-foreground transition-colors outline-none [&_svg]:size-3.5 [&_svg]:shrink-0",
+              "relative inline-flex min-w-0 flex-auto items-center justify-center gap-1 rounded-sm px-1 text-xs font-semibold text-muted-foreground transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0",
               "hover:text-foreground data-checked:text-foreground data-disabled:cursor-not-allowed data-disabled:opacity-45",
               "has-focus-visible:outline-2 has-focus-visible:outline-offset-[3px] has-focus-visible:outline-focus focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
             )}

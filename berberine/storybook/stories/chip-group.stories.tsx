@@ -27,4 +27,7 @@ export const OneOrNone: Story = { render: Live, args: { multiple: false }, play:
   await expect(args.onValueChange).toHaveBeenLastCalledWith([])
 } }
 export const WithColors: Story = { render: Live, args: { label: 'Sleep', value: ['deep'], options: [{ value: 'deep', label: 'Deep', color: 'var(--chart-1)' }, { value: 'rem', label: 'REM', color: 'var(--chart-2)' }, { value: 'light', label: 'Light', color: 'var(--chart-3)' }] } }
-export const Disabled: Story = { args: { disabled: true } }
+export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas, args }) => {
+  await userEvent.click(canvas.getByRole('button', { name: /Voice/ }), { pointerEventsCheck: 0 })
+  await expect(args.onValueChange).not.toHaveBeenCalled()
+} }
