@@ -19,6 +19,7 @@ import { Col, Table } from './components/table.tsx'
 import { TextContent } from './components/text-content.tsx'
 import { Button as UiButton } from './ui/button.tsx'
 import { Checkbox as UiCheckbox } from './ui/checkbox.tsx'
+import { Empty as UiEmpty } from './ui/empty.tsx'
 import { Input as UiInput } from './ui/input.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
@@ -209,12 +210,7 @@ const Empty = defineComponent({
   name: 'Empty',
   description: 'Empty state: title and optional hint. Use when a list has no rows.',
   props: z.object({ title: z.string(), hint: z.string().optional() }),
-  component: ({ props }) => (
-    <div className="flex flex-col items-center gap-1 py-4 text-center">
-      <span className="text-sm font-medium">{props.title}</span>
-      {props.hint === undefined ? null : <span className="text-xs text-muted-foreground">{props.hint}</span>}
-    </div>
-  ),
+  component: ({ props }) => <UiEmpty title={props.title} {...(props.hint === undefined ? {} : { hint: props.hint })} />,
 })
 
 // Charts: the schema is here (the parser and the prompt need it); the renderer is in a lazy chunk.
