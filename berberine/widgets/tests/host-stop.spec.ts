@@ -1,9 +1,10 @@
 /**
  * The end of the runtime (`src/host-stop.ts`): a stop of the Host and a reload of the runtime row are no removal of a
- * widget, so a page stream ends with no `removed` frame. Turn off and Remove still send it.
+ * widget, so a page stream ends with no `removed` frame. Turn off and Remove still send it. A call or a disposer that
+ * does not end holds the stop of the Host for less than the 5 s that the Host has.
  * Run: corepack pnpm exec vitest run --root berberine/widgets
  */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context, type Fiber } from '@deepseek-ai/cordis'
@@ -20,6 +21,8 @@ vi.mock('node:worker_threads', async original => ({
 }))
 
 type Route = { path: string, fetch: (request: Request) => Promise<Response> }
+/** The time that a stopping Host has (`PROCESS_SHUTDOWN_TIMEOUT_MS`), less a margin for the other plugins. */
+const STOP_MS = 4_500
 
 let home: string
 let ctx: Context
@@ -52,11 +55,16 @@ afterEach(async () => {
   rmSync(home, { recursive: true, force: true })
 })
 
-const definition = (slug: string): WidgetDefinition => ({ slug, title: slug, program: 'root = Card([])', actions: [] })
+const definition = (slug: string, actions: WidgetDefinition['actions'] = []): WidgetDefinition => ({ slug, title: slug, program: 'root = Card([])', actions })
 
-async function widget(slug: string): Promise<Fiber> {
-  const fiber = ctx.plugin({ name: slug, inject: ['widgets'], apply(owner: Context) { owner.widgets.register(definition(slug)) } })
+/** Load a widget plugin, with `body` in its apply. `row` makes it the Loader row of that id. */
+async function widget(slug: string, body: (owner: Context) => void = () => {}, row?: string, actions?: WidgetDefinition['actions']): Promise<Fiber> {
+  const off = row === undefined ? undefined : ctx.on('internal/plugin', (fiber) => {
+    if (fiber.runtime?.name === slug) Object.assign(fiber, { entry: { id: row, options: { id: row, name: row } } })
+  }, { prepend: true })
+  const fiber = ctx.plugin({ name: slug, inject: ['widgets'], apply(owner: Context) { owner.widgets.register(definition(slug, actions)); body(owner) } })
   await fiber.await()
+  off?.()
   return fiber
 }
 
@@ -65,6 +73,12 @@ async function page(slug: string): Promise<{ text: Promise<string> }> {
   const path = `/api/widgets/${slug}/stream`
   const answer = await routes.get(path)!.fetch(new Request(`http://host${path}`))
   return { text: answer.text() }
+}
+
+async function stopMs(): Promise<number> {
+  const start = performance.now()
+  await ctx.fiber.dispose()
+  return performance.now() - start
 }
 
 describe('the end of the runtime and the page streams', () => {
@@ -92,4 +106,20 @@ describe('the end of the runtime and the page streams', () => {
     await fiber.dispose()
     expect(await open.text).toContain('"removed"')
   })
+})
+
+describe('the time of a stop of the Host', () => {
+  it('does not wait for a long action', async () => {
+    const started = Promise.withResolvers<void>()
+    await widget('slow', undefined, undefined, [{ name: 'run', kind: 'mutation', timeoutMs: 60_000, handler: () => { started.resolve(); return new Promise(() => {}) } }])
+    void ctx.widgets.call('slow', 'run', {}, { caller: 'test' }).catch(() => undefined) // ignore-error: the stop of the Host ends this call
+    await started.promise
+    expect(await stopMs()).toBeLessThan(STOP_MS)
+  }, 15_000)
+  it.each(['row', 'child'] as const)('does not wait for a disposer of the %s that never ends, and does not quarantine it', async (place) => {
+    const stuck = (owner: Context): void => { owner.effect(() => () => new Promise<void>(() => {}), 'hang') }
+    await widget('hang', place === 'row' ? stuck : (owner) => { owner.inject(['widgets'], stuck) }, 'berberine-agent-hang')
+    expect(await stopMs()).toBeLessThan(STOP_MS)
+    expect(existsSync(join(home, 'berberine', 'quarantine.json'))).toBe(false)
+  }, 15_000)
 })

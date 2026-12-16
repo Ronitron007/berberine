@@ -37,6 +37,7 @@ import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { packageHash, readJson, writeJsonSync, type CrashRecord } from './records.ts'
 import { isGateStub, openAgentGate, type GateEntry } from './gate.ts'
+import { hostStopping, limitDisposer } from './host-stop.ts'
 import { CRASH_DISPOSE_LIMIT_MS, DISPOSER_LIMIT_MS, inSlot, outsideSlot, startWatchdog } from './watchdog.ts'
 
 export { packageHash, type BlameMethod, type CrashRecord } from './records.ts'
@@ -45,8 +46,6 @@ export { packageHash, type BlameMethod, type CrashRecord } from './records.ts'
 const WIDGET_ROW = /^berberine-(?:widget|agent)-/
 /** The Loader row ids of agent bundles (`widget_phase2.creation.rows`). */
 const AGENT_ROW = /^berberine-agent-/
-/** The key of the effect meta on a Cordis effect disposer (`symbols.effect` of vendor/cordis/src/utils.ts). */
-const EFFECT_META = Symbol.for('cordis.effect')
 /** The key under which the DSH fail-loud release finds the fatal hooks (`apps/cli/src/profile-boot.ts`). */
 const FATAL_HOOKS = Symbol.for('berberine.fatal.hooks')
 /** One quarantined widget row in `$DSH_HOME/berberine/quarantine.json`. */
@@ -404,10 +403,12 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
    * safe_host.hmr: a disposer of the fiber of `row` did not end in {@link DISPOSER_LIMIT_MS}. Quarantine the row with the
    * hash of its files, and refuse each later write of that fiber (`expiredFiber`). The unload goes on, so the next
    * install works. When the row loads again with the same files, it shows as failed (`wrap`).
+   * At a stop of the Host the limit is shorter, so a slow disposer is no reason for a quarantine.
    */
-  function disposerHung(row: string, fiber: Fiber, label: string): void {
+  function disposerHung(row: string, fiber: Fiber, label: string, stopping: boolean): void {
     expired.add(fiber)
-    if (crashed) return
+    if (stopping) ctx.logger.warn(`widgets: the Host stops and does not wait for a disposer of the row ${rowId(row)} (${label})`)
+    if (crashed || stopping) return
     const root = known.get(row)?.root ?? null
     const reason = `quarantined: a disposer of the row ${rowId(row)} did not end in ${String(DISPOSER_LIMIT_MS)} ms (${label})`.slice(0, 500)
     quarantine.set(row, { row, slugs: slugsOf(row), reason, at: Date.now(), root, hash: root === null ? null : packageHash(root) })
@@ -426,20 +427,8 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
       ctx.logger.error(`widgets: the Cordis fiber of ${row} has no field ${DISPOSER_LIMIT_FIELD}, so its disposers have no time limit (safe_host.hmr)`)
       return
     }
-    fiber.disposerLimit = (task, dispose) => {
-      if (task === undefined) return task
-      const label = (dispose as unknown as { [key: symbol]: { label?: unknown } | undefined })[EFFECT_META]?.label
-      let timer: ReturnType<typeof setTimeout> | undefined
-      return Promise.race([
-        Promise.resolve(task).finally(() => { clearTimeout(timer) }),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(() => {
-            disposerHung(row, fiber, typeof label === 'string' ? label : 'anonymous')
-            resolve()
-          }, DISPOSER_LIMIT_MS)
-        }),
-      ])
-    }
+    fiber.disposerLimit = (task, dispose) => task === undefined ? task
+      : limitDisposer(task, dispose, !crashed && hostStopping(fiber), (label, stopping) => { disposerHung(row, fiber, label, stopping) })
     limitedFibers.add(fiber)
   }
   /**
@@ -480,9 +469,16 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
   const originals = new Map<Runner, Runner['execute']>()
   function wrap(fiber: Fiber): void {
     // Cordis emits `internal/plugin` also when it disposes a fiber, with no uid.
-    if ((fiber as { uid?: unknown }).uid === null) endFailed(fiber)
+    const disposed = (fiber as { uid?: unknown }).uid === null
+    if (disposed) {
+      endFailed(fiber)
+      limitedFibers.delete(fiber)
+    }
     const row = ownRow(fiber)
     const runner = (fiber as unknown as { _runner?: Runner })._runner
+    // A child fiber of a row can inject `widgets` itself. The runtime then waits for its disposers too, so they have the limit.
+    const owner = row === undefined ? widgetRow(fiber) : undefined
+    if (owner !== undefined && !disposed) limitDisposers(fiber, owner)
     if (row === undefined || runner === undefined || originals.has(runner)) return
     limitDisposers(fiber, row)
     const execute = runner.execute
