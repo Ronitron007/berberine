@@ -10,10 +10,11 @@ body {
   --border: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
+/* The head stays over the rows that scroll under it, so its layer is above the layers of `.brnem-face`. */
 .brnem-panel-head {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 10px;
