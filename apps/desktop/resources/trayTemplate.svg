@@ -1,0 +1,7 @@
+<svg width="21" height="16" viewBox="0 0 21 16" xmlns="http://www.w3.org/2000/svg">
+<!-- The pill of icon-macos.svg for the macOS menu bar, in points: 21 by 8, with a 1 point score between its two halves. -->
+<!-- It is thicker than the app icon pill, because that pill is only 6 points high at this width. -->
+<!-- Each straight edge is on a whole point, so it stays sharp at 1x and 2x. -->
+<path d="M10 4H4a4 4 0 0 0 0 8h6z"/>
+<path d="M11 4h6a4 4 0 0 1 0 8h-6z"/>
+</svg>
