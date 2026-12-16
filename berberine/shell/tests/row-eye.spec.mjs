@@ -112,6 +112,17 @@ describe('main_widget.widgets.list: Turn off of a row', () => {
     expect(calls).toEqual(['shown', 'hidden', 'docked'].map((slug) => ({ name: 'turnOff', args: { slug } })))
   })
 
+  it('calls nothing for the second click of a double click, which lands on the next row', async () => {
+    const { node, calls } = render(undefined, [...widgets, docked])
+    const click = (slug, detail) => act(async () => {
+      turnOff(node, slug).dispatchEvent(new MouseEvent('click', { bubbles: true, detail }))
+      await new Promise((done) => { setTimeout(done, 0) })
+    })
+    await click('shown', 1)
+    await click('docked', 2)
+    expect(calls).toEqual([{ name: 'turnOff', args: { slug: 'shown' } }])
+  })
+
   it('calls nothing more while its call waits', async () => {
     let release
     const { node, calls } = render(() => new Promise((done) => { release = () => { done({ content: [], structuredContent: { ok: true } }) } }))

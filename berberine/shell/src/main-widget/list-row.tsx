@@ -40,12 +40,15 @@ function menuItems(widget: Widget, control: RowControl, onOpen: (intent: OpenInt
   return items
 }
 
-/** Turn off of a row that is not off. While a call of the row waits, it is aria-disabled and calls nothing. */
+/**
+ * Turn off of a row that is not off. While a call of the row waits, it is aria-disabled and calls nothing. The row moves
+ * to the group Off after the call, so the second click of a double click lands on the next row: it calls nothing.
+ */
 function RowTurnOff({ control, name }: { control: RowControl, name: string }) {
   const busy = control.busy !== undefined
   return (
     <button type="button" className="brnem-row-tool" aria-disabled={busy} aria-label={`Turn off ${name}`} title={`Turn off ${name}`}
-      onClick={() => { if (!busy) void control.run('turnOff') }} data-brne="row-turn-off">
+      onClick={(event) => { if (!busy && event.detail < 2) void control.run('turnOff') }} data-brne="row-turn-off">
       <PowerOff aria-hidden="true" />
     </button>
   )
