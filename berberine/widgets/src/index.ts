@@ -338,7 +338,8 @@ export class WindowError extends Error {
 
 /**
  * One change of the window data by the operator or an agent ({@link WindowCaller}). `x` and `y` come together, and
- * `width` and `height` come together. `minimised` true puts the window in the dock, and false opens it
+ * `width` and `height` come together. `shown` false hides the window, as Close in the more menu of the header does, and
+ * true shows it (`main_widget.window_state`). `minimised` true puts the window in the dock, and false opens it
  * (`dock.window`). `reset` deletes the position and its choice.
  */
 export interface WindowChange {
@@ -348,19 +349,9 @@ export interface WindowChange {
   y?: number
   width?: number
   height?: number
+  shown?: boolean
   minimised?: boolean
   reset?: true
-}
-
-/**
- * One change of the route `POST /api/widget-windows/<slug>` (`window_manager.route`): a change of the window data, or
- * also `shown`. Only the route takes it: Close in the more menu of the header sends `shown` false. The service method
- * `setWindow` refuses it, so the panel shows and hides a window only with `setWindowShown`, and an agent
- * (`window_set`) can not change the shown state. The route refuses `chipX` and `chipY` as unknown fields
- * (`dock.window.chip`).
- */
-interface WindowRouteChange extends WindowChange {
-  shown?: boolean
 }
 
 /**
@@ -477,8 +468,8 @@ const programSchema = z.object({
   seed: z.string().optional(),
 }).strict()
 /**
- * main_widget.window_state and window_manager.data: the window data of the widget window of a slug. `shown` is the
- * choice of the operator in the main widget. A slug with no record shows: a new widget starts as shown. The Remove of the
+ * main_widget.window_state and window_manager.data: the window data of the widget window of a slug. The operator
+ * and an agent (`window_set`) change `shown`. A slug with no record shows: a new widget starts as shown. The Remove of the
  * operator deletes the record. An agent `widget_remove` keeps it, so a later install of the slug comes up as it was.
  * The other fields are optional, so a record of the format before `wm.store` still reads. A record with no `resizable`
  * has no agent defaults yet: the next live registration of the slug writes them (window_manager.defaults). The stored
@@ -652,19 +643,19 @@ function windowDefaults(slug: string, value: unknown): Registration['window'] {
 }
 
 /**
- * Parse the body of `POST /api/widget-windows/<slug>` (`window_manager.route`) at the boundary.
- * @param route - true for the body of the route: it can also hold `shown`, the Close of the header.
+ * Parse one change of the window data at the boundary: the body of `POST /api/widget-windows/<slug>`
+ * (`window_manager.route`), or a change of the service method `setWindow`. It refuses `chipX` and `chipY` as unknown
+ * fields (`dock.window.chip`).
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
-function parseWindowChange(body: unknown, route = false): WindowRouteChange {
+function parseWindowChange(body: unknown): WindowChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
-  const { layer, locked, x, y, width, height, minimised, reset, ...rest } = body as Record<string, unknown>
-  const { shown, ...others } = rest
-  const unknown = Object.keys(route ? others : rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, minimised, ${route ? 'shown, ' : ''}or reset`)
-  const change: WindowRouteChange = {}
-  if (route && shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
+  const { layer, locked, x, y, width, height, shown, minimised, reset, ...rest } = body as Record<string, unknown>
+  const unknown = Object.keys(rest)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, shown, minimised, or reset`)
+  const change: WindowChange = {}
+  if (shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
   if (minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
@@ -1905,7 +1896,7 @@ export function apply(ctx: Context, config: Config): void {
       requestBody: 'buffered',
       fetch: guarded(async (request) => {
         try {
-          const change = parseWindowChange(await readBody(request), true)
+          const change = parseWindowChange(await readBody(request))
           return json(200, { ok: true, window: await setWindow(slug, change, 'operator') })
         } catch (error) {
           return failure(error)
@@ -2262,23 +2253,25 @@ export function apply(ctx: Context, config: Config): void {
   }
   /**
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
-   * `chosen`. `reset` deletes the position and its choice. `shown` is the Close of the pill (window_manager.pill): it
-   * writes the shown state as the Hide of main does (main_widget.window_state), in the same record write, and `chosen`
-   * does not name it. Only the route gives `shown`, always with `by` `operator`.
+   * `chosen`. `reset` deletes the position and its choice. `shown` writes the shown state as the Show and the Hide of
+   * main do (main_widget.window_state), in the same record write, and `chosen` does not name it. Thus `shown` true also
+   * opens a minimised window, unless the change names `minimised`.
    *
    * window_manager.agent_choices: a value of an agent (`by` is `agent`) takes the place of an operator choice, so its
    * field leaves `chosen`. The change reads the lock at its turn on the write chain, so a lock that lands just before it
-   * refuses a move. A lock does not stop a resize or a minimise (`window_manager.provisional`).
+   * refuses a move. A lock does not stop a resize, a minimise, a Show, or a Hide (`window_manager.provisional`).
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
    *   `not-resizable` for a size of a slug whose window does not resize, `window-locked` for an agent position of a
    *   locked window, and `bad-request` for an agent change with `reset`. A refused change writes nothing.
    */
-  async function setWindow(slug: string, change: WindowRouteChange, by: WindowCaller): Promise<WindowData> {
+  async function setWindow(slug: string, asked: WindowChange, by: WindowCaller): Promise<WindowData> {
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     if (!widgets.has(slug)) throw new WindowError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
-    if (by === 'agent' && change.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
+    if (by === 'agent' && asked.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
     await changeWindow(slug, (current) => {
+      const opens = asked.shown === true && asked.minimised === undefined && current?.minimised === true
+      const change = opens ? { ...asked, minimised: false } : asked
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       if (by === 'agent' && change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
       const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }

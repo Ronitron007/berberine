@@ -568,7 +568,6 @@ export class DesktopWidgetWindows {
       const [x = 0, y = 0] = window.getPosition()
       if (place.x !== x || place.y !== y) this.moveTo(entry, place)
     }
-    if (prev.minimised !== next.minimised) this.present(slug, entry)
   }
 
   /**
@@ -723,7 +722,7 @@ export class DesktopWidgetWindows {
    * Close in the more menu of the header, and a double click of its window button (`window_manager.header`): the window
    * hides at once, and the Host gets `shown` false
    * as an operator choice. This is the Hide of the panel (`main_widget.window_state`), so the window stays hidden through
-   * a Host start and a Turn off and Turn on, until Show in the panel.
+   * a Host start and a Turn off and Turn on, until Show in the panel or a `window_set` of an agent with `shown` true.
    */
   private closeChosen(slug: string): void {
     const entry = this.windows.get(slug)

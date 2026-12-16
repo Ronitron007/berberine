@@ -115,7 +115,7 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(capturePage).not.toHaveBeenCalled()
   })
 
-  it('gives window-hidden for a window that the user hid, and captures nothing', async () => {
+  it('gives window-hidden for a hidden window, and captures nothing', async () => {
     const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), { shown: false })
     expect(await captureWidget('sample', window)).toMatchObject({ ok: false, code: 'window-hidden' })
     expect(capturePage).not.toHaveBeenCalled()

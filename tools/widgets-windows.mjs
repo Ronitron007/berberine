@@ -9,8 +9,8 @@
  *   or removed slug gets the JSON error no-window. A slug unknown to this host gets the 404 of the shared channel.
  * - window_manager.pill: the route takes shown false, the Close of the pill. It writes the shown state as the Hide of
  *   main does: the hello frame and the row of main give hidden, and the other window data and `chosen` stay. Shown true
- *   brings the window back. A shown value that is not true or false gives bad-request. The service method setWindow of
- *   widgetRecords, which the panel and agents use, refuses shown with bad-request. The route refuses shown for main.
+ *   brings the window back, and opens it when it is minimised. A shown value that is not true or false gives
+ *   bad-request. The route refuses shown for main.
  * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
  *   The frames give the dock item of sample with its title and the count, the key of its window.chip. While sample is
  *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
@@ -350,21 +350,15 @@ async function samplePart() {
     closed.status === 200 && closed.body?.ok === true && hasWindow(closed.body.window, { ...want, shown: false }) && hasWindow(afterClose, { ...want, shown: false })
       && closedRows.get('sample')?.window === 'hidden',
     JSON.stringify({ closed: closed.body, afterClose, row: closedRows.get('sample')?.window }))
-  check('the route takes shown true, and the window data is as before the Close',
-    reopened.status === 200 && hasWindow(reopened.body?.window, want) && hasWindow(afterOpen, want),
+  check('the route takes shown true: it opens the minimised window, and the other window data is as before the Close',
+    reopened.status === 200 && hasWindow(reopened.body?.window, { ...want, minimised: false }) && hasWindow(afterOpen, { ...want, minimised: false }),
     JSON.stringify({ reopened: reopened.body, afterOpen }))
+  await windowRoute('sample', { minimised: true }) // Minimise again, as above.
   const badShown = await windowRoute('sample', { shown: 'no' })
-  const serviceShown = await inHost(`
-    try {
-      await loader.ctx.get('widgetRecords').setWindow('sample', { shown: false })
-      return { stored: true }
-    } catch (error) {
-      return { code: error?.code ?? null, message: String(error?.message) }
-    }`)
   const afterRefused = await helloWindow('sample')
-  check('a shown value that is not true or false gives bad-request, and the service method setWindow refuses shown with bad-request',
-    badShown.status === 400 && badShown.body?.error?.code === 'bad-request' && serviceShown?.code === 'bad-request' && hasWindow(afterRefused, want),
-    JSON.stringify({ badShown: badShown.body, serviceShown, afterRefused }))
+  check('a shown value that is not true or false gives bad-request',
+    badShown.status === 400 && badShown.body?.error?.code === 'bad-request' && hasWindow(afterRefused, want),
+    JSON.stringify({ badShown: badShown.body, afterRefused }))
 
   const size = await windowRoute('sample', { width: 400, height: 250 })
   const afterSize = await helloWindow('sample')

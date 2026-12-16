@@ -274,3 +274,47 @@ describe('a minimise by an agent (window_manager.agent_minimise)', () => {
     expect(window.visible).toBe(false)
   })
 })
+
+describe('a Show by an agent (main_widget.window_state)', () => {
+  it('shows a hidden window one time with no focus', async () => {
+    const window = await start()
+    push(windowFrame(false))
+    await settled()
+    expect(window.visible).toBe(false)
+    const before = window.shows
+    push(windowFrame(true))
+    await settled()
+    expect(window.visible).toBe(true)
+    expect(window.shows).toBe(before + 1)
+    expect(window.focuses).toBe(0)
+    expect(host.posts).toEqual([])
+  })
+
+  it('shows the window one time with no focus after an operator Close that waited, when the record ends at shown', async () => {
+    const window = await start()
+    const before = window.shows
+    closeChosen()
+    await vi.waitFor(() => { expect(host.posts).toEqual([{ shown: false }]) })
+    push(windowFrame(false))
+    push(windowFrame(true))
+    await settled()
+    expect(window.visible, 'the Close waits for its answer').toBe(false)
+    answer('stored')
+    await settled()
+    expect(window.visible).toBe(true)
+    expect(window.shows).toBe(before + 1)
+    expect(window.focuses).toBe(0)
+    expect(host.posts).toEqual([{ shown: false }])
+  })
+
+  it('never shows a minimised window that one change hides and takes out of the dock', async () => {
+    const window = await start()
+    push({ type: 'window', slug: SLUG, shown: true, window: { ...DATA, shown: true, minimised: true } })
+    await settled()
+    const before = window.shows
+    push(windowFrame(false))
+    await settled()
+    expect(window.visible).toBe(false)
+    expect(window.shows).toBe(before)
+  })
+})
