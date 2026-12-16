@@ -1,7 +1,9 @@
 /**
  * Fakes of Electron for the specs of the widget switcher (berberine-switcher.spec.ts, berberine-switcher-pick.spec.ts):
  * windows that show, focus, and blur as macOS does for one app, the channel of ipcMain, and one display. A spec mocks
- * `electron` with {@link electron}.
+ * `electron` with {@link electron}. As in Electron on macOS, the focus of a page also makes its window the key window, and
+ * a page has the focus only while its window is the key window. With `fake.lateFocus`, a window sends its `focus` event in
+ * a later turn, as Electron does (`BaseWindow::OnWindowFocus`).
  */
 import { EventEmitter } from 'node:events'
 
@@ -9,13 +11,18 @@ const windows: FakeWindow[] = []
 const listeners = new Map<string, (event: unknown, value: unknown) => void>()
 const focusApp = (_options: unknown) => {}
 class FakeView {
+  owner: FakeWindow | undefined
+  private active = false
   readonly webContents = Object.assign(new EventEmitter(), {
     setWindowOpenHandler: () => {},
     isLoading: () => false,
     isCrashed: () => false,
     isDestroyed: () => false,
-    isFocused: () => false,
-    focus() {},
+    isFocused: () => this.active && this.owner?.focused === true,
+    focus: () => {
+      this.active = true
+      this.owner?.makeKey()
+    },
     close() {},
     loadURL: async (_url: string) => {},
   })
@@ -27,13 +34,23 @@ class FakeWindow extends EventEmitter {
   visible = false
   destroyed = false
   focused = false
+  /** How many times the window became the key window. */
+  keyCount = 0
   /** The calls that show or focus the window, in their order. */
   readonly calls: string[] = []
   bounds: { x: number; y: number; width: number; height: number }
   level: unknown[] = []
   /** The URLs that the webContents of the window loaded. */
   readonly loads: string[] = []
-  readonly contentView = { addChildView: () => {} }
+  /** The first view of the window: the page of a widget window. */
+  page: FakeView | undefined
+  readonly contentView = {
+    addChildView: (view: FakeView) => {
+      view.owner = this
+      this.page ??= view
+    },
+  }
+
   readonly webContents = Object.assign(new EventEmitter(), {
     mainFrame: { name: 'main' },
     isDestroyed: () => this.destroyed,
@@ -79,10 +96,16 @@ class FakeWindow extends EventEmitter {
 
   focus() {
     this.calls.push('focus')
+    this.makeKey()
+  }
+
+  makeKey() {
     if (!this.visible || this.focused) return
     for (const window of windows) if (window !== this && window.focused) window.blur()
     this.focused = true
-    this.emit('focus')
+    this.keyCount += 1
+    if (fake.lateFocus) setImmediate(() => { this.emit('focus') })
+    else this.emit('focus')
   }
 
   blur() {
@@ -96,7 +119,7 @@ class FakeWindow extends EventEmitter {
     this.blur()
   }
 }
-export const fake = { FakeWindow, FakeView, windows, listeners, app: { focus: focusApp } }
+export const fake = { FakeWindow, FakeView, windows, listeners, app: { focus: focusApp }, lateFocus: false }
 
 /** The module `electron` of the fakes. */
 export const electron = {

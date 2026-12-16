@@ -189,8 +189,9 @@ export class WidgetSwitcher {
     // The global keys stop only while the switcher has the keys. Before the focus comes, a press still reaches the
     // global key, and it moves the selection.
     window.on('focus', () => { if (this.window === window && this.current !== undefined) this.hold(true) })
-    // A loss of focus closes the switcher with no pick, as a click in another app does.
-    window.on('blur', () => { if (this.window === window && this.current !== undefined) this.close() })
+    // A loss of focus closes the switcher with no pick, as a click in another app or on a widget does. What took the
+    // focus keeps it.
+    window.on('blur', () => { if (this.window === window) this.finish() })
     const contents = window.webContents
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', (event) => { event.preventDefault() })
@@ -266,7 +267,7 @@ export class WidgetSwitcher {
     this.owner.pick(live.slug, live.docked)
   }
 
-  /** Close the switcher with no pick (`switcher.flow`): Escape, a loss of focus, or the end of its page. */
+  /** Close the switcher with no pick (`switcher.flow`): Escape, or the end of its page. The focus goes back. */
   private close(): void {
     const current = this.current
     if (current === undefined) return

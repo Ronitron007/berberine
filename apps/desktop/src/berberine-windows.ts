@@ -343,9 +343,10 @@ export class DesktopWidgetWindows {
       if (!window.isDestroyed()) page.setBounds(pageBounds(window.getContentBounds()))
     })
     // panel_close_takes_widget_focus: a focus of the window, also from code, gives the keys to the page, not to the
-    // empty webContents of the window.
+    // empty webContents of the window. Electron sends this event late, and the focus of a page also focuses its window.
+    // Thus a window that lost the focus since then does not take it back (focus_loop).
     window.on('focus', () => {
-      if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
+      if (window.isFocused() && !contents.isDestroyed() && !contents.isFocused()) contents.focus()
       if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
     window.once('closed', () => {

@@ -9,6 +9,8 @@
  *   smoke-tile-7, and the page shows that selection. The global keys stop while the switcher has the keys. A release (the
  *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
  *   keys work again.
+ * - A second press and release go back to sample. Both windows had a real focus now, so the hide of the switcher gives the
+ *   focus to smoke-tile-7 before sample takes it. After that, no widget window takes the focus again, and sample has it.
  * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌥ moves the
  *   selection one time, and ← with ⌃⌥ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
  *   window shows.
@@ -159,6 +161,27 @@ async function checkToggle(s, state) {
   return undefined
 }
 
+/** A pick between two windows that each had the focus: each window takes the focus one time, not again and again. */
+async function checkSteady(s) {
+  const opened = await open(s, 'steady', (r) => r.selected === 1 && r.before === TILE)
+  if (opened.failed !== undefined) return opened.failed
+  await s.windows(`function () {
+    const taken = {}
+    globalThis.__switcherFocus = taken
+    for (const [slug, { window }] of this.windows) window.on('focus', () => { taken[slug] = (taken[slug] ?? 0) + 1 })
+    return true
+  }`)
+  await s.keys(RELEASE)
+  await delay(1500)
+  const taken = await s.windows('function () { return globalThis.__switcherFocus }')
+  s.h.note(`switcher steady focus events=${JSON.stringify(taken)}`)
+  if (!(taken?.sample >= 1)) return `switcher: the second release did not give the focus to sample: ${JSON.stringify(taken)}`
+  if (Object.values(taken).some((count) => count > 2)) return `switcher: after a pick, the widget windows take the focus from each other: ${JSON.stringify(taken)}`
+  const end = await s.read()
+  if (end.focused !== 'sample') return `switcher: after the second pick, sample does not have the focus: ${JSON.stringify(end)}`
+  return undefined
+}
+
 /** A pick of a minimised sample takes it out of the dock: its record has minimised false. */
 async function checkDock(s) {
   await s.windows("function () { this.minimiseChosen('sample', true); return true }")
@@ -245,7 +268,7 @@ export async function checkSwitcher(h) {
   const s = switcherRun(h)
   const state = { installed: [], holder: undefined }
   try {
-    return await checkStart(s) ?? await checkToggle(s, state) ?? await checkDock(s) ?? await checkEscape(s) ?? await checkFront(s, state)
+    return await checkStart(s) ?? await checkToggle(s, state) ?? await checkSteady(s) ?? await checkDock(s) ?? await checkEscape(s) ?? await checkFront(s, state)
   } finally {
     await cleanUp(s, state)
   }
