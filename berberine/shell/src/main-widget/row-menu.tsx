@@ -8,6 +8,7 @@
  * @module @berberine/shell/main-widget/row-menu
  */
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 
 /** One item of the menu. */
 export interface MenuItem {
@@ -26,7 +27,8 @@ const EDGE = 8
 
 /**
  * The open menu at `place`. It moves inside the page when it does not fit. `onClose` runs after a choice, Escape, a
- * press outside, or a loss of focus.
+ * press outside, or a loss of focus. It renders in the body: each row has its own layer, so the rows below would cover a
+ * menu inside a row.
  */
 export function RowMenu({ label, items, place, onClose }: { label: string, items: MenuItem[], place: MenuPlace, onClose: () => void }) {
   const node = useRef<HTMLDivElement>(null)
@@ -62,7 +64,7 @@ export function RowMenu({ label, items, place, onClose }: { label: string, items
       buttons[event.key === 'Home' ? 0 : buttons.length - 1]?.focus()
     }
   }
-  return (
+  return createPortal(
     <div ref={node} className="brnem-menu" role="menu" aria-label={label} style={{ left: at.x, top: at.y }} onKeyDown={keys}
       onContextMenu={(event) => { event.preventDefault() }} data-brne="row-menu">
       {items.map((item) => (
@@ -71,6 +73,7 @@ export function RowMenu({ label, items, place, onClose }: { label: string, items
           {item.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   )
 }
