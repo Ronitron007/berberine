@@ -53,6 +53,7 @@ The work has three stages, in this order:
 | The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
 | An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. The switch is not built (`window_manager.agent_choices.protection`). | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
+| An agent can show a hidden widget window. A widget that is turned off stays off. | The operator, 2026-12-16 (`window_manager.agent_show`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
 ## The window data `window_manager.data`
@@ -61,7 +62,7 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 | Field | Values | Default | Who can change it |
 |---|---|---|---|
-| `shown` | `true`, `false` | `true` | The operator, in the panel (`main_widget.window_state`) |
+| `shown` | `true`, `false` | `true` | The operator, in the panel and with Close (`main_widget.window_state`), and an agent (`window_manager.agent_show`) |
 | `layer` | `top`, `normal` | The agent default, else `top` | The operator, and an agent |
 | `locked` | `true`, `false` | `false` | The operator, and an agent |
 | `x`, `y` | Screen points | None. The window uses the default position. | The operator by a drag, and an agent |
@@ -251,6 +252,8 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.pill` added `shown`, and the unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
 
+- `shown` true also sets `minimised` to false, unless the change names `minimised` (`window_manager.agent_show`).
+
 - The route is not under `/api/widgets/<slug>/`. Thus a widget origin does not forward it, and an agent page can not call it (`widgetRoute` in `apps/desktop/src/deepwidgets-origin.ts`).
 
 - `reset` deletes `x`, `y`, and their operator choice. The window then moves to the default position.
@@ -281,7 +284,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - `window_get` gives the window data of a slug, with `chosen`.
 
-- `window_set` changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
+- `window_set` changes `layer`, `locked`, `x` and `y`, `width` and `height`, `shown`, or `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
 
 - An agent can change a field with an operator choice. The field then leaves `chosen` (`window_manager.agent_choices`).
 
@@ -303,7 +306,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - The image is at most 1600 pixels on its longest side. A larger page is scaled down, and the answer says so.
 
-- A hidden window gives the error `window-hidden`. Its next step tells the agent to ask the operator to show the widget.
+- A hidden window gives the error `window-hidden`. When the operator wants to see the widget, its next step tells the agent to call `window_set` with `shown` true.
 
 ## Shortcuts `window_manager.shortcuts`
 
@@ -485,11 +488,29 @@ The operator asked for this on 2026-12-10, on the message board. [Ronitron007/be
 
 - A restore by an agent shows the window with no focus, as `showInactive()` does. The app in front keeps the focus, and the keys of the operator stay in their app.
 
-- A change of `minimised` does not change `shown`. A hidden window stays hidden. The answer of `window_set` gives `shown` false, and the guide tells the agent to ask the operator to show the widget.
+- A change of `minimised` does not change `shown`. A hidden window stays hidden, and the answer of `window_set` gives `shown` false. To show the window, the agent sets `shown` true (`window_manager.agent_show`).
 
 - A lock does not stop a change of `minimised`. A lock stops only a move.
 
 - After the unit `dock.window`, a minimise by an agent puts the item of the widget in the dock and sets `minimisedAt` (`dock.window.items`). A restore by an agent removes the item and clears the dot (`dock.attention`).
+
+## Show and hide by an agent `window_manager.agent_show`
+
+The operator asked for this on 2026-12-16. [Ronitron007/berberine#434](https://github.com/Ronitron007/berberine/pull/434) built it, and it merged on the same day. No smoke run checked it.
+
+- `window_set` takes `shown`. The value `true` shows a hidden window. The value `false` hides it, as Close does.
+
+- The window shows with no focus. The app in front keeps the focus.
+
+- `shown` true also opens a minimised window, as Show in the panel does. When the call also names `minimised` true, the widget shows as its item in the dock.
+
+- `chosen` does not name `shown`. A lock does not stop a change of `shown`.
+
+- The guide tells the agent to show a hidden widget only when the operator asks for it.
+
+- A widget that is turned off stays off. `window_set` gives `no-window`, and only the operator can turn the widget on.
+
+- A hidden widget stays hidden after an agent `widget_remove` and a new install.
 
 ## Auto-minimise `window_manager.auto_minimise`
 
