@@ -1,8 +1,8 @@
 [
   {
-    "version": "0.3.4",
+    "version": "0.3.5",
     "date": "2026-12-16",
-    "notes": "Your agents can now bring back a widget that you hid, when you ask. A widget that you turned off stays off. In the panel, the list of widgets no longer scrolls over the header, and the right-click menu of a widget no longer goes under the rows below it."
+    "notes": "Check for Updates no longer freezes the app: its answer is now a small window of its own. Widget windows no longer flicker after you pick one in the widget switcher. Settings now shows the keys of the switcher, and you can change them or turn them off. The menu bar icon is now the berberine pill. Your agents can now bring back a widget that you hid, when you ask. A widget that you turned off stays off. In the panel, the list of widgets no longer scrolls over the header, and the right-click menu of a widget no longer goes under the rows below it."
   },
   {
     "version": "0.3.3",
