@@ -15,11 +15,11 @@
  */
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PAGE_CATALOG, writePageWidget } from './fixtures/page-widget.mjs'
+import { appKit, gateTools } from './fixtures/page-gates.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'page-rebuild'
@@ -29,45 +29,6 @@ const results = []
 function check(name, ok, detail = '') {
   results.push({ name, ok: Boolean(ok) })
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
-}
-
-/** The real folder of the package `name` that the package folder `from` resolves. */
-function folder(from, name) {
-  const found = (createRequire(join(from, 'package.json')).resolve.paths(name) ?? []).map((path) => join(path, name)).find((path) => existsSync(join(path, 'package.json')))
-  if (found === undefined) throw new Error(`no ${name} from ${from}`)
-  return realpathSync(found)
-}
-
-/** The kit of the page gates as `folders()` of the service `kit` gives it: the core and react-is of the app, no extra. */
-function appKit() {
-  const kit = realpathSync(join(ROOT, 'berberine/widget-kit'))
-  const shell = realpathSync(join(ROOT, 'berberine/shell'))
-  const lang = folder(kit, '@openuidev/react-lang')
-  return {
-    version: 1,
-    core: {
-      'react': folder(kit, 'react'),
-      'react-dom': folder(kit, 'react-dom'),
-      '@types/react': folder(kit, '@types/react'),
-      '@types/react-dom': folder(kit, '@types/react-dom'),
-      '@openuidev/react-lang': lang,
-      'zod': folder(lang, 'zod'),
-      '@berberine/widget-kit': kit,
-      '@berberine/shell': shell,
-    },
-    extras: {},
-    reactIs: folder(shell, 'react-is'),
-  }
-}
-
-/** The oxlint and tsgolint of @berberine/mcp, as the host gates resolve them. */
-function gateTools() {
-  const mcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
-  const tsgolint = createRequire(mcp.resolve('oxlint-tsgolint/package.json'))
-  return {
-    oxlint: join(dirname(mcp.resolve('oxlint/package.json')), 'bin', 'oxlint'),
-    tsgolint: tsgolint.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/tsgolint${process.platform === 'win32' ? '.exe' : ''}`),
-  }
 }
 
 try {
