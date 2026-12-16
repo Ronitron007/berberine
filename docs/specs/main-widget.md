@@ -158,7 +158,7 @@ These rules apply to the list:
 
 - A row is 40 points high. It shows the icon on its colour at 26 points, the title, and the chip value in muted text. The row shows nothing else at rest.
 
-- On hover or keyboard focus, the row shows two flat buttons at its end: the eye and Details. The eye keeps `dock.eye.rules`. In the group Off, Turn on takes the place of the eye.
+- On hover or keyboard focus, the row shows three flat buttons at its end: Turn off, the eye, and Details. The eye keeps `dock.eye.rules`. In the group Off, Turn on takes the place of Turn off and the eye. The operator asked for Turn off on the row on 2026-12-17. The unit `main.row_turn_off` builds it.
 
 - A click on the body of a row does the main job of its group. In dock or Hidden, the window comes on screen, as Show does. On screen, the window comes to the front and gets focus. Needs attention opens the detail. Off does nothing.
 
