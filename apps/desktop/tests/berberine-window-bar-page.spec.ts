@@ -32,7 +32,7 @@ describe('the header page', () => {
     expect(PAGE).toContain('content="default-src \'none\'; style-src \'unsafe-inline\'"')
     expect(PAGE).not.toMatch(/<script/i)
     const at = (name: string) => PAGE.indexOf(`data-bar="${name}"`)
-    const order = ['header', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise', 'close']
+    const order = ['header', 'window-button', 'title', 'lock-mark', 'layer-mark', 'more', 'menu', 'layer', 'reset', 'minimise']
     expect(order.map(at).every(index => index > -1)).toBe(true)
     expect(order.map(at)).toEqual([...order.map(at)].sort((a, b) => a - b))
     // No red and yellow circles, and no control that locks a window (window_manager.header).
@@ -74,7 +74,7 @@ describe('the header page', () => {
 
   it('gives each control and the mark a tooltip that says what a click does, as a label and not as a title', () => {
     expect(tip('window-button')).toBe(WINDOW_BUTTON_TOOLTIP)
-    expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise. Double-click to close.')
+    expect(WINDOW_BUTTON_TOOLTIP).toBe('Click to minimise.')
     expect(tip('layer-mark')).toBe(LAYER_MARK_TOOLTIP)
     expect(LAYER_MARK_TOOLTIP).toMatch(/click to show it only on this desktop/i)
     expect(tip('more')).toBe(MORE_TOOLTIP)
@@ -93,11 +93,11 @@ describe('the header page', () => {
     expect(PAGE.split('M12 17v5')).toHaveLength(2)
   })
 
-  it('names the four menu items Show on All Desktops, Reset Position, Minimise, and Close, with no Lock Position', () => {
+  it('names the three menu items Show on All Desktops, Reset Position, and Minimise, with no Close and no Lock Position', () => {
     const item = /role="menuitem(?:checkbox)?" data-bar="([a-z]+)"[^>]*>.*?<span>([^<]+)<\/span>/g
     const items = [...PAGE.matchAll(item)].map(match => [match[1], match[2]])
-    expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise'], ['close', 'Close']])
-    expect(WIDGET_MENU_HEIGHT).toBe(132)
+    expect(items).toEqual([['layer', 'Show on All Desktops'], ['reset', 'Reset Position'], ['minimise', 'Minimise']])
+    expect(WIDGET_MENU_HEIGHT).toBe(106)
   })
 })
 

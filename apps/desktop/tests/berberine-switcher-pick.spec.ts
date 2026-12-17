@@ -59,8 +59,8 @@ describe('a pick through the windows of Electron main', () => {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           const hello = {
-            type: 'hello', slugs: ['sample', 'docked', 'hidden'],
-            windows: { sample: { ...DATA, shown: true }, docked: { ...DATA, shown: true, minimised: true, minimisedAt: 5 }, hidden: { ...DATA, shown: false } },
+            type: 'hello', slugs: ['sample', 'docked'],
+            windows: { sample: DATA, docked: { ...DATA, minimised: true, minimisedAt: 5 } },
             chips: { sample: { title: 'Sample', value: '7' } },
           }
           controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(hello)}\n\n`))

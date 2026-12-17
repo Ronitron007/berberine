@@ -38,7 +38,7 @@ const READ = `function () {
   const win = (slug) => {
     const entry = this.windows.get(slug)
     return entry === undefined || entry.window.isDestroyed() ? null : {
-      visible: entry.window.isVisible(), focused: entry.window.isFocused(), shown: entry.shown,
+      visible: entry.window.isVisible(), focused: entry.window.isFocused(),
       minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised ?? null,
     }
   }
@@ -222,7 +222,7 @@ async function checkEscape(s) {
   await delay(500)
   const after = await s.read()
   s.h.note(`switcher escape before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
-  const same = (r) => JSON.stringify([r.sample, r.tile].map((w) => w === null ? null : { visible: w.visible, shown: w.shown, minimised: w.minimised, host: w.host }))
+  const same = (r) => JSON.stringify([r.sample, r.tile].map((w) => w === null ? null : { visible: w.visible, minimised: w.minimised, host: w.host }))
   if (same(before) !== same(after) || after.pending.length > 0) return `switcher: Escape changed a window or wrote a choice: ${JSON.stringify({ before, after })}`
   if (opened.read.before !== null && after.focused !== opened.read.before) return `switcher: after Escape the focus did not go back to ${opened.read.before}: ${JSON.stringify(after)}`
   return undefined

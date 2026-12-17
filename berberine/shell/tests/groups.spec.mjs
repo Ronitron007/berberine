@@ -9,20 +9,17 @@ import { groupBatch, groupOf, groupWidgets, listItems, rowJob } from '../src/mai
 import { defaultGlyph } from '../src/main-widget/look-icon.tsx'
 import { STARTER_ICONS, suggestIcons } from '../src/main-widget/look-pickers.tsx'
 
-const row = (slug, kind, window, extra = {}) => ({ slug, title: slug, status: kind === 'failed' ? { kind, reason: 'it threw' } : { kind }, ...(window === undefined ? {} : { window }), ...extra })
-const live = (slug) => row(slug, 'live', 'shown')
-const docked = (slug) => row(slug, 'live', 'shown', { windowData: { minimised: true } })
-const hidden = (slug) => row(slug, 'live', 'hidden')
+const row = (slug, kind, minimised, extra = {}) => ({ slug, title: slug, status: kind === 'failed' ? { kind, reason: 'it threw' } : { kind }, ...(minimised === undefined ? {} : { windowData: { minimised } }), ...extra })
+const live = (slug) => row(slug, 'live', false)
+const docked = (slug) => row(slug, 'live', true)
 const off = (slug) => row(slug, 'turned-off', undefined, { turnedOff: true })
 
 describe('main_widget.widgets.list: the group of a widget', () => {
-  it('puts a failed widget in Needs attention, a shown window On screen, a minimised window In dock, a hidden window in Hidden, and a widget that is off in Off', () => {
-    expect(groupOf(row('a', 'failed', 'shown'))).toBe('attention')
+  it('puts a failed widget in Needs attention, an open window in On screen, a minimised window in Minimised, and a widget that is off in Off', () => {
+    expect(groupOf(row('a', 'failed', false))).toBe('attention')
+    expect(groupOf(row('a2', 'failed', true))).toBe('attention')
     expect(groupOf(live('b'))).toBe('on-screen')
-    expect(groupOf(row('b2', 'live', 'shown', { windowData: { minimised: false } }))).toBe('on-screen')
-    expect(groupOf(docked('c'))).toBe('in-dock')
-    expect(groupOf(hidden('d'))).toBe('hidden')
-    expect(groupOf(row('d2', 'live', 'hidden', { windowData: { minimised: true } }))).toBe('hidden')
+    expect(groupOf(docked('c'))).toBe('minimised')
     expect(groupOf(off('e'))).toBe('off')
   })
 
@@ -32,22 +29,21 @@ describe('main_widget.widgets.list: the group of a widget', () => {
   })
 
   it('orders the groups, keeps the order of the host in each group, and gives no empty group', () => {
-    const groups = groupWidgets([off('o'), hidden('h1'), live('s'), hidden('h2'), row('f', 'failed', 'shown')])
+    const groups = groupWidgets([off('o'), docked('m1'), live('s'), docked('m2'), row('f', 'failed', false)])
     expect(groups.map((group) => [group.id, group.name, group.widgets.map((widget) => widget.slug)])).toEqual([
       ['attention', 'Needs attention', ['f']],
       ['on-screen', 'On screen', ['s']],
-      ['hidden', 'Hidden', ['h1', 'h2']],
+      ['minimised', 'Minimised', ['m1', 'm2']],
       ['off', 'Off', ['o']],
     ])
   })
 
-  it('gives Hide all to On screen, Show all to In dock and Hidden, and the row job of each group', () => {
-    expect(groupBatch('on-screen')).toEqual({ action: 'hide', keepMinimised: false })
-    expect(groupBatch('in-dock')).toEqual({ action: 'show', keepMinimised: false })
-    expect(groupBatch('hidden')).toEqual({ action: 'show', keepMinimised: true })
+  it('gives Minimise all to On screen, Open all to Minimised, and the row job of each group', () => {
+    expect(groupBatch('on-screen')).toBe('minimise')
+    expect(groupBatch('minimised')).toBe('open')
     expect(groupBatch('attention')).toBeUndefined()
     expect(groupBatch('off')).toBeUndefined()
-    expect([row('a', 'failed', 'shown'), live('b'), docked('c'), hidden('d'), off('e')].map(rowJob)).toEqual(['details', 'front', 'show', 'show', undefined])
+    expect([row('a', 'failed', false), live('b'), docked('c'), off('d')].map(rowJob)).toEqual(['details', 'front', 'open', undefined])
   })
 })
 
@@ -57,7 +53,7 @@ describe('main_widget.widgets.list: the items of the list', () => {
     const items = listItems(widgets, '', false)
     expect(items.map((item) => item.kind === 'head' ? `head:${item.group.id}:${String(item.closed)}` : `${item.widget.slug}:${item.place}:${String(item.visible)}`)).toEqual([
       'head:on-screen:false', 'alpha:only:true',
-      'head:in-dock:false', 'beta:first:true', 'gamma:middle:true', 'delta:last:true',
+      'head:minimised:false', 'beta:first:true', 'gamma:middle:true', 'delta:last:true',
       'head:off:true', 'omega:only:false',
     ])
     expect(listItems(widgets, '', true).find((item) => item.kind === 'row' && item.widget.slug === 'omega').visible).toBe(true)
@@ -66,7 +62,7 @@ describe('main_widget.widgets.list: the items of the list', () => {
   it('keeps a row for each widget that the filter hides, last and not visible, and opens Off for a query', () => {
     const items = listItems(widgets, 'gam', false)
     expect(items.map((item) => item.kind === 'head' ? `head:${item.group.id}` : `${item.widget.slug}:${String(item.visible)}`)).toEqual([
-      'head:in-dock', 'gamma:true', 'alpha:false', 'beta:false', 'delta:false', 'omega:false',
+      'head:minimised', 'gamma:true', 'alpha:false', 'beta:false', 'delta:false', 'omega:false',
     ])
     expect(listItems(widgets, 'omega', false).filter((item) => item.kind === 'row' && item.visible).map((item) => item.widget.slug)).toEqual(['omega'])
   })

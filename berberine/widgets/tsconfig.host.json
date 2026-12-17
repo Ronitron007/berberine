@@ -20,8 +20,7 @@
     "src/watchdog.ts",
     "src/watchdog-worker.ts",
     "src/window-data.ts",
-    "src/window-legacy.ts",
-    "src/window-shown.ts"
+    "src/window-legacy.ts"
   ],
   "references": [
     {

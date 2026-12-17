@@ -45,10 +45,10 @@
  * the host Loader must change the rev in that open row: the stream of main carries each change of another widget
  * (main_widget.widgets), and the open row reads widget again. The row of sample shows its state viewer, Turn off, and
  * no Remove. Turn off and Turn on in the page change its status.
- * Hide in the row hides the window of sample, and the row shows Hidden. Show shows the window again (main_widget.window_state).
+ * Minimise in the row minimises the window of sample, and the row shows Minimised. Open opens the window again (main_widget.window_state).
  * After each click of the layer switch of the row, the menu of the header shows the new check mark, and the mark of the
- * header follows. Close in the more menu of the header of sample hides the window, and the row
- * shows Hidden. Show in the row shows it again (window_manager.header).
+ * header follows. Minimise in the more menu of the header of sample makes the row show Minimised, and a click on its
+ * dock item opens the window (window_manager.header).
  * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
  * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
  * makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the lock
@@ -87,7 +87,7 @@
  * and the agents under a closed Advanced. Then checkMainRows checks the list of the Widgets tab (unit main.rows,
  * tools/smoke-main-rows.mjs): the groups of sample, a click on its row, the row at rest and on hover, real pointer clicks
  * on the eye (dock.eye.rules, tools/smoke-main-eye.mjs), the front with focus, the look popover of the detail
- * (dock.look.panel), 12 widgets with Hide all and Show all of a group, and a failed widget whose Reload reinstalls it.
+ * (dock.look.panel), 12 widgets with Minimise all and Open all of a group, and a failed widget whose Reload reinstalls it.
  * The check saves list-12.png, look.png, and failed.png in $TMPDIR/berberine-main-rows/. At the end, Quit in the tab bar must end the app through before-quit,
  * unless a later check of the run needs the app (main_widget.panel).
  * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
@@ -109,9 +109,9 @@
  * With DSH_SMOKE_SWITCHER=1, tools/smoke-switcher.mjs checks the widget switcher (switcher): it calls the handler of the
  * next key, sends the keys of the switcher page, and checks the list, the pick, Escape, and the front app.
  * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
- * floating window for main. The action hide of main hides the window of sample (main_widget.window_state). The check
- * kills the host, and after the hello of the new host the window is still hidden. Turn off and Turn on give sample a
- * new window, and it stays hidden. The action show shows it again.
+ * floating window for main. The action minimise of main minimises sample (main_widget.window_state). The check
+ * kills the host, and after the hello of the new host sample is still minimised. Turn off and Turn on give sample a
+ * new window, and it stays minimised. The action open opens it again.
  * It turns the sample row off through the host plugin manager and finds that window closed.
  * With DSH_SMOKE_WM=1, the check reads the header of the window of sample (window_manager.bar, window_manager.header,
  * window_manager.move). The window has a header view over its top 28 points and a page view under it, each in its own
@@ -120,18 +120,17 @@
  * main. At rest, the header shows the title Sample and no control, and the all-desktops mark of the layer top. With the
  * hook point in the window, the window button and the more button show too. Each control and each mark has its
  * tooltip. A click of the more button opens the menu under the header, at the right edge: the view grows down, the full
- * width of the window. The menu has Show on All Desktops, Reset Position, Minimise, and Close, and no Lock Position.
+ * width of the window. The menu has Show on All Desktops, Reset Position, and Minimise, and no Close and no Lock Position.
  * The hook point outside the window closes the menu. A right click on the header opens the same menu. The check saves
  * rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-header/: the page with the header view over
  * it. With another app in front, the hook point rests on the all-desktops mark, and the header draws its label
  * (tools/smoke-wm-tips.mjs, $TMPDIR/berberine-wm-tips/tips.png). Escape, a press in the clear part of the grown view,
  * and a press on the page each close the menu and change no window data.
  * After window_set of an agent changes the layer and the lock, the open menu shows the new check mark, the all-desktops
- * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 120,
+ * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 100,
  * the more button opens a native menu with the same items, and each item works through its click function (a script
  * can not drive the mouse in a native menu). The check
- * saves small-80.png. A double click of the window button hides the window, the record has shown false, and the window
- * never becomes a chip. A single click makes the chip after the click wait of 300 ms, and the record has minimised
+ * saves small-80.png. One click of the window button makes the chip at once, and the record has minimised
  * true. A double click on the drag area of the header makes the chip. Clicks in the header view (mouse events of
  * webContents.sendInputEvent) work the more button and the items: Show on All Desktops makes isAlwaysOnTop() and
  * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
@@ -148,9 +147,8 @@
  * change of the displays (the check of Electron main that the screen events call) stores nothing. A position and the
  * layer normal from the header, and the lock of the route, stay through Turn off and Turn on: the new window of sample has them. The check
  * kills the host and clicks Show on All Desktops in the gap: the choice waits in Electron main, reaches the next host,
- * and the hello of that host does not undo it. Close in the menu hides the window: the window is not visible, and the
- * record of the host has shown false. After Turn off and Turn on, the new window stays hidden. The action show of main
- * shows it again.
+ * and the hello of that host does not undo it. Minimise in the menu makes the chip. After Turn off and Turn on, the new
+ * window stays minimised. The action open of main opens it again.
  * Minimise in the menu puts the window of sample in the dock (dock.window, tools/smoke-dock-window.mjs): the window
  * hides, the record of the host has minimised true, and the dock shows 8 points from the right edge of the work area,
  * in the middle, with one item in the colour of sample. A second minimised widget gives two items, the older one at the
@@ -167,7 +165,8 @@
  * of the page in device pixels, with pixels of more than one color. The page is the window less the header. Its text
  * item must give the size of the PNG. With the controls of the header shown, the image must be the same as with them
  * hidden. Under a window that covers it, the window of sample must give the same image.
- * After the Hide of main, the tool must give window-hidden with its next step, and main must give unknown-widget.
+ * After the Minimise of main, the tool must give the image of the page with the new count, the window must stay
+ * minimised, and main must give unknown-widget.
  * After an add of sample, the next image must differ from the image before it. A second widget from the template must
  * give its own image, not the image of sample.
  * A window of 2400 by 1500 points must give an image with a longest side of 1600 pixels, and its text item must give
@@ -205,7 +204,7 @@
  * must install the canvas by itself at its first start (canvas.ship): its window must show, the profile must have its
  * built page, the seed record must name it, and widget_install of an agent must give mode-off. Then the modes go on, and
  * the check installs the seed folder berberine/mcp/widget/seed/canvas over MCP (canvas.board).
- * The render check must pass, and the window of canvas must show. With the window hidden by the Hide of main, six
+ * The render check must pass, and the window of canvas must show. With canvas minimised by the Minimise of main, six
  * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
  * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
@@ -374,7 +373,7 @@ const WM_HEADER_HEIGHT = 28
 /** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
 const WM_NATIVE_MENU_ITEMS = JSON.stringify([
   ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
-  ['Minimise', false, true, true], ['Close', false, true, true],
+  ['Minimise', false, true, true],
 ])
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
@@ -1137,7 +1136,7 @@ async function setSample(enabled, deadline) {
   return result?.application === 'applied' ? undefined : `windows: the sample row did not turn ${enabled ? 'on' : 'off'}: ${JSON.stringify(result)}`
 }
 
-/** Call the action Show or Hide of main for `slug` in the host, as the row control of the page does. Gives the result. */
+/** Call the action open or minimise of main for `slug` in the host, as the row control of the page does. Gives the result. */
 async function mainWindowAction(action, slug, deadline) {
   const out = await hostWidgets(deadline, `async (widgets, action, slug) => widgets.call('main', action, { slug }, { caller: 'smoke-windows' })`, [action, slug])
   note(`windows main ${action} ${slug}=${JSON.stringify(out?.result)}`)
@@ -1155,28 +1154,28 @@ async function panelLock(locked, deadline) {
 }
 
 /**
- * main_widget.window_state: the action Hide of main hides the window of sample. After a kill of the host, the hello of
- * the new host keeps it hidden: the host stored the choice. Show brings it back.
+ * main_widget.window_state: the action minimise of main minimises sample. After a kill of the host, the hello of
+ * the new host keeps it minimised: the host stored the choice. The action open brings it back.
  */
 async function checkWindowState(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
-  const hidden = await mainWindowAction('hide', 'sample', deadline)
-  if (hidden?.ok !== true || hidden.window !== 'hidden') return `windows: the action hide of main did not hide sample: ${JSON.stringify(hidden)}`
+  const down = await mainWindowAction('minimise', 'sample', deadline)
+  if (down?.ok !== true || down.windowData?.minimised !== true) return `windows: the action minimise of main did not minimise sample: ${JSON.stringify(down)}`
   let shown = await waitWindowShown('sample', false, soon())
-  if (shown !== false) return `windows: after hide, the window of sample ${shown === null ? 'is gone' : 'still shows'}`
+  if (shown !== false) return `windows: after minimise, the window of sample ${shown === null ? 'is gone' : 'still shows'}`
   const hellos = await withWidgetWindows(deadline, countHellos())
   const kill = await killHost('windows')
   const until = Math.min(deadline, Date.now() + 60_000)
   if (!await waitForNewHost(kill.pid, until)) return 'windows: no new host after the kill'
   const failed = await waitHello(hellos, until)
   if (failed !== undefined) return failed
-  // The hello of the new host gave the shown state. A host that did not store it says shown, and the window shows.
+  // The hello of the new host gave the minimised state. A host that did not store it says open, and the window shows.
   shown = await windowShown('sample', deadline)
   await delay(1000)
   const later = await windowShown('sample', deadline)
   note(`windows after the host restart: new host=${String(hostPid)} sample shown=${String(shown)} 1 s later=${String(later)}`)
-  if (shown !== false || later !== false) return `windows: after a host restart, the window of sample is not hidden (${String(shown)}, then ${String(later)})`
-  // checks_miss_new_hidden_window: Turn off and Turn on give sample a new window. Its `added` frame says hidden, so the
+  if (shown !== false || later !== false) return `windows: after a host restart, the window of sample is not minimised: it shows (${String(shown)}, then ${String(later)})`
+  // checks_miss_new_hidden_window: Turn off and Turn on give sample a new window. Its `added` frame says minimised, so the
   // new window loads and does not show.
   for (const enabled of [false, true]) {
     const turned = await setSample(enabled, deadline)
@@ -1187,11 +1186,11 @@ async function checkWindowState(deadline) {
   await delay(3000)
   const freshLater = await windowShown('sample', deadline)
   note(`windows after Turn off and Turn on: sample shown=${String(fresh)} 3 s later=${String(freshLater)}`)
-  if (fresh !== false || freshLater !== false) return `windows: after Turn off and Turn on, the new window of hidden sample is not hidden (${String(fresh)}, then ${String(freshLater)})`
-  const back = await mainWindowAction('show', 'sample', deadline)
-  if (back?.ok !== true || back.window !== 'shown') return `windows: the action show of main did not show sample: ${JSON.stringify(back)}`
+  if (fresh !== false || freshLater !== false) return `windows: after Turn off and Turn on, the new window of minimised sample shows (${String(fresh)}, then ${String(freshLater)})`
+  const back = await mainWindowAction('open', 'sample', deadline)
+  if (back?.ok !== true || back.windowData?.minimised !== false) return `windows: the action open of main did not open sample: ${JSON.stringify(back)}`
   shown = await waitWindowShown('sample', true, soon())
-  return shown === true ? undefined : `windows: after show, the window of sample does not show (${String(shown)})`
+  return shown === true ? undefined : `windows: after open, the window of sample does not show (${String(shown)})`
 }
 
 async function checkWindows(deadline) {
@@ -1257,7 +1256,7 @@ async function checkWindows(deadline) {
  * client rectangle of one element of the header page, from a script in the header view. `header()` gives the title,
  * and for each control and each mark whether it shows inside the view and its tooltip. `click(name)` puts the hook
  * point in the window, waits for the controls, and sends a mouse down and up at the center of the control or the
- * mark. For an item of the more menu (`layer`, `reset`, `minimise`, `close`), it opens the menu with the more
+ * mark. For an item of the more menu (`layer`, `reset`, `minimise`), it opens the menu with the more
  * button first and waits for the menu. `clicks(name, count, gap)` sends `count` clicks to one control, `gap` ms apart,
  * with the click count of a double click for the second. `drag(delta)` puts the hook point on the drag area of the
  * header, sends a mouse down, moves the hook point by `delta`, and sends a mouse up. `post(change)` sends one change to
@@ -1396,10 +1395,10 @@ function wmMain(deadline, body) {
       if (failed !== undefined) return failed
       if (!(await until((wm) => wm.menu, 3000)).ok) return 'a click of the more button did not open the menu'
       // The menu shows when the header page gets the state of Electron main, and the view has its new size.
-      return (await inView('close')) === null ? 'the menu of the header does not show its items inside the view' : undefined
+      return (await inView('minimise')) === null ? 'the menu of the header does not show its items inside the view' : undefined
     }
     const click = async (name) => {
-      if (!['layer', 'reset', 'minimise', 'close'].includes(name)) {
+      if (!['layer', 'reset', 'minimise'].includes(name)) {
         if (!(await hoverWindow()).ok) return 'the header does not show its controls with the hook point in the window'
         return press(name)
       }
@@ -1522,7 +1521,7 @@ async function checkWmSteps(deadline) {
     ?? await checkWmDisplayMove(deadline)
     ?? await checkWmTurnOn(deadline)
     ?? await checkWmHostDown(deadline)
-    ?? await checkWmClose(deadline)
+    ?? await checkWmMinimiseKept(deadline)
     ?? await checkWmDock({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, findWidgetPage, evaluate, saveWmShot, temp, note })
     ?? await checkWmAttention({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, saveWmShot, temp, note })
   if (failed !== undefined) return failed
@@ -1553,8 +1552,8 @@ async function checkWmSteps(deadline) {
  * the size of the page in device pixels (innerWidth and innerHeight times devicePixelRatio of the page), and its pixels
  * are not all one color. The page is the window less the header (window_manager.header). With the controls of the
  * header shown, the image is the same as with them hidden: the image holds only the page. A window that another window
- * covers gives the image of the page too. After the Hide of main, the tool gives window-hidden with a next step that
- * tells the agent to call window_set with shown true. main gives unknown-widget.
+ * covers gives the image of the page too. With sample minimised, the tool gives the image of the page with its newest
+ * state, and the window stays minimised (window_manager.one_state.rules). main gives unknown-widget.
  */
 async function checkWmScreenshot(deadline) {
   const call = await mcpClient(deadline)
@@ -1598,23 +1597,38 @@ async function checkWmScreenshot(deadline) {
   await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); return until((wm) => !wm.hover, 3000)')
   const failed = await checkWmScreenshotBehind(deadline, shoot, clean, viewOf)
   if (failed !== undefined) return failed
-  // main_widget.window_state: after the Hide of the operator, the tool gives window-hidden, with the next step to show it.
-  const hide = await mainWindowAction('hide', 'sample', deadline)
-  if (hide?.ok !== true) return `wm screenshot: the action hide of main did not hide sample: ${JSON.stringify(hide)}`
-  const refused = await shoot('sample')
-  const back = await mainWindowAction('show', 'sample', deadline)
-  const again = await waitWindowShown('sample', true, Math.min(deadline, Date.now() + 15_000))
-  note(`wm screenshot hidden: ${JSON.stringify({ error: refused.error, image: refused.image !== undefined, show: back?.ok, shown: again })}`)
-  if (!refused.isError || refused.image !== undefined || refused.error?.code !== 'window-hidden' || !/call window_set with shown true/.test(String(refused.error?.nextStep))) {
-    return `wm screenshot: after the Hide of main, widget_screenshot did not give window-hidden with its next step: ${JSON.stringify(refused.error ?? refused.text)}`
-  }
-  if (back?.ok !== true || again !== true) return `wm screenshot: the action show of main did not show sample again: ${JSON.stringify({ back, again })}`
+  const minimised = await checkWmScreenshotMinimised(deadline, call, shoot, clean)
+  if (minimised !== undefined) return minimised
   const main = await shoot('main')
   note(`wm screenshot main: ${JSON.stringify(main.error)}`)
   if (!main.isError || main.image !== undefined || main.error?.code !== 'unknown-widget') return `wm screenshot: widget_screenshot of main did not give unknown-widget: ${JSON.stringify(main.error ?? main.text)}`
   return await checkWmScreenshotFresh(deadline, call, shoot)
     ?? await checkWmScreenshotLarge(deadline, shoot, view.scale)
     ?? checkWmScreenshotCrash(deadline, shoot)
+}
+
+/**
+ * window_manager.one_state.rules: widget_screenshot of minimised sample. A state write while sample is minimised must
+ * show in the image: it has the size of `clean`, the image with sample on screen, and other pixels. The window must stay
+ * minimised through the capture. Then the action open of main opens it again.
+ */
+async function checkWmScreenshotMinimised(deadline, call, shoot, clean) {
+  const down = await mainWindowAction('minimise', 'sample', deadline)
+  if (down?.ok !== true || await waitWindowShown('sample', false, Math.min(deadline, Date.now() + 15_000)) !== false) return `wm screenshot: the action minimise of main did not minimise sample: ${JSON.stringify(down)}`
+  const added = await call('tools/call', { name: 'widget_call', arguments: { slug: 'sample', action: 'add', args: { by: 1 } } })
+  await delay(1000)
+  const shot = await shoot('sample')
+  const after = await wmMain(deadline, 'const { visible, chip, host } = read(); return { visible, chip, minimised: host?.minimised }')
+  const image = shot.image === undefined ? undefined : await decodePng(shot.image.data)
+  const size = image === undefined ? undefined : { width: image.width, height: image.height }
+  const diff = image !== undefined && image.width === clean.width && image.height === clean.height ? pixelDiff(clean, image) : undefined
+  const back = await mainWindowAction('open', 'sample', deadline)
+  const again = await waitWindowShown('sample', true, Math.min(deadline, Date.now() + 15_000))
+  note(`wm screenshot minimised: ${JSON.stringify({ added: added?.isError !== true, error: shot.error, size, diff, after, open: back?.ok, again })}`)
+  if (diff === undefined || diff === 0 || oneColor(image)) return `wm screenshot: widget_screenshot of minimised sample did not give the image of its page after a state write: ${JSON.stringify({ error: shot.error, size, diff })}`
+  if (after?.visible !== false || after.minimised !== true) return `wm screenshot: the capture of minimised sample changed its window: ${JSON.stringify(after)}`
+  if (back?.ok !== true || again !== true) return `wm screenshot: the action open of main did not open sample again: ${JSON.stringify({ back, again })}`
+  return undefined
 }
 
 /**
@@ -1740,8 +1754,8 @@ async function checkWmScreenshotCrash(deadline, shoot) {
  * the all-desktops mark shows. The window is not locked, so the lock mark hides. Each control and each mark have a
  * tooltip that says what a click does. On hover, the window button and the more button show, and the header stays the top 28 points of
  * the window. A click of the more button opens the menu under the header, at the right edge: the view grows down,
- * the full width of the window. The menu has Show on All Desktops with a check mark, Reset Position, Minimise, and
- * Close, and no Lock Position. The hook point outside the window closes the menu and hides the controls. A right
+ * the full width of the window. The menu has Show on All Desktops with a check mark, Reset Position, and Minimise,
+ * and no Close and no Lock Position. The hook point outside the window closes the menu and hides the controls. A right
  * click on the drag area of the header opens the same menu, and starts no drag. The check saves rest.png, hover.png,
  * and menu.png of the window of sample.
  */
@@ -1755,8 +1769,8 @@ async function checkWmHeader(deadline) {
   if (shownAtRest['layer-mark'] !== true) return `wm: at rest, the header of a window with the layer top does not show the all-desktops mark: ${JSON.stringify(shownAtRest)}`
   if (rest.header.lockParts !== 0 || shownAtRest['lock-mark'] !== false) return `wm: the header has a lock control, or the lock mark of an unlocked window: ${JSON.stringify(rest.header)}`
   const tips = rest.header.tips ?? {}
-  const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise', 'close'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
-  if (tips['window-button'] !== 'Click to minimise. Double-click to close.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
+  const untipped = ['window-button', 'lock-mark', 'layer-mark', 'more', 'layer', 'reset', 'minimise'].filter((name) => typeof tips[name] !== 'string' || tips[name].trim() === '')
+  if (tips['window-button'] !== 'Click to minimise.' || untipped.length > 0 || !['layer-mark', 'more'].every((name) => /click/i.test(tips[name] ?? ''))) {
     return `wm: a control or a mark of the header has no tooltip that says what a click does: ${JSON.stringify({ untipped, tips })}`
   }
   await saveWmShot('rest.png', rest.shot)
@@ -1789,8 +1803,8 @@ async function checkWmHeader(deadline) {
   const box = menu.box
   if (!isRect(box) || box.y < WM_HEADER_HEIGHT || Math.abs(box.x + box.width - (bounds.width - 4)) > 0.5) return `wm: the menu is not under the header at the right edge of the window: ${JSON.stringify({ box, window: bounds })}`
   const items = JSON.stringify(menu.items.map((item) => [item.name, item.text, item.checked, item.shown]))
-  const want = JSON.stringify([['layer', 'Show on All Desktops', 'true', true], ['reset', 'Reset Position', null, true], ['minimise', 'Minimise', null, true], ['close', 'Close', null, true]])
-  if (items !== want) return `wm: the menu of the header does not show only Show on All Desktops, Reset Position, Minimise, and Close: ${items}`
+  const want = JSON.stringify([['layer', 'Show on All Desktops', 'true', true], ['reset', 'Reset Position', null, true], ['minimise', 'Minimise', null, true]])
+  if (items !== want) return `wm: the menu of the header does not show only Show on All Desktops, Reset Position, and Minimise: ${items}`
   if (menu.closed !== true || !sameRect(menu.after, headerRect)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
   // A right click on the drag area opens the same menu, as the more button does, and starts no drag.
@@ -1899,20 +1913,18 @@ function sameRect(a, b) {
 
 /**
  * window_manager.header (small window): a window too small for the menu in the window opens the same items as a
- * native menu, which macOS draws outside the window. The check makes the page of sample 80 by 80, then 200 by 120: the
+ * native menu, which macOS draws outside the window. The check makes the page of sample 80 by 80, then 200 by 100: the
  * window is the header higher. At each size, the hook point goes on the more button, as the mouse of the operator
  * before a click. A click of the more button then opens the native menu with Show on All Desktops (a check mark), Reset
- * Position, Minimise, and Close, each enabled, and no Lock Position. The view stays the header. A script can not drive
+ * Position, and Minimise, each enabled, and no Close and no Lock Position. The view stays the header. A script can not drive
  * the mouse in a native menu, so the check closes it with closePopup and runs each item with its click function, as a
  * choice does: Show on All Desktops makes isAlwaysOnTop() false, then true again. Reset Position moves the window from a stored position to the default position, and
- * the record has no position. Minimise makes the window a chip, and a click on the chip shows the window again. Close
- * hides the window, the record of the host has shown false, and the action show of main shows it again. At 80 by 80,
- * the check saves small-80.png: the window with the header. capturePage holds no native menu, and this Mac gives a
+ * the record has no position. Minimise makes the window a chip, and a click on the chip opens the window again.
+ * At 80 by 80, the check saves small-80.png: the window with the header. capturePage holds no native menu, and this Mac gives a
  * script no screen capture. Then the page gets its size of 320 by 300 back.
  */
 async function checkWmSmallWindow(deadline) {
-  const soon = () => Math.min(deadline, Date.now() + 15_000)
-  for (const size of [{ width: 80, height: 80 }, { width: 200, height: 120 }]) {
+  for (const size of [{ width: 80, height: 80 }, { width: 200, height: 100 }]) {
     const tall = size.height + WM_HEADER_HEIGHT
     const opened = await wmMain(deadline, `
       setPage(${String(size.width)}, ${String(size.height)})
@@ -1938,7 +1950,7 @@ async function checkWmSmallWindow(deadline) {
     const closeAndRestore = () => wmMain(deadline, 'for (let i = 0; i < 20 && barEntry()?.popup !== undefined; i += 1) { barEntry().popup.closePopup(window); await sleep(250) } setPage(320, 300); return true').catch(() => undefined)
     if (opened?.ok !== true || items !== WM_NATIVE_MENU_ITEMS || opened.menu !== false) {
       await closeAndRestore()
-      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with only Show on All Desktops, Reset Position, Minimise, and Close: ${JSON.stringify({ items, menu: opened?.menu })}`
+      return `wm: at ${String(size.width)} by ${String(size.height)}, the more button did not open the native menu with only Show on All Desktops, Reset Position, and Minimise: ${JSON.stringify({ items, menu: opened?.menu })}`
     }
     if (!sameRect(opened.barBounds, headerRect) || opened.hover !== true) {
       await closeAndRestore()
@@ -1981,41 +1993,28 @@ async function checkWmSmallWindow(deadline) {
       const opened = chipped.ok ? await clickItem('sample') : 'no dock item'
       const back = await until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)
       steps.push({ label: 'Minimise', ok: chipped.ok && back.ok, chip: chipped.value.chip, opened, visible: back.value.visible })
-      if (!(await hoverWindow()).ok) return { failed: 'the header does not show its controls in the small window after the dock', steps }
-      const failed = await choose('Close')
-      if (failed !== undefined) return { failed, steps }
-      const hidden = await until((wm) => !wm.visible && wm.pending === null, 5000)
-      steps.push({ label: 'Close', ok: hidden.ok, visible: hidden.value.visible })
       hover({ x: -100000, y: -100000 })
       return { steps }`)
     note(`wm small ${String(size.width)}x${String(size.height)} items: ${JSON.stringify(chosen)}`)
-    const record = await hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
-    const back = await mainWindowAction('show', 'sample', deadline)
-    const shown = await waitWindowShown('sample', true, soon())
     const restored = await wmMain(deadline, `setPage(320, 300); return until((wm) => wm.bounds.width === 320 && wm.bounds.height === ${String(300 + WM_HEADER_HEIGHT)} && wm.visible, 5000)`)
     if (chosen?.failed !== undefined) return `wm: at ${String(size.width)} by ${String(size.height)}: ${String(chosen.failed)}: ${JSON.stringify(chosen.steps)}`
     const wrong = chosen?.steps?.find((step) => !step.ok)
-    if (chosen?.steps?.length !== 5 || wrong !== undefined) return `wm: at ${String(size.width)} by ${String(size.height)}, the item ${String(wrong?.label)} of the native menu did not work: ${JSON.stringify(chosen)}`
-    if (record?.shown !== false) return `wm: at ${String(size.width)} by ${String(size.height)}, Close in the native menu did not write shown false: ${JSON.stringify(record)}`
-    if (back?.ok !== true || shown !== true || restored?.ok !== true) return `wm: the window of sample did not come back with a page of 320 by 300 after the native menu: ${JSON.stringify({ back, shown, restored: restored?.value?.bounds })}`
+    if (chosen?.steps?.length !== 4 || wrong !== undefined) return `wm: at ${String(size.width)} by ${String(size.height)}, the item ${String(wrong?.label)} of the native menu did not work: ${JSON.stringify(chosen)}`
+    if (restored?.ok !== true) return `wm: the window of sample did not come back with a page of 320 by 300 after the native menu: ${JSON.stringify({ restored: restored?.value?.bounds })}`
   }
   return undefined
 }
 
 /**
- * window_manager.header (window button, click wait, double click on the header). The double click comes first: when
- * the window button acts at once on the first click, the double click makes the chip, and this step fails first.
- * - A double click of the window button (two clicks 120 ms apart, inside the click wait) hides the window, and the
- *   record of the host has shown false. The window never becomes a chip: for 1 s after the clicks, Electron main has no
- *   chip and no minimised choice. The action show of main shows the window again.
- * - A single click of the window button does nothing during the click wait of 300 ms: 150 ms after the click, the
- *   window still shows and has no chip. Then the window becomes the chip, and the record has minimised true. A click on
- *   the chip shows the window again.
+ * window_manager.header (window button, double click on the header).
+ * - A click of the window button makes the chip, and the record has minimised true. A click on the chip opens the
+ *   window again.
+ * - A double click of the window button (two clicks 120 ms apart) makes the chip too, and the second click does not
+ *   open the window again.
  * - A double click on the drag area of the header makes the chip, and the record has minimised true. A click on the
- *   chip shows the window again.
+ *   chip opens the window again.
  */
 async function checkWmWindowButton(deadline) {
-  const soon = () => Math.min(deadline, Date.now() + 15_000)
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
     if (read().chip === null) return { ok: true }
@@ -2024,48 +2023,22 @@ async function checkWmWindowButton(deadline) {
     hover({ x: -100000, y: -100000 })
     return until((wm) => wm.visible && wm.chip === null && wm.host?.minimised === false && wm.pending === null, 5000)`)
 
-  const double = await wmMain(deadline, `
-    const failed = await clicks('window-button', 2, 120)
-    if (failed !== undefined) return { failed }
-    hover({ x: -100000, y: -100000 })
-    let chip = false
-    let minimised = false
-    for (const end = Date.now() + 1000; Date.now() < end; await sleep(25)) {
-      const wm = read()
-      if (wm.chip !== null) chip = true
-      if (wm.minimised || wm.pending?.minimised === true) minimised = true
-    }
-    const hidden = await until((wm) => !wm.visible && wm.pending === null, 5000)
-    return { chip, minimised, ok: hidden.ok, visible: hidden.value.visible, host: hidden.value.host }`)
-  const doubleRecord = await recordOf()
-  note(`wm window button double click: ${JSON.stringify({ double, record: doubleRecord })}`)
-  if (double?.failed !== undefined) return `wm: ${String(double.failed)}`
-  const doubleProblems = []
-  if (double?.chip !== false || double.minimised !== false) doubleProblems.push(`the window became a chip: ${JSON.stringify(double)}`)
-  if (double?.ok !== true || double.visible !== false || doubleRecord?.shown !== false) doubleProblems.push(`it did not hide the window with shown false in the record: ${JSON.stringify({ double, record: doubleRecord })}`)
-  const unchipped = await unchip()
-  const back = await mainWindowAction('show', 'sample', deadline)
-  const shown = await waitWindowShown('sample', true, soon())
-  if (doubleProblems.length > 0) return `wm: a double click of the window button: ${doubleProblems.join('; ')}`
-  if (unchipped?.ok !== true || back?.ok !== true || shown !== true) return `wm: the action show of main did not show the window again after the double click: ${JSON.stringify({ unchipped, back, shown })}`
-
-  const single = await wmMain(deadline, `
-    const failed = await clicks('window-button', 1, 0)
-    if (failed !== undefined) return { failed }
-    await sleep(150)
-    const early = read()
-    hover({ x: -100000, y: -100000 })
-    const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
-    return { early: { visible: early.visible, chip: early.chip !== null, minimised: early.minimised }, ok: chipped.ok, chip: chipped.value.chip }`)
-  const singleRecord = await recordOf()
-  note(`wm window button single click: ${JSON.stringify({ single, record: singleRecord })}`)
-  if (single?.failed !== undefined) return `wm: ${String(single.failed)}`
-  const problems = []
-  if (single?.early?.visible !== true || single.early.chip !== false || single.early.minimised !== false) problems.push(`a single click of the window button acted before the click wait of 300 ms ended: ${JSON.stringify(single?.early)}`)
-  if (single?.ok !== true || singleRecord?.minimised !== true) problems.push(`a single click of the window button did not make the chip with minimised true in the record: ${JSON.stringify({ single, record: singleRecord })}`)
-  const reopened = await unchip()
-  if (reopened?.ok !== true) return `wm: a click on the chip did not show the window again after a single click of the window button: ${JSON.stringify({ problems, reopened })}`
-  if (problems.length > 0) return `wm: ${problems.join('; ')}`
+  for (const [name, count] of [['a click', 1], ['a double click', 2]]) {
+    const clicked = await wmMain(deadline, `
+      const failed = await clicks('window-button', ${String(count)}, 120)
+      if (failed !== undefined) return { failed }
+      hover({ x: -100000, y: -100000 })
+      const chipped = await until((wm) => !wm.visible && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
+      await sleep(500)
+      const later = read()
+      return { ok: chipped.ok, chip: chipped.value.chip, visible: later.visible, minimised: later.host?.minimised }`)
+    const record = await recordOf()
+    note(`wm window button ${name}: ${JSON.stringify({ clicked, record })}`)
+    if (clicked?.failed !== undefined) return `wm: ${String(clicked.failed)}`
+    const reopened = await unchip()
+    if (clicked?.ok !== true || clicked.visible !== false || clicked.minimised !== true || record?.minimised !== true) return `wm: ${name} of the window button did not make the chip with minimised true in the record: ${JSON.stringify({ clicked, record })}`
+    if (reopened?.ok !== true) return `wm: a click on the chip did not open the window again after ${name} of the window button: ${JSON.stringify(reopened)}`
+  }
 
   const area = await wmMain(deadline, `
     const at = await onHeader()
@@ -2177,24 +2150,21 @@ async function checkWmLockMarkSteps(deadline) {
 }
 
 /**
- * window_manager.header: Close in the menu hides the window. It is the Hide of the panel (main_widget.window_state): the
- * record of the host has shown false, and after Turn off and Turn on the new window of sample stays hidden. Then the
- * action show of main shows the window again. The check gathers each finding, so a failed run names each one.
+ * window_manager.one_state: Minimise in the menu of the header puts sample in the dock, and the record of the host has
+ * minimised true. After Turn off and Turn on, the new window of sample stays minimised. Then the action open of main
+ * opens it. The check gathers each finding, so a failed run names each one.
  */
-async function checkWmClose(deadline) {
+async function checkWmMinimiseKept(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
-  const closed = await wmMain(deadline, `
-    const failed = await click('close')
+  const down = await wmMain(deadline, `
+    const failed = await click('minimise')
     if (failed !== undefined) return { failed }
-    const hidden = await until((wm) => !wm.visible && !wm.menu && wm.pending === null, 5000)
-    return { ok: hidden.ok, visible: hidden.value.visible, menu: hidden.value.menu, pending: hidden.value.pending }`)
-  note(`wm close: ${JSON.stringify(closed)}`)
-  if (closed?.failed !== undefined) return `wm: ${String(closed.failed)}`
+    const chipped = await until((wm) => !wm.visible && !wm.menu && wm.chip?.shown === true && wm.host?.minimised === true && wm.pending === null, 5000)
+    return { ok: chipped.ok, visible: chipped.value.visible, menu: chipped.value.menu, chip: chipped.value.chip, host: chipped.value.host }`)
+  note(`wm minimise in the menu: ${JSON.stringify(down)}`)
+  if (down?.failed !== undefined) return `wm: ${String(down.failed)}`
   const problems = []
-  if (closed?.visible !== false) problems.push(`Close did not hide the window: ${JSON.stringify(closed)}`)
-  const record = await hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
-  note(`wm record after Close: ${JSON.stringify(record)}`)
-  if (record?.shown !== false) problems.push(`the record of the host does not have shown false: ${JSON.stringify(record)}`)
+  if (down?.ok !== true) problems.push(`Minimise did not make the chip with minimised true at the host: ${JSON.stringify(down)}`)
   for (const enabled of [false, true]) {
     const turned = await setSample(enabled, deadline)
     if (turned !== undefined) return `wm: ${turned}`
@@ -2202,13 +2172,20 @@ async function checkWmClose(deadline) {
   let fresh = null
   for (const until = soon(); Date.now() < until && fresh === null; await delay(200)) fresh = await windowShown('sample', deadline)
   await delay(3000)
-  const later = await windowShown('sample', deadline)
-  note(`wm after Close, Turn off, and Turn on: sample shown=${String(fresh)} 3 s later=${String(later)}`)
-  if (fresh !== false || later !== false) problems.push(`after Turn off and Turn on, the new window of sample is not hidden (${String(fresh)}, then ${String(later)})`)
-  const back = await mainWindowAction('show', 'sample', deadline)
+  const later = await wmMain(deadline, 'const { visible, chip, host } = read(); return { visible, chip, minimised: host?.minimised }')
+  note(`wm after Minimise, Turn off, and Turn on: sample shown=${String(fresh)} 3 s later=${JSON.stringify(later)}`)
+  if (fresh !== false || later?.visible !== false || later.chip?.shown !== true || later.minimised !== true) problems.push(`after Turn off and Turn on, the new window of sample is not minimised: ${JSON.stringify({ fresh, later })}`)
+  // capture_never_shown: this window was never on screen, as each minimised window after an app start.
+  const shot = await (await mcpClient(deadline))('tools/call', { name: 'widget_screenshot', arguments: { slug: 'sample' } })
+  const data = shot?.content?.find((item) => item?.type === 'image')?.data
+  const image = data === undefined ? undefined : await decodePng(data)
+  const still = await windowShown('sample', deadline)
+  note(`wm screenshot of a window that was never on screen: ${JSON.stringify({ error: shot?.structuredContent?.error ?? null, width: image?.width, height: image?.height, still })}`)
+  if (image === undefined || oneColor(image) || still !== false) problems.push(`widget_screenshot of a minimised window that was never on screen gave no image of its page: ${JSON.stringify({ error: shot?.structuredContent?.error ?? null, oneColor: image === undefined ? null : oneColor(image), shown: still })}`)
+  const back = await mainWindowAction('open', 'sample', deadline)
   const shown = await waitWindowShown('sample', true, soon())
-  if (back?.ok !== true || shown !== true) problems.push(`the action show of main did not show the window again: ${JSON.stringify({ back, shown })}`)
-  return problems.length === 0 ? undefined : `wm: Close in the menu of the header: ${problems.join('; ')}`
+  if (back?.ok !== true || shown !== true) problems.push(`the action open of main did not open the window again: ${JSON.stringify({ back, shown })}`)
+  return problems.length === 0 ? undefined : `wm: Minimise in the menu of the header: ${problems.join('; ')}`
 }
 
 /**
@@ -3451,7 +3428,7 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
 }
 
 /**
- * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is hidden, the
+ * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is minimised, the
  * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
  */
 async function checkCanvas(deadline) {
@@ -3518,8 +3495,8 @@ async function checkCanvas(deadline) {
   const records = async (args = {}) => (await tool('widget_call', { slug, action: 'get', args })).body?.result?.records ?? []
 
   const start = await tool('widget_changes', {})
-  if (await mainWindowAction('hide', slug, deadline) === undefined) return 'canvas: the Hide of main gave no result'
-  if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not hide'
+  if (await mainWindowAction('minimise', slug, deadline) === undefined) return 'canvas: the Minimise of main gave no result'
+  if (await waitWindowShown(slug, false, soon()) !== false) return 'canvas: the window of canvas did not minimise'
   const timings = []
   for (const [action, args] of hiddenCalls) {
     const at = Date.now()
@@ -3534,11 +3511,11 @@ async function checkCanvas(deadline) {
   if (JSON.stringify(ids) !== JSON.stringify(['a', 'ab', 'ab.label', 'b', 't'])) return `canvas: get does not hold the records of the hidden calls: ${JSON.stringify(ids)}`
   if (await windowShown(slug, deadline) !== false) return 'canvas: the window showed during the hidden calls'
 
-  if (await mainWindowAction('show', slug, deadline) === undefined) return 'canvas: the Show of main gave no result'
-  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas did not show again'
+  if (await mainWindowAction('open', slug, deadline) === undefined) return 'canvas: the Open of main gave no result'
+  if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas did not open again'
   const shown = await waitShapes(hidden.length, Math.min(deadline, Date.now() + 2_000))
-  note(`canvas after show shapes=${String(shown)} records=${String(hidden.length)}`)
-  if (shown !== hidden.length) return `canvas: the board shows ${String(shown)} shapes 2 s after the Show, not ${String(hidden.length)}`
+  note(`canvas after open shapes=${String(shown)} records=${String(hidden.length)}`)
+  if (shown !== hidden.length) return `canvas: the board shows ${String(shown)} shapes 2 s after the Open, not ${String(hidden.length)}`
   // The store can hold the records while a bad record stops each frame, so the pixels must change too.
   await delay(500)
   const shownShot = await shootPage()
@@ -3547,8 +3524,8 @@ async function checkCanvas(deadline) {
     for (let at = 0; at < shownShot.pixels.length; at += 4) if (shownShot.pixels[at] !== emptyShot.pixels[at] || shownShot.pixels[at + 1] !== emptyShot.pixels[at + 1] || shownShot.pixels[at + 2] !== emptyShot.pixels[at + 2]) changed += 1
   }
   const share = changed / Math.max(1, shownShot.width * shownShot.height)
-  note(`canvas after show pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
-  if (share < 0.01) return `canvas: the board did not draw the shapes after the Show: ${(share * 100).toFixed(2)}% of the pixels changed`
+  note(`canvas after open pixels changed=${share.toFixed(4)} size=${String(shownShot.width)}x${String(shownShot.height)}`)
+  if (share < 0.01) return `canvas: the board did not draw the shapes after the Open: ${(share * 100).toFixed(2)}% of the pixels changed`
 
   const session = await cdpSession(page.webSocketDebuggerUrl, soon())
   try {
@@ -4065,8 +4042,7 @@ function mainReadExpression() {
     remove: row.querySelector('[data-brne=remove]') !== null,
     window: row.querySelector('[data-brne=window]')?.dataset.window ?? null,
     windowText: row.querySelector('[data-brne=window]')?.textContent ?? null,
-    show: row.querySelector('[data-brne=show]') !== null,
-    hide: row.querySelector('[data-brne=hide]') !== null,
+    button: ['open', 'minimise'].find((name) => row.querySelector('[data-brne=' + name + ']') !== null) ?? null,
     layer: row.querySelector('[data-brne=layer]')?.dataset.layer ?? null,
     layerSwitch: row.querySelector('[data-brne=layer-switch]')?.getAttribute('aria-checked') ?? null,
     locked: row.querySelector('[data-brne=lock]')?.dataset.locked ?? null,
@@ -5237,40 +5213,25 @@ async function checkMainPage(target, closed, deadline) {
     if (!changed.ok) return `main: after ${button}, the status of sample is not ${status}: ${JSON.stringify(changed.value)}`
   }
 
-  // main_widget.window_state: Hide in the row of sample hides its floating window, and the row shows Hidden with Show.
-  // Show shows the window again, and the row shows Shown with Hide.
-  for (const [button, window, text, visible] of [['hide', 'hidden', 'Hidden', false], ['show', 'shown', 'Shown', true]]) {
+  // main_widget.window_state: Minimise in the row of sample minimises its window, and the row shows Minimised with Open.
+  // Open opens the window again, and the row shows On screen with Minimise.
+  for (const [button, window, text, visible] of [['minimise', 'minimised', 'Minimised', false], ['open', 'on-screen', 'On screen', true]]) {
     if (await clickMain(target, `[data-brne=widget-row][data-slug=sample] [data-brne=${button}]`, deadline) !== true) {
       return `main: no ${button} in the row of sample: ${JSON.stringify(sampleRow((await pollMain(target, Date.now() + 1000, () => true)).value))}`
     }
-    const other = button === 'hide' ? 'show' : 'hide'
-    const changed = await pollMain(target, soon(), (value) => sampleRow(value)?.window === window && sampleRow(value)?.windowText === text && sampleRow(value)?.[other] === true)
+    const other = button === 'minimise' ? 'open' : 'minimise'
+    const changed = await pollMain(target, soon(), (value) => sampleRow(value)?.window === window && sampleRow(value)?.windowText === text && sampleRow(value)?.button === other)
     const shown = await waitWindowShown('sample', visible, soon())
     note(`main ${button}=${JSON.stringify({ row: sampleRow(changed.value), problems: changed.value?.problems, windowShown: shown })}`)
     if (!changed.ok) return `main: after ${button}, the row of sample does not show ${text} with ${other}: ${JSON.stringify(sampleRow(changed.value) ?? changed.value)}`
     if (shown !== visible) return `main: after ${button}, the window of sample ${visible ? 'does not show' : 'still shows'} (${String(shown)})`
+    if (!visible) {
+      const chip = await wmMain(deadline, 'const chip = await until((wm) => wm.chip?.shown === true && wm.chip.loaded === true, 5000); await sleep(500); return chip')
+      if (chip?.ok !== true) return `main: after Minimise in the row, the dock does not show the item of sample: ${JSON.stringify(chip?.value?.chip ?? chip)}`
+    }
   }
-  // window_manager.header: Close in the more menu of the header of sample hides the window, and the row shows Hidden
-  // with Show. Show in the row shows the window again.
-  const headerClosed = await wmMain(deadline, `
-    const failed = await click('close')
-    if (failed !== undefined) return { failed }
-    return until((wm) => !wm.visible && wm.pending === null, 5000)`)
-  await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
-  if (headerClosed?.failed !== undefined) return `main: ${String(headerClosed.failed)}`
-  const closedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'hidden' && sampleRow(value)?.windowText === 'Hidden' && sampleRow(value)?.show === true)
-  note(`main header close=${JSON.stringify({ window: headerClosed?.ok, row: sampleRow(closedRow.value) })}`)
-  if (headerClosed?.ok !== true || !closedRow.ok) {
-    const panelState = await mainPanelState(target, deadline)
-    note(`main header close panel=${JSON.stringify(panelState)}`)
-    if (headerClosed?.ok !== true) return `main: Close in the menu of the header did not hide the window of sample: ${JSON.stringify(headerClosed?.value ?? headerClosed)}; panel ${JSON.stringify(panelState)}`
-    return `main: after Close in the menu of the header, the row of sample does not show Hidden with Show: ${JSON.stringify(sampleRow(closedRow.value) ?? closedRow.value)}; panel ${JSON.stringify(panelState)}`
-  }
-  if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=show]', deadline) !== true) return 'main: no show in the row of sample after Close in the header'
-  const reshown = await waitWindowShown('sample', true, soon())
-  if (reshown !== true) return `main: after Close in the header and Show in the row, the window of sample does not show (${String(reshown)})`
-  // panel_row_silent_on_chip: Minimise in the menu of the header makes the row show Minimised with Hide, and a click on
-  // the dock item of sample makes the row show Shown again (dock.window).
+  // panel_row_silent_on_chip: Minimise in the menu of the header makes the row show Minimised with Open, and a click on
+  // the dock item of sample makes the row show On screen again (dock.window).
   const headerMinimised = await wmMain(deadline, `
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
@@ -5278,10 +5239,14 @@ async function checkMainPage(target, closed, deadline) {
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
   await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
   if (headerMinimised?.failed !== undefined) return `main: ${String(headerMinimised.failed)}`
-  const minimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'minimised' && sampleRow(value)?.windowText === 'Minimised' && sampleRow(value)?.hide === true && sampleRow(value)?.show === false)
+  const minimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'minimised' && sampleRow(value)?.windowText === 'Minimised' && sampleRow(value)?.button === 'open')
   note(`main header minimise=${JSON.stringify({ window: headerMinimised?.ok, row: sampleRow(minimisedRow.value) })}`)
-  if (headerMinimised?.ok !== true) return `main: Minimise in the menu of the header did not put sample in the dock: ${JSON.stringify(headerMinimised?.value ?? headerMinimised)}`
-  if (!minimisedRow.ok) return `main: while sample is minimised, the row of sample does not show Minimised with Hide: ${JSON.stringify(sampleRow(minimisedRow.value) ?? minimisedRow.value)}`
+  if (headerMinimised?.ok !== true || !minimisedRow.ok) {
+    const panelState = await mainPanelState(target, deadline)
+    note(`main header minimise panel=${JSON.stringify(panelState)}`)
+    if (headerMinimised?.ok !== true) return `main: Minimise in the menu of the header did not put sample in the dock: ${JSON.stringify(headerMinimised?.value ?? headerMinimised)}; panel ${JSON.stringify(panelState)}`
+    return `main: while sample is minimised, the row of sample does not show Minimised with Open: ${JSON.stringify(sampleRow(minimisedRow.value) ?? minimisedRow.value)}; panel ${JSON.stringify(panelState)}`
+  }
   const unminimised = await wmMain(deadline, `
     const clicked = await clickItem('sample')
     if (typeof clicked === 'string') return { failed: clicked }
@@ -5289,8 +5254,8 @@ async function checkMainPage(target, closed, deadline) {
     return until((wm) => wm.visible && wm.chip === null && wm.pending === null && wm.host?.minimised === false, 5000)`)
   await withWidgetWindows(deadline, wmUnhover()).catch(() => undefined)
   if (unminimised?.failed !== undefined || unminimised?.ok !== true) return `main: a click on the dock item of sample did not show the window again: ${JSON.stringify(unminimised)}`
-  const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'shown' && sampleRow(value)?.windowText === 'Shown' && sampleRow(value)?.hide === true)
-  if (!unminimisedRow.ok) return `main: after a click on the dock item, the row of sample does not show Shown: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
+  const unminimisedRow = await pollMain(target, soon(), (value) => sampleRow(value)?.window === 'on-screen' && sampleRow(value)?.windowText === 'On screen' && sampleRow(value)?.button === 'minimise')
+  if (!unminimisedRow.ok) return `main: after a click on the dock item, the row of sample does not show On screen: ${JSON.stringify(sampleRow(unminimisedRow.value) ?? unminimisedRow.value)}`
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 

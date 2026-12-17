@@ -1,12 +1,11 @@
 /**
  * The attention of a widget (`dock.attention` in `docs/specs/dock.md`). Widget code asks for the eye of the operator
  * with `w.attention()` in a mutation, or with `ctx.widgets.attention(slug)` outside a call, for example in a timer.
- * While the window of the slug is a dock item (shown and minimised), the runtime writes `attention` true and
+ * While the window of the slug is a dock item (minimised), the runtime writes `attention` true and
  * `attentionAt` to its window record. Electron main follows `attentionAt`: the item jiggles one time and keeps a dot.
  * The runtime accepts an attention when the slug has no dot, or when the last accepted attention is at least
- * {@link ATTENTION_LIMIT_MS} old, and ignores each other one. The dot goes when the window opens (`minimised` false) or
- * hides (`shown` false), and it stays through a Host start. Neither field is an operator choice, and `window_set` does
- * not take them.
+ * {@link ATTENTION_LIMIT_MS} old, and ignores each other one. The dot goes when the window opens (`minimised` false),
+ * and it stays through a Host start. Neither field is an operator choice, and `window_set` does not take them.
  *
  * The attention of a call is a part of its draft (`commit_at_end.rules`): the commit of the call stores it after the
  * state of the call, and a throw or a timeout stores none. A query can not ask: it gets the refusal of a write.
@@ -88,25 +87,19 @@ export interface AttentionDeps {
  * @param current - the stored window record of the slug, or undefined.
  */
 export function attentionRecord(current: WindowRecord | undefined, now: number): WindowRecord | undefined {
-  if (current === undefined || !current.shown || current.minimised !== true) return undefined
+  if (current?.minimised !== true) return undefined
   if (current.attention === true && current.attentionAt !== undefined && now - current.attentionAt < ATTENTION_LIMIT_MS) return undefined
   return { ...current, attention: true, attentionAt: now, updatedAt: now }
 }
 
-/** The record without the dot. */
-export function withoutDot(record: WindowRecord): WindowRecord {
-  const { attention: _attention, attentionAt: _at, ...rest } = record
-  return rest
-}
-
 /**
  * The dock fields of one change of the window data, in place (`dock.window.items`, `dock.attention`): a Minimise writes
- * `minimisedAt`, and an open (`minimised` false) or a Close (`shown` false) deletes the dot.
+ * `minimisedAt`, and an open (`minimised` false) deletes the dot.
  * @param next - the next record of the change.
  */
-export function dockChange(next: WindowRecord, change: { readonly shown?: boolean, readonly minimised?: boolean }): void {
+export function dockChange(next: WindowRecord, change: { readonly minimised?: boolean }): void {
   if (change.minimised === true) next.minimisedAt = Date.now()
-  if (change.minimised !== false && change.shown !== false) return
+  if (change.minimised !== false) return
   delete next.attention
   delete next.attentionAt
 }

@@ -39,7 +39,7 @@ export async function stalePagePart({ call, route, listRows, waitRows, check, wo
   writeFileSync(recordFile, `${JSON.stringify({ builds: { ...record(), [live()]: '0'.repeat(64) } }, null, 2)}\n`)
   const older = (await listRows()).get(STALE_SLUG)
   check('skins.old_pages: a live build with another shell hash marks the row stalePage, and the row keeps its status and its window',
-    older?.stalePage === true && older.status?.kind === 'live' && older.window === 'shown', JSON.stringify(older))
+    older?.stalePage === true && older.status?.kind === 'live' && older.windowData?.minimised === false, JSON.stringify(older))
   rmSync(recordFile, { force: true })
   const unrecorded = (await listRows()).get(STALE_SLUG)
   check('skins.old_pages: a live build with no record entry marks the row stalePage', unrecorded?.stalePage === true, JSON.stringify(unrecorded))

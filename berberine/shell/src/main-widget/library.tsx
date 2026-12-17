@@ -105,7 +105,7 @@ function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: Trig
 
 const WidgetTable = defineComponent({
   name: 'WidgetTable',
-  description: 'The Widgets tab: one list of rows in groups (Needs attention, On screen, In dock, Hidden, Off). A row shows the icon, the title, and the chip value; on hover, the eye and Details. A click on a row does the main job of its group. The detail reads the query widget for its state, program, actions, source, and rows, and its icon opens the look popover. widgets is null while the query loads. refresh runs after a control changes a widget.',
+  description: 'The Widgets tab: one list of rows in groups (Needs attention, On screen, Minimised, Off). A row shows the icon, the title, and the chip value; on hover, the eye and Details. A click on a row does the main job of its group. The detail reads the query widget for its state, program, actions, source, and rows, and its icon opens the look popover. widgets is null while the query loads. refresh runs after a control changes a widget.',
   props: z.object({ widgets: z.array(WidgetSchema).nullable(), refresh: action().optional() }),
   component: ({ props }) => <WidgetTableView widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
 })

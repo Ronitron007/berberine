@@ -46,30 +46,29 @@ describe('the window data of the Host', () => {
 
   it('parses the window data of a frame, and gives the default for each missing or bad field', () => {
     expect(parseWindowData({
-      shown: false, layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200,
+      layer: 'normal', locked: true, x: -20, y: 60, width: 400, height: 200,
       resizable: true, minimised: true, minimisedAt: 1700, chosen: ['x', 'y', 'minimised'], look,
-    }, true, { title: 'Sample', value: '7' }))
+    }, { title: 'Sample', value: '7' }))
       .toEqual({
-        shown: false, layer: 'normal', locked: true, position: { x: -20, y: 60 }, minimisedAt: 1700,
+        layer: 'normal', locked: true, position: { x: -20, y: 60 }, minimisedAt: 1700,
         width: 400, height: 200, resizable: true, minimised: true, chip: { title: 'Sample', value: '7' }, look,
       })
-    expect(parseWindowData(undefined, false)).toEqual({ ...newWindowData(), shown: false, chip: noChip, look: undefined })
+    expect(parseWindowData(undefined)).toEqual({ ...newWindowData(), chip: noChip, look: undefined })
     // The chip place of a Host before the dock is not window data, and a bad look or Minimise time gives none.
-    expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, chipY: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes', minimisedAt: 'now', look: { ...look, color: 'red' } }, undefined, { title: 4, value: '' }))
-      .toEqual({ ...newWindowData(), shown: true, chip: noChip, look: undefined })
-    expect(parseWindowData({}, true, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
+    expect(parseWindowData({ layer: 'desktop', x: 5, chipX: 9, chipY: 9, width: 50, height: 200, locked: 'yes', minimised: 'yes', minimisedAt: 'now', look: { ...look, color: 'red' } }, { title: 4, value: '' }))
+      .toEqual({ ...newWindowData(), chip: noChip, look: undefined })
+    expect(parseWindowData({}, { title: 'T'.repeat(100) }).chip.title).toBe('T'.repeat(64))
   })
 
-  it('follows attentionAt only while the frame has the dot, and hides the dot under an open or a Close that waits (dock.attention)', () => {
-    expect(parseWindowData({ minimised: true, attention: true, attentionAt: 1800 }, true).attentionAt).toBe(1800)
+  it('follows attentionAt only while the frame has the dot, and hides the dot under an open that waits (dock.attention)', () => {
+    expect(parseWindowData({ minimised: true, attention: true, attentionAt: 1800 }).attentionAt).toBe(1800)
     for (const frame of [{ attentionAt: 1800 }, { attention: false, attentionAt: 1800 }, { attention: true, attentionAt: 'now' }, { attention: true }]) {
-      expect(parseWindowData({ minimised: true, ...frame }, true).attentionAt).toBeUndefined()
+      expect(parseWindowData({ minimised: true, ...frame }).attentionAt).toBeUndefined()
     }
     const dotted = { ...host, minimised: true, attentionAt: 1800 }
     expect(withPending(dotted, undefined).attentionAt).toBe(1800)
     expect(withPending(dotted, { layer: 'normal' }).attentionAt).toBe(1800)
     expect(withPending(dotted, { minimised: false }).attentionAt).toBeUndefined()
-    expect(withPending(dotted, { shown: false }).attentionAt).toBeUndefined()
   })
 
   it('shows each choice that waits over the data of the Host', () => {
@@ -86,7 +85,6 @@ describe('the window data of the Host', () => {
   it('sends a choice as the body of the route, and keeps only a choice that changed during the send', () => {
     expect(choiceBody({ layer: 'normal', position: { x: 1, y: 2 }, size: { width: 500, height: 300 } }))
       .toEqual({ layer: 'normal', x: 1, y: 2, width: 500, height: 300 })
-    expect(choiceBody({ shown: false })).toEqual({ shown: false })
     expect(choiceBody({ minimised: true })).toEqual({ minimised: true })
     expect(choiceBody({ minimised: false })).toEqual({ minimised: false })
     // The click on the lock mark sends the field of the lock control of the panel (window_manager.header).
@@ -95,8 +93,8 @@ describe('the window data of the Host', () => {
     expect(settleChoice({ locked: false, layer: 'normal' }, { locked: false })).toEqual({ layer: 'normal' })
     expect(settleChoice({ minimised: false, layer: 'normal' }, { minimised: true })).toEqual({ minimised: false, layer: 'normal' })
     expect(settleChoice({ minimised: true }, { minimised: true })).toBeUndefined()
-    expect(settleChoice({ shown: false, layer: 'normal' }, { shown: false })).toEqual({ layer: 'normal' })
-    expect(settleChoice({ shown: false }, { layer: 'top' })).toEqual({ shown: false })
+    expect(settleChoice({ minimised: true, layer: 'normal' }, { minimised: true })).toEqual({ layer: 'normal' })
+    expect(settleChoice({ minimised: true }, { layer: 'top' })).toEqual({ minimised: true })
     expect(settleChoice({ layer: 'normal', position: { x: 1, y: 2 } }, { layer: 'normal', position: { x: 1, y: 2 } })).toBeUndefined()
     expect(settleChoice({ layer: 'top' }, { layer: 'normal' })).toEqual({ layer: 'top' })
     expect(settleChoice({ position: { x: 3, y: 2 } }, { position: { x: 1, y: 2 } })).toEqual({ position: { x: 3, y: 2 } })

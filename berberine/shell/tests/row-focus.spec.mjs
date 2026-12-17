@@ -26,8 +26,8 @@ afterEach(() => {
 })
 
 const widgets = [
-  { slug: 'first', title: 'First', status: { kind: 'live' }, agent: false, window: 'shown', windowData: { layer: 'top', locked: false } },
-  { slug: 'second', title: 'Second', status: { kind: 'live' }, agent: false, window: 'hidden', windowData: { layer: 'top', locked: false } },
+  { slug: 'first', title: 'First', status: { kind: 'live' }, agent: false, windowData: { layer: 'top', locked: false, minimised: false } },
+  { slug: 'second', title: 'Second', status: { kind: 'live' }, agent: false, windowData: { layer: 'top', locked: false, minimised: true } },
 ]
 
 async function click(element) {

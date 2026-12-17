@@ -34,7 +34,7 @@ afterEach(() => {
 
 /** A tool provider that never answers: the detail shows its loading state, which is enough here. */
 const tools = { callTool: () => new Promise(() => {}) }
-const widget = (slug) => ({ slug, title: `Widget ${slug}`, status: { kind: 'live' }, agent: false, shown: true })
+const widget = (slug) => ({ slug, title: `Widget ${slug}`, status: { kind: 'live' }, agent: false })
 
 function mount(element) {
   const node = document.createElement('div')

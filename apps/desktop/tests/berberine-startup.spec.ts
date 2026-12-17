@@ -165,9 +165,9 @@ function records(file: string): Record<string, unknown>[] {
 const SLUG = 'sample'
 
 /** The Host stream: one `hello` frame that lists the slug. The stream stays open until its abort. */
-function serveHello(shown: boolean): void {
+function serveHello(minimised: boolean): void {
   vi.stubGlobal('fetch', async (_url: URL, init: { signal: AbortSignal }) => {
-    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], shown: { [SLUG]: shown } })
+    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], windows: { [SLUG]: { minimised } } })
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(new TextEncoder().encode(`data: ${frame}\n\n`))
@@ -212,8 +212,8 @@ describe('startup_telemetry.timeline', () => {
     line.start()
     await vi.advanceTimersByTimeAsync(1000)
     line.mark('hello', {})
-    line.hello([{ slug: 'a', expected: true }, { slug: 'b', expected: true }, { slug: 'hidden', expected: false }])
-    line.windowState('hidden', 'host-hidden')
+    line.hello([{ slug: 'a', expected: true }, { slug: 'b', expected: true }, { slug: 'docked', expected: false }])
+    line.windowState('docked', 'minimised')
     line.windowState('a', 'not-loaded')
     await vi.advanceTimersByTimeAsync(4000)
     line.windowState('a', 'visible')
@@ -234,12 +234,12 @@ describe('startup_telemetry.timeline', () => {
     expect(records(file)).toHaveLength(1)
   })
 
-  it('takes a window that the host hides after the first hello out of the expected windows', () => {
+  it('takes a window that is minimised after the first hello out of the expected windows', () => {
     const { line, file } = timeline()
     line.start()
     line.hello([{ slug: 'a', expected: true }, { slug: 'b', expected: true }])
     line.windowState('a', 'visible')
-    line.windowState('b', 'host-hidden')
+    line.windowState('b', 'minimised')
     line.hostMark({ name: 'kit-end', at: Date.now() })
     line.hostMark({ name: 'seed-end', at: Date.now() })
     expect(records(file)[0]).toMatchObject({ complete: true, expected: ['a'] })
@@ -325,7 +325,7 @@ describe('startup_telemetry.timeline', () => {
 
 describe('startup_telemetry.timeline: the marks of the widget windows', () => {
   it('records window-held with the reason not-loaded for a shown window whose load did not end, and window-show when it ends', async () => {
-    serveHello(true)
+    serveHello(false)
     const { line, logged } = timeline()
     const windows = new DesktopWidgetWindows(line)
     open = windows
@@ -342,8 +342,8 @@ describe('startup_telemetry.timeline: the marks of the widget windows', () => {
     expect(window.visible).toBe(true)
   })
 
-  it('records window-held with the reason host-hidden for a window that the host hides, and no window-show', async () => {
-    serveHello(false)
+  it('records window-held with the reason minimised for a minimised window, and no window-show', async () => {
+    serveHello(true)
     const { line, logged } = timeline()
     const windows = new DesktopWidgetWindows(line)
     open = windows
@@ -351,7 +351,7 @@ describe('startup_telemetry.timeline: the marks of the widget windows', () => {
     await vi.waitFor(() => { expect(fake.windows).toHaveLength(1) })
     fake.windows[0]!.page.loads[0]!.resolve()
     await vi.waitFor(() => { expect(logged.map(mark => mark.name)).toContain('load-end') })
-    expect(logged.filter(mark => mark.name === 'window-held')).toMatchObject([{ slug: SLUG, reason: 'host-hidden' }])
+    expect(logged.filter(mark => mark.name === 'window-held')).toMatchObject([{ slug: SLUG, reason: 'minimised' }])
     expect(logged.map(mark => mark.name)).not.toContain('window-show')
   })
 

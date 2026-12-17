@@ -201,7 +201,7 @@ export function DoneStep({ made, onFinish }: { made: MadeWidget | undefined, onF
       {made === undefined ? null : <p className="brnes-lead" data-brne="setup-made-widget"><strong>{made.title}</strong> is your first widget.</p>}
       <ul className="brnes-points">
         <li><Check aria-hidden="true" />Find your widgets on the desktop.</li>
-        <li><Check aria-hidden="true" />Open the panel from the menu bar icon to show, hide, and connect.</li>
+        <li><Check aria-hidden="true" />Open the panel from the menu bar icon to open, minimise, and connect.</li>
       </ul>
       <Button size="lg" onClick={onFinish} data-brne="setup-finish">Finish</Button>
     </section>

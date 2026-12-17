@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
 import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MAX_SIDE, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/berberine-screenshot.ts'
 
+const electron = vi.hoisted(() => ({ createFromBuffer: vi.fn() }))
+vi.mock('electron', () => ({ nativeImage: electron }))
+
 /** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
 function pngHead(width: number, height: number): Buffer {
   const png = Buffer.alloc(33)
@@ -39,13 +42,21 @@ interface PageState { destroyed?: boolean; loading?: boolean; crashed?: boolean 
 /** A window target whose page gives `capture`. */
 function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
+  let attached = false
+  const tools = {
+    isAttached: vi.fn(() => attached),
+    attach: vi.fn(() => { attached = true }),
+    detach: vi.fn(() => { attached = false }),
+    sendCommand: vi.fn((): Promise<{ data: string }> => Promise.resolve({ data: pngHead(640, 600).toString('base64') })),
+  }
   const page = {
     capturePage,
+    debugger: tools,
     isDestroyed: () => state.destroyed === true,
     isLoading: () => state.loading === true,
     isCrashed: () => state.crashed === true,
   }
-  return { target: { page, shown: state.shown ?? true, loaded: state.loaded ?? true }, capturePage, state }
+  return { target: { page, loaded: state.loaded ?? true, minimised: state.minimised ?? false }, capturePage, tools, state }
 }
 
 afterEach(() => { vi.useRealTimers() })
@@ -115,12 +126,6 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(capturePage).not.toHaveBeenCalled()
   })
 
-  it('gives window-hidden for a hidden window, and captures nothing', async () => {
-    const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), { shown: false })
-    expect(await captureWidget('sample', window)).toMatchObject({ ok: false, code: 'window-hidden' })
-    expect(capturePage).not.toHaveBeenCalled()
-  })
-
   it('gives window-loading for a first load, a later load, and a renderer that ended, and captures nothing (reload_capture_says_host_failed)', async () => {
     for (const state of [{ loaded: false }, { loading: true }, { crashed: true }]) {
       const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), state)
@@ -150,6 +155,26 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     const thrown = await captureWidget('sample', target(() => Promise.reject(new Error('gone'))).target)
     expect(thrown).toMatchObject({ ok: false, code: 'capture-failed' })
     expect(thrown.ok ? '' : thrown.message).toContain('gone')
+  })
+
+  it('gives the image of a minimised window with the DevTools command, and lets the page go after the last capture (window_manager.one_state)', async () => {
+    electron.createFromBuffer.mockImplementation((png: Buffer) => image(png.readUInt32BE(16), png.readUInt32BE(20), 1, png))
+    const { target: window, capturePage, tools } = target(() => Promise.reject(new Error('Current display surface not available for capture')), { minimised: true })
+    const want = { ok: true, png: pngHead(640, 600).toString('base64'), width: 640, height: 600 }
+    expect(await Promise.all([captureWidget('sample', window), captureWidget('sample', window)])).toEqual([want, want])
+    expect(tools.sendCommand).toHaveBeenCalledWith('Page.captureScreenshot', { format: 'png' })
+    expect([tools.attach.mock.calls.length, tools.detach.mock.calls.length, tools.isAttached()]).toEqual([1, 1, false])
+    expect(await captureWidget('sample', window)).toEqual(want)
+    expect(capturePage).not.toHaveBeenCalled()
+  })
+
+  it('gives capture-failed for a minimised window when the DevTools command fails, and lets the page go', async () => {
+    const { target: window, tools } = target(() => Promise.resolve(image(640, 600)), { minimised: true })
+    tools.sendCommand.mockRejectedValue(new Error('target closed'))
+    const answer = await captureWidget('sample', window)
+    expect(answer).toMatchObject({ ok: false, code: 'capture-failed' })
+    expect(answer.ok ? '' : answer.message).toContain('target closed')
+    expect(tools.isAttached()).toBe(false)
   })
 
   it('gives capture-failed when the capture does not end in 5 s, as for a page that never yields', async () => {

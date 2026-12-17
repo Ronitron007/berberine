@@ -2,7 +2,8 @@
  * The host part of `tools/widgets-windows.mjs` for the dock (spec `dock`, part `dock.window`). Each Minimise writes
  * `minimisedAt`, and the frames give it. The route refuses the chip place of the chip before the dock, `chipX` and
  * `chipY`, with `bad-request` (`dock.window.chip`). A stored record from before the dock, with `chipX`, `chipY`, and
- * their `chosen` entries, loses them at the next host start, and a second start changes nothing.
+ * their `chosen` entries, loses them at the next host start, and a second start changes nothing. A stored record of
+ * version 0.3.6 with `shown` false becomes minimised at the next host start (`window_manager.one_state.shown`).
  * This module is not a check by itself: `tools/widgets-windows.mjs` calls it with the helpers of its host.
  * @module tools/widgets-dock-window
  */
@@ -97,4 +98,19 @@ export async function dockPart({ windowRoute, helloWindow, openEvents, restart, 
       && cleaned?.minimised === true && !('chipX' in cleaned) && JSON.stringify(cleaned.chosen) === JSON.stringify(before.chosen),
     JSON.stringify({ before, afterStart, cleaned }))
   check('a second host start finds no chip place and changes nothing', canon(afterSecond) === canon(afterStart), JSON.stringify({ afterStart, afterSecond }))
+
+  // window_manager.one_state.shown: the record that a Close of version 0.3.6 left, of a window that was open before.
+  await restart(() => {
+    storedWindow(home, 'sample', ({ minimisedAt: _at, ...record }) => ({ ...record, shown: false, minimised: false, updatedAt: 1_700_000_000_000, chosen: record.chosen.filter((field) => field !== 'minimised') }))
+  })
+  const changed = await helloWindow('sample')
+  let changedStored
+  await restart(() => { changedStored = storedWindow(home, 'sample') })
+  let changedAgain
+  await restart(() => { changedAgain = storedWindow(home, 'sample') })
+  check('a host start makes a stored record with shown false minimised, as an operator choice at the time of its last write, and keeps the rest',
+    changed?.minimised === true && changed.minimisedAt === 1_700_000_000_000 && !('shown' in changed) && JSON.stringify(changed.chosen) === JSON.stringify(before.chosen)
+      && canon(changedStored) === canon({ ...before, minimisedAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 }) && changedStored.shown === true,
+    JSON.stringify({ before, changed, changedStored }))
+  check('a second host start finds no hidden window and changes nothing', canon(changedAgain) === canon(changedStored), JSON.stringify({ changedStored, changedAgain }))
 }

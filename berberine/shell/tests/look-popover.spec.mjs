@@ -29,7 +29,7 @@ afterEach(() => {
 })
 
 const look = { icon: { glyph: 'S' }, color: '#595ac0', foreground: '#f3f0e6' }
-const widget = { slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false, window: 'shown', look }
+const widget = { slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false, look }
 
 /** Mount the icon button with its popover open, with a host stub that records each call and answers with `answer(name, args)`. */
 function mount(answer = (name, args) => ({ ok: true, slug: args.slug, look })) {

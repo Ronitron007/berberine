@@ -9,13 +9,12 @@ import { describe, expect, it } from 'vitest'
 interface EyeRow {
   status: { kind: string }
   turnedOff?: boolean
-  window?: string
   windowData?: { minimised?: boolean }
 }
 
 /** The rules of `berberine/shell/src/main-widget/grid.ts` that this spec calls. */
 interface Grid {
-  eyeAction: (widget: EyeRow) => 'show' | 'hide' | undefined
+  eyeAction: (widget: EyeRow) => 'open' | 'minimise' | undefined
   eyeLabel: (widget: EyeRow, name: string) => string
   eyePressed: (widget: EyeRow) => boolean
   matchesQuery: (widget: { slug: string; title?: string }, query: string) => boolean
@@ -28,10 +27,9 @@ const gridFile = fileURLToPath(new URL('../../../berberine/shell/src/main-widget
 const grid = await import(gridFile) as Grid
 const { eyeAction, eyeLabel, eyePressed, isCardStatus, matchesQuery, showsFilter } = grid
 
-const row = (slug: string, kind: string, window?: 'shown' | 'hidden', turnedOff?: true, minimised?: boolean) => ({
+const row = (slug: string, kind: string, minimised?: boolean, turnedOff?: true) => ({
   slug,
   status: { kind },
-  ...(window === undefined ? {} : { window }),
   ...(turnedOff === undefined ? {} : { turnedOff }),
   ...(minimised === undefined ? {} : { windowData: { minimised } }),
 })
@@ -53,39 +51,25 @@ describe('the rows of the Widgets tab (main_widget.widgets.list)', () => {
     expect(isCardStatus('turned-off')).toBe(false)
   })
 
-  it('gives the eye of a widget that is off no action, and shows or hides the window of each other widget', () => {
-    expect(eyeAction(row('a', 'live', 'shown'))).toBe('hide')
-    expect(eyeAction(row('b', 'live', 'hidden'))).toBe('show')
+  // dock.eye.rules: the eye minimises a window that is open on screen, and opens a minimised window.
+  it('gives the eye of a window on screen, a minimised window, and a widget with no window its action', () => {
+    expect(eyeAction(row('a', 'live', false))).toBe('minimise')
+    expect(eyeAction(row('b', 'live', true))).toBe('open')
     expect(eyeAction(row('c', 'turned-off'))).toBeUndefined()
-    expect(eyeAction(row('d', 'safe-mode', 'hidden', true))).toBeUndefined()
+    expect(eyeAction(row('d', 'safe-mode', true, true))).toBeUndefined()
+    expect(eyeAction(row('e', 'failed'))).toBeUndefined()
   })
 
-  // dock.eye.rules: the eye hides a window that is open on screen, and shows a hidden or a minimised window.
-  it('gives the eye of a shown, a hidden, a minimised, and an off widget its action', () => {
-    expect(eyeAction(row('shown', 'live', 'shown'))).toBe('hide')
-    expect(eyeAction(row('shown-not-minimised', 'live', 'shown', undefined, false))).toBe('hide')
-    expect(eyeAction(row('hidden', 'live', 'hidden'))).toBe('show')
-    expect(eyeAction(row('minimised', 'live', 'shown', undefined, true))).toBe('show')
-    expect(eyeAction(row('hidden-minimised', 'live', 'hidden', undefined, true))).toBe('show')
-    expect(eyeAction(row('off', 'turned-off'))).toBeUndefined()
-    expect(eyeAction(row('off-minimised', 'safe-mode', 'shown', true, true))).toBeUndefined()
+  it('presses the eye only while the window is open on screen', () => {
+    expect(eyePressed(row('a', 'live', false))).toBe(true)
+    expect(eyePressed(row('b', 'live', true))).toBe(false)
+    expect(eyePressed(row('c', 'turned-off'))).toBe(false)
+    expect(eyePressed(row('d', 'safe-mode', false, true))).toBe(false)
   })
 
-  it('presses the eye only while the window is open on screen: shown and not minimised', () => {
-    expect(eyePressed(row('shown', 'live', 'shown'))).toBe(true)
-    expect(eyePressed(row('shown-not-minimised', 'live', 'shown', undefined, false))).toBe(true)
-    expect(eyePressed(row('hidden', 'live', 'hidden'))).toBe(false)
-    expect(eyePressed(row('minimised', 'live', 'shown', undefined, true))).toBe(false)
-    expect(eyePressed(row('hidden-minimised', 'live', 'hidden', undefined, true))).toBe(false)
-    expect(eyePressed(row('off', 'turned-off'))).toBe(false)
-    expect(eyePressed(row('off-shown', 'safe-mode', 'shown', true))).toBe(false)
-  })
-
-  it('names the action of the eye in its label: Hide, Show, or Open', () => {
-    expect(eyeLabel(row('shown', 'live', 'shown'), 'Sample')).toBe('Hide Sample')
-    expect(eyeLabel(row('hidden', 'live', 'hidden'), 'Sample')).toBe('Show Sample')
-    expect(eyeLabel(row('minimised', 'live', 'shown', undefined, true), 'Sample')).toBe('Open Sample')
-    expect(eyeLabel(row('hidden-minimised', 'live', 'hidden', undefined, true), 'Sample')).toBe('Show Sample')
-    expect(eyeLabel(row('off', 'turned-off'), 'Sample')).toBe('Sample has no window')
+  it('names the action of the eye in its label: Minimise or Open', () => {
+    expect(eyeLabel(row('a', 'live', false), 'Sample')).toBe('Minimise Sample')
+    expect(eyeLabel(row('b', 'live', true), 'Sample')).toBe('Open Sample')
+    expect(eyeLabel(row('c', 'turned-off'), 'Sample')).toBe('Sample has no window')
   })
 })

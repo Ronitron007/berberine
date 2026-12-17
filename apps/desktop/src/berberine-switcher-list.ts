@@ -66,20 +66,18 @@ export interface SwitcherWidget {
   readonly title: string
   readonly value: string
   readonly look: DockLook | undefined
-  /** The shown state of the window (`main_widget.window_state`). A hidden widget is not in the list. */
-  readonly shown: boolean
   /** True while the window is in the dock (`dock.window.items`). */
   readonly minimised: boolean
 }
 
 /**
  * The items of the switcher (`switcher.list`): one for each widget window that is open on screen or in the dock, in the
- * order of the last focus. A hidden widget and `main` are not in the list. A widget that is off has no window.
+ * order of the last focus. `main` is not in the list. A widget that is off has no window.
  * @param widgets - the widget windows of Electron main, in any order.
  * @param order - the order of the last focus.
  */
 export function switcherList(widgets: readonly SwitcherWidget[], order: FocusOrder): SwitcherItem[] {
-  const listed = widgets.filter(widget => widget.shown && widget.slug !== MAIN_SLUG)
+  const listed = widgets.filter(widget => widget.slug !== MAIN_SLUG)
   return order.sort(listed).map(({ slug, title, value, look, minimised }) => ({ slug, title, value, look, docked: minimised }))
 }
 
