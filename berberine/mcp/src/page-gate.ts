@@ -28,6 +28,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { physicalPath, type GateReport } from './creation.ts'
 import type { PageBuildJob, PageBuildReport } from './page-build-child.ts'
+import { appKitFolder, appShellFolder, recordPageBuild, shellHash } from './shell-hash.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -216,11 +217,11 @@ async function packageVersion(folder: string): Promise<string> {
 }
 
 /**
- * The hash that names a page build (`kit.gates`): the kit version, the name and the version of each core package and
- * of `react-is`, sorted, then the relative path and the text of each file of the page, sorted. An install of the same
- * sources after a kit change, or after an app update that changes the core, thus builds the page again.
+ * The hash that names a page build (`kit.gates`): the kit version, the shell hash (`skins.foresight`), the name and the
+ * version of each core package and of `react-is`, sorted, then the path and the text of each page file, sorted. Thus an
+ * install after a kit change, or after an app update that changes the core or a shell file, builds the page again.
  */
-async function buildHash(page: string, kit: PageKit): Promise<string> {
+async function buildHash(page: string, kit: PageKit, shell: string): Promise<string> {
   const files: string[] = []
   const walk = async (dir: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -230,7 +231,7 @@ async function buildHash(page: string, kit: PageKit): Promise<string> {
     }
   }
   await walk(page)
-  const hash = createHash('sha256').update(`kit ${String(kit.version)}`).update('\0')
+  const hash = createHash('sha256').update(`kit ${String(kit.version)}`).update('\0').update(`shell ${shell}`).update('\0')
   const linked = [...Object.entries(kit.core), ['react-is', kit.reactIs] as const].sort(([a], [b]) => a.localeCompare(b))
   for (const [name, folder] of linked) hash.update(`${name}@${await packageVersion(folder)}`).update('\0')
   for (const file of files.sort()) hash.update(relative(page, file)).update('\0').update(await readFile(file)).update('\0')
@@ -422,7 +423,8 @@ export async function runPageGates(dir: string, input: PageInput, tools: PageToo
   gates.push(files)
   if (!files.ok) return { gates }
   const { staging, page } = await stagePage(dir, folders.stagingRoot, kit)
-  const name = `page-${await buildHash(page, kit)}`
+  const shell = await shellHash(kit.core['@berberine/shell'] ?? appShellFolder(), kit.core['@berberine/widget-kit'] ?? appKitFolder())
+  const name = `page-${await buildHash(page, kit, shell)}`
   const made = !existsSync(folders.slugDir)
   await mkdir(folders.slugDir, { recursive: true })
   const slugDir = await realpath(folders.slugDir)
@@ -442,12 +444,10 @@ export async function runPageGates(dir: string, input: PageInput, tools: PageToo
     if (!render.ok) return { gates }
     // A build of the same sources is there: it stays, and it counts as the newest build.
     const reused = existsSync(final)
-    if (reused) {
-      const now = new Date()
-      await utimes(final, now, now)
-    } else {
-      await rename(tmp, final)
-    }
+    if (reused) await utimes(final, new Date(), new Date())
+    else await rename(tmp, final)
+    // skins.old_pages: the shell hash of the build, outside the served build.
+    await recordPageBuild(slugDir, name, shell)
     build = { name, reused }
     return { gates, build }
   } finally {

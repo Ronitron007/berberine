@@ -2,8 +2,9 @@
  * One row of the Widgets tab (`main_widget.widgets.list`): the icon on its colour at 26 points, the title, and the chip
  * value in muted text. At rest the row shows nothing else. On hover or keyboard focus it shows Turn off, the eye
  * (`dock.eye.rules`), and Details at its end; in the group Off, Turn on takes the place of Turn off and the eye. A row of
- * the group Needs attention shows the reason and Reload. A click on the body does the main job of the group
- * (`groups.ts`, `rowJob`). A right click, Shift+F10, or the context menu key opens the menu of the row (`row-menu.tsx`).
+ * the group Needs attention shows the reason and Reload. A row of a widget with a stale page (`skins.old_pages`) keeps its
+ * group, and on hover it shows Reload before Turn off, the eye, and Details. A click on the body does the main job of the
+ * group (`groups.ts`, `rowJob`). A right click, Shift+F10, or the context menu key opens the menu of the row (`row-menu.tsx`).
  * @module @berberine/shell/main-widget/list-row
  */
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
@@ -78,6 +79,18 @@ function RowToggle({ widget, group, control, name }: { widget: Widget, group: Gr
   )
 }
 
+/** skins.old_pages: Reload of a widget with a stale page, which builds its page again. While a call of the row waits, it calls nothing. */
+function StaleReload({ control, name }: { control: RowControl, name: string }) {
+  const busy = control.busy !== undefined
+  const label = `Reload ${name}: its page comes from an older build of the app`
+  return (
+    <button type="button" className="brnem-row-tool" aria-disabled={busy} aria-label={label} title={label}
+      onClick={() => { if (!busy) void control.run('reload') }} data-brne="stale-reload">
+      <RotateCcw aria-hidden="true" />
+    </button>
+  )
+}
+
 /**
  * One row. `onOpen` opens the detail. The pointer on the row, or the focus, reads the query `widget` before a click opens
  * the detail (`main_widget.refresh.prefetch`).
@@ -132,6 +145,7 @@ export function ListRow({ widget, group, control, detail, onOpen }: {
           </button>
         )}
       <span className="brnem-row-tools">
+        {widget.stalePage === true && group !== 'attention' ? <StaleReload control={control} name={name} /> : null}
         {widgetOff(widget) ? null : <RowTurnOff control={control} name={name} />}
         <RowToggle widget={widget} group={group} control={control} name={name} />
         <button type="button" className="brnem-row-tool" aria-label={`Details of ${name}`} title="Details" onClick={() => { onOpen('details') }}

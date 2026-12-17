@@ -210,7 +210,10 @@
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
  * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
  * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
- * must not install it again. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
+ * must not install it again. Before the install over MCP, the check makes the page of canvas a stale page: the record
+ * page-builds.json names another shell hash for the live build (skins.old_pages). After a kill of the host, the new
+ * host must install the canvas again with the modes still off, and the record must give the live build the shell hash
+ * of the app. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -218,7 +221,7 @@
 
 import { spawn, execFile } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
@@ -3410,6 +3413,41 @@ async function checkCreate(deadline) {
   return failed === undefined ? undefined : `create: ${failed}`
 }
 
+/** An MCP tool call of a new client: it gives `isError` and the structured body of the answer. */
+async function mcpTool(deadline) {
+  const call = await mcpClient(deadline)
+  return async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+}
+
+/**
+ * skins.old_pages: one start with a stale page of canvas. The record names another shell hash for the live build, as
+ * after an app update with a new shell. The next host start installs the canvas again from its seed folder, with the
+ * modes create and library still off, and the record then gives the live build the shell hash of the app.
+ */
+async function checkCanvasStale(slug, profile, seedLines, soon) {
+  const slugDir = join(profile, 'berberine-widgets', slug)
+  const pageRecord = join(slugDir, 'page-builds.json')
+  const liveBuild = () => { try { return readlinkSync(join(slugDir, 'page')).split(/[\\/]/).pop() } catch { return undefined } }
+  const builds = () => { try { return JSON.parse(readFileSync(pageRecord, 'utf8')).builds ?? {} } catch { return {} } }
+  const appShell = builds()[liveBuild()]
+  if (!/^[0-9a-f]{64}$/.test(appShell ?? '')) return `canvas: stale: the record has no shell hash of the live build: ${JSON.stringify({ live: liveBuild(), builds: builds() })}`
+  writeFileSync(pageRecord, `${JSON.stringify({ builds: { ...builds(), [liveBuild()]: '0'.repeat(64) } }, null, 2)}\n`)
+  const staleBefore = seedLines().length
+  const staleKill = await killHost('canvas stale page')
+  if (!await waitForNewHost(staleKill.pid, soon(90_000))) return 'canvas: stale: no new host after the kill'
+  for (const until = soon(180_000); Date.now() < until && seedLines().length === staleBefore; await delay(500));
+  const rebuilt = seedLines().at(-1) ?? ''
+  note(`canvas stale seed=${JSON.stringify(rebuilt)} record=${JSON.stringify(builds())} live=${String(liveBuild())}`)
+  if (seedLines().length === staleBefore) return 'canvas: stale: the new host did not run the seed'
+  if (!rebuilt.includes('stale pages built again: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
+  if (builds()[liveBuild()] !== appShell) return `canvas: stale: the record does not give the live build the shell hash of the app: ${JSON.stringify({ live: liveBuild(), builds: builds(), appShell })}`
+  if (await waitWindowShown(slug, true, soon(60_000)) !== true) return 'canvas: stale: the window of canvas does not show after the start'
+  return undefined
+}
+
 /**
  * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is hidden, the
  * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
@@ -3426,11 +3464,6 @@ async function checkCanvas(deadline) {
   const limitMs = 500
   const slug = 'canvas'
   const seed = join(root, 'berberine/mcp/widget/seed/canvas')
-  const call = await mcpClient(deadline)
-  const tool = async (name, args) => {
-    const result = await call('tools/call', { name, arguments: args })
-    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
-  }
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
   const profile = join(home, 'profiles', 'desktop')
   const recordFile = join(profile, 'berberine-seed-widgets.json')
@@ -3446,6 +3479,9 @@ async function checkCanvas(deadline) {
   if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
   if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
   if (!seedLines().some((line) => line.includes('installed canvas'))) return `canvas: seed: the host log has no seed install of canvas: ${JSON.stringify(seedLines())}`
+  const stale = await checkCanvasStale(slug, profile, seedLines, soon)
+  if (stale !== undefined) return stale
+  const tool = await mcpTool(deadline)
   const modeOff = await tool('widget_install', { dir: seed })
   if (modeOff.body?.error?.code !== 'mode-off') return `canvas: seed: with create off, widget_install of an agent did not give mode-off: ${JSON.stringify(modeOff.body)}`
   writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
@@ -3577,7 +3613,7 @@ async function checkCanvas(deadline) {
   const last = seedLines().at(-1) ?? ''
   note(`canvas seed after remove=${JSON.stringify(last)}`)
   if (seedLines().length === before) return 'canvas: seed: the new host did not run the seed'
-  if (!last.includes('installed none') || !last.includes('in the record before: canvas')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
+  if (!last.includes('installed none') || !last.includes('in the record before: canvas') || !last.includes('stale pages built again: none')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
   const listed = await (await mcpClient(deadline))('tools/call', { name: 'widget_list', arguments: {} })
   const slugs = (listed?.structuredContent?.widgets ?? JSON.parse(listed?.content?.[0]?.text ?? '{}').widgets ?? []).map((widget) => widget.slug)
   if (slugs.includes(slug)) return `canvas: seed: the canvas came back after the Remove of main: ${JSON.stringify(slugs)}`
