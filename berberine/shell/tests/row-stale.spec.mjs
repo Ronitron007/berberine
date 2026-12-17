@@ -9,14 +9,14 @@ import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => 0, usePageVisible: () => true }))
+vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
 let WidgetBoard
 let CallProvider
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ WidgetBoard } = await import('../src/main-widget/widget-board.tsx'))
-  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ CallProvider } = await import('@berberine/widget-kit'))
 })
 
 let mounted
@@ -52,12 +52,12 @@ function render() {
 const row = (node, slug) => node.querySelector(`[data-brne=widget-row][data-slug="${slug}"]`)
 
 describe('skins.old_pages: the row of a widget with a stale page', () => {
-  it('keeps its group and shows Reload before the eye and Details', () => {
+  it('keeps its group and shows Reload before Turn off, the eye, and Details', () => {
     const { node } = render()
     const stale = row(node, 'stale')
     expect(stale.dataset.group).toBe('on-screen')
     const tools = [...stale.querySelectorAll('.brnem-row-tools > *')].map((tool) => tool.dataset.brne)
-    expect(tools).toEqual(['stale-reload', 'eye', 'details'])
+    expect(tools).toEqual(['stale-reload', 'row-turn-off', 'eye', 'details'])
     expect(row(node, 'fresh').querySelector('[data-brne=stale-reload]')).toBe(null)
   })
 
