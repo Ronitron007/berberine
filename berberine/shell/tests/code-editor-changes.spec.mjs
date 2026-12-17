@@ -40,6 +40,19 @@ describe('changesTo', () => {
     const next = Array.from({ length: 310 }, (_, index) => `${String(index * 7)} = something else`)
     expect(write(now.join('\n'), next.join('\n')).text.split('\n').findIndex((line) => line.includes('|'))).toBe(50)
   })
+  it('keeps the cursor when an agent ticks each task, and adds one at the top, in the middle, or at the end', () => {
+    const tasks = (mark) => Array.from({ length: 120 }, (_, index) => `- [${mark}] Task ${String(index)} with some words about it`)
+    for (const place of [0, 60, 120]) {
+      const now = tasks(' ')
+      now[5] = '- [ ] Task 5 hel|'
+      const next = tasks('x')
+      next[5] = '- [x] Task 5 hel'
+      next.splice(place, 0, '# A title')
+      expect(write(now.join('\n'), next.join('\n')).text.split('\n')[place === 0 ? 6 : 5]).toBe('- [x] Task 5 hel|')
+      const back = write(next.join('\n').replace('5 hel', '5 hel|'), now.join('\n').replace('|', ''))
+      expect(back.text.split('\n')[5]).toBe('- [ ] Task 5 hel|')
+    }
+  })
   it('keeps the cursor at the start and at the end of a line when lines come beside it', () => {
     expect(write('one\n|two\nthree', 'one\nnew\ntwo\nthree').text).toBe('one\nnew\n|two\nthree')
     expect(write('one\ntwo|\nthree', 'one\ntwo\nnew\nthree').text).toBe('one\ntwo|\nnew\nthree')
@@ -59,7 +72,7 @@ describe('changesTo', () => {
       return seed % below
     }
     const words = ['', '', 'a', '  a', 'b', 'ab ba', '\t', '🐝', 'नमस्ते', 'a b a b']
-    const text = () => Array.from({ length: random(9) }, () => words[random(words.length)]).join('\n')
+    const text = () => Array.from({ length: random(9) * (random(4) === 0 ? 60 : 1) }, () => words[random(words.length)]).join('\n')
     for (let round = 0; round < 4000; round += 1) {
       const [now, next] = [text(), text()]
       expect(apply(now, next), JSON.stringify([now, next])).toBe(next)

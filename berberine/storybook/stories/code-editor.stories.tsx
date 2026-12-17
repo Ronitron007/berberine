@@ -47,6 +47,11 @@ function cursorAfter(text: string) {
   }
   throw new Error(`no "${text}" in the editor`)
 }
+/** Presses the middle of a line with the mouse. */
+function pressLine(text: string) {
+  const { left, top, height } = lineOf(text).getBoundingClientRect()
+  for (const type of ['mousedown', 'mouseup']) lineOf(text).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, detail: 1, button: 0, buttons: type === 'mousedown' ? 1 : 0, clientX: left + 20, clientY: top + height / 2 }))
+}
 /** Writes as the keyboard does: the browser changes the page, and the editor reads it. */
 async function write(text: string) {
   for (const letter of text) {
@@ -156,6 +161,36 @@ export const AgentWrites: Story = {
     const text = change.mock.lastCall![0] as string
     await expect(text.startsWith('new top\nline 1\nline two\nanother\n')).toBe(true)
     await expect(text).toContain('line fifty-nine')
+  },
+}
+
+/** After a press on a line far down, that line stays under the pointer when an agent adds lines at the top. */
+export const AgentAddsAbove: Story = {
+  args: { value: lines(300), language: undefined },
+  render: (args) => <Shared {...args} agent={(text) => `1\n2\n3\n4\n5\n${text}`} />,
+  play: async () => {
+    scroller().scrollTop = 1800
+    await waitFor(() => expect(shown()).toContain('line 104'))
+    pressLine('line 104')
+    await expect(box()).toHaveFocus()
+    await new Promise((resolve) => { setTimeout(resolve, 200) })
+    const before = lineOf('line 104').getBoundingClientRect().top
+    await userEvent.click(button('Agent writes'))
+    await new Promise((resolve) => { setTimeout(resolve, 200) })
+    await expect(Math.abs(lineOf('line 104').getBoundingClientRect().top - before)).toBeLessThanOrEqual(1)
+  },
+}
+
+/** An agent fills an empty file while the cursor is in it. The file shows from its top. */
+export const AgentFillsAnEmptyFile: Story = {
+  args: { value: '', language: undefined },
+  render: (args) => <Shared {...args} agent={() => lines(60)} />,
+  play: async () => {
+    box().focus()
+    await userEvent.click(button('Agent writes'))
+    await waitFor(() => expect(shown()).toContain('line 1'))
+    await new Promise((resolve) => { setTimeout(resolve, 200) })
+    await expect(scroller().scrollTop).toBe(0)
   },
 }
 

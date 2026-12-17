@@ -22,6 +22,26 @@ function lettersOf(lines: string[], letters: Map<string, string>): string {
   }).join("");
 }
 
+/** How many letters two lines share at their start and at their end. */
+function shared(one = "", other = ""): number {
+  const most = Math.min(one.length, other.length);
+  let [start, end] = [0, 0];
+  while (start < most && one[start] === other[start]) start += 1;
+  while (end < most - start && one.at(-1 - end) === other.at(-1 - end)) end += 1;
+  return start + end;
+}
+
+/** How many lines of two blocks belong together from the start. The other ones belong together from the end. */
+function splitOf(before: string[], after: string[], count: number): number {
+  const fromEnd = (index: number) => shared(before[before.length - count + index], after[after.length - count + index]);
+  let [score, best, split] = [0, 0, 0];
+  for (let index = 0; index < count; index += 1) {
+    score += shared(before[index], after[index]) - fromEnd(index);
+    if (score >= best) [best, split] = [score, index + 1];
+  }
+  return split;
+}
+
 /** The changes from `now` to `next`, in places of `now`. They touch no line that stays the same. */
 export function changesTo(now: string, next: string): TextChange[] {
   const [old, young] = [now.split("\n"), next.split("\n")];
@@ -47,12 +67,16 @@ export function changesTo(now: string, next: string): TextChange[] {
   const letters = new Map<string, string>();
   for (const { fromA, toA, toB } of diff(lettersOf(old, letters), lettersOf(young, letters), { timeout: 50 })) {
     pair(fromA - a);
-    const shared = Math.min(toA - a, toB - b);
-    const [before, after] = [old.slice(a, toA).join("\n"), young.slice(b, toB).join("\n")];
-    if (shared > 0 && toA - a !== toB - b && before.length + after.length <= SMALL) compare(start(a), before, after);
+    const [before, after] = [old.slice(a, toA), young.slice(b, toB)];
+    const count = Math.min(before.length, after.length);
+    if (before.length === after.length) pair(count);
+    else if (count > 0 && start(toA) - start(a) + after.join("\n").length <= SMALL) compare(start(a), before.join("\n"), after.join("\n"));
     else {
-      pair(shared);
-      if (a < toA || b < toB) replace(a, toA, young.slice(b, toB));
+      const split = splitOf(before, after, count);
+      pair(split);
+      replace(a, toA - count + split, young.slice(b, toB - count + split));
+      [a, b] = [toA - count + split, toB - count + split];
+      pair(count - split);
     }
     [a, b] = [toA, toB];
   }

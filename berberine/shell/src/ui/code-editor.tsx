@@ -20,8 +20,8 @@ export interface CodeEditorProps {
   /**
    * The text. Keep it in page state and set it at once: a later answer of the host loses letters. A new text, such as from
    * an agent, keeps the cursor, the scroll, and the undo of the person. For another file, give the CodeEditor another
-   * `key`, such as the path, so that it starts at the top with no undo. The line ends stay as they are. Only a text that mixes
-   * them gets one kind for all lines, at the first change of a person.
+   * `key`, such as the path, so that it starts at the top with no undo. The line ends "\n" and "\r\n" stay as they are. A text
+   * that mixes them gets one kind for all lines, at the first change of a person.
    */
   value: string;
   /** Runs at each change of a person, with the whole text. A new `value` does not run it. Without it, nobody can change the text. */
@@ -158,11 +158,15 @@ function useEditor(box: RefObject<HTMLElement | null>, text: string, settings: E
     const now = view?.state.doc.toString();
     if (view === null || now === undefined || now === text) return;
     const changes = view.state.changes(changesTo(now, text));
+    // The lines on the screen stay there. CodeMirror does this by itself only until a person presses a line.
     const atTop = view.scrollDOM.scrollTop === 0;
-    view.dispatch({ changes, annotations: [FROM_PARENT.of(true), Transaction.addToHistory.of(false)] });
-    // CodeMirror holds the lines on the screen, but not at the top. A person who writes there keeps the old lines too, and a
-    // reader sees the new top.
-    if (atTop && view.hasFocus) view.scrollDOM.scrollTop = view.lineBlockAt(changes.mapPos(0, 1)).top;
+    view.dispatch({
+      changes,
+      effects: atTop ? [] : view.scrollSnapshot().map(changes) ?? [],
+      annotations: [FROM_PARENT.of(true), Transaction.addToHistory.of(false)],
+    });
+    // At the top, the snapshot holds the new lines. A person who writes there keeps the old ones, and a reader sees the new top.
+    if (atTop && view.hasFocus && now !== "") view.scrollDOM.scrollTop = view.lineBlockAt(changes.mapPos(0, 1)).top;
   }, [text, changes]);
   return editor;
 }
