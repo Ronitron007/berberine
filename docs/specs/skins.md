@@ -287,9 +287,9 @@ Each check can fail.
 
 - `DSH_SMOKE_CANVAS=1` also starts one time with a stale page of `canvas`. The start must build that page again.
 
-- A new smoke flag, `DSH_SMOKE_SKIN=1`, checks the app. With `dark`, the page of `sample`, its header, and the menu of the header must have the dark card colour. So must a tip, the dock, and the panel. With `light`, the card must be `rgb(244, 245, 246)` and the text must be Ink.
+- `DSH_SMOKE_WIDGET=sample` checks the app. It sets the skin through the action `setSkin` of `main`. With `dark`, the page of `sample`, its header, and the fill of its window must have the dark card colour. With `light`, the card must be `rgb(244, 245, 246)`. A change of the setting must show with no reload. With `system`, `nativeTheme.themeSource` must be `system`. The check saves a screenshot of the window in each skin in `$TMPDIR/berberine-widget-skin/`.
 
-- In the same run, a change of the setting must show with no reload. With `system`, `nativeTheme.themeSource` must be `system`. The image of `widget_screenshot` in the dark skin must differ from the image in the light skin. The check saves a screenshot of each surface in each skin in `$TMPDIR/berberine-skins/`.
+- `DSH_SMOKE_MAIN=1` checks that the section "Appearance" is the first section of the Settings tab.
 
 - No check covers a native menu or the render check window. The session accepted this.
 
