@@ -109,8 +109,8 @@ function Canvas({ label, size, draw }: { label: string; size: Measured; draw: (c
   return <canvas ref={canvas} role="img" aria-label={label} />;
 }
 
-/** A slot lets the pointer through. A part with a control in it does not. */
-const SLOT = "flex min-w-0 flex-wrap gap-1.5 wrap-anywhere [&>*]:min-w-0 [&>:is(a,button,input,select,textarea,:has(a,button,input,select,textarea))]:pointer-events-auto";
+/** A slot lets the pointer through. A part with a control in it does not, and the popup of a control does not. */
+const SLOT = "flex min-w-0 flex-wrap gap-1.5 wrap-anywhere [&>*]:min-w-0 [&>:is(a,button,input,select,textarea,:has(a,button,input,select,textarea))]:pointer-events-auto [&_:is([popover],dialog)]:pointer-events-auto";
 const ROW = "pointer-events-none absolute inset-x-0 z-1 flex gap-2 p-2 text-xs text-muted-foreground";
 
 function Row({ start, end, className }: { start: ReactNode; end: ReactNode; className: string }) {

@@ -159,6 +159,26 @@ export const AgentWrites: Story = {
   },
 }
 
+/** An agent gives a name a new one in the whole file, and adds lines at the top, while a person types in one line. */
+export const AgentRenames: Story = {
+  args: { value: Array.from({ length: 80 }, (_, index) => index === 8 ? 'const mine = ' : `const value${String(index)} = state.items[${String(index)}] + state.more`).join('\n'), language: undefined },
+  render: (args) => <Shared {...args} agent={(text) => `// one\n// two\n// three\n${text.replaceAll('state', 'model')}`} />,
+  play: async () => {
+    cursorAfter('const mine = ')
+    await write('hel')
+    const before = lineOf('const mine = hel').getBoundingClientRect().top
+    await userEvent.click(button('Agent writes'))
+    await waitFor(() => expect(shown()).toContain('const value9 = model.items[9] + model.more'))
+    // The line of the person stays on the screen, also from the top of the file.
+    await waitFor(() => expect(Math.abs(lineOf('const mine = hel').getBoundingClientRect().top - before)).toBeLessThanOrEqual(1))
+    await write('lo')
+    await waitFor(() => expect(shown()).toContain('const mine = hello'))
+    await undo()
+    await waitFor(() => expect(shown()).toContain('const mine = '))
+    await expect(change.mock.lastCall![0]).not.toContain('state')
+  },
+}
+
 /** The page keeps its own text, so the editor shows that text again. */
 export const RefusesAChange: Story = { play: async () => {
   await coloured()

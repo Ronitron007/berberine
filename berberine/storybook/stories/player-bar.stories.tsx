@@ -15,6 +15,8 @@ const thumb = () => part('thumb').getBoundingClientRect()
 const track = () => part('thumb').parentElement!.getBoundingClientRect()
 /** Where the thumb is on the track, from 0 to 1. */
 const place = () => (thumb().left + thumb().width / 2 - track().left) / track().width
+/** Gives the player of a test another length. */
+let next: (length: number) => void
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
 /** Presses the thumb and moves the pointer. `userEvent` gives no pointer that moves with a pressed button. */
@@ -83,6 +85,34 @@ export const Drag: Story = { args: { playing: true }, render: (args) => <Player 
   await expect(seek.mock.lastCall![0]).toBeGreaterThan(155)
   await pause(400)
   await expect(place()).toBeGreaterThanOrEqual(at)
+} }
+
+/** A key that goes up during a drag, such as Shift after a screenshot, does not let the thumb go. */
+export const KeyDuringADrag: Story = { play: async () => {
+  const held = await grab()
+  await held.to(0.8)
+  await userEvent.keyboard('{Shift}')
+  await pause(60)
+  await expect(place()).toBeCloseTo(0.8, 1)
+  await held.drop()
+  await expect(seek).toHaveBeenCalledTimes(1)
+} }
+
+/** The next sound loads during a drag, so its length is not known. The drag of the old sound moves nothing in the new one. */
+export const SoundGoesDuringADrag: Story = { render: function Render(args) {
+  const [length, setLength] = useState(200)
+  next = setLength
+  return <PlayerBar {...args} duration={length} position={length === 200 ? 65 : 0} />
+}, play: async () => {
+  const held = await grab()
+  await held.to(0.8)
+  next(Number.NaN)
+  await pause(60)
+  await held.drop()
+  next(90)
+  await waitFor(() => expect(part('thumb')).toBeVisible())
+  await expect(place()).toBeCloseTo(0, 1)
+  await expect(seek).not.toHaveBeenCalled()
 } }
 
 /** A press with no move is no jump, and the thumb goes on with the sound. */

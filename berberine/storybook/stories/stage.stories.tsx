@@ -5,6 +5,8 @@ import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { Maximize, Minus, Plus } from '@berberine/shell/ui/icons.tsx'
 import { Page } from '@berberine/shell/ui/page.tsx'
+import { Popover } from '@berberine/shell/ui/popover.tsx'
+import { Select } from '@berberine/shell/ui/select.tsx'
 import { Stage, type StageSize } from '@berberine/shell/ui/stage.tsx'
 import { Text } from '@berberine/shell/ui/text.tsx'
 import { Toolbar } from '@berberine/shell/ui/toolbar.tsx'
@@ -153,6 +155,23 @@ export const PointerThrough: Story = { args: { topLeft: <Text size="xs" muted>Tu
   await userEvent.click(canvas.getByRole('button', { name: 'Full size' }))
   await userEvent.click(canvas.getByRole('button', { name: 'Zoom in' }))
   await expect(press).toHaveBeenCalledTimes(2)
+} }
+
+/** The popup of a control in a slot takes the pointer too, and not the drawing under it. */
+export const PopupInASlot: Story = { render: function Render(args) {
+  const [turn, setTurn] = useState('slow')
+  return <Stage {...args} topLeft={<Select label="Turn" options={[{ value: 'slow', label: 'Slow' }, { value: 'fast', label: 'Fast' }]} value={turn} onValueChange={(next) => { log(next); setTurn(next) }} />} topRight={<Popover label="Help">Drag to turn the planets.</Popover>} />
+}, play: async ({ canvas }) => {
+  await drawn()
+  const hits = (element: Element) => { const { left, top, width, height } = element.getBoundingClientRect(); return element.contains(document.elementFromPoint(left + width / 2, top + height / 2)) }
+  await userEvent.click(canvas.getByRole('combobox'))
+  const fast = await canvas.findByRole('option', { name: 'Fast' })
+  await waitFor(() => expect(hits(fast)).toBe(true))
+  await userEvent.click(fast)
+  await expect(log).toHaveBeenCalledExactlyOnceWith('fast')
+  await userEvent.click(canvas.getByRole('button', { name: 'Help' }))
+  const help = await canvas.findByText('Drag to turn the planets.')
+  await waitFor(() => expect(hits(help)).toBe(true))
 } }
 
 /** A long hint wraps beside the tools, and a slot with nothing in it takes no room. */

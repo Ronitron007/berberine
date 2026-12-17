@@ -98,9 +98,16 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
         disabled={fixed}
         format={(at) => `${clockText(Math.floor(at))} of ${total}`}
         onValueChange={(next) => { move(next); }}
-        onValueCommit={(next) => { seek(next); }}
-        onPointerDown={(event) => { if (event.button === 0 && !fixed) hold(shown); }}
+        onValueCommit={(next) => {
+          // The length went away during a drag, such as for the next sound.
+          if (fixed) move(null);
+          else seek(next);
+        }}
         {...ends}
+        onPointerDown={(event) => {
+          ends.onPointerDown();
+          if (event.button === 0 && !fixed) hold(shown);
+        }}
         className="min-w-0 flex-1"
         data-brne="player-bar-slider"
       >
