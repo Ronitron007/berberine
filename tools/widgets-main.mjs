@@ -1372,7 +1372,7 @@ async function safeModePart(port) {
     await new Promise((resolve) => setTimeout(resolve, 100))
     up = await route('main', 'widgets').catch(() => undefined)
   }
-  await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ route, check }))
+  await windowKeptPart().then(() => import('./widgets-main-rows.mjs')).then(({ chipFrontPart }) => chipFrontPart({ inHost, route, check }))
   const first = await waitRows((rows) => rows.get(SAFE_SLUG)?.status?.kind === 'safe-mode')
   check('safe mode: the agent widget has the status safe-mode and no turnedOff', first.get(SAFE_SLUG)?.status?.kind === 'safe-mode' && first.get(SAFE_SLUG)?.turnedOff === undefined, JSON.stringify(first.get(SAFE_SLUG)))
   const off = await route('main', 'turnOff', { slug: SAFE_SLUG })

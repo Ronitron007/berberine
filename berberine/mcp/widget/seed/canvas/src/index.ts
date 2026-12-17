@@ -2,7 +2,7 @@
  * The widget `canvas` (`canvas.widget`), a widget made the way an agent makes one. Its 2D mode is a Quickdraw board.
  * Quickdraw keeps its document as a flat map of plain JSON records ({ id, typeName, type, x, y, rot, z, props }), so
  * this host half builds the records of each agent call itself, with zod only. A call is then complete here, also while
- * the window is hidden, covered, or on another Space (`canvas.any_window`). The page only shows the records, and it
+ * the window is minimised, covered, or on another Space (`canvas.any_window`). The page only shows the records, and it
  * sends the edits of the operator back with the page-only mutation `sync`.
  * Quickdraw 0.3.0 has no arrow binding. The host keeps `from` and `to` in the props of an arrow, and it routes the
  * arrow again when a bound shape moves, by an agent (`update`) or by the operator (`sync`).
@@ -325,7 +325,7 @@ function line(r: Rec): string {
 const shapes = (s: Board): Rec[] => Object.values(s.records).filter((r) => r.typeName === 'shape').sort((a, b) => num(a.z) - num(b.z))
 
 const GUIDE = `Canvas, the 2D mode: a Quickdraw whiteboard. Coordinates in page px, origin top left, y down.
-Each call is complete in the widget: it builds the Quickdraw records here, so it works while the window is hidden.
+Each call is complete in the widget: it builds the Quickdraw records here, so it works while the window is minimised.
 add {elements:[...]} takes simple input:
   {type:"rectangle"|"ellipse"|"diamond"|"triangle"|"hexagon"|"star"|"cloud", x, y, width?=160, height?=80, label?:"text", color?, fill?, id?}
   {type:"text", x, y, text, fontSize?}   {type:"note", x, y, text, color?}

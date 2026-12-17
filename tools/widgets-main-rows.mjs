@@ -18,16 +18,22 @@
  */
 
 /**
- * The chip value of the row of sample, and an `open` with `front` in a CLI host. Sample is on screen at the start and at the end.
- * @param {HostHelpers} host
+ * The chip value of the row of sample, and an `open` with `front` in a CLI host. Sample is on screen at the start and at
+ * the end. A `front` of a window on screen stores no choice, so `chosen` stays without `minimised`.
+ * @param {HostHelpers & { inHost: (body: string, arg?: unknown) => Promise<any> }} host
  */
-export async function chipFrontPart({ route, check }) {
+export async function chipFrontPart({ inHost, route, check }) {
+  await inHost("return loader.ctx.get('widgetRecords').setWindow('sample', { minimised: false }, { by: 'agent' })")
   const count = (await route('main', 'widget', { slug: 'sample' })).body?.result?.state?.data?.count
   const row = (await route('main', 'widgets')).body?.result?.widgets?.find((item) => item.slug === 'sample')
   const front = await route('main', 'open', { slug: 'sample', front: true })
   check('the row of sample gives its count as the chip value, and open with front gives front false in a CLI host',
     typeof count === 'number' && row?.chip === String(count) && front.body?.result?.ok === true && front.body.result.windowData?.minimised === false && front.body.result.front === false,
     JSON.stringify({ count, chip: row?.chip, front: front.body }))
+  const { chosen } = await inHost("return loader.ctx.get('widgetRecords').windowData('sample')")
+  const none = await route('main', 'open', { slug: 'no-such-widget', front: true })
+  check('open with front of a window on screen stores no choice, and it refuses a slug with no window with no-window',
+    Array.isArray(chosen) && !chosen.includes('minimised') && none.body?.result?.code === 'no-window', JSON.stringify({ chosen, none: none.body }))
 }
 
 /**

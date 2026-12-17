@@ -63,19 +63,19 @@ function DockIcon({ item, jiggle, settle }: { item: DockItem, jiggle: boolean, s
 }
 
 /**
- * The column of items. A click on an item asks Electron main to open its window. A new item comes at the bottom, so a
- * column that scrolls goes to it (`window_manager.one_state.rules`). The first items of a start leave it at the top.
+ * The column of items. A click on an item asks Electron main to open its window. A column that scrolls goes to a new
+ * item (`window_manager.one_state.rules`). The first items of a start leave it at the top.
  */
 function Dock() {
   const [state, setState] = useState<DockState>({ items: [], hover: false, jiggles: new Set() })
   const seen = useRef(new Map<string, number>())
   const column = useRef<HTMLElement>(null)
-  const count = state.items.length
-  const before = useRef(0)
+  const known = useRef(new Set<string>())
   useEffect(() => {
-    if (column.current !== null && before.current > 0 && count > before.current) column.current.scrollTop = column.current.scrollHeight
-    before.current = count
-  }, [count])
+    const fresh = known.current.size === 0 ? -1 : state.items.findLastIndex((item) => !known.current.has(item.slug))
+    if (fresh !== -1) column.current?.children[fresh]?.scrollIntoView({ block: 'nearest' })
+    known.current = new Set(state.items.map((item) => item.slug))
+  }, [state.items])
   useEffect(() => window.berberineDock?.onState((value) => {
     const parsed = MessageSchema.safeParse(value)
     if (!parsed.success) return

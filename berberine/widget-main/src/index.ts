@@ -610,10 +610,13 @@ export function apply(ctx: Context): void {
 
   /**
    * window_manager.one_state: put the widget window of `slug` on screen. With `front` (main_widget.widgets.list), it then
-   * asks Electron main to bring the window to the front with focus.
+   * asks Electron main to bring the window to the front with focus. A `front` of a window that is on screen changes no
+   * window data, so it stores no choice.
    */
   async function openWindow(slug: string, front: boolean): Promise<{ slug: string, windowData: WindowData, front?: boolean }> {
-    const opened = await changeWindow(slug, { minimised: false })
+    const windowData = host(() => records.windowData(slug))
+    const onScreen = !windowData.minimised && slug !== widgetSlugs[0] && ctx.widgets.list().some((item) => item.slug === slug && item.off === undefined)
+    const opened = front && onScreen ? { slug, windowData } : await changeWindow(slug, { minimised: false })
     return front ? { ...opened, front: await askFront(frontCalls, slug) } : opened
   }
 
