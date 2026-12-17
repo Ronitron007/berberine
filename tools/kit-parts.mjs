@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
- * with no host on one page that imports each component of `kit_components.base`, as the page of an agent does.
+ * with no host on one page that imports each component of `kit_components.base` and `kit_components.press_type`, as the
+ * page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
@@ -30,10 +31,16 @@ const PARTS = `import { useState } from 'react'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
+import { Composer } from '@berberine/shell/ui/composer.tsx'
+import { ConfirmButton } from '@berberine/shell/ui/confirm-button.tsx'
+import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
+import { DatePicker } from '@berberine/shell/ui/date-picker.tsx'
 import { Trash2 } from '@berberine/shell/ui/icons.tsx'
+import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 import { Toggle } from '@berberine/shell/ui/toggle.tsx'
+import { Toolbar, ToolbarSeparator } from '@berberine/shell/ui/toolbar.tsx'
 import { Tooltip } from '@berberine/shell/ui/tooltip.tsx'
 
 type View = 'list' | 'board'
@@ -43,6 +50,9 @@ export function Parts() {
   const [topics, setTopics] = useState<string[]>([])
   const [text, setText] = useState('')
   const [pinned, setPinned] = useState(false)
+  const [weight, setWeight] = useState<number | null>(72)
+  const [due, setDue] = useState<string | null>(null)
+  const [days, setDays] = useState<[start: string, end: string] | null>(['2026-10-12', '2026-10-20'])
   return (
     <div className="flex flex-col gap-2">
       <SegmentedControl label="View" options={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={view} onValueChange={setView} />
@@ -50,8 +60,17 @@ export function Parts() {
       <Collapsible title="Write" note={view}>
         <Textarea label="Message" value={text} onValueChange={setText} onSubmit={() => { setText('') }} />
       </Collapsible>
-      <Toggle label="Pin" pressed={pinned} onPressedChange={setPinned} />
-      <Tooltip text="Delete" shortcut="mod+backspace"><Button size="icon"><Trash2 /></Button></Tooltip>
+      <Toolbar label="Note">
+        <Toggle label="Pin" pressed={pinned} onPressedChange={setPinned} />
+        <Tooltip text="Delete" shortcut="mod+backspace"><Button size="icon"><Trash2 /></Button></Tooltip>
+        <ToolbarSeparator />
+        <CopyButton text={() => text} />
+        <ConfirmButton label="Clear" onConfirm={() => { setText('') }} />
+      </Toolbar>
+      <Composer label="Reply" value={text} onValueChange={setText} onSend={async (sent) => (await Promise.resolve(sent !== 'no')) ? { ok: true } : { ok: false, message: 'Refused.' }} quote={pinned ? 'A message' : undefined} onQuoteRemove={() => { setPinned(false) }} />
+      <NumberInput label="Weight" value={weight} onValueChange={setWeight} min={0} max={300} step={0.5} unit="kg" />
+      <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
+      <DatePicker label="Days" range value={days} onValueChange={setDays} />
     </div>
   )
 }

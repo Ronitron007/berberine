@@ -9,8 +9,14 @@ type ButtonProps = React.ComponentProps<"button"> &
     asChild?: boolean;
   };
 
+/**
+ * berberine `kit_components.press_type`: what a Button becomes inside a Toolbar. The Toolbar gives its item part here, so
+ * this file loads no UI SDK, and a page with no Toolbar does not pay for it (`ui_sdk.lazy`).
+ */
+const ToolbarItemContext = React.createContext<React.ComponentType<{ disabled: boolean; render: React.ReactElement }> | null>(null);
+
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 aria-invalid:border-destructive-text [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm font-semibold whitespace-nowrap transition-all focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus disabled:pointer-events-none disabled:opacity-45 data-disabled:pointer-events-none data-disabled:opacity-45 aria-invalid:border-destructive-text [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -49,16 +55,19 @@ function Button({
   ...props
 }: ButtonProps) {
   const Comp = asChild ? Slot : "button";
+  const ToolbarItem = React.use(ToolbarItemContext);
+  const button = {
+    "data-slot": "button",
+    "data-variant": variant,
+    "data-size": size,
+    className: clsx(buttonVariants({ variant, size, className })),
+    ...props,
+  };
 
-  return (
-    <Comp
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={clsx(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
-  );
+  if (ToolbarItem === null) return <Comp {...button} />;
+  // A Button that is off keeps its place for the arrow keys: the Toolbar sets `aria-disabled` and ignores the press.
+  const { disabled, ...item } = button;
+  return <ToolbarItem disabled={disabled === true} render={<Comp {...item} />} />;
 }
 
-export { Button, buttonVariants };
+export { Button, buttonVariants, ToolbarItemContext };
