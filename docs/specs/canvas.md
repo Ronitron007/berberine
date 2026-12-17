@@ -77,7 +77,7 @@ Simple input has these fields: `type`, `id`, `x`, `y`, `width`, `height`, `angle
 
 - A call returns its full result at once. `get` holds the new records at once. The state of the window has no effect on these results.
 
-- The page is a view. When it runs, it shows the records of the state. After a Show, it shows the records with no input from the operator.
+- The page is a view. When it runs, it shows the records of the state. After an Open, it shows the records with no input from the operator.
 
 - An edit of the operator goes to the state through `sync`, 300 ms after the last change. `widget_changes` gives `by: user` only for these edits. A call of an agent gives the id of the agent.
 

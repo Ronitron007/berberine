@@ -142,27 +142,25 @@ The list puts each widget in one group. The groups come in this order:
 
 1. **Needs attention:** a failed widget, and a widget that safe mode keeps off. The row shows the reason and Reload.
 
-2. **On screen:** a window that is shown and not minimised.
+2. **On screen:** a window that is not minimised.
 
-3. **In dock:** a minimised window.
+3. **Minimised:** a window that is in the dock (`window_manager.one_state`).
 
-4. **Hidden:** a window that is not shown.
-
-5. **Off:** a widget that the operator turned off. This group starts closed. Its closed line gives the count and the titles.
+4. **Off:** a widget that the operator turned off. This group starts closed. Its closed line gives the count and the titles.
 
 These rules apply to the list:
 
 - The tab shows no empty group. The tab has no row for `main`.
 
-- Each group sits on one plate (`design.depth`). The line above the plate gives the name of the group and its count. The line of On screen has Hide all. The lines of In dock and Hidden have Show all.
+- Each group sits on one plate (`design.depth`). The line above the plate gives the name of the group and its count. The line of On screen has Minimise all. The line of Minimised has Open all.
 
 - A row is 40 points high. It shows the icon on its colour at 26 points, the title, and the chip value in muted text. The row shows nothing else at rest.
 
 - On hover or keyboard focus, the row shows three flat buttons at its end: Turn off, the eye, and Details. The eye keeps `dock.eye.rules`. In the group Off, Turn on takes the place of Turn off and the eye. The operator asked for Turn off on the row on 2026-12-17. The unit `main.row_turn_off` builds it.
 
-- A click on the body of a row does the main job of its group. In dock or Hidden, the window comes on screen, as Show does. On screen, the window comes to the front and gets focus. Needs attention opens the detail. Off does nothing.
+- A click on the body of a row does the main job of its group. Minimised, the window comes on screen, as Open does. On screen, the window comes to the front and gets focus. Needs attention opens the detail. Off does nothing.
 
-- A right click on a row opens a menu with Show or Hide, Details, Change look, Turn off or Turn on, and Remove.
+- A right click on a row opens a menu with Open or Minimise, Details, Change look, Turn off or Turn on, and Remove.
 
 - The list has no strip, no badge, and no border on a row. The group gives the status. The only strong mark of a row is its icon.
 
@@ -170,7 +168,7 @@ These rules apply to the list:
 
 - Details opens the detail in place of the list. The detail shows the icon at 40 points, the title, the kind, and the status. Then it shows the controls, the window, and the fields under one closed line, Details. That line shows the slug and the state rev. The icon is a button that opens the look picker (`dock.look.panel`).
 
-Show all and Hide all call `show` or `hide` once for each widget that has a window. Reload calls `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`.
+Open all and Minimise all call `open` or `minimise` once for each widget of the group. Reload calls `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`.
 
 The detail shows these fields:
 
@@ -184,11 +182,11 @@ The detail shows these fields:
 | Actions | The name, the kind, the args schema, and the timeout of each action |
 | Source | The source folder of an agent widget (`modes.source`) |
 | Row | The plugin row id and the package name |
-| Window | Shown or hidden |
+| Window | On screen or Minimised |
 
 The detail has these controls:
 
-- **Show and Hide:** shows or hides the widget window. The host keeps the choice (`main_widget.window_state`).
+- **Open and Minimise:** puts the widget window on screen or in the dock. The host keeps the choice (`main_widget.window_state`).
 
 - **Turn off and Turn on:** turns the plugin row of the widget off or on. It uses `setPluginEnabled` of the DSH plugin manager. A widget that is off has no window and no routes. Its state stays.
 
@@ -208,23 +206,23 @@ The query `widgets` reads too much in its first read after a plugin change. It r
 
 - `main_widget.refresh.open`: the page reads data only while the panel is open. While the panel is hidden, the page drops each change frame. The timers of the Widget kit section and of the Connect tab also stop. When the panel opens, the page reads its queries one time.
 
-- `main_widget.refresh.tiles`: the query `widgets` gives only the fields of the list. These are the slug, title, status, turned off, agent, and the window data. The window data is the shown state, the layer, the lock, the position, the chip, and `chosen`. The host reads the window data from memory, so it costs no file read. A new query `widget` gives the fields of the detail view of one widget. These are the state, program rev, catalog, actions, source, and rows.
+- `main_widget.refresh.tiles`: the query `widgets` gives only the fields of the list. These are the slug, title, status, turned off, agent, and the window data. The window data is the minimised state, the layer, the lock, the position, the chip, and `chosen`. The host reads the window data from memory, so it costs no file read. A new query `widget` gives the fields of the detail view of one widget. These are the state, program rev, catalog, actions, source, and rows.
 
 - `main_widget.refresh.prefetch`: the page reads the query `widget` of a tile one step before the operator needs it. This is when the pointer enters the tile, or when the tile gets keyboard focus. On a change frame, the page reads `widget` again only while the detail of that tile is open.
 
 The tiles of the Widgets tab use the query `widgets`, and the detail uses the query `widget` (`main_widget.tiles`). The design came from draft [Ronitron007/deepWidgets#209](https://github.com/Ronitron007/deepWidgets/pull/209).
 
-## The shown state of a window `main_widget.window_state`
+## The state of a window `main_widget.window_state`
 
-- The host keeps the shown state of each widget window across restarts. A new widget starts as shown.
+- A widget window is on screen or minimised (`window_manager.one_state`). The host keeps the state of each widget window across restarts. A new widget starts on screen.
 
-- Each frame of `GET /api/widgets/events` carries the shown state. Electron main obeys it: it shows or hides the widget window.
+- Each frame of `GET /api/widgets/events` carries the state. Electron main obeys it: it opens the widget window, or it puts the window in the dock.
 
 - This is the first part of the host half of the window manager (`widget.window_manager`).
 
-- On 2026-12-09, the spec `dock` changed Show. Show also sets `minimised` to false, so the window comes back on screen (`dock.eye.rules`). The unit `dock.eye` builds it.
+- On 2026-12-17, the operator ended the second state, Hidden. Before that day, Hide took a window off the screen with no item in the dock.
 
-- On 2026-12-16, the operator decided that an agent can also show and hide a window (`window_manager.agent_show`). A widget that is turned off stays off.
+- An agent can also open and minimise a window (`window_manager.agent_minimise`). A widget that is turned off stays off.
 
 ## The Settings tab `main_widget.settings`
 
@@ -300,7 +298,7 @@ The fresh reviews of the units found these points. The operator, or the lead ses
 | Decision | Unit |
 |---|---|
 | A Turn off of the operator stays through a reinstall, a reload, and an agent `widget_remove`. Only Turn on and the Remove of `main` clear it. A reinstall of a turned-off slug installs the widget off, with the warning `turned-off`. | `main.runtime` |
-| The same rule holds for Hide. Only Show and the Remove of `main` clear it. | `main.window_state` |
+| The same rule holds for a Minimise. Only an Open and the Remove of `main` clear it. | `main.window_state` |
 | `main` puts only its host calls in `widgetRecords.asHost`: the plugin manager, the installer, and the MCP settings. These calls get the 10 s limit of the host. The rest of each action of `main` keeps the 2 s limit of a widget (`widget.watchdog_rule`). Only a built-in row can call `asHost`. | `main.window_state` |
 | The core of the widget page waits on `NoAnswerError` until the first `hello`, because the panel loads its page before the host is ready. The core shows each other error. | `app.menu_bar` |
 | The host sends a change frame to `main` at most one time in 250 ms. The `widgets` query keeps the plugin rows until a plugin changes. | `main.page` |

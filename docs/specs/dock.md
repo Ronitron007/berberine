@@ -23,7 +23,7 @@ The spec uses the terms of `window_manager.terms`. The research is in `dock.rese
 | attention | A request of the widget code for the eye of the operator, through `w.attention()` |
 | jiggle | One short wobble of an item |
 | dot | A small Hive mark on an item. It stays after a jiggle until the operator opens the widget. |
-| open on screen | A widget window that is shown and not minimised |
+| open on screen | A widget window that is not minimised |
 
 ## The decisions `dock.decisions`
 
@@ -89,17 +89,17 @@ Thus the eye works for a shown window and for a hidden window, but it does not l
 
 - The icon is an open eye while the window is open on screen. At other times, it is a closed eye.
 
-- A click on the eye of a window that is open on screen calls `hide`.
+- On 2026-12-17, the unit `wm.one_state` gave the eye its two actions, `minimise` and `open` (`window_manager.one_state`). Before that, the eye called `hide` and `show`.
 
-- A click on the eye of a hidden window, or of a minimised window, calls `show`.
+- A click on the eye of a window that is open on screen calls `minimise`. The window goes to the dock.
 
-- The action `show` of `main` also sets `minimised` to false. Thus Show always puts the window on screen at its last size and place. This changes the Show of `main_widget.window_state`.
+- A click on the eye of a minimised window calls `open`. The window comes back at its last size and place.
 
-- The runtime stores `minimised: false` of a Show as an operator choice, as a click on an item does.
+- The runtime stores each of the two as an operator choice, as a click on an item does.
 
-- Show all and Hide all act on one group of the list (`main_widget.widgets.list`). Hide all of On screen hides those windows. Show all of In dock opens the minimised windows, and Show all of Hidden shows the hidden ones. The list of `main.rows` replaced the one Show all of the tile grid on 2026-12-13.
+- Minimise all acts on the group On screen, and Open all acts on the group Minimised (`main_widget.widgets.list`).
 
-- The label of the eye names its action: "Hide <title>", "Show <title>", or "Open <title>". The `title` attribute gives the same text as a tooltip.
+- The label of the eye names its action: "Minimise <title>" or "Open <title>". The `title` attribute gives the same text as a tooltip.
 
 - The eye of a tile that is off does nothing, as today.
 
@@ -193,7 +193,7 @@ On 2026-12-12 the unit `dock.look` closed the open point of the list. The test r
 
 - The operator can not move the dock. After a change of the displays, Electron main puts the dock at its place again.
 
-- When the column is higher than 80% of the work area, the column scrolls.
+- When the column is higher than 80% of the work area, the column scrolls. When a new item comes, the column scrolls to it.
 
 ### The items `dock.window.items`
 
@@ -279,7 +279,7 @@ On 2026-12-14 the operator asked for this menu ([Ronitron007/berberine#374](http
 
 - With `prefers-reduced-motion`, the item does not jiggle. It shows the dot only.
 
-- The dot stays through a host restart. It goes when the window opens (`minimised` false) or hides (`shown` false).
+- The dot stays through a host restart. It goes when the window opens (`minimised` false).
 
 - A state write and an agent call do not jiggle an item (`dock.decisions`).
 

@@ -15,8 +15,8 @@ The spec uses the terms of `window_manager.terms` and `dock.terms`. The research
 | selection | The item that a release picks |
 | release | The key-up of the last held modifier. Each of ⌃, ⌥, ⇧, and ⌘ counts, also one that the next key does not use. |
 | pick | The open of the widget of the selection |
-| open on screen | A widget window that is shown and not minimised (`dock.terms`) |
-| in the dock | A widget window that is shown and minimised (`dock.window.items`) |
+| open on screen | A widget window that is not minimised (`dock.terms`) |
+| in the dock | A widget window that is minimised (`dock.window.items`) |
 
 ## The decisions `switcher.decisions`
 
@@ -53,7 +53,7 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - The list has one item for each widget window that is open on screen or in the dock.
 
-- A hidden widget and a widget that is off are not in the list. The panel brings them back.
+- A widget that is off is not in the list. The panel turns it on.
 
 - `main` is not in the list. It has no floating window.
 
@@ -125,7 +125,7 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - After a pick, each widget window takes the focus at most one time. Electron sends the event `focus` late. Thus a widget window gives its page the keys only while the window still has the focus. Without this rule, two windows take the focus from each other without end, and all windows flicker ([Ronitron007/berberine#432](https://github.com/Ronitron007/berberine/pull/432)).
 
-- When the widget of the selection goes away while the switcher is open, the pick does nothing, and the switcher closes. A Remove, a Turn off, and a Hide cause this.
+- When the widget of the selection goes away while the switcher is open, the pick does nothing, and the switcher closes. A Remove and a Turn off cause this.
 
 ## Auto-minimise `switcher.auto_minimise`
 
