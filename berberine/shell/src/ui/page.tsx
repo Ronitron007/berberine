@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { nothing } from "./slot.ts";
+
 // berberine `kit_components.frame`: the frame of a whole page. It is plain markup: UI SDK has no control for it.
 
 export interface PageProps {
@@ -19,9 +21,6 @@ export interface PageProps {
   /** Classes of the outer element, such as a background. The Page always fills the window, so use one Page, and put it in no Card. */
   className?: string;
 }
-
-/** A page often writes `top={ready && <Toolbar />}`, and `false` draws nothing. */
-const nothing = (part: ReactNode) => part === undefined || part === null || typeof part === "boolean";
 
 const EDGE = "flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 

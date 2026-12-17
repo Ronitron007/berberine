@@ -21,6 +21,8 @@ import { Button as UiButton } from './ui/button.tsx'
 import { Checkbox as UiCheckbox } from './ui/checkbox.tsx'
 import { Empty as UiEmpty } from './ui/empty.tsx'
 import { Input as UiInput } from './ui/input.tsx'
+import { List as UiList } from './ui/list.tsx'
+import { Stat as UiStat } from './ui/stat.tsx'
 
 // action() gives a wider type than useTriggerAction takes under exactOptionalPropertyTypes; the values are the same.
 type TriggerPlan = Parameters<ReturnType<typeof useTriggerAction>>[2]
@@ -32,13 +34,7 @@ const Stat = defineComponent({
   name: 'Stat',
   description: 'Key number: small label, large value, optional note.',
   props: z.object({ label: z.string(), value: z.union([z.string(), z.number()]), note: z.string().optional() }),
-  component: ({ props }) => (
-    <div className="flex flex-col gap-0.5 min-w-0" data-brne="stat">
-      <span className="text-xs text-muted-foreground truncate">{props.label}</span>
-      <strong className="text-2xl font-semibold tabular-nums truncate" data-brne="stat-value">{String(props.value)}</strong>
-      {props.note === undefined ? null : <span className="text-xs text-muted-foreground">{props.note}</span>}
-    </div>
-  ),
+  component: ({ props }) => <UiStat label={props.label} value={props.value} {...(props.note === undefined ? {} : { note: props.note })} />,
 })
 
 const Button = defineComponent({
@@ -244,7 +240,11 @@ const List = defineComponent({
   name: 'List',
   description: 'Vertical list of rows, for example @Each output. Separates rows with a hairline.',
   props: z.object({ children: z.array(z.union([...leafRefs, Row.ref])) }),
-  component: ({ props, renderNode }) => <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => {
+    // An @Each in the children is an array of its own.
+    const rows: unknown[] = props.children.flat(Infinity)
+    return <UiList>{rows.map((row, index) => <li key={index} className="flex flex-col empty:hidden [&>*]:min-w-0">{renderNode(row)}</li>)}</UiList>
+  },
 })
 
 // ui_sdk.controls: the Dialog and the Popover hold program nodes. Their open state is page state, in the part.

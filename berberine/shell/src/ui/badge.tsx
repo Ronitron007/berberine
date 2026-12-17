@@ -15,6 +15,10 @@ const badgeVariants = cva(
           "border-destructive bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90",
         outline:
           "border-input text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        // The states, with the same tokens as the Alert (skins.tokens).
+        success: "border-success-border bg-success-fill text-success",
+        warning: "border-warning-border bg-warning-fill text-warning",
+        info: "border-info-border bg-info-fill text-info",
         ghost: "border-transparent [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "border-transparent text-foreground underline-offset-4 [a&]:hover:underline",
       },
