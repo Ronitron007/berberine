@@ -5,8 +5,8 @@ import { clsx } from "clsx";
 import { nothing } from "./slot.ts";
 
 // berberine `kit_components.facts_records`: a list of rows with thin lines. It is plain markup: the Listbox of UI SDK is
-// for a choice, and this list is for reading. The List of the catalog `shadcn-widgets@1` draws with it, so it loads no UI
-// SDK (`ui_sdk.lazy`).
+// for a choice, and this list is for reading. The List of the catalog `shadcn-widgets@1` keeps its own markup: it holds any
+// node of a program, and a wrapper around each node would take the state of the node away when the list grows.
 
 export interface ListProps {
   /** The accessible name, such as "Open tickets". It does not show. */
@@ -24,7 +24,10 @@ export interface ListRowProps {
   note?: ReactNode;
   /** The mark at the start: an icon, an Avatar, a StatusDot, or a Checkbox. */
   leading?: ReactNode;
-  /** The end of the row: a short text, a TimeText, a Badge, or a small Button. It takes at most half of the row. */
+  /**
+   * The end of the row: a short text, a TimeText, a Badge, or a small Button. It takes at most half of the row. More than one
+   * part goes on in the next line, and a part that is too long, such as a Badge with many words, is cut off.
+   */
   trailing?: ReactNode;
   /**
    * Makes the whole row a button. A slot with a control in it, such as a Button, does not press the row: that control works
@@ -69,7 +72,7 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
     <li
       aria-current={onPress === undefined ? current : undefined}
       className={clsx(
-        "relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1",
+        "group/row relative isolate grid grid-cols-[auto_minmax(0,1fr)_fit-content(50%)] items-center has-focus-visible:z-1",
         // The bar marks the row for a person who does not see the fill.
         selected && "brne-well after:absolute after:inset-y-1 after:start-0 after:w-1 after:rounded-xs after:border after:border-primary-border after:bg-primary",
         className,
@@ -83,13 +86,13 @@ function ListRow({ title, note, leading, trailing, onPress, selected = false, wr
           type="button"
           aria-current={current}
           onClick={onPress}
-          className={clsx(box, "rounded-sm text-start transition-colors hover:bg-accent active:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus")}
+          className={clsx(box, "rounded-sm text-start transition-colors group-hover/row:bg-accent active:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus")}
           data-brne="list-row-button"
         >
           {text}
         </button>
       )}
-      {slot(trailing, "list-row-trailing", "col-start-3 justify-end gap-1.5 px-2.5 text-xs wrap-anywhere")}
+      {slot(trailing, "list-row-trailing", "col-start-3 flex-wrap justify-end gap-1.5 px-2.5 text-xs wrap-anywhere [&>*]:max-w-full")}
     </li>
   );
 }

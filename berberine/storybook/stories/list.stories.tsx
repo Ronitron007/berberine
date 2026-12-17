@@ -62,6 +62,8 @@ export const Pressed: Story = { render: () => <Tickets />, play: async ({ canvas
   await userEvent.click(canvas.getByText('The panel closes too early'))
   await expect(press).toHaveBeenLastCalledWith('a')
   await expect(selected()).toEqual(['The panel closes too early'])
+  // A bar marks the open row, so the mark is more than a colour.
+  await expect(rows().map((row) => getComputedStyle(row, '::after').width)).toEqual(['4px', 'auto', 'auto'])
   // The whole row is the button, up to its corners.
   for (const row of rows()) {
     const { left, right, top, bottom } = row.getBoundingClientRect()
@@ -146,15 +148,20 @@ const long = 'A title that does not fit in one line of a window of 320 points, w
 export const LongTexts: Story = { args: { children: <>
   <ListRow leading={<FileText />} title={long} note={long} trailing="3 min ago" />
   <ListRow wrap leading={<FileText />} title={long} note="With `wrap`, the whole title shows" trailing={icon('it')} onPress={press} />
+  <ListRow title="The panel closes" trailing={<><Button size="sm">Approve</Button><Button size="sm" variant="outline">Reject it</Button></>} />
+  <ListRow title="The panel closes too early" trailing={<Badge variant="warning">Waits for you and for others</Badge>} />
   <ListRow title="Short" trailing="An end that takes at most half of the row and then goes on in the next line" />
 </> }, play: async () => {
-  const [cut, wrapped, short] = rows()
+  const [cut, wrapped] = rows()
   const heights = [cut!, wrapped!].map((row) => row.querySelector('[class*=text-sm]')!.getBoundingClientRect().height)
   await expect(heights[0]).toBe(20)
   await expect(heights[1]).toBeGreaterThan(40)
   await expect(cut!.querySelector(`[title="${long}"]`)).not.toBeNull()
-  const end = short!.querySelector('[data-brne=list-row-trailing]')!.getBoundingClientRect()
-  await expect(end.width).toBeLessThanOrEqual(short!.getBoundingClientRect().width / 2 + 0.5)
+  for (const row of rows()) {
+    const end = row.querySelector('[data-brne=list-row-trailing]')!
+    await expect(end.getBoundingClientRect().width).toBeLessThanOrEqual(row.getBoundingClientRect().width / 2 + 0.5)
+    for (const part of end.children) await expect(part.getBoundingClientRect().left).toBeGreaterThanOrEqual(end.getBoundingClientRect().left)
+  }
 } }
 export const EmptySlots: Story = { args: { children: <><ListRow title="Only a title" note={false} leading={null} trailing={undefined} /><ListRow title="" note="" /></> }, play: async () => {
   await expect(document.querySelector('[data-brne=list-row-leading], [data-brne=list-row-trailing]')).toBeNull()

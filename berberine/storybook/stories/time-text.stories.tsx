@@ -92,36 +92,51 @@ export const ClockSetBack: Story = { args: { kind: 'countdown', value: NOW + 5 *
   clock.now = NOW - MINUTE
   await waitFor(() => expect(times()).toEqual(['1:05']))
 } }
-/** 40 times share one timer. */
-export const OneTimer: Story = {
-  render: function Render() {
-    const [shown, setShown] = useState(false)
-    return (
-      <div className="flex flex-col items-start gap-1 text-xs">
-        <Button size="sm" variant="outline" onClick={() => { setShown(!shown) }}>Posts</Button>
-        {shown ? <div className="flex flex-wrap gap-2">{Array.from({ length: 40 }, (_, index) => <TimeText key={index} value={NOW - 4 * MINUTE + 41_357} />)}</div> : null}
-      </div>
-    )
-  },
-  play: async ({ canvas }) => {
-    const open = new Set<unknown>()
-    const { setTimeout: set, clearTimeout: clear } = globalThis
-    globalThis.setTimeout = ((run: () => void, ms?: number) => {
-      const timer = set(run, ms)
-      if (ms === 41_357) open.add(timer)
-      return timer
-    }) as typeof setTimeout
-    globalThis.clearTimeout = (timer) => { open.delete(timer); clear(timer) }
-    await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
-    await waitFor(() => expect(times()).toHaveLength(40))
-    await waitFor(() => expect(open.size).toBe(1))
-    await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
-    await waitFor(() => expect(open.size).toBe(0))
-    Object.assign(globalThis, { setTimeout: set, clearTimeout: clear })
-  },
+/** The laptop goes to another time zone. Each text is made again, also one that has hours until its next change. */
+export const NewZone: Story = { args: { kind: 'clock', value: NOW - 3 * MINUTE }, play: async () => {
+  const { getTimezoneOffset, toLocaleString } = Date.prototype
+  Object.assign(Date.prototype, { getTimezoneOffset: () => 777, toLocaleString: () => 'The new zone' })
+  hide(true)
+  hide(false)
+  await waitFor(() => expect(times()).toEqual(['The new zone'])).finally(() => { Object.assign(Date.prototype, { getTimezoneOffset, toLocaleString }) })
+} }
+/** Posts that come and go. A test starts to count the timers before the posts are there. */
+function Posts({ value }: { value: number }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="flex flex-col items-start gap-1 text-xs">
+      <Button size="sm" variant="outline" onClick={() => { setShown(!shown) }}>Posts</Button>
+      {shown ? <div className="flex flex-wrap gap-2">{Array.from({ length: 40 }, (_, index) => <TimeText key={index} value={value} />)}</div> : null}
+    </div>
+  )
 }
+/** Shows the posts and takes them away, and looks at the open timers of `ms`. */
+const oneTimer = (ms: number): NonNullable<Story['play']> => async ({ canvas }) => {
+  const open = new Set<unknown>()
+  const { setTimeout: set, clearTimeout: clear } = globalThis
+  globalThis.setTimeout = ((run: () => void, wait?: number) => {
+    const timer = set(run, wait)
+    if (wait === ms) open.add(timer)
+    return timer
+  }) as typeof setTimeout
+  globalThis.clearTimeout = (timer) => { open.delete(timer); clear(timer) }
+  await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
+  await waitFor(() => expect(times()).toHaveLength(40))
+  await waitFor(() => expect(open.size).toBe(1))
+  await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
+  await waitFor(() => expect(open.size).toBe(0))
+  Object.assign(globalThis, { setTimeout: set, clearTimeout: clear })
+}
+/** 40 times share one timer. */
+export const OneTimer: Story = { render: () => <Posts value={NOW - 4 * MINUTE + 41_357} />, play: oneTimer(41_357) }
+/** The text changes in 50 minutes, and the timer still looks each minute: the machine can sleep. */
+export const LooksEachMinute: Story = { render: () => <Posts value={NOW - 3 * HOUR - 10 * MINUTE} />, play: oneTimer(MINUTE) }
 /** It stops at 0:00, and it tells the page one time. */
-export const Ends: Story = { args: { kind: 'countdown', value: NOW + 50, onEnd }, play: async () => {
+export const Ends: Story = { render: function Render() {
+  const [ends, setEnds] = useState(0)
+  // A page draws again at the end, and its function is a new one each time.
+  return <TimeText kind="countdown" value={NOW + 50} className={`ends-${String(ends)}`} onEnd={() => { onEnd(); setEnds(ends + 1) }} />
+}, play: async () => {
   await expect(times()).toEqual(['0:01'])
   await expect(onEnd).not.toHaveBeenCalled()
   clock.now = NOW + 50

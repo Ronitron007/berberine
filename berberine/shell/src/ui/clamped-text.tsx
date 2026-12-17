@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 // control for it. The whole text stays in the page, so a screen reader reads it, and a search finds it.
 
 export interface ClampedTextProps {
-  /** The whole text. Its line breaks show. */
+  /** The whole text. Its line breaks show. A new text stays open when the old one was open, so give each item its own `key`. */
   text: string;
   /** How many lines show before a person opens it. The default is 3. */
   lines?: number;
@@ -37,7 +37,12 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    return () => { observer.disconnect(); };
+    // A font that loads late changes the lines, and a cut text keeps its height, so the observer does not see it.
+    document.fonts.addEventListener("loadingdone", measure);
+    return () => {
+      observer.disconnect();
+      document.fonts.removeEventListener("loadingdone", measure);
+    };
   }, [text, lines, shown]);
 
   return (

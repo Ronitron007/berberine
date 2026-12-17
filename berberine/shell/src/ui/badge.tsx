@@ -5,7 +5,7 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center-safe gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {

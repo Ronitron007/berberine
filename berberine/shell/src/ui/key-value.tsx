@@ -9,8 +9,8 @@ import { nothing } from "./slot.ts";
 
 export interface KeyValueProps {
   /**
-   * The pairs, in their order. A value can be a text, or a part such as a Badge. A pair with `null`, `undefined`, or
-   * `false` is left out, and 0 shows. To tell that a value is missing, give a text such as "None".
+   * The pairs, in their order. A value can be a text, or a part such as a Badge. A pair with `null`, `undefined`,
+   * `true`, or `false` is left out, and 0 shows. For a yes or a no, and for a missing value, give a text such as "None".
    */
   items: readonly { label: string; value: ReactNode }[];
   /** Layout classes, such as a width. */

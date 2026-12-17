@@ -72,4 +72,14 @@ export const MeasuresAgain: Story = { render: () => <Changes />, play: async ({ 
   await press('Text')
   await waitFor(() => expect(button()).toBeNull())
 } }
+/** A font that loads late gives the text more lines. Its box keeps its height. */
+export const LateFont: Story = { args: { text: 'One\nTwo\nThree words here' }, play: async () => {
+  await settle()
+  await expect(button()).toBeNull()
+  body().style.wordSpacing = '280px'
+  await settle()
+  await expect(button()).toBeNull()
+  document.fonts.dispatchEvent(new Event('loadingdone'))
+  await waitFor(() => expect(button()).toHaveTextContent('Show more'))
+} }
 export const LongWord: Story = { args: { lines: 2, moreLabel: 'Read it all', text: 'https://berberine.app/a-very-long-address/that-has-no-space/and-goes-on-and-on-and-on/until-it-has-more-than-two-lines-in-the-window' } }
