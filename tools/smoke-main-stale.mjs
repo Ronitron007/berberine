@@ -3,7 +3,7 @@
  * DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. An agent page widget installs over MCP. Its row has no Reload of a
  * stale page. Then the record `page-builds.json` of its slug folder names another shell hash for the live build, as
  * after an app update with a new shell, and a state write of the widget makes the page of main read the query
- * `widgets` again. The row keeps its group On screen, and on hover it shows Reload before the eye and Details. The
+ * `widgets` again. The row keeps its group On screen, and on hover it shows Reload before Turn off, the eye, and Details. The
  * check saves `stale.png`. A click on that Reload builds the page again, and the row has no Reload of a stale page.
  * This module is not a check by itself: `tools/smoke-main-rows.mjs` calls it with the helpers of the smoke check.
  * @module tools/smoke-main-stale
