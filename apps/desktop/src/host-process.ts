@@ -195,6 +195,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // berberine-trim: added case; main_widget.widgets.list.
     case FRONT_MESSAGE:
       return parseFrontRequest(candidate) !== undefined
+    // berberine-trim: added case; skins.switch.
+    case SKIN_MESSAGE:
+      return parseSkinRequest(candidate) !== undefined
     case 'ready':
       return isOwnedHostUrl(candidate.url)
     case 'platform-session': {
