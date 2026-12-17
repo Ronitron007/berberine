@@ -66,7 +66,7 @@ function focusMarks(page) {
       return false
     }
     const problems = new Set()
-    for (const control of document.querySelectorAll('#storybook-root :is(a[href], button, input, select, textarea, [tabindex])')) {
+    for (const control of document.querySelectorAll('#storybook-root :is(a[href], button, input, select, textarea, [contenteditable=true], [tabindex])')) {
       // The arrow keys reach the other tabs of a bar and the other controls of a Toolbar, which have the tabindex -1.
       if (control.tabIndex < 0 && (control.closest('[aria-hidden=true]') !== null || control.closest('[role=tablist], [role=toolbar], [role=radiogroup]') === null)) continue
       control.focus({ preventScroll: false })
