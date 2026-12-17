@@ -2,6 +2,8 @@ import { useEffect, useReducer, useRef } from "react";
 
 import { clsx } from "clsx";
 
+import { clockText } from "./clock-text.ts";
+
 // berberine `kit_components.facts_records`: a time that keeps itself right. It is plain markup on `Intl`: UI SDK has no
 // control for it. A widget page has no `lang`, so the language is the one of the machine.
 
@@ -75,16 +77,12 @@ function relative(moment: number, now: number): Reading {
 
 function countdown(moment: number, now: number): Reading {
   const seconds = Math.max(0, Math.ceil((moment - now) / SECOND));
-  const [hours, minutes] = [Math.floor(seconds / 3600), Math.floor(seconds / 60)];
+  const hours = Math.floor(seconds / 3600);
   if (hours >= 24) {
     const part = (count: number, unit: string) => count.toLocaleString(undefined, { style: "unit", unit, unitDisplay: "narrow" });
     return { text: `${part(Math.floor(hours / 24), "day")} ${part(hours % 24, "hour")}`, next: moment - (hours * 3600 - 1) * SECOND };
   }
-  const two = (count: number) => String(count).padStart(2, "0");
-  return {
-    text: hours > 0 ? `${String(hours)}:${two(minutes % 60)}:${two(seconds % 60)}` : `${String(minutes)}:${two(seconds % 60)}`,
-    next: seconds === 0 ? Infinity : moment - (seconds - 1) * SECOND,
-  };
+  return { text: clockText(seconds), next: seconds === 0 ? Infinity : moment - (seconds - 1) * SECOND };
 }
 
 const KINDS = { relative, countdown, clock: (moment: number, now: number) => dayText(moment, now, true) };
