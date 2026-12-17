@@ -14,12 +14,14 @@ export interface TooltipProps {
    * `disabled` shows none: use `aria-disabled` with the class `opacity-45`, and ignore the press.
    */
   children: ReactElement;
+  /** Shows no tooltip for now, such as for a name that is not cut off. */
+  disabled?: boolean;
 }
 
 /** What can be a trigger. UI SDK sets `type="button"` on it, and its text can take the place of the name of a field. */
-const TRIGGER = "button:not([role]), [role=button], a[href]";
+const TRIGGER = "button:not([role]), [role=button], [role=tab], a[href]";
 
-function Tooltip({ text, shortcut, children }: TooltipProps) {
+function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [refused, setRefused] = useState(false);
   useEffect(() => {
@@ -29,7 +31,7 @@ function Tooltip({ text, shortcut, children }: TooltipProps) {
   }, [text, refused]);
   if (refused) return children;
   return (
-    <TooltipRoot {...(shortcut === undefined ? {} : { shortcut })}>
+    <TooltipRoot disabled={disabled} {...(shortcut === undefined ? {} : { shortcut })}>
       <TooltipTrigger ref={trigger} render={children} />
       <TooltipContent
         sideOffset={6}

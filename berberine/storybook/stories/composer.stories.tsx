@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
+import { Button } from '@berberine/shell/ui/button.tsx'
 import { Composer, type ComposerAnswer } from '@berberine/shell/ui/composer.tsx'
 
 export default {
@@ -67,7 +68,7 @@ export const GoesAwayDuringTheSend: Story = {
     return (
       <>
         <Composer {...args} key={thread} value={value} onValueChange={(next) => { args.onValueChange(next); setValue(next) }} />
-        <button type="button" onClick={() => { setThread(thread + 1) }}>Next thread</button>
+        <Button size="sm" onClick={() => { setThread(thread + 1) }}>Next thread</Button>
       </>
     )
   },
@@ -103,7 +104,7 @@ export const AnErrorKeepsTheText: Story = { render: Live, args: { value: 'Keep m
 /** The parent changes the text during the send. Then the send does not empty the new text. */
 export const ANewTextDuringTheSend: Story = { beforeEach, args: { onSend }, render: function Render(args) {
   const [value, setValue] = useState('The first thread')
-  return <><Composer {...args} value={value} onValueChange={setValue} /><button type="button" onClick={() => { setValue('The second thread') }}>Next thread</button></>
+  return <><Composer {...args} value={value} onValueChange={setValue} /><Button size="sm" onClick={() => { setValue('The second thread') }}>Next thread</Button></>
 }, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Send' }))
   await userEvent.click(canvas.getByRole('button', { name: 'Next thread' }))

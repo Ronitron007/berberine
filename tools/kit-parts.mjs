@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
- * with no host on one page that imports each component of `kit_components.base` and `kit_components.press_type`, as the
- * page of an agent does.
+ * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`, and
+ * `kit_components.frame`, as the page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
@@ -30,14 +30,21 @@ function check(name, ok, detail = '') {
 const PARTS = `import { useState } from 'react'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
+import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
 import { Composer } from '@berberine/shell/ui/composer.tsx'
 import { ConfirmButton } from '@berberine/shell/ui/confirm-button.tsx'
 import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
 import { DatePicker } from '@berberine/shell/ui/date-picker.tsx'
+import { Empty } from '@berberine/shell/ui/empty.tsx'
 import { Trash2 } from '@berberine/shell/ui/icons.tsx'
 import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
+import { Page } from '@berberine/shell/ui/page.tsx'
+import { PrevNext } from '@berberine/shell/ui/prev-next.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
+import { Skeleton, SkeletonShape } from '@berberine/shell/ui/skeleton.tsx'
+import { SplitView } from '@berberine/shell/ui/split-view.tsx'
+import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 import { Toggle } from '@berberine/shell/ui/toggle.tsx'
 import { Toolbar, ToolbarSeparator } from '@berberine/shell/ui/toolbar.tsx'
@@ -53,8 +60,29 @@ export function Parts() {
   const [weight, setWeight] = useState<number | null>(72)
   const [due, setDue] = useState<string | null>(null)
   const [days, setDays] = useState<[start: string, end: string] | null>(['2026-10-12', '2026-10-20'])
+  const [files, setFiles] = useState([{ value: 'notes/plan.md', label: 'plan.md', hint: 'notes/plan.md' }, { value: 'todo.txt', label: 'todo.txt' }])
+  const [file, setFile] = useState<string | null>('todo.txt')
+  const [move, setMove] = useState(3)
+  const bar = (
+    <ClosableTabs
+      label="Open files"
+      tabs={files}
+      value={file}
+      onValueChange={setFile}
+      onClose={(value, next) => { setFiles(files.filter((one) => one.value !== value)); setFile(next) }}
+      onAdd={() => { setFiles([...files, { value: 'new.md', label: 'new.md' }]); setFile('new.md') }}
+      onRename={(value, label) => { setFiles(files.map((one) => (one.value === value ? { ...one, label } : one))) }}
+      onMove={(value, index) => { setFiles(files.filter((one) => one.value !== value).toSpliced(index, 0, ...files.filter((one) => one.value === value))) }}
+    />
+  )
+  const side = files.length === 0
+    ? <Empty icon={<Trash2 />} title="No files" hint="Open a file first." action={<Button size="sm">Open</Button>} />
+    : <Skeleton label="Loading the history"><SkeletonShape kind="circle" /><SkeletonShape className="w-2/3" /></Skeleton>
   return (
+    <Page flush top={bar} bottom={<StatusLine text={pinned ? 'Saved' : ''} />}>
+    <SplitView label="History" side={side}>
     <div className="flex flex-col gap-2">
+      <PrevNext label="Move" position={String(move)} onPrevious={move > 1 ? () => { setMove(move - 1) } : undefined} onNext={() => { setMove(move + 1) }} onNow={() => { setMove(9) }} atNow={move === 9} />
       <SegmentedControl label="View" options={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} value={view} onValueChange={setView} />
       <ChipGroup label="Topics" options={[{ value: 'kit', label: 'Kit', count: 2 }]} value={topics} onValueChange={setTopics} />
       <Collapsible title="Write" note={view}>
@@ -72,6 +100,8 @@ export function Parts() {
       <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
       <DatePicker label="Days" range value={days} onValueChange={setDays} />
     </div>
+    </SplitView>
+    </Page>
   )
 }
 `
