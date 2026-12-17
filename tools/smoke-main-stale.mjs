@@ -71,8 +71,8 @@ export async function checkStaleRow(h, shoot, shots) {
     }
     const hover = await poll((value) => value?.opacity === '1')
     h.note(`main stale hover=${JSON.stringify(hover.value)}`)
-    if (!hover.ok || JSON.stringify(hover.value.tools) !== '["stale-reload","eye","details"]') {
-      return `main stale: on hover, the row of a stale page does not show Reload before the eye and Details: ${JSON.stringify(hover.value)}`
+    if (!hover.ok || JSON.stringify(hover.value.tools) !== '["stale-reload","row-turn-off","eye","details"]') {
+      return `main stale: on hover, the row of a stale page does not show Reload before Turn off, the eye, and Details: ${JSON.stringify(hover.value)}`
     }
     await shoot('stale.png', h.deadline, shots)
 
