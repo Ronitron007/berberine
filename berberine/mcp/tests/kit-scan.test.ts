@@ -141,6 +141,11 @@ describe('containers (S2)', () => {
     expect(await usesOf('<div role="group">{items.map((x: string) => <button key={x}>{x}</button>)}</div>')).toEqual(['segmented-control.tsx'])
   })
 
+  it('does not count JSX in an attribute as a child (Codex review)', async () => {
+    expect(await usesOf('<div role="group" render={<button />}><span>real</span></div>')).toEqual(['button.tsx'])
+    expect(await usesOf('<form data-x={<textarea />}><button>real</button></form>')).toEqual(['textarea.tsx', 'button.tsx'])
+  })
+
   it('keeps tracker lines 476-477 as toggles, and lines 978-1031 as one group', async () => {
     const pressed = '<div className="seg"><button type="button" aria-pressed={!on}>Details</button><button type="button" data-brne="tracker-private-comments" aria-pressed={on}>Private</button></div>'
     expect(await usesOf(pressed)).toEqual(['toggle.tsx'])

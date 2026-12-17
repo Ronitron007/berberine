@@ -86,14 +86,19 @@ function elementOf(node: ts.JsxElement | ts.JsxSelfClosingElement, source: ts.So
   return element
 }
 
-/** Each JSX element of a file in source order, with its parent and children. */
+/**
+ * Each JSX element of a file in source order, with its parent and children. JSX in an attribute, such as
+ * `render={<button />}`, is not a child of the element: its parent is the parent of the element.
+ */
 function elementsOf(source: ts.SourceFile): Element[] {
   const all: Element[] = []
   const visit = (node: ts.Node, parent: Element | undefined): void => {
     if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
       const element = elementOf(node, source, parent)
       all.push(element)
-      ts.forEachChild(node, (child) => { visit(child, element) })
+      const opening = ts.isJsxElement(node) ? node.openingElement : node
+      visit(opening.attributes, parent)
+      if (ts.isJsxElement(node)) for (const child of node.children) visit(child, element)
       return
     }
     ts.forEachChild(node, (child) => { visit(child, parent) })
