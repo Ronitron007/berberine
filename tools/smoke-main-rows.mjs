@@ -5,7 +5,8 @@
  * a click on the row of a window on screen brings it to the front with focus. A row at rest shows no button; on hover
  * it shows the eye and Details. The icon of the detail opens the look popover, and a colour pick shows on the row. With
  * 12 widgets, Minimise all and Open all of a group change each window, and the check saves `list-12.png`. A failed widget
- * is in Needs attention with its reason, and Reload brings it back. This module is not a check by itself: the smoke
+ * is in Needs attention with its reason, and Reload brings it back. A widget with a stale page keeps its group and shows
+ * Reload on hover (`tools/smoke-main-stale.mjs`, `skins.old_pages`), and the check saves `stale.png`. This module is not a check by itself: the smoke
  * check calls it with its helpers.
  * @module tools/smoke-main-rows
  */
@@ -15,8 +16,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
+import { checkStaleRow } from './smoke-main-stale.mjs'
 
-/** The folder of the screenshots of the list: list-12.png, look.png, detail.png, and failed.png. */
+/** The folder of the screenshots of the list: list-12.png, look.png, detail.png, failed.png, and stale.png. */
 export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-rows')
 const SAMPLE = '[data-brne=widget-row][data-slug="sample"]'
 const PICKED = { icon: 'lucide:bell', color: '#f5e663', foreground: 'rgb(10, 10, 11)' }
@@ -342,7 +344,7 @@ export async function checkMainRows(h) {
   } finally {
     for (const bundle of bundles) await h.removeBundle(bundle.name, h.deadline).catch((error) => { h.note(`main rows: remove ${bundle.name}: ${error instanceof Error ? error.message : String(error)}`) })
   }
-  const failing = await checkFailed(h)
+  const failing = await checkFailed(h) ?? await checkStaleRow(h, h.shootMain, ROWS_SHOTS)
   if (failing !== undefined) return failing
   const cleaned = await pollRows(h, (value) => value.rows?.length === 1 && rowOf(value)?.group === 'on-screen', 30_000)
   if (!cleaned.ok) return `main rows: after the removes, the list does not show only sample On screen: ${JSON.stringify(cleaned.value)}`

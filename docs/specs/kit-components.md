@@ -50,6 +50,8 @@ The type depends on what the widget must supply for the component to work.
 
 - The tag `@internal` keeps an inner piece out of the guide.
 
+- The tag `@program` names the catalog entry of the component, or gives the reason why it has none (`kit_in_programs.check`).
+
 ## Classes `kit_components.classes`
 
 `page_parts.classes` gives the 11 classes: Press, Type, Choose, Move, Layout, Popups, State, Facts, Records, Charts, and Content. Storybook shows the same classes.
@@ -72,6 +74,6 @@ The order of the work is the column "Order" of `page_parts`. "First" means that 
 
 - The move of Button, Input, Checkbox, Switch, Tabs, Progress, and Separator to UI SDK is `ui_sdk.existing`.
 
-- New entries in the catalog `shadcn-widgets@1`. `reuse.parts` of `component_reuse` adds the first ones.
+- The entries of the catalog `shadcn-widgets@1`. Since 2026-12-18, `kit_in_programs` gives each component an entry, or a reason why it has none.
 
 - The match of hand-made components with the kit at an install.

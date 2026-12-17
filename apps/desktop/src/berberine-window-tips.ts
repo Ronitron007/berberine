@@ -24,8 +24,9 @@ const TIP_MAX_WIDTH = 240
 export const PIN_SHAPE = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>'
 
 /**
- * The sheet of the label: quiet small text on the plate of the header (the page surface, with the hairline border of
- * the menu), no arrow and no shadow, under the header. A long text wraps at {@link TIP_MAX_WIDTH}, or at the width of a
+ * The sheet of the label: quiet small text on the plate of the header (the card colour, with the hairline border of
+ * the menu), no arrow and no shadow, under the header. It reads only the skin values of the header page
+ * (`berberine-skin.ts`), so it holds no colour value. A long text wraps at {@link TIP_MAX_WIDTH}, or at the width of a
  * smaller window. The label takes no pointer events. The `hidden` attribute hides it.
  */
 export const TIP_SHEET = `[data-bar=tip]{position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;left:${String(TIP_INSET)}px;box-sizing:border-box;width:max-content;max-width:min(${String(TIP_MAX_WIDTH)}px,calc(100vw - ${String(2 * TIP_INSET)}px));padding:2px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--secondary);font-size:11px;line-height:15px;white-space:normal;pointer-events:none}`

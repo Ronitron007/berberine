@@ -5,7 +5,8 @@
  * `page.css`, resolves each `var()` and `color-mix(in srgb, ...)` for the light skin (`body`) and the dark skin (`body`
  * under `@media (prefers-color-scheme: dark)`), and computes the WCAG 2 ratio of each pair that a part or the main
  * panel draws. Each pair runs on both skins. A text pair must pass 4.5:1. A control
- * boundary, a focus outline, and a glyph must pass 3:1 (WCAG 1.4.11). It needs no build and no package.
+ * boundary, a focus outline, and a glyph must pass 3:1 (WCAG 1.4.11). The hover fill must pass 1.1:1 on a card and on a
+ * popover (skins.hover_fill). It needs no build and no package.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
 import { readFileSync } from 'node:fs'
@@ -74,6 +75,8 @@ function ratio(a, b) {
 
 const TEXT = 4.5
 const NON_TEXT = 3
+/** The hover fill must show on the surface under it (skins.hover_fill, skins.checks). */
+const HOVER = 1.1
 /** Mixes of a tone on a surface, as main.css draws its chips and notices. */
 const on = (tone, percent, surface = 'var(--card)') => `color-mix(in srgb, var(${tone}) ${String(percent)}%, ${surface})`
 
@@ -92,6 +95,8 @@ const PAIRS = [
   ['error fill: text on the error fill (Button destructive)', 'var(--destructive-foreground)', 'var(--destructive)', TEXT],
   ['Button secondary', 'var(--secondary-foreground)', 'var(--secondary)', TEXT],
   ['hover fill (ghost, outline, menu item)', 'var(--accent-foreground)', 'var(--accent)', TEXT],
+  ['hover fill shows on a card', 'var(--accent)', 'var(--card)', HOVER],
+  ['hover fill shows on a popover (menu item, highlighted item)', 'var(--accent)', 'var(--popover)', HOVER],
   ['Input and Select: line against the card', 'var(--input)', 'var(--card)', NON_TEXT],
   ['Input and Select: value text on the well', 'var(--foreground)', 'var(--well)', TEXT],
   ['Input and Select: placeholder on the well', 'var(--muted-foreground)', 'var(--well)', TEXT],

@@ -81,6 +81,8 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
+  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
+  nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   WebContentsView: fake.FakeView,
   screen: {

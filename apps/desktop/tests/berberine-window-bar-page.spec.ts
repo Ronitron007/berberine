@@ -47,7 +47,7 @@ describe('the header page', () => {
     expect(PAGE).toContain('[data-hover=true] [data-bar=window-button]{display:flex}')
     expect(PAGE).toContain('[data-bar=more]{width:20px;visibility:hidden}')
     expect(PAGE).toContain('[data-hover=true] [data-bar=more],[data-menu=true] [data-bar=more]{visibility:visible}')
-    expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:var(--muted)}')
+    expect(PAGE).toContain('[data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}')
   })
 
   it('keeps the mark in its place with no ink after the operator clicks it off, so a second click does not reach the drag area', () => {

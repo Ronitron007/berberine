@@ -311,7 +311,7 @@ async function mainRows() {
 }
 
 /** The fields of a row of the query `widgets` (main_widget.refresh.tiles). */
-const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'window', 'windowData', 'look', 'chip'])
+const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
 /** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
 
@@ -1193,7 +1193,7 @@ async function hostPart() {
 
   await reloadQuitPart(call)
   await settingsPart(call, dir)
-  await kitPart(call)
+  await kitPart(call).then(() => import('./widgets-main-stale.mjs')).then(({ stalePagePart }) => stalePagePart({ call, route, listRows, waitRows, check, work }))
 
   const log = readFileSync(logPath, 'utf8')
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')

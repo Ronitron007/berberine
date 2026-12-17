@@ -56,6 +56,11 @@
       "$type": "color",
       "$value": "#FCFCFD"
     },
+    "bb-light-hover": {
+      "$type": "color",
+      "$value": "#DCDFE4",
+      "$description": "The hover fill of the light skin (skins.hover_fill)."
+    },
     "bb-light-hair": {
       "$type": "color",
       "$value": "#D9DCE0"
@@ -95,6 +100,11 @@
     "bb-charcoal-well": {
       "$type": "color",
       "$value": "#141416"
+    },
+    "bb-charcoal-hover": {
+      "$type": "color",
+      "$value": "#28282C",
+      "$description": "The hover fill of the dark skin (skins.hover_fill)."
     },
     "bb-charcoal-muted": {
       "$type": "color",
@@ -299,7 +309,7 @@
       },
       "dsw-alias-interactive-bg-hover": {
         "$type": "color",
-        "$value": "{palette.bb-light-well}",
+        "$value": "{palette.bb-light-hover}",
         "$description": "The hover fill."
       },
       "dsw-alias-interactive-bg-hover-solid": {
@@ -572,7 +582,7 @@
       },
       "dsw-alias-interactive-bg-hover": {
         "$type": "color",
-        "$value": "{palette.bb-charcoal-well}",
+        "$value": "{palette.bb-charcoal-hover}",
         "$description": "The hover fill."
       },
       "dsw-alias-interactive-bg-hover-solid": {

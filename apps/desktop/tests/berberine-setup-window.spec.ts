@@ -15,6 +15,7 @@ const fake = await vi.hoisted(async () => {
     readonly show = vi.fn(() => { this.visible = true })
     readonly focus = vi.fn()
     readonly restore = vi.fn(() => { this.minimized = false })
+    readonly setBackgroundColor = vi.fn()
     readonly setPosition = vi.fn((x: number, y: number) => { this.position = [x, y] })
     readonly webContents = Object.assign(new EventEmitter(), {
       setWindowOpenHandler: vi.fn<(handler: () => { action: string }) => void>(),
@@ -41,6 +42,8 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
+  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
+  nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   screen: {
     getPrimaryDisplay: () => fake.displays.primary,
@@ -87,6 +90,8 @@ describe('the setup window (first_run.wizard.window)', () => {
     const event = { preventDefault: vi.fn() }
     window.webContents.emit('will-navigate', event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
+    // skins.surfaces: the fill is the card colour of the active skin, the light skin here.
+    expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#F4F5F6')
   })
 
   it('opens on the primary display with no icon', () => {

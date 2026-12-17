@@ -134,4 +134,5 @@ export const electron = {
     getCursorScreenPoint: () => ({ x: 10, y: 10 }),
     on: () => {},
   },
+  nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
 }

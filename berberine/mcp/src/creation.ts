@@ -30,6 +30,7 @@ import type { ProgramRecord } from '@berberine/widgets'
 import { endlessLoops } from './loop-check.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, pageNextStep, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
+import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
 import type { TestRunReport, TestRunWidget } from './testrun-child.ts'
 
 const require = createRequire(import.meta.url)
@@ -592,8 +593,8 @@ function patchText(name: string, disabled: boolean): string {
   return ['- insert:', `    - id: ${name}`, `      name: ${name}`, ...(disabled ? ['      disabled: true'] : []), ''].join('\n')
 }
 
-/** True for an entry of the folder of a slug that belongs to its pages: the link `page` and the builds `page-<hash>`. */
-const isPageEntry = (entry: string): boolean => entry === PAGE_DIR || PAGE_BUILD.test(entry)
+/** True for an entry of the folder of a slug that belongs to its pages: the link `page`, the builds, and their record. */
+const isPageEntry = (entry: string): boolean => entry === PAGE_DIR || entry === PAGE_RECORD || PAGE_BUILD.test(entry)
 
 /**
  * Empty `folder`, or remove it. With `keepPage`, the page link and the builds of the slug stay
@@ -658,7 +659,7 @@ function resultDiagnostics(result: ChangeResult): string[] {
 /** Installs, replaces, reloads, and removes widget bundles. One operation runs at a time. */
 export class WidgetInstaller {
   private queue: Promise<unknown> = Promise.resolve()
-  private readonly root: string
+  readonly root: string
   /** The page state that `onPages` got last, as JSON. */
   private sentPages: string | undefined
 
@@ -677,7 +678,7 @@ export class WidgetInstaller {
     for (const slug of await readdir(this.root).catch((): string[] => [])) {
       const folder = join(this.root, slug)
       for (const entry of await readdir(folder).catch((): string[] => [])) {
-        if (PAGE_BUILD_TMP.test(entry) || PAGE_LINK_TMP.test(entry)) await rm(join(folder, entry), { recursive: true, force: true }).catch(() => undefined)
+        if (PAGE_BUILD_TMP.test(entry) || PAGE_LINK_TMP.test(entry) || PAGE_RECORD_TMP.test(entry)) await rm(join(folder, entry), { recursive: true, force: true }).catch(() => undefined)
       }
     }
   }
@@ -765,8 +766,7 @@ export class WidgetInstaller {
       const info = await stat(join(folder, name)).catch(() => undefined)
       if (info !== undefined) builds.push({ name, at: info.mtimeMs })
     }
-    builds.sort((a, b) => b.at - a.at)
-    for (const { name } of builds.slice(PAGE_BUILDS_KEPT - 1)) await rm(join(folder, name), { recursive: true, force: true })
+    await Promise.all(builds.sort((a, b) => b.at - a.at).slice(PAGE_BUILDS_KEPT - 1).map(({ name }) => rm(join(folder, name), { recursive: true, force: true }))).then(() => prunePageRecord(folder))
   }
 
   /** Remove a build that this install made, when the install did not apply and no link names it. */
@@ -774,7 +774,7 @@ export class WidgetInstaller {
     const folder = this.folderOf(slug)
     const target = await readlink(join(folder, PAGE_DIR)).catch(() => undefined)
     if (target === build) return
-    await rm(join(folder, build), { recursive: true, force: true })
+    await rm(join(folder, build), { recursive: true, force: true }).then(() => prunePageRecord(folder))
     await rmdir(folder).catch(() => undefined)
   }
 
@@ -1028,13 +1028,13 @@ export class WidgetInstaller {
     return this.serial(() => this.installNow(dir, undefined, options.byApp === true))
   }
 
-  /** Run the gates on the source folder of the installed `slug` again and replace its bundle. */
-  reload(slug: string): Promise<InstallOutcome> {
+  /** Run the gates on the source folder of the installed `slug` again and replace its bundle. `byApp`: as in {@link install} (`skins.old_pages`). */
+  reload(slug: string, options: { byApp?: boolean } = {}): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)
       const meta = await this.meta(slug, names)
       if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
-      return this.installNow(meta.source, slug)
+      return this.installNow(meta.source, slug, options.byApp === true)
     })
   }
 

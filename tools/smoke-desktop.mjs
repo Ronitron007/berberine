@@ -10,8 +10,10 @@
  * With DSH_SMOKE_INSTALL set to a local bundle path, also call pluginManager.installBundle over the host Loader.
  * With DSH_SMOKE_WIDGET set to a widget slug, the check finds the widget window at the widget origin of the slug,
  * dsh-app://w-<slug>.widget/widget/?slug=<slug> (agent_library.serving).
- * It finds the count in that page, posts add from the main window, and finds the new count in the page.
- * Then it writes a new program with ctx.widgets.setProgram over the host Loader and finds its text in the page.
+ * It finds the count in that page. With the theme source dark and then light, the card of the page, the header, and the
+ * fill of the page view must have the card colour of that skin in skins.json (skins.main_pages). It saves the window with
+ * its header in each skin in $TMPDIR/berberine-widget-skin/. Then it posts add from the main window, and finds the new
+ * count in the page. Then it writes a new program with ctx.widgets.setProgram over the host Loader and finds its text in the page.
  * Then it registers a second widget over the Loader, loads its page (with a bar chart of two bars), ends the
  * registration, and checks that the page shows the removed state and does not open its stream again.
  * With DSH_SMOKE_CREATE set to a widget source folder (src/index.ts), an MCP client does the token
@@ -207,7 +209,10 @@
  * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
  * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
  * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
- * must not install it again. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
+ * must not install it again. Before the install over MCP, the check makes the page of canvas a stale page: the record
+ * page-builds.json names another shell hash for the live build (skins.old_pages). After a kill of the host, the new
+ * host must install the canvas again with the modes still off, and the record must give the live build the shell hash
+ * of the app. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
  * The trace test also needs the start-up steps of Electron main and a message for each client row.
  * Then it reads the rows of the trace window page dsh-app://app/trace.
  * Uses only Node built-in modules. Prints one result line.
@@ -215,7 +220,7 @@
 
 import { spawn, execFile } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
-import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { request as httpRequest } from 'node:http'
 import { createServer } from 'node:net'
@@ -372,6 +377,8 @@ const WM_NATIVE_MENU_ITEMS = JSON.stringify([
 ])
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
+/** The folder of the screenshots of `checkWidget`: the window of the slug with its header, in each skin. */
+const WIDGET_SKIN_SHOTS = join(tmpdir(), 'berberine-widget-skin')
 /** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
 const connectHome = join(temp, 'os-home')
 const connectBin = join(temp, 'connect-bin')
@@ -3385,6 +3392,41 @@ async function checkCreate(deadline) {
   return failed === undefined ? undefined : `create: ${failed}`
 }
 
+/** An MCP tool call of a new client: it gives `isError` and the structured body of the answer. */
+async function mcpTool(deadline) {
+  const call = await mcpClient(deadline)
+  return async (name, args) => {
+    const result = await call('tools/call', { name, arguments: args })
+    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
+  }
+}
+
+/**
+ * skins.old_pages: one start with a stale page of canvas. The record names another shell hash for the live build, as
+ * after an app update with a new shell. The next host start installs the canvas again from its seed folder, with the
+ * modes create and library still off, and the record then gives the live build the shell hash of the app.
+ */
+async function checkCanvasStale(slug, profile, seedLines, soon) {
+  const slugDir = join(profile, 'berberine-widgets', slug)
+  const pageRecord = join(slugDir, 'page-builds.json')
+  const liveBuild = () => { try { return readlinkSync(join(slugDir, 'page')).split(/[\\/]/).pop() } catch { return undefined } }
+  const builds = () => { try { return JSON.parse(readFileSync(pageRecord, 'utf8')).builds ?? {} } catch { return {} } }
+  const appShell = builds()[liveBuild()]
+  if (!/^[0-9a-f]{64}$/.test(appShell ?? '')) return `canvas: stale: the record has no shell hash of the live build: ${JSON.stringify({ live: liveBuild(), builds: builds() })}`
+  writeFileSync(pageRecord, `${JSON.stringify({ builds: { ...builds(), [liveBuild()]: '0'.repeat(64) } }, null, 2)}\n`)
+  const staleBefore = seedLines().length
+  const staleKill = await killHost('canvas stale page')
+  if (!await waitForNewHost(staleKill.pid, soon(90_000))) return 'canvas: stale: no new host after the kill'
+  for (const until = soon(180_000); Date.now() < until && seedLines().length === staleBefore; await delay(500));
+  const rebuilt = seedLines().at(-1) ?? ''
+  note(`canvas stale seed=${JSON.stringify(rebuilt)} record=${JSON.stringify(builds())} live=${String(liveBuild())}`)
+  if (seedLines().length === staleBefore) return 'canvas: stale: the new host did not run the seed'
+  if (!rebuilt.includes('stale pages built again: canvas') || rebuilt.includes('failed: canvas')) return `canvas: stale: the start did not build the stale page of canvas again: ${rebuilt}`
+  if (builds()[liveBuild()] !== appShell) return `canvas: stale: the record does not give the live build the shell hash of the app: ${JSON.stringify({ live: liveBuild(), builds: builds(), appShell })}`
+  if (await waitWindowShown(slug, true, soon(60_000)) !== true) return 'canvas: stale: the window of canvas does not show after the start'
+  return undefined
+}
+
 /**
  * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is minimised, the
  * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
@@ -3401,11 +3443,6 @@ async function checkCanvas(deadline) {
   const limitMs = 500
   const slug = 'canvas'
   const seed = join(root, 'berberine/mcp/widget/seed/canvas')
-  const call = await mcpClient(deadline)
-  const tool = async (name, args) => {
-    const result = await call('tools/call', { name, arguments: args })
-    return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
-  }
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
   const profile = join(home, 'profiles', 'desktop')
   const recordFile = join(profile, 'berberine-seed-widgets.json')
@@ -3421,6 +3458,9 @@ async function checkCanvas(deadline) {
   if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
   if (!recorded().includes(slug)) return `canvas: seed: the seed record does not name canvas: ${JSON.stringify(recorded())}`
   if (!seedLines().some((line) => line.includes('installed canvas'))) return `canvas: seed: the host log has no seed install of canvas: ${JSON.stringify(seedLines())}`
+  const stale = await checkCanvasStale(slug, profile, seedLines, soon)
+  if (stale !== undefined) return stale
+  const tool = await mcpTool(deadline)
   const modeOff = await tool('widget_install', { dir: seed })
   if (modeOff.body?.error?.code !== 'mode-off') return `canvas: seed: with create off, widget_install of an agent did not give mode-off: ${JSON.stringify(modeOff.body)}`
   writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
@@ -3552,7 +3592,7 @@ async function checkCanvas(deadline) {
   const last = seedLines().at(-1) ?? ''
   note(`canvas seed after remove=${JSON.stringify(last)}`)
   if (seedLines().length === before) return 'canvas: seed: the new host did not run the seed'
-  if (!last.includes('installed none') || !last.includes('in the record before: canvas')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
+  if (!last.includes('installed none') || !last.includes('in the record before: canvas') || !last.includes('stale pages built again: none')) return `canvas: seed: the new host did not keep the canvas removed: ${last}`
   const listed = await (await mcpClient(deadline))('tools/call', { name: 'widget_list', arguments: {} })
   const slugs = (listed?.structuredContent?.widgets ?? JSON.parse(listed?.content?.[0]?.text ?? '{}').widgets ?? []).map((widget) => widget.slug)
   if (slugs.includes(slug)) return `canvas: seed: the canvas came back after the Remove of main: ${JSON.stringify(slugs)}`
@@ -3795,6 +3835,49 @@ async function checkLog(deadline) {
   return 'log: the output of the app has no ctx.logger line of @berberine/mcp'
 }
 
+
+/**
+ * skins.main_pages: one step on the window of `slug` in Electron main. `watch` records each fill that Electron main sets
+ * on the page view, `unwatch` stops it, `read` gives the background colour of the header and the last recorded fill, and
+ * `capture` gives the page view and the header view as layers for {@link saveWmShot}.
+ */
+async function widgetSkinFrame(slug, deadline, step) {
+  return withWidgetWindows(deadline, `async function () {
+    const entry = this.windows.get(${JSON.stringify(slug)})
+    if (entry === undefined || entry.window.isDestroyed()) return { error: ${JSON.stringify(`${slug} has no window`)} }
+    const view = entry.page
+    const step = ${JSON.stringify(step)}
+    if (step === 'watch') {
+      if (view.__smokeFill === undefined) {
+        const set = view.setBackgroundColor
+        view.__smokeSet = set
+        view.__smokeFill = null
+        view.setBackgroundColor = function (color) { view.__smokeFill = color; return set.call(view, color) }
+      }
+      return { ok: true }
+    }
+    if (step === 'unwatch') {
+      if (view.__smokeSet !== undefined) view.setBackgroundColor = view.__smokeSet
+      delete view.__smokeSet
+      delete view.__smokeFill
+      return { ok: true }
+    }
+    const contents = entry.bar.view.webContents
+    if (step === 'read') {
+      const header = await contents.executeJavaScript("(() => { const header = document.querySelector('[data-bar=header]'); return header === null ? null : getComputedStyle(header).backgroundColor })()")
+      return { header, fill: view.__smokeFill ?? null }
+    }
+    ${capturePageRetry.toString()}
+    const raw = async (source) => {
+      const image = await capturePageRetry(source)
+      const scale = image.getScaleFactors()[0] ?? 1
+      return { data: image.toBitmap({ scaleFactor: scale }).toString('base64'), scale, dip: image.getSize(), size: image.getSize(scale) }
+    }
+    const { width, height } = entry.window.getContentBounds()
+    return { size: { width, height }, layers: [{ ...(await raw(view.webContents)), bounds: view.getBounds() }, { ...(await raw(contents)), bounds: entry.bar.view.getBounds() }] }
+  }`)
+}
+
 async function checkWidget(page, deadline) {
   const slug = process.env.DSH_SMOKE_WIDGET
   const widget = await findWidgetPage(slug, deadline)
@@ -3822,22 +3905,34 @@ async function checkWidget(page, deadline) {
     }
   }
   const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
+  // skins.main_pages: the header and the fill of the page view follow the skin too. A View of Electron gives no
+  // getter for its fill, so the check records each fill that Electron main sets on the page view of the slug.
+  const watched = await widgetSkinFrame(slug, deadline, 'watch')
+  if (watched?.error !== undefined) return `widget: ${watched.error}`
   try {
     for (const skin of ['dark', 'light']) {
-      const want = rgb(skins[skin]['dsw-alias-bg-layer-1'])
+      const hex = skins[skin]['dsw-alias-bg-layer-1']
+      const want = rgb(hex)
       await setThemeSource(skin)
       let card
+      let frame
       const until = Math.min(deadline, Date.now() + 5000)
       while (Date.now() < until) {
         card = await cardColour()
-        if (card === want) break
+        frame = await widgetSkinFrame(slug, deadline, 'read')
+        if (card === want && frame?.header === want && frame?.fill?.toUpperCase() === hex.toUpperCase()) break
         await delay(100)
       }
-      note(`widget skin=${skin} card=${String(card)} want=${want}`)
+      note(`widget skin=${skin} card=${String(card)} header=${String(frame?.header)} fill=${String(frame?.fill)} want=${want} ${hex}`)
       if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
+      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of skins.json`
+      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of skins.json`
+      const shot = await widgetSkinFrame(slug, deadline, 'capture')
+      if (shot?.layers !== undefined) await saveWmShot(`${slug}-${skin}.png`, shot, WIDGET_SKIN_SHOTS).catch((error) => { note(`widget skin: no screenshot: ${error instanceof Error ? error.message : String(error)}`) })
     }
   } finally {
     await setThemeSource('light').catch((error) => { note(`widget skin: the theme source did not go back to light: ${error instanceof Error ? error.message : String(error)}`) })
+    await widgetSkinFrame(slug, deadline, 'unwatch').catch(() => undefined) // ignore-error: the window of the slug is gone, so nothing records its fill
   }
   // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {

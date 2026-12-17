@@ -30,9 +30,11 @@
  * message `berberine-quit` (`main_widget.panel`). Electron main calls the same function as the menu item Quit of the
  * menu bar icon. A host with no Electron main refuses it.
  *
- * The mutation `reload` runs `reload(slug)` of the widget installer, the same call as the MCP tool `widget_reload`: the
+ * The mutation `reload` runs `reload(slug)` of the widget installer, the reload path of the MCP tool `widget_reload`: the
  * gates run again on the source folder of an agent widget, and the new bundle replaces the old one
- * (`main_widget.widgets`). A built-in widget refuses with the code of the installer.
+ * (`main_widget.widgets`). A built-in widget refuses with the code of the installer. It runs as the app, so it works when
+ * the mode `library` is off (`skins.old_pages`). The query `widgets` marks a widget whose page comes from an older shell
+ * of the app with `stalePage`, and the row shows Reload.
  *
  * The kit section of the Settings tab (`kit.pane`) reads `snapshot()` of the service `kit` of `@berberine/kit`, which
  * never waits for the kit start, and the refuse list of `mcpSettings`. The mutations `kitAdd` and `kitRemove` start one
@@ -155,6 +157,11 @@ export interface MainWidget {
   look: WidgetLook
   /** main_widget.widgets.list: the live chip value (`window_manager.pill`) of a widget with a window, as text. The runtime reads it from memory. */
   chip?: string
+  /**
+   * skins.old_pages: true when the live page of an agent widget comes from an older shell of the app, a stale page. The
+   * row shows Reload, which builds the page again.
+   */
+  stalePage?: true
 }
 
 /**
@@ -513,6 +520,10 @@ export function apply(ctx: Context): void {
   /** main_widget.refresh.tiles: the fields of the list. They need no storage read and no description of the widget. */
   async function describeAll(): Promise<MainWidget[]> {
     const { listed, rows, sources, slugs } = await tabWidgets()
+    // skins.old_pages: the page link and the record of each agent widget, read at each query, so a reload shows at once.
+    // They are two small files of the slug folder: no package metadata, no plugin list, and no bundle list.
+    const installer = ctx.get('widgetInstaller')
+    const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
     return slugs.map((slug): MainWidget => {
       const summary = listed.get(slug)
       const own = rowsOfSlug(slug, rows)
@@ -536,6 +547,7 @@ export function apply(ctx: Context): void {
         // The events route lists each entry of the runtime, also a failed one, so Electron main has its window. The runtime
         // reads the window data from memory at each query, so no cache can keep an old value.
         ...windowFields(host(() => records.windowData(slug)), summary !== undefined && summary.off === undefined, host(() => records.windowChip(slug)).value),
+        ...(stale.has(slug) ? { stalePage: true as const } : {}),
       }
     })
   }

@@ -25,6 +25,7 @@ const fake = await vi.hoisted(async () => {
     destroyed = false
     readonly showInactive = vi.fn(() => { this.visible = true })
     readonly focus = vi.fn(() => { fake.focused = this })
+    readonly setBackgroundColor = vi.fn()
     readonly webContents = Object.assign(new EventEmitter(), {
       setWindowOpenHandler: vi.fn<(handler: (details: { url: string }) => { action: string }) => void>(),
       loadURL: vi.fn(async (_url: string) => {}),
@@ -54,6 +55,8 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
+  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
+  nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   Tray: fake.FakeTray,
   nativeImage: {
     createFromPath: (path: string) => ({ path, isEmpty: () => path === 'missing.png', setTemplateImage: vi.fn() }),
@@ -169,6 +172,8 @@ describe('the panel (main_widget.panel)', () => {
     const event = { preventDefault: vi.fn() }
     panel.webContents.emit('will-navigate', event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
+    // skins.surfaces: the fill of the panel is the card colour of the active skin, the light skin here.
+    expect(panel.setBackgroundColor).toHaveBeenLastCalledWith('#F4F5F6')
   })
 
   it('gives the keys back after a click closes it, and shows the floating windows again (panel_close_keeps_focus)', () => {

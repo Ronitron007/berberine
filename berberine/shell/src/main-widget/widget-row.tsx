@@ -111,8 +111,9 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
 }
 
 /**
- * Open or Minimise for a widget with a window, Turn off or Turn on, Reload for a failed widget or a widget that safe mode
- * keeps off, and Remove for an agent widget. Remove asks first, or at once with `confirmRemove`. A refusal shows below.
+ * Open or Minimise for a widget with a window, Turn off or Turn on, Reload for a failed widget, a widget that safe mode
+ * keeps off, or a stale page (`skins.old_pages`), and Remove for an agent widget. Remove asks first, or at once with
+ * `confirmRemove`. A refusal shows below.
  */
 export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
   const { busy, error } = control
@@ -157,7 +158,7 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
               <PowerOff />{busy === 'turnOff' ? BUSY_TEXT.turnOff : 'Turn off'}
             </Button>
           )}
-          {isCardStatus(widget.status.kind) ? (
+          {isCardStatus(widget.status.kind) || widget.stalePage === true ? (
             <Button variant="outline" size="xs" onClick={() => { void run('reload') }} disabled={busy !== undefined} data-brne="reload">
               <RotateCcw />{busy === 'reload' ? BUSY_TEXT.reload : 'Reload'}
             </Button>
@@ -341,18 +342,17 @@ function DetailFields({ slug, agent, detail }: { slug: string, agent: boolean, d
   )
 }
 
-/** The failure text of a failed widget, or the text of safe mode. A widget that runs has none. */
+/** The failure text of a failed widget, or the text of safe mode, then the line of a stale page (`skins.old_pages`). */
 export function StatusCallout({ widget }: { widget: Widget }) {
   const { status } = widget
-  if (status.kind === 'failed') return <div className="brnem-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div>
+  const stale = widget.stalePage === true ? <div className="brnem-callout" data-tone="warn" data-brne="stale-page">The page comes from an older build of the app. Reload builds it again.</div> : null
+  if (status.kind === 'failed') return <><div className="brnem-callout" data-tone="error"><strong>Failed.</strong> {status.reason}</div>{stale}</>
   if (status.kind === 'safe-mode') {
-    return (
-      <div className="brnem-callout" data-tone="warn">
-        <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
-      </div>
-    )
+    return (<><div className="brnem-callout" data-tone="warn">
+      <strong>Off in safe mode.</strong> {status.message}{widget.turnedOff === true ? ' The operator also turned it off.' : ''}
+    </div>{stale}</>)
   }
-  return null
+  return stale
 }
 
 /** The kind line of the detail: built in or agent widget, and the face of the window. */
