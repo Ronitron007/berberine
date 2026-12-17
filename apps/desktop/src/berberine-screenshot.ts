@@ -2,13 +2,14 @@
  * berberine widget screenshot (`window_manager.tools` in `docs/specs/window-manager.md`). The MCP tool
  * `widget_screenshot` runs in the Host, and the Host asks Electron main over its IPC channel with the message
  * `berberine-screenshot`, as it asks for the render check. Electron main captures the page of the widget window with
- * `webContents.capturePage()` of the page webContents only. The bar is a separate view over the page
- * (`berberine-window-bar.ts`), so the image holds the page only: not the bar, and not the screen around the window.
+ * `webContents.capturePage()` of the page webContents only, and the page of a minimised window with a DevTools command.
+ * The bar is a separate view over the page (`berberine-window-bar.ts`), so the image holds the page only: not the bar,
+ * and not the screen around the window.
  * The image has the device pixels of the display: a page of 320 by 300 points is 640 by 600 pixels on a display of
  * scale 2.
  * @module berberine-screenshot
  */
-import type { NativeImage } from 'electron'
+import { nativeImage, type Debugger, type NativeImage } from 'electron'
 import { isWidgetSlug } from './berberine-origin.ts'
 
 /** The IPC message of the screenshot, from the Host and back, with the same `callId`. Same name as `@berberine/mcp`. */
@@ -16,18 +17,6 @@ export const SCREENSHOT_MESSAGE = 'berberine-screenshot'
 
 /** The capture must end in this time. The Host waits 10 s for the answer. */
 const CAPTURE_LIMIT_MS = 5_000
-
-/** The longest wait for a new frame of a minimised page. After it, the last picture of the page is the image. */
-const FRAME_LIMIT_MS = 2_000
-
-/** The shortest time of one step of the captures that hold a minimised page visible. */
-const FRAME_STEP_MS = 4
-
-/** The isolated world of the frame script. Electron uses the ids up to 999. */
-const FRAME_WORLD = 1001
-
-/** It resolves after the page drew one whole frame: the second callback runs after the frame of the first one. */
-const FRAME_SCRIPT = 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })'
 
 /** The request of the Host. */
 export interface ScreenshotRequest {
@@ -50,8 +39,8 @@ export function parseScreenshotRequest(message: unknown): ScreenshotRequest | un
 export interface CaptureTarget {
   /** The page webContents of the window. A test passes a stub. */
   readonly page: {
+    readonly debugger: Pick<Debugger, 'attach' | 'detach' | 'isAttached' | 'sendCommand'>
     capturePage(): Promise<NativeImage>
-    executeJavaScriptInIsolatedWorld(worldId: number, scripts: { code: string }[]): Promise<unknown>
     isDestroyed(): boolean
     isLoading(): boolean
     isCrashed(): boolean
@@ -120,28 +109,27 @@ function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefi
   return undefined
 }
 
+/** The captures that run on the debugger of a page. The last one detaches it. */
+const captures = new WeakMap<CaptureTarget['page']['debugger'], number>()
+
 /**
- * Capture the page of a minimised window with its newest state. Such a page is hidden, so it draws no frame, and one
- * capture gives the picture from before the window went to the dock. Electron keeps a page visible while a capture of
- * it runs. Thus captures overlap until the page drew a frame, and the capture after that frame is the image. The window
- * itself does not show.
+ * Capture the page of a minimised window. Such a page draws no frame. Thus `capturePage()` gives the picture from before
+ * the window went to the dock, and it fails for a window that was never on screen, as after a start of the app. The
+ * DevTools command draws the page for the capture, with its newest state. The page gets no event, and the window does
+ * not show. The PNG holds the device pixels, so the image has the scale factor 1.
  */
 async function captureMinimised(page: CaptureTarget['page']): Promise<NativeImage> {
-  let drawn = false
-  const frame = page.executeJavaScriptInIsolatedWorld(FRAME_WORLD, [{ code: FRAME_SCRIPT }])
-  // A page that ends during the wait also ends it. The last capture then gives the error.
-  const mark = (): void => { drawn = true }
-  frame.then(mark, mark)
-  const hold = (): Promise<unknown> => page.capturePage().catch(() => undefined) // ignore-error: the last capture gives the error
-  let held = hold()
-  for (const until = Date.now() + FRAME_LIMIT_MS; !drawn && Date.now() < until;) {
-    // The next capture starts before the last one ends, so the page stays visible.
-    const next = hold()
-    await Promise.all([held, new Promise((done) => { setTimeout(done, FRAME_STEP_MS) })])
-    held = next
+  const tools = page.debugger
+  if (!tools.isAttached()) tools.attach('1.3')
+  captures.set(tools, (captures.get(tools) ?? 0) + 1)
+  try {
+    const { data } = await tools.sendCommand('Page.captureScreenshot', { format: 'png' }) as { data: string }
+    return nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+  } finally {
+    const left = (captures.get(tools) ?? 1) - 1
+    captures.set(tools, left)
+    if (left === 0 && tools.isAttached()) tools.detach()
   }
-  const [image] = await Promise.all([page.capturePage(), held])
-  return image
 }
 
 /**

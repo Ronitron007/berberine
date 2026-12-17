@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
 import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MAX_SIDE, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/berberine-screenshot.ts'
 
+const electron = vi.hoisted(() => ({ createFromBuffer: vi.fn() }))
+vi.mock('electron', () => ({ nativeImage: electron }))
+
 /** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
 function pngHead(width: number, height: number): Buffer {
   const png = Buffer.alloc(33)
@@ -39,14 +42,21 @@ interface PageState { destroyed?: boolean; loading?: boolean; crashed?: boolean 
 /** A window target whose page gives `capture`. */
 function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
+  let attached = false
+  const tools = {
+    isAttached: vi.fn(() => attached),
+    attach: vi.fn(() => { attached = true }),
+    detach: vi.fn(() => { attached = false }),
+    sendCommand: vi.fn((): Promise<{ data: string }> => Promise.resolve({ data: pngHead(640, 600).toString('base64') })),
+  }
   const page = {
     capturePage,
-    executeJavaScriptInIsolatedWorld: vi.fn((): Promise<unknown> => Promise.resolve([true])),
+    debugger: tools,
     isDestroyed: () => state.destroyed === true,
     isLoading: () => state.loading === true,
     isCrashed: () => state.crashed === true,
   }
-  return { target: { page, loaded: state.loaded ?? true, minimised: state.minimised ?? false }, capturePage, state }
+  return { target: { page, loaded: state.loaded ?? true, minimised: state.minimised ?? false }, capturePage, tools, state }
 }
 
 afterEach(() => { vi.useRealTimers() })
@@ -147,38 +157,24 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(thrown.ok ? '' : thrown.message).toContain('gone')
   })
 
-  it('gives the new picture of a minimised window: captures overlap until the page drew a frame (window_manager.one_state)', async () => {
-    vi.useFakeTimers()
-    // As in Electron: a hidden page draws only while a capture of it runs, and a capture gives the last drawn picture.
-    let running = 0
-    let hides = 0
-    let picture = image(100, 100)
-    const { target: window, capturePage } = target(() => {
-      running += 1
-      return new Promise((done) => { setTimeout(() => { running -= 1; if (running === 0) hides += 1; done(picture) }, 10) })
-    }, { minimised: true })
-    window.page.executeJavaScriptInIsolatedWorld.mockImplementation(() => new Promise((done) => {
-      setTimeout(() => { picture = image(640, 600); done([true]) }, 60)
-    }))
-    const answer = captureWidget('sample', window)
-    await vi.advanceTimersByTimeAsync(1_000)
-    expect(await answer).toMatchObject({ ok: true, width: 640, height: 600 })
-    expect(capturePage.mock.calls.length).toBeGreaterThan(2)
-    expect(hides).toBe(1)
+  it('gives the image of a minimised window with the DevTools command, and lets the page go after the last capture (window_manager.one_state)', async () => {
+    electron.createFromBuffer.mockImplementation((png: Buffer) => image(png.readUInt32BE(16), png.readUInt32BE(20), 1, png))
+    const { target: window, capturePage, tools } = target(() => Promise.reject(new Error('Current display surface not available for capture')), { minimised: true })
+    const want = { ok: true, png: pngHead(640, 600).toString('base64'), width: 640, height: 600 }
+    expect(await Promise.all([captureWidget('sample', window), captureWidget('sample', window)])).toEqual([want, want])
+    expect(tools.sendCommand).toHaveBeenCalledWith('Page.captureScreenshot', { format: 'png' })
+    expect([tools.attach.mock.calls.length, tools.detach.mock.calls.length, tools.isAttached()]).toEqual([1, 1, false])
+    expect(await captureWidget('sample', window)).toEqual(want)
+    expect(capturePage).not.toHaveBeenCalled()
   })
 
-  it('gives the last picture of a minimised page that draws no frame in 2 s', async () => {
-    vi.useFakeTimers()
-    const { target: window } = target(() => Promise.resolve(image(640, 600)), { minimised: true })
-    window.page.executeJavaScriptInIsolatedWorld.mockImplementation(() => new Promise(() => {}))
-    const answer = captureWidget('sample', window)
-    await vi.advanceTimersByTimeAsync(2_100)
-    expect(await answer).toMatchObject({ ok: true, width: 640, height: 600 })
-  })
-
-  it('refuses a minimised page whose captures fail', async () => {
-    expect(await captureWidget('sample', target(() => Promise.reject(new Error('UnknownVizError')), { minimised: true }).target))
-      .toMatchObject({ ok: false, code: 'capture-failed' })
+  it('gives capture-failed for a minimised window when the DevTools command fails, and lets the page go', async () => {
+    const { target: window, tools } = target(() => Promise.resolve(image(640, 600)), { minimised: true })
+    tools.sendCommand.mockRejectedValue(new Error('target closed'))
+    const answer = await captureWidget('sample', window)
+    expect(answer).toMatchObject({ ok: false, code: 'capture-failed' })
+    expect(answer.ok ? '' : answer.message).toContain('target closed')
+    expect(tools.isAttached()).toBe(false)
   })
 
   it('gives capture-failed when the capture does not end in 5 s, as for a page that never yields', async () => {

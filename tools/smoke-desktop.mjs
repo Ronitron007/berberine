@@ -2168,6 +2168,13 @@ async function checkWmMinimiseKept(deadline) {
   const later = await wmMain(deadline, 'const { visible, chip, host } = read(); return { visible, chip, minimised: host?.minimised }')
   note(`wm after Minimise, Turn off, and Turn on: sample shown=${String(fresh)} 3 s later=${JSON.stringify(later)}`)
   if (fresh !== false || later?.visible !== false || later.chip?.shown !== true || later.minimised !== true) problems.push(`after Turn off and Turn on, the new window of sample is not minimised: ${JSON.stringify({ fresh, later })}`)
+  // capture_never_shown: this window was never on screen, as each minimised window after an app start.
+  const shot = await (await mcpClient(deadline))('tools/call', { name: 'widget_screenshot', arguments: { slug: 'sample' } })
+  const data = shot?.content?.find((item) => item?.type === 'image')?.data
+  const image = data === undefined ? undefined : await decodePng(data)
+  const still = await windowShown('sample', deadline)
+  note(`wm screenshot of a window that was never on screen: ${JSON.stringify({ error: shot?.structuredContent?.error ?? null, width: image?.width, height: image?.height, still })}`)
+  if (image === undefined || oneColor(image) || still !== false) problems.push(`widget_screenshot of a minimised window that was never on screen gave no image of its page: ${JSON.stringify({ error: shot?.structuredContent?.error ?? null, oneColor: image === undefined ? null : oneColor(image), shown: still })}`)
   const back = await mainWindowAction('open', 'sample', deadline)
   const shown = await waitWindowShown('sample', true, soon())
   if (back?.ok !== true || shown !== true) problems.push(`the action open of main did not open the window again: ${JSON.stringify({ back, shown })}`)
@@ -3379,7 +3386,7 @@ async function checkCreate(deadline) {
 }
 
 /**
- * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is hidden, the
+ * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is minimised, the
  * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
  */
 async function checkCanvas(deadline) {
