@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
+import { Avatar } from '@berberine/shell/ui/avatar.tsx'
 import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button, buttonVariants } from '@berberine/shell/ui/button.tsx'
 import { Checkbox } from '@berberine/shell/ui/checkbox.tsx'
@@ -8,6 +9,7 @@ import { Archive, FileText } from '@berberine/shell/ui/icons.tsx'
 import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { Popover } from '@berberine/shell/ui/popover.tsx'
 import { StatusDot } from '@berberine/shell/ui/status-dot.tsx'
+import { TimeText } from '@berberine/shell/ui/time-text.tsx'
 
 const press = fn()
 const archive = fn()
@@ -87,6 +89,20 @@ export const AControlWorksAlone: Story = { render: () => <Tickets />, play: asyn
   await userEvent.keyboard('{Enter}')
   await expect(archive).toHaveBeenCalledTimes(2)
   await expect(press).toHaveBeenCalledTimes(1)
+} }
+/** An Avatar and a time press the row too, and the pointer still finds the full time. */
+export const People: Story = { args: { label: 'People', children: ['Ada Lovelace', 'Grace Hopper'].map((name) => (
+  <ListRow key={name} leading={<Avatar name={name} silent />} title={name} note={<>Wrote <TimeText value="2025-11-04T14:02:00Z" /></>} trailing={<TimeText value="2025-11-03T09:00:00Z" />} onPress={() => { press(name) }} />
+)) }, play: async () => {
+  const row = rows()[1]!
+  await userEvent.click(row.querySelector('[data-brne=avatar]')!)
+  await expect(press).toHaveBeenCalledExactlyOnceWith('Grace Hopper')
+  for (const time of row.querySelectorAll('time')) {
+    const { left, top, width, height } = time.getBoundingClientRect()
+    await expect(document.elementFromPoint(left + width / 2, top + height / 2)).toBe(time)
+    await userEvent.click(time)
+  }
+  await expect(press).toHaveBeenCalledTimes(3)
 } }
 /** The parent owns the selection, so a press that it refuses changes nothing. */
 export const Refused: Story = { render: () => <Tickets refuses />, play: async ({ canvas }) => {

@@ -1,0 +1,72 @@
+import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@ui-sdk/react/avatar";
+import type { ReactNode } from "react";
+
+import { clsx } from "clsx";
+
+import { nothing } from "./slot.ts";
+
+// berberine `kit_components.facts_records`: one closed Avatar on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). The props
+// are ours (`ui_sdk.surface`).
+
+export interface AvatarProps {
+  /** The name of the person or the model, such as "Ada Lovelace". It gives the initials and the colour. It shows on hover. */
+  name: string;
+  /**
+   * A picture: a file of the page, or a `data:` address. The page blocks a picture from the web, so let the host read it.
+   * Until the picture is there, and when it fails, the mark or the initials show.
+   */
+  src?: string | undefined;
+  /** One icon or one character in place of the initials, such as `<Bot />` for a model. */
+  mark?: ReactNode;
+  /** A CSS colour for the circle. Without it, the name gives the colour. There are only 6, so two names can have the same one. */
+  color?: string | undefined;
+  /** 24, 32, or 48 points. The default is `md`. */
+  size?: "sm" | "md" | "lg";
+  /** The name stands in text beside the Avatar, so a screen reader must not hear it two times. */
+  silent?: boolean;
+  /** Layout classes, such as a margin. */
+  className?: string;
+}
+
+/** Skin colours that look apart in both skins. */
+const COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "color-mix(in oklab, var(--chart-1), var(--chart-4))",
+  "color-mix(in oklab, var(--chart-1), var(--chart-2))",
+];
+const SIZES = { sm: "size-6 text-[10px] [&_svg]:size-3.5", md: "size-8 text-xs [&_svg]:size-4", lg: "size-12 text-base [&_svg]:size-6" };
+
+/** The same name gives the same colour in each window and on each day. */
+function colorOf(name: string): string | undefined {
+  let sum = 0;
+  for (const character of name.trim().toLowerCase()) sum = (sum * 31 + (character.codePointAt(0) ?? 0)) % 1_000_003;
+  return COLORS[sum % COLORS.length];
+}
+
+/** The first letter of the first word and of the last one. One emoji, or one letter with its marks, stays whole. */
+function initialsOf(name: string): string {
+  const words = name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}.'’]*/gu) ?? [name.trim()];
+  const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  return [words[0], words.length > 1 ? words.at(-1) : ""].map((word) => [...letters.segment(word ?? "")][0]?.segment ?? "").join("").toLocaleUpperCase();
+}
+
+/** A round mark for a person or a model: a picture, an icon, or the initials. */
+function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = false, className }: AvatarProps) {
+  return (
+    <AvatarRoot
+      {...(silent ? { "aria-hidden": true } : { role: "img", title: name })}
+      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
+      // A light tint of any colour keeps the text at 4.5 in both skins.
+      style={{ backgroundColor: `color-mix(in srgb, ${color} 30%, var(--card))`, borderColor: `color-mix(in srgb, ${color} 70%, var(--foreground))` }}
+      data-brne="avatar"
+    >
+      {src === undefined || src === "" ? null : <AvatarImage src={src} alt="" draggable={false} className="size-full object-cover" />}
+      <AvatarFallback className="inline-flex leading-none">{nothing(mark) ? initialsOf(name) : mark}</AvatarFallback>
+    </AvatarRoot>
+  );
+}
+
+export { Avatar };
