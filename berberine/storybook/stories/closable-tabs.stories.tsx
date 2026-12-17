@@ -1,45 +1,8 @@
-import { useLayoutEffect, useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
-import { ClosableTabs, type ClosableTab, type ClosableTabsProps } from '@berberine/shell/ui/closable-tabs.tsx'
+import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
 import { Dialog } from '@berberine/shell/ui/dialog.tsx'
-import { Textarea } from '@berberine/shell/ui/textarea.tsx'
-
-const file = (path: string): ClosableTab => ({ value: path, label: path.split('/').at(-1) ?? path, hint: path })
-const few = ['notes/plan.md', 'notes/ideas.md', 'todo.txt'].map(file)
-const many = ['src/main.ts', 'src/library.tsx', 'src/a-very-long-name-for-one-small-file.spec.ts', 'README.md', 'src/x.ts', 'package.json', 'src/tabs.tsx', 'docs/plan.md', 'docs/kit-components.md', 'src/z.css'].map(file)
-
-/** The state of the page. A test changes it as an agent does, with no press of a person. */
-let page: { tabs: readonly ClosableTab[], set: (next: { tabs?: readonly ClosableTab[], open?: string | null, off?: boolean, gone?: boolean }) => void }
-
-/** A page that keeps the open files in its state, as a widget does. */
-function Files({ start = few, open = start[0]?.value ?? null, ...props }: { start?: readonly ClosableTab[], open?: string | null } & Partial<ClosableTabsProps>) {
-  const [state, setState] = useState({ tabs: start, open, off: false, gone: false })
-  const [text, setText] = useState('The text of the file')
-  const { tabs } = state
-  const set: typeof page['set'] = (next) => { setState((now) => ({ ...now, ...next })) }
-  useLayoutEffect(() => { page = { tabs, set } })
-  return (
-    <div className="flex flex-col gap-3">
-      {state.gone ? null : (
-        <ClosableTabs
-          label="Open files"
-          tabs={tabs}
-          value={state.open}
-          onValueChange={(value) => { set({ open: value }) }}
-          onClose={(value, next) => { set({ tabs: tabs.filter((tab) => tab.value !== value), open: next }) }}
-          onAdd={() => { const added = file(`untitled-${String(tabs.length + 1)}.md`); set({ tabs: [...tabs, added], open: added.value }) }}
-          onRename={(value, label) => { set({ tabs: tabs.map((tab) => (tab.value === value ? { ...tab, label } : tab)) }) }}
-          onMove={(value, index) => { set({ tabs: tabs.filter((tab) => tab.value !== value).toSpliced(index, 0, ...tabs.filter((tab) => tab.value === value)) }) }}
-          disabled={state.off}
-          {...props}
-        />
-      )}
-      <Textarea label="Text" hideLabel value={text} onValueChange={setText} />
-      <p className="text-xs text-muted-foreground" data-testid="open">{state.open ?? 'No file is open.'}</p>
-    </div>
-  )
-}
+import { bar, cross, few, field, file, Files, frames, grab, item, items, left, many, mark, names, opened, page, shows, tab } from './closable-tabs.page.tsx'
 
 const calls = { open: fn(), close: fn(), rename: fn(), move: fn() }
 /** A page that refuses each change. */
@@ -47,30 +10,6 @@ const refuses = { onValueChange: calls.open, onClose: calls.close, onRename: cal
 
 export default { title: 'Move/ClosableTabs', component: ClosableTabs, beforeEach: () => { for (const call of Object.values(calls)) call.mockClear() }, render: () => <Files /> } satisfies Meta<typeof ClosableTabs>
 type Story = StoryObj<typeof ClosableTabs>
-
-const bar = () => document.querySelector<HTMLElement>('[data-brne=closable-tabs-list]')!
-const items = () => [...document.querySelectorAll<HTMLElement>('[data-brne=closable-tab]')]
-const item = (name: string) => items().find((one) => one.querySelector('[role=tab]')?.textContent === name)!
-const tab = (name: string) => item(name).querySelector<HTMLElement>('[role=tab]')!
-const cross = (name: string) => item(name).querySelector<HTMLElement>('[data-brne=closable-tab-close]')!
-const names = () => items().map((one) => one.querySelector('[role=tab]')?.textContent ?? '(a field)')
-const opened = () => document.querySelector('[data-testid=open]')?.textContent
-const field = () => document.querySelector<HTMLInputElement>('[data-brne=closable-tab-name]')
-const mark = () => document.querySelector<HTMLElement>('[data-brne=closable-tabs-mark]')
-const left = (one: Element) => one.getBoundingClientRect().left
-const frames = async (count = 3) => { for (let frame = 0; frame < count; frame += 1) await new Promise((done) => { requestAnimationFrame(done) }) }
-/** The whole tab shows in the bar, with room for its focus mark of 5 points. */
-const shows = (name: string) => left(tab(name)) >= left(bar()) + 5 && tab(name).getBoundingClientRect().right <= bar().getBoundingClientRect().right - 5
-
-/** A press on a tab, and its moves. `userEvent` gives no pointer that moves with a pressed button. */
-async function grab(name: string) {
-  const box = tab(name).getBoundingClientRect()
-  const at = { x: box.left + 12, y: box.top + 10 }
-  const send = (target: EventTarget, type: string, buttons: number) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, clientX: at.x, clientY: at.y }))
-  send(tab(name), 'pointerdown', 1)
-  const to = async (x: number, y = 0) => { at.x += x; at.y += y; send(document, 'pointermove', 1); await frames() }
-  return { to, drop: async () => { send(document, 'pointerup', 0); await frames() } }
-}
 
 export const Default: Story = {}
 
@@ -173,6 +112,28 @@ export const RenameField: Story = { play: async () => {
   await expect(field()).toHaveFocus()
 } }
 
+/** The end of the rename moves the next tabs. It waits for the click, so the pressed tab stays under the pointer. */
+export const PressAfterARename: Story = { render: () => <Files onRename={(value, label) => { page.set({ tabs: page.tabs.map((one) => (one.value === value ? file(`notes/${label}`) : one)) }) }} />, play: async () => {
+  await userEvent.dblClick(tab('plan.md'))
+  await userEvent.keyboard('a')
+  const before = left(item('ideas.md'))
+  // One user for both, so that the second call knows the pressed button.
+  const user = userEvent.setup()
+  await user.pointer({ keys: '[MouseLeft>]', target: tab('ideas.md') })
+  await frames()
+  await expect(left(item('ideas.md'))).toBe(before)
+  await user.pointer({ keys: '[/MouseLeft]', target: tab('ideas.md') })
+  await waitFor(() => expect(names()).toEqual(['a.md', 'ideas.md', 'todo.txt']))
+  await expect(opened()).toBe('notes/ideas.md')
+} }
+
+/** The bar follows the end of a long new name. */
+export const LongNewName: Story = { play: async () => {
+  await userEvent.dblClick(tab('todo.txt'))
+  await userEvent.keyboard('a-much-longer-name-for-it')
+  await expect(field()!.getBoundingClientRect().right).toBeLessThanOrEqual(bar().getBoundingClientRect().right - 5)
+} }
+
 /** The page refuses a name, so the old name shows again. The same name and an empty name do not reach the page. */
 export const RefusesANewName: Story = { render: () => <Files {...refuses} />, play: async () => {
   await userEvent.dblClick(tab('plan.md'))
@@ -271,6 +232,11 @@ export const DragScrolls: Story = { render: () => <Files start={many} open="src/
   await drag.to(225, 60)
   await waitFor(() => expect(bar().scrollLeft).toBe(bar().scrollWidth - bar().clientWidth), { timeout: 4000 })
   await expect(left(item('main.ts'))).toBeGreaterThan(left(bar()))
+  // Back near the other end, which is where the press was.
+  await drag.to(-220)
+  await waitFor(() => expect(bar().scrollLeft).toBe(0), { timeout: 4000 })
+  await drag.to(220)
+  await waitFor(() => expect(bar().scrollLeft).toBe(bar().scrollWidth - bar().clientWidth), { timeout: 4000 })
   await drag.drop()
   await expect(names().at(-1)).toBe('main.ts')
 } }
@@ -282,11 +248,12 @@ export const RefusesAMove: Story = { render: () => <Files {...refuses} />, play:
   await expect(calls.move.mock.calls).toEqual([['notes/plan.md', 1]])
   await expect(names()).toEqual(['plan.md', 'ideas.md', 'todo.txt'])
   await waitFor(() => expect(left(item('plan.md'))).toBeLessThan(left(bar()) + 10))
-  // A drop at its own place is no move.
-  const back = await grab('plan.md')
-  await back.to(20)
+  // A drop at its own place is no move. It is a press that slipped, so it opens the tab.
+  const back = await grab('ideas.md')
+  await back.to(10)
   await back.drop()
   await expect(calls.move).toHaveBeenCalledTimes(1)
+  await expect(calls.open.mock.calls).toEqual([['notes/ideas.md']])
 } }
 
 /** The page opens, closes, and moves tabs during a drag. */

@@ -78,7 +78,7 @@ export const ForAnEditor: Story = {
     return (
       <div className="flex flex-col gap-3">
         <Toolbar {...args}><Toggle label="Bold" hideLabel icon={<Bold />} pressed={bold} onPressedChange={(next) => { setBold(next); note.current?.focus() }} /></Toolbar>
-        <textarea ref={note} aria-label="Note" className="rounded-md border border-input p-2 text-sm" defaultValue="Some words" />
+        <textarea ref={note} aria-label="Note" className="rounded-md border border-input p-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus" defaultValue="Some words" />
       </div>
     )
   },

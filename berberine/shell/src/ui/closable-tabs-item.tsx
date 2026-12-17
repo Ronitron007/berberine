@@ -1,7 +1,7 @@
 import { type createFocusRecovery, isComposing } from "@ui-sdk/core";
 import { TabsTab } from "@ui-sdk/react/tabs";
 import { XIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
@@ -109,29 +109,73 @@ interface NameProps {
   onEnd: (label: string | null, left: boolean) => void;
 }
 
+/**
+ * Runs `end` when the focus leaves the field. When a press did that, `end` waits for the click of the press: the end of the
+ * rename moves the next tabs, and the click would miss the tab that a person pressed.
+ */
+function useLeave(end: () => void) {
+  const pressed = useRef(false);
+  const waits = useRef(false);
+  const latest = useRef(end);
+  useLayoutEffect(() => { latest.current = end; });
+  useEffect(() => {
+    const finish = () => {
+      if (!waits.current) return;
+      waits.current = false;
+      latest.current();
+    };
+    const down = () => { pressed.current = true; };
+    const up = () => {
+      pressed.current = false;
+      setTimeout(finish, 0);
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("pointerup", up, true);
+    document.addEventListener("pointercancel", up, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("pointerup", up, true);
+      document.removeEventListener("pointercancel", up, true);
+      finish();
+    };
+  }, []);
+  return () => {
+    if (pressed.current) waits.current = true;
+    else latest.current();
+  };
+}
+
 /** The field for a new name. */
 function Name({ label, onEnd }: NameProps) {
   const field = useRef<HTMLInputElement>(null);
   const [first] = useState(label);
+  const [text, setText] = useState(label);
   useLayoutEffect(() => {
     const dot = first.lastIndexOf(".");
     field.current?.focus();
     // The ending of a file name, such as ".md", stays.
     field.current?.setSelectionRange(0, dot > 0 ? dot : first.length);
   }, [first]);
-  const end = (text: string, left: boolean) => {
+  const end = (left: boolean) => {
     const next = text.trim();
     onEnd(next === "" || next === first ? null : next, left);
   };
+  const leave = useLeave(() => { end(true); });
   return (
     <input
       ref={field}
       aria-label={`New name of ${first}`}
-      defaultValue={first}
+      value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        // The field grows with the name, so the bar follows its end.
+        const item = event.target.closest<HTMLElement>("[data-brne=closable-tab]");
+        if (item?.parentElement) reveal(item.parentElement, item);
+      }}
       spellCheck={false}
       onBlur={(event) => {
         // The window lost the focus, and the field has it again when the window comes back.
-        if (document.activeElement !== event.currentTarget) end(event.currentTarget.value, true);
+        if (document.activeElement !== event.currentTarget) leave();
       }}
       onKeyDown={(event) => {
         if (isComposing(event.nativeEvent) || (event.key !== "Enter" && event.key !== "Escape")) return;
@@ -139,7 +183,7 @@ function Name({ label, onEnd }: NameProps) {
         // The Dialog or the Popover around the bar stays open.
         event.stopPropagation();
         if (event.key === "Escape") onEnd(null, false);
-        else end(event.currentTarget.value, false);
+        else end(false);
       }}
       className="h-full max-w-44 min-w-24 rounded-sm border border-input brne-well px-2 text-xs font-semibold field-sizing-content focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
       data-brne="closable-tab-name"

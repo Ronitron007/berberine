@@ -74,6 +74,8 @@ function startDrag(list: HTMLElement, item: HTMLElement, value: string, press: g
   const start = press.clientX;
   const grab = start - item.getBoundingClientRect().left;
   let x = start;
+  // A press can start near an end. That end scrolls after the pointer went on toward it, or was away from it.
+  const awake = { start: false, end: false };
   let now: Drag | null = null;
   let frame = 0;
 
@@ -92,8 +94,10 @@ function startDrag(list: HTMLElement, item: HTMLElement, value: string, press: g
   };
   const scroll = (time: number, last = time) => {
     const { left, right } = list.getBoundingClientRect();
-    // Only toward the end that the pointer moved to: a press can start near an end.
-    const depth = x > start ? Math.max(0, x - right + EDGE) : Math.min(0, x - left - EDGE);
+    const near = { start: Math.min(0, x - left - EDGE), end: Math.max(0, x - right + EDGE) };
+    awake.start ||= x < start || near.start === 0;
+    awake.end ||= x > start || near.end === 0;
+    const depth = (awake.start ? near.start : 0) + (awake.end ? near.end : 0);
     list.scrollLeft += Math.sign(depth) * Math.ceil(SCROLL * (time - last) * Math.min(1, Math.abs(depth) / EDGE));
     frame = requestAnimationFrame((next) => { scroll(next, time); });
   };
@@ -120,14 +124,14 @@ function startDrag(list: HTMLElement, item: HTMLElement, value: string, press: g
   return { stop, place };
 }
 
-/** The moves of the tabs, with the pointer and with the keys. With no `onMove`, no tab moves. */
-export function useTabDrag(list: RefObject<HTMLElement | null>, tabs: readonly { value: string; label: string }[], onMove: ((value: string, index: number) => void) | undefined) {
+/** The moves of the tabs, with the pointer and with the keys. With no `onMove`, no tab moves. A drag that ends at its own place is a press. */
+export function useTabDrag(list: RefObject<HTMLElement | null>, tabs: readonly { value: string; label: string }[], onOpen: (value: string) => void, onMove: ((value: string, index: number) => void) | undefined) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const session = useRef<Session | null>(null);
   const moved = useRef<{ value: string; index: number } | null>(null);
   // The end of a drag reads the tabs of that moment.
-  const latest = useRef({ tabs, onMove });
-  useLayoutEffect(() => { latest.current = { tabs, onMove }; });
+  const latest = useRef({ tabs, onOpen, onMove });
+  useLayoutEffect(() => { latest.current = { tabs, onOpen, onMove }; });
 
   const order = tabs.map((tab) => tab.value).join("\n");
   useLayoutEffect(() => {
@@ -162,7 +166,10 @@ export function useTabDrag(list: RefObject<HTMLElement | null>, tabs: readonly {
       const item = event.currentTarget.closest<HTMLElement>("[data-brne=closable-tab]");
       if (!movable || event.button !== 0 || list.current === null || item === null) return;
       session.current?.stop();
-      session.current = startDrag(list.current, item, value, event.nativeEvent, setDrag, (index) => { moveTo(value, index); });
+      session.current = startDrag(list.current, item, value, event.nativeEvent, setDrag, (index) => {
+        if (latest.current.tabs[index]?.value === value) latest.current.onOpen(value);
+        else moveTo(value, index);
+      });
     },
   };
 }

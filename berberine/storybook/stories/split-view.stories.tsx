@@ -23,7 +23,7 @@ function Scenes({ onPick }: { onPick?: (scene: string) => void }) {
 
 /** The window of the page. A test changes its width, as a person does. */
 const Frame = ({ width, children }: { width: number, children: ReactNode }) => <div className="overflow-x-auto"><div data-testid="window" style={{ width, height: 260 }}>{children}</div></div>
-const main = <div className="flex flex-col items-start gap-2 text-sm">The scene<Button size="sm">Play</Button></div>
+const main = <div className="flex flex-col items-start gap-2 text-sm"><Button size="sm">Play</Button>The scene</div>
 
 export default { title: 'Layout/SplitView', component: SplitView, beforeEach: () => { change.mockClear() }, args: { label: 'History', side: <Scenes />, children: main, onOpenChange: change } } satisfies Meta<typeof SplitView>
 type Story = StoryObj<typeof SplitView>
@@ -70,7 +70,7 @@ export const Narrow: Story = { render: (args) => <Frame width={288}><SplitView {
 } }
 export const NarrowAndOpen: Story = { args: { defaultOpen: true }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => { await waitFor(open) } }
 /** A press on the main area closes the side, and does nothing else. */
-export const PressOutside: Story = { args: { defaultOpen: true, flush: true, children: <button type="button" className="h-60 w-full text-start text-sm" onClick={change}>The scene</button> }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => {
+export const PressOutside: Story = { args: { defaultOpen: true, flush: true, children: <button type="button" className="h-60 w-full text-start text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" onClick={change}>The scene</button> }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => {
   await waitFor(open)
   const box = document.querySelector('[data-brne=split-view]')!.getBoundingClientRect()
   await userEvent.click(document.elementFromPoint(box.left + 10, box.top + 100)!)

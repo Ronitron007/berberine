@@ -98,7 +98,8 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
   const keys = useId();
   const active = tabs.some((tab) => tab.value === value) ? value : null;
   const recovery = useRecovery(root, list);
-  const { drag, moveTo, place, press } = useTabDrag(list, tabs, disabled ? undefined : onMove);
+  const open = (next: string | null) => { if (next !== null && next !== active) onValueChange(next); };
+  const { drag, moveTo, place, press } = useTabDrag(list, tabs, open, disabled ? undefined : onMove);
   const from = tabs.findIndex((tab) => tab.value === drag?.value);
 
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -156,7 +157,7 @@ function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLa
     </TabsList>
   );
   return (
-    <Tabs ref={root} value={active} onValueChange={(next) => { if (next !== null && next !== active) onValueChange(next); }} activation="manual" tabIndex={-1} className={clsx("flex h-8 min-w-0 items-center gap-1", className)} data-brne="closable-tabs">
+    <Tabs ref={root} value={active} onValueChange={open} activation="manual" tabIndex={-1} className={clsx("flex h-8 min-w-0 items-center gap-1", className)} data-brne="closable-tabs">
       {tabs.length === 0 ? null : <div className="h-8 min-w-0 rounded-md border border-input brne-well">{bar}<KeyHelp id={keys} rename={onRename !== undefined} move={onMove !== undefined} /></div>}
       {onAdd === undefined ? null : <Tooltip text={addLabel}><Button variant="ghost" size="icon-sm" onClick={onAdd} disabled={disabled} data-brne="closable-tabs-add"><PlusIcon aria-hidden="true" /></Button></Tooltip>}
     </Tabs>

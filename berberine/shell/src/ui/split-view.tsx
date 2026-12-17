@@ -30,7 +30,10 @@ export interface SplitViewProps {
    * wide. The close button, Escape, and a press outside close the side. A choice in it does not: set `open` to false then.
    */
   onOpenChange?: (open: boolean) => void;
-  /** Takes away the space around the main area, for an editor or a canvas that fills it. */
+  /**
+   * Takes away the space around the main area, for an editor or a canvas that fills it. A control needs 5 points to the edge
+   * for its focus mark, so give it a margin then.
+   */
   flush?: boolean;
   /**
    * Layout classes of the outer element. It fills the height of its parent, so put it in a Page with `flush`, or give it a
@@ -119,13 +122,13 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
       <ResizablePanel defaultSize={65} minSize={40} className={clsx("flex flex-col", narrow && "flex-auto!")} data-brne="split-view-main">
         <div inert={over} className="flex min-h-0 flex-1 flex-col">
           {narrow ? (
-            <div className="flex shrink-0 justify-end px-3 py-2">
+            <div className="flex shrink-0 justify-end px-3 pt-2 pb-1">
               <Button ref={opener} variant="outline" size="sm" aria-expanded={isOpen} aria-controls={id} onClick={() => { change(true); }} data-brne="split-view-open">
                 <PanelRightOpenIcon aria-hidden="true" />{label}
               </Button>
             </div>
           ) : null}
-          <div className={clsx(SCROLL, !flush && "p-3", !flush && narrow && "pt-0")}>{children}</div>
+          <div className={clsx(SCROLL, !flush && "p-3", !flush && narrow && "pt-1.5")}>{children}</div>
         </div>
       </ResizablePanel>
       {narrow ? null : (
@@ -148,13 +151,13 @@ function SplitView({ label, side, children, open, defaultOpen = false, onOpenCha
         data-brne="split-view-side"
       >
         <aside ref={list} id={id} aria-label={label} inert={narrow && !over} tabIndex={-1} className="flex min-h-0 flex-1 flex-col focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus">
-          <div className="flex h-10 shrink-0 items-center gap-2 ps-3 pe-2">
+          <div className="flex h-9 shrink-0 items-center gap-2 ps-3 pe-2">
             <span className="min-w-0 flex-1 truncate text-xs font-semibold text-muted-foreground">{label}</span>
             {narrow ? (
               <Tooltip text={`Close ${label}`}><Button ref={closer} variant="ghost" size="icon-xs" onClick={() => { change(false); }} data-brne="split-view-close"><XIcon aria-hidden="true" /></Button></Tooltip>
             ) : null}
           </div>
-          <div className={clsx(SCROLL, "px-3 pb-3")}>{side}</div>
+          <div className={clsx(SCROLL, "px-3 pt-1.5 pb-3")}>{side}</div>
         </aside>
       </ResizablePanel>
     </Resizable>

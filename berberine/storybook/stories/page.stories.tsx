@@ -37,7 +37,10 @@ export const Flush: Story = { args: { flush: true, children: <div className="h-f
   const child = canvas.getByTestId('canvas').getBoundingClientRect()
   await expect([child.left, child.top, child.width, child.height]).toEqual([0, box('middle').top, window.innerWidth, box('middle').height])
 } }
-export const WithNothing: Story = { args: { children: <Empty className="h-full" title="No notes yet" action={<Button size="sm">New note</Button>} /> } }
+export const WithNothing: Story = { args: { top: false, bottom: false, children: <Empty className="h-full" title="No notes yet" icon={false} action={<Button size="sm">New note</Button>} /> }, play: async () => {
+  await expect(document.querySelector('[data-brne=page]')?.children).toHaveLength(1)
+  await expect(document.querySelector('[data-brne=empty]')?.children).toHaveLength(2)
+} }
 /** In a window with too little room, the top and the bottom scroll, and the middle keeps a few lines. */
 export const TooLittleRoom: Story = { args: { top: lines(8), bottom: lines(8) }, play: async () => {
   await expect(box('middle').height).toBeGreaterThanOrEqual(64)

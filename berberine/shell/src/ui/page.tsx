@@ -11,11 +11,17 @@ export interface PageProps {
   children?: ReactNode;
   /** What stays at the bottom, such as a Composer or a StatusLine. */
   bottom?: ReactNode;
-  /** Takes away the space around the middle, for an editor, a canvas, or a SplitView that fills it. */
+  /**
+   * Takes away the space around the middle, for an editor, a canvas, or a SplitView that fills it. A control needs 5 points
+   * to the edge for its focus mark, so give it a margin then.
+   */
   flush?: boolean;
   /** Classes of the outer element, such as a background. The Page always fills the window, so use one Page, and put it in no Card. */
   className?: string;
 }
+
+/** A page often writes `top={ready && <Toolbar />}`, and `false` draws nothing. */
+const nothing = (part: ReactNode) => part === undefined || part === null || typeof part === "boolean";
 
 const EDGE = "flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
@@ -24,14 +30,14 @@ function Page({ top, children, bottom, flush = false, className }: PageProps) {
   return (
     <div className={clsx("fixed inset-0 flex min-w-0 flex-col bg-card text-foreground", className)} data-brne="page">
       {/* In a window with too little room, the top and the bottom scroll too, and the middle keeps a few lines. */}
-      {top === undefined || top === null ? null : <header className={clsx(EDGE, "border-b border-input")} data-brne="page-top">{top}</header>}
+      {nothing(top) ? null : <header className={clsx(EDGE, "border-b border-input")} data-brne="page-top">{top}</header>}
       <main
         className={clsx("min-h-16 min-w-0 flex-1 basis-0 overflow-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus", !flush && "p-3")}
         data-brne="page-middle"
       >
         {children}
       </main>
-      {bottom === undefined || bottom === null ? null : <footer className={clsx(EDGE, "border-t border-input")} data-brne="page-bottom">{bottom}</footer>}
+      {nothing(bottom) ? null : <footer className={clsx(EDGE, "border-t border-input")} data-brne="page-bottom">{bottom}</footer>}
     </div>
   );
 }
