@@ -20,7 +20,6 @@ export interface ClampedTextProps {
 
 function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Show less", className }: ClampedTextProps) {
   const body = useRef<HTMLParagraphElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [cut, setCut] = useState(false);
   const shown = open ? "none" : String(lines);
@@ -31,7 +30,7 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
     const measure = () => {
       // An open text is measured as a closed one, so the button goes away when the text fits in a wider window.
       element.style.setProperty("--lines", String(lines));
-      // A letter of another script can be some points higher than its line. A cut text has a whole line more.
+      // With a tight `leading-none`, the letters are a point higher than their line. A cut text has a whole line more.
       setCut(element.scrollHeight - element.clientHeight > Number.parseFloat(getComputedStyle(element).lineHeight) / 2);
       element.style.setProperty("--lines", shown);
     };
@@ -41,22 +40,14 @@ function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Sh
     return () => { observer.disconnect(); };
   }, [text, lines, shown]);
 
-  // "Show less" below a long text takes the page away from the person who pressed it.
-  const closes = useRef(false);
-  useLayoutEffect(() => {
-    if (closes.current) button.current?.scrollIntoView({ block: "nearest" });
-    closes.current = open;
-  }, [open]);
-
   return (
     <div className={clsx("flex min-w-0 flex-col items-start gap-1.5 text-sm", className)} data-brne="clamped-text">
       <p ref={body} className="line-clamp-(--lines) w-full whitespace-pre-line wrap-anywhere" style={{ "--lines": shown } as CSSProperties}>{text}</p>
       {cut ? (
         <button
-          ref={button}
           type="button"
           onClick={() => { setOpen(!open); }}
-          className="scroll-my-1.5 rounded-xs text-xs font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
+          className="rounded-xs text-xs font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus"
         >
           {open ? lessLabel : moreLabel}
         </button>

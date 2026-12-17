@@ -35,6 +35,7 @@ export const ShortTexts: Story = { render: () => (
     <ClampedText text="" />
     <ClampedText lines={1} text="नमस्ते रोहन, यह एक पंक्ति है" />
     <ClampedText lines={1} text="🐝 สวัสดี กี่ ปั๊ม" />
+    <ClampedText lines={1} text="Tight lines" className="leading-none" />
   </div>
 ), play: async () => {
   await settle()
@@ -70,20 +71,5 @@ export const MeasuresAgain: Story = { render: () => <Changes />, play: async ({ 
   await waitFor(() => expect(button()).not.toBeNull())
   await press('Text')
   await waitFor(() => expect(button()).toBeNull())
-} }
-/** "Show less" at the end of a long text keeps the button in view. */
-export const KeepsThePlace: Story = { render: () => (
-  <div className="h-48 overflow-auto p-1.5" data-testid="box">
-    <p className="m-0 pb-2 text-sm">A post above</p>
-    <ClampedText text={Array.from({ length: 5 }, () => LONG).join('\n')} />
-    <p className="m-0 h-96 pt-2 text-sm">A long post below</p>
-  </div>
-), play: async ({ canvas }) => {
-  await userEvent.click(canvas.getByRole('button', { name: 'Show more' }))
-  button()!.scrollIntoView({ block: 'center' })
-  await userEvent.click(canvas.getByRole('button', { name: 'Show less' }))
-  const [box, less] = [canvas.getByTestId('box').getBoundingClientRect(), button()!.getBoundingClientRect()]
-  await expect(less.top).toBeGreaterThanOrEqual(box.top)
-  await expect(less.bottom).toBeLessThanOrEqual(box.bottom)
 } }
 export const LongWord: Story = { args: { lines: 2, moreLabel: 'Read it all', text: 'https://berberine.app/a-very-long-address/that-has-no-space/and-goes-on-and-on-and-on/until-it-has-more-than-two-lines-in-the-window' } }
