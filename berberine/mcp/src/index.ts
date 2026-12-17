@@ -1216,7 +1216,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
     }, tool(guideInput, async ({ mode, parts }) => ({ mode, ...(mode === 'library' ? await libraryGuide(parts) : { guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }) }), {
-      invalidNextStep: 'Pass mode: interact, create, library, or window. berberine_modes lists the modes.',
+      invalidNextStep: 'Pass mode: interact, create, library, or window. berberine_modes lists the modes. With mode library, parts takes 1 to 20 file names, such as ["stat", "list"].',
     }))
 
     mcp.registerTool('widget_install', {

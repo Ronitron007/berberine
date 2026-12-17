@@ -31,7 +31,7 @@ export async function libraryGuidePart(client, body, check) {
   const kitFiles = readdirSync(UI).filter((file) => file.endsWith('.tsx') && file !== 'closable-tabs-item.tsx').map((file) => file.slice(0, -4)).sort()
   check('widget_guide with mode library lists each part of the widget kit, with a line that says what it is for', kitFiles.length > 40 && JSON.stringify(kitLines.map(([, name]) => name)) === JSON.stringify(kitFiles) && kitLines.every(([, , line]) => /\. [A-Z].*\.$/u.test(line)),
     `missing ${kitFiles.filter((file) => !kitLines.some(([, name]) => name === file)).join(', ') || 'none'}`)
-  const asked = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library', parts: ['stat', 'list.tsx', 'no-part'] } }))
+  const asked = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library', parts: ['stat', '@berberine/shell/ui/list.tsx', 'no-part'] } }))
   check('widget_guide with parts gives the props of those parts and no guide, and names the parts when one is unknown',
     asked?.guide === undefined && JSON.stringify(Object.keys(asked?.parts ?? {})) === JSON.stringify(['@berberine/shell/ui/stat.tsx', '@berberine/shell/ui/list.tsx']) && asked.parts['@berberine/shell/ui/stat.tsx'].includes('changeTone?: "default" | "success"') && asked.parts['@berberine/shell/ui/list.tsx'].includes('onPress?: () => void') && JSON.stringify(asked.unknown) === '["no-part"]' && kitFiles.every((file) => asked.nextStep.includes(file)),
     JSON.stringify(asked)?.slice(0, 400))

@@ -6,7 +6,7 @@
  * A part is a `.tsx` file of `src/ui/` with an export. `/** @internal *\/` on an export keeps it out of the guide. The
  * line of a part comes from the comment on the component with the name of the file, such as `ClosableTabs` in
  * closable-tabs.tsx, else on the first component, else from the first comment of the file. The build fails when a part
- * has none.
+ * has none, and when a file that is not `@internal` gives no part.
  *
  * Run: tsx scripts/parts.ts [--ui <folder>] [--out <file>]
  */
@@ -46,6 +46,7 @@ function purposeOf(source: ts.SourceFile, name: string): string | undefined {
 const index: string[] = []
 const parts: Record<string, string> = {}
 const missing: string[] = []
+const empty: string[] = []
 for (const file of files) {
   const source = program.getSourceFile(file)
   if (source === undefined) throw new Error(`parts: ${file} is not in the program`)
@@ -57,7 +58,10 @@ for (const file of files) {
     return left.length === 0 ? '' : `export { ${left.join(', ')} };`
   })
   const exported = (/^export \{(.*)\};$/mu.exec(types)?.[1] ?? '').split(',').map((one) => one.trim()).filter((one) => /^[A-Z]/u.test(one))
-  if (exported.length === 0 && !types.includes('export * from')) continue
+  if (exported.length === 0 && !types.includes('export * from')) {
+    if (!source.text.includes('@internal')) empty.push(basename(file))
+    continue
+  }
   const name = basename(file, '.tsx')
   const purpose = purposeOf(source, name)
   if (purpose === undefined) missing.push(basename(file))
@@ -65,9 +69,12 @@ for (const file of files) {
   parts[name] = types.trim()
 }
 if (missing.length > 0) {
-  console.error(`parts: ${missing.join(', ')} ${missing.length === 1 ? 'has' : 'have'} no /** comment */ that says what the part is for. Write one on the component.`)
-  process.exit(1)
+  console.error(`parts: ${missing.join(', ')} ${missing.length === 1 ? 'has' : 'have'} no /** comment */ that says what the part is for. Write one on the component, as a sentence with a full stop.`)
 }
+if (empty.length > 0) {
+  console.error(`parts: ${empty.join(', ')} ${empty.length === 1 ? 'gives' : 'give'} no part. End the file with \`export { Name }\`, or mark its exports @internal.`)
+}
+if (missing.length + empty.length > 0) process.exit(1)
 
 mkdirSync(dirname(resolve(values.out)), { recursive: true })
 writeFileSync(values.out, `${JSON.stringify({ index: index.join('\n'), parts }, null, 2)}\n`)

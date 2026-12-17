@@ -32,7 +32,7 @@ Steps:
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-You can add more files in page/. Do not add a symbolic link, a PostCSS or Tailwind config file, @plugin, or @config. Tailwind classes work in each file of page/, with the tokens of the shell, for example bg-card, text-muted-foreground, and border-border.
+You can add more files in page/. Tailwind classes work in each one, with the tokens of the shell, for example bg-card, text-muted-foreground, and border-border.
 
 ## The child and its catalog
 
@@ -106,7 +106,8 @@ The program reads the state with a Query and gives it to the component:
 - The page gets nothing from another address, also no image, font, or sound. The host half can fetch, and give an image as a data: URL.
 - The order of the keys in props is the order of the arguments in the program. Put the optional ones last.
 - description goes into the guide of the program. Keep it short.
-- slots puts the component in the children of a parent, as "Parent.prop". Give each slot where the program uses it.
+- slots names each place where the program uses the component, as "Parent.prop".
+- To hold components of the program, such as BarChart, take children: z.array(z.any()), and draw renderNode(props.children): component gets { props, renderNode }.
 
 ## Build a whole app on a page
 
@@ -114,7 +115,7 @@ One component of your own for the whole widget is fine, for example App(s.items)
 
 ## The page gates
 
-When the folder has page/, widget_install and widget_reload run the page gates after the host gates. The first gate that fails stops the install, and the old bundle and its page stay. The answer has the code gate-failed, the gate, diagnostics, and nextStep.
+When the folder has page/, widget_install and widget_reload run the page gates after the host gates. The first gate that fails stops the install, and the old bundle and its page stay. The answer has the gate, diagnostics, and nextStep.
 
 | Gate | Refuses | Warns |
 |---|---|---|
@@ -124,8 +125,7 @@ When the folder has page/, widget_install and widget_reload run the page gates a
 | page-render | the codes below | the codes below |
 
 The render check loads the built page in a hidden window of 320 by 300 px, with the program, the catalog, and the query answers of the test run. Each diagnostic starts with its code:
-- render-error: a component threw.
-- not-ready: the page did not reach ready in time.
+- render-error: a component threw. not-ready: the page did not reach ready in time.
 - lost-core-styles: a style overrides a brne-core style of a page state.
 - wrong-catalog: CATALOG_ID of page/child.tsx is not the catalog of the widget.
 - load-failed: the check did not run.
@@ -136,7 +136,7 @@ Its warnings: the body has no height, the content is wider than the window, and 
 - widget_screenshot gives an image of the window. Look at it after each install.
 - widget_describe gives the state, and source, the folder of the files. widget_call changes the state.
 - The app puts a header of 28 px with the title above the page, so the page does not show the title again.
-- When the page fails two times in 60 s, its window shows the shared page with a notice. Fix the page and install again.
+- When the page fails two times in 60 s, its window shows the shared page with a notice. Fix it and install again.
 `
 
 /** A file that the build of the shell generated in its folder `dist/`. */
@@ -155,7 +155,7 @@ const partsSchema = z.object({ index: z.string(), parts: z.record(z.string(), z.
 export async function libraryGuide(names: string[] | undefined): Promise<Record<string, unknown>> {
   const { index, parts } = partsSchema.parse(JSON.parse(await shellFile('parts.json')))
   if (names === undefined) return { guide: LIBRARY_GUIDE.replace('PARTS', () => index) }
-  const asked = [...new Set(names.map((name) => name.replace(/\.tsx$/u, '')))]
+  const asked = [...new Set(names.map((name) => name.replace(/^@berberine\/shell\/ui\//u, '').replace(/\.tsx$/u, '')))]
   const found = asked.filter((name) => Object.hasOwn(parts, name))
   const unknown = asked.filter((name) => !Object.hasOwn(parts, name))
   return {
