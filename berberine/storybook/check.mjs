@@ -14,6 +14,9 @@ import { chromium } from 'playwright-core'
 
 /** The first and the last time zone of the day, one for each skin, so a date that shifts fails in one of them. */
 const TIME_ZONE = { light: 'Pacific/Kiritimati', dark: 'Pacific/Pago_Pago' }
+/** One skin has another language and "Reduce motion", so a text in fixed English and a motion that never stops fail in it. */
+const LOCALE = { light: 'en-US', dark: 'de-DE' }
+const MOTION = { light: 'no-preference', dark: 'reduce' }
 /**
  * The parts of before `kit_components.base`: `outline-none` in their classes hides the focus mark. Each part leaves this
  * list when it gets its mark. A part in the list that shows its mark fails the check, so the list can not go stale.
@@ -87,7 +90,7 @@ function focusMarks(page) {
 const browser = await chromium.launch({ channel: 'chrome' })
 const failures = []
 for (const colorScheme of ['light', 'dark']) {
-  const context = await browser.newContext({ colorScheme, timezoneId: TIME_ZONE[colorScheme], viewport: { width: 320, height: 300 }, deviceScaleFactor: 2 })
+  const context = await browser.newContext({ colorScheme, timezoneId: TIME_ZONE[colorScheme], locale: LOCALE[colorScheme], reducedMotion: MOTION[colorScheme], viewport: { width: 320, height: 300 }, deviceScaleFactor: 2 })
   for (const id of ids) {
     const page = await context.newPage()
     const problems = []

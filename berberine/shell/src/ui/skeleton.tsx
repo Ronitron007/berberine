@@ -15,9 +15,9 @@ export interface SkeletonProps {
 }
 
 export interface SkeletonShapeProps {
-  /** `line` is a line of text, `box` is a card or a picture, and `circle` is a dot or an avatar. The default is `line`. */
-  kind?: "line" | "box" | "circle";
-  /** The size, such as `w-2/3`. With no size, a line and a box take the whole width, and a circle has 32 points. */
+  /** `line` is a line of text, `box` is a card or a picture, and `mark` is an icon or an Avatar. The default is `line`. */
+  kind?: "line" | "box" | "mark";
+  /** The size, such as `w-2/3`. With no size, a line and a box take the whole width, and a mark has 32 points. */
   className?: string;
 }
 
@@ -43,7 +43,7 @@ function SkeletonShape({ kind = "line", className }: SkeletonShapeProps) {
         "shrink-0 bg-foreground/12 forced-colors:border",
         kind === "line" && "h-3 rounded-sm",
         kind === "box" && "h-16 rounded-md",
-        kind === "circle" && "size-8 rounded-full",
+        kind === "mark" && "size-8 rounded-sm",
         className,
       )}
       data-brne="skeleton-shape"

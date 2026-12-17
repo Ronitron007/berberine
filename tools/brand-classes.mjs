@@ -81,7 +81,7 @@ const FOCUSABLE = ['badge', 'button', 'checkbox', 'combobox', 'dialog', 'input',
 /** The parts that may write `rounded-full`, with the reason. */
 const ROUND = new Map([
   ['switch', 'the track and the knob of the brand switch are round (storybook .sw).'],
-  ['slider', 'the thumb of the brand slider is round (storybook .slider .thumb).'],
+  ['slider', 'the thumb of the brand slider is round (storybook .slider .thumb).'], ['status-dot', 'it is a dot of 8 points.'],
 ])
 /** Class names, after the variants, that break a brand rule, with the rule. */
 const FORBIDDEN = [
@@ -181,7 +181,7 @@ function cssOf(dir) {
 
 function checkClasses(build, classes, css) {
   const defined = selectorClasses(css)
-  const missing = [...classes].filter(([name]) => !MARKERS.has(name) && !defined.has(name))
+  const missing = [...classes].filter(([name]) => !MARKERS.has(name.split('/')[0]) && !defined.has(name))
   console.log(`${build}: ${String(classes.size)} classes, ${String(defined.size)} classes in the CSS`)
   check(`${build}: each class gives a CSS rule`, missing.length === 0, missing.map(([name, files]) => `${name} (${[...files].join(', ')})`).join('; '))
 }

@@ -5,7 +5,7 @@ import * as React from "react";
 import { clsx } from "clsx";
 
 const badgeVariants = cva(
-  "inline-flex w-fit shrink-0 items-center justify-center gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
+  "inline-flex w-fit shrink-0 items-center justify-center-safe gap-1 h-5 overflow-hidden rounded-sm border px-2 py-0 text-[11px] font-semibold leading-4 whitespace-nowrap transition-all outline-none focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus aria-invalid:border-destructive-text [&>svg]:pointer-events-none [&>svg]:size-3",
   {
     variants: {
       variant: {
@@ -15,6 +15,10 @@ const badgeVariants = cva(
           "border-destructive bg-destructive text-destructive-foreground [a&]:hover:bg-destructive/90",
         outline:
           "border-input text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
+        // The states, with the same tokens as the Alert (skins.tokens).
+        success: "border-success-border bg-success-fill text-success",
+        warning: "border-warning-border bg-warning-fill text-warning",
+        info: "border-info-border bg-info-fill text-info",
         ghost: "border-transparent [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "border-transparent text-foreground underline-offset-4 [a&]:hover:underline",
       },

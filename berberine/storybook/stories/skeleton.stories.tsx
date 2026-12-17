@@ -23,7 +23,7 @@ export const Default: Story = { play: async ({ canvas }) => {
 } }
 const post = (
   <div className="flex items-center gap-2">
-    <SkeletonShape kind="circle" />
+    <SkeletonShape kind="mark" />
     <div className="flex flex-1 flex-col gap-2"><SkeletonShape className="w-1/3" /><SkeletonShape /></div>
   </div>
 )

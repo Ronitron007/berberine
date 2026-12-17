@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
- * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`, and
- * `kit_components.frame`, as the page of an agent does.
+ * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`,
+ * `kit_components.frame`, and `kit_components.facts_records`, as the page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
@@ -28,8 +28,11 @@ function check(name, ok, detail = '') {
 }
 
 const PARTS = `import { useState } from 'react'
+import { Avatar } from '@berberine/shell/ui/avatar.tsx'
+import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
+import { ClampedText } from '@berberine/shell/ui/clamped-text.tsx'
 import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
 import { Composer } from '@berberine/shell/ui/composer.tsx'
@@ -37,20 +40,59 @@ import { ConfirmButton } from '@berberine/shell/ui/confirm-button.tsx'
 import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
 import { DatePicker } from '@berberine/shell/ui/date-picker.tsx'
 import { Empty } from '@berberine/shell/ui/empty.tsx'
-import { Trash2 } from '@berberine/shell/ui/icons.tsx'
+import { Bot, Trash2 } from '@berberine/shell/ui/icons.tsx'
+import { KeyValue } from '@berberine/shell/ui/key-value.tsx'
+import { List, ListRow } from '@berberine/shell/ui/list.tsx'
+import { Message } from '@berberine/shell/ui/message.tsx'
 import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
 import { Page } from '@berberine/shell/ui/page.tsx'
 import { PrevNext } from '@berberine/shell/ui/prev-next.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 import { Skeleton, SkeletonShape } from '@berberine/shell/ui/skeleton.tsx'
 import { SplitView } from '@berberine/shell/ui/split-view.tsx'
+import { Stat } from '@berberine/shell/ui/stat.tsx'
+import { StatusDot } from '@berberine/shell/ui/status-dot.tsx'
 import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
+import { Text } from '@berberine/shell/ui/text.tsx'
 import { Textarea } from '@berberine/shell/ui/textarea.tsx'
+import { TimeText } from '@berberine/shell/ui/time-text.tsx'
 import { Toggle } from '@berberine/shell/ui/toggle.tsx'
 import { Toolbar, ToolbarSeparator } from '@berberine/shell/ui/toolbar.tsx'
 import { Tooltip } from '@berberine/shell/ui/tooltip.tsx'
 
 type View = 'list' | 'board'
+
+function Records({ since }: { since: number }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const [ended, setEnded] = useState(false)
+  return (
+    <>
+      <Text heading={2}>Today</Text>
+      <Text size="xs" muted>Two things wait.</Text>
+      <Stat size="hero" label="Steps" value={8412} unit="steps" change="+340" changeTone="success" note={<>since <TimeText kind="clock" value={since} /></>} />
+      <KeyValue items={[{ label: 'Owner', value: 'Ada' }, { label: 'State', value: <Badge variant="warning">Waits</Badge> }, { label: 'Due', value: open && 'Friday' }]} />
+      <List label="Tickets">
+        {['One', 'Two'].map((title) => (
+          <ListRow
+            key={title}
+            title={title}
+            note={<TimeText value={new Date(since)} />}
+            leading={<StatusDot label={ended ? 'Done' : 'Running'} tone={ended ? 'success' : 'default'} pulse={!ended} />}
+            trailing={<Button size="icon-xs" variant="ghost" aria-label={'Delete ' + title}><Trash2 /></Button>}
+            selected={title === open}
+            onPress={() => { setOpen(title) }}
+            wrap
+          />
+        ))}
+      </List>
+      <Avatar name="Ada Lovelace" size="lg" />
+      <Message author="Opus" avatar={{ mark: <Bot /> }} time="2026-12-17T09:30:00Z" quote={{ author: 'Ada', text: 'Is it ready?' }} actions={<CopyButton text="Yes" variant="ghost" />}>
+        <ClampedText text="Yes, it is ready." lines={2} />
+      </Message>
+      <TimeText kind="countdown" value={since + 60_000} onEnd={() => { setEnded(true) }} />
+    </>
+  )
+}
 
 export function Parts() {
   const [view, setView] = useState<View>('list')
@@ -77,7 +119,7 @@ export function Parts() {
   )
   const side = files.length === 0
     ? <Empty icon={<Trash2 />} title="No files" hint="Open a file first." action={<Button size="sm">Open</Button>} />
-    : <Skeleton label="Loading the history"><SkeletonShape kind="circle" /><SkeletonShape className="w-2/3" /></Skeleton>
+    : <Skeleton label="Loading the history"><SkeletonShape kind="mark" /><SkeletonShape className="w-2/3" /></Skeleton>
   return (
     <Page flush top={bar} bottom={<StatusLine text={pinned ? 'Saved' : ''} />}>
     <SplitView label="History" side={side}>
@@ -99,6 +141,7 @@ export function Parts() {
       <NumberInput label="Weight" value={weight} onValueChange={setWeight} min={0} max={300} step={0.5} unit="kg" />
       <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
       <DatePicker label="Days" range value={days} onValueChange={setDays} />
+      <Records since={Date.parse('2026-12-17T09:00:00Z')} />
     </div>
     </SplitView>
     </Page>

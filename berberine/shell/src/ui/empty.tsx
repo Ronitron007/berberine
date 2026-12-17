@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
+import { nothing } from "./slot.ts";
+
 // berberine `kit_components.frame`: what a page shows when there is nothing. It is plain markup: UI SDK has no control for
 // it. The catalog `shadcn-widgets@1` draws its Empty with it, so it loads no UI SDK (`ui_sdk.lazy`).
 
@@ -17,9 +19,6 @@ export interface EmptyProps {
   /** Layout classes. With `h-full`, it stands in the middle of a Page. */
   className?: string;
 }
-
-/** A page often writes `action={ready && <Button />}`, and `false` draws nothing. */
-const nothing = (part: ReactNode) => part === undefined || part === null || typeof part === "boolean";
 
 function Empty({ title, hint, icon, action, className }: EmptyProps) {
   return (

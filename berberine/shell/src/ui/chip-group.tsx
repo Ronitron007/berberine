@@ -12,7 +12,7 @@ export interface ChipOption<Value extends string = string> {
   label: string;
   /** A number after the label, such as the items that match. */
   count?: number;
-  /** A CSS colour for a dot before the label. */
+  /** A CSS colour for a small square before the label. */
   color?: string;
   disabled?: boolean | undefined;
 }
@@ -52,13 +52,13 @@ function ChipGroup<Value extends string>({ label, hideLabel = false, options, va
             value={option.value}
             disabled={option.disabled === true}
             className={clsx(
-              "group inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-full border border-input bg-card px-2.5 text-[11px] font-semibold transition-all",
+              "group inline-flex h-6 max-w-full min-w-0 items-center gap-1.5 rounded-sm border border-input bg-card px-2.5 text-[11px] font-semibold transition-all",
               "hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-focus",
               "data-pressed:border-primary-border data-pressed:bg-primary data-pressed:text-primary-foreground data-disabled:pointer-events-none data-disabled:opacity-45",
             )}
             data-brne="chip"
           >
-            {option.color === undefined ? null : <span aria-hidden="true" className="size-2 shrink-0 rounded-full group-data-pressed:outline group-data-pressed:outline-primary-foreground" style={{ backgroundColor: option.color }} />}
+            {option.color === undefined ? null : <span aria-hidden="true" className="size-2 shrink-0 rounded-xs group-data-pressed:outline group-data-pressed:outline-primary-foreground" style={{ backgroundColor: option.color }} />}
             <span className="min-w-0 truncate">{option.label}</span>
             {option.count === undefined ? null : <span className="font-normal tabular-nums opacity-70">{option.count}</span>}
           </Toggle>
