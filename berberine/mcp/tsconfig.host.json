@@ -16,6 +16,7 @@
     "src/page-gate.ts",
     "src/seed.ts",
     "src/shell-hash.ts",
+    "src/skin-setting.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
     "src/hold.ts",

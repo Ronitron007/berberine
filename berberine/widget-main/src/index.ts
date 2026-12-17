@@ -54,7 +54,7 @@ import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetSumm
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { askFront, askMain, askQuit } from './ask-main.ts'
+import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
 import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD } from './connect/index.ts'
@@ -96,10 +96,10 @@ export const CATALOG = 'berberine-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null})
+s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
@@ -217,6 +217,8 @@ const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
+/** skins.switch: the input of `setSkin`. `mcpSettings` refuses a value that is not a skin mode. */
+const skinInput = z.object({ mode: z.string() })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
 const customAddInput = z.object({ name: z.string().max(CUSTOM_NAME_MAX) })
 
@@ -297,6 +299,8 @@ export interface MainSettings {
   port: MainAnswer<PortSetting>
   loginItem: MainAnswer<LoginItemSetting>
   shortcuts: MainAnswer<ShortcutsState>
+  /** skins.switch: the skin setting of the section Appearance. */
+  skin: MainAnswer<{ mode: string }>
 }
 
 /**
@@ -305,7 +309,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal
+  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -661,6 +665,7 @@ export function apply(ctx: Context): void {
   /** The ids of the quit calls to Electron main. */
   const quitCalls = { id: 1 }
   const shortcutCalls = { id: 1 }
+  const skinCalls = { id: 1 }
   /** The ids of the front calls to Electron main (`main_widget.widgets.list`). */
   const frontCalls = { id: 1 }
 
@@ -696,14 +701,15 @@ export function apply(ctx: Context): void {
   /** Each section of the Settings tab that the host fills. A section that fails gives its refusal; the others still show. */
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kit, port, loginItem, shortcuts] = await Promise.all([
+    const [modes, kit, port, loginItem, shortcuts, skin] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
       kitAnswer(),
       mcp === undefined ? noMcp() : host(() => mcp.port()).then((value): MainAnswer<PortSetting> => ({ ok: true, ...value })),
       askLoginItem(loginCalls, null).then(loginItemResult),
       askShortcuts(shortcutCalls, { op: 'get' }).then(shortcutsResult),
+      mcp === undefined ? noMcp() : host(() => mcp.skin()),
     ])
-    return { modes, kit, port, loginItem, shortcuts }
+    return { modes, kit, port, loginItem, shortcuts, skin }
   }
 
   /** The kit section for a host with no service `kit` (`kit.pane.actions`), as {@link noMcp} for the MCP sections. */
@@ -767,6 +773,18 @@ export function apply(ctx: Context): void {
     return result.setting
   }
 
+  /**
+   * skins.switch: write `skin.mode` through `mcpSettings`, then tell Electron main, which sets the theme source. Each
+   * open window follows with no reload. `applied` is false in a host with no Electron main, such as a CLI host.
+   */
+  async function setSkin(mode: string): Promise<{ mode: string, applied: boolean }> {
+    const mcp = ctx.get('mcpSettings')
+    if (mcp === undefined) return refuse('unavailable', noMcp().message)
+    const result = await host(() => mcp.setSkin(mode))
+    if (!result.ok) return refuse(result.code, result.message)
+    return { mode: result.mode, applied: await askSkin(skinCalls, result.mode) }
+  }
+
   /** Turn a gated mode on or off in the settings file. The next MCP tool call reads it. */
   async function setMode(mode: string, on: boolean): Promise<ModeSettings> {
     const mcp = ctx.get('mcpSettings')
@@ -816,6 +834,7 @@ export function apply(ctx: Context): void {
       { name: 'widget', kind: 'query', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
+      { name: 'setSkin', kind: 'mutation', args: skinInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ mode }) => answer(() => setSkin(mode)) },
       { name: 'setLoginItem', kind: 'mutation', args: loginItemInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ open }) => answer(() => setLoginItem(open)) },
       { name: 'shortcut', kind: 'mutation', args: shortcutOpInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: request => answer(() => changeShortcut(shortcutCalls, request)) },
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },

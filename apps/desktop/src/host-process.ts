@@ -21,6 +21,7 @@ import { parseWidgetPages, type WidgetPages } from './berberine-origin.ts'
 import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from './berberine-login-item.ts'
 // berberine-trim: added import; main_widget.panel. The Host asks Electron main to quit.
 import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
+import { parseSkinRequest, SKIN_MESSAGE, type SkinMode } from './berberine-skin-setting.ts'
 // berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
 import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
 // berberine-trim: added import; main_widget.widgets.list. The Host asks Electron main to bring a window to the front.
@@ -108,6 +109,8 @@ type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMc
   | ({ readonly type: 'berberine-shortcuts' } & ShortcutsRequest)
   // berberine-trim: added member; main_widget.widgets.list. The front request of a row click of the panel.
   | { readonly type: 'berberine-window-front'; readonly callId: number; readonly slug: string }
+  // berberine-trim: added member; skins.switch. A change of the skin setting.
+  | { readonly type: 'berberine-skin'; readonly callId: number; readonly mode: SkinMode }
 
 // berberine-trim: agent_library.build_gate.render. The berberine events are one type, with the render check.
 // type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent
@@ -315,6 +318,8 @@ export interface DesktopHostProcessOptions {
   readonly onShortcuts?: (request: ShortcutsOp) => Promise<ShortcutsAnswer>
   // berberine-trim: added option; main_widget.widgets.list. Brings the widget window of a slug to the front with focus.
   readonly onFront?: (slug: string) => boolean
+  // berberine-trim: added option; skins.switch. Sets the theme source to the skin setting.
+  readonly onSkin?: (mode: SkinMode) => void
   // berberine-trim: added option; startup_telemetry.log_file. Gets each line of the stdout and the stderr of the Host.
   readonly onOutputLine?: (source: 'host' | 'host-err', line: string) => void
   // berberine-trim: added option; startup_telemetry.timeline.host. Gets the `mark` of each `berberine-startup` message.
@@ -464,6 +469,15 @@ export class DesktopHostProcess {
         const front = this.options.onFront?.(message.slug) ?? false
         // A Host that exited during the call gets no answer.
         if (child.connected) child.send({ type: FRONT_MESSAGE, callId: message.callId, front }, (_error) => {})
+      }
+      // berberine-trim: added branch; skins.switch.
+      else if (message.type === SKIN_MESSAGE) {
+        const request = parseSkinRequest(message)
+        if (request !== undefined) {
+          this.options.onSkin?.(request.mode)
+          // A Host that exited during the call gets no answer.
+          if (child.connected) child.send({ type: SKIN_MESSAGE, callId: request.callId, ok: this.options.onSkin !== undefined }, (_error) => {})
+        }
       }
       else if (message.type === 'shutdown-complete') {
         if (this.stopping) this.shutdownCompleted = true

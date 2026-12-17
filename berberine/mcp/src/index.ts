@@ -62,6 +62,7 @@ export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
 import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, SERVER_INSTRUCTIONS } from './interact-guide.ts'
 import { libraryGuide, PARTS_INPUT, shellFile } from './library-guide.ts'
+import { readSkin, writeSkin, type SetSkinResult, type SkinResult } from './skin-setting.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 
@@ -857,11 +858,8 @@ export class McpSettingsService extends Service {
       if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${this.settingsFile}.` }
       const modes = (loaded.raw.modes ?? {}) as Record<string, unknown>
       const next = { ...loaded.raw, modes: { ...modes, [mode]: on } }
-      try {
-        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
-      } catch (error) {
-        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
-      }
+      const failed = await this.write(next)
+      if (failed !== undefined) return failed
       return { ok: true, settings: await this.modes() }
     }
     return this.queued(run)
@@ -900,14 +898,29 @@ export class McpSettingsService extends Service {
       const unique = [...new Set(names)]
       const kit = (loaded.raw.kit ?? {}) as Record<string, unknown>
       const next = { ...loaded.raw, kit: { ...kit, refuseBuilds: unique } }
-      try {
-        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
-      } catch (error) {
-        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
-      }
+      const failed = await this.write(next)
+      if (failed !== undefined) return failed
       return { ok: true, setting: { file: this.settingsFile, names: unique } }
     }
     return this.queued(run)
+  }
+
+  /** skins.switch: the skin setting `skin.mode`. A missing file or key, and a value that is not a skin mode, give `system`. */
+  skin(): Promise<SkinResult> { return readSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
+
+  /** skins.switch: write `skin.mode` and keep each other key. A refusal (`bad-skin`, `settings-unreadable`, `write-failed`) writes nothing. */
+  setSkin(mode: string): Promise<SetSkinResult> {
+    return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, (next) => this.write(next)))
+  }
+
+  /** Write `next` as the settings file in one rename. A failure leaves the file as it was. */
+  private async write(next: Record<string, unknown>): Promise<{ ok: false, code: 'write-failed', message: string } | undefined> {
+    try {
+      await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
+      return undefined
+    } catch (error) {
+      return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
+    }
   }
 
   /** Run one write of the settings file after the write before it, so that each write reads the file that the last one wrote. */

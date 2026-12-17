@@ -13,7 +13,7 @@ const Note = defineComponent({
   description: 'One short line of text. tone: "info" | "warn".',
   props: z.object({ text: z.string(), tone: z.enum(['info', 'warn']).optional() }),
   component: ({ props }) => (
-    <p className={props.tone === 'warn' ? 'text-xs font-medium text-destructive' : 'text-xs text-muted-foreground'} data-brne="note">
+    <p className={props.tone === 'warn' ? 'text-xs font-medium text-destructive-text' : 'text-xs text-muted-foreground'} data-brne="note">
       {props.text}
     </p>
   ),

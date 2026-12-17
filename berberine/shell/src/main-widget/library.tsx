@@ -20,6 +20,7 @@ import { ConnectAppsView } from './connect.tsx'
 import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
+import { AppearanceView } from './appearance.tsx'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
@@ -152,6 +153,17 @@ const McpPort = defineComponent({
   component: ({ props }) => <McpPortView port={props.port} />,
 })
 
+function AppearancePart({ skin, refresh }: { skin: unknown, refresh: TriggerPlan | undefined }) {
+  return <AppearanceView skin={skin} refresh={useRefresh(refresh)} />
+}
+
+const Appearance = defineComponent({
+  name: 'Appearance',
+  description: 'The section Appearance of the Settings tab: System, Light, or Dark. skin is null while the query loads. refresh runs after a choice.',
+  props: z.object({ skin: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <AppearancePart skin={props.skin} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
 function LaunchAtLoginPart({ loginItem, refresh }: { loginItem: unknown, refresh: TriggerPlan | undefined }) {
   return <LaunchAtLoginView loginItem={loginItem} refresh={useRefresh(refresh)} />
 }
@@ -199,7 +211,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -284,5 +296,5 @@ const Panel = defineComponent({
 /** The library of `berberine-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
 })

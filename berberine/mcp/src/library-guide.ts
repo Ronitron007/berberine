@@ -32,7 +32,7 @@ Steps:
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-You can add more files in page/. Tailwind classes work in each one, with the tokens of the shell, for example bg-card, text-muted-foreground, and border-border.
+You can add more files in page/. For colours use only the skin tokens, such as bg-card and text-muted-foreground. page/styles.css lists them.
 
 ## The child and its catalog
 

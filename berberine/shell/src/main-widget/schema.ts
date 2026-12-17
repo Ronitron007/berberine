@@ -226,6 +226,10 @@ export const CustomAgentsPartSchema = z.object({
 })
 export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
 
+/** skins.switch: the skin setting of the section Appearance. */
+export const SKIN_MODES = ['system', 'light', 'dark'] as const
+export const SkinAnswerSchema = z.union([z.object({ ok: z.literal(true), mode: z.enum(SKIN_MODES) }), RefusalSchema])
+
 /** The launch-at-login switch, as Electron main reads it back. `settable` is false in a dev run. */
 export const LoginItemAnswerSchema = z.union([
   z.object({

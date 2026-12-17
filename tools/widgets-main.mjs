@@ -989,7 +989,7 @@ async function windowKeptPart() {
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
-  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
+  for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
     if (!/setLoginItem|shortcut/u.test(action)) continue // A CLI host has no Electron main: setLoginItem and shortcut refuse.
@@ -1026,16 +1026,8 @@ async function settingsPart(call, dir) {
     refused.isError && refused.body?.error?.code === 'mode-off' && refused.body.error.mode === 'create' && modes.body?.modes?.find((mode) => mode.name === 'create')?.on === false,
     JSON.stringify({ refused: refused.body?.error ?? refused.body?.application, modes: modes.body?.modes }))
 
-  // A file that does not parse: the tab shows its error, and a switch does not change it.
-  const broken = '{ "modes": { "create": false '
-  writeFileSync(settingsFile, broken)
-  const brokenRead = (await route('main', 'settings')).body?.result?.modes
-  const brokenSet = await route('main', 'setMode', { mode: 'create', on: true })
-  check('a settings file that does not parse shows its parse error, and setMode refuses with settings-unreadable and keeps the file',
-    typeof brokenRead?.error === 'string' && brokenRead.error.includes('not JSON') && brokenSet.body?.result?.ok === false && brokenSet.body.result.code === 'settings-unreadable'
-      && readFileSync(settingsFile, 'utf8') === broken,
-    JSON.stringify({ brokenRead, brokenSet: brokenSet.body?.result, file: readFileSync(settingsFile, 'utf8') }))
-
+  const settingsChecks = await import('./widgets-main-settings.mjs')
+  await settingsChecks.brokenFilePart(settingsFile, route, check)
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: false } }))
   const on = await route('main', 'setMode', { mode: 'create', on: true })
   const back = JSON.parse(readFileSync(settingsFile, 'utf8'))
@@ -1043,6 +1035,7 @@ async function settingsPart(call, dir) {
   check('setMode create true writes "create": true, and widget_install works again',
     on.body?.result?.ok === true && back.modes?.create === true && !installed.isError && installed.body?.application === 'applied',
     JSON.stringify({ on: on.body?.result, back, installed: installed.body?.error ?? installed.body?.application }))
+  await settingsChecks.skinPart(settingsFile, route, check)
   const removed = await call('widget_remove', { slug: SLUG })
   check('the test widget installed for the settings check is removed', !removed.isError, JSON.stringify(removed.body?.error ?? removed.body?.application))
 }

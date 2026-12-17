@@ -367,6 +367,13 @@ async function main() {
       JSON.stringify([libraryOff?.modes, body(offTemplate)]))
     rmSync(settingsFile)
     const onTemplate = body(await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } }))
+    // skins.agents: the comment of page/styles.css names each colour token of the base sheet, and the error text class.
+    const sheet = onTemplate?.files?.find((file) => file.path === 'page/styles.css')?.text ?? ''
+    const comment = /\/\* The skin tokens[\s\S]*?\*\//u.exec(sheet)?.[0] ?? ''
+    const tokens = [...readFileSync(new URL('../berberine/shell/page.css', import.meta.url), 'utf8').matchAll(/^ {2}--color-([a-z0-9-]+):/gmu)].map(([, name]) => name)
+    const missing = tokens.filter((name) => !new RegExp(`(^|\\s)${name}(\\s|$)`, 'u').test(comment))
+    check('library_template gives page/styles.css with a comment that names each colour token of the base sheet and the error text class',
+      tokens.length > 30 && missing.length === 0 && comment.includes('text-destructive-text'), `missing ${missing.join(', ') || 'none'}`)
     check('with no settings file, library_template gives five page files', JSON.stringify(onTemplate?.files?.map((file) => file.path)) === JSON.stringify(['page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']),
       JSON.stringify(onTemplate?.error ?? onTemplate?.files?.map((file) => file.path)))
 
