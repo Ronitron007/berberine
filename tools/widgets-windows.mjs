@@ -3,14 +3,12 @@
  * Host check of the window data (unit wm.store, spec window_manager). It boots the CLI host (web profile) on a free
  * loopback port, with the host cookie, and an MCP SDK client with the token handshake of mcp.json. Then it checks:
  * - window_manager.route: POST /api/widget-windows/sample sets the layer, the lock, and a position. Each answer gives
- *   all window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Hide and a Show of
- *   main keep them, but a Show opens a minimised window. A size for sample gives not-resizable and changes nothing. A
+ *   all window data, and the hello frame of GET /api/widgets/events gives the values with `chosen`. A Minimise and an Open of
+ *   main keep the other values. A size for sample gives not-resizable and changes nothing. A
  *   body with a lone x or an unknown field gives bad-request. The route refuses main with unknown-widget. A turned-off
  *   or removed slug gets the JSON error no-window. A slug unknown to this host gets the 404 of the shared channel.
- * - window_manager.pill: the route takes shown false, the Close of the pill. It writes the shown state as the Hide of
- *   main does: the hello frame and the row of main give hidden, and the other window data and `chosen` stay. Shown true
- *   brings the window back, and opens it when it is minimised. A shown value that is not true or false gives
- *   bad-request. The route refuses shown for main.
+ * - window_manager.one_state: the route refuses shown with bad-request, and the window data has no shown. A host start
+ *   makes a stored record with shown false minimised, one time (`tools/widgets-dock-window.mjs`).
  * - window_manager.pill: the route takes minimised true, the Minimise of the pill, as an operator choice: chosen names it.
  *   The frames give the dock item of sample with its title and the count, the key of its window.chip. While sample is
  *   minimised, a state write gives a window frame with the new count. A minimised value that is not true or false gives
@@ -19,7 +17,7 @@
  * - dock.window: each Minimise writes minimisedAt, the route refuses chipX and chipY, and a host start deletes the chip
  *   place of a stored record from before the dock, one time (`tools/widgets-dock-window.mjs`).
  * - dock.attention: an attention sets the dot of a minimised window only, the limit of 10 s holds, the dot stays through a
- *   host start, and an open or a hide clears it (`tools/widgets-dock-attention.mjs`).
+ *   host start, and an open clears it (`tools/widgets-dock-attention.mjs`).
  * - window_manager.defaults: a test widget with window { layer: 'normal', width: 400, height: 200, resizable: true }
  *   gets these values in its first added frame. A reinstall with width 500 keeps 400: no frame and no hello gives 500.
  *   Turn off and Turn on keep 400. An agent widget_remove and a widget_install keep 400. The Remove of main deletes the
@@ -27,8 +25,8 @@
  *   has no window.chip, so its dock item has only its title. Its minimised choice stays through a reinstall, Turn off and Turn
  *   on, and an agent widget_remove and widget_install. The Remove of main clears it.
  * - window_manager.route: reset deletes the position of sample and its choice.
- * - window_manager.defaults: a record with only the shown state (from before wm.store, or from a Hide of a failed entry)
- *   takes the agent defaults of the next reinstall one time, and keeps its shown state. A second reinstall with other
+ * - window_manager.defaults: a record with only the minimised state (from a Minimise of a failed entry)
+ *   takes the agent defaults of the next reinstall one time, and keeps its minimised state. A second reinstall with other
  *   defaults keeps them.
  * - window_manager.defaults: a definition with a bad window value fails its registration with a TypeError, and the
  *   message of a size names 80 to 4096 points. widget_install of such a bundle fails the test gate, and its next step
@@ -296,7 +294,7 @@ async function samplePart() {
   const placed = await windowRoute('sample', { x: 300, y: 200 })
   const minimised = await windowRoute('sample', { minimised: true })
   const want = {
-    shown: true, layer: 'normal', locked: true, x: 300, y: 200, width: 320, height: 300,
+    shown: undefined, layer: 'normal', locked: true, x: 300, y: 200, width: 320, height: 300,
     resizable: false, minimised: true, chosen: ['layer', 'locked', 'x', 'y', 'minimised'],
   }
   check('the route sets the layer, the lock, a position, and minimised of sample, and each answer gives the whole window data',
@@ -304,7 +302,7 @@ async function samplePart() {
     JSON.stringify({ layer: layer.body, locked: locked.body, placed: placed.body, minimised: minimised.body }))
   const hello = await eventsHello()
   check('the hello frame gives the values of sample with chosen, and does not name main',
-    hasWindow(hello?.windows?.sample, want) && hello?.shown?.sample === true && hello.windows.main === undefined && !hello.slugs.includes('main'),
+    hasWindow(hello?.windows?.sample, want) && hello?.shown === undefined && hello.windows.main === undefined && !hello.slugs.includes('main'),
     JSON.stringify(hello?.windows))
 
   // dock.window.items: the dock item of sample shows its title and the count, the key that its window.chip names. While
@@ -330,35 +328,19 @@ async function samplePart() {
   check('the chip place of the chip before the dock is an unknown field: a lone chipX gives bad-request (dock.window.chip)',
     loneChip.status === 400 && loneChip.body?.error?.code === 'bad-request' && hasWindow(afterBadChip, want), JSON.stringify({ loneChip: loneChip.body, afterBadChip }))
 
-  const hidden = await route('main', 'hide', { slug: 'sample' })
-  const afterHide = await helloWindow('sample')
-  const shown = await route('main', 'show', { slug: 'sample' })
-  const afterShow = await helloWindow('sample')
-  check('a Hide of main keeps the other window data of sample, and a Show of main keeps it and sets minimised to false with its choice (dock.eye.rules)',
-    hidden.body?.result?.ok === true && shown.body?.result?.ok === true && hasWindow(afterHide, { ...want, shown: false }) && hasWindow(afterShow, { ...want, minimised: false }),
-    JSON.stringify({ afterHide, afterShow }))
-  await windowRoute('sample', { minimised: true }) // Minimise again: the later checks need minimised true through a host start.
-
-  // window_manager.pill: Close of the pill is the Hide of main, through the route. It is an operator choice of the shown
-  // state: it writes only `shown`, and `chosen` stays.
-  const closed = await windowRoute('sample', { shown: false })
-  const afterClose = await helloWindow('sample')
-  const closedRows = await waitRows((rows) => rows.get('sample')?.window === 'hidden')
-  const reopened = await windowRoute('sample', { shown: true })
+  const opened = await route('main', 'open', { slug: 'sample' })
   const afterOpen = await helloWindow('sample')
-  check('the route takes shown false (the Close of the pill): the hello frame and the row of main give hidden, and the other window data stays',
-    closed.status === 200 && closed.body?.ok === true && hasWindow(closed.body.window, { ...want, shown: false }) && hasWindow(afterClose, { ...want, shown: false })
-      && closedRows.get('sample')?.window === 'hidden',
-    JSON.stringify({ closed: closed.body, afterClose, row: closedRows.get('sample')?.window }))
-  check('the route takes shown true: it opens the minimised window, and the other window data is as before the Close',
-    reopened.status === 200 && hasWindow(reopened.body?.window, { ...want, minimised: false }) && hasWindow(afterOpen, { ...want, minimised: false }),
-    JSON.stringify({ reopened: reopened.body, afterOpen }))
-  await windowRoute('sample', { minimised: true }) // Minimise again, as above.
-  const badShown = await windowRoute('sample', { shown: 'no' })
+  const down = await route('main', 'minimise', { slug: 'sample' })
+  const afterMinimise = await helloWindow('sample')
+  check('an Open and a Minimise of main change only minimised of sample, with its choice (dock.eye.rules)',
+    opened.body?.result?.ok === true && down.body?.result?.ok === true && hasWindow(afterOpen, { ...want, minimised: false }) && hasWindow(afterMinimise, want),
+    JSON.stringify({ afterOpen, afterMinimise }))
+
+  const oldShown = [await windowRoute('sample', { shown: false }), await windowRoute('sample', { shown: true, minimised: false })]
   const afterRefused = await helloWindow('sample')
-  check('a shown value that is not true or false gives bad-request',
-    badShown.status === 400 && badShown.body?.error?.code === 'bad-request' && hasWindow(afterRefused, want),
-    JSON.stringify({ badShown: badShown.body, afterRefused }))
+  check('the route refuses the old field shown with bad-request and changes nothing (window_manager.one_state.shown)',
+    oldShown.every((answer) => answer.status === 400 && answer.body?.error?.code === 'bad-request') && hasWindow(afterRefused, want),
+    JSON.stringify({ oldShown: oldShown.map((answer) => answer.body), afterRefused }))
 
   const size = await windowRoute('sample', { width: 400, height: 250 })
   const afterSize = await helloWindow('sample')
@@ -378,11 +360,11 @@ async function samplePart() {
     [small, large].every((answer) => String(answer.body?.error?.message).includes('whole numbers of points from 80 to 4096')),
     JSON.stringify({ small: small.body, large: large.body }))
   const main = await windowRoute('main', { layer: 'normal' })
-  const mainShown = await windowRoute('main', { shown: false })
+  const mainMinimised = await windowRoute('main', { minimised: true })
   const none = await windowRoute('no-such-widget', { layer: 'normal' })
-  check('the route refuses main with unknown-widget, also for shown, and a slug that this host never knew gets 404',
-    main.status === 404 && main.body?.error?.code === 'unknown-widget' && mainShown.status === 404 && mainShown.body?.error?.code === 'unknown-widget' && none.status === 404,
-    JSON.stringify({ main, mainShown, none }))
+  check('the route refuses main with unknown-widget, also for minimised, and a slug that this host never knew gets 404',
+    main.status === 404 && main.body?.error?.code === 'unknown-widget' && mainMinimised.status === 404 && mainMinimised.body?.error?.code === 'unknown-widget' && none.status === 404,
+    JSON.stringify({ main, mainMinimised, none }))
   return want
 }
 
@@ -420,15 +402,15 @@ async function hostPart() {
   const source = join(dir, 'src', 'index.ts')
   const templateText = readFileSync(source, 'utf8')
   writeFileSync(source, testSource(templateText, 400))
-  const defaults = { shown: true, layer: 'normal', locked: false, x: undefined, y: undefined, width: 400, height: 200, resizable: true, chosen: [] }
+  const defaults = { minimised: false, layer: 'normal', locked: false, x: undefined, y: undefined, width: 400, height: 200, resizable: true, chosen: [] }
   const stream = await openEvents()
   await stream.next((frame) => frame.type === 'hello')
   const installed = await call('widget_install', { dir })
   const added = await stream.next((frame) => frame.type === 'added' && frame.slug === SLUG)
   await stream.close()
   check('the test widget gets its agent defaults in its first added frame, and its dock item has only its title',
-    !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, { ...defaults, minimised: false })
-      && added?.shown === true && JSON.stringify(added?.chip) === JSON.stringify({ title: 'Windows Check' }),
+    !installed.isError && installed.body?.application === 'applied' && hasWindow(added?.window, defaults)
+      && JSON.stringify(added?.chip) === JSON.stringify({ title: 'Windows Check' }),
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, added }))
   await sleep(500)
   const stored = await helloWindow(SLUG)
@@ -503,21 +485,21 @@ async function hostPart() {
     JSON.stringify({ removed: operatorRemoved.body?.result, fresh: fresh.body?.error ?? fresh.body?.application, added: freshAdded?.window, hello: freshHello }))
 
   // ---- partial_record_takes_later_defaults: the decision of 2026-11-28 in window_manager.defaults ----
-  // A record with no agent defaults (from before wm.store, or from a Hide of a failed entry) takes them one time, at the
-  // next registration, and keeps its shown state. The check makes such a record with a forget and a Hide.
+  // A record with no agent defaults (from a Minimise of a failed entry) takes them one time, at the next registration,
+  // and keeps its minimised state. The check makes such a record with a forget and a Minimise.
   const partial = await inHost(`
     const records = loader.ctx.get('widgetRecords')
     await records.forgetWindow(arg)
-    await records.setWindowShown(arg, false)
-    return records.windowShown(arg)`, SLUG)
+    await records.setWindow(arg, { minimised: true })
+    return records.windowData(arg).minimised`, SLUG)
   writeFileSync(source, testSource(templateText, 600, { layer: 'top', resizable: false }))
   const partialInstall = await call('widget_install', { dir })
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')
   await sleep(500)
   const partialHello = await helloWindow(SLUG)
-  const taken = { shown: false, layer: 'top', locked: false, x: undefined, y: undefined, width: 600, height: 200, resizable: false, chosen: [] }
-  check('a record with only the shown state takes the agent defaults at the next reinstall, and keeps its shown state',
-    partial === false && !partialInstall.isError && partialInstall.body?.application === 'applied' && hasWindow(partialHello, taken),
+  const taken = { minimised: true, layer: 'top', locked: false, x: undefined, y: undefined, width: 600, height: 200, resizable: false, chosen: ['minimised'] }
+  check('a record with only the minimised state takes the agent defaults at the next reinstall, and keeps its minimised state',
+    partial === true && !partialInstall.isError && partialInstall.body?.application === 'applied' && hasWindow(partialHello, taken),
     JSON.stringify({ partial, installed: partialInstall.body?.error ?? partialInstall.body?.application, hello: partialHello }))
   writeFileSync(source, testSource(templateText, 700, { layer: 'normal', resizable: true }))
   const secondInstall = await call('widget_install', { dir })

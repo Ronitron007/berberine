@@ -1,10 +1,10 @@
 /**
  * berberine bring to front (`main_widget.widgets.list`): a click on the row of a window on screen in the Widgets tab of
- * main brings that window to the front with focus. The action `show` of main stores the shown state through the path of
- * Show, and then the Host asks Electron main with the message `berberine-window-front`. Electron main shows and focuses
- * the window only while it is visible: a hidden window and a minimised window, whose chip shows, stay as they are. It
- * writes no window data. A widget window shows with no focus at other times (`main_widget.window_state`). The message
- * and its parser are in berberine-window-front-protocol.ts, which the Host loads with no `electron`.
+ * main brings that window to the front with focus. The action `open` of main stores `minimised` false, and then the Host
+ * asks Electron main with the message `berberine-window-front`. Electron main shows and focuses the window only while it
+ * is visible: a window whose page still loads stays as it is. It writes no window data. A widget window shows with no
+ * focus at other times (`main_widget.window_state`). The message and its parser are in
+ * berberine-window-front-protocol.ts, which the Host loads with no `electron`.
  * @module berberine-window-front
  */
 import { BrowserWindow } from 'electron'

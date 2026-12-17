@@ -2,9 +2,8 @@
  * The window check of the unit `wm.shortcuts` (spec `window_manager.shortcuts`). tools/smoke-desktop.mjs runs it with
  * DSH_SMOKE_KEYS=1 and gives it its helpers in `h`.
  * - At the start, both default keys are registered, unless macOS refused one.
- * - Three windows: sample shown, smoke-tile-8 hidden by Hide of main, and smoke-tile-9 minimised. A hook runs the
- *   function of the key of Minimise all: sample becomes a dock item with minimised true in its record, smoke-tile-8
- *   stays hidden with minimised false, and smoke-tile-9 stays a dock item (dock.window).
+ * - Two windows: sample on screen, and smoke-tile-9 minimised. A hook runs the function of the key of Minimise all:
+ *   sample becomes a dock item with minimised true in its record, and smoke-tile-9 stays a dock item (dock.window).
  * - After an open of the dock item of sample, sample takes the layer normal, and a second app
  *   (tools/fixtures/shortcut-holder.mjs) shows a window over it. The front app must not be berberine. The hook runs
  *   Bring all to front: the macOS window list has sample above the window of the second app, and the front app is still
@@ -30,17 +29,17 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { berberinePids, frontRule, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
 import { checkSettings, SECTION_READ } from './smoke-desktop-keys-settings.mjs'
 
-/** The test widgets: smoke-tile-8 is hidden, and smoke-tile-9 is minimised. */
-const TILES = [8, 9]
-const SLUGS = ['sample', 'smoke-tile-8', 'smoke-tile-9']
+/** The test widget, which is minimised. */
+const TILES = [9]
+const SLUGS = ['sample', 'smoke-tile-9']
 
-/** The state of each test window in Electron main: shown, minimised, visible, bounds, layer, and the record of the Host. */
+/** The state of each test window in Electron main: minimised, visible, bounds, layer, and the record of the Host. */
 const WINDOWS_READ = `function () {
   const out = {}
   for (const slug of ${JSON.stringify(SLUGS)}) {
     const entry = this.windows.get(slug)
     out[slug] = entry === undefined || entry.window.isDestroyed() ? null : {
-      shown: entry.shown, minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised === true,
+      minimised: this.data.get(slug)?.minimised === true, host: this.host.get(slug)?.minimised === true,
       visible: entry.window.isVisible(), bounds: entry.window.getBounds(), layer: this.data.get(slug)?.layer ?? null,
       windowId: Number(entry.window.getMediaSourceId().split(':')[1]),
     }
@@ -139,7 +138,7 @@ async function checkStart(k) {
   return undefined
 }
 
-/** Minimise all acts only on each shown window that is not minimised. Then sample opens on the layer normal. */
+/** Minimise all acts only on each window that is not minimised. Then sample opens on the layer normal. */
 async function checkMinimiseAll(k, bundles, state) {
   for (const bundle of bundles) {
     const installed = await k.h.installBundle(bundle.folder, k.deadline)
@@ -147,11 +146,11 @@ async function checkMinimiseAll(k, bundles, state) {
     state.installed.push(bundle.name)
   }
   const opened = await k.windows(k.soon(30_000), (w) => SLUGS.every((slug) => w[slug]?.visible === true))
-  if (!opened.ok) return `keys: the three windows do not show: ${JSON.stringify(opened.value)}`
-  // smoke-tile-8: Hide of main (main_widget.window_state). smoke-tile-9: Minimise of its header.
-  await k.h.withWidgetWindows(k.deadline, `function () { this.closeChosen('smoke-tile-8'); this.minimiseChosen('smoke-tile-9', true); return true }`)
-  const set = await k.windows(k.soon(), (w) => w['smoke-tile-8']?.visible === false && w['smoke-tile-9']?.host === true)
-  if (!set.ok) return `keys: smoke-tile-8 did not hide, or smoke-tile-9 did not become a chip: ${JSON.stringify(set.value)}`
+  if (!opened.ok) return `keys: the two windows do not show: ${JSON.stringify(opened.value)}`
+  // smoke-tile-9: Minimise of its header.
+  await k.h.withWidgetWindows(k.deadline, `function () { this.minimiseChosen('smoke-tile-9', true); return true }`)
+  const set = await k.windows(k.soon(), (w) => w['smoke-tile-9']?.visible === false && w['smoke-tile-9'].host === true)
+  if (!set.ok) return `keys: smoke-tile-9 did not become a chip: ${JSON.stringify(set.value)}`
   // A destroy of a chip over the inspector while the chip changes its size can crash Electron main. Thus each chip settles
   // before a step or a clean-up can close it.
   const tile = await k.chipSettled('smoke-tile-9')
@@ -163,8 +162,6 @@ async function checkMinimiseAll(k, bundles, state) {
   const chip = await k.chipSettled('sample')
   k.h.note(`keys chip of sample=${JSON.stringify(chip.value)}`)
   if (!chip.ok) return `keys: the chip of sample did not load, or its size did not settle: ${JSON.stringify(chip.value)}`
-  const hidden = minimised.value.windows['smoke-tile-8']
-  if (hidden.shown !== false || hidden.minimised !== false || hidden.host !== false || hidden.visible !== false) return `keys: Minimise all changed the hidden window: ${JSON.stringify(hidden)}`
   if (minimised.value.windows['smoke-tile-9'].minimised !== true) return `keys: Minimise all changed the chip of smoke-tile-9: ${JSON.stringify(minimised.value.windows['smoke-tile-9'])}`
   // A click on the chip of sample opens it again. Then sample takes the layer normal, so the window of another app can cover it.
   await k.h.withWidgetWindows(k.deadline, `function () { this.minimiseChosen('sample', false); this.toggleLayer('sample'); return true }`)
@@ -189,8 +186,8 @@ async function checkFront(k, state, back) {
   if (tried !== undefined) return changed === undefined ? tried.reason : `${tried.reason}. The first try stopped: ${changed}`
   const stay = await k.windows(k.soon(), () => true)
   const w = stay.value?.windows ?? {}
-  if (w['smoke-tile-8']?.visible !== false || w['smoke-tile-9']?.visible !== false || w['smoke-tile-9']?.minimised !== true) {
-    return `keys: Bring all to front showed a hidden window or opened a chip: ${JSON.stringify(w)}`
+  if (w['smoke-tile-9']?.visible !== false || w['smoke-tile-9']?.minimised !== true) {
+    return `keys: Bring all to front opened a chip: ${JSON.stringify(w)}`
   }
   return undefined
 }

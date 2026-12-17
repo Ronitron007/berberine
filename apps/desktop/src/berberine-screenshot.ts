@@ -17,6 +17,18 @@ export const SCREENSHOT_MESSAGE = 'berberine-screenshot'
 /** The capture must end in this time. The Host waits 10 s for the answer. */
 const CAPTURE_LIMIT_MS = 5_000
 
+/** The longest wait for a new frame of a minimised page. After it, the last picture of the page is the image. */
+const FRAME_LIMIT_MS = 2_000
+
+/** The shortest time of one step of the captures that hold a minimised page visible. */
+const FRAME_STEP_MS = 4
+
+/** The isolated world of the frame script. Electron uses the ids up to 999. */
+const FRAME_WORLD = 1001
+
+/** It resolves after the page drew one whole frame: the second callback runs after the frame of the first one. */
+const FRAME_SCRIPT = 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })'
+
 /** The request of the Host. */
 export interface ScreenshotRequest {
   readonly callId: number
@@ -37,18 +49,24 @@ export function parseScreenshotRequest(message: unknown): ScreenshotRequest | un
 /** The widget window of a slug, as `DesktopWidgetWindows.captureTarget` gives it. */
 export interface CaptureTarget {
   /** The page webContents of the window. A test passes a stub. */
-  readonly page: { capturePage(): Promise<NativeImage>; isDestroyed(): boolean; isLoading(): boolean; isCrashed(): boolean }
-  /** The shown state that the Host gave (`main_widget.window_state`). */
-  readonly shown: boolean
+  readonly page: {
+    capturePage(): Promise<NativeImage>
+    executeJavaScriptInIsolatedWorld(worldId: number, scripts: { code: string }[]): Promise<unknown>
+    isDestroyed(): boolean
+    isLoading(): boolean
+    isCrashed(): boolean
+  }
   /** True after the first load of the page ended. A later load and an ended renderer show in `page`. */
   readonly loaded: boolean
+  /** True while the window is in the dock (`window_manager.one_state`). Its page draws no frame. */
+  readonly minimised: boolean
 }
 
 /**
  * Why Electron main gives no image. `window-loading` is a state that ends soon: the page loads, or its renderer ended
  * and the page has no image until it loads again.
  */
-export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'window-loading' | 'capture-failed'
+export type ScreenshotRefusal = 'no-window' | 'window-loading' | 'capture-failed'
 
 /**
  * The longest side of an image in device pixels. A page with a longer side gives an image scaled down to this side, with
@@ -103,13 +121,36 @@ function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefi
 }
 
 /**
- * Capture the page of the widget window of `slug`. It never rejects.
+ * Capture the page of a minimised window with its newest state. Such a page is hidden, so it draws no frame, and one
+ * capture gives the picture from before the window went to the dock. Electron keeps a page visible while a capture of
+ * it runs. Thus captures overlap until the page drew a frame, and the capture after that frame is the image. The window
+ * itself does not show.
+ */
+async function captureMinimised(page: CaptureTarget['page']): Promise<NativeImage> {
+  let drawn = false
+  const frame = page.executeJavaScriptInIsolatedWorld(FRAME_WORLD, [{ code: FRAME_SCRIPT }])
+  // A page that ends during the wait also ends it. The last capture then gives the error.
+  const mark = (): void => { drawn = true }
+  frame.then(mark, mark)
+  const hold = (): Promise<unknown> => page.capturePage().catch(() => undefined) // ignore-error: the last capture gives the error
+  let held = hold()
+  for (const until = Date.now() + FRAME_LIMIT_MS; !drawn && Date.now() < until;) {
+    // The next capture starts before the last one ends, so the page stays visible.
+    const next = hold()
+    await Promise.all([held, new Promise((done) => { setTimeout(done, FRAME_STEP_MS) })])
+    held = next
+  }
+  const [image] = await Promise.all([page.capturePage(), held])
+  return image
+}
+
+/**
+ * Capture the page of the widget window of `slug`, also while the window is minimised. It never rejects.
  * @param slug - the slug of the request.
  * @param target - the window of the slug, or undefined when Electron main has no window for it.
  */
 export async function captureWidget(slug: string, target: CaptureTarget | undefined): Promise<ScreenshotAnswer> {
   if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
-  if (!target.shown) return { ok: false, code: 'window-hidden', message: `the window of ${slug} is hidden` }
   const before = loading(slug, target)
   if (before !== undefined) return before
   // A capture that fails because a load or a crash started during it is a page that loads, not a failure.
@@ -118,7 +159,7 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
   try {
     // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
-    const image = await Promise.race([target.page.capturePage(), late])
+    const image = await Promise.race([target.minimised ? captureMinimised(target.page) : target.page.capturePage(), late])
     if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
     if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
     const scale = captureScale(image)

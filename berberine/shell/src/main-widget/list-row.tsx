@@ -32,7 +32,7 @@ function menuItems(widget: Widget, control: RowControl, onOpen: (intent: OpenInt
   const eye = eyeAction(widget)
   const off = widgetOff(widget)
   const items: MenuItem[] = []
-  if (eye !== undefined) items.push({ id: eye, label: eye === 'hide' ? 'Hide' : 'Show', run: () => { void control.run(eye) } })
+  if (eye !== undefined) items.push({ id: eye, label: eye === 'minimise' ? 'Minimise' : 'Open', run: () => { void control.run(eye) } })
   items.push({ id: 'details', label: 'Details', run: () => { onOpen('details') } })
   if (widget.look !== undefined) items.push({ id: 'look', label: 'Change look', run: () => { onOpen('look') } })
   items.push(off ? { id: 'turnOn', label: 'Turn on', run: () => { void control.run('turnOn') } } : { id: 'turnOff', label: 'Turn off', run: () => { void control.run('turnOff') } })
@@ -111,7 +111,7 @@ export function ListRow({ widget, group, control, detail, onOpen }: {
   }
   function runJob(): void {
     if (job === 'details') onOpen('details')
-    else if (job !== undefined && control.busy === undefined) void control.run('show', job === 'front' ? { front: true } : {})
+    else if (job !== undefined && control.busy === undefined) void control.run('open', job === 'front' ? { front: true } : {})
   }
   const body = (
     <>
@@ -127,7 +127,7 @@ export function ListRow({ widget, group, control, detail, onOpen }: {
         ? <div className="brnem-row-body" data-brne="row-body">{body}</div>
         : (
           <button type="button" className="brnem-row-body" onClick={runJob} onFocus={detail.fetch}
-            aria-label={job === 'details' ? `Details of ${name}` : job === 'front' ? `Bring ${name} to the front` : `Show ${name}`} data-brne="row-toggle" data-job={job}>
+            aria-label={job === 'details' ? `Details of ${name}` : job === 'front' ? `Bring ${name} to the front` : `Open ${name}`} data-brne="row-toggle" data-job={job}>
             {body}
           </button>
         )}

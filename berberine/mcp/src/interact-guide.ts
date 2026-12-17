@@ -35,7 +35,7 @@ export const INTERACT_GUIDE = `# Using widgets
 5. A tool error gives code, message, and nextStep. Do what nextStep says.
 6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
 7. To read or change the window of a widget, use the mode window.
-8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A hidden window gives window-hidden. When the user asks to see or open a hidden widget, call window_set with shown true.
+8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A minimised window gives its image too. When the user asks to see or open a minimised widget, call window_set with minimised false.
 
 ## Waiting for a change
 

@@ -93,18 +93,18 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
 })
 
 describe('dock.look.record: the window record keeps only the operator choices', () => {
-  const record = { shown: true, updatedAt: 1, layer: 'top' as const, resizable: false, chosen: ['layer' as const] }
+  const record = { updatedAt: 1, layer: 'top' as const, resizable: false, chosen: ['layer' as const] }
 
   it('stores a change as an operator choice and keeps the other window data', () => {
     const next = lookRecord(record, { color: '#ffffff' }, CHOICES)
-    expect(next).toMatchObject({ shown: true, layer: 'top', resizable: false, color: '#ffffff', chosen: ['layer', 'color'] })
+    expect(next).toMatchObject({ layer: 'top', resizable: false, color: '#ffffff', chosen: ['layer', 'color'] })
     expect(next.icon).toBeUndefined()
   })
 
   it('deletes both choices at Reset, and writes nothing when there is no choice', () => {
     const chosen = lookRecord(record, { icon: { glyph: 'Q' }, color: '#ffffff' }, CHOICES)
     const reset = resetLookRecord(chosen)
-    expect(reset).toMatchObject({ shown: true, layer: 'top', chosen: ['layer'] })
+    expect(reset).toMatchObject({ layer: 'top', chosen: ['layer'] })
     expect(reset?.icon).toBeUndefined()
     expect(reset?.color).toBeUndefined()
     expect(resetLookRecord(record)).toBeUndefined()

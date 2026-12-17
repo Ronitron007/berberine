@@ -250,7 +250,7 @@ async function verifyMigratedHost(host, requestId, editedProgram, label) {
     replay.status === 200 && replay.body?.replayed === true && replay.body?.rev === 7 && replay.body?.result?.count === 42
       && state.body?.rev === 7 && state.body?.result?.count === 42
       && prog.status === 200 && prog.body?.rev === 2 && prog.body?.text === editedProgram
-      && win?.shown === false && win?.layer === 'normal',
+      && win?.minimised === true && win?.layer === 'normal',
     JSON.stringify({ replay: replay.body, state: state.body, prog: prog.body, window: win }))
 }
 

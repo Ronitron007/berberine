@@ -9,11 +9,10 @@
  * and the more button while the mouse is over the window. It reads the mouse with `screen.getCursorScreenPoint()`,
  * never from a page. A drag on the drag area of the header moves the window from Electron main: the header sends only
  * the start and the end of the drag, and Electron main follows the mouse while the drag lasts. A double click on the
- * drag area minimises the window. The window button minimises the window on a single click and closes it on a double
- * click: Electron main holds the click wait of {@link WINDOW_BUTTON_WAIT_MS} with the click rule
- * {@link windowButtonStep}. The more button, a right click, and a Control-click open the menu under the header, inside
- * the window: Show on All Desktops, Reset Position, Minimise, and Close. The view grows down to hold the menu, and
- * shrinks to the header when the menu closes. A window too small for that menu gets the same items as a native menu,
+ * drag area minimises the window, and so does a click of the window button. The more button, a right click, and a
+ * Control-click open the menu under the header, inside the window: Show on All Desktops, Reset Position, and Minimise.
+ * The header has no Close: a window is on screen or minimised (`window_manager.one_state`). The view grows down to hold
+ * the menu, and shrinks to the header when the menu closes. A window too small for that menu gets the same items as a native menu,
  * which macOS draws outside the window (small_window_menu_clips_close). The hover check also gives the mouse point on
  * the header to the tooltip label of `berberine-window-tips.ts`, so the label shows with no focus.
  *
@@ -26,7 +25,7 @@ import { ipcMain, Menu, screen, WebContentsView, type BrowserWindow, type IpcMai
 import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './berberine-window-bar-protocol.ts'
 import {
   barBounds, MENU_ITEM_HEIGHT, MENU_PADDING, MENU_SEPARATOR_HEIGHT, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
-  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH, WINDOW_BUTTON_WAIT_MS, windowButtonStep, type WindowButtonStep,
+  WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
 } from './berberine-window-header.ts'
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
@@ -51,7 +50,7 @@ export const HOVER_POLL_MS = 100
 export const DRAG_POLL_MS = 16
 
 /** The tooltip of the window button (`window_manager.header`). */
-export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise. Double-click to close.'
+export const WINDOW_BUTTON_TOOLTIP = 'Click to minimise.'
 /** The tooltip of the all-desktops mark. */
 export const LAYER_MARK_TOOLTIP = 'Shows on all desktops. Click to show it only on this desktop.'
 /** The tooltip of the more button. */
@@ -131,7 +130,6 @@ ${TIP_SHEET}
 <button type="button" role="menuitem" data-bar="reset" title="Move the window back to its first place.">${CHECK}<span>Reset Position</span></button>
 <hr>
 <button type="button" role="menuitem" data-bar="minimise" title="Put the window in the dock.">${CHECK}<span>Minimise</span></button>
-<button type="button" role="menuitem" data-bar="close" title="Hide the window. Show it again in the panel.">${CHECK}<span>Close</span></button>
 </div>
 ${TIP_LABEL}</div></body></html>`
 /** The URL of the header page. */
@@ -145,8 +143,6 @@ export interface WidgetBarOwner {
   unlock(slug: string): void
   /** The operator chose Reset Position in the menu of `slug`: the window goes to the default position. */
   reset(slug: string): void
-  /** The operator chose Close, or double-clicked the window button of `slug`: the window hides, as with a Hide. */
-  close(slug: string): void
   /** The operator chose Minimise, clicked the window button, or double-clicked the header of `slug`: an item in the dock. */
   minimise(slug: string): void
   /** False while the window of `slug` is locked: a drag on its header does not move it. */
@@ -179,12 +175,6 @@ interface BarDrag {
   readonly timer: ReturnType<typeof setInterval>
 }
 
-/** The wait of a first click on the window button. */
-interface ButtonWait {
-  readonly ends: number
-  readonly timer: ReturnType<typeof setTimeout>
-}
-
 /** One bar and its window. */
 interface BarEntry {
   readonly slug: string
@@ -206,10 +196,6 @@ interface BarEntry {
   presses: number
   /** The count of the last press on the drag area that moved the window, or undefined when none moved. */
   movedPress: number | undefined
-  /** The wait of a first click on the window button. */
-  button: ButtonWait | undefined
-  /** The end of the gesture whose double click on the window button closed the window, or undefined. */
-  closedUntil: number | undefined
   /** The tooltip label of the header. */
   readonly tip: HeaderTip
 }
@@ -257,7 +243,7 @@ export class WidgetWindowBars {
     const contents = view.webContents
     const entry: BarEntry = {
       slug, window, view, state, locked: !this.owner.movable(slug), menu: false, hover: false, focused: window.isFocused(),
-      popup: undefined, drag: undefined, presses: 0, movedPress: undefined, button: undefined, closedUntil: undefined,
+      popup: undefined, drag: undefined, presses: 0, movedPress: undefined,
       tip: new HeaderTip(contents, () => { this.fit(entry) }),
     }
     this.bars.set(contents.id, entry)
@@ -272,16 +258,13 @@ export class WidgetWindowBars {
     })
     window.on('focus', () => { this.setFocused(entry, true) })
     window.on('blur', () => { this.setFocused(entry, false) })
-    // A window that hides, as at a Close, a Hide of the panel, or a Minimise, ends the drag, the click wait, and the
-    // label. Thus a first click before the hide does not minimise the window later.
+    // A window that hides, as at a Minimise, ends the drag and the label.
     window.on('hide', () => {
       this.endDrag(entry, false)
-      this.endButton(entry)
       entry.tip.hide()
     })
     window.once('closed', () => {
       this.endDrag(entry, false)
-      this.endButton(entry)
       entry.tip.hide()
       this.bars.delete(contents.id)
       if (!contents.isDestroyed()) contents.close({ waitForBeforeUnload: false })
@@ -295,7 +278,6 @@ export class WidgetWindowBars {
     contents.on('did-finish-load', () => { this.send(entry) })
     contents.on('render-process-gone', (_event, details) => {
       this.endDrag(entry, true)
-      this.endButton(entry)
       this.setMenu(entry, false)
       entry.tip.hide()
       console.warn(`berberine-window-bar: the renderer of the header of ${slug} ended (${details.reason}); the header loads again`)
@@ -329,13 +311,12 @@ export class WidgetWindowBars {
     return false
   }
 
-  /** Stop the hover check, each drag, each click wait, and each label, on app quit. */
+  /** Stop the hover check, each drag, and each label, on app quit. */
   stop(): void {
     clearInterval(this.hover)
     this.hover = undefined
     for (const entry of this.bars.values()) {
       this.endDrag(entry, false)
-      this.endButton(entry)
       entry.tip.hide()
     }
   }
@@ -358,10 +339,7 @@ export class WidgetWindowBars {
       console.warn(`berberine-window-bar: dropped an unknown bar message of ${entry.slug}`)
       return
     }
-    // Each other command ends the click wait of the window button: a first click and then a drag, a choice, or another
-    // control does only that other thing. The release of a press, which comes between the two clicks of a double click,
-    // does not end it. Each command is a click or a press of the operator: the label hides.
-    if (command !== 'window-button' && command !== 'drag-end') this.endButton(entry)
+    // Each command is a click or a press of the operator: the label hides.
     entry.tip.hide()
     if (command === 'more') {
       if (entry.menu || entry.window.isDestroyed() || menuFits(entry.window.getContentBounds())) this.setMenu(entry, !entry.menu)
@@ -378,53 +356,11 @@ export class WidgetWindowBars {
     else if (command === 'unlock') { this.owner.unlock(entry.slug); this.send(entry) }
     else if (command === 'reset') this.owner.reset(entry.slug)
     else if (command === 'minimise') this.owner.minimise(entry.slug)
-    else if (command === 'close') this.owner.close(entry.slug)
-    else if (command === 'window-button') this.buttonClick(entry)
     else if (command === 'drag-start') this.startDrag(entry)
     // A double click on the drag area minimises, unless one of its two presses moved the window.
     else if (command === 'header-double-click' && (entry.movedPress === undefined || entry.movedPress < entry.presses - 1)) {
       this.owner.minimise(entry.slug)
     }
-  }
-
-  /**
-   * One click of the window button. A click while the window is hidden, or a further click of the gesture whose double
-   * click closed the window, starts no wait. Such a click can come from the queue of the header after the Close, and
-   * its wait would minimise the hidden window, so the next Show would bring back a dock item. A click less than
-   * {@link WINDOW_BUTTON_WAIT_MS} after the last click of that gesture is part of it.
-   */
-  private buttonClick(entry: BarEntry): void {
-    const at = Date.now()
-    const closing = entry.closedUntil !== undefined && at < entry.closedUntil
-    entry.closedUntil = closing ? at + WINDOW_BUTTON_WAIT_MS : undefined
-    if (closing || entry.window.isDestroyed() || !entry.window.isVisible()) return
-    this.buttonStep(entry, windowButtonStep(entry.button?.ends, { kind: 'click', at }))
-  }
-
-  /**
-   * Take one step of the click rule of the window button: keep or end the wait of a first click, and run its command.
-   * The wait ends with a timer, so a single click minimises the window {@link WINDOW_BUTTON_WAIT_MS} after the click.
-   */
-  private buttonStep(entry: BarEntry, step: WindowButtonStep): void {
-    clearTimeout(entry.button?.timer)
-    entry.button = undefined
-    if (step.waitEnds !== undefined) {
-      const timer = setTimeout(() => {
-        this.buttonStep(entry, windowButtonStep(entry.button?.ends, { kind: 'wait-end' }))
-      }, Math.max(0, step.waitEnds - Date.now()))
-      entry.button = { ends: step.waitEnds, timer }
-    }
-    if (step.action === 'minimise') this.owner.minimise(entry.slug)
-    else if (step.action === 'close') {
-      entry.closedUntil = Date.now() + WINDOW_BUTTON_WAIT_MS
-      this.owner.close(entry.slug)
-    }
-  }
-
-  /** End the wait of a first click with no command: another command came, the window hid or closed, or the header page ended. */
-  private endButton(entry: BarEntry): void {
-    clearTimeout(entry.button?.timer)
-    entry.button = undefined
   }
 
   /**
@@ -440,7 +376,6 @@ export class WidgetWindowBars {
       { label: 'Reset Position', click: () => { this.owner.reset(slug) } },
       { type: 'separator' },
       { label: 'Minimise', click: () => { this.owner.minimise(slug) } },
-      { label: 'Close', click: () => { this.owner.close(slug) } },
     ])
     const content = window.getContentBounds()
     entry.popup = menu

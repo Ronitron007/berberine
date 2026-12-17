@@ -46,7 +46,7 @@ body {
 .brnem-board[data-open='true'] .brnem-group-head,
 .brnem-board[data-open='true'] .brnem-face[data-open='false'] { display: none; }
 
-/* The line above a group: the name and the count, and Show all or Hide all. */
+/* The line above a group: the name and the count, and Open all or Minimise all. */
 .brnem-group-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin: 12px 4px 4px 6px; font-size: 12px; font-weight: 500; line-height: 16px; color: var(--muted-foreground); }
 .brnem-list > .brnem-group-head:first-child { margin-top: 4px; }
 .brnem-group-batch { font-weight: 500; color: var(--muted-foreground); }

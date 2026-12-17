@@ -41,11 +41,12 @@ function target(capture: () => Promise<NativeImage>, state: Partial<Omit<Capture
   const capturePage = vi.fn(capture)
   const page = {
     capturePage,
+    executeJavaScriptInIsolatedWorld: vi.fn((): Promise<unknown> => Promise.resolve([true])),
     isDestroyed: () => state.destroyed === true,
     isLoading: () => state.loading === true,
     isCrashed: () => state.crashed === true,
   }
-  return { target: { page, shown: state.shown ?? true, loaded: state.loaded ?? true }, capturePage, state }
+  return { target: { page, loaded: state.loaded ?? true, minimised: state.minimised ?? false }, capturePage, state }
 }
 
 afterEach(() => { vi.useRealTimers() })
@@ -115,12 +116,6 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(capturePage).not.toHaveBeenCalled()
   })
 
-  it('gives window-hidden for a hidden window, and captures nothing', async () => {
-    const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), { shown: false })
-    expect(await captureWidget('sample', window)).toMatchObject({ ok: false, code: 'window-hidden' })
-    expect(capturePage).not.toHaveBeenCalled()
-  })
-
   it('gives window-loading for a first load, a later load, and a renderer that ended, and captures nothing (reload_capture_says_host_failed)', async () => {
     for (const state of [{ loaded: false }, { loading: true }, { crashed: true }]) {
       const { target: window, capturePage } = target(() => Promise.resolve(image(640, 600)), state)
@@ -150,6 +145,40 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     const thrown = await captureWidget('sample', target(() => Promise.reject(new Error('gone'))).target)
     expect(thrown).toMatchObject({ ok: false, code: 'capture-failed' })
     expect(thrown.ok ? '' : thrown.message).toContain('gone')
+  })
+
+  it('gives the new picture of a minimised window: captures overlap until the page drew a frame (window_manager.one_state)', async () => {
+    vi.useFakeTimers()
+    // As in Electron: a hidden page draws only while a capture of it runs, and a capture gives the last drawn picture.
+    let running = 0
+    let hides = 0
+    let picture = image(100, 100)
+    const { target: window, capturePage } = target(() => {
+      running += 1
+      return new Promise((done) => { setTimeout(() => { running -= 1; if (running === 0) hides += 1; done(picture) }, 10) })
+    }, { minimised: true })
+    window.page.executeJavaScriptInIsolatedWorld.mockImplementation(() => new Promise((done) => {
+      setTimeout(() => { picture = image(640, 600); done([true]) }, 60)
+    }))
+    const answer = captureWidget('sample', window)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(await answer).toMatchObject({ ok: true, width: 640, height: 600 })
+    expect(capturePage.mock.calls.length).toBeGreaterThan(2)
+    expect(hides).toBe(1)
+  })
+
+  it('gives the last picture of a minimised page that draws no frame in 2 s', async () => {
+    vi.useFakeTimers()
+    const { target: window } = target(() => Promise.resolve(image(640, 600)), { minimised: true })
+    window.page.executeJavaScriptInIsolatedWorld.mockImplementation(() => new Promise(() => {}))
+    const answer = captureWidget('sample', window)
+    await vi.advanceTimersByTimeAsync(2_100)
+    expect(await answer).toMatchObject({ ok: true, width: 640, height: 600 })
+  })
+
+  it('refuses a minimised page whose captures fail', async () => {
+    expect(await captureWidget('sample', target(() => Promise.reject(new Error('UnknownVizError')), { minimised: true }).target))
+      .toMatchObject({ ok: false, code: 'capture-failed' })
   })
 
   it('gives capture-failed when the capture does not end in 5 s, as for a page that never yields', async () => {

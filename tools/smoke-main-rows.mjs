@@ -1,10 +1,10 @@
 /**
  * The list of the Widgets tab of the panel (spec `main_widget`, part `main_widget.widgets.list`, unit main.rows), for
- * the check DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The row of sample moves from On screen to In dock after a
- * Minimise, to Hidden after Hide, and to Off after Turn off. A click on the row of a hidden sample shows its window, and
+ * the check DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The row of sample moves from On screen to Minimised after a
+ * Minimise, and to Off after Turn off. A click on the row of a minimised sample opens its window, and
  * a click on the row of a window on screen brings it to the front with focus. A row at rest shows no button; on hover
  * it shows the eye and Details. The icon of the detail opens the look popover, and a colour pick shows on the row. With
- * 12 widgets, Hide all and Show all of a group change each window, and the check saves `list-12.png`. A failed widget
+ * 12 widgets, Minimise all and Open all of a group change each window, and the check saves `list-12.png`. A failed widget
  * is in Needs attention with its reason, and Reload brings it back. This module is not a check by itself: the smoke
  * check calls it with its helpers.
  * @module tools/smoke-main-rows
@@ -108,7 +108,7 @@ async function checkRest(h) {
   const body = await h.evaluate(h.target.webSocketDebuggerUrl, `JSON.stringify(document.querySelector('${SAMPLE} [data-brne=row-toggle]').getBoundingClientRect())`, h.deadline)
   const box = JSON.parse(String(body))
   await moveTo(h, box.left + box.width / 2, box.top + box.height / 2)
-  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'hide' && rowOf(value).details && rowOf(value).rowTurnOff)
+  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'minimise' && rowOf(value).details && rowOf(value).rowTurnOff)
   h.note(`main rows hover=${JSON.stringify(rowOf(hover.value))}`)
   if (!hover.ok) return `main rows: on hover, the row of sample does not show Turn off, the eye, and Details: ${JSON.stringify(rowOf(hover.value) ?? hover.value)}`
   await rest(h)
@@ -116,8 +116,8 @@ async function checkRest(h) {
 }
 
 /**
- * The groups of sample: In dock after a Minimise of the pill, Hidden after Hide in the detail, and On screen after a
- * click on its row, which shows the window. Then Off after a click on Turn off of the row, and On screen after Turn on.
+ * The groups of sample: Minimised after a Minimise of the header, with Open in its detail, and On screen after a
+ * click on its row, which opens the window. Then Off after a click on Turn off of the row, and On screen after Turn on.
  * Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
@@ -126,25 +126,23 @@ async function checkGroups(h) {
     const posted = await post({ minimised: true })
     if (posted.status !== 200) return { failed: 'minimised true gave ' + String(posted.status) }
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
-  const docked = await pollRows(h, (value) => rowOf(value)?.group === 'in-dock' && rowOf(value).job === 'show')
-  h.note(`main rows in dock=${JSON.stringify({ chip: chipped?.ok, row: rowOf(docked.value) })}`)
-  if (chipped?.ok !== true || !docked.ok) return `main rows: after Minimise, the row of sample is not in In dock: ${JSON.stringify({ window: chipped?.failed ?? chipped?.value, row: rowOf(docked.value) ?? docked.value })}`
+  const docked = await pollRows(h, (value) => rowOf(value)?.group === 'minimised' && rowOf(value).job === 'open')
+  h.note(`main rows minimised=${JSON.stringify({ chip: chipped?.ok, row: rowOf(docked.value) })}`)
+  if (chipped?.ok !== true || !docked.ok) return `main rows: after Minimise, the row of sample is not in Minimised: ${JSON.stringify({ window: chipped?.failed ?? chipped?.value, row: rowOf(docked.value) ?? docked.value })}`
   if (await h.clickMain(h.target, `${SAMPLE} [data-brne=details]`, h.deadline) !== true) return 'main rows: no Details on the row of sample'
   const open = await pollRows(h, (value) => rowOf(value)?.open === 'true')
-  if (!open.ok || await h.clickMain(h.target, `${SAMPLE} [data-brne=hide]`, h.deadline) !== true) return `main rows: the detail of minimised sample has no Hide: ${JSON.stringify(open.value)}`
-  await h.pollMain(h.target, Math.min(h.deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === 'sample')?.window === 'hidden')
+  const detail = await h.pollMain(h.target, Math.min(h.deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === 'sample')?.window === 'minimised' && value.rows.find((row) => row.slug === 'sample').button === 'open')
+  if (!open.ok || !detail.ok) return `main rows: the detail of minimised sample does not say Minimised with Open: ${JSON.stringify(detail.value)}`
   await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)
-  const hidden = await pollRows(h, (value) => rowOf(value)?.open === 'false' && rowOf(value).group === 'hidden' && rowOf(value).job === 'show')
-  h.note(`main rows hidden=${JSON.stringify(rowOf(hidden.value))}`)
-  if (!hidden.ok || await h.windowShown('sample', h.deadline) === true) return `main rows: after Hide, the row of sample is not in Hidden, or its window shows: ${JSON.stringify(rowOf(hidden.value) ?? hidden.value)}`
+  await pollRows(h, (value) => rowOf(value)?.open === 'false')
   await h.evaluate(h.target.webSocketDebuggerUrl, h.countCallsSource(), h.deadline)
   const clicked = await pointerClick(h, `${SAMPLE} [data-brne=row-toggle]`)
-  if (clicked.failed !== undefined) return `main rows: a click on the row of hidden sample: ${clicked.failed}`
+  if (clicked.failed !== undefined) return `main rows: a click on the row of minimised sample: ${clicked.failed}`
   const back = await pollRows(h, (value) => rowOf(value)?.group === 'on-screen')
   const calls = await h.countedCalls(h.target, h.deadline)
   const visible = await h.waitWindowShown('sample', true, Math.min(h.deadline, Date.now() + 10_000))
-  h.note(`main rows click hidden=${JSON.stringify({ row: rowOf(back.value), calls, visible })}`)
-  if (!back.ok || visible !== true || calls?.show !== 1) return `main rows: a click on the row of hidden sample did not show its window with one show: ${JSON.stringify({ row: rowOf(back.value) ?? back.value, calls, visible })}`
+  h.note(`main rows click minimised=${JSON.stringify({ row: rowOf(back.value), calls, visible })}`)
+  if (!back.ok || visible !== true || calls?.open !== 1) return `main rows: a click on the row of minimised sample did not open its window with one open: ${JSON.stringify({ row: rowOf(back.value) ?? back.value, calls, visible })}`
   const turnOff = await pointerClick(h, `${SAMPLE} [data-brne=row-turn-off]`)
   if (turnOff.failed !== undefined) return `main rows: a click on Turn off of the row of sample: ${turnOff.failed}`
   const off = await pollRows(h, (value) => rowOf(value)?.group === 'off' && rowOf(value).hidden && value.heads?.some((head) => head.group === 'off' && head.text === 'Off · 1' && head.expanded === 'false') === true)
@@ -231,8 +229,8 @@ async function checkLook(h) {
 }
 
 /**
- * Twelve widgets: sample and 11 test widgets. Hide all of On screen hides each window, and Show all of Hidden shows each
- * one. Then some windows go to the dock, two hide, and one turns off, and the check saves list-12.png. Gives the
+ * Twelve widgets: sample and 11 test widgets. Minimise all of On screen minimises each window, and Open all of
+ * Minimised opens each one. Then five windows go to the dock, and one turns off, and the check saves list-12.png. Gives the
  * failure text, or undefined. `bundles` gets each installed bundle, for the removes.
  * @param {RowHelpers} h
  * @param {{ name: string, folder: string }[]} bundles
@@ -251,8 +249,8 @@ async function checkTwelve(h, bundles) {
     const panel = await h.withMenuBar(h.deadline, 'function () { return JSON.stringify({ visible: this.panel?.isVisible(), focused: this.panel?.isFocused(), bounds: this.panel?.getBounds() }) }')
     return `main rows: the list does not show 12 widgets On screen with the filter: ${JSON.stringify({ heads: all.value?.heads, slugs: all.value?.rows?.map((item) => item.slug), filter: all.value?.filter, problems: all.value?.problems, page, panel })}`
   }
-  for (const [button, group, visible] of [['on-screen', 'hidden', false], ['hidden', 'on-screen', true]]) {
-    const clicked = await pointerClick(h, `[data-brne=group-head][data-group=${button}] [data-brne=${visible ? 'show-all' : 'hide-all'}]`)
+  for (const [button, group, visible] of [['on-screen', 'minimised', false], ['minimised', 'on-screen', true]]) {
+    const clicked = await pointerClick(h, `[data-brne=group-head][data-group=${button}] [data-brne=${visible ? 'open-all' : 'minimise-all'}]`)
     if (clicked.failed !== undefined) return `main rows: a click on the batch of ${button}: ${clicked.failed}`
     const moved = await pollRows(h, (value) => shown(value).length === 12 && shown(value).every((item) => item.group === group) && value.heads?.some((head) => head.group === button) === false, 30_000)
     const windows = []
@@ -260,12 +258,12 @@ async function checkTwelve(h, bundles) {
     h.note(`main rows batch ${button}=${JSON.stringify({ heads: moved.value?.heads, windows })}`)
     if (!moved.ok || windows.some((value) => value !== visible)) return `main rows: the batch of ${button} did not move each of the 12 widgets to ${group}: ${JSON.stringify({ heads: moved.value?.heads, windows })}`
   }
-  await h.withWidgetWindows(h.deadline, `function () { for (const slug of ['sample', 'smoke-tile-1', 'smoke-tile-2']) this.minimiseChosen(slug, true); for (const slug of ['smoke-tile-3', 'smoke-tile-4']) this.closeChosen(slug); return true }`)
+  await h.withWidgetWindows(h.deadline, `function () { for (const slug of ['sample', 'smoke-tile-1', 'smoke-tile-2', 'smoke-tile-3', 'smoke-tile-4']) this.minimiseChosen(slug, true); return true }`)
   const menu = await rowMenu(h, 'smoke-tile-5', 'turnOff')
   if (menu !== undefined) return `main rows: ${menu}`
-  const mixed = await pollRows(h, (value) => JSON.stringify(value.heads?.map((head) => head.text)) === '["On screen · 6","In dock · 3","Hidden · 2","Off · 1"]' && value.rows?.some((item) => item.busy) === false, 30_000)
+  const mixed = await pollRows(h, (value) => JSON.stringify(value.heads?.map((head) => head.text)) === '["On screen · 6","Minimised · 5","Off · 1"]' && value.rows?.some((item) => item.busy) === false, 30_000)
   h.note(`main rows twelve=${JSON.stringify(mixed.value?.heads)}`)
-  if (!mixed.ok) return `main rows: with 12 widgets, the list does not show 6 On screen, 3 In dock, 2 Hidden, and 1 Off: ${JSON.stringify(mixed.value?.heads ?? mixed.value)}`
+  if (!mixed.ok) return `main rows: with 12 widgets, the list does not show 6 On screen, 5 Minimised, and 1 Off: ${JSON.stringify(mixed.value?.heads ?? mixed.value)}`
   await rest(h)
   await delay(300)
   await h.shootMain('list-12.png', h.deadline, ROWS_SHOTS)

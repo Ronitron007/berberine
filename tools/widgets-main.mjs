@@ -33,12 +33,10 @@
  *   setLoginItem and shortcut refuse. setMode of create writes the file and keeps each other key: widget_install gives mode-off. A file that
  *   does not parse shows its error, and setMode refuses with settings-unreadable. create on again: widget_install works. With an IPC parent
  *   that never answers, settings still gives the modes and the port, and the login item and setLoginItem give login-item-failed, not a timeout.
- * - main_widget.window_state: widget_call of show and hide of main gives unknown-widget. A Hide and a Show sent together
- *   end shown, and a queued Hide and then a forget leave no record (window_writes_skip_queued_write). Hide of sample gives the row the
- *   window hidden, a `window` frame on the events route, and the hidden state in its hello. Hide refuses main with
- *   unknown-widget and a slug with no window with no-window. An agent widget_remove keeps the hidden state of the test
- *   widget: the next widget_install comes up hidden (agent_remove_reinstall_unhides). The Remove of main ends it: the
- *   next widget_install starts it as shown. Sample stays hidden across the next host start; then Show shows it.
+ * - main_widget.window_state: widget_call of open and minimise of main gives unknown-widget. The last of two queued
+ *   window writes wins (window_writes_skip_queued_write). Minimise of sample gives the row the state, a `window` frame,
+ *   and the state in the hello. It refuses main with unknown-widget and a slug with no window with no-window. The state
+ *   stays through an agent widget_remove (agent_remove_reinstall_unhides) and a host start. The Remove of main ends it.
  * - window_manager.panel: widget_call of setLayer, setLock, and resetPosition of main gives unknown-widget. Each one
  *   refuses main with unknown-widget and a slug with no window with no-window. setLayer and setLock of sample write the
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
@@ -458,8 +456,7 @@ function liveFields(row, { title, agent, rowId, packageName, source }) {
   if (row.agent !== agent) problems.push(`agent ${JSON.stringify(row.agent)}`)
   if (row.source !== source) problems.push(`source ${JSON.stringify(row.source)}`)
   if (!Array.isArray(row.rows) || row.rows.length !== 1 || row.rows[0].id !== rowId || row.rows[0].name !== packageName || row.rows[0].enabled !== true || typeof row.rows[0].entryId !== 'string') problems.push(`rows ${JSON.stringify(row.rows)}`)
-  if (row.window !== 'shown') problems.push(`window ${JSON.stringify(row.window)}`)
-  if (row.windowData?.shown !== true || row.windowData.layer !== 'top' || row.windowData.locked !== false || !Array.isArray(row.windowData.chosen)) problems.push(`windowData ${JSON.stringify(row.windowData)}`)
+  if (row.windowData?.minimised !== false || row.windowData.layer !== 'top' || row.windowData.locked !== false || !Array.isArray(row.windowData.chosen)) problems.push(`windowData ${JSON.stringify(row.windowData)}`)
   return problems
 }
 
@@ -569,50 +566,53 @@ async function agentRemoveKeepsTurnOff(call, dir) {
 }
 
 /**
- * main_widget.window_state: the actions show and hide of main. The test widget is live when this part starts, and it is
- * live again at its end. Sample stays hidden, so the next host start checks that the host kept the choice.
+ * main_widget.window_state: the actions open and minimise of main. The test widget is live when this part starts, and it is
+ * live again at its end. Sample stays minimised, so the next host start checks that the host kept the choice.
  */
 async function windowPart(call, dir) {
-  for (const action of ['show', 'hide']) {
+  for (const action of ['open', 'minimise']) {
     const hidden = await call('widget_call', { slug: 'main', action, args: { slug: 'sample' } })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
   }
-  // window_writes_skip_queued_write: a Hide and a Show sent together end shown, because the last request wins. A Hide
-  // in the queue and then a forget leave no record, so the window shows. Each case starts with no record.
+  // window_writes_skip_queued_write: a Minimise and an Open sent together end open, because the last request wins. A
+  // Minimise in the queue and then a forget leave no record, so the window opens. Each case starts with no record.
   const race = await inHost(`
     const records = loader.ctx.get('widgetRecords')
     await records.forgetWindow('sample')
-    await Promise.all([records.setWindowShown('sample', false), records.setWindowShown('sample', true)])
-    const hideThenShow = records.windowShown('sample')
+    await Promise.all([records.setWindow('sample', { minimised: true }), records.setWindow('sample', { minimised: false })])
+    const thenOpen = records.windowData('sample').minimised
     await records.forgetWindow('sample')
-    await Promise.all([records.setWindowShown('sample', false), records.forgetWindow('sample')])
-    return { hideThenShow, hideThenForget: records.windowShown('sample') }`)
-  check('a Hide and a Show sent together end shown, and a queued Hide and then a forget leave the window shown',
-    race?.hideThenShow === true && race.hideThenForget === true, JSON.stringify(race))
+    await Promise.all([records.setWindow('sample', { minimised: true }), records.forgetWindow('sample')])
+    return { thenOpen, thenForget: records.windowData('sample').minimised }`)
+  check('a Minimise and an Open sent together end open, and a queued Minimise and then a forget leave the window open',
+    race?.thenOpen === false && race.thenForget === false, JSON.stringify(race))
   const stream = await openEvents()
   const opened = await stream.next((frame) => frame.type === 'hello')
-  const hide = await route('main', 'hide', { slug: 'sample' })
+  const down = await route('main', 'minimise', { slug: 'sample' })
   const frame = await stream.next((item) => item.type === 'window' && item.slug === 'sample')
   await stream.close()
-  const row = (await waitRows((rows) => rows.get('sample')?.window === 'hidden')).get('sample')
+  const row = (await waitRows((rows) => rows.get('sample')?.windowData?.minimised === true)).get('sample')
   const hello = await eventsHello()
-  check('hide of main hides sample: the row has the window hidden, a window frame tells Electron main, and the hello gives the hidden state',
-    opened?.shown?.sample === true && hide.body?.result?.ok === true && hide.body.result.window === 'hidden' && row?.window === 'hidden'
-      && frame?.shown === false && hello?.slugs?.includes('sample') && hello.shown?.sample === false && !hello.slugs.includes('main') && hello.shown.main === undefined,
-    JSON.stringify({ opened, hide: hide.body, row: row?.window, frame, hello }))
-  const again = await route('main', 'hide', { slug: 'sample' })
-  check('a second hide of sample gives the same result', again.body?.result?.ok === true && again.body.result.window === 'hidden', JSON.stringify(again.body))
-  const main = await route('main', 'hide', { slug: 'main' })
-  const none = await route('main', 'hide', { slug: 'no-such-widget' })
-  check('hide refuses main with unknown-widget and a slug with no window with no-window',
+  check('minimise of main minimises sample: the row has the state, a window frame tells Electron main, and the hello gives the state',
+    opened?.windows?.sample?.minimised === false && down.body?.result?.ok === true && down.body.result.windowData?.minimised === true && row?.windowData?.minimised === true
+      && frame?.window?.minimised === true && hello?.slugs?.includes('sample') && hello.windows?.sample?.minimised === true && !hello.slugs.includes('main') && hello.windows.main === undefined,
+    JSON.stringify({ opened, down: down.body, row: row?.windowData, frame, hello }))
+  check('the frames, the answer, and the row have no field shown',
+    [opened, hello, frame, frame?.window, down.body?.result?.windowData, row?.windowData, hello?.windows?.sample].every((item) => item !== undefined && !('shown' in item)) && !('window' in (row ?? {})),
+    JSON.stringify({ hello, frame, row }))
+  const again = await route('main', 'minimise', { slug: 'sample' })
+  check('a second minimise of sample gives the same result', again.body?.result?.ok === true && again.body.result.windowData?.minimised === true, JSON.stringify(again.body))
+  const main = await route('main', 'minimise', { slug: 'main' })
+  const none = await route('main', 'minimise', { slug: 'no-such-widget' })
+  check('minimise refuses main with unknown-widget and a slug with no window with no-window',
     main.body?.ok === true && main.body.result?.ok === false && main.body.result.code === 'unknown-widget'
       && none.body?.ok === true && none.body.result?.ok === false && none.body.result.code === 'no-window',
     JSON.stringify({ main: main.body, none: none.body }))
 
-  // agent_remove_reinstall_unhides: an agent widget_remove keeps the Hide of the operator, as it keeps a Turn off. The
-  // next widget_install comes up hidden, and its `added` frame says so.
-  const hideTest = await route('main', 'hide', { slug: SLUG })
-  const hiddenTest = (await waitRows((rows) => rows.get(SLUG)?.window === 'hidden')).get(SLUG)
+  // agent_remove_reinstall_unhides: an agent widget_remove keeps the Minimise of the operator, as it keeps a Turn off.
+  // The next widget_install comes up minimised, and its `added` frame says so.
+  const downTest = await route('main', 'minimise', { slug: SLUG })
+  const downRow = (await waitRows((rows) => rows.get(SLUG)?.windowData?.minimised === true)).get(SLUG)
   const removed = await call('widget_remove', { slug: SLUG })
   const installStream = await openEvents()
   await installStream.next((item) => item.type === 'hello')
@@ -621,19 +621,19 @@ async function windowPart(call, dir) {
   await installStream.close()
   const back = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')).get(SLUG)
   const backHello = await eventsHello()
-  check('an agent widget_remove keeps the hidden state: the next widget_install comes up hidden, with shown false in its added frame',
-    hideTest.body?.result?.ok === true && hiddenTest?.window === 'hidden' && !removed.isError && removed.body?.application === 'applied' && !installed.isError && installed.body?.application === 'applied'
-      && added?.shown === false && back?.window === 'hidden' && backHello?.shown?.[SLUG] === false,
-    JSON.stringify({ hide: hideTest.body?.result, hidden: hiddenTest?.window, removed: removed.body?.error ?? removed.body?.application, installed: installed.body?.error ?? installed.body?.application, added, back: back?.window, hello: backHello?.shown }))
+  check('an agent widget_remove keeps the minimised state: the next widget_install comes up minimised, also in its added frame',
+    downTest.body?.result?.ok === true && downRow?.windowData?.minimised === true && !removed.isError && removed.body?.application === 'applied' && !installed.isError && installed.body?.application === 'applied'
+      && added?.window?.minimised === true && back?.windowData?.minimised === true && backHello?.windows?.[SLUG]?.minimised === true,
+    JSON.stringify({ down: downTest.body?.result, row: downRow?.windowData, removed: removed.body?.error ?? removed.body?.application, installed: installed.body?.error ?? installed.body?.application, added, back: back?.windowData, hello: backHello?.windows }))
 
-  // Only the Remove of the operator in main ends the Hide: the next install is a new widget, so its window starts as shown.
+  // Only the Remove of the operator in main ends the Minimise: the next install is a new widget, so its window starts on screen.
   const operatorRemoved = await route('main', 'remove', { slug: SLUG })
   const reinstalled = await call('widget_install', { dir })
   const fresh = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')).get(SLUG)
   const freshHello = await eventsHello()
-  check('the Remove of main ends the hidden state: the next widget_install of the test widget starts as shown',
-    operatorRemoved.body?.result?.ok === true && !reinstalled.isError && reinstalled.body?.application === 'applied' && fresh?.window === 'shown' && freshHello?.shown?.[SLUG] === true,
-    JSON.stringify({ removed: operatorRemoved.body?.result, installed: reinstalled.body?.error ?? reinstalled.body?.application, fresh: fresh?.window, hello: freshHello?.shown }))
+  check('the Remove of main ends the minimised state: the next widget_install of the test widget starts on screen',
+    operatorRemoved.body?.result?.ok === true && !reinstalled.isError && reinstalled.body?.application === 'applied' && fresh?.windowData?.minimised === false && freshHello?.windows?.[SLUG]?.minimised === false,
+    JSON.stringify({ removed: operatorRemoved.body?.result, installed: reinstalled.body?.error ?? reinstalled.body?.application, fresh: fresh?.windowData, hello: freshHello?.windows }))
 }
 
 /** One change of the window data through POST /api/widget-windows/<slug>, as the bar of Electron main sends it. */
@@ -652,8 +652,8 @@ async function windowRoute(slug, change) {
  * `chosen` entry, as the window route does: the answer, the row of the query `widgets`, the `window` frame of the
  * events route, and the window data of the records service give it. With a position of the route, setLayer and setLock
  * keep the position and its choice. resetPosition deletes that position and its choice, and keeps the other choices.
- * Sample has no operator choice when this part starts, and it is hidden. At
- * the end, it is back on the layer top and not locked, and still hidden, for the check of the next host start.
+ * Sample has only the operator choice `minimised` when this part starts. At the end, it is back on the layer top and not
+ * locked, and still minimised, for the check of the next host start.
  */
 async function windowDataPart(call) {
   const actions = [['setLayer', { layer: 'normal' }], ['setLock', { locked: true }], ['resetPosition', {}]]
@@ -669,7 +669,7 @@ async function windowDataPart(call) {
   }
   const records = () => inHost("return loader.ctx.get('widgetRecords').windowData('sample')")
   const start = await records()
-  check('sample has no operator choice and no position before the window actions of main', JSON.stringify(start?.chosen) === '[]' && start.x === undefined && start.shown === false,
+  check('sample has only the choice minimised and no position before the window actions of main', JSON.stringify(start?.chosen) === '["minimised"]' && start.x === undefined && start.minimised === true,
     JSON.stringify(start))
   const stream = await openEvents()
   await stream.next((frame) => frame.type === 'hello')
@@ -679,9 +679,9 @@ async function windowDataPart(call) {
   const layerRow = (await waitRows((rows) => rows.get('sample')?.windowData?.layer === 'normal')).get('sample')
   const layerData = await records()
   check('setLayer of main writes the layer normal of sample with its choice: the answer, the window frame, the row, and the records give it',
-    layer.body?.result?.ok === true && layer.body.result.windowData?.layer === 'normal' && JSON.stringify(layer.body.result.windowData.chosen) === '["layer"]'
-      && layerFrame?.window?.layer === 'normal' && JSON.stringify(layerFrame.window.chosen) === '["layer"]'
-      && layerRow?.windowData?.layer === 'normal' && layerData?.layer === 'normal' && JSON.stringify(layerData.chosen) === '["layer"]',
+    layer.body?.result?.ok === true && layer.body.result.windowData?.layer === 'normal' && JSON.stringify(layer.body.result.windowData.chosen) === '["layer","minimised"]'
+      && layerFrame?.window?.layer === 'normal' && JSON.stringify(layerFrame.window.chosen) === '["layer","minimised"]'
+      && layerRow?.windowData?.layer === 'normal' && layerData?.layer === 'normal' && JSON.stringify(layerData.chosen) === '["layer","minimised"]',
     JSON.stringify({ answer: layer.body, frame: layerFrame, row: layerRow?.windowData, records: layerData }))
 
   const lock = await route('main', 'setLock', { slug: 'sample', locked: true })
@@ -689,21 +689,21 @@ async function windowDataPart(call) {
   const lockRow = (await waitRows((rows) => rows.get('sample')?.windowData?.locked === true)).get('sample')
   const lockData = await records()
   check('setLock of main writes the lock of sample with its choice, and keeps the layer',
-    lock.body?.result?.ok === true && lock.body.result.windowData?.locked === true && JSON.stringify(lock.body.result.windowData.chosen) === '["layer","locked"]'
+    lock.body?.result?.ok === true && lock.body.result.windowData?.locked === true && JSON.stringify(lock.body.result.windowData.chosen) === '["layer","locked","minimised"]'
       && lockFrame?.window?.locked === true && lockRow?.windowData?.locked === true && lockRow.windowData.layer === 'normal'
-      && lockData?.locked === true && lockData.layer === 'normal' && JSON.stringify(lockData.chosen) === '["layer","locked"]',
+      && lockData?.locked === true && lockData.layer === 'normal' && JSON.stringify(lockData.chosen) === '["layer","locked","minimised"]',
     JSON.stringify({ answer: lock.body, frame: lockFrame, row: lockRow?.windowData, records: lockData }))
 
   const placed = await windowRoute('sample', { x: 240, y: 160 })
   await stream.next((frame) => frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === 240)
   const placedRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === 240)).get('sample')
   check('the route stores the position 240, 160 of sample with its choices',
-    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y"]' && placedRow?.windowData?.y === 160,
+    placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y","minimised"]' && placedRow?.windowData?.y === 160,
     JSON.stringify({ placed: placed.body, row: placedRow?.windowData }))
 
   // layer_no_move_check_vacuous: with a stored position, a change of the layer or of the lock keeps the position and
   // its choice. setLayer top and setLock false also put sample back on the layer top and not locked.
-  const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y"]'
+  const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y","minimised"]'
   for (const [action, args, test] of [
     ['setLayer', { layer: 'top' }, (data) => data?.layer === 'top'],
     ['setLock', { locked: false }, (data) => data?.locked === false],
@@ -727,12 +727,12 @@ async function windowDataPart(call) {
   const resetRow = (await waitRows((rows) => rows.get('sample')?.windowData?.x === undefined)).get('sample')
   const resetData = await records()
   await stream.close()
-  check('resetPosition of main deletes the position of the route and its choices, and keeps the layer and the lock with their choices; sample stays hidden',
+  check('resetPosition of main deletes the position of the route and its choices, and keeps the layer and the lock with their choices; sample stays minimised',
     reset.body?.result?.ok === true && reset.body.result.windowData?.x === undefined && reset.body.result.windowData?.y === undefined
-      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined && resetRow.window === 'hidden'
+      && resetFrame !== undefined && resetRow?.windowData?.x === undefined && resetRow.windowData.y === undefined && resetRow.windowData.minimised === true
       && resetData?.x === undefined && resetData?.y === undefined
-      && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked"]',
-    JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, window: resetRow?.window, records: resetData }))
+      && resetData?.layer === 'top' && resetData.locked === false && JSON.stringify(resetData.chosen) === '["layer","locked","minimised"]',
+    JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, records: resetData }))
 }
 
 /** The core of the kit (kit.terms), in the order of read(). */
@@ -967,16 +967,16 @@ async function kitUnavailablePart(port) {
   }
 }
 
-/** main_widget.window_state: after a host start, sample is still hidden. Show shows it, and the hello gives shown again. */
+/** main_widget.window_state: after a host start, sample is still minimised. Open opens it, and the hello gives it. */
 async function windowKeptPart() {
   const kept = (await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')).get('sample')
   const hello = await eventsHello()
-  check('after a host start, the window of sample is still hidden', kept?.window === 'hidden' && hello?.shown?.sample === false, JSON.stringify({ row: kept?.window, hello }))
-  const show = await route('main', 'show', { slug: 'sample' })
-  const shown = (await waitRows((rows) => rows.get('sample')?.window === 'shown')).get('sample')
+  check('after a host start, the window of sample is still minimised', kept?.windowData?.minimised === true && hello?.windows?.sample?.minimised === true, JSON.stringify({ row: kept?.windowData, hello }))
+  const open = await route('main', 'open', { slug: 'sample' })
+  const row = (await waitRows((rows) => rows.get('sample')?.windowData?.minimised === false)).get('sample')
   const after = await eventsHello()
-  check('show of main shows sample again', show.body?.result?.ok === true && show.body.result.window === 'shown' && shown?.window === 'shown' && after?.shown?.sample === true,
-    JSON.stringify({ show: show.body, row: shown?.window, hello: after?.shown }))
+  check('open of main opens sample again', open.body?.result?.ok === true && row?.windowData?.minimised === false && after?.windows?.sample?.minimised === false,
+    JSON.stringify({ open: open.body, row: row?.windowData, hello: after?.windows }))
 }
 
 /**
@@ -1152,7 +1152,7 @@ async function hostPart() {
   // main_widget.widgets: a refusal is the result of the action, with a code, not a handler-error with a code in its message.
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir)
-  await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ showMinimisedPart }) => showMinimisedPart({ inHost, openEvents, route, windowRoute, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
+  await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   // ---- Remove ----
   const before = (await mainRows()).get(SLUG)?.state

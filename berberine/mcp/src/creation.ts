@@ -1066,7 +1066,7 @@ export class WidgetInstaller {
       // main_widget.widgets: only the operator ends a Turn off: Turn on, or Remove in the main widget. After an agent
       // `widget_remove`, a later `widget_install` of the slug installs it off.
       // main_widget.window_state (agent_remove_reinstall_unhides): the window data follows the same rule. Only the Remove
-      // of the operator deletes it, and a later install then is a new widget: shown, with its agent defaults. After an
+      // of the operator deletes it, and a later install then is a new widget: on screen, with its agent defaults. After an
       // agent `widget_remove`, it comes up with its old window data.
       // window_read_breaks_core_paths: the two run apart, so a failure of one, such as a `busy` of the forget while the
       // runtime stops, does not skip the other. The bundles are gone already, so the error tells what stays.
@@ -1077,11 +1077,11 @@ export class WidgetInstaller {
       ])
       const kept = [
         ...(turnOn.status === 'rejected' ? [`its Turn off stays (${errorText(turnOn.reason)})`] : []),
-        ...(forget.status === 'rejected' ? [`the window data of its window stays: the shown state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
+        ...(forget.status === 'rejected' ? [`the window data of its window stays: the minimised state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
       ]
       if (kept.length > 0) {
         throw new CreationError('install-failed', `the bundles of ${slug} were removed, but ${kept.join(', and ')}`, {
-          nextStep: 'The next widget_install of this slug can come up off, hidden, or with the old window data, not the agent defaults. Turn it on or Show it in the main window.',
+          nextStep: 'The next widget_install of this slug can come up off, minimised, or with the old window data, not the agent defaults. Turn it on or Open it in the main window.',
         })
       }
       return { slug, application }

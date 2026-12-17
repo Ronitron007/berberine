@@ -64,7 +64,7 @@ const { TIP_DELAY_MS } = await import('../src/berberine-window-tips.ts')
 
 /** The texts of the spec (window_manager.header). */
 const TIPS = {
-  'window-button': 'Click to minimise. Double-click to close.',
+  'window-button': 'Click to minimise.',
   'lock-mark': 'Position locked. Click to unlock.',
   'layer-mark': 'Shows on all desktops. Click to show it only on this desktop.',
   more: 'Click for the window menu.',
@@ -134,7 +134,7 @@ afterEach(() => {
 function make() {
   vi.useFakeTimers()
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => false), drag: vi.fn(), unlock: vi.fn(),
   }
   const window = Object.assign(new EventEmitter(), {
     destroyed: false, visible: true,

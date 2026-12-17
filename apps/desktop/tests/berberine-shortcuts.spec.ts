@@ -297,38 +297,36 @@ function fakeWindow(visible: boolean) {
   }
 }
 
-/** Four windows: sample shown, closed hidden, chip minimised, and loading shown with a page that did not load yet. */
+/** Three windows: sample on screen, chip minimised, and loading, which is not minimised and has a page that did not load yet. */
 function widgetWindows() {
   const shown = fakeWindow(true)
-  const hidden = fakeWindow(false)
   const chip = fakeWindow(false)
   const loading = fakeWindow(false)
   const minimised: string[] = []
   const windows = {
     windows: [
-      { slug: 'sample', shown: true, minimised: false, window: shown },
-      { slug: 'closed', shown: false, minimised: false, window: hidden },
-      { slug: 'chip', shown: true, minimised: true, window: chip },
-      { slug: 'loading', shown: true, minimised: false, window: loading },
+      { slug: 'sample', minimised: false, window: shown },
+      { slug: 'chip', minimised: true, window: chip },
+      { slug: 'loading', minimised: false, window: loading },
     ],
     minimise: vi.fn((slug: string) => { minimised.push(slug) }),
   }
-  return { windows, minimised, shown, hidden, chip, loading }
+  return { windows, minimised, shown, chip, loading }
 }
 
 describe('the two shortcuts on the widget windows', () => {
-  it('Minimise all minimises only each shown window that is not minimised', () => {
+  it('Minimise all minimises only each window that is not minimised', () => {
     const { windows, minimised } = widgetWindows()
     minimiseAll(windows)
     expect(minimised).toEqual(['sample', 'loading'])
   })
 
   it('Bring all to front orders only each visible open window to the front, with no focus', () => {
-    const { windows, shown, hidden, chip, loading } = widgetWindows()
+    const { windows, shown, chip, loading } = widgetWindows()
     bringAllToFront(windows)
     expect(shown.showInactive).toHaveBeenCalledTimes(1)
-    for (const other of [hidden, chip, loading]) expect(other.showInactive).not.toHaveBeenCalled()
-    for (const window of [shown, hidden, chip, loading]) {
+    for (const other of [chip, loading]) expect(other.showInactive).not.toHaveBeenCalled()
+    for (const window of [shown, chip, loading]) {
       expect(window.show).not.toHaveBeenCalled()
       expect(window.focus).not.toHaveBeenCalled()
     }

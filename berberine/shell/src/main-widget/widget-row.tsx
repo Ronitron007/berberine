@@ -2,7 +2,7 @@
  * The controls and the fields of one widget (`main_widget.widgets`). The rows and the detail view of the Widgets tab
  * (`widget-board.tsx`, `list-row.tsx`) use them. The detail view reads the query `widget` of main. A row reads it when
  * the pointer enters it or its body gets focus, so the detail usually shows at once. On a change frame, only an open
- * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Show or Hide for a widget with a window
+ * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Open or Minimise for a widget with a window
  * (`main_widget.window_state`), Turn off or Turn on, Reload for a failed widget, and Remove for an agent widget. A widget
  * with a window also shows its layer, its lock, and its position, with a switch for the layer, a switch for the lock,
  * and Reset position (`window_manager.panel`).
@@ -13,7 +13,7 @@ import { Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { isCardStatus, widgetOff } from './grid.ts'
+import { eyeAction, isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { useCall, useChangeCount } from '@berberine/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
@@ -68,11 +68,11 @@ function ProgramField({ slug, rev }: { slug: string, rev: number }) {
   )
 }
 
-export type Control = 'show' | 'hide' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove' | 'reload'
+export type Control = 'open' | 'minimise' | 'setLayer' | 'setLock' | 'resetPosition' | 'turnOff' | 'turnOn' | 'remove' | 'reload'
 
 export const BUSY_TEXT: Record<Control, string> = {
-  show: 'Showing…',
-  hide: 'Hiding…',
+  open: 'Opening…',
+  minimise: 'Minimising…',
   setLayer: 'Changing the layer…',
   setLock: 'Changing the lock…',
   resetPosition: 'Resetting the position…',
@@ -111,7 +111,7 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
 }
 
 /**
- * Show or Hide for a widget with a window, Turn off or Turn on, Reload for a failed widget or a widget that safe mode
+ * Open or Minimise for a widget with a window, Turn off or Turn on, Reload for a failed widget or a widget that safe mode
  * keeps off, and Remove for an agent widget. Remove asks first, or at once with `confirmRemove`. A refusal shows below.
  */
 export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
@@ -126,6 +126,7 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
 
   // In safe mode the status stays safe-mode; `turnedOff` tells that the operator turned the widget off.
   const off = widgetOff(widget)
+  const eye = eyeAction(widget)
   return (
     <div className="flex flex-col gap-2" data-brne="controls">
       {confirming ? (
@@ -142,17 +143,13 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
         </div>
       ) : (
         <span className="flex flex-wrap items-center gap-2">
-          {widget.window === 'shown' ? (
-            <Button size="xs" onClick={() => { void run('hide') }} disabled={busy !== undefined} data-brne="hide">
-              <EyeOff />{busy === 'hide' ? BUSY_TEXT.hide : 'Hide'}
+          {eye === undefined ? null : (
+            <Button size="xs" onClick={() => { void run(eye) }} disabled={busy !== undefined} data-brne={eye}>
+              {eye === 'minimise' ? <EyeOff /> : <Eye />}{busy === eye ? BUSY_TEXT[eye] : eye === 'minimise' ? 'Minimise' : 'Open'}
             </Button>
-          ) : widget.window === 'hidden' ? (
-            <Button size="xs" onClick={() => { void run('show') }} disabled={busy !== undefined} data-brne="show">
-              <Eye />{busy === 'show' ? BUSY_TEXT.show : 'Show'}
-            </Button>
-          ) : null}
+          )}
           {off ? (
-            <Button variant={widget.window === undefined ? 'default' : 'outline'} size="xs" onClick={() => { void run('turnOn') }} disabled={busy !== undefined} data-brne="turn-on">
+            <Button variant={eye === undefined ? 'default' : 'outline'} size="xs" onClick={() => { void run('turnOn') }} disabled={busy !== undefined} data-brne="turn-on">
               <Power />{busy === 'turnOn' ? BUSY_TEXT.turnOn : 'Turn on'}
             </Button>
           ) : (
@@ -203,16 +200,14 @@ function WindowRow({ dw, label, note, children }: { dw: string, label: string, n
 }
 
 /**
- * window_manager.panel: the shown state, the layer, the lock, and the position of the widget window, each with its
+ * window_manager.panel: the state, the layer, the lock, and the position of the widget window, each with its
  * control. A switch or the reset calls one action of main. The values come from the last query `widgets`, so a change on
  * the pill of the window shows here when the change frame of the host runs the query again. The field Window shows
- * Minimised for a minimised widget.
+ * On screen or Minimised.
  */
 export function WindowFields({ widget, control }: { widget: Widget, control: RowControl }) {
   const { windowData } = widget
-  const windowState = widget.window === 'shown' && windowData?.minimised === true ? 'minimised' : widget.window
-  const windowLabel = windowState === 'minimised' ? 'Minimised' : windowState === 'shown' ? 'Shown' : 'Hidden'
-  if (windowState === undefined || windowData === undefined) {
+  if (windowData === undefined) {
     return <span className="text-[12px] text-muted-foreground" data-brne="no-window">No window</span>
   }
   const { layer, locked, x, y, chipX, chipY } = windowData
@@ -222,7 +217,7 @@ export function WindowFields({ widget, control }: { widget: Widget, control: Row
   return (
     <div className="brnem-window">
       <WindowRow dw="window-state" label="Window" note="The floating window of the widget">
-        <span className="tabular-nums" data-brne="window" data-window={windowState}>{windowLabel}</span>
+        <span className="tabular-nums" data-brne="window" data-window={windowData.minimised === true ? 'minimised' : 'on-screen'}>{windowData.minimised === true ? 'Minimised' : 'On screen'}</span>
       </WindowRow>
       <WindowRow dw="window-layer" label="On top" note={<span data-brne="layer" data-layer={layer}>{layer === 'top' ? 'On top' : 'Normal'}</span>}>
         <Switch checked={layer === 'top'} disabled={busy} aria-label="Keep the window above other windows"
@@ -364,8 +359,7 @@ export function StatusCallout({ widget }: { widget: Widget }) {
 function kindLine(widget: Widget): string {
   const parts = [widget.agent ? 'Agent widget' : 'Built in']
   if (widgetOff(widget)) parts.push('Off')
-  else if (widget.window === 'shown') parts.push(widget.windowData?.minimised === true ? 'Minimised' : 'On screen')
-  else if (widget.window === 'hidden') parts.push('Hidden')
+  else if (widget.windowData !== undefined) parts.push(widget.windowData.minimised === true ? 'Minimised' : 'On screen')
   return parts.join(' · ')
 }
 

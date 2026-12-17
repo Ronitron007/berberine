@@ -78,11 +78,11 @@ describe('the header preload', () => {
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', locked: false, menu: false, hover: false, focused: false })
   })
 
-  it('sends one window-button for each click of the window button, and no minimise for its double click', () => {
+  it('minimises at the first click of the window button, and its double click does not reach the drag area', () => {
     mouse(at('window-button'), 'click')
-    mouse(at('window-button'), 'click')
+    expect(commands()).toEqual(['minimise'])
     mouse(at('window-button'), 'dblclick')
-    expect(commands()).toEqual(['window-button', 'window-button'])
+    expect(commands()).toEqual(['minimise'])
   })
 
   it('turns Show on All Desktops off with a click on the all-desktops mark', () => {
@@ -164,8 +164,8 @@ describe('the header preload', () => {
   })
 
   it('sends the command of each menu item', () => {
-    for (const name of ['layer', 'reset', 'minimise', 'close']) mouse(at(name), 'click')
-    expect(commands()).toEqual(['layer', 'reset', 'minimise', 'close'])
+    for (const name of ['layer', 'reset', 'minimise']) mouse(at(name), 'click')
+    expect(commands()).toEqual(['layer', 'reset', 'minimise'])
   })
 })
 

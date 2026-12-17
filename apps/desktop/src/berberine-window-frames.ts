@@ -37,17 +37,16 @@ export function parseWidgetEvent(data: string): WidgetEvent | undefined {
   let value: unknown
   try { value = JSON.parse(data) } catch { return undefined }
   if (typeof value !== 'object' || value === null) return undefined
-  type Frame = Partial<Record<'type' | 'slug' | 'slugs' | 'shown' | 'window' | 'windows' | 'chip' | 'chips', unknown>>
+  type Frame = Partial<Record<'type' | 'slug' | 'slugs' | 'window' | 'windows' | 'chip' | 'chips', unknown>>
   const frame = value as Frame
   const record = (field: unknown): Record<string, unknown> => typeof field === 'object' && field !== null ? field as Record<string, unknown> : {}
   if (frame.type === 'hello' && Array.isArray(frame.slugs)) {
-    const shown = record(frame.shown)
     const windows = record(frame.windows)
     const chips = record(frame.chips)
-    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], shown[slug], chips[slug]) })) }
+    return { type: 'hello', slugs: frame.slugs.filter(validSlug).map(slug => ({ slug, data: parseWindowData(windows[slug], chips[slug]) })) }
   }
   if ((frame.type === 'added' || frame.type === 'window') && validSlug(frame.slug)) {
-    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.shown, frame.chip) }
+    return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.chip) }
   }
   if (frame.type === 'removed' && validSlug(frame.slug)) return { type: 'removed', slug: frame.slug }
   return undefined

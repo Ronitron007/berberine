@@ -54,7 +54,6 @@ vi.mock('electron', async () => {
 const { WidgetWindowBars, HOVER_POLL_MS, DRAG_POLL_MS, HEADER_DRAG_SLOP } = await import('../src/berberine-window-bar.ts')
 const {
   barBounds, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP, WIDGET_MENU_HEIGHT, WIDGET_MENU_INSET, WIDGET_MENU_WIDTH,
-  WINDOW_BUTTON_WAIT_MS,
 } = await import('../src/berberine-window-header.ts')
 const { WIDGET_BAR_IPC } = await import('../src/berberine-window-bar-protocol.ts')
 
@@ -81,7 +80,7 @@ function fakeWindow(bounds = { x: 100, y: 100, width: 320, height: 300 + WIDGET_
 /** The header of a window with `size` of content, with the mouse far away and the state of a new widget. */
 function make(size = { width: 320, height: 300 + WIDGET_HEADER_HEIGHT }) {
   const owner = {
-    toggleLayer: vi.fn(), reset: vi.fn(), close: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
+    toggleLayer: vi.fn(), reset: vi.fn(), minimise: vi.fn(), movable: vi.fn(() => true), drag: vi.fn(), unlock: vi.fn(),
   }
   const bars = new WidgetWindowBars(owner, 'bar-preload.cjs')
   let cursor = { x: -1000, y: -1000 }
@@ -150,18 +149,19 @@ describe('the bar channel', () => {
     f.send('layer', { id: 99_999, mainFrame: {} })
     const sender = f.view.webContents as unknown as { id: number; mainFrame: unknown }
     f.send('layer', sender, { name: 'child' })
-    f.send('close', sender, { name: 'child' })
+    f.send('minimise', sender, { name: 'child' })
     f.send('hover')
     expect(f.owner.toggleLayer).not.toHaveBeenCalled()
-    expect(f.owner.close).not.toHaveBeenCalled()
+    expect(f.owner.minimise).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledTimes(4)
-    // The header has no command that locks a window (window_manager.header).
+    // The header has no command that locks a window (window_manager.header), and no Close (window_manager.one_state).
     f.send('lock')
-    expect(warn).toHaveBeenCalledTimes(5)
-    f.send('layer')
     f.send('close')
+    expect(warn).toHaveBeenCalledTimes(6)
+    f.send('layer')
+    f.send('minimise')
     expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
-    expect(f.owner.close.mock.calls).toEqual([['sample']])
+    expect(f.owner.minimise.mock.calls).toEqual([['sample']])
     warn.mockRestore()
   })
 
@@ -194,13 +194,13 @@ describe('the more menu', () => {
   })
 
   it('closes on a choice, and the choice reaches the owner', () => {
-    for (const item of ['layer', 'reset', 'minimise', 'close'] as const) {
+    for (const item of ['layer', 'reset', 'minimise'] as const) {
       const f = make()
       f.send('more')
       f.send(item)
       expect(f.view.bounds).toEqual(HEADER)
       expect(f.state()?.menu).toBe(false)
-      const called = item === 'close' ? f.owner.close : item === 'minimise' ? f.owner.minimise : item === 'reset' ? f.owner.reset : f.owner.toggleLayer
+      const called = item === 'minimise' ? f.owner.minimise : item === 'reset' ? f.owner.reset : f.owner.toggleLayer
       expect(called).toHaveBeenCalledTimes(1)
     }
   })
@@ -230,11 +230,11 @@ describe('the more menu', () => {
     vi.advanceTimersByTime(HOVER_POLL_MS)
     expect(f.view.bounds).toEqual(HEADER)
     expect(f.state()?.hover).toBe(false)
-    for (const called of [f.owner.toggleLayer, f.owner.reset, f.owner.close, f.owner.minimise]) expect(called).not.toHaveBeenCalled()
+    for (const called of [f.owner.toggleLayer, f.owner.reset, f.owner.minimise]) expect(called).not.toHaveBeenCalled()
   })
 
   it('opens the same items as a native menu when the menu does not fit the window', () => {
-    for (const size of [{ width: 80, height: 108 }, { width: 200, height: 148 }, { width: 160, height: 328 }]) {
+    for (const size of [{ width: 80, height: 108 }, { width: 200, height: 128 }, { width: 160, height: 328 }]) {
       expect(menuFits(size)).toBe(false)
       const f = make(size)
       const built = fake.menus.length
@@ -244,7 +244,7 @@ describe('the more menu', () => {
       const menu = fake.menus.at(-1)!
       expect(menu.template.map(item => [item.label ?? item.type, item.checked])).toEqual([
         ['Show on All Desktops', false], ['separator', undefined], ['Reset Position', undefined], ['separator', undefined],
-        ['Minimise', undefined], ['Close', undefined],
+        ['Minimise', undefined],
       ])
       // The view stays the header, and the native menu opens under the more button.
       expect(f.view.bounds).toEqual(barBounds(size, false))
@@ -253,7 +253,6 @@ describe('the more menu', () => {
       expect(f.owner.toggleLayer.mock.calls).toEqual([['sample']])
       expect(f.owner.reset.mock.calls).toEqual([['sample']])
       expect(f.owner.minimise.mock.calls).toEqual([['sample']])
-      expect(f.owner.close.mock.calls).toEqual([['sample']])
     }
     const room = WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP + WIDGET_MENU_HEIGHT + WIDGET_MENU_INSET
     const wide = WIDGET_MENU_WIDTH + 2 * WIDGET_MENU_INSET
@@ -299,167 +298,6 @@ describe('the lock mark (window_manager.header)', () => {
     expect(f.state()).toMatchObject({ layer: 'normal', locked: false })
     expect(f.owner.toggleLayer).not.toHaveBeenCalled()
     expect(f.owner.minimise).not.toHaveBeenCalled()
-  })
-})
-
-describe('the click rule of the window button', () => {
-  it('minimises the window on a single click only after the wait of 300 ms', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS - 1)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1)
-    expect(f.owner.minimise.mock.calls).toEqual([['sample']])
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
-    expect(f.owner.close).not.toHaveBeenCalled()
-  })
-
-  it('closes the window on a double click, and does not minimise it', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    vi.advanceTimersByTime(150)
-    f.send('window-button')
-    expect(f.owner.close.mock.calls).toEqual([['sample']])
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    expect(f.owner.close).toHaveBeenCalledTimes(1)
-  })
-
-  it('takes two clicks further apart than the wait as two single clicks, also on a locked window', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.owner.movable.mockReturnValue(false)
-    f.send('window-button')
-    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS + 100)
-    f.send('window-button')
-    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS)
-    expect(f.owner.minimise).toHaveBeenCalledTimes(2)
-    expect(f.owner.close).not.toHaveBeenCalled()
-  })
-
-  it('starts no wait for a third click of the double click that closed the window, so the hidden window does not minimise', () => {
-    vi.useFakeTimers()
-    const f = make()
-    // The owner hides the window at a Close, as the windows module does.
-    f.owner.close.mockImplementation(() => {
-      f.window.visible = false
-      f.window.emit('hide')
-    })
-    f.send('window-button')
-    vi.advanceTimersByTime(100)
-    f.send('window-button')
-    // The third click was in the queue of the header before the window hid.
-    f.send('window-button')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.close).toHaveBeenCalledTimes(1)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-  })
-
-  it('takes the further clicks of the gesture that closed the window as part of it, also while the window still shows', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    vi.advanceTimersByTime(100)
-    f.send('window-button')
-    for (let click = 0; click < 3; click += 1) {
-      vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS - 50)
-      f.send('window-button')
-    }
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.close).toHaveBeenCalledTimes(1)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    // A click after the end of the gesture is a new single click.
-    f.send('window-button')
-    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS)
-    expect(f.owner.minimise).toHaveBeenCalledTimes(1)
-  })
-
-  it('starts no wait for a click while the window is hidden', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.window.visible = false
-    f.send('window-button')
-    f.send('window-button')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    expect(f.owner.close).not.toHaveBeenCalled()
-  })
-
-  it('drops the wait when the window closes', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    f.window.emit('closed')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-  })
-
-  it('drops the wait at a drag that starts in the wait: the window does not minimise during the drag', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.setCursor({ x: 130, y: 110 })
-    f.send('window-button')
-    vi.advanceTimersByTime(100)
-    f.send('drag-start')
-    f.setCursor({ x: 190, y: 155 })
-    vi.advanceTimersByTime(WINDOW_BUTTON_WAIT_MS)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    f.send('drag-end')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    expect(f.owner.drag).toHaveBeenLastCalledWith('sample', { x: 160, y: 145 }, true, { x: 100, y: 100 })
-  })
-
-  it('drops the wait at Close in the wait: the window closes and does not minimise', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    vi.advanceTimersByTime(100)
-    f.send('close')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.close.mock.calls).toEqual([['sample']])
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-  })
-
-  it('drops the wait at each other command in the wait', () => {
-    for (const command of ['more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click']) {
-      vi.useFakeTimers()
-      const f = make()
-      f.send('window-button')
-      vi.advanceTimersByTime(100)
-      f.send(command)
-      vi.advanceTimersByTime(1000)
-      // Only the command itself can minimise: Minimise and the double click on the drag area, one time each.
-      expect(f.owner.minimise).toHaveBeenCalledTimes(command === 'minimise' || command === 'header-double-click' ? 1 : 0)
-      vi.useRealTimers()
-    }
-  })
-
-  it('keeps the wait at the release of a press, which comes between the two clicks of a double click', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    f.send('drag-end')
-    vi.advanceTimersByTime(100)
-    f.send('drag-end')
-    f.send('window-button')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.close.mock.calls).toEqual([['sample']])
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-  })
-
-  it('drops the wait when the window hides in the wait, as at a Hide of the panel', () => {
-    vi.useFakeTimers()
-    const f = make()
-    f.send('window-button')
-    vi.advanceTimersByTime(100)
-    f.window.emit('hide')
-    vi.advanceTimersByTime(1000)
-    expect(f.owner.minimise).not.toHaveBeenCalled()
-    expect(f.owner.close).not.toHaveBeenCalled()
   })
 })
 
