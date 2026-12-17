@@ -17,6 +17,8 @@
   --bb-light-page: #F4F5F6;
   --bb-light-fill: #E8EAED;
   --bb-light-well: #FCFCFD;
+  /* The hover fill of the light skin (skins.hover_fill). */
+  --bb-light-hover: #DCDFE4;
   --bb-light-hair: #D9DCE0;
   --bb-light-line: #76767C;
   --bb-light-muted: #5C5C61;
@@ -27,6 +29,8 @@
   --bb-charcoal-bg2: #121214;
   --bb-charcoal-plate: #1A1A1D;
   --bb-charcoal-well: #141416;
+  /* The hover fill of the dark skin (skins.hover_fill). */
+  --bb-charcoal-hover: #28282C;
   --bb-charcoal-muted: #8A8578;
   --bb-charcoal-line: #7A766C;
   --bb-charcoal-hair: #2A2A2E;
@@ -95,7 +99,7 @@ body {
   /* The well: the fill of a field. */
   --dsw-alias-bg-skeleton: var(--bb-light-well);
   /* The hover fill. */
-  --dsw-alias-interactive-bg-hover: var(--bb-light-well);
+  --dsw-alias-interactive-bg-hover: var(--bb-light-hover);
   /* The secondary fill and the muted fill. */
   --dsw-alias-interactive-bg-hover-solid: var(--bb-light-fill);
   /* The fill of a shell notice. */
@@ -208,7 +212,7 @@ body {
     /* The well: the fill of a field. */
     --dsw-alias-bg-skeleton: var(--bb-charcoal-well);
     /* The hover fill. */
-    --dsw-alias-interactive-bg-hover: var(--bb-charcoal-well);
+    --dsw-alias-interactive-bg-hover: var(--bb-charcoal-hover);
     /* The secondary fill and the muted fill. */
     --dsw-alias-interactive-bg-hover-solid: var(--bb-charcoal-bg2);
     /* The fill of a shell notice. */
