@@ -1,6 +1,6 @@
 # Widget kit components `kit_components`
 
-**Status: direction decided on 2026-12-16 and 2026-12-17.** The plan is `docs/plans/kit-components.md`. The full list of components is `docs/explore/widget-system/page-parts.md` (`page_parts`).
+**Status: direction decided on 2026-12-16 and 2026-12-17. The first set of 33 components is in the kit since 2026-12-17.** The plan is `docs/plans/kit-components.md`. The full list of components is `docs/explore/widget-system/page-parts.md` (`page_parts`).
 
 The kit gets one standard set of components. Agents import them, combine them, and use them in new widgets.
 
@@ -26,7 +26,7 @@ The type depends on what the widget must supply for the component to work.
 
 - A `page_only` component can take `busy` or `error` as a prop. It calls no action by itself.
 
-- `page_calls_host` waits for the helper `useCall` of `component_reuse.use.call`.
+- `page_calls_host` uses the helper `useCall` of `component_reuse.use.call`. The helper is in `@berberine/widget-kit`. No component of this type exists yet.
 
 - `page_and_host` needs a spec of its own. The kit has no way today to carry a host half.
 
@@ -45,6 +45,10 @@ The type depends on what the widget must supply for the component to work.
 - A component works in a window of 320 by 300 points, and in each skin.
 
 - A visible text or `label` gives each control its name. A control with only an icon must have a `label`.
+
+- The component has a `/** */` comment with one line that says what it is for. The guide for agents shows this line. The build of the shell fails when a file has no such line (`component_reuse.use.guide`).
+
+- The tag `@internal` keeps an inner piece out of the guide.
 
 ## Classes `kit_components.classes`
 
