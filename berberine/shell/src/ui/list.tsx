@@ -26,7 +26,8 @@ export interface ListRowProps {
   leading?: ReactNode;
   /**
    * The end of the row: a short text, a TimeText, a Badge, or a small Button. It takes at most half of the row. More than one
-   * part goes on in the next line, and a part that is too long, such as a Badge with many words, is cut off.
+   * part goes on in the next line, and a Badge with many words is cut off. Keep the label of a Button under 20 letters, or
+   * use an icon: a longer one runs over the title.
    */
   trailing?: ReactNode;
   /**

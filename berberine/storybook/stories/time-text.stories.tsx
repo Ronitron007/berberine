@@ -120,12 +120,15 @@ const oneTimer = (ms: number): NonNullable<Story['play']> => async ({ canvas }) 
     return timer
   }) as typeof setTimeout
   globalThis.clearTimeout = (timer) => { open.delete(timer); clear(timer) }
-  await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
-  await waitFor(() => expect(times()).toHaveLength(40))
-  await waitFor(() => expect(open.size).toBe(1))
-  await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
-  await waitFor(() => expect(open.size).toBe(0))
-  Object.assign(globalThis, { setTimeout: set, clearTimeout: clear })
+  try {
+    await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
+    await waitFor(() => expect(times()).toHaveLength(40))
+    await waitFor(() => expect(open.size).toBe(1))
+    await userEvent.click(canvas.getByRole('button', { name: 'Posts' }))
+    await waitFor(() => expect(open.size).toBe(0))
+  } finally {
+    Object.assign(globalThis, { setTimeout: set, clearTimeout: clear })
+  }
 }
 /** 40 times share one timer. */
 export const OneTimer: Story = { render: () => <Posts value={NOW - 4 * MINUTE + 41_357} />, play: oneTimer(41_357) }
