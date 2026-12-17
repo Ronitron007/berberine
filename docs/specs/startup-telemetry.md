@@ -101,7 +101,7 @@ Electron main keeps one timeline for each start of the app. A mark is one record
 | `stream-fail` | main | the events stream ends or fails, not by an abort of Electron main | `attempt`, `error` |
 | `stream-retry` | main | Electron main waits before the next open of the stream | `waitMs` |
 | `hello` | main | the `hello` frame comes | `slugs`: the count of slugs |
-| `window-created` | main | Electron main makes the window of a slug | `slug`, `shown`, `minimised` |
+| `window-created` | main | Electron main makes the window of a slug | `slug`, `minimised` |
 | `load-start` | main | the page load of a window starts | `slug`, `load`: the count of loads of the window, `mode` |
 | `load-end` | main | that load ends | `slug`, `load` |
 | `load-fail` | main | that load fails | `slug`, `load`, `error` |
@@ -118,11 +118,9 @@ Electron main keeps one timeline for each start of the app. A mark is one record
 
 The reasons of `window-held` are these:
 
-- `host-hidden`: the host says that the window is not shown.
-
 - `minimised`: the window is in the dock.
 
-- `not-loaded`: the host says that the window is shown, but no load of its page has ended.
+- `not-loaded`: the window is not minimised, but no load of its page has ended.
 
 Electron main records `window-held` only when the reason of a slug changes, so one slug gives few marks. A window that shows clears its reason.
 
@@ -150,7 +148,7 @@ Electron main appends one record for each start of the app to `$DSH_HOME/berberi
 
 ### When Electron main writes it `startup_telemetry.record.when`
 
-- The expected windows are the slugs of the first `hello` whose window is shown and not minimised. A slug that the host later hides, minimises, or removes leaves the set.
+- The expected windows are the slugs of the first `hello` whose window is not minimised. A slug that the host later minimises or removes leaves the set.
 
 - Electron main writes the record when each of these is true:
 

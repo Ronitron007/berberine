@@ -12,13 +12,17 @@ The work has three stages, in this order:
 
 ## Terms `window_manager.terms`
 
-- **Window data:** the shown state, the layer, the lock, the position, the size, and the resize flag of one widget window. The slug is its key.
+- **Window data:** the minimised state, the layer, the lock, the position, the size, and the resize flag of one widget window. The slug is its key.
 
 - **Layer:** `top` or `normal`. A window of the layer `top` shows above each app window, on each desktop. A window of the layer `normal` stays on the one desktop where it is. App windows can cover it, and it does not show over an app in full screen.
 
 - **Lock:** a locked window can not move. It still takes clicks.
 
 - **Bar:** the controls that show on a widget window when the mouse is over the window. Since the decision of 2026-11-29 (`window_manager.pill`), the bar is a small pill at the top-right corner with a grip and a more menu. Since the decision of 2026-12-08 (`window_manager.pill.buttons`), the pill also shows a Close button and a Minimise button while the mouse is over the pill. Since the decision of 2026-12-09 (`window_manager.header`), the bar is a header on top of each widget window.
+
+- **On screen:** a widget window that is not minimised.
+
+- **Minimised:** a widget window that is not on screen while its widget still runs. Its item is in the dock (`window_manager.one_state`).
 
 - **Chip:** the small form of a minimised widget window. It shows the title and one live value.
 
@@ -53,8 +57,67 @@ The work has three stages, in this order:
 | The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
 | An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. The switch is not built (`window_manager.agent_choices.protection`). | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
-| An agent can show a hidden widget window. A widget that is turned off stays off. | The operator, 2026-12-16 (`window_manager.agent_show`) |
+| An agent can show a hidden widget window. A widget that is turned off stays off. On 2026-12-17, `minimised` replaced `shown` for this. | The operator, 2026-12-16 (`window_manager.one_state`) |
+| A window off the screen has one state, Minimised. Close, Hide, and Hidden go. Turn off stays, because it stops the widget. | The operator, 2026-12-17 (`window_manager.one_state`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
+
+## One state off the screen `window_manager.one_state`
+
+On 2026-12-17 the operator pressed Close on a widget window, and the panel showed the widget as Hidden. The operator found this wrong: the button said one thing, and the result said another. The operator also wanted one state in place of Hidden and In dock, if the two states cost the same. They cost the same (`window_manager.one_state.cost`).
+
+### The rules `window_manager.one_state.rules`
+
+- A widget window is on screen or minimised. A widget that is turned off has no window.
+
+- A minimised widget still runs. Its page, its state, its timers, and its calls go on. Its item is in the dock.
+
+- The action is Minimise, the state is Minimised, and the way back is Open. The header, the panel, the dock, the shortcuts, the agent tools, and the guide use these words.
+
+- The header has no Close, and the panel has no Hide and no Show. Two controls with one result would be one control too many.
+
+- Turn off stays a different thing. It stops the widget, and the panel puts the widget in the group Off.
+
+- The dock shows the item of each minimised widget. A long column scrolls (`dock.window.place`). When a new item comes to a column that scrolls, the dock scrolls to the item.
+
+### The end of `shown` `window_manager.one_state.shown`
+
+- The window data, the route, the frames, `window_get`, and `window_set` have no field `shown`.
+
+- `window_set` refuses a call with `shown`. Its next step names `minimised`: `false` opens the window, and `true` puts it in the dock. Thus an agent with an old tool list corrects its call.
+
+- At its start, the runtime changes each record with `shown` false to `minimised` true, one time. The choice is an operator choice. For a window that was not in the dock, the time of the last write of the record gives its place there.
+
+- Each write keeps `shown` true in the stored record, and nothing reads it. Thus version 0.3.6 of the app can still open the table after a step back.
+
+### What each word did `window_manager.one_state.before`
+
+| Word | What it did before the unit `wm.one_state` | What it is now |
+|---|---|---|
+| Close, in the header menu and as a double click on the window button | `shown` false: `window.hide()`, and no item in the dock | Gone. Use Minimise. |
+| Hide and Show, in the panel | The same write of `shown` | Minimise and Open |
+| `shown` of `window_set` | The same write of `shown`, by an agent | `minimised` |
+| Minimise, in the header, in the shortcut, and in `window_set` | `minimised` true: `window.hide()`, and an item in the dock | The one state off the screen |
+| Turn off | It stops the plugin row. The window, its page, and its routes go. | No change |
+
+### The cost of the two states `window_manager.one_state.cost`
+
+On 2026-12-17 a test copy of the app measured the widget `sample` on a Mac with an M1 Pro. The app code was `origin/main` `6d3c5a70f4`. Each row is the range of 15 s samples, with and without state writes.
+
+| State | Samples | Memory of the page | CPU of the page | Page timer of 100 ms | Frames | `document.visibilityState` |
+|---|---|---|---|---|---|---|
+| On screen | 4 | 25 to 31 MB | 2.1% to 3.0% | 10 to 11 each second | 78 to 84 each second | `visible` |
+| Hidden | 6 | 25 to 32 MB | 0% to 0.3% | 0 to 1.1 each second | 0 | `hidden` |
+| In dock | 6 | 25 to 32 MB | 0% to 0.3% | 0 to 0.2 each second | 0 | `hidden` |
+
+- **Measured:** the page kept the same process and did not load again in all samples. The header process had 18 MB in each state. The timer sample of 1.1 each second was the first one off the screen. Each later sample was 0.2 or less.
+
+- **Measured:** the dock is one window for all items. Its page has 23 to 25 MB and uses 0.1% of the CPU or less. Electron main used 2.3% to 2.7% of one CPU core in Hidden, and 2.7% to 3.3% with the item in the dock. The probable cause is the dock window, and more items do not add windows. After the first Minimise, the dock process also stays while no widget is minimised.
+
+- **Read in the code:** `present()` of `apps/desktop/src/berberine-windows.ts` makes one call, `window.hide()`, for both states. The widget runs in the host, so its actions and its timers there do not depend on the window.
+
+- **Read in the code:** a state write of a minimised widget with `window.chip` gives one `window` frame, which updates the value in the dock. A write of a hidden widget gave no such frame.
+
+Thus Minimised costs the same as Hidden for each widget. The shared dock is the only extra cost, and it runs already when one widget is minimised.
 
 ## The window data `window_manager.data`
 
@@ -62,17 +125,16 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 | Field | Values | Default | Who can change it |
 |---|---|---|---|
-| `shown` | `true`, `false` | `true` | The operator, in the panel and with Close (`main_widget.window_state`), and an agent (`window_manager.agent_show`) |
 | `layer` | `top`, `normal` | The agent default, else `top` | The operator, and an agent |
 | `locked` | `true`, `false` | `false` | The operator, and an agent |
 | `x`, `y` | Screen points | None. The window uses the default position. | The operator by a drag, and an agent |
 | `width`, `height` | Screen points | The agent default, else 320 by 300 | The operator at the window edges, and an agent. Only when `resizable` is true. |
 | `resizable` | `true`, `false` | The agent default, else `false` | Nobody after the first record |
-| `minimised` | `true`, `false` | `false` | The operator (`window_manager.pill`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
+| `minimised` | `true`, `false` | `false` | The operator (`window_manager.one_state`, `window_manager.auto_minimise`), and an agent (`window_manager.agent_minimise`) |
 | `autoMinimise` | `true`, `false` | The agent default, else `false` | The operator, and an agent (`window_manager.auto_minimise`) |
 | `chosen` | The names of the fields with an operator choice | None | The runtime. An operator change adds the name of each field that it changes. An agent change removes the name of each field that it changes (`window_manager.agent_choices`). |
 
-- A write of the window data is one job on the domain write chain, as a Show or a Hide is today. The last request wins.
+- A write of the window data is one job on the domain write chain, as each write of `minimised` is. The last request wins.
 
 - The frames `hello`, `added`, and `window` of `GET /api/widgets/events` carry the whole window data of the slug. A missing field means its default.
 
@@ -90,9 +152,9 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 
 - The Remove of `main` deletes the record (`main_widget.window_state`). The next install of the slug is a new widget.
 
-- An agent `widget_remove` keeps the record, as it keeps a Hide today.
+- An agent `widget_remove` keeps the record. Thus a minimised widget stays minimised after a new install.
 
-- A record with no agent defaults takes them one time, at the next registration of its slug. Such a record comes from before the unit `wm.store`, or from a Hide of a failed entry. It keeps its shown state. The operator decided this on 2026-11-28.
+- A record with no agent defaults takes them one time, at the next registration of its slug. Such a record comes from before the unit `wm.store`, or from a Minimise of a failed entry. It keeps its minimised state. The operator decided this on 2026-11-28.
 
 - The template and the guide of `deepwidgets/mcp` tell the agent about the field `window`.
 
@@ -117,6 +179,8 @@ The table `windows` of the storage domain `widgets` keeps one record for each sl
 The operator chose this design on 2026-11-29, after the research of `wm_design.chrome`. A widget shows its content, and its window controls stay out of the way.
 
 On 2026-12-09, the operator replaced the chip with the dock (`dock.window`). The rules of the chip in this section stay true until the unit `dock.window` merges.
+
+On 2026-12-17, the operator ended the Close of this section (`window_manager.one_state`).
 
 On 2026-12-09, the operator also replaced the pill with the header of `window_manager.header`. The rules of the pill in this section stay true until the unit `wm.header` merges.
 
@@ -190,13 +254,11 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **On hover:** while the mouse is over the window, the header also shows the window button at the left and the more button at the right.
 
-- **Window button:** a plain minus mark, not a coloured circle. A single click minimises the window. A double click closes the window, as the Hide of `main_widget.window_state` does.
-
-- **Click wait:** after a first click on the window button, the header waits 300 ms. If no second click comes in that time, the click minimises.
+- **Window button:** a plain minus mark, not a coloured circle. A click minimises the window at once. The unit `wm.one_state` removes the double click that closed the window, and the wait of 300 ms for it.
 
 - **Double click on the header:** a double click on the drag area minimises the window, as a double click on a macOS title bar can.
 
-- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, Minimise, and Close. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`).
+- **More menu:** the more button opens a menu with Show on All Desktops, Reset Position, and Minimise. Show on All Desktops has a check mark. A right click or a Control-click on the header opens the same menu. The unit `wm.auto_minimise` adds the item Minimise When Inactive (`window_manager.auto_minimise`).
 
 - **Show on All Desktops:** the new name of Keep on top. It stays one setting, the layer `top` of `window_manager.terms`. The operator decided this on 2026-12-09.
 
@@ -206,7 +268,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - **Lock:** the header has no control that locks a window. The operator sets the lock in the panel (`window_manager.panel`). An agent sets it with `window_set`. A drag on the header of a locked window does not move the window.
 
-- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise. Double-click to close." The tooltip of the lock mark says "Position locked. Click to unlock."
+- **Tooltips:** each control and each mark has a tooltip that says what a click does. The tooltip of the window button says "Click to minimise." The tooltip of the lock mark says "Position locked. Click to unlock."
 
 - **Tooltip view:** the header draws each tooltip itself, as a small label below the control, 500 ms after the pointer stops on it. It does not use the HTML `title` attribute. On 2026-12-13 the operator saw the all-desktops mark with no tooltip: "no one can tell what it is about". The header code had a `title`, but the native tooltip did not show (inferred: a widget window is often not the key window of the active app). The label shows also when the window has no focus. Each mark and button keeps its `aria-label`.
 
@@ -250,9 +312,9 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 ## The host route `window_manager.route`
 
-- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.pill` added `shown`, and the unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
+- `POST /api/widget-windows/<slug>` takes a part of the window data: `layer`, `locked`, `x` and `y`, `width` and `height`, or `reset`. Each value in it is an operator choice. The unit `wm.chip` added `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`.
 
-- `shown` true also sets `minimised` to false, unless the change names `minimised` (`window_manager.agent_show`).
+- The route refuses `shown` with `bad-request`, as it refuses each unknown field (`window_manager.one_state`).
 
 - The route is not under `/api/widgets/<slug>/`. Thus a widget origin does not forward it, and an agent page can not call it (`widgetRoute` in `apps/desktop/src/deepwidgets-origin.ts`).
 
@@ -260,17 +322,17 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - A size for a slug with `resizable` false gives the error `not-resizable`.
 
-- The route refuses `main` and a slug with no live or failed entry, as the actions `show` and `hide` of `main` do.
+- The route refuses `main` and a slug with no live or failed entry, as the actions `open` and `minimise` of `main` do.
 
 - A slug that the current host never knew gets the shared 404 of the connection, not `no-window`. The connection matches exact paths only (`rpc-host.ts`).
 
 ## The panel `window_manager.panel`
 
-- The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows Minimised for a minimised widget.
+- The detail of each widget in the Widgets tab shows the layer, the lock, and the position (`main_widget.widgets`). The field Window shows On screen or Minimised.
 
 - The detail gets three controls: the layer, the lock, and Reset position. The unit `wm.auto_minimise` adds a fourth control, the switch of auto-minimise.
 
-- Each control is an action of `main`, as Show and Hide are. The MCP server hides these actions, as each action of `main`.
+- Each control is an action of `main`, as Open and Minimise are. The MCP server hides these actions, as each action of `main`.
 
 - An action of `main` puts only its host call in `host(...)` (`main_widget.reviews`).
 
@@ -284,7 +346,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - `window_get` gives the window data of a slug, with `chosen`.
 
-- `window_set` changes `layer`, `locked`, `x` and `y`, `width` and `height`, `shown`, or `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
+- `window_set` changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised`. The unit `wm.auto_minimise` adds `autoMinimise`. A value that an agent sets is not an operator choice.
 
 - An agent can change a field with an operator choice. The field then leaves `chosen` (`window_manager.agent_choices`).
 
@@ -306,7 +368,7 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - The image is at most 1600 pixels on its longest side. A larger page is scaled down, and the answer says so.
 
-- A hidden window gives the error `window-hidden`. When the operator wants to see the widget, its next step tells the agent to call `window_set` with `shown` true.
+- A minimised window gives its image too. The window stays in the dock.
 
 ## Shortcuts `window_manager.shortcuts`
 
@@ -314,8 +376,8 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 | Shortcut | Default key | Accelerator | What it does |
 |---|---|---|---|
-| Bring all to front | ⌃⌥⌘B | `Control+Alt+Command+B` | Each shown window that is not minimised comes in front of the windows of the other apps. |
-| Minimise all | ⌃⌥⌘M | `Control+Alt+Command+M` | Each shown window that is not minimised becomes minimised. |
+| Bring all to front | ⌃⌥⌘B | `Control+Alt+Command+B` | Each window on screen comes in front of the windows of the other apps. |
+| Minimise all | ⌃⌥⌘M | `Control+Alt+Command+M` | Each window on screen becomes minimised. |
 
 - Each shortcut is a global shortcut. It works while another app is in front. A widget window and the panel do not keep the focus. Thus a key that works only in the app would almost never run.
 
@@ -329,11 +391,9 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 ### Bring all to front `window_manager.shortcuts.front`
 
-- The shortcut acts on each shown widget window that is not minimised.
+- The shortcut acts on each widget window on screen.
 
-- A hidden window stays hidden. Show all in the panel brings it back.
-
-- A minimised window stays minimised, and its chip does not change. The operator decided this on 2026-12-09.
+- A minimised window stays minimised, and its item does not change. The operator decided this on 2026-12-09. Open all in the panel brings the minimised windows back.
 
 - A widget that is off has no window, so nothing changes for it.
 
@@ -347,13 +407,11 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 ### Minimise all `window_manager.shortcuts.minimise`
 
-- The shortcut acts on each shown widget window that is not minimised.
+- The shortcut acts on each widget window on screen.
 
-- For each such window, it runs the path of Minimise in the more menu of the pill. That path is `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Thus each window gets the minimised state as an operator choice, and its chip shows.
+- For each such window, it runs the path of Minimise in the more menu of the header. That path is `minimiseChosen` in `apps/desktop/src/berberine-windows.ts`. Thus each window gets the minimised state as an operator choice, and its item shows in the dock.
 
 - A later form of a minimised window, such as a dock, uses the same path. Thus the shortcut needs no change for it.
-
-- A hidden window stays hidden, and it does not get the minimised state.
 
 - A minimised window does not change.
 
@@ -361,7 +419,7 @@ The operator asked for two shortcuts on 2026-12-09. The operator also chose the 
 
 - While the host is down, the choices wait and go to the next host (`window_manager.route`).
 
-- Minimise all is not a toggle. A second press changes nothing. A click on a chip opens its window.
+- Minimise all is not a toggle. A second press changes nothing. A click on an item of the dock opens its window.
 
 ### Change a shortcut `window_manager.shortcuts.change`
 
@@ -490,29 +548,13 @@ The operator asked for this on 2026-12-10, on the message board. [Ronitron007/be
 
 - A restore by an agent shows the window with no focus, as `showInactive()` does. The app in front keeps the focus, and the keys of the operator stay in their app.
 
-- A change of `minimised` does not change `shown`. A hidden window stays hidden, and the answer of `window_set` gives `shown` false. To show the window, the agent sets `shown` true (`window_manager.agent_show`).
+- The guide tells the agent to open a minimised widget only when the operator asks for it.
+
+- A widget that is turned off stays off. `window_set` gives `no-window`, and only the operator can turn the widget on.
 
 - A lock does not stop a change of `minimised`. A lock stops only a move.
 
 - After the unit `dock.window`, a minimise by an agent puts the item of the widget in the dock and sets `minimisedAt` (`dock.window.items`). A restore by an agent removes the item and clears the dot (`dock.attention`).
-
-## Show and hide by an agent `window_manager.agent_show`
-
-The operator asked for this on 2026-12-16. [Ronitron007/berberine#434](https://github.com/Ronitron007/berberine/pull/434) built it, and it merged on the same day. No smoke run checked it.
-
-- `window_set` takes `shown`. The value `true` shows a hidden window. The value `false` hides it, as Close does.
-
-- The window shows with no focus. The app in front keeps the focus.
-
-- `shown` true also opens a minimised window, as Show in the panel does. When the call also names `minimised` true, the widget shows as its item in the dock.
-
-- `chosen` does not name `shown`. A lock does not stop a change of `shown`.
-
-- The guide tells the agent to show a hidden widget only when the operator asks for it.
-
-- A widget that is turned off stays off. `window_set` gives `no-window`, and only the operator can turn the widget on.
-
-- A hidden widget stays hidden after an agent `widget_remove` and a new install.
 
 ## Auto-minimise `window_manager.auto_minimise`
 
@@ -532,13 +574,13 @@ The operator asked for this option on 2026-12-10, on the message board. A widget
 
 - The window loses the focus when the operator clicks another app, another widget window, or the menu bar icon. A switch of app with ⌘Tab also takes the focus.
 
-- The rule acts only on a shown window that is not minimised.
+- The rule acts only on a window on screen.
 
 - A click on the minimised form of a window with the option opens the window with the focus. Thus a later click outside the window minimises it again.
 
 - Without the option, a click on the minimised form opens the window with no focus, as before.
 
-- Each other open gives no focus: the Show of `main`, `window_set` of `minimised` false, and a start of the host. Such a window minimises only after the operator clicks in it and then outside it.
+- Each other open gives no focus: the Open of `main`, `window_set` of `minimised` false, and a start of the host. Such a window minimises only after the operator clicks in it and then outside it.
 
 - A switch of the option to on does not minimise an open window. The window minimises at its next loss of focus. A switch to off changes nothing at once.
 
@@ -557,7 +599,6 @@ The operator asked for this option on 2026-12-10, on the message board. A widget
 | `not-resizable` | A size for a slug with `resizable` false |
 | `operator-choice` | Not built. `window_set` names a field with an operator choice while choice protection is on (`window_manager.agent_choices.protection`) |
 | `window-locked` | `window_set` moves a locked window, also with `locked` false in the same call |
-| `window-hidden` | `widget_screenshot` names a hidden window |
 | `window-loading` | `widget_screenshot` names a window whose page loads, or whose renderer ended. The agent can try again in a moment. |
 | `capture-failed` | Electron main could not make the image |
 | `screenshot-unavailable` | The host has no Electron main, for example a CLI host |
@@ -582,7 +623,7 @@ The operator did not decide these items. A later decision can change each one.
 | The lock and the size | A lock stops a move. It does not stop a resize. |
 | The hover check | Electron main reads the mouse position 10 times each second, while a widget window shows. |
 | The bar height | 24 points |
-| The header | 28 points high. The click wait is 300 ms. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `lock`. |
+| The header | 28 points high. The marks are the Lucide shapes `minus`, `ellipsis`, `pin`, and `lock`. |
 | The lock mark | A click on it unlocks the window. The operator asked only for a mark. The header menu has no lock item. Thus the click is the direct way to unlock from the header. |
 | The window buttons | Circles of 12 points, with 8 points between them. Close is `#FF5F57`, and Minimise is `#FEBC2E`. The unit `wm.pill_buttons` sets the width of the wide pill. |
 | The value of the chip | The agent names one key of the widget state at build time, in `window.chip`. Without it, the chip shows only the title. |
@@ -664,6 +705,6 @@ The operator did not decide these items. A later decision can change each one.
 
 - Shortcuts on Windows and Linux
 
-- Other shortcuts, such as Show all, Hide all, or a shortcut for one widget
+- Other shortcuts, such as Open all, or a shortcut for one widget
 
 - A toggle for Minimise all, or a shortcut that opens each chip

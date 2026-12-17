@@ -74,7 +74,7 @@ CSS `backdrop-filter` blurs only what the page paints. It cannot blur the deskto
 
 - Electron main tells the page which material it has. The page core sets `data-brne-material` on `html` to `vibrancy`, `acrylic`, or `none`. The sheet uses it to choose between the glass fill and the opaque fill.
 
-- `main.ts` has a fix for `electron/electron#25368`. After a window comes back from the Dock, macOS attaches the material late (verified by a read of the comment). For a short time, the desktop shows through. Hide, Show, and Minimise of a widget window can meet the same gap (inferred). The unit `design.material` tests it.
+- `main.ts` has a fix for `electron/electron#25368`. After a window comes back from the Dock, macOS attaches the material late (verified by a read of the comment). For a short time, the desktop shows through. Minimise and Open of a widget window can meet the same gap (inferred). The unit `design.material` tests it.
 
 ## The blur stack `design.blur`
 
