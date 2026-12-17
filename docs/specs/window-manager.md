@@ -370,6 +370,8 @@ The operator decided the header on 2026-12-09, after research on the Human Inter
 
 - A minimised window gives its image too. The window stays in the dock.
 
+- For a minimised window, Electron main makes the image with the DevTools command `Page.captureScreenshot`. A test on 2026-12-17 gave the reason. The page of such a window draws no frame, so `capturePage()` gives an old image. For a window that was never on screen, as after a start of the app, it gives an error. The command gives the newest state in both cases, and the page gets no event.
+
 ## Shortcuts `window_manager.shortcuts`
 
 The operator asked for two shortcuts on 2026-12-09. The operator also chose the default keys and the rule for minimised windows on that day. The research of that day is in `window_manager.checked` and `window_manager.shortcuts.parts`.
