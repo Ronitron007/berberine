@@ -18,11 +18,15 @@
  * The check prints the size of the start load of each page, with gzip at level 9 (`ui_sdk.open.start_load`).
  * In the shell build, the icon set of `lucide-react/dynamic`, `react-colorful`, and the pickers of the section "Icons and
  * colours" must each be in a chunk out of the start load of main.html (`dock.look.panel`).
+ * The shell build and the template build must have no module of CodeMirror (`@codemirror/*` and `@lezer/*`), which only the
+ * part `ui/code-editor.tsx` imports (`kit_components.content`). A third build is the page template with a CodeEditor. It
+ * must have exactly one copy of each CodeMirror package that the shell pins, and each language must be out of the start
+ * load. The check prints what the CodeEditor adds to the start load of that page.
  * Prints `ui-sdk-load: pass` and exits 0 only when each check passes. Needs `corepack pnpm run build:artifacts` first.
  * It starts no host, and it needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the
  * end.
  */
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -37,6 +41,7 @@ const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
 /** The packages of UI SDK, and the version that the shell pins for each one (`ui_sdk.version`). */
 const PINNED = JSON.parse(readFileSync(join(SHELL, 'package.json'), 'utf8')).dependencies
 const UI_SDK = ['@ui-sdk/core', '@ui-sdk/react']
+const CODE_MIRROR = /^@(?:codemirror|lezer)\//u
 /** The control parts that the shell library loads in lazy chunks (`ui_sdk.select`, `ui_sdk.controls`). */
 const CONTROL_PARTS = ['select', 'combobox', 'slider', 'dialog', 'popover']
 // The real path, as the gate stages a page: on macOS, $TMPDIR is under /var, a link to /private/var.
@@ -112,12 +117,35 @@ function startLoad(chunks, outDir, html, base) {
   return [...files]
 }
 
+/** The bytes of `files` of `outDir`, plain and with gzip at level 9. */
+function sizeOf(outDir, files) {
+  const all = files.map((file) => readFileSync(join(outDir, file)))
+  return { raw: all.reduce((sum, bytes) => sum + bytes.length, 0), gzip: all.reduce((sum, bytes) => sum + gzipSync(bytes, { level: 9 }).length, 0) }
+}
+const kb = ({ raw, gzip }) => `${(raw / 1024).toFixed(1)} KB (${(gzip / 1024).toFixed(1)} KB gzip)`
+
+/** Each package of CodeMirror in `chunks`, with its name, its version, and its files. */
+function codeMirror(chunks) {
+  const found = new Map()
+  for (const chunk of chunks) {
+    for (const id of chunk.modules) {
+      const owner = ownerOf(id)
+      if (owner === undefined || !CODE_MIRROR.test(owner.name)) continue
+      if (!found.has(owner.dir)) found.set(owner.dir, { name: owner.name, version: owner.version, files: new Set() })
+      found.get(owner.dir).files.add(chunk.file)
+    }
+  }
+  return [...found.values()]
+}
+
 /** The checks of one build: one pinned copy of each UI SDK package, and no UI SDK module in the start load of a page. */
 function checkBuild(build, chunks, outDir, pages, base) {
   for (const name of UI_SDK) {
     const found = copies(chunks, name)
     check(`${build}: exactly one copy of ${name}, version ${String(PINNED[name])}`, found.length === 1 && found[0].version === PINNED[name], JSON.stringify(found))
   }
+  const carried = codeMirror(chunks).map(({ name }) => name)
+  check(`${build}: no module of CodeMirror, also in no lazy chunk`, carried.length === 0, JSON.stringify(carried))
   const byFile = new Map(chunks.map((chunk) => [chunk.file, chunk]))
   const starts = new Set(pages.flatMap((html) => startLoad(chunks, outDir, html, base)))
   const partChunks = CONTROL_PARTS.map((name) => {
@@ -139,14 +167,7 @@ function checkBuild(build, chunks, outDir, pages, base) {
         if (owner?.name.startsWith('@ui-sdk/') === true) loaded.add(`${owner.name}@${owner.version} in ${file}`)
       }
     }
-    let raw = 0
-    let gzip = 0
-    for (const file of files) {
-      const bytes = readFileSync(join(outDir, file))
-      raw += bytes.length
-      gzip += gzipSync(bytes, { level: 9 }).length
-    }
-    console.log(`${build}, ${html}: start load ${String(files.length)} files, ${(raw / 1024).toFixed(1)} KB (${(gzip / 1024).toFixed(1)} KB gzip): ${files.join(', ')}`)
+    console.log(`${build}, ${html}: start load ${String(files.length)} files, ${kb(sizeOf(outDir, files))}: ${files.join(', ')}`)
     check(`${build}, ${html}: the start load has no module of @ui-sdk/*`, scripts.length > 0 && loaded.size === 0,
       scripts.length === 0 ? `the html names no chunk under ${base}` : JSON.stringify([...loaded]))
   }
@@ -205,21 +226,56 @@ function checkLooks(chunks, outDir) {
   }
 }
 
-async function templateBuild() {
-  const staging = join(work, 'template', 'staging')
+/** The URL path of a page that buildStaged of tools/fixtures/chart-page.mjs builds. */
+const PAGE_BASE = '/widget/chart-check/'
+
+/** Builds the page template in the folder `name` of the work folder. `change` gets the folder of its page sources first. */
+async function buildTemplate(name, change = () => {}) {
+  const staging = join(work, name, 'staging')
   mkdirSync(staging, { recursive: true })
   stageWith(staging, TEMPLATE, { core: coreFrom(join(ROOT, 'berberine/widget-kit'), SHELL), extras: {} })
+  change(join(staging, 'page'))
   const chunks = []
-  const outDir = join(work, 'template', 'out')
+  const outDir = join(work, name, 'out')
   await buildStaged(ROOT, staging, outDir, [recorder(chunks)])
-  // buildStaged builds under the base of the chart page of tools/fixtures/chart-page.mjs.
-  checkBuild('a page build of the page template', chunks, outDir, ['index.html'], '/widget/chart-check/')
+  return { chunks, outDir, start: startLoad(chunks, outDir, 'index.html', PAGE_BASE) }
+}
+
+async function templateBuild() {
+  const built = await buildTemplate('template')
+  checkBuild('a page build of the page template', built.chunks, built.outDir, ['index.html'], PAGE_BASE)
+  return built
+}
+
+/** The page template with a CodeEditor in its Note (`kit_components.content`). `plain` is the build with no CodeEditor. */
+async function codeBuild(plain) {
+  const build = 'a page build with a CodeEditor'
+  const { chunks, outDir, start } = await buildTemplate('code', (page) => {
+    const library = join(page, 'library.tsx')
+    const before = readFileSync(library, 'utf8')
+    const after = before.replace('      {props.text}\n', '      <CodeEditor label="Code" value={props.text} language="ts" />\n')
+    if (after === before) throw new Error('the Note of the page template changed')
+    writeFileSync(library, `import { CodeEditor } from '@berberine/shell/ui/code-editor.tsx'\n${after}`)
+  })
+  const found = codeMirror(chunks)
+  const twice = found.filter((one) => found.some((other) => other !== one && other.name === one.name))
+  check(`${build}: exactly one copy of each CodeMirror package`, found.length > 0 && twice.length === 0, JSON.stringify(twice.map(({ name, version }) => `${name}@${version}`)))
+  for (const name of Object.keys(PINNED).filter((one) => CODE_MIRROR.test(one))) {
+    const version = found.find((one) => one.name === name)?.version
+    check(`${build}: it has ${name}, the version that the shell pins`, /^\d+\.\d+\.\d+$/u.test(PINNED[name]) && version === PINNED[name], `${String(version)}, pinned ${String(PINNED[name])}`)
+  }
+  const languages = found.filter(({ name }) => /^@codemirror\/(?:lang-|legacy-modes$)/u.test(name))
+  const early = languages.filter(({ files }) => [...files].some((file) => start.includes(file))).map(({ name }) => name)
+  check(`${build}: each of the ${String(languages.length)} language packages is out of the start load`, languages.length > 0 && early.length === 0, JSON.stringify(early))
+  const [with_, without] = [sizeOf(outDir, start), sizeOf(plain.outDir, plain.start)]
+  const lazy = [...new Set(found.flatMap(({ files }) => [...files]))].filter((file) => !start.includes(file))
+  console.log(`${build}: the CodeEditor adds ${kb({ raw: with_.raw - without.raw, gzip: with_.gzip - without.gzip })} to the start load, and ${String(lazy.length)} lazy chunks of ${kb(sizeOf(outDir, lazy))}, one or a few for each language`)
 }
 
 try {
   for (const name of UI_SDK) check(`berberine/shell/package.json pins ${name} to one exact version`, /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(String(PINNED[name])), String(PINNED[name]))
   await shellBuild()
-  await templateBuild()
+  await codeBuild(await templateBuild())
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 } finally {

@@ -2,7 +2,7 @@
 /**
  * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
  * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`,
- * `kit_components.frame`, and `kit_components.facts_records`, as the page of an agent does.
+ * `kit_components.frame`, `kit_components.facts_records`, and `kit_components.content`, as the page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
@@ -34,6 +34,7 @@ import { Button } from '@berberine/shell/ui/button.tsx'
 import { ChipGroup } from '@berberine/shell/ui/chip-group.tsx'
 import { ClampedText } from '@berberine/shell/ui/clamped-text.tsx'
 import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
+import { CodeEditor } from '@berberine/shell/ui/code-editor.tsx'
 import { Collapsible } from '@berberine/shell/ui/collapsible.tsx'
 import { Composer } from '@berberine/shell/ui/composer.tsx'
 import { ConfirmButton } from '@berberine/shell/ui/confirm-button.tsx'
@@ -46,10 +47,12 @@ import { List, ListRow } from '@berberine/shell/ui/list.tsx'
 import { Message } from '@berberine/shell/ui/message.tsx'
 import { NumberInput } from '@berberine/shell/ui/number-input.tsx'
 import { Page } from '@berberine/shell/ui/page.tsx'
+import { PlayerBar } from '@berberine/shell/ui/player-bar.tsx'
 import { PrevNext } from '@berberine/shell/ui/prev-next.tsx'
 import { SegmentedControl } from '@berberine/shell/ui/segmented-control.tsx'
 import { Skeleton, SkeletonShape } from '@berberine/shell/ui/skeleton.tsx'
 import { SplitView } from '@berberine/shell/ui/split-view.tsx'
+import { Stage } from '@berberine/shell/ui/stage.tsx'
 import { Stat } from '@berberine/shell/ui/stat.tsx'
 import { StatusDot } from '@berberine/shell/ui/status-dot.tsx'
 import { StatusLine } from '@berberine/shell/ui/status-line.tsx'
@@ -90,6 +93,40 @@ function Records({ since }: { since: number }) {
         <ClampedText text="Yes, it is ready." lines={2} />
       </Message>
       <TimeText kind="countdown" value={since + 60_000} onEnd={() => { setEnded(true) }} />
+    </>
+  )
+}
+
+/** A line that turns until the Stage stops it. */
+function turning(context: CanvasRenderingContext2D, { width, height }: { width: number; height: number }) {
+  let angle = 0
+  let frame = 0
+  const step = () => {
+    angle += 0.02
+    context.clearRect(0, 0, width, height)
+    context.strokeStyle = getComputedStyle(context.canvas).getPropertyValue('--primary')
+    context.beginPath()
+    context.moveTo(width / 2, height / 2)
+    context.lineTo(width / 2 + Math.cos(angle) * 40, height / 2 + Math.sin(angle) * 40)
+    context.stroke()
+    frame = requestAnimationFrame(step)
+  }
+  step()
+  return () => { cancelAnimationFrame(frame) }
+}
+
+function Media() {
+  const [code, setCode] = useState('const one = 1\\n')
+  const [playing, setPlaying] = useState(false)
+  const [position, setPosition] = useState(0)
+  const [speed, setSpeed] = useState(1)
+  return (
+    <>
+      <CodeEditor label="Code of one.ts" language="one.ts" value={code} onValueChange={setCode} wrap line={1} className="h-40" />
+      <Stage label="A turning line" draw={turning} topRight={<Button size="icon-sm" variant="outline" aria-label="Stop"><Trash2 /></Button>} bottomLeft="Drag to turn" className="h-40" />
+      <Stage label="Two bars" className="h-20"><svg viewBox="0 0 20 10"><rect width="8" height="10" /><rect x="10" width="8" height="6" /></svg></Stage>
+      <Stage label="A scene" className="h-20">{({ width, height, ratio }) => <canvas width={width * ratio} height={height * ratio} />}</Stage>
+      <PlayerBar label="Morning news" playing={playing} onPlayingChange={setPlaying} position={position} duration={Number.NaN} onSeek={setPosition} speed={speed} onSpeedChange={setSpeed} waiting={playing} />
     </>
   )
 }
@@ -142,6 +179,7 @@ export function Parts() {
       <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
       <DatePicker label="Days" range value={days} onValueChange={setDays} />
       <Records since={Date.parse('2026-12-17T09:00:00Z')} />
+      <Media />
     </div>
     </SplitView>
     </Page>
