@@ -3976,6 +3976,9 @@ async function checkWidgetSkins(widget, slug, deadline) {
   const watched = await widgetSkinFrame(slug, deadline, 'watch')
   if (watched?.error !== undefined) return `widget: ${watched.error}`
   try {
+    // With the theme source system on a dark Mac, dark changes nothing and Electron main sets no fill. Light first
+    // makes each step below a real change.
+    await setSkin('light')
     for (const skin of ['dark', 'light']) {
       const hex = skins[skin]['dsw-alias-bg-layer-1']
       const want = rgb(hex)
