@@ -104,6 +104,7 @@ function useSide({ root, list, opener, closer }: Parts, isOpen: boolean, change:
   return { narrow, over };
 }
 
+/** A main area with a side at its right, such as a history, that lies over the main area in a narrow window. */
 function SplitView({ label, side, children, open, defaultOpen = false, onOpenChange, flush = false, className }: SplitViewProps) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLElement>(null);

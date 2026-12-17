@@ -18,6 +18,7 @@ export interface ClampedTextProps {
   className?: string;
 }
 
+/** The first lines of a long text, with a button that shows the rest. */
 function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Show less", className }: ClampedTextProps) {
   const body = useRef<HTMLParagraphElement>(null);
   const [open, setOpen] = useState(false);

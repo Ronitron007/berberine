@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
+/** A box with a title, a body, and a bottom, that groups parts which belong together. */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

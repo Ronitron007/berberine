@@ -12,6 +12,7 @@ type ButtonProps = React.ComponentProps<"button"> &
 /**
  * berberine `kit_components.press_type`: what a Button becomes inside a Toolbar. The Toolbar gives its item part here, so
  * this file loads no UI SDK, and a page with no Toolbar does not pay for it (`ui_sdk.lazy`).
+ * @internal
  */
 const ToolbarItemContext = React.createContext<React.ComponentType<{ disabled: boolean; render: React.ReactElement }> | null>(null);
 
@@ -47,6 +48,7 @@ const buttonVariants = cva(
   },
 );
 
+/** A button for one action. Its variants are default, outline, secondary, ghost, link, and destructive. */
 function Button({
   className,
   variant = "default",

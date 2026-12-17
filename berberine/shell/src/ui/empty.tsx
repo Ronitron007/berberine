@@ -20,6 +20,7 @@ export interface EmptyProps {
   className?: string;
 }
 
+/** What a page or a list shows when there is nothing, with a hint and an action. */
 function Empty({ title, hint, icon, action, className }: EmptyProps) {
   return (
     <div className={clsx("flex min-w-0 flex-col items-center justify-center gap-1 py-4 text-center wrap-anywhere", className)} data-brne="empty">

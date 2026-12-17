@@ -29,6 +29,7 @@ export interface TextareaProps {
   className?: string;
 }
 
+/** A text field of more lines, with its label, a help text, and an error. For a chat, use composer. */
 function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, placeholder, rows = 2, help, error, readOnly = false, disabled = false, className }: TextareaProps) {
   const invalid = error !== undefined && error !== "";
   return (

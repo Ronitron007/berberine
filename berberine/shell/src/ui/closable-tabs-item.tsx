@@ -29,7 +29,7 @@ interface ItemProps {
   recovery: ReturnType<typeof createFocusRecovery<{ index: number }>>;
 }
 
-/** A tab, or the field with its name while a person renames it. */
+/** A tab, or the field with its name while a person renames it. @internal */
 function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, onPress, onKey, onClose, onRenamed, recovery }: ItemProps) {
   const item = useRef<HTMLDivElement>(null);
   const name = useRef<HTMLSpanElement>(null);

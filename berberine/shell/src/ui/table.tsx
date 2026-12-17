@@ -4,6 +4,7 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
+/** Rows and columns of values, with a head. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">

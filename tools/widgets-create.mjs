@@ -833,8 +833,8 @@ async function libraryPart(call, slugs) {
     !plain.isError && plain.body?.application === 'applied' && plain.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test',
     JSON.stringify(plain.body?.error ?? plain.body?.gates?.map((gate) => gate.gate)))
   const guide = await call('widget_guide', { mode: 'library' })
-  check('with library off, widget_guide with mode library still answers, in at most 8,000 characters',
-    !guide.isError && typeof guide.body?.guide === 'string' && guide.body.guide.length > 0 && guide.body.guide.length <= 8000,
+  check('with library off, widget_guide with mode library still answers, with the list of the parts',
+    !guide.isError && guide.body?.guide?.includes('\n- stat.tsx: Stat.') === true,
     JSON.stringify(guide.body?.error ?? guide.body?.guide?.length))
   rmSync(settingsFile)
 

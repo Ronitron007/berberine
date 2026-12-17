@@ -7,8 +7,8 @@
  * bad token gets 401. It also checks the token file mode.
  * Modes (spec modes): the instructions line, berberine_modes with interact, create, and library, the settings file
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
- * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide in
- * at most 8,000 characters, and library_template returns mode-off when modes.library is false.
+ * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide
+ * (tools/widgets-mcp-library-guide.mjs), and library_template returns mode-off when modes.library is false.
  * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
  * window_set of the layer changes the window frame, and the agent value is not in chosen. An agent change of a field
  * that the route set takes only that field out of chosen. x and y of a locked window give window-locked, also with locked
@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
+import { libraryGuidePart } from './widgets-mcp-library-guide.mjs'
 import { hiddenShotPart, shownPart } from './widgets-mcp-window-shown.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -371,10 +372,8 @@ async function main() {
 
     const interactGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'interact' } }))
     const createGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'create' } }))
-    const libraryGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library' } }))
     const iText = interactGuide?.guide ?? ''
     const cText = createGuide?.guide ?? ''
-    const lText = libraryGuide?.guide ?? ''
     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
@@ -383,18 +382,7 @@ async function main() {
       cText.includes('A mutation stores its state one time, when its handler ends.') && cText.includes('If the handler throws or runs past its limit, the call stores nothing.')
         && cText.includes('The state of this call: the stored state with the changes of this call.') && cText.includes('Write the state outside a call, for example from a timer.'),
       `create ${String(cText.length)} characters`)
-    // agent_library.guide.text: each part of the page guide, in at most 8,000 characters, with no copy of the create guide.
-    const parts = {
-      folder: lText.includes('page/index.html') && lText.includes('page/main.tsx') && lText.includes('brne-core'),
-      contract: lText.includes('ChildProps') && lText.includes('CATALOG_ID') && lText.includes('catalog'),
-      imports: lText.includes('@berberine/shell/library') && lText.includes('@berberine/shell/ui/*') && lText.includes('zod'),
-      component: lText.includes('defineComponent') && lText.includes('z.object('),
-      gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'no height', 'wider than the window'].every((word) => lText.includes(word)),
-      see: lText.includes('widget_describe') && lText.includes('window'),
-      create: lText.includes('widget_guide with mode "create"') && !lText.includes('interface WidgetContext'),
-    }
-    check('widget_guide with mode library gives the page guide with each part, in at most 8,000 characters', !libraryGuide?.error && lText.length > 0 && lText.length <= 8000 && Object.values(parts).every(Boolean),
-      `${String(lText.length)} characters, parts ${JSON.stringify(parts)}`)
+    await libraryGuidePart(client, body, check)
     const windowGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'window' } }))?.guide ?? ''
     check('widget_guide with mode window gives the window guide: the tools, chosen, minimised, and the size limits; the interact guide names the mode window',
       ['window_get', 'window_set', 'chosen', 'minimised true', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),

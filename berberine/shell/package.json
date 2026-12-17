@@ -20,7 +20,7 @@
     "src/charts-impl.tsx"
   ],
   "scripts": {
-    "build": "vite build && tsx scripts/guide.ts",
+    "build": "vite build && tsx scripts/guide.ts && tsx scripts/parts.ts",
     "skins": "tsx scripts/skins.ts"
   },
   "dependencies": {

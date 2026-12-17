@@ -27,7 +27,7 @@ const TONES = {
   destructive: "border-destructive-text bg-destructive-text",
 };
 
-/** A change of the state is silent. Use a StatusLine for a change that a screen reader must hear. */
+/** A small dot that tells a state with its colour, beside a label. A change of the state is silent. Use a StatusLine for a change that a screen reader must hear. */
 function StatusDot({ label, showLabel = false, tone = "default", pulse = false, className }: StatusDotProps) {
   return (
     <span className={clsx("relative inline-flex min-w-0 max-w-full gap-1.5 align-middle text-xs", className)} data-brne="status-dot">
