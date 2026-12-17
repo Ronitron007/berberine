@@ -15,10 +15,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ACTION_STEPS, Renderer, useRendererQuery, useTriggerAction, type OpenUIError, type RendererProps } from '@openuidev/react-lang'
+import { CallProvider } from './call.tsx'
 import { NoAnswerError, openChannel, type StreamState, type WidgetChannel } from './channel.ts'
 
 /** The page channel, for a page of the shell that calls a widget with no program, such as the setup page of main. */
 export { openChannel, type StreamHandlers, type WidgetChannel } from './channel.ts'
+
+/** How a component runs an action with its own arguments (`reuse.call`). */
+export { CallProvider, useCall, type CallAction, type CallResult } from './call.tsx'
 
 /** The props of `<Renderer.Root>` that the core makes. The child adds `library` and puts `children` inside. */
 export type RootProps = Required<Pick<RendererProps, 'response' | 'toolProvider' | 'queryLoader' | 'onParseResult' | 'onError' | 'onAction'>>
@@ -348,5 +352,9 @@ export function mountWidget(page: WidgetPage): void {
   const channel = slug === null ? undefined : openChannel(slug)
   const root = document.getElementById('root')
   if (root === null) throw new Error('widget shell: the page has no #root')
-  createRoot(root).render(<Core env={{ dw, record, channel, catalog: page.catalog, Child: page.child, pageFailed: query.get('page') === 'failed', openGate: page.openGate === true }} />)
+  createRoot(root).render(
+    <CallProvider tools={channel?.tools ?? null}>
+      <Core env={{ dw, record, channel, catalog: page.catalog, Child: page.child, pageFailed: query.get('page') === 'failed', openGate: page.openGate === true }} />
+    </CallProvider>,
+  )
 }

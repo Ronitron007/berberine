@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { Activity } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
-import { useCall } from './call.tsx'
+import { useCall } from '@berberine/widget-kit'
 import { AdapterCheckSchema, type AdapterCheck } from './schema.ts'
 import { CallError, useAnswerUntilRefresh } from './settings.tsx'
 

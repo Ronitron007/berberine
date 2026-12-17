@@ -18,14 +18,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const stub = vi.hoisted(() => ({ count: 0 }))
 
-vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => stub.count, usePageVisible: () => true }))
+vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => stub.count, usePageVisible: () => true }))
 
 let WidgetBoard
 let CallProvider
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ WidgetBoard } = await import('../src/main-widget/widget-board.tsx'))
-  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ CallProvider } = await import('@berberine/widget-kit'))
 })
 
 let mounted

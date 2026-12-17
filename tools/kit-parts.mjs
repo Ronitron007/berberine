@@ -28,6 +28,7 @@ function check(name, ok, detail = '') {
 }
 
 const PARTS = `import { useState } from 'react'
+import { useCall } from '@berberine/widget-kit'
 import { Avatar } from '@berberine/shell/ui/avatar.tsx'
 import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
@@ -142,6 +143,7 @@ export function Parts() {
   const [files, setFiles] = useState([{ value: 'notes/plan.md', label: 'plan.md', hint: 'notes/plan.md' }, { value: 'todo.txt', label: 'todo.txt' }])
   const [file, setFile] = useState<string | null>('todo.txt')
   const [move, setMove] = useState(3)
+  const call = useCall()
   const bar = (
     <ClosableTabs
       label="Open files"
@@ -174,7 +176,7 @@ export function Parts() {
         <CopyButton text={() => text} />
         <ConfirmButton label="Clear" onConfirm={() => { setText('') }} />
       </Toolbar>
-      <Composer label="Reply" value={text} onValueChange={setText} onSend={async (sent) => (await Promise.resolve(sent !== 'no')) ? { ok: true } : { ok: false, message: 'Refused.' }} quote={pinned ? 'A message' : undefined} onQuoteRemove={() => { setPinned(false) }} />
+      <Composer label="Reply" value={text} onValueChange={setText} onSend={(sent) => call('reply', { text: sent })} quote={pinned ? 'A message' : undefined} onQuoteRemove={() => { setPinned(false) }} />
       <NumberInput label="Weight" value={weight} onValueChange={setWeight} min={0} max={300} step={0.5} unit="kg" />
       <DatePicker label="Due date" value={due} onValueChange={setDue} min="2026-01-01" />
       <DatePicker label="Days" range value={days} onValueChange={setDays} />

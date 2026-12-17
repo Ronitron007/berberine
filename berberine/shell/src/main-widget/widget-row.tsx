@@ -13,10 +13,9 @@ import { Eye, EyeOff, Power, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { useCall } from './call.tsx'
 import { isCardStatus, widgetOff } from './grid.ts'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
-import { useChangeCount } from '@berberine/widget-kit'
+import { useCall, useChangeCount } from '@berberine/widget-kit'
 import { ProgramTextSchema, WidgetDetailSchema, type Widget, type WidgetDetail } from './schema.ts'
 
 function Field({ label, children }: { label: string, children: ReactNode }) {

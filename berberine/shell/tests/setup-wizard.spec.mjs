@@ -12,7 +12,7 @@ import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => 0, usePageVisible: () => true }))
+vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
 let SetupWizard
 let CallProvider
@@ -21,7 +21,7 @@ let EXAMPLES
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ SetupWizard } = await import('../src/setup/wizard.tsx'))
-  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ CallProvider } = await import('@berberine/widget-kit'))
   ;({ ConnectAppsView } = await import('../src/main-widget/connect.tsx'))
   ;({ EXAMPLES } = await import('../src/setup/examples.ts'))
 })

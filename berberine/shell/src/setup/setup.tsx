@@ -7,8 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { openChannel, type WidgetChannel } from '@berberine/widget-kit'
-import { CallProvider } from '../main-widget/call.tsx'
+import { CallProvider, openChannel, type WidgetChannel } from '@berberine/widget-kit'
 import { SetupWizard } from './wizard.tsx'
 import '../styles.css'
 import '../main-widget/main.css'

@@ -8,18 +8,13 @@
  */
 import { Renderer } from '@openuidev/react-lang'
 import { mountWidget, type ChildProps } from '@berberine/widget-kit'
-import { CallProvider } from './call.tsx'
 import { MAIN_CATALOG, mainLibrary } from './library.tsx'
 import '../styles.css'
 import './main.css'
 
-/** The child of main: `<Renderer.Root>` with the library of `berberine-main@1`. The row controls get the tool provider. */
+/** The child of main: `<Renderer.Root>` with the library of `berberine-main@1`. */
 function MainChild({ root, children }: ChildProps) {
-  return (
-    <CallProvider tools={root.toolProvider}>
-      <Renderer.Root {...root} library={mainLibrary}>{children}</Renderer.Root>
-    </CallProvider>
-  )
+  return <Renderer.Root {...root} library={mainLibrary}>{children}</Renderer.Root>
 }
 
 // main_widget.refresh.open: the panel stays loaded while it is hidden, so the page reads data only while it shows.
