@@ -10,11 +10,10 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Plug, Search, Unplug, Wrench } from 'lucide-react'
-import { usePageVisible } from '@berberine/widget-kit'
+import { useCall, usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
-import { useCall } from './call.tsx'
 import { CustomAgentsView, customConnected, customRows } from './custom-agents.tsx'
 import { ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type ConnectApp, type ConnectChange } from './schema.ts'
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'

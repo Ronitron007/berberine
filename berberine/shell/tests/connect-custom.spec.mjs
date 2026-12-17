@@ -10,7 +10,7 @@ import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => 0, usePageVisible: () => true }))
+vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
 let ConnectAppsView
 let CallProvider
@@ -20,7 +20,7 @@ let customForms
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ ConnectAppsView } = await import('../src/main-widget/connect.tsx'))
-  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ CallProvider } = await import('@berberine/widget-kit'))
   ;({ customAgentId, customIdProblem, customForms } = await import('../src/main-widget/custom-agents.tsx'))
 })
 

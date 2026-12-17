@@ -7,14 +7,14 @@ import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 
-vi.mock('@berberine/widget-kit', () => ({ useChangeCount: () => 0, usePageVisible: () => true }))
+vi.mock('@berberine/widget-kit', async (original) => ({ ...await original(), useChangeCount: () => 0, usePageVisible: () => true }))
 
 let WidgetBoard
 let CallProvider
 beforeAll(async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   ;({ WidgetBoard } = await import('../src/main-widget/widget-board.tsx'))
-  ;({ CallProvider } = await import('../src/main-widget/call.tsx'))
+  ;({ CallProvider } = await import('@berberine/widget-kit'))
 })
 
 let mounted

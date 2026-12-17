@@ -8,12 +8,12 @@
  */
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { Check, ChevronRight, Copy, Lock, Plus, Power, Trash2, X } from 'lucide-react'
-import { usePageVisible } from '@berberine/widget-kit'
+import { useCall, usePageVisible } from '@berberine/widget-kit'
 import { z } from 'zod'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
 import { Switch } from '../ui/switch.tsx'
-import { useAppQuit, useCall } from './call.tsx'
+import { useAppQuit } from './app-quit.ts'
 import {
   KitAnswerSchema,
   LoginItemAnswerSchema,
