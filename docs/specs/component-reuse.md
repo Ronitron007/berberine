@@ -82,6 +82,8 @@ The audit found that each page uses 0 shell parts (`reuse_audit.counts`). The ca
 
 - The shell adds `ui/textarea.tsx`, a multi-line text field with the look of `ui/input.tsx`.
 
+- Since 2026-12-18, `kit_in_programs` replaces the next rule: each component of the kit gets an entry.
+
 - The catalog `shadcn-widgets@1` adds the entries `Textarea`, `Switch`, and `Tabs`. The parts `ui/switch.tsx` and `ui/tabs.tsx` exist, and the main panel uses them. An added entry does not break a program, so the catalog id stays `shadcn-widgets@1`.
 
 ### Measure `component_reuse.use.measure`

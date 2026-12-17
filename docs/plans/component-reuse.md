@@ -20,7 +20,7 @@ On 2026-12-17:
 
 - `reuse.call` landed in [Ronitron007/berberine#455](https://github.com/Ronitron007/berberine/pull/455). It did not need `reuse.template`.
 
-- The Textarea of `reuse.parts` landed as a file of `ui/`. The three catalog entries of `reuse.parts` are open.
+- The Textarea of `reuse.parts` landed as a file of `ui/`. The three catalog entries of `reuse.parts` moved to `kit_in_programs.plan` on 2026-12-18.
 
 - `reuse.template` is open. Its example still draws a raw `<p>`.
 
