@@ -119,7 +119,7 @@ export function Parts() {
   )
   const side = files.length === 0
     ? <Empty icon={<Trash2 />} title="No files" hint="Open a file first." action={<Button size="sm">Open</Button>} />
-    : <Skeleton label="Loading the history"><SkeletonShape kind="circle" /><SkeletonShape className="w-2/3" /></Skeleton>
+    : <Skeleton label="Loading the history"><SkeletonShape kind="mark" /><SkeletonShape className="w-2/3" /></Skeleton>
   return (
     <Page flush top={bar} bottom={<StatusLine text={pinned ? 'Saved' : ''} />}>
     <SplitView label="History" side={side}>

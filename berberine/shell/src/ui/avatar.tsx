@@ -18,7 +18,7 @@ export interface AvatarProps {
   src?: string | undefined;
   /** One icon or one character in place of the initials, such as `<Bot />` for a model. */
   mark?: ReactNode;
-  /** A CSS colour for the circle. Without it, the name gives the colour. There are only 6, so two names can have the same one. */
+  /** A CSS colour for the mark. Without it, the name gives the colour. There are only 6, so two names can have the same one. */
   color?: string | undefined;
   /** 24, 32, or 48 points. The default is `md`. */
   size?: "sm" | "md" | "lg";
@@ -53,12 +53,12 @@ function initialsOf(name: string): string {
   return [words[0], words.length > 1 ? words.at(-1) : ""].map((word) => [...letters.segment(word ?? "")][0]?.segment ?? "").join("").toLocaleUpperCase();
 }
 
-/** A round mark for a person or a model: a picture, an icon, or the initials. */
+/** A small square mark for a person or a model: a picture, an icon, or the initials. */
 function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = false, className }: AvatarProps) {
   return (
     <AvatarRoot
       {...(silent ? { "aria-hidden": true } : { role: "img", title: name })}
-      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
+      className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-sm border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
       // A light tint of any colour keeps the text at 4.5 in both skins.
       style={{ backgroundColor: `color-mix(in srgb, ${color} 30%, var(--card))`, borderColor: `color-mix(in srgb, ${color} 70%, var(--foreground))` }}
       data-brne="avatar"
