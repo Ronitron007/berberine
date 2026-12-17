@@ -38,7 +38,7 @@ const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve
 
 /** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
-const SCAN_FOLDERS = ['ui', 'components', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
+const SCAN_FOLDERS = ['ui', 'components', 'program', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
 const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code']) // DSH properties with no colour, which no skin gives
 // The colour of a mask gives only alpha and paints nothing, such as `mask-image: linear-gradient(#000, transparent)`.
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
