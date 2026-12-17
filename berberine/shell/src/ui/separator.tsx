@@ -5,7 +5,7 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A thin line between two parts. */
+/** A thin line between two parts. @program Separator */
 function Separator({
   className,
   orientation = "horizontal",

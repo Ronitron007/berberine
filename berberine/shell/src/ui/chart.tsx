@@ -38,7 +38,10 @@ function useChart() {
   return context;
 }
 
-/** The frame of a chart that you draw with the kit extra `recharts`; with no extra, use BarChart or LineChart of the program. */
+/**
+ * The frame of a chart that you draw with the kit extra `recharts`; with no extra, use BarChart or LineChart of the program.
+ * @program none: It is the frame of a chart that code draws. `BarChart` and `LineChart` are the charts of a program.
+ */
 function ChartContainer({
   id,
   className,

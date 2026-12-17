@@ -129,7 +129,7 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
   );
 }
 
-/** Play, skip, scrub, time, and speed for a sound or an animation that the page plays. */
+/** Play, skip, scrub, time, and speed for a sound or an animation that the page plays. @program later: programs.controls */
 function PlayerBar({ label, playing, onPlayingChange, position, duration, onSeek, skip = 10, waiting = false, speed = 1, onSpeedChange, speeds = SPEEDS, disabled = false, className }: PlayerBarProps) {
   const length = duration !== null && Number.isFinite(duration) ? Math.max(duration, 0) : null;
   const inside = (at: number) => Math.min(Math.max(Number.isNaN(at) ? 0 : at, 0), length ?? Infinity);

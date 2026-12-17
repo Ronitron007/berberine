@@ -33,7 +33,7 @@ export interface ChipGroupProps<Value extends string = string> {
   className?: string;
 }
 
-/** A few short choices as chips, with none, one, or many on, such as filters. */
+/** A few short choices as chips, with none, one, or many on, such as filters. @program later: programs.controls */
 function ChipGroup<Value extends string>({ label, hideLabel = false, options, value, onValueChange, multiple = true, disabled = false, className }: ChipGroupProps<Value>) {
   const labelId = useId();
   return (

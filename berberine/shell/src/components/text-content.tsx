@@ -20,7 +20,6 @@ const LOOKS: Record<string, Pick<TextProps, "size" | "heavy" | "muted">> = {
 export const TextContent = defineComponent({
   name: "TextContent",
   props: TextContentSchema,
-  description:
-    'Text block with optional size. size: "small" | "default" | "large" | "small-heavy" | "large-heavy".',
+  description: "Text block.",
   component: ({ props }) => <Text {...(LOOKS[props.size ?? "default"] ?? LOOKS["default"])}>{props.text}</Text>,
 });

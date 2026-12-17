@@ -16,6 +16,7 @@
     "page.css",
     "src/ui",
     "src/components",
+    "src/program",
     "src/library.tsx",
     "src/charts-impl.tsx"
   ],

@@ -91,7 +91,10 @@ function useDoubleClick(tabs: readonly ClosableTab[], onDoubleClick: (value: str
   };
 }
 
-/** The open files of an editor, as a row of tabs that a person can close, add, rename, and move. */
+/**
+ * The open files of an editor, as a row of tabs that a person can close, add, rename, and move.
+ * @program later: programs.frame
+ */
 function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLabel = "New tab", onRename, onMove, disabled = false, className }: ClosableTabsProps) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);

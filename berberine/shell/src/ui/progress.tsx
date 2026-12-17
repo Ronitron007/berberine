@@ -5,7 +5,7 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A bar that shows how much is done. */
+/** A bar that shows how much is done. @program Progress */
 function Progress({
   className,
   value,

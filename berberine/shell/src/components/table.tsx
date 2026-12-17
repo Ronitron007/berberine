@@ -21,7 +21,7 @@ const ColSchema = z.object({
 export const Col = defineComponent({
   name: "Col",
   props: ColSchema,
-  description: "Column definition for Table — header label and optional type.",
+  description: "Column of a Table.",
   component: () => null,
 });
 
@@ -33,7 +33,7 @@ const TableSchema = z.object({
 export const Table = defineComponent({
   name: "Table",
   props: TableSchema,
-  description: "Data table. columns: Col[] with header/type, rows: 2D array of values.",
+  description: "Data table. rows: one array of values for each row, in the order of the columns.",
   component: ({ props }) => {
     // Each column is a Col element node; its props hold header and type.
     const columns = (props.columns as unknown[]).map((c) => {

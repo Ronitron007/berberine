@@ -88,7 +88,10 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
   return { send, sending, problem, clearProblem: () => { setProblem(null); } };
 }
 
-/** A box to write and send a message, such as at the bottom of a chat. It holds plain text only: no files, and no formatting. */
+/**
+ * A box to write and send a message, such as at the bottom of a chat. It holds plain text only: no files, and no formatting.
+ * @program later: programs.controls
+ */
 function Composer({ label, hideLabel = false, value, onValueChange, onSend, sendLabel = "Send", placeholder, rows = 2, quote, onQuoteRemove, note, disabled = false, className }: ComposerProps) {
   const root = useRef<HTMLDivElement>(null);
   const empty = value.trim() === "";

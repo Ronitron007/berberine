@@ -36,7 +36,7 @@ const ASKS_FOR = 5000;
 /** A second press in this time after the first one is part of a double-click, so it does not confirm. */
 const DOUBLE = 500;
 
-/** A button that asks one time before it acts, such as to delete. */
+/** A button that asks one time before it acts, such as to delete. @program later: programs.controls */
 function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant = "outline", hideLabel = false, icon, disabled = false, className }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
   const askedAt = useRef(0);

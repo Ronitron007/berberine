@@ -8,12 +8,20 @@
  * closable-tabs.tsx, else on the first component, else from the first comment of the file. The build fails when a part
  * has none, and when a file that is not `@internal` gives no part.
  *
+ * That comment also has the tag `@program` (`kit_in_programs.check`), so no part stays out of the programs by accident:
+ * - `@program Avatar` names the entry of the catalog that shows the part. More than one name has a comma between.
+ * - `@program none: <reason>` says why the part has no entry.
+ * - `@program later: <unit>` names the unit of docs/plans/kit-in-programs.md that adds the entry.
+ * The build fails when a part has no such tag, when the catalog has no entry of that name, and when the reason or the unit is
+ * missing.
+ *
  * Run: tsx scripts/parts.ts [--ui <folder>] [--out <file>]
  */
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import ts from 'typescript'
+import { widgetLibrary } from '../src/library.tsx'
 
 const SHELL = join(import.meta.dirname, '..')
 const { values } = parseArgs({ options: { ui: { type: 'string', default: join(SHELL, 'src', 'ui') }, out: { type: 'string', default: join(SHELL, 'dist', 'parts.json') } } })
@@ -34,19 +42,34 @@ const program = ts.createProgram(files, {
 const sentence = (comment: string) => /^.*?[.!?](?= [A-Z`"]|$)/u.exec(comment.replaceAll(/\s+/gu, ' ').trim())?.[0]
 
 /** The comment on the component with the name of the file, else on the first component, else the first comment of the file. */
-function purposeOf(source: ts.SourceFile, name: string): string | undefined {
+function commentOf(source: ts.SourceFile, name: string): ts.JSDoc | undefined {
   const pascal = name.split('-').map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join('')
   const components = source.statements.filter((one) => ts.isFunctionDeclaration(one) && /^[A-Z]/u.test(one.name?.text ?? ''))
   const component = components.find((one) => ts.isFunctionDeclaration(one) && one.name?.text === pascal) ?? components[0]
-  const docs = ts.getJSDocCommentsAndTags(component ?? source.statements[0] ?? source).filter(ts.isJSDoc)
-  const text = ts.getTextOfJSDocComment(docs.at(-1)?.comment)
-  return text === undefined ? undefined : sentence(text)
+  return ts.getJSDocCommentsAndTags(component ?? source.statements[0] ?? source).filter(ts.isJSDoc).at(-1)
+}
+
+/** The units that add the entries of the parts with no entry yet (`kit_in_programs.plan.units`). */
+const UNITS = ['programs.facts', 'programs.controls', 'programs.frame']
+
+/** What is wrong with the tag `@program` of a comment (`kit_in_programs.check`), or undefined. */
+function programProblem(comment: ts.JSDoc | undefined): string | undefined {
+  const tags = (comment?.tags ?? []).filter((tag) => tag.tagName.text === 'program')
+  if (tags.length !== 1) return tags.length === 0 ? 'has no tag @program' : 'has more than one tag @program'
+  const text = (ts.getTextOfJSDocComment(tags[0]?.comment) ?? '').trim()
+  const [, form, rest = ''] = /^(none|later)\b:?\s*(.*)$/su.exec(text) ?? []
+  if (form === 'none') return rest === '' ? 'has `@program none` with no reason' : undefined
+  if (form === 'later') return UNITS.includes(rest) ? undefined : `has \`@program later\` with no unit of the plan (${UNITS.join(', ')})`
+  if (text === '') return 'has an empty tag @program'
+  const unknown = text.split(',').map((one) => one.trim()).filter((one) => !Object.hasOwn(widgetLibrary.components, one))
+  return unknown.length === 0 ? undefined : `has \`@program ${text}\`, and the catalog has no entry ${unknown.map((one) => `"${one}"`).join(', ')}`
 }
 
 const index: string[] = []
 const parts: Record<string, string> = {}
 const missing: string[] = []
 const empty: string[] = []
+const untagged: string[] = []
 for (const file of files) {
   const source = program.getSourceFile(file)
   if (source === undefined) throw new Error(`parts: ${file} is not in the program`)
@@ -63,8 +86,11 @@ for (const file of files) {
     continue
   }
   const name = basename(file, '.tsx')
-  const purpose = purposeOf(source, name)
+  const comment = commentOf(source, name)
+  const purpose = sentence(ts.getTextOfJSDocComment(comment?.comment) ?? '')
   if (purpose === undefined) missing.push(basename(file))
+  const problem = programProblem(comment)
+  if (problem !== undefined) untagged.push(`${basename(file)} ${problem}`)
   index.push(`- ${name}.tsx${exported.length === 0 ? '' : `: ${exported.join(', ')}`}. ${purpose ?? ''}`)
   parts[name] = types.trim()
 }
@@ -74,7 +100,16 @@ if (missing.length > 0) {
 if (empty.length > 0) {
   console.error(`parts: ${empty.join(', ')} ${empty.length === 1 ? 'gives' : 'give'} no part. End the file with \`export { Name }\`, or mark its exports @internal.`)
 }
-if (missing.length + empty.length > 0) process.exit(1)
+if (untagged.length > 0) {
+  console.error([
+    ...untagged.map((one) => `parts: ${one}.`),
+    'parts: A program must be able to use each part by name. In the comment of the component, write one of these:',
+    '  @program Avatar           the name of its entry in src/program/entries.ts. Add the entry there first.',
+    '  @program none: <reason>   why a program can not use the part.',
+    '  @program later: <unit>    the unit of docs/plans/kit-in-programs.md that adds the entry.',
+  ].join('\n'))
+}
+if (missing.length + empty.length + untagged.length > 0) process.exit(1)
 
 mkdirSync(dirname(resolve(values.out)), { recursive: true })
 writeFileSync(values.out, `${JSON.stringify({ index: index.join('\n'), parts }, null, 2)}\n`)

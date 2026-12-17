@@ -36,7 +36,7 @@ export interface PrevNextProps {
   className?: string;
 }
 
-/** Buttons to the one before and the one after, such as for days or chess moves. */
+/** Buttons to the one before and the one after, such as for days or chess moves. @program later: programs.controls */
 function PrevNext({ label, position, onPrevious, onNext, previousLabel = "Previous", nextLabel = "Next", onNow, nowLabel = "Now", atNow = false, disabled = false, className }: PrevNextProps) {
   // A screen reader hears the new position after a press, also when the page gets it later from the host.
   const pressed = useRef(false);

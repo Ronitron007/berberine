@@ -43,7 +43,10 @@ export interface NumberInputProps {
 
 const STEP = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-md border border-input bg-card brne-raised transition-all hover:bg-accent active:bg-well active:brne-pressed data-disabled:pointer-events-none data-disabled:opacity-45 [&_svg]:size-3.5";
 
-/** A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`. */
+/**
+ * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
+ * @program later: programs.controls
+ */
 function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCommit, min, max, step = 1, unit, placeholder, help, error, disabled = false, className }: NumberInputProps) {
   const invalid = error !== undefined && error !== "";
   return (

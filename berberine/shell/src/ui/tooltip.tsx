@@ -21,7 +21,10 @@ export interface TooltipProps {
 /** What can be a trigger. UI SDK sets `type="button"` on it, and its text can take the place of the name of a field. */
 const TRIGGER = "button:not([role]), [role=button], [role=tab], a[href]";
 
-/** A few words on a control on hover and on focus, such as the name of an icon button. */
+/**
+ * A few words on a control on hover and on focus, such as the name of an icon button.
+ * @program none: It holds one button. `iconOnly` of a button entry shows the label as a tooltip.
+ */
 function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [refused, setRefused] = useState(false);

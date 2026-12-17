@@ -17,7 +17,7 @@ export interface KeyValueProps {
   className?: string;
 }
 
-/** Facts about one thing. For the same facts about many things, use a Table. */
+/** Facts about one thing. For the same facts about many things, use a Table. @program later: programs.facts */
 function KeyValue({ items, className }: KeyValueProps) {
   const shown = items.filter((item) => !nothing(item.value));
   if (shown.length === 0) return null;

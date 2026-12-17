@@ -23,7 +23,7 @@
 /* The classes of the shadcn pieces and of the library that a page may import, and of the core state views. */
 @source "./src/ui";
 @source "./src/components";
-@source "./src/library.tsx";
+@source "./src/program";
 @source "./src/charts-impl.tsx";
 @source "../widget-kit/src";
 
