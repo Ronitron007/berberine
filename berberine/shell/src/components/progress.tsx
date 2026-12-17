@@ -12,7 +12,7 @@ const ProgressSchema = z.object({
 export const Progress = defineComponent({
   name: "Progress",
   props: ProgressSchema,
-  description: "Progress bar showing completion percentage (0-100). Optional label.",
+  description: "Progress bar. value: the percentage, 0 to 100.",
   component: ({ props }) => (
     <div className="space-y-1">
       {props.label && (

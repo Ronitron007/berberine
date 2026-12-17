@@ -12,8 +12,7 @@ const BadgeSchema = z.object({
 export const ShadcnBadgeComponent = defineComponent({
   name: "Badge",
   props: BadgeSchema,
-  description:
-    'Inline label/badge. variant: "default" | "secondary" | "destructive" | "outline" | "ghost" | "link".',
+  description: "Inline label.",
   component: ({ props }) => (
     <ShadcnBadge variant={props.variant ?? "default"}>{props.text}</ShadcnBadge>
   ),

@@ -12,7 +12,7 @@ const CardHeaderSchema = z.object({
 export const CardHeader = defineComponent({
   name: "CardHeader",
   props: CardHeaderSchema,
-  description: "Title/description header block for a Card.",
+  description: "Title and description at the top of a Card.",
   component: ({ props }) => (
     <ShadcnCardHeader className="p-0">
       <CardTitle>{props.title}</CardTitle>

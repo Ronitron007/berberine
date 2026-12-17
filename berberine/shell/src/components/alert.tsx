@@ -22,8 +22,7 @@ const iconMap = {
 export const Alert = defineComponent({
   name: "Alert",
   props: AlertSchema,
-  description:
-    'Alert banner with icon, title, and description. variant: "default" | "destructive" | "info" | "success" | "warning".',
+  description: "Alert banner with icon, title, and description.",
   component: ({ props }) => {
     const v = props.variant ?? "default";
     const Icon = iconMap[v];
