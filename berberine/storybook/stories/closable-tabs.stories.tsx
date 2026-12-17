@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent, waitFor } from 'storybook/test'
+import { Button } from '@berberine/shell/ui/button.tsx'
 import { ClosableTabs } from '@berberine/shell/ui/closable-tabs.tsx'
 import { Dialog } from '@berberine/shell/ui/dialog.tsx'
 import { bar, cross, few, field, file, Files, frames, grab, item, items, left, many, mark, names, opened, page, shows, tab } from './closable-tabs.page.tsx'
@@ -125,6 +127,28 @@ export const PressAfterARename: Story = { render: () => <Files onRename={(value,
   await user.pointer({ keys: '[/MouseLeft]', target: tab('ideas.md') })
   await waitFor(() => expect(names()).toEqual(['a.md', 'ideas.md', 'todo.txt']))
   await expect(opened()).toBe('notes/ideas.md')
+} }
+
+/** A press outside the bar finds the new name, and the tabs that it closes stay closed. */
+export const PressOutsideAfterARename: Story = { render: () => {
+  const [files, setFiles] = useState(few)
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <ClosableTabs label="Open files" tabs={files} value={files[0]?.value ?? null} onValueChange={calls.open} onClose={calls.close} onRename={(value, label) => { setFiles(files.map((one) => (one.value === value ? { ...one, label } : one))) }} />
+      <Button size="sm" onClick={() => { calls.move(files.map((one) => one.label)) }}>Save</Button>
+      <Button size="sm" onClick={() => { setFiles([]) }}>Close all</Button>
+    </div>
+  )
+}, play: async ({ canvas }) => {
+  await userEvent.dblClick(tab('plan.md'))
+  await userEvent.keyboard('mine')
+  await userEvent.click(canvas.getByRole('button', { name: 'Save' }))
+  await expect(calls.move.mock.calls).toEqual([[['mine.md', 'ideas.md', 'todo.txt']]])
+  await userEvent.dblClick(tab('mine.md'))
+  await userEvent.keyboard('lost')
+  await userEvent.click(canvas.getByRole('button', { name: 'Close all' }))
+  await frames()
+  await expect(names()).toEqual([])
 } }
 
 /** The bar follows the end of a long new name. */

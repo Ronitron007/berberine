@@ -64,7 +64,8 @@ function focusMarks(page) {
     }
     const problems = new Set()
     for (const control of document.querySelectorAll('#storybook-root :is(a[href], button, input, select, textarea, [tabindex])')) {
-      if (control.tabIndex < 0) continue
+      // The arrow keys reach the other tabs of a bar and the other controls of a Toolbar, which have the tabindex -1.
+      if (control.tabIndex < 0 && (control.closest('[aria-hidden=true]') !== null || control.closest('[role=tablist], [role=toolbar], [role=radiogroup]') === null)) continue
       control.focus({ preventScroll: false })
       if (document.activeElement !== control || !control.matches(':focus-visible')) continue
       const name = `${control.tagName.toLowerCase()} "${(control.getAttribute('aria-label') ?? control.textContent ?? '').trim().slice(0, 30)}"`

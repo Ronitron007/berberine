@@ -1,7 +1,7 @@
 import { type createFocusRecovery, isComposing } from "@ui-sdk/core";
 import { TabsTab } from "@ui-sdk/react/tabs";
 import { XIcon } from "lucide-react";
-import { type KeyboardEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { clsx } from "clsx";
 
@@ -110,10 +110,11 @@ interface NameProps {
 }
 
 /**
- * Runs `end` when the focus leaves the field. When a press did that, `end` waits for the click of the press: the end of the
- * rename moves the next tabs, and the click would miss the tab that a person pressed.
+ * Runs `end` when the focus leaves the field. When a press in the bar did that, `end` waits for the click of the press: the
+ * end of the rename moves the next tabs, and the click would miss the tab that a person pressed. Nothing outside the bar
+ * moves, so a press there, such as on a Save button, finds the new name.
  */
-function useLeave(end: () => void) {
+function useLeave(field: RefObject<HTMLElement | null>, end: () => void) {
   const pressed = useRef(false);
   const waits = useRef(false);
   const latest = useRef(end);
@@ -124,7 +125,10 @@ function useLeave(end: () => void) {
       waits.current = false;
       latest.current();
     };
-    const down = () => { pressed.current = true; };
+    const down = (event: globalThis.PointerEvent) => {
+      const bar = field.current?.closest("[data-brne=closable-tabs]");
+      pressed.current = event.target instanceof Node && bar?.contains(event.target) === true;
+    };
     const up = () => {
       pressed.current = false;
       setTimeout(finish, 0);
@@ -136,9 +140,10 @@ function useLeave(end: () => void) {
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
-      finish();
+      // The page closed the tab in that time, and the name goes with it.
+      waits.current = false;
     };
-  }, []);
+  }, [field]);
   return () => {
     if (pressed.current) waits.current = true;
     else latest.current();
@@ -160,7 +165,7 @@ function Name({ label, onEnd }: NameProps) {
     const next = text.trim();
     onEnd(next === "" || next === first ? null : next, left);
   };
-  const leave = useLeave(() => { end(true); });
+  const leave = useLeave(field, () => { end(true); });
   return (
     <input
       ref={field}
