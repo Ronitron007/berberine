@@ -378,6 +378,8 @@ const WM_NATIVE_MENU_ITEMS = JSON.stringify([
 ])
 /** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
+/** The folder of the screenshots of `checkWidget`: the window of the slug with its header, in each skin. */
+const WIDGET_SKIN_SHOTS = join(tmpdir(), 'berberine-widget-skin')
 /** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
 const connectHome = join(temp, 'os-home')
 const connectBin = join(temp, 'connect-bin')
@@ -3856,8 +3858,6 @@ async function checkLog(deadline) {
   return 'log: the output of the app has no ctx.logger line of @berberine/mcp'
 }
 
-/** The folder of the screenshots of `checkWidget`: the window of the slug with its header, in each skin. */
-const WIDGET_SKIN_SHOTS = join(tmpdir(), 'berberine-widget-skin')
 
 /**
  * skins.main_pages: one step on the window of `slug` in Electron main. `watch` records each fill that Electron main sets
