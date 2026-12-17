@@ -27,6 +27,7 @@ import {
   ChoiceSend, sendWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
 import { WidgetWindowBars } from './berberine-window-bar.ts'
+import { followSkinFill } from './berberine-skin.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
 import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
@@ -329,7 +330,8 @@ export class DesktopWidgetWindows {
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
     })
     const page = new WebContentsView({ webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } })
-    page.setBackgroundColor('#FFFFFF')
+    // skins.surfaces: the page view has the card colour of the active skin, and follows a change of the skin.
+    followSkinFill(page, window)
     window.contentView.addChildView(page)
     page.setBounds(pageBounds(window.getContentBounds()))
     const contents = page.webContents

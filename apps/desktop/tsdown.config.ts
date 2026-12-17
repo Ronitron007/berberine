@@ -22,6 +22,18 @@ const preloadImports = { packages: new Set(['electron', 'events', 'timers', 'url
 
 const REPOSITORY_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
+/**
+ * skins.main_pages: Electron main takes the colours of the header and of each window fill from the skin source of the
+ * shell (`src/berberine-skin.ts`). tsc writes `src` to `lib/types`, one folder deeper, so the relative import of the
+ * skin source resolves here to the file, and rolldown puts its values in the main bundle. The packaged app needs no
+ * file of the shell.
+ */
+const SKIN_SOURCE = fileURLToPath(new URL('../../berberine/shell/src/skins.json', import.meta.url))
+const skinSourcePlugin = {
+  name: 'berberine-skin-source',
+  resolveId: (source: string) => source.endsWith('/berberine/shell/src/skins.json') ? SKIN_SOURCE : null,
+}
+
 /** Use the client environment this build already received, otherwise the repository's own version and commit. */
 const clientEnvironment = resolveClientBuildEnvironment(process.env.DSH_CLIENT_VERSION === undefined
   ? repositoryClientBuildEnvironment(REPOSITORY_ROOT, process.env)
@@ -55,7 +67,7 @@ export default defineConfig([
   },
   {
     entry: ['lib/types/main.js'],
-    plugins: [packagedImportsPlugin(mainProcessImports)],
+    plugins: [skinSourcePlugin, packagedImportsPlugin(mainProcessImports)],
     define: clientVersionDefine,
     onSuccess: async () => {
       await build({

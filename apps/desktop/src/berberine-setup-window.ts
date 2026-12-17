@@ -18,6 +18,7 @@ import { existsSync, linkSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { BrowserWindow, screen, type App, type Rectangle } from 'electron'
 import { widgetHost } from './berberine-origin.ts'
+import { followSkinFill } from './berberine-skin.ts'
 
 /** The page of the wizard: the fourth entry of the shared shell, on the widget origin of main. */
 export const SETUP_URL = `dsh-app://${widgetHost('main')}/widget/setup.html`
@@ -116,6 +117,8 @@ export class DesktopSetupWindow {
       webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
     })
     this.window = window
+    // skins.surfaces: the fill is the card colour of the active skin, and follows a change of the skin.
+    followSkinFill(window, window)
     // The outer size has the title bar: center the window after it exists.
     const outer = window.getBounds()
     window.setPosition(Math.round(area.x + (area.width - outer.width) / 2), Math.round(area.y + (area.height - outer.height) / 2))

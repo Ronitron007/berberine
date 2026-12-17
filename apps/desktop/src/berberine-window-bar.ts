@@ -31,6 +31,7 @@ import {
 import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 import { HeaderTip, headerPoint, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
+import { barSkinSheet } from './berberine-skin.ts'
 
 /** The space between the header and the left edge and the right edge of the window, in points. */
 const HEADER_PADDING = 4
@@ -83,18 +84,20 @@ const CHECK = lucide('<path d="M20 6 9 17l-5-5"/>', 14, 'check')
  * and ends with an ellipsis when it is cut. At rest the window button takes no space. The more button keeps its place
  * at rest, so the marks do not move when the controls show. After the operator clicks a mark off, the mark keeps its
  * place, with no ink, until the mouse leaves the header (`data-ghost`, set by the preload): a second click there does
- * nothing, so a double click on the mark does not minimise the window. The header has the colour of the page surface, `--card` of
- * `berberine/shell/page.css` (white), with no divider. The title has the secondary text colour, and the controls and
- * the mark are grey while another window has the focus (`window_manager.header`). The widget page sets no dark theme
- * (`data-ds-dark-theme`), so the header uses the light values also when macOS is dark, as the page does. The menu has
- * the popover surface and the hairline border of the widget page (`--popover` and `--border`). Each control and mark
+ * nothing, so a double click on the mark does not minimise the window. The header has the card colour of the skin, the
+ * `--card` of the widget page, with no divider. The title has the secondary text colour, and the controls and the mark
+ * are grey while another window has the focus (`window_manager.header`): a mix of the muted text and the card, because
+ * the secondary text and the muted text of a skin can have the same value. The menu has the popover
+ * colour and the hairline border of the skin. The sheet holds no colour value: Electron main writes a light block and a
+ * dark block from the skin source (`berberine-skin.ts`, `skins.surfaces`), and the dark block applies under
+ * `prefers-color-scheme: dark`, as on the widget page. Each control and mark
  * of the header has its tooltip in `data-tip`, not in `title`: Electron main shows it as the label of
  * `berberine-window-tips.ts`, also when the window has no focus.
  */
 const BAR_PAGE = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <style>
-:root{--surface:rgb(255,255,255);--pop:rgb(255,255,255);--fg:rgb(15,17,21);--secondary:rgb(97,102,107);--muted:rgb(129,133,140);--line:rgba(0,0,0,.1);--hover:rgba(38,49,72,.06)}
+${barSkinSheet()}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;user-select:none;-webkit-user-select:none;color:var(--fg);font:13px/18px -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 [data-bar=header]{position:fixed;top:0;left:0;right:0;box-sizing:border-box;height:${String(WIDGET_HEADER_HEIGHT)}px;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);column-gap:${String(TITLE_GAP)}px;align-items:center;padding:0 ${String(HEADER_PADDING)}px;background:var(--surface);color:var(--secondary);cursor:default}
 [data-bar=start],[data-bar=end]{display:flex;align-items:center}
@@ -110,7 +113,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-locked=true] [data-bar=lock-mark],[data-bar=lock-mark][data-ghost]{display:flex}
 [data-layer=normal] [data-bar=layer-mark][data-ghost],[data-locked=false] [data-bar=lock-mark][data-ghost]{opacity:0}
 [data-bar=window-button]:hover,[data-bar=more]:hover,[data-bar=layer-mark]:not([data-ghost]):hover,[data-bar=lock-mark]:not([data-ghost]):hover,[data-menu=true] [data-bar=more]{background:var(--hover);color:var(--fg)}
-[data-focused=false] [data-bar=header] button{color:var(--muted)}
+[data-focused=false] [data-bar=header] button{color:color-mix(in srgb,var(--muted) 55%,var(--surface))}
 [data-bar=menu]{display:none;position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;right:${String(WIDGET_MENU_INSET)}px;box-sizing:border-box;width:${String(WIDGET_MENU_WIDTH)}px;height:${String(WIDGET_MENU_HEIGHT)}px;padding:${String(MENU_PADDING)}px;background:var(--pop);border:1px solid var(--line);border-radius:8px}
 [data-menu=true] [data-bar=menu]{display:block}
 [role^=menuitem]{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:6px;width:100%;height:${String(MENU_ITEM_HEIGHT)}px;padding:0 8px 0 6px;border-radius:5px;cursor:default;white-space:nowrap}

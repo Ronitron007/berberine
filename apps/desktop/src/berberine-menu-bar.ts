@@ -12,6 +12,7 @@ import { Menubar } from 'electron-menubar'
 import { widgetHost } from './berberine-origin.ts'
 import { DETAIL_DEADLINE_MS, showPanelDetail } from './berberine-panel-detail.ts'
 import { SETUP_URL } from './berberine-setup-window.ts'
+import { followSkinFill } from './berberine-skin.ts'
 
 /** The page of the main widget on the widget origin of `main`: the second entry of the shared shell. */
 export const PANEL_URL = `dsh-app://${widgetHost('main')}/widget/main.html?slug=main`
@@ -143,6 +144,8 @@ export class DesktopMenuBar {
     this.menubar.on('before-load', () => {
       const panel = this.menubar.window
       if (panel === undefined) return
+      // skins.surfaces: the fill of the panel is the card colour of the active skin, and follows a change of the skin.
+      followSkinFill(panel, panel)
       // first_run.wizard.reopen: the button Setup guide of the Connect tab opens the setup page; Electron main opens the
       // setup window in its place. Each other window is denied.
       panel.webContents.setWindowOpenHandler((details) => {
