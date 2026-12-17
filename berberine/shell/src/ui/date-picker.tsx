@@ -114,6 +114,7 @@ function Month({ label }: { label: string }) {
 /**
  * A field with a calendar, for one date or a range. It shows and reads dates in the order of the language of the computer, and it also reads
  * `YYYY-MM-DD`. It has no time of day, and it can not take several separate days.
+ * @program later: programs.controls
  */
 function DatePicker({ label, hideLabel = false, min, max, help, error, disabled = false, className, ...choice }: DatePickerProps) {
   const locale = pageLocale();

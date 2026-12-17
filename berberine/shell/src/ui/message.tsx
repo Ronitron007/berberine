@@ -26,7 +26,7 @@ export interface MessageProps {
   className?: string;
 }
 
-/** One post in a chat or a thread, of a person or a model. */
+/** One post in a chat or a thread, of a person or a model. @program later: programs.facts */
 function Message({ author, avatar, time, children, quote, actions, className }: MessageProps) {
   const name = useId();
   return (

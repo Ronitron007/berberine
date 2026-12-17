@@ -2,7 +2,10 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A text field of one line. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`. */
+/**
+ * A text field of one line. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`.
+ * @program Input
+ */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
   return (
     <input

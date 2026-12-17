@@ -123,7 +123,10 @@ function Row({ start, end, className }: { start: ReactNode; end: ReactNode; clas
   );
 }
 
-/** A box for a canvas or an svg, with room for tools and hints in its corners. */
+/**
+ * A box for a canvas or an svg, with room for tools and hints in its corners.
+ * @program none: It holds a drawing that code makes. A program has no drawing and no function to give.
+ */
 function Stage({ label, draw, children, topLeft, topRight, bottomLeft, bottomRight, className }: StageProps) {
   const box = useRef<HTMLDivElement>(null);
   const size = useSize(box);

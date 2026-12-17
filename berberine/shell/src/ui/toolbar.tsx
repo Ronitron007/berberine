@@ -24,7 +24,7 @@ export interface ToolbarProps {
   className?: string;
 }
 
-/** A row of small buttons that belong together, with one Tab stop. */
+/** A row of small buttons that belong together, with one Tab stop. @program later: programs.frame */
 function Toolbar({ label, children, disabled = false, className }: ToolbarProps) {
   return (
     <ToolbarRoot

@@ -27,7 +27,7 @@ export interface SliderProps {
   className?: string;
 }
 
-/** A thumb on a track, to choose a number by its place and not by its exact value. */
+/** A thumb on a track, to choose a number by its place and not by its exact value. @program Slider */
 function Slider({ label, min, max, step = 1, value, onValueCommit, disabled = false, className }: SliderProps) {
   const labelId = useId();
   const { moving, move, ends } = useGesture();

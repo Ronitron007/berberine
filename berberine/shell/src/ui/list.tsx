@@ -43,7 +43,7 @@ export interface ListRowProps {
   className?: string;
 }
 
-/** A list of items of one kind. */
+/** A list of items of one kind. @program later: programs.facts */
 function List({ label, children, className }: ListProps) {
   return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
 }

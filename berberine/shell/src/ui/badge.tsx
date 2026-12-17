@@ -29,7 +29,7 @@ const badgeVariants = cva(
   },
 );
 
-/** A small label with a tone, such as "Draft" or "Failed". */
+/** A small label with a tone, such as "Draft" or "Failed". @program Badge */
 function Badge({
   className,
   variant = "default",

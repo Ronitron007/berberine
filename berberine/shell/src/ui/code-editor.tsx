@@ -171,7 +171,7 @@ function useEditor(box: RefObject<HTMLElement | null>, text: string, settings: E
   return editor;
 }
 
-/** Code with line numbers and colours. A person can read it, or change it too. */
+/** Code with line numbers and colours. A person can read it, or change it too. @program later: programs.frame */
 function CodeEditor({ label, value, onValueChange, language, readOnly = false, wrap = false, line, flush = false, className }: CodeEditorProps) {
   const box = useRef<HTMLDivElement>(null);
   const help = useId();
