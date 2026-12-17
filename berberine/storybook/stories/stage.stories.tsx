@@ -158,6 +158,7 @@ export const PointerThrough: Story = { args: { topLeft: <Text size="xs" muted>Tu
 /** A long hint wraps beside the tools, and a slot with nothing in it takes no room. */
 export const LongSlots: Story = { args: { topLeft: 'A long hint that does not fit beside the tools of the other corner, so it wraps', topRight: zoom, bottomLeft: false, bottomRight: 'Averylongwordwithnospaceinitthatgoesonandonandonandon and more' }, play: async () => {
   await drawn()
+  await expect([...stage().children].slice(1).map((row) => row.childElementCount)).toEqual([2, 1])
   const edge = stage().getBoundingClientRect().right
   for (const part of stage().querySelectorAll('*')) {
     await expect(part.getBoundingClientRect().right).toBeLessThanOrEqual(edge)
