@@ -269,7 +269,7 @@ When the mode is off:
 
 - how to see the page: `widget_describe`, and the window of the widget
 
-The page guide does not repeat the guide of the program language. It tells the agent to read the guide of the mode `create` for that. The page guide has at most 8,000 characters.
+The page guide does not repeat the guide of the program language. It tells the agent to read the guide of the mode `create` for that. The page guide has at most 8,000 characters without the list of the parts (`component_reuse.use.guide`).
 
 ### Decisions of the free hour `agent_library.guide.decisions`
 

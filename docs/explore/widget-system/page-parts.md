@@ -2,6 +2,8 @@
 
 This list is the input of `docs/specs/kit-components.md`. A sub-agent made it on 2026-12-17 from a read of the code at `78975cd877` and of the widgets of the operator. It ran no app and no control.
 
+On 2026-12-17, the units of `kit_components.plan` put 33 of these components into the kit (`1424a90baa`). The column "Today", the counts, and the gaps below show the state after them. The other notes keep the state before them.
+
 ## How to read the tables `page_parts.key`
 
 **Page-only**: the component takes props and gives callbacks. It calls no widget action and needs no host code. A component can take `busy` or `error` as a prop and still be page-only.
@@ -50,17 +52,17 @@ This list is the input of `docs/specs/kit-components.md`. A sub-agent made it on
 | Content | 5 | 4 | 1 | 10 |
 | **All** | **43** | **30** | **23** | **96** |
 
-Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from Radix. In total, 73 are missing, 18 are in the kit, and 5 must move from Radix. 6 kit rows are program only: Empty, Stat, List, BarChart, LineChart, Text.
+Of the 43 `first` rows, 40 are in the kit, 2 must move from Radix, and 1 is missing: the Field. In total, 47 are in the kit, 5 must move from Radix, and 44 are missing. 2 kit rows are program only: BarChart and LineChart. A page can draw them as children of its own component.
 
 ## Press `page_parts.press`
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
 | Button | Runs a callback. Variants, sizes, icon only, link look, busy state. | `button` | in kit | ask, board, canvas3d, codex-chess, council, health-compass, mulla-daily, music, notes, tracker, visualizer-3d | first |
-| Toggle | One button that stays pressed until the next press. | `toggle` | missing | music, notes, tracker, visualizer-3d | first |
-| Toolbar | Row of controls with one tab stop and arrow keys. | `toolbar` | missing | code-viewer, music, notes, tracker, visualizer-3d | first |
-| CopyButton | Copies a text, then says "Copied" for a moment. | `button` | missing | health-compass, mulla-daily | first |
-| ConfirmButton | Asks once more in place, then gives the callback. | `button` | missing | council, tracker | first |
+| Toggle | One button that stays pressed until the next press. | `toggle` | in kit | music, notes, tracker, visualizer-3d | first |
+| Toolbar | Row of controls with one tab stop and arrow keys. | `toolbar` | in kit | code-viewer, music, notes, tracker, visualizer-3d | first |
+| CopyButton | Copies a text, then says "Copied" for a moment. | `button` | in kit | health-compass, mulla-daily | first |
+| ConfirmButton | Asks once more in place, then gives the callback. | `button` | in kit | council, tracker | first |
 | Menu | List of actions from a button or a right click. | `menu` | missing | none | next |
 | CommandPalette | Search field over a list of actions. | `command` | missing | none | later |
 
@@ -74,10 +76,10 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 |---|---|---|---|---|---|
 | Field | Label, help text, and error around any control. | `field` | missing | health-compass, tracker | first |
 | Input | One line of text, with optional icon, unit, or clear button. | `input` | in kit | ask, board, health-compass, notes, tracker | first |
-| Textarea | Many lines of text. Grows with the text. | `textarea` | missing | ask, board, council, health-compass, tracker | first |
-| Composer | Textarea with send button, Command+Enter, and a slot for a quote. | `textarea` | missing | ask, board, council, tracker | first |
-| NumberInput | Number with step buttons, limits, and a unit. | `number-input` | missing | ask, health-compass | first |
-| DatePicker | One date or a range, typed or picked from a month. | `date-picker` | missing | ask, health-compass | first |
+| Textarea | Many lines of text. Grows with the text. | `textarea` | in kit | ask, board, council, health-compass, tracker | first |
+| Composer | Textarea with send button, Command+Enter, and a slot for a quote. | `textarea` | in kit | ask, board, council, tracker | first |
+| NumberInput | Number with step buttons, limits, and a unit. | `number-input` | in kit | ask, health-compass | first |
+| DatePicker | One date or a range, typed or picked from a month. | `date-picker` | in kit | ask, health-compass | first |
 | SearchInput | Input that filters: icon, clear, match count, Escape to empty. | `input` | missing | tracker | next |
 | TimeInput | Time of day, typed one part at a time. | `time-input` | missing | health-compass | next |
 | TagInput | Several values as chips, picked or typed, each removable. | `combobox` | missing | board | next |
@@ -97,8 +99,8 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 |---|---|---|---|---|---|
 | Checkbox | Box with a label: on, off, or partly on. | `checkbox` | on Radix, must move | ask, health-compass | first |
 | Select | One value from a popup list. | `select` | in kit | board, health-compass, visualizer-3d | first |
-| SegmentedControl | One of 2 to 5 short options. Exactly one is on. | `segmented-control` | missing | board, council, health-compass, mulla-daily, music, tracker | first |
-| ChipGroup | Wrapping chips: none, one, or many on. Optional dot and count. | `toggle` | missing | board, health-compass, music | first |
+| SegmentedControl | One of 2 to 5 short options. Exactly one is on. | `segmented-control` | in kit | board, council, health-compass, mulla-daily, music, tracker | first |
+| ChipGroup | Wrapping chips: none, one, or many on. Optional dot and count. | `toggle` | in kit | board, health-compass, music | first |
 | Slider | Number in a range, with a thumb. | `slider` | in kit | ask, visualizer-3d | first |
 | Switch | Turns one setting on or off at once. | `switch` | on Radix, must move (file exists, not in the set) | none | next |
 | CheckboxGroup | Several answers from a short list, with one value. | `checkbox` | missing | ask | next |
@@ -123,12 +125,12 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
 | Tabs | A few fixed views in one space. Optional count on a tab. | `tabs` | on Radix, must move (file exists, not in the set) | health-compass, tracker | first |
-| ClosableTabs | Open files as tabs: open, close, add, rename, drag to a new order, scroll to active. | `tabs` | missing | code-viewer, notes | first |
-| PrevNext | Previous, position, next, and a jump back to now. | `button` | missing | code-viewer, codex-chess, mulla-daily, visualizer-3d | first |
+| ClosableTabs | Open files as tabs: open, close, add, rename, drag to a new order, scroll to active. | `tabs` | in kit | code-viewer, notes | first |
+| PrevNext | Previous, position, next, and a jump back to now. | `button` | in kit | code-viewer, codex-chess, mulla-daily, visualizer-3d | first |
 | Breadcrumb | Path of the parents. Shortens in the middle. | markup only | missing | tracker | next |
 | Pagination | Numbered pages of a long list. | `pagination` | missing | none | later |
 
-- The docs of UI SDK Tabs show no close button in a tab. A button inside a tab is bad for the keyboard, so `ClosableTabs` needs a short spike (inferred).
+- In `ClosableTabs`, the close button stands beside the tab, so there is no button in a button. The key Delete also closes the tab.
 
 - `ClosableTabs` also has the drag and the rename. Rohan asked for both on 2026-12-17, in this one component.
 
@@ -142,17 +144,17 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 
 - No widget has both today. Code viewer has the drag (`page/tabs.tsx`, host action `move`). Notes has the rename (`page/library.tsx`, host action `rename`).
 
-- `@ui-sdk/core` 0.1.0-beta.20 exports `createReorder`, a helper for a drag to a new order. A page can not import `@ui-sdk/*`. A part of the shell can, so look at `createReorder` first in the spike. Nobody ran it in a part yet.
+- `@ui-sdk/core` 0.1.0-beta.20 exports `createReorder`, a helper for a drag to a new order. It scrolls the page below the bar when the pointer leaves the bar. Thus `ClosableTabs` uses only `bindDrag` of UI SDK, and has its own places, mark, and scroll.
 
 ## Layout `page_parts.layout`
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
-| Page | Fills the window: fixed top, scrolling middle, fixed bottom. | markup only | missing | code-viewer, council, health-compass, mulla-daily, notes, tracker | first |
+| Page | Fills the window: fixed top, scrolling middle, fixed bottom. | markup only | in kit | code-viewer, council, health-compass, mulla-daily, notes, tracker | first |
 | Card | Plate that groups parts of one thing. | markup only | in kit | ask, board, council, health-compass, tracker | first |
 | SectionHeader | Title with optional count, note, and actions at the right. | markup only | in kit (as `CardHeader`, with no count) | board, council, health-compass, tracker | first |
-| Collapsible | One panel that opens and closes from its heading. | `collapsible` | missing | board, health-compass, music, visualizer-3d | first |
-| SplitView | Main area and side list. The side closes in narrow windows. | `resizable` | missing | tracker, visualizer-3d | first |
+| Collapsible | One panel that opens and closes from its heading. | `collapsible` | in kit | board, health-compass, music, visualizer-3d | first |
+| SplitView | Main area and side list. The side closes in narrow windows. | `resizable` | in kit | tracker, visualizer-3d | first |
 | ScrollArea | Scroll box with edge fades. Can follow the newest item. | `scroll-area` | missing | council | next |
 | Accordion | Set of panels with one shared state and "expand all". | `accordion` | missing | health-compass | next |
 | Separator | Thin line between groups. | `separator` | on Radix, must move | none | next |
@@ -164,7 +166,7 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
-| Tooltip | Names a control or shows cut text, in few words. | `tooltip` | missing | ask, board, code-viewer, council, music, notes, tracker, visualizer-3d | first |
+| Tooltip | Names a control or shows cut text, in few words. | `tooltip` | in kit | ask, board, code-viewer, council, music, notes, tracker, visualizer-3d | first |
 | Popover | Small box next to its trigger, with any content. | `popover` | in kit | codex-chess | next |
 | HoverCard | More detail on hover, with no press. | `hover-card` | missing | tracker | next |
 | Dialog | Modal box for one focused task. | `dialog` | in kit | none | later |
@@ -180,9 +182,9 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
 | Alert | Message with a tone, optional buttons, and optional close. | markup only | in kit | ask, board, code-viewer, codex-chess, council, health-compass, mulla-daily, music, notes, tracker, visualizer-3d | first |
-| StatusLine | One quiet line, such as "Saved". A screen reader hears it. | markup only | missing | codex-chess, health-compass, music, notes, tracker | first |
-| Empty | Icon, one line, and one action when there is nothing. | markup only | in kit (program only) | ask, board, canvas3d, council, notes, tracker, visualizer-3d | first |
-| Skeleton | Grey shapes of the final layout while data loads. | markup only | missing | board, canvas3d, music, portrait, tracker, visualizer-3d | first |
+| StatusLine | One quiet line, such as "Saved". A screen reader hears it. | markup only | in kit | codex-chess, health-compass, music, notes, tracker | first |
+| Empty | Icon, one line, and one action when there is nothing. | markup only | in kit | ask, board, canvas3d, council, notes, tracker, visualizer-3d | first |
+| Skeleton | Grey shapes of the final layout while data loads. | markup only | in kit | board, canvas3d, music, portrait, tracker, visualizer-3d | first |
 | Progress | How far a task is, or that it runs. | `progress` | on Radix, must move | health-compass | next |
 | Spinner | Small turning mark for a short wait. | markup only | missing | none | next |
 | Toast | Short message that goes away, with optional Undo. | `toast` | missing | none | later |
@@ -195,13 +197,13 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
-| Icon | One Lucide icon at text size, silent or with a label. | markup only | missing | code-viewer, council, music, notes, tracker | first |
+| Icon | One Lucide icon at text size, silent or with a label. | markup only | in kit | code-viewer, council, music, notes, tracker | first |
 | Badge | Short word or count with a tone. | markup only | in kit | ask, board, council, health-compass, mulla-daily, tracker | first |
-| StatusDot | Small coloured dot with a hidden word. Can pulse. | markup only | missing | ask, board, council, music | first |
-| Avatar | Mark or initials, colour, and name of a person or model. | `avatar` | missing | board, council, tracker | first |
-| TimeText | "3 min ago", a clock time, or a countdown. Updates itself. | markup only | missing | board, council, music, tracker | first |
-| KeyValue | Pairs of a small label and its value. | markup only | missing | health-compass, tracker | first |
-| Stat | Key number with label, unit, change, and note. Up to hero size. | markup only | in kit (program only) | health-compass | next |
+| StatusDot | Small coloured dot with a hidden word. Can pulse. | markup only | in kit | ask, board, council, music | first |
+| Avatar | Mark or initials, colour, and name of a person or model. | `avatar` | in kit | board, council, tracker | first |
+| TimeText | "3 min ago", a clock time, or a countdown. Updates itself. | markup only | in kit | board, council, music, tracker | first |
+| KeyValue | Pairs of a small label and its value. | markup only | in kit | health-compass, tracker | first |
+| Stat | Key number with label, unit, change, and note. Up to hero size. | markup only | in kit | health-compass | next |
 | Meter | Value against its limit, as bar or ring. Warns when over. | `meter` | missing | health-compass | next |
 | Kbd | Key cap, such as Command+Enter. | markup only | missing | none | next |
 
@@ -217,9 +219,9 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
-| List | Stack of rows with thin lines, as a real list. | markup only | in kit (program only) | board, council, health-compass, music, tracker, visualizer-3d | first |
-| ListRow | Leading mark, title, note, trailing slot. Optional press and selected state. | markup only | missing | health-compass, tracker, visualizer-3d | first |
-| Message | One post: author, time, text, quote, and actions. | markup only | missing | board, council, tracker | first |
+| List | Stack of rows with thin lines, as a real list. | markup only | in kit | board, council, health-compass, music, tracker, visualizer-3d | first |
+| ListRow | Leading mark, title, note, trailing slot. Optional press and selected state. | markup only | in kit | health-compass, tracker, visualizer-3d | first |
+| Message | One post: author, time, text, quote, and actions. | markup only | in kit | board, council, tracker | first |
 | Timeline | Dated events in order, such as a log. | `timeline` | missing | music | next |
 | Tree | Items with children that open and close. | `tree` | missing | tracker | next |
 | Kanban | Columns by status, each with a count and cards. | markup only | missing | tracker | next |
@@ -250,11 +252,11 @@ Of the 43 `first` rows, 30 are missing, 11 are in the kit, and 2 must move from 
 
 | Component | What it does | UI SDK control | Today | Made by hand in | Order |
 |---|---|---|---|---|---|
-| Text | Text or heading in a few fixed sizes. | markup only | in kit (program only, as `TextContent`) | board, codex-chess, council, health-compass, mulla-daily, tracker | first |
-| ClampedText | First lines of a text, with "Show more" when cut. | markup only | missing | board, council | first |
-| CodeEditor | Code with line numbers and colours. Read only or editable. | markup only (CodeMirror) | missing | code-viewer, music | first |
-| PlayerBar | Play, skip, scrub, time, and speed. Gives callbacks only. | `slider` | missing | mulla-daily, visualizer-3d | first |
-| Stage | Box for a canvas, with corner slots for tools and hints. | markup only | missing | canvas3d, music, visualizer-3d | first |
+| Text | Text or heading in a few fixed sizes. | markup only | in kit | board, codex-chess, council, health-compass, mulla-daily, tracker | first |
+| ClampedText | First lines of a text, with "Show more" when cut. | markup only | in kit | board, council | first |
+| CodeEditor | Code with line numbers and colours. Read only or editable. | markup only (CodeMirror) | in kit | code-viewer, music | first |
+| PlayerBar | Play, skip, scrub, time, and speed. Gives callbacks only. | `slider` | in kit | mulla-daily, visualizer-3d | first |
+| Stage | Box for a canvas, with corner slots for tools and hints. | markup only | in kit | canvas3d, music, visualizer-3d | first |
 | CodeBlock | Short static code with a copy button. No CodeMirror. | markup only | missing | tracker | next |
 | Markdown | Agent text with headings, lists, links, and code. | markup only | missing | none | next |
 | HighlightText | Marks each match of a search in a text. | markup only | missing | tracker | next |
@@ -273,13 +275,13 @@ These gaps explain why a page skips a part that exists. All verified by a read.
 
 | Part | Gap |
 |---|---|
-| Stat, List, Empty, TextContent | Only OpenUI components in `library.tsx` and `components/`. A React page cannot use them as JSX. |
 | Dialog | The trigger takes text only. No `open` prop, so a form inside cannot close it after a save. |
 | Popover | It takes a custom trigger, but has no `open` prop, so a pick inside cannot close it. |
 | Select, Combobox, Slider | The visible label is required. A toolbar needs a hidden label. |
 | Checkbox | The React file is the box only. The label row is in the catalog. |
-| Badge | No tones for success, warning, and info. |
 | Alert | Always `role="alert"`. No buttons, no close. |
+| BarChart, LineChart | Only OpenUI components. A page can not import them. `ui/chart.tsx` needs the kit extra `recharts`. |
+| PlayerBar | The policy of a page has no `media-src`. Thus a page can play only a sound that it makes itself. |
 
 ## Not page-only `page_parts.not_page_only`
 

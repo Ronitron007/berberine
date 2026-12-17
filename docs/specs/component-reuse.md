@@ -38,13 +38,19 @@ The audit found that each page uses 0 shell parts (`reuse_audit.counts`). The ca
 
 - Ship the guide text of `ui_sdk.guide` and `design.agents` as one unit now. Do not wait for `ui_sdk.existing` and `ui_sdk.main_panel`. The guide names parts that exist today. When a later unit moves a part to UI SDK, its import path stays the same.
 
-- The library guide lists each file of `berberine/shell/src/ui/`, with its import path, its exports, and the props of its main export. A script makes the list from the files, as `berberine/shell/scripts/guide.ts` makes the catalog guide. Thus the list can not drift.
+- The library guide lists each file of `berberine/shell/src/ui/`, with its exports and one line that says what it is for.
+
+- `widget_guide` with the mode `library` and the argument `parts`, such as `["stat", "list"]`, gives the props of those files. It takes 1 to 20 names. The props of all files do not fit in one guide.
+
+- `berberine/shell/scripts/parts.ts` makes both from the files at the build. Thus they can not drift.
 
 - The example of "Define a component" composes shell parts. For example, it renders `Badge` of `ui/badge.tsx` and `Button` of `ui/button.tsx` in place of a raw `<p>`.
 
 - The guide adds one short section, "Build a whole app on a page". It says that one own component for the whole widget is fine. It tells the agent to build the controls of that component from the parts.
 
-- The library guide stays under 8,000 characters (`agent_library.guide.text`). The list of parts gives one line for each file.
+- The library guide has at most 8,000 characters without the list of the parts (`agent_library.guide.text`). On 2026-12-17 it has 7,999 without the list and 12,625 with it. Thus new text must take the place of old text.
+
+- The four rules of `design.agents` are not in the guide yet. They name glass classes that `glass.css` does not have. The unit that adds the classes adds the rules.
 
 ### The template `component_reuse.use.template`
 
@@ -58,15 +64,17 @@ The audit found that each page uses 0 shell parts (`reuse_audit.counts`). The ca
 
 - `useCall()` gives `call(action, args)`. The answer never throws. It is `{ ok: true, result }`, or `{ ok: false, message, code?, nextStep? }`.
 
-- The template child wraps its content in `CallProvider` with `root.toolProvider`. The library guide shows one control that calls an action and shows its own wait and refusal.
+- The core wraps each page in `CallProvider`, so the template child does not change. The library guide shows one control that calls an action and shows its refusal.
+
+- A result with `ok: false` and a `message` is a refusal, also with no `code`.
 
 - `@berberine/widget-kit` is already an allowed page import. Thus the page gates do not change.
 
 ### Icons `component_reuse.use.icons`
 
-- The shell exports the icons of `lucide-react` as `@berberine/shell/icons`. The file re-exports the package, so a page build keeps only the icons that the page imports (inferred, the unit checks it).
+- The shell exports the icons of `lucide-react` as `@berberine/shell/ui/icons.tsx`. The file re-exports the package, so a page build keeps only the icons that the page imports (inferred, the unit checks it).
 
-- The page gates add `@berberine/shell/icons` to the allowed imports. `lucide-react` is a dependency of the shell, so the kit core does not change.
+- `@berberine/shell/ui/*` is an allowed import, so the page gates do not change. `lucide-react` is a dependency of the shell, so the kit core does not change.
 
 - The library guide names the path and the Lucide name list (`lucide.dev/icons`). The field `window.icon` already uses Lucide names.
 

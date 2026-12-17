@@ -76,7 +76,7 @@ Another session reviewed this plan on 2026-12-15 against the comments of the ope
 
 | Point of the review | Evidence | Change |
 |---|---|---|
-| The guide of the mode `library` has 76 free characters of its 8,000 | The limit is in `tools/widgets-mcp.mjs` and `tools/widgets-create.mjs` (read). The count of 7,924 is the number of the review (not measured again). | The row `skins.guide_text` puts the token names in `page/styles.css` of the template, and one short line in the guide. |
+| The guide of the mode `library` has 1 free character of its 8,000 (2026-12-17) | `tools/widgets-mcp-library-guide.mjs` checks the limit, without the list of the parts. It measured 7,999. Thus a new line must take the place of an old one. | The row `skins.guide_text` puts the token names in `page/styles.css` of the template, and one short line in the guide. |
 | A release build between two units shows a mix of the two skins | `apps/desktop/src/main.ts` sets the theme source from the message `nativeThemeSet` (read) | `skins.build_source` sets the theme source to `light` and turns that handler off. The review named this way as one of three. The session chose it, and the operator can change it. |
 | The seed install can replace a widget that an agent installed under a seed slug | `seedWidgets` of `berberine/mcp/src/seed.ts` reads only the slug (read) | `skins.old_pages` has the rule of the seed folder. |
 
