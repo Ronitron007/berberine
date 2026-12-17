@@ -25,6 +25,7 @@ export interface TextProps {
 
 const SIZES = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-2xl" };
 
+/** Text or a heading in a few fixed sizes. */
 function Text({ children, heading, size = heading === undefined ? "sm" : "base", heavy = heading !== undefined, muted = false, className }: TextProps) {
   const Tag = heading === undefined ? "p" : (`h${String(heading)}` as "h2" | "h3" | "h4");
   return <Tag className={clsx("min-w-0 wrap-anywhere", SIZES[size], heavy && "font-semibold", muted && "text-muted-foreground", className)} data-brne="text">{children}</Tag>;

@@ -5,6 +5,7 @@
  * `kit_components.frame`, `kit_components.facts_records`, and `kit_components.content`, as the page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
+ * 3. The example of the page guide for agents (berberine/mcp/src/library-guide.ts) passes each gate with no warning.
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
  * Needs `corepack pnpm run build:artifacts` and `build:web` first. It starts no host and no app, and writes only in a
  * new folder in $TMPDIR, which it removes when each check passes.
@@ -193,25 +194,32 @@ try {
   const { runPageGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const plain = `<p className="text-xs" data-brne="note">{props.text}</p>`
   if (!LIBRARY.includes(plain)) throw new Error('the Note of tools/fixtures/page-widget.mjs changed')
-  const bundle = writePageWidget(join(work, 'bundle'), SLUG, {
+  const gates = async (slug, files) => {
+    const outcome = await runPageGates(
+      writePageWidget(join(work, slug), slug, files),
+      { slug, program: '', catalog: PAGE_CATALOG, answers: {} },
+      gateTools(),
+      () => Promise.resolve({ ok: true, diagnostics: [], warnings: [] }),
+      { slugDir: join(work, 'profile', slug), stagingRoot: join(work, 'profile', '.page-staging') },
+      appKit(),
+    )
+    return { outcome, open: outcome.gates.filter((gate) => !gate.ok || (gate.warnings?.length ?? 0) > 0) }
+  }
+  const { outcome, open } = await gates(SLUG, {
     'page/parts.tsx': PARTS,
     'page/library.tsx': `import { Parts } from './parts.tsx'\n${LIBRARY.replace(plain, `<div data-brne="note">{props.text}<Parts /></div>`)}`,
   })
-  const outcome = await runPageGates(
-    bundle,
-    { slug: SLUG, program: '', catalog: PAGE_CATALOG, answers: {} },
-    gateTools(),
-    () => Promise.resolve({ ok: true, diagnostics: [], warnings: [] }),
-    { slugDir: join(work, 'profile', SLUG), stagingRoot: join(work, 'profile', '.page-staging') },
-    appKit(),
-  )
-  const open = outcome.gates.filter((gate) => !gate.ok || (gate.warnings?.length ?? 0) > 0)
   check('a page with each component passes the page gates with no warning', open.length === 0 && outcome.build !== undefined, JSON.stringify(open))
   if (outcome.build !== undefined) {
     const built = join(work, 'profile', SLUG, outcome.build.name)
     const code = readdirSync(built, { recursive: true }).filter((file) => String(file).endsWith('.js')).map((file) => readFileSync(join(built, String(file)), 'utf8')).join('\n')
     check('the build holds the icon trash-2, and not the icon music', /["'`]trash-2["'`]/u.test(code) && !/["'`]music["'`]/u.test(code), `${String(code.length)} characters`)
   }
+  const guide = readFileSync(join(ROOT, 'berberine/mcp/src/library-guide.ts'), 'utf8')
+  const example = /## Define a component\n\n((?: {4}.*\n|\n)+)/u.exec(guide)?.[1]?.replaceAll(/^ {4}/gmu, '') ?? ''
+  const child = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/child.tsx'), 'utf8').replaceAll('__SLUG__', 'kit-guide')
+  const shown = await gates('kit-guide', { 'page/child.tsx': child, 'page/library.tsx': example })
+  check('the example of the page guide uses two parts of the kit, and passes the page gates with no warning', (example.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && shown.open.length === 0 && shown.outcome.build !== undefined, JSON.stringify(shown.open))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }

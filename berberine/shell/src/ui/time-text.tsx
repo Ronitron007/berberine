@@ -137,6 +137,7 @@ function createClock() {
 
 const sleep = createClock();
 
+/** A moment, an age, or a countdown that keeps itself right, such as "5 min ago". */
 function TimeText({ value, className, ...props }: TimeTextProps) {
   const kind = props.kind ?? "relative";
   const onEnd = props.kind === "countdown" ? props.onEnd : undefined;

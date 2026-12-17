@@ -24,6 +24,7 @@ const alertVariants = cva(
   },
 );
 
+/** A short message in a box, such as an error with its reason. */
 function Alert({
   className,
   variant,

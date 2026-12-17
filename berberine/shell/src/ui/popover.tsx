@@ -27,6 +27,7 @@ export interface PopoverProps {
   width?: string;
 }
 
+/** A button that opens a small box beside it, such as for options or help. */
 function Popover({ label, children, className, trigger, triggerClassName, defaultOpen, width }: PopoverProps) {
   return (
     <PopoverRoot defaultOpen={defaultOpen ?? false}>

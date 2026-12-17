@@ -38,6 +38,7 @@ function useChart() {
   return context;
 }
 
+/** The frame, the tooltip, and the legend of a Recharts chart, with the colours of the skin. */
 function ChartContainer({
   id,
   className,

@@ -40,6 +40,7 @@ export interface ComboboxProps {
   className?: string;
 }
 
+/** A field that finds one option of a long list as a person types. */
 function Combobox({ label, options, value, onValueChange, placeholder = "Search", disabled = false, className }: ComboboxProps) {
   const items = options.map((option) => ({ value: option.value, label: option.label, disabled: option.disabled === true }));
   return (

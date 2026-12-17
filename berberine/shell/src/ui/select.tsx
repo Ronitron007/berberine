@@ -37,6 +37,7 @@ export interface SelectProps {
   className?: string;
 }
 
+/** A button that opens a list of options, for one choice. */
 function Select({ label, options, value, onValueChange, placeholder = "Select", disabled = false, className }: SelectProps) {
   return (
     <SelectRoot

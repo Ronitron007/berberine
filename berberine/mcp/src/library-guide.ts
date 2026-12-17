@@ -1,20 +1,25 @@
 /**
  * The guide of the mode `library` (`agent_library.guide.text`): how an agent writes the page of a widget with its own
  * components. It does not repeat the guide of the program language: it sends the agent to the guide of the mode
- * `create` for that. It has at most 8,000 characters.
+ * `create` for that. It has at most 8,000 characters without the list of the parts (`kit_components.guide`), which
+ * `berberine/shell/scripts/parts.ts` makes from the parts.
  * @module @berberine/mcp/library-guide
  */
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
+import { z } from 'zod'
 import { ALLOWED_TEXT } from './page-gate.ts'
 
-/** The page guide. */
+/** The page guide. `widget_guide` puts the list of the parts in place of PARTS. */
 export const LIBRARY_GUIDE = `# Writing the page of a widget
 
-A widget can have its own page: React components that render its program. A widget with no page uses the shared page and its component set shadcn-widgets@1. This guide covers the page only. For the program language (OpenUI Lang), the widget API, and the components of the shell, call widget_guide with mode "create".
+A widget can have its own page: React components that render its program. A widget with no page uses the shared page and its component set shadcn-widgets@1. For the program language (OpenUI Lang), the widget API, and the components of the shell, call widget_guide with mode "create".
 
 Steps:
 1. Call widget_template and library_template with the same slug. Write the files into one folder: src/index.ts, and the five files under page/.
 2. In src/index.ts, set catalog in the widget definition to the CATALOG_ID of page/child.tsx.
-3. Add your components in page/library.tsx, and use them in the program.
+3. Build your components in page/library.tsx from the parts of the widget kit, and use them in the program.
 4. Call widget_install with the absolute folder path.
 
 ## The page folder
@@ -22,61 +27,94 @@ Steps:
 | File | Rule |
 |---|---|
 | page/index.html | Fixed. Do not change it. |
-| page/main.tsx | Fixed. It mounts the core with Child and CATALOG_ID of child.tsx, and imports styles.css. |
+| page/main.tsx | Fixed. It mounts your child, and imports styles.css. |
 | page/styles.css | The block from brne-core:begin to brne-core:end is fixed. Write your styles below it. |
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-The install compares the fixed files with the template. You can add more files in page/. Do not add a symbolic link, a PostCSS or Tailwind config file, @plugin, or @config. Tailwind classes work in each file of page/, with the DSH tokens of the shell, for example bg-card, text-muted-foreground, text-destructive, and border-border.
+You can add more files in page/. Do not add a symbolic link, a PostCSS or Tailwind config file, @plugin, or @config. Tailwind classes work in each file of page/, with the tokens of the shell, for example bg-card, text-muted-foreground, and border-border.
 
 ## The child and its catalog
 
 child.tsx exports two names:
-- Child: a React component with the props ChildProps of @berberine/widget-kit, { root: RootProps; children?: ReactNode }. Render <Renderer.Root {...root} library={library}>{children}</Renderer.Root>. root holds the props that the core makes: the response, the tool provider, the query loader, and the handlers. children holds the content, the refresh bridge, and the program errors. Keep both.
+- Child: a React component with the props ChildProps of @berberine/widget-kit. It renders <Renderer.Root {...root} library={library}>{children}</Renderer.Root>. The core makes root and children. Keep both.
 - CATALOG_ID: the id of the component set of your library. The template gives <slug>@1.
 
 Set the same id as catalog in the widget definition:
 
     ctx.widgets.register({ slug: SLUG, title: 'My widget', catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
 
-The page refuses a program with another catalog. A definition with no catalog has shadcn-widgets@1. In the app, the render check then fails the install with wrong-catalog. A CLI host has no render check: the install passes with only the warning that the check was skipped, and the page refuses the program later, in the window of the app. When you remove a component, or change its props so that an old program breaks, give a new id, for example my-widget@2, in both places.
+The page refuses a program with another catalog. A definition with no catalog has shadcn-widgets@1. When you remove a component, or change its props so that an old program breaks, give a new id, for example my-widget@2, in both places.
 
 ## Allowed imports
 
 A file in page/ may import only: ${ALLOWED_TEXT}, and files in page/.
 - @berberine/shell/library gives widgetLibrary, the set shadcn-widgets@1. Its root is Card. The create guide lists its components.
-- @berberine/shell/ui/<file> gives a shadcn piece, for example @berberine/shell/ui/button.tsx. @berberine/shell/components/<file> gives an OpenUI component of the shell, for example @berberine/shell/components/card-header.tsx.
-An import of a package that does not resolve fails the type gate. Another import that is not on the list installs with a warning.
+- @berberine/shell/ui/<file> gives a part of the widget kit, and @berberine/shell/components/<file> an OpenUI component of the shell.
+
+## The parts of the widget kit
+
+Build each control of the page from these parts. Then the widgets look and act the same, there are fewer bugs, and there is less code to write. Write a part of your own only for what is not here.
+- Import a part by its file: import { Stat } from '@berberine/shell/ui/stat.tsx'.
+- Before you use a part, call widget_guide with mode "library" and parts, for example ["stat", "list"]. It gives the props.
+- Your component owns each value. A part shows the value that you give it, and calls back when a person changes it, for example onValueChange.
+- The parts have their own look in light and dark. Use className for layout only, for example a width. A view has one Button of the variant "default". The other ones are "outline" or "ghost".
+
+PARTS
 
 ## Define a component
 
+    import { useState } from 'react'
     import { defineComponent } from '@openuidev/react-lang'
     import { z } from 'zod'
     import { widgetLibrary } from '@berberine/shell/library'
+    import { Button } from '@berberine/shell/ui/button.tsx'
+    import { Stat } from '@berberine/shell/ui/stat.tsx'
+    import { useCall } from '@berberine/widget-kit'
 
-    const Note = defineComponent({
-      name: 'Note',
-      description: 'One short line of text. tone: "info" | "warn".',
-      props: z.object({ text: z.string(), tone: z.enum(['info', 'warn']).optional() }),
-      component: ({ props }) => <p className="text-xs">{props.text}</p>,
+    const Steps = defineComponent({
+      name: 'Steps',
+      description: 'The steps of today, and a button that adds some.',
+      props: z.object({ count: z.number().nullable() }),
+      component: function Steps({ props }) {
+        const call = useCall()
+        const [refusal, setRefusal] = useState('')
+        const add = async () => {
+          const answer = await call('add', { by: 100 })
+          setRefusal(answer.ok ? '' : answer.message)
+        }
+        return (
+          <div className="flex flex-col items-start gap-2">
+            <Stat label="Steps" value={props.count?.toLocaleString() ?? '–'} note={refusal} />
+            <Button size="sm" onClick={() => { void add() }}>Add 100</Button>
+          </div>
+        )
+      },
     })
 
     export const library = widgetLibrary.extend({
-      components: { add: [{ component: Note, slots: ['Card.children', 'List.children'] }] },
+      components: { add: [{ component: Steps, slots: ['Card.children', 'List.children'] }] },
     })
 
-In the program: Card([CardHeader("Title"), Note("Saved", "info")]).
-- props is a zod object. The order of its keys is the order of the arguments in the program. Put the optional props last.
-- description goes into the guide of the program. Keep it short, and name the values of each enum.
+The program reads the state with a Query and gives it to the component:
+
+    root = Card([CardHeader("Today"), Steps(s.count)])
+    s = Query("get", {}, {count: null})
+
+- At first, each field of a Query is null, also with a default, and a component that reads into null throws. Make the prop nullable, and show a Skeleton or a dash for null.
+- useCall() gives call(action, args), which runs an action of src/index.ts. It never throws. The answer is { ok: true, result } or { ok: false, message }: show the message. After a change, the queries run again.
+- The page gets nothing from another address, also no image, font, or sound. The host half can fetch, and give an image as a data: URL.
+- The order of the keys in props is the order of the arguments in the program. Put the optional ones last.
+- description goes into the guide of the program. Keep it short.
 - slots puts the component in the children of a parent, as "Parent.prop". Give each slot where the program uses it.
-- A component with children has a prop such as children: z.array(z.union([A.ref, B.ref])), and renders them with renderNode(props.children).
-- extend can also override a component of the shell (override: [component]) or remove one by name (remove: ['Name']).
-- For an action prop, use action() of @openuidev/react-lang and call useTriggerAction(). For an input bound to a $variable, use reactive() and useStateField(). The Button and Input of @berberine/shell/library do this.
-- Data comes from the program, not from fetch. Read the state in the program with Query, and change it with Mutation.
+
+## Build a whole app on a page
+
+One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. For a list that opens a detail, show the List or the detail in the same place. Keep what the agent must see in the host state, and only the state of the view in React. It must work in a window of 320 px.
 
 ## The page gates
 
-When the folder has page/, widget_install and widget_reload run the page gates after the host gates (compile, lint, test). The first gate that fails stops the install. The answer has the code gate-failed, the gate, diagnostics, and nextStep. Nothing is installed, and the old bundle and its page stay.
+When the folder has page/, widget_install and widget_reload run the page gates after the host gates. The first gate that fails stops the install, and the old bundle and its page stay. The answer has the code gate-failed, the gate, diagnostics, and nextStep.
 
 | Gate | Refuses | Warns |
 |---|---|---|
@@ -87,21 +125,41 @@ When the folder has page/, widget_install and widget_reload run the page gates a
 
 The render check loads the built page in a hidden window of 320 by 300 px, with the program, the catalog, and the query answers of the test run. Each diagnostic starts with its code:
 - render-error: a component threw.
-- not-ready: the page did not reach ready in time, for example because of a loop at the top level.
+- not-ready: the page did not reach ready in time.
 - lost-core-styles: a style overrides a brne-core style of a page state.
 - wrong-catalog: CATALOG_ID of page/child.tsx is not the catalog of the widget.
 - load-failed: the check did not run.
-Its warnings: the body has no height, the content is wider than the window, and the page reported program errors. A CLI host has no render check: the install answer warns that it was skipped.
+Its warnings: the body has no height, the content is wider than the window, and the page reported program errors.
 
 ## See the page
 
-- The install answer gives the gates, the warnings, and page, the folder of the built page.
-- widget_describe gives the state, and source, the folder of the files. widget_call changes the state, and the page shows the new state.
-- The app shows one window for each widget. A widget with a page loads it at dsh-app://w-<slug>.widget/widget/<slug>/. Ask the user to look at the window.
-- The app puts a header of 28 px on top of each window. The page starts under the header, and the header never covers the page. The size in window is the size of the page. The header shows the title of the widget, so the page does not show the title again. A click on the more button of the header opens a menu of 184 by 132 px over the top-right corner of the page, 2 px under the header and 4 px from the right edge.
-- When the page fails two times in 60 s, its window shows the shared page with a notice. The shared page refuses the program of your catalog. Fix the page and install again.
-
-## The mode library
-
-The setting modes.library turns this mode off. Then library_template returns mode-off, and widget_install and widget_reload of a folder with page/ return mode-off. A bundle with no page/ installs as before, and a page that is installed keeps its window.
+- widget_screenshot gives an image of the window. Look at it after each install.
+- widget_describe gives the state, and source, the folder of the files. widget_call changes the state.
+- The app puts a header of 28 px with the title above the page, so the page does not show the title again.
+- When the page fails two times in 60 s, its window shows the shared page with a notice. Fix the page and install again.
 `
+
+/** A file that the build of the shell generated in its folder `dist/`. */
+export function shellFile(name: string): Promise<string> {
+  const require = createRequire(import.meta.url)
+  return readFile(join(dirname(require.resolve('@berberine/shell/package.json')), 'dist', name), 'utf8')
+}
+
+/** The argument `parts` of `widget_guide`. */
+export const PARTS_INPUT = z.array(z.string()).min(1).max(20).optional().describe('Only with mode library: the files of the parts of the widget kit whose props you need, for example ["stat", "list"].')
+
+/** The parts of the widget kit, from `berberine/shell/scripts/parts.ts`: the list, and the types of each part by the name of its file. */
+const partsSchema = z.object({ index: z.string(), parts: z.record(z.string(), z.string()) })
+
+/** The page guide with the list of the parts, or the types of the parts that an agent names (`kit_components.guide`). */
+export async function libraryGuide(names: string[] | undefined): Promise<Record<string, unknown>> {
+  const { index, parts } = partsSchema.parse(JSON.parse(await shellFile('parts.json')))
+  if (names === undefined) return { guide: LIBRARY_GUIDE.replace('PARTS', () => index) }
+  const asked = [...new Set(names.map((name) => name.replace(/\.tsx$/u, '')))]
+  const found = asked.filter((name) => Object.hasOwn(parts, name))
+  const unknown = asked.filter((name) => !Object.hasOwn(parts, name))
+  return {
+    parts: Object.fromEntries(found.map((name) => [`@berberine/shell/ui/${name}.tsx`, parts[name]])),
+    ...(unknown.length === 0 ? {} : { unknown, nextStep: `There is no part ${unknown.join(', ')}. Name a part by its file. The parts are: ${Object.keys(parts).join(', ')}.` }),
+  }
+}

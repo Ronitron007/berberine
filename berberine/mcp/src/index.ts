@@ -27,8 +27,7 @@ import { execFile } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname } from 'node:path'
 import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
@@ -60,7 +59,7 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
 import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, SERVER_INSTRUCTIONS } from './interact-guide.ts'
-import { LIBRARY_GUIDE } from './library-guide.ts'
+import { libraryGuide, PARTS_INPUT, shellFile } from './library-guide.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
 
@@ -311,6 +310,8 @@ An action is a query (reads the state) or a mutation (writes with w.update). The
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
 To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens or hides. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
+A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
+
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.
 2. Call widget_install with the absolute folder path. The gates compile, lint, type-check, and test-run the code.
@@ -339,9 +340,7 @@ The program is the UI text of the widget. Query("<action>", args, default) runs 
 
 /** The text of `widget_guide`: the widget API, then the OpenUI guide of the component set that the shell generated. */
 async function guideText(): Promise<string> {
-  const require = createRequire(import.meta.url)
-  const file = join(dirname(require.resolve('@berberine/shell/package.json')), 'dist', 'guide.md')
-  const openui = await readFile(file, 'utf8')
+  const openui = await shellFile('guide.md')
   return WIDGET_API_GUIDE.replace('TYPES', (await widgetTypesText()).trim()) + openui
 }
 
@@ -1052,7 +1051,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const widgets = ctx.widgets
     const records = ctx.widgetRecords
     const listInput = z.object({})
-    const guideInput = z.object({ mode: z.enum(MODE_NAMES) })
+    const guideInput = z.object({ mode: z.enum(MODE_NAMES), parts: PARTS_INPUT })
     const describeInput = z.object({ slug: z.string() })
     const callInput = z.object({
       slug: z.string(),
@@ -1213,10 +1212,10 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to show, hide, minimise, and move its window, and what a lock and chosen mean.',
+      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to show, hide, minimise, and move its window, and what a lock and chosen mean.',
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
-    }, tool(guideInput, async ({ mode }) => ({ mode, guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'library' ? LIBRARY_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }), {
+    }, tool(guideInput, async ({ mode, parts }) => ({ mode, ...(mode === 'library' ? await libraryGuide(parts) : { guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }) }), {
       invalidNextStep: 'Pass mode: interact, create, library, or window. berberine_modes lists the modes.',
     }))
 

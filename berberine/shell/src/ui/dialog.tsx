@@ -20,6 +20,7 @@ export interface DialogProps {
   className?: string;
 }
 
+/** A button that opens a box over the page, such as for a small form. */
 function Dialog({ label, title, children, className }: DialogProps) {
   return (
     <DialogRoot>
