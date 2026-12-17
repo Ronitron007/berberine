@@ -4,7 +4,7 @@ This plan implements `docs/specs/kit-in-programs.md`. The process is `widget_mvp
 
 ## Order `kit_in_programs.plan.order`
 
-The units come in the order of the table. Each one needs the unit before it.
+The units come in the order of the table. Each one needs the unit before it. The unit `programs.guide_names` waits until the build stops at the guide limit.
 
 ## Units `kit_in_programs.plan.units`
 
@@ -14,6 +14,7 @@ The units come in the order of the table. Each one needs the unit before it.
 | `programs.facts` | `kit_in_programs.entries.facts` except `CodeEditor`, the icon data, and the new arguments of `Stat`, `Empty`, `Badge`, and `Table` | `tests/program-entries.spec.mjs` draws one program for each entry with 0 program errors. An `Icon` draws its shape, and a wrong name logs it. A press on a `ListRow` from `@Each` runs the action of that row. | Give each `ListRow` the action of the first row. Then the press runs the wrong one. |
 | `programs.controls` | `kit_in_programs.entries.controls`, the draft rule, and the new arguments of `Button`, `Input`, and `Checkbox` | The same spec, with each control two times: with a `$variable`, and with a Query field and a `choice`. The Mutation must get the new value. A host write while a person types must not change the typed text. A refused `Composer` keeps its text. | Drop the draft at a host write. Then the typed text goes away. |
 | `programs.frame` | `kit_in_programs.entries.frame`, `CodeEditor`, the box of `Card`, and the error view over a `Page` | The same spec. Close, rename, and move of `ClosableTabs` must each send their data to a Mutation. `tools/ui-sdk-load.mjs` with the new CodeMirror rule and the start limit. | Use the key `value` in the data of close. Then the Mutation gets no tab. |
+| `programs.guide_names` | `kit_in_programs.count.steps`: the guide lists names in groups, and `widget_guide` with the mode `create` gets `entries`. | `tests/parts-guide.spec.mjs`: the guide of a set of 200 entries stays below the limit. `tools/widgets-mcp.mjs`: `entries` gives the full line of each name, and an unknown name gives an error with a next step. | Put the full lines back in the guide. Then the set of 200 entries goes above the limit. |
 
 ## Checks of each unit `kit_in_programs.plan.checks`
 

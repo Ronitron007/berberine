@@ -188,9 +188,57 @@ The spike measured one page build of the template on a busy Mac:
 
 - The list of children prints as `Node`. Today five entries print the whole list.
 
-- `dist/guide.md` has 17,882 characters on `main`. The entries of the spike add 4,500 characters, before groups. The limit is 23,000 characters, and the build fails above it.
+- `dist/guide.md` has 17,882 characters on `main`. The entries of the spike add 4,500 characters, before groups. The limit is 23,000 characters, and the build fails above it. `kit_in_programs.count` tells what to do then.
 
 - The guide says that the root can be a `Page`.
+
+## How many entries fit `kit_in_programs.count`
+
+The operator asked on 2026-12-18 if a long list of components makes something slow, for example 200. A script measured three sets on a busy Mac with no app run. The sets have the 24 entries of `main`, 60 entries, and 200 entries. The entries above the 55 of the spike are copies of real entries, each with a copy of its part file.
+
+**The answer.** OpenUI has no limit. Nothing that a person sees gets slow at 200 entries when the heavy parts stay lazy. The guide that an agent reads is the first limit, and it comes at about 60 entries.
+
+### What was measured `kit_in_programs.count.numbers`
+
+| Cost | 24 | 60 | 200 |
+|---|---|---|---|
+| Make the library, its schema, and the parser, first time | 4.2 ms | 6.2 ms | 19.2 ms |
+| First draw of a small program, first time | 13.8 ms | 14.5 ms | 16.6 ms |
+| Draw a large program again | 2.3 ms | 2.2 ms | 2.1 ms |
+| Start of the built page, with lazy parts | 35 ms | 41 ms | 51 ms |
+| Start of the built page, with no lazy parts | 66 ms | 96 ms | 110 ms |
+| Start load, gzip, with lazy parts | 158 KB | 174 KB | 181 KB |
+| Start load, gzip, with no lazy parts | 349 KB | 534 KB | 598 KB |
+| Page build at an install, best time | 2.8 s | 4.0 s | 4.6 s |
+| Type check at an install, best time | 0.3 s | 0.2 s | 0.2 s |
+| OpenUI text of the guide | 18,400 characters | 23,600 characters | 49,900 characters |
+| Full answer of `widget_guide` with the mode `create` | 27,600 characters | about 33,000 | about 59,000 |
+
+- The source of `@openuidev/lang-core` and `@openuidev/react-lang` has no limit on the number of components. A set of 10,000 made-up components parsed a program with 0 errors, in 0.5 s for all steps.
+
+- Most of the build time between 24 and 60 comes from CodeMirror, not from the count.
+
+- The copies compress well. Thus the start load at 200 real entries is larger than 181 KB. It stays small only when each heavy part is lazy.
+
+### What each count needs `kit_in_programs.count.steps`
+
+- **Up to about 60 entries.** The guide gives the full line of each entry. The limit of 23,000 characters for `dist/guide.md` keeps the full answer at about 33,000 characters. Claude Code warns above 10,000 tokens, and 33,000 characters are 8,000 to 10,000 tokens by estimate.
+
+- **Above about 60 entries.** The build fails at the limit. Then the guide changes to a list of names in groups, and `widget_guide` with the mode `create` gets the argument `entries`. An agent sends the names that it wants, and the answer gives their full lines. The argument `parts` of the mode `library` works in this way today.
+
+- With the names only, the OpenUI text at 200 entries is about 16,000 characters by calculation. That is less than the text of the 24 entries today. An agent makes one more call for each widget.
+
+- The unit `programs.guide_names` builds this change. It starts when a new part reaches the limit, not before. The set of this spec is near the limit, so the first few parts after it can start the unit.
+
+- **At each count.** An entry with a heavy part stays lazy. The start limit of `kit_in_programs.load` finds a part that is not.
+
+### Open `kit_in_programs.count.open`
+
+- The time of the render gate and the time to open a real window. Only a run of the app can answer this.
+
+- Whether an agent picks worse components from 200 names than from 24. Only paid agent runs can answer this.
+
+- What Codex, Gemini, and Cursor do with a long tool answer. Not tested. The limits of Claude Code come from its documentation, and this spec did not test them.
 
 ## The check for the next part `kit_in_programs.check`
 
