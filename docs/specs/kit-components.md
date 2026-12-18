@@ -70,6 +70,57 @@ The order of the work is the column "Order" of `page_parts`. "First" means that 
 
 - Telemetry is off.
 
+## Status card `kit_components.status_card`
+
+| Direction | Source |
+|---|---|
+| Add a component for the status card, because agents make it by hand. | The operator, 2026-12-18 |
+
+### Why `kit_components.status_card.why`
+
+- Two agents made the same box by hand. The Message Board has it, and a trial agent made it again from a plain description of that board.
+
+- The box is one item of a feed. It has a colour edge for the state, a top row, a title, a body, and a row of actions.
+
+- The kit Card did not fit. Its padding is for a large panel, and it has no state colour.
+
+- Kit matching did not give the Card to either agent. The Card has `@match-none`, and the search did not find it for "container/card enclosure for each post".
+
+### The part `kit_components.status_card.part`
+
+- The file is `berberine/shell/src/ui/status-card.tsx`, with the export `StatusCard`. It only draws, so it is plain markup.
+
+- The outer element is an `<article>` with `data-brne="status-card"` and `data-slot="status-card"`.
+
+| Prop | Type | Use |
+|---|---|---|
+| `tone` | `"default"`, `"info"`, `"success"`, `"warning"`, or `"destructive"` | The colour of the edge. These are the tones of StatusDot. |
+| `top` | React node | The top row, such as a Badge, a StatusDot, and a TimeText. |
+| `title` | React node | The title of the item. |
+| `children` | React node | The body, such as a ClampedText and the refs. |
+| `actions` | React node | The bottom row, such as buttons and a Select. |
+| `muted` | boolean | Shows an archived item with less contrast. |
+
+- The other props of an `<article>` pass through. Use `className` only for layout.
+
+- The edge is a bar of 3 points inside the left side. The round corners clip the bar, so its ends stay straight. A left border on a round box curves at its ends.
+
+- The colour alone does not tell the state. Put a StatusDot with its word, or a Badge, in `top`.
+
+- The padding is 10 points, so a list of cards fits a window of 320 points.
+
+- The tag `@program` is `later: programs.frame`.
+
+### Kit matching `kit_components.status_card.match`
+
+- The words of `@match-words` include "status card", "post card", "item card", "task card", "card for each item", "container", and "enclosure".
+
+- The rule is `@match-rule tag=article`. Both cards that agents made were an `<article>`.
+
+- The search of "Ask first" must give `status-card` first for "card for each post" and for "container/card enclosure for each post".
+
+- The scan at install must give `status-card.tsx` for an `<article>`. A copied part with `data-slot="status-card"` gets no hint.
+
 ## Not in this spec `kit_components.out`
 
 - The move of Button, Input, Checkbox, Switch, Tabs, Progress, and Separator to UI SDK is `ui_sdk.existing`.
