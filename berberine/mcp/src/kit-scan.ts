@@ -63,7 +63,9 @@ function literalOf(initializer: ts.JsxAttributeValue | undefined): string | unde
   return undefined
 }
 
+/** The identifiers of an attribute value. JSX inside it is an element of its own, with its own names. */
 function collectNames(node: ts.Node, names: Set<string>): void {
+  if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) return
   if (ts.isIdentifier(node)) names.add(node.text)
   ts.forEachChild(node, (child) => { collectNames(child, names) })
 }
@@ -88,7 +90,7 @@ function elementOf(node: ts.JsxElement | ts.JsxSelfClosingElement, source: ts.So
 
 /**
  * Each JSX element of a file in source order, with its parent and children. JSX in an attribute, such as
- * `render={<button />}`, is not a child of the element: its parent is the parent of the element.
+ * `render={<button />}`, is a tree of its own, with no parent: it is a child of no element around it.
  */
 function elementsOf(source: ts.SourceFile): Element[] {
   const all: Element[] = []
@@ -97,7 +99,7 @@ function elementsOf(source: ts.SourceFile): Element[] {
       const element = elementOf(node, source, parent)
       all.push(element)
       const opening = ts.isJsxElement(node) ? node.openingElement : node
-      visit(opening.attributes, parent)
+      visit(opening.attributes, undefined)
       if (ts.isJsxElement(node)) for (const child of node.children) visit(child, element)
       return
     }
