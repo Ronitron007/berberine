@@ -1,11 +1,9 @@
 // The scan at install (spec `kit_matching`, S1-S5, section 3) on a fixture catalog with the rules of section 3. Unit 2
 // runs the same rows on the real dist/parts.json. Run: corepack pnpm exec vitest run --root berberine/mcp
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MAX_TSX_BYTES, scanWidgetPage } from '../src/kit-scan.ts'
+import { MAX_TSX_BYTES } from '../src/kit-scan.ts'
 import type { CompiledRule, ElementRef, PartsCatalog } from '../src/kit-types.ts'
+import { corpusScore, RULE_ROWS, scanWith, view } from './kit-cases.ts'
 
 /** The `@match-rule` tags of section 3, one string for each rule. */
 const RULES: Record<string, string[]> = {
@@ -60,51 +58,12 @@ const CATALOG: PartsCatalog = {
   meta: Object.fromEntries(Object.entries(RULES).map(([name, rules]) => [name, { name, exports: [], purpose: '', matchWords: [], rules: rules.map(compile), program: [] }])),
 }
 
-const view = (jsx: string) => `export function View({ items, kind, props, on }: any) {\n  return (\n    <>\n      ${jsx}\n    </>\n  )\n}\n`
 
-/** Scan a widget folder with these files, the paths relative to the folder. */
-async function scan(files: Record<string, string>, load = async () => CATALOG) {
-  const dir = await mkdtemp(join(tmpdir(), 'kit-scan-'))
-  for (const [path, text] of Object.entries(files)) {
-    await mkdir(dirname(join(dir, path)), { recursive: true })
-    await writeFile(join(dir, path), text)
-  }
-  return scanWidgetPage(dir, load)
-}
+const scan = (files: Record<string, string>, load = async () => CATALOG) => scanWith(files, load)
 const usesOf = async (jsx: string) => (await scan({ 'page/view.tsx': view(jsx) })).hints.map((hint) => hint.use)
 
 describe('rule rows of section 3 (S1)', () => {
-  it.each([
-    ['button', '<button onClick={on}>Go</button>', '<button>'],
-    ['toggle', '<button aria-pressed={on}>Pin</button>', '<button aria-pressed>'],
-    ['toggle', '<button data-active={on}>Bold</button>', '<button data-active>'],
-    ['segmented-control', '<div role="group"><button>A</button><button>B</button></div>', '<div role="group">'],
-    ['tabs', '<div role="tablist"><button role="tab">A</button></div>', '<div role="tablist">'],
-    ['select', '<select><option>a</option></select>', '<select>'],
-    ['textarea', '<textarea />', '<textarea>'],
-    ['composer', '<form><textarea /><button>Send</button></form>', '<form>'],
-    ['slider', '<input type="range" />', '<input type="range">'],
-    ['slider', '<input role="slider" />', '<input role="slider">'],
-    ['player-bar', '<audio src="a.mp3" />', '<audio>'],
-    ['player-bar', '<video src="a.mp4" />', '<video>'],
-    ['checkbox', '<input type="checkbox" />', '<input type="checkbox">'],
-    ['number-input', '<input type="number" />', '<input type="number">'],
-    ['date-picker', '<input type="date" />', '<input type="date">'],
-    ['input', '<input type="email" />', '<input>'],
-    ['switch', '<div role="switch" aria-checked={on} />', '<div role="switch">'],
-    ['alert', '<p role="alert">Bad</p>', '<p role="alert">'],
-    ['status-line', '<span role="status">Saved</span>', '<span role="status">'],
-    ['collapsible', '<details><summary>More</summary>Text</details>', '<details>'],
-    ['separator', '<hr />', '<hr>'],
-    ['toolbar', '<div role="toolbar"><span>B</span></div>', '<div role="toolbar">'],
-    ['table', '<table><tbody /></table>', '<table>'],
-    ['progress', '<progress value={1} />', '<progress>'],
-    ['progress', '<div role="progressbar" />', '<div role="progressbar">'],
-    ['dialog', '<dialog open>Hi</dialog>', '<dialog>'],
-    ['dialog', '<div role="dialog">Hi</div>', '<div role="dialog">'],
-    ['code-editor', '<pre contentEditable>x</pre>', '<pre contentEditable>'],
-    ['code-editor', '<code contentEditable>x</code>', '<code contentEditable>'],
-  ])('%s from %s', async (part, jsx, found) => {
+  it.each(RULE_ROWS)('%s from %s', async (part, jsx, found) => {
     const { hints } = await scan({ 'page/view.tsx': view(jsx) })
     expect(hints).toEqual([{ found, use: `${part}.tsx`, places: ['page/view.tsx:4:7'] }])
   })
@@ -218,44 +177,11 @@ describe('failure and size (S4)', () => {
   })
 })
 
-/** Labelled pages: each line holds one control, and the comment names the part that a hint on it must give, or none. */
-const CORPUS = [
-  ['<button onClick={on}>Save</button>', 'button'],
-  ['<button aria-pressed={on}>Pin</button>', 'toggle'],
-  ['<div role="group"><button aria-pressed={on}>A</button><button>B</button></div>', 'segmented-control'],
-  ['<div role="tablist"><button role="tab">A</button><button role="tab">B</button></div>', 'tabs'],
-  ['<form><input name="q" /><button>Search</button></form>', 'input button'],
-  ['<form><textarea /><button>Send</button></form>', 'composer'],
-  ['<div role="slider" aria-valuenow={1} />', ''],
-  ['<input type="hidden" name="id" />', ''],
-  ['<input type="radio" />', ''],
-  ['<span role="status">Saved</span>', 'status-line'],
-  ['<p role="alert">Failed</p>', 'alert'],
-  ['<div className="card"><h2>Title</h2></div>', ''],
-  ['<ul>{items.map((x: string) => <li key={x}>{x}</li>)}</ul>', ''],
-  ['<label><input type="checkbox" /> Done</label>', 'checkbox'],
-  ['<textarea value={kind} />', 'textarea'],
-  ['<select value={kind}><option>a</option></select>', 'select'],
-  ['<progress max={10} value={3} />', 'progress'],
-  ['<audio controls src="a.mp3" />', 'player-bar'],
-  ['<details><summary>More</summary><p>x</p></details>', 'collapsible'],
-  ['<button data-slot="button">Go</button>', ''],
-] as const
 
 describe('precision on a labelled set (S5)', () => {
-  it('gives at most 1 wrong hint in 10', async () => {
-    let total = 0
-    let wrong = 0
-    for (const [jsx, label] of CORPUS) {
-      const left = label === '' ? [] : label.split(' ').map((part) => `${part}.tsx`)
-      const { hints } = await scan({ 'page/view.tsx': view(jsx) })
-      for (const use of hints.flatMap((hint) => hint.places.map(() => hint.use))) {
-        total += 1
-        if (left.includes(use)) left.splice(left.indexOf(use), 1)
-        else wrong += 1
-      }
-      expect(left).toEqual([])
-    }
+  it('gives at most 1 wrong hint in 10, and misses no labelled control', async () => {
+    const { total, wrong, missed } = await corpusScore(async () => CATALOG)
+    expect(missed).toEqual([])
     expect(total).toBeGreaterThan(10)
     expect(wrong / total).toBeLessThanOrEqual(0.1)
   })
