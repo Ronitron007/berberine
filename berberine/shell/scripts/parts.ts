@@ -110,7 +110,8 @@ function matchOf(comment: ts.JSDoc | undefined): Pick<PartMeta, 'matchWords' | '
   if (problem !== undefined) return problem
   if (rules.length > 0 && none.length > 0) return 'has both @match-rule and @match-none'
   if (rules.length === 0 && (none.length !== 1 || none[0] === '')) return none.length === 0 ? 'has neither @match-rule nor @match-none' : 'has `@match-none` with no reason, or more than one'
-  const matchWords = listOf(words[0] ?? '').filter((one) => one !== '')
+  const matchWords = listOf(words[0] ?? '')
+  if (matchWords.includes('')) return 'has an empty word in @match-words'
   return none[0] === undefined ? { matchWords, rules: rules.filter((rule) => typeof rule !== 'string') } : { matchWords, rules: [], matchNone: none[0] }
 }
 

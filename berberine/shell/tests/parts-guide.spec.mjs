@@ -123,6 +123,7 @@ describe('the list of the parts', () => {
     part('no-rule', ['@match-words a thing', '@program Stat'])
     part('both', ['@match-words a thing', '@match-rule tag=hr', '@match-none a fixture', '@program Stat'])
     part('bad-key', ['@match-words a thing', '@match-rule foo=bar', '@program Stat'])
+    part('empty-word', ['@match-words a thing,', '@match-none a fixture', '@program Stat'])
     const bad = run('--ui', ui)
     expect(bad.status).toBe(1)
     for (const line of [
@@ -130,6 +131,7 @@ describe('the list of the parts', () => {
       'no-rule.tsx has neither @match-rule nor @match-none.',
       'both.tsx has both @match-rule and @match-none.',
       'bad-key.tsx has `@match-rule foo=bar`, and `foo=bar` is not one of',
+      'empty-word.tsx has an empty word in @match-words.',
     ]) expect(bad.out).toContain(line)
     expect(bad.out).not.toContain('rule-part')
   }, 60_000)
