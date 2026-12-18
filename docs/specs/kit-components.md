@@ -94,18 +94,21 @@ The order of the work is the column "Order" of `page_parts`. "First" means that 
 
 | Prop | Type | Use |
 |---|---|---|
-| `tone` | `"default"`, `"info"`, `"success"`, `"warning"`, or `"destructive"` | The colour of the edge. These are the tones of StatusDot. |
-| `top` | React node | The top row, such as a Badge, a StatusDot, and a TimeText. |
-| `title` | React node | The title of the item. |
+| `status` | `{ label, tone }` | The state of the item in a word or two, such as "Claimed". It shows first in the top row, as a pill in the colour of `tone`. |
+| `top` | React node | The rest of the top row, such as a Badge of the kind and a TimeText. |
+| `title` | React node | The title of the item. It is a heading, so a screen reader can go from card to card. |
+| `level` | `2`, `3`, or `4` | The level of the heading. The default is 3. |
 | `children` | React node | The body, such as a ClampedText and the refs. |
 | `actions` | React node | The bottom row, such as buttons and a Select. |
 | `muted` | boolean | Shows an archived item with less contrast. |
 
 - The other props of an `<article>` pass through. Use `className` only for layout.
 
-- The edge is a bar of 3 points inside the left side. The round corners clip the bar, so its ends stay straight. A left border on a round box curves at its ends.
+- `tone` is `"default"`, `"info"`, `"success"`, `"warning"`, or `"destructive"`, the tones of StatusDot. The pill takes the colours of the Badge of that tone. These colours have the contrast checks of the Alert.
 
-- The colour alone does not tell the state. Put a StatusDot with its word, or a Badge, in `top`.
+- The state is a word in a pill, so the colour never tells the state alone.
+
+- The card has no colour edge. The skills `audit` and `critique` of impeccable found a colour edge on one side of a round box to be a sign of a generated design. Also, the warning edge had a contrast of 1.46 to 1 on the light skin.
 
 - The padding is 10 points, so a list of cards fits a window of 320 points.
 
@@ -113,7 +116,7 @@ The order of the work is the column "Order" of `page_parts`. "First" means that 
 
 ### Kit matching `kit_components.status_card.match`
 
-- The words of `@match-words` include "status card", "post card", "item card", "task card", "card for each item", "container", and "enclosure".
+- The words of `@match-words` include "status card", "post card", and "item card". They also include "task card", "card for each item", "container", and "enclosure".
 
 - The rule is `@match-rule tag=article`. Both cards that agents made were an `<article>`.
 
