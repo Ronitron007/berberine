@@ -36,7 +36,12 @@ export interface PrevNextProps {
   className?: string;
 }
 
-/** Buttons to the one before and the one after, such as for days or chess moves. @program later: programs.controls */
+/**
+ * Buttons to the one before and the one after, such as for days or chess moves.
+ * @match-words previous next, pager, back forward, step through
+ * @match-none it is two plain buttons; their meaning is in the labels and handlers.
+ * @program later: programs.controls
+ */
 function PrevNext({ label, position, onPrevious, onNext, previousLabel = "Previous", nextLabel = "Next", onNow, nowLabel = "Now", atNow = false, disabled = false, className }: PrevNextProps) {
   // A screen reader hears the new position after a press, also when the page gets it later from the host.
   const pressed = useRef(false);

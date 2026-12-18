@@ -37,7 +37,12 @@ export interface SelectProps {
   className?: string;
 }
 
-/** A button that opens a list of options, for one choice. @program Select */
+/**
+ * A button that opens a list of options, for one choice.
+ * @match-words dropdown, select menu, option list, choose one
+ * @match-rule tag=select
+ * @program Select
+ */
 function Select({ label, options, value, onValueChange, placeholder = "Select", disabled = false, className }: SelectProps) {
   return (
     <SelectRoot

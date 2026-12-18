@@ -5,7 +5,12 @@ import { clsx } from "clsx";
 
 // The shadcn tabs (new-york v4) on @radix-ui/react-tabs. berberine: clsx in place of cn, as in the other pieces.
 
-/** A few views of one page, with a tab for each. For open files, use closable-tabs. @program later: programs.frame */
+/**
+ * A few views of one page, with a tab for each. For open files, use closable-tabs.
+ * @match-words tabs, tab bar, view tabs, tab list
+ * @match-rule role=tablist
+ * @program later: programs.frame
+ */
 function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) {
   return <TabsPrimitive.Root data-slot="tabs" className={clsx("flex flex-col gap-2", className)} {...props} />;
 }

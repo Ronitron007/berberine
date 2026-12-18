@@ -5,7 +5,13 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A bar that shows how much is done. @program Progress */
+/**
+ * A bar that shows how much is done.
+ * @match-words progress bar, loading bar, percent done, completion bar
+ * @match-rule tag=progress
+ * @match-rule role=progressbar
+ * @program Progress
+ */
 function Progress({
   className,
   value,

@@ -125,6 +125,8 @@ function Row({ start, end, className }: { start: ReactNode; end: ReactNode; clas
 
 /**
  * A box for a canvas or an svg, with room for tools and hints in its corners.
+ * @match-words stage, drawing area, canvas surface, code drawn surface
+ * @match-none no tag, role, or type marks a drawing surface; it is a canvas or div with code.
  * @program none: It holds a drawing that code makes. A program has no drawing and no function to give.
  */
 function Stage({ label, draw, children, topLeft, topRight, bottomLeft, bottomRight, className }: StageProps) {

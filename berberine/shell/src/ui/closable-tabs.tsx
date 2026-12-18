@@ -93,6 +93,8 @@ function useDoubleClick(tabs: readonly ClosableTab[], onDoubleClick: (value: str
 
 /**
  * The open files of an editor, as a row of tabs that a person can close, add, rename, and move.
+ * @match-words file tabs, rename tab, closable tabs, open files tabs
+ * @match-none its tabs and close buttons look like plain buttons; telling them apart needs the labels and handlers.
  * @program later: programs.frame
  */
 function ClosableTabs({ label, tabs, value, onValueChange, onClose, onAdd, addLabel = "New tab", onRename, onMove, disabled = false, className }: ClosableTabsProps) {

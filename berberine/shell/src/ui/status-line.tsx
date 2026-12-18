@@ -13,7 +13,12 @@ export interface StatusLineProps {
   className?: string;
 }
 
-/** One quiet line that tells the state of the page, such as "Saved". @program later: programs.facts */
+/**
+ * One quiet line that tells the state of the page, such as "Saved".
+ * @match-words status line, status text, saved indicator, quiet status
+ * @match-rule role=status
+ * @program later: programs.facts
+ */
 function StatusLine({ text, className }: StatusLineProps) {
   return <p role="status" className={clsx("m-0 min-h-4 min-w-0 text-[11px] leading-4 wrap-anywhere text-muted-foreground", className)} data-brne="status-line">{text}</p>;
 }
