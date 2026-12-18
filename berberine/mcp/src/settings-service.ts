@@ -12,6 +12,8 @@ import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
 import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
+import { loadKitMatching, readKitMatching, resolveNextKitMatching } from './kit-matching-settings.ts'
+import type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 
 interface ModeSpec {
   readonly name: string
@@ -192,7 +194,8 @@ export type SetRefuseBuildsResult = { ok: true, setting: RefuseBuildsSetting } |
  * that file by hand. Only the operator calls it, through the main widget, which the MCP tools do not show.
  *
  * It is the only writer of the settings file (`kit.pane.service`): it also writes `kit.refuseBuilds` for the kit
- * section. Each write waits for the one before it, so a mode switch and a change of the refuse list keep each other.
+ * section, and the switches `kitMatching` of kit matching (spec `kit_matching`, S10). Each write waits for the one
+ * before it, so a mode switch, a change of the refuse list, and a kit matching switch keep each other (`one_turn`).
  */
 export class McpSettingsService extends Service {
   // A private field (#) does not work: the caller context reads the service through a proxy.
@@ -289,6 +292,33 @@ export class McpSettingsService extends Service {
         return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
       }
       return { ok: true, setting: { file: this.settingsFile, names: unique } }
+    }
+    return this.queued(run)
+  }
+
+  /** kit_matching S10: the switches `kitMatching.askFirst` and `kitMatching.scanAtInstall`, as the next tool call reads them. */
+  kitMatching(): Promise<KitMatchingSetting> {
+    return readKitMatching(this.settingsFile)
+  }
+
+  /**
+   * kit_matching S10: change the kit matching switches. The first change writes both keys, with false for the switch
+   * that `change` does not give. The next tool call reads the new value, with no restart.
+   * @returns the switches after the write, or a refusal: `settings-unreadable` for a file that does not parse, or
+   *   `write-failed`. A refusal writes nothing.
+   */
+  setKitMatching(change: KitMatchingChange): Promise<SetKitMatchingResult> {
+    const run = async (): Promise<SetKitMatchingResult> => {
+      const loaded = await loadKitMatching(this.settingsFile)
+      if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${this.settingsFile}.` }
+      const next = resolveNextKitMatching(loaded.setting, change)
+      const kitMatching = (loaded.raw.kitMatching ?? {}) as Record<string, unknown>
+      try {
+        await writeFileAtomic(this.settingsFile, `${JSON.stringify({ ...loaded.raw, kitMatching: { ...kitMatching, ...next } }, null, 2)}\n`)
+      } catch (error) {
+        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
+      }
+      return { ok: true, setting: { file: this.settingsFile, set: true, ...next } }
     }
     return this.queued(run)
   }

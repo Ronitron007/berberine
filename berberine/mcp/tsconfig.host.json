@@ -24,7 +24,8 @@
     "src/kit-types.ts",
     "src/kit-search.ts",
     "src/kit-scan.ts",
-    "src/settings-service.ts"
+    "src/settings-service.ts",
+    "src/kit-matching-settings.ts"
   ],
   "references": [
     {

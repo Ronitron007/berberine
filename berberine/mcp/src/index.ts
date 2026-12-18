@@ -66,6 +66,7 @@ import { McpSettingsService, MODE_NAMES, MODES, readSettings, SETTING_OF, writeF
 import type { GatedMode, PortFile } from './settings-service.ts'
 
 export { McpSettingsService } from './settings-service.ts'
+export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
 export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
 declare module '@deepseek-ai/cordis' {
