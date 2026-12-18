@@ -45,7 +45,7 @@ const ROWS: Array<[string, string, string, string, string]> = [
   ['split-view', 'SplitView', 'A main area with a side at its right, such as a history, that lies over the main area in a narrow window.', 'side panel, sidebar, two panes', ''],
   ['stage', 'Stage', 'A box for a canvas or an svg, with room for tools and hints in its corners.', 'canvas area, drawing board, svg area', ''],
   ['stat', 'Stat', 'One key number with its label, its unit, and how it changed.', 'key number, metric, kpi', 'Stat(label, value, unit?, change?)'],
-  ['status-card', 'StatusCard', 'One item of a feed or a board, such as a task, a post, or a ticket, with an edge in the colour of its state.', 'status card, post card, item card, task card, ticket card, handoff card, kanban card, feed item, card for each item, card for each post, container, enclosure', 'later: programs.frame'],
+  ['status-card', 'StatusCard', 'One item of a feed or a board, such as a task, a post, or a ticket, with its state as a word in a coloured pill.', 'status card, post card, item card, task card, ticket card, handoff card, kanban card, feed item, card for each item, card for each post, container, enclosure', 'later: programs.frame'],
   ['status-dot', 'StatusDot', 'A small dot that tells a state with its colour, beside a label.', 'status indicator, colored dot, online dot', ''],
   ['status-line', 'StatusLine', 'One quiet line that tells the state of the page, such as \'Saved\'.', 'saved indicator, quiet status, state line', ''],
   ['switch', 'Switch', 'A switch for a setting that acts at once.', 'on off toggle, setting switch', ''],
