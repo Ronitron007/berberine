@@ -3,7 +3,7 @@
  * `Panel` holds the tabs Widgets, Connect, and Settings, and Quit at the end of the tab bar (`main_widget.panel`).
  * `WidgetTable` is the Widgets tab (`main_widget.widgets.list`): the list in groups, and the detail view with the look
  * popover (`dock.look.panel`). The status badge, the state viewer, and the actions list are parts of the detail, and a
- * program can also use each one alone. `ModeSwitches`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with
+ * program can also use each one alone. `ModeSwitches`, `KitMatching`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with
  * `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the sections of the Settings tab (`main_widget.settings`,
  * `kit.pane.view`, `window_manager.shortcuts.change`). `ConnectApps` is the Connect tab
  * (`connect.wizard`).
@@ -21,6 +21,7 @@ import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
 import { AppearanceView } from './appearance.tsx'
+import { KitMatchingView } from './kit-matching.tsx'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
@@ -128,6 +129,17 @@ const ModeSwitches = defineComponent({
   component: ({ props }) => <ModeSwitchesPart modes={props.modes} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
+function KitMatchingPart({ kitMatching, refresh }: { kitMatching: unknown, refresh: TriggerPlan | undefined }) {
+  return <KitMatchingView kitMatching={kitMatching} refresh={useRefresh(refresh)} />
+}
+
+const KitMatching = defineComponent({
+  name: 'KitMatching',
+  description: 'The section Kit matching of the Settings tab: the switches Ask first and Scan at install. kitMatching is null while the query loads. refresh runs after a switch.',
+  props: z.object({ kitMatching: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <KitMatchingPart kitMatching={props.kitMatching} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
 function WidgetKitPart({ kit, refresh }: { kit: unknown, refresh: TriggerPlan | undefined }) {
   return <WidgetKitView kit={kit} refresh={useRefresh(refresh)} />
 }
@@ -211,7 +223,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -296,5 +308,5 @@ const Panel = defineComponent({
 /** The library of `berberine-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
 })

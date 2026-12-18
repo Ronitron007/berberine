@@ -111,6 +111,14 @@ export const PortAnswerSchema = z.union([
   RefusalSchema,
 ])
 
+/**
+ * The switches of kit matching (`kit_matching`, S10; type `KitMatchingSetting` of `@berberine/mcp`). A key that is absent
+ * in the settings file is absent here, and `set` is false when both are. `error`: the file does not parse, so no switch writes it.
+ */
+export const KitMatchingSchema = z.object({ file: z.string(), set: z.boolean(), askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional(), error: z.string().optional() })
+export type KitMatching = z.infer<typeof KitMatchingSchema>
+export const KitMatchingAnswerSchema = z.union([KitMatchingSchema.extend({ ok: z.literal(true) }), RefusalSchema])
+
 /** The status of the widget kit (`kit.pane.view`). */
 export const KitStatusSchema = z.enum(['starting', 'ready', 'changing', 'unavailable'])
 export type KitStatus = z.infer<typeof KitStatusSchema>

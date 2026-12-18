@@ -22,7 +22,7 @@
  * stall in them is not blamed on this widget. The other code of each action runs in its call, so a loop there is blamed
  * on this widget within 2 s (as_host_covers_main_handlers, decision `widget.watchdog_rule`).
  *
- * The query `settings` and the mutations `setMode` and `setLoginItem` are the host half of the Settings tab
+ * The query `settings` and the mutations `setMode`, `setKitMatching`, and `setLoginItem` are the host half of the Settings tab
  * (`main_widget.settings`). The modes and the port come from the service `mcpSettings` of `@berberine/mcp`, which
  * reads the files that the MCP tools read. The launch-at-login switch goes to Electron main over the IPC channel of the
  * host (the message `berberine-login-item`), because the page talks only to the host. Electron main sets the login
@@ -49,7 +49,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
-import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
+import type { CreationErrorCode, KitMatchingSetting, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
@@ -82,7 +82,7 @@ export const CATALOG = 'berberine-main@1'
  * `minimise`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, `program`, `setLook`, and
  * `resetLook` with the slug of the widget, then run `refresh` (`dock.look.panel`). Open all and Minimise all of a group call
  * `open` or `minimise` one time for each window of the group (`main_widget.widgets.list`). Quit in the
- * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`.
+ * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches`, `KitMatching`, and `LaunchAtLogin` call `setMode`, `setKitMatching`, and `setLoginItem`, then run `refresh`.
  * The rows of `Shortcuts` call `shortcut` with each change, then run `refresh` (`window_manager.shortcuts.change`). The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
@@ -96,10 +96,10 @@ export const CATALOG = 'berberine-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
+s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
@@ -213,6 +213,9 @@ const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
+/** kit_matching S10: the input of `setKitMatching`. A call gives at least one switch; the first change writes both keys. */
+const kitMatchingInput = z.object({ askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional() })
+  .refine((change) => change.askFirst !== undefined || change.scanAtInstall !== undefined, { message: 'give askFirst, scanAtInstall, or both' })
 /** skins.switch: the input of `setSkin`. `mcpSettings` refuses a value that is not a skin mode. */
 const skinInput = z.object({ mode: z.string() })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
@@ -290,6 +293,8 @@ export type MainKit = KitState & { refuseBuilds: MainAnswer<RefuseBuildsSetting>
 /** The answer of the query `settings`: one part for each section of the Settings tab that the host fills. */
 export interface MainSettings {
   modes: MainAnswer<ModeSettings>
+  /** kit_matching S10: the switches `askFirst` and `scanAtInstall`. `set` is false while the settings file has neither key. */
+  kitMatching: MainAnswer<KitMatchingSetting>
   /** A refusal with the code `unavailable` when the host has no service `kit`: the section shows only its message. */
   kit: MainAnswer<MainKit>
   port: MainAnswer<PortSetting>
@@ -693,15 +698,16 @@ export function apply(ctx: Context): void {
   /** Each section of the Settings tab that the host fills. A section that fails gives its refusal; the others still show. */
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kit, port, loginItem, shortcuts, skin] = await Promise.all([
+    const [modes, kitMatching, kit, port, loginItem, shortcuts, skin] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
+      mcp === undefined ? noMcp() : host(() => mcp.kitMatching()).then((value): MainAnswer<KitMatchingSetting> => ({ ok: true, ...value })),
       kitAnswer(),
       mcp === undefined ? noMcp() : host(() => mcp.port()).then((value): MainAnswer<PortSetting> => ({ ok: true, ...value })),
       askLoginItem(loginCalls, null).then(loginItemResult),
       askShortcuts(shortcutCalls, { op: 'get' }).then(shortcutsResult),
       mcp === undefined ? noMcp() : host(() => mcp.skin()),
     ])
-    return { modes, kit, port, loginItem, shortcuts, skin }
+    return { modes, kitMatching, kit, port, loginItem, shortcuts, skin }
   }
 
   /** The kit section for a host with no service `kit` (`kit.pane.actions`), as {@link noMcp} for the MCP sections. */
@@ -777,6 +783,19 @@ export function apply(ctx: Context): void {
     return { mode: result.mode, applied: await askSkin(skinCalls, result.mode) }
   }
 
+  /**
+   * kit_matching S10: write the switches `kitMatching.askFirst` and `kitMatching.scanAtInstall` through `mcpSettings`,
+   * the only writer. The first change writes both keys. A settings file that does not parse refuses with `settings-unreadable`
+   * and stays as it was; the other controls of the tab still work. The next MCP tool call reads the change.
+   */
+  async function setKitMatching({ askFirst, scanAtInstall }: z.infer<typeof kitMatchingInput>): Promise<KitMatchingSetting> {
+    const mcp = ctx.get('mcpSettings')
+    if (mcp === undefined) return refuse('unavailable', noMcp().message)
+    const result = await host(() => mcp.setKitMatching({ ...(askFirst === undefined ? {} : { askFirst }), ...(scanAtInstall === undefined ? {} : { scanAtInstall }) }))
+    if (!result.ok) return refuse(result.code, result.message)
+    return result.setting
+  }
+
   /** Turn a gated mode on or off in the settings file. The next MCP tool call reads it. */
   async function setMode(mode: string, on: boolean): Promise<ModeSettings> {
     const mcp = ctx.get('mcpSettings')
@@ -826,6 +845,7 @@ export function apply(ctx: Context): void {
       { name: 'widget', kind: 'query', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
+      { name: 'setKitMatching', kind: 'mutation', args: kitMatchingInput, handler: (change) => answer(() => setKitMatching(change)) },
       { name: 'setSkin', kind: 'mutation', args: skinInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ mode }) => answer(() => setSkin(mode)) },
       { name: 'setLoginItem', kind: 'mutation', args: loginItemInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ open }) => answer(() => setLoginItem(open)) },
       { name: 'shortcut', kind: 'mutation', args: shortcutOpInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: request => answer(() => changeShortcut(shortcutCalls, request)) },
