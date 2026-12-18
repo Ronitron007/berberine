@@ -46,35 +46,49 @@ const PILLS = {
  */
 function StatusCard({ status, top, title, level = 3, children, actions, muted = false, className, ...props }: StatusCardProps) {
   const name = useId();
+  const state = useId();
   const named = !nothing(title);
   const quiet = muted ? "text-muted-foreground" : undefined;
   const Heading = `h${String(level)}` as "h2" | "h3" | "h4";
+  const head = status !== undefined || !nothing(top);
   return (
     <article
       {...props}
       aria-labelledby={props["aria-labelledby"] ?? (named && props["aria-label"] === undefined ? name : undefined)}
+      // The state pill stands before the heading, so a person who goes from heading to heading would miss it.
+      aria-describedby={props["aria-describedby"] ?? (status === undefined ? undefined : state)}
       className={clsx(
-        "flex min-w-0 flex-col gap-1.5 rounded-lg border border-input bg-card p-2.5 text-card-foreground brne-raised",
+        "flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-card p-2.5 text-card-foreground brne-raised",
         className,
       )}
       data-brne="status-card"
       data-slot="status-card"
       data-tone={status?.tone ?? "default"}
     >
-      {status === undefined && nothing(top) ? null : (
-        <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground" data-brne="status-card-top">
-          {status === undefined ? null : (
-            <Badge variant={PILLS[status.tone ?? "default"]} className="max-w-full" data-brne="status-card-status" title={status.label}>
-              <span className="truncate">{status.label}</span>
-            </Badge>
-          )}
-          {top}
+      {head || named ? (
+        <div className="flex min-w-0 flex-col gap-1" data-brne="status-card-head">
+          {head ? (
+            <div className="flex min-h-5 min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted-foreground" data-brne="status-card-top">
+              {status === undefined ? null : (
+                <Badge
+                  id={state}
+                  variant={muted ? "outline" : PILLS[status.tone ?? "default"]}
+                  className="max-w-full"
+                  data-brne="status-card-status"
+                  title={status.label}
+                >
+                  <span className="truncate">{status.label}</span>
+                </Badge>
+              )}
+              {top}
+            </div>
+          ) : null}
+          {named ? (
+            <Heading id={name} className={clsx("m-0 text-sm leading-snug font-semibold wrap-anywhere", quiet)} data-brne="status-card-title">
+              {title}
+            </Heading>
+          ) : null}
         </div>
-      )}
-      {named ? (
-        <Heading id={name} className={clsx("m-0 text-sm leading-snug font-semibold wrap-anywhere", quiet)} data-brne="status-card-title">
-          {title}
-        </Heading>
       ) : null}
       {nothing(children) ? null : (
         <div className={clsx("flex min-w-0 flex-col gap-1.5 text-sm wrap-anywhere", quiet)} data-brne="status-card-body">
@@ -82,7 +96,7 @@ function StatusCard({ status, top, title, level = 3, children, actions, muted = 
         </div>
       )}
       {nothing(actions) ? null : (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-0.5" data-brne="status-card-actions">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-brne="status-card-actions">
           {actions}
         </div>
       )}

@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, fn, userEvent } from 'storybook/test'
-import { Badge } from '@berberine/shell/ui/badge.tsx'
 import { Button } from '@berberine/shell/ui/button.tsx'
 import { ClampedText } from '@berberine/shell/ui/clamped-text.tsx'
 import { Check, MessageSquare, Trash2 } from '@berberine/shell/ui/icons.tsx'
@@ -13,7 +12,7 @@ const TIME = '2025-11-04T14:02:00Z'
 const BODY = 'Re-verify the five fixes on the MCP PR. Run the replays, and post what still fails. The head commit is 3bb58e860c, and the changed files are kit-metrics.ts, kit-tools.ts, and their tests.'
 
 const top = (kind: string, id: number) => (
-  <><Badge variant="ghost" className="px-0 text-muted-foreground">{kind}</Badge><span className="ms-auto">#{id} · <TimeText value={TIME} /></span></>
+  <><span className="font-semibold">{kind}</span><span className="ms-auto">#{id} · <TimeText value={TIME} /></span></>
 )
 const actions = (
   <>
@@ -40,6 +39,8 @@ export const Default: Story = { play: async ({ canvas }) => {
   await expect(pill).toHaveTextContent('Claimed')
   await expect(pill.parentElement!.firstElementChild).toBe(pill)
   await expect(pill).toHaveAttribute('data-variant', 'warning')
+  // A screen reader hears the state with the card, also when it comes to the card by its heading.
+  await expect(card).toHaveAccessibleDescription('Claimed')
   // The title is a heading, so a screen reader goes from card to card.
   const heading = canvas.getByRole('heading', { level: 3, name: 'Verify the fixes of the MCP unit' })
   await expect(heading).toBeVisible()
@@ -81,11 +82,12 @@ export const Tones: Story = { render: () => (
   await expect(canvas.getAllByRole('article').map((card) => card.getAttribute('data-tone'))).toEqual(['default', 'info', 'success', 'warning', 'destructive'])
 } }
 
-export const Muted: Story = { args: { status: { label: 'Archived' }, muted: true, top: top('note', 12), actions: undefined }, play: async ({ canvas }) => {
+export const Muted: Story = { args: { status: { label: 'Failed', tone: 'destructive' }, muted: true, top: top('note', 12), actions: undefined }, play: async ({ canvas }) => {
   const card = canvas.getByRole('article')
   const quiet = getComputedStyle(card.querySelector('[data-brne=status-card-top]')!).color
   await expect(getComputedStyle(card.querySelector('[data-brne=status-card-title]')!).color).toBe(quiet)
   await expect(getComputedStyle(card.querySelector('[data-brne=status-card-body]')!).color).toBe(quiet)
+  // A muted card keeps the word of its state, but not the colour.
   await expect(pillOf(card)).toHaveAttribute('data-variant', 'outline')
 } }
 
