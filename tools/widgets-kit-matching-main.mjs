@@ -6,6 +6,8 @@
  * - No key in the settings file: `settings.kitMatching` is ok with `set` false and no switch, and no mode of `modes` is a kit matching switch.
  * - The first change, scanAtInstall true, writes both keys: askFirst false and scanAtInstall true. The file keeps its other keys.
  * - The next change, askFirst true, gives both true, and the file keeps its other keys.
+ * - The switches turn off as well as on: scanAtInstall false, then askFirst false. Each false is written, not dropped, and with
+ *   both keys false `set` stays true, so the section does not show "Not set".
  * - A call with no switch refuses with status 422, and the file stays as it was.
  * - A settings file that does not parse: `settings.kitMatching` has `error`, setKitMatching refuses with settings-unreadable,
  *   the file stays as it was, and the other sections of `settings` still answer.
@@ -61,6 +63,19 @@ try {
   const second = await route('setKitMatching', { askFirst: true })
   check('the next change, askFirst true, answers with both switches true', second.body?.ok === true && second.body.result?.askFirst === true && second.body.result.scanAtInstall === true, short(second.body))
   check('the next change keeps each other key', JSON.stringify(onDisk()) === JSON.stringify({ modes: { create: true }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: true, scanAtInstall: true } }), short(onDisk()))
+
+  // A false is written too: a handler that drops false values would pass each check above.
+  const offScan = await route('setKitMatching', { scanAtInstall: false })
+  check('scanAtInstall false answers askFirst true and scanAtInstall false, and writes the false',
+    offScan.body?.ok === true && offScan.body.result?.askFirst === true && offScan.body.result.scanAtInstall === false
+      && JSON.stringify(onDisk().kitMatching) === JSON.stringify({ askFirst: true, scanAtInstall: false }), short({ answer: offScan.body, file: onDisk() }))
+  const offAsk = await route('setKitMatching', { askFirst: false })
+  const bothOff = await kitMatching()
+  check('askFirst false then gives both keys false on disk, and the query keeps set true',
+    offAsk.body?.ok === true && JSON.stringify(onDisk().kitMatching) === JSON.stringify({ askFirst: false, scanAtInstall: false })
+      && bothOff?.ok === true && bothOff.set === true && bothOff.askFirst === false && bothOff.scanAtInstall === false, short({ answer: offAsk.body, query: bothOff, file: onDisk() }))
+  const backOn = await route('setKitMatching', { askFirst: true })
+  check('a switch turns on again after both were off', backOn.body?.ok === true && backOn.body.result?.askFirst === true && backOn.body.result.scanAtInstall === false, short(backOn.body))
 
   // A call with no switch is refused, and writes nothing.
   const kept = readFileSync(file, 'utf8')

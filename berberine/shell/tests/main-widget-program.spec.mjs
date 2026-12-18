@@ -46,6 +46,13 @@ describe('the program of main', () => {
     expect(names.indexOf('KitMatching')).toBe(names.indexOf('ModeSwitches') + 1)
   })
 
+  it('binds KitMatching to the part kitMatching of the query settings, and runs the query again after a switch', () => {
+    const tab = parsed.root.props.tabs.find((one) => one.props.title === 'Settings')
+    const part = tab.props.children.find((one) => one.typeName === 'KitMatching').props
+    expect(part.kitMatching).toMatchObject({ k: 'Member', field: 'kitMatching', obj: { k: 'RuntimeRef', n: 's', refType: 'query' } })
+    expect(part.refresh.args[0].els[0]).toMatchObject({ k: 'Comp', name: 'Run', args: [{ k: 'RuntimeRef', n: 's', refType: 'query' }] })
+  })
+
   it('gives the query settings a default for kitMatching, so the section loads', () => {
     expect(PROGRAM).toContain('kitMatching: null')
   })

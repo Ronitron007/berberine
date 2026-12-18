@@ -30,6 +30,9 @@ afterEach(() => {
 const FILE = '/home/.berberine/berberine/settings.json'
 const NOT_SET = { ok: true, file: FILE, set: false }
 const setting = (askFirst, scanAtInstall) => ({ ok: true, file: FILE, set: true, askFirst, scanAtInstall })
+/** The answer of the host to setKitMatching: the setting, with no ok. */
+const plain = (askFirst, scanAtInstall) => ({ file: FILE, set: true, askFirst, scanAtInstall })
+const REFUSED = (message) => ({ ok: false, code: 'write-failed', message })
 
 /** Each call of setKitMatching waits here, so the check decides when and in which order the answers come. */
 function mount(kitMatching, refresh = () => {}) {
@@ -38,9 +41,10 @@ function mount(kitMatching, refresh = () => {}) {
   const node = document.createElement('div')
   document.body.append(node)
   const root = createRoot(node)
-  act(() => { root.render(h(CallProvider, { tools }, h(KitMatchingView, { kitMatching, refresh }))) })
+  const show = (next) => { act(() => { root.render(h(CallProvider, { tools }, h(KitMatchingView, { kitMatching: next, refresh }))) }) }
+  show(kitMatching)
   mounted = { root, node }
-  return { node, calls }
+  return { node, calls, show }
 }
 
 const row = (node, name) => node.querySelector(`[data-brne=kit-matching-row][data-switch=${name}]`)
@@ -104,6 +108,81 @@ describe('a switch', () => {
     expect(toggle(node, 'askFirst').getAttribute('aria-checked')).toBe('true')
     expect(toggle(node, 'scanAtInstall').getAttribute('aria-checked')).toBe('true')
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('two presses before the first call ends: only the newest call changes the view (late_result)', () => {
+  const pressBoth = (node) => { act(() => { toggle(node, 'askFirst').click(); toggle(node, 'scanAtInstall').click() }) }
+  const checked = (node) => [toggle(node, 'askFirst'), toggle(node, 'scanAtInstall')].map((one) => one.getAttribute('aria-checked'))
+  const disabled = (node) => [toggle(node, 'askFirst'), toggle(node, 'scanAtInstall')].map((one) => one.disabled)
+  const error = (node) => node.querySelector('[data-brne=control-error]')?.textContent
+
+  it('keeps both switches disabled until the newest call ends, also when the older call ends first', async () => {
+    const refresh = vi.fn()
+    const { node, calls } = mount(NOT_SET, refresh)
+    pressBoth(node)
+    expect(calls).toHaveLength(2)
+    await answer(calls[0], plain(true, false))
+    expect(disabled(node)).toEqual([true, true])
+    expect(node.querySelector('[data-brne=settings-kit-matching]').dataset.busy).toBe('true')
+    expect(refresh).not.toHaveBeenCalled()
+    await answer(calls[1], plain(true, true))
+    expect(disabled(node)).toEqual([false, false])
+    expect(checked(node)).toEqual(['true', 'true'])
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no error of an older refusal that comes after the newest success', async () => {
+    const { node, calls } = mount(NOT_SET)
+    pressBoth(node)
+    await answer(calls[1], plain(true, true))
+    await answer(calls[0], REFUSED('the older write failed'))
+    expect(error(node)).toBeUndefined()
+    expect(checked(node)).toEqual(['true', 'true'])
+    expect(disabled(node)).toEqual([false, false])
+  })
+
+  it('keeps the error of the newest refusal when an older success comes after it', async () => {
+    const refresh = vi.fn()
+    const { node, calls } = mount(NOT_SET, refresh)
+    pressBoth(node)
+    await answer(calls[1], REFUSED('the newest write failed'))
+    await answer(calls[0], plain(true, false))
+    expect(error(node)).toBe('the newest write failed')
+    expect(disabled(node)).toEqual([false, false])
+    expect(checked(node)).toEqual(['false', 'false'])
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('a read of the settings that is older than the newest answer', () => {
+  it('keeps the newest answer until the data agrees with it, and follows the file after that', async () => {
+    const { node, calls, show } = mount(NOT_SET)
+    click(toggle(node, 'askFirst'))
+    await answer(calls[0], plain(true, false))
+    click(toggle(node, 'scanAtInstall'))
+    await answer(calls[1], plain(true, true))
+    const both = () => [toggle(node, 'askFirst'), toggle(node, 'scanAtInstall')].map((one) => one.getAttribute('aria-checked'))
+    // The read of the first refresh comes after the second save: it shows Scan at install off.
+    show(setting(true, false))
+    expect(both()).toEqual(['true', 'true'])
+    // The read of the second refresh agrees: the data owns the view again.
+    show(setting(true, true))
+    expect(both()).toEqual(['true', 'true'])
+    // The operator edits the file by hand: no refresh of this view is owed, so the view follows the file.
+    show(setting(false, false))
+    expect(both()).toEqual(['false', 'false'])
+  })
+})
+
+describe('the words of the switches', () => {
+  it('tell what Ask first does when it is on and off, and that a file with no key changes nothing', () => {
+    const { node } = mount(NOT_SET)
+    const ask = row(node, 'askFirst').textContent
+    expect(ask).toContain('page template asks for a brief')
+    expect(ask).toContain('hides the parts list')
+    expect(ask).not.toContain('lists every part')
+    expect(node.querySelector('[data-brne=settings-kit-matching] .brnem-section-note').textContent).toContain('no key')
   })
 })
 
