@@ -2,7 +2,12 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A box with a title, a body, and a bottom, that groups parts which belong together. @program later: programs.frame */
+/**
+ * A box with a title, a body, and a bottom, that groups parts which belong together.
+ * @match-words card, panel box, grouped box, titled box
+ * @match-none no tag, role, or type marks a box that groups parts; it is a styled div.
+ * @program later: programs.frame
+ */
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

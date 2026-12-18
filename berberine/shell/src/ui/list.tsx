@@ -43,7 +43,12 @@ export interface ListRowProps {
   className?: string;
 }
 
-/** A list of items of one kind. @program later: programs.facts */
+/**
+ * A list of items of one kind.
+ * @match-words list, item list, rows of items, simple list
+ * @match-none no tag, role, or type marks a list of items reliably; ul and div lists vary too much.
+ * @program later: programs.facts
+ */
 function List({ label, children, className }: ListProps) {
   return <ul aria-label={label} className={clsx("flex min-w-0 flex-col divide-y divide-border [&>*]:min-w-0", className)} data-brne="list">{children}</ul>;
 }

@@ -25,7 +25,12 @@ export interface TextProps {
 
 const SIZES = { xs: "text-xs", sm: "text-sm", base: "text-base", lg: "text-lg", xl: "text-2xl" };
 
-/** Text or a heading in a few fixed sizes. @program later: programs.facts */
+/**
+ * Text or a heading in a few fixed sizes.
+ * @match-words text, heading, title text, paragraph
+ * @match-none no tag, role, or type marks a heading or text in a fixed size; h1 to h6 and p are too common.
+ * @program later: programs.facts
+ */
 function Text({ children, heading, size = heading === undefined ? "sm" : "base", heavy = heading !== undefined, muted = false, className }: TextProps) {
   const Tag = heading === undefined ? "p" : (`h${String(heading)}` as "h2" | "h3" | "h4");
   return <Tag className={clsx("min-w-0 wrap-anywhere", SIZES[size], heavy && "font-semibold", muted && "text-muted-foreground", className)} data-brne="text">{children}</Tag>;

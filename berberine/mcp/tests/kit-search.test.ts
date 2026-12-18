@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { matchBrief, matchProgramNeeds } from '../src/kit-search.ts'
 import type { PartsCatalog } from '../src/kit-types.ts'
+import { NO_KIT_NEED, S7_CASES } from './kit-cases.ts'
 
 /** name, exports, purpose, match words, program signature ('' for none: or later:). */
 const ROWS: Array<[string, string, string, string, string]> = [
@@ -75,18 +76,12 @@ const NO_PART = 'no part fits, make your own'
 const bestOf = (need: string, list = catalog()) => matchBrief({ summary: 'A widget.', needs: [need] }, list).results[0]
 
 describe('matchBrief', () => {
-  it.each([
-    ['file tabs with rename', 'closable-tabs'],
-    ['audio scrubber', 'player-bar'],
-    ['code editor', 'code-editor'],
-    ['date picker', 'date-picker'],
-    ['confirmation button', 'confirm-button'],
-  ])('ranks %s first as %s (S7)', (need, part) => {
+  it.each(S7_CASES)('ranks %s first as %s (S7)', (need, part) => {
     expect(bestOf(need)?.best?.part).toBe(part)
   })
 
   it('gives no part for a need outside the kit (S7)', () => {
-    const result = bestOf('3d webgl shader graph')
+    const result = bestOf(NO_KIT_NEED)
     expect(result?.best).toBeUndefined()
     expect(result?.alternatives).toEqual([])
     expect(result?.note).toBe(NO_PART)

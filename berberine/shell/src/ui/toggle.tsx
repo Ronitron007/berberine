@@ -22,7 +22,13 @@ export type ToggleProps = {
   | { hideLabel: true; icon: ReactNode }
 );
 
-/** A button that stays pressed, such as for a pin or bold text. @program later: programs.controls */
+/**
+ * A button that stays pressed, such as for a pin or bold text.
+ * @match-words toggle button, pin button, bold button, pressed state, on off button
+ * @match-rule tag=button + attr=aria-pressed + notInside=role:group,role:tablist
+ * @match-rule tag=button + attr=data-active + notInside=role:group,role:tablist
+ * @program later: programs.controls
+ */
 function Toggle({ label, hideLabel = false, icon, pressed, onPressedChange, disabled = false, className }: ToggleProps) {
   const toggle = (
     <ToggleRoot

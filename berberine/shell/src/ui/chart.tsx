@@ -40,6 +40,8 @@ function useChart() {
 
 /**
  * The frame of a chart that you draw with the kit extra `recharts`; with no extra, use BarChart or LineChart of the program.
+ * @match-words chart, graph, bar chart, line chart, plot
+ * @match-none no tag, role, or type marks a chart; it is drawn by a library.
  * @program none: It is the frame of a chart that code draws. `BarChart` and `LineChart` are the charts of a program.
  */
 function ChartContainer({

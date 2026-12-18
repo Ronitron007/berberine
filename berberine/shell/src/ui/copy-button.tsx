@@ -28,7 +28,12 @@ export interface CopyButtonProps {
 /** How long "Copied" and "Copy failed" show, in ms. */
 const SHOWN = { copied: 2000, failed: 5000 };
 
-/** A button that copies a text, and shows that it did. @program later: programs.controls */
+/**
+ * A button that copies a text, and shows that it did.
+ * @match-words copy button, copy to clipboard, copy text, copied feedback
+ * @match-none it is a plain button; the copy action needs handler analysis.
+ * @program later: programs.controls
+ */
 function CopyButton({ text, label = "Copy", hideLabel = false, variant = "outline", disabled = false, className }: CopyButtonProps) {
   const [result, setResult] = useState<{ is: keyof typeof SHOWN } | null>(null);
   useEffect(() => {

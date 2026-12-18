@@ -20,7 +20,12 @@ export interface EmptyProps {
   className?: string;
 }
 
-/** What a page or a list shows when there is nothing, with a hint and an action. @program Empty */
+/**
+ * What a page or a list shows when there is nothing, with a hint and an action.
+ * @match-words empty state, nothing here, no results, blank list hint
+ * @match-none no tag, role, or type marks an empty state; it is a styled div with text.
+ * @program Empty
+ */
 function Empty({ title, hint, icon, action, className }: EmptyProps) {
   return (
     <div className={clsx("flex min-w-0 flex-col items-center justify-center gap-1 py-4 text-center wrap-anywhere", className)} data-brne="empty">

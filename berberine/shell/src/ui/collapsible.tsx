@@ -23,7 +23,12 @@ export interface CollapsibleProps {
   className?: string;
 }
 
-/** A heading that opens and closes one part of the page. @program later: programs.frame */
+/**
+ * A heading that opens and closes one part of the page.
+ * @match-words collapsible, accordion, expand collapse, details section
+ * @match-rule tag=details + hasChild=summary
+ * @program later: programs.frame
+ */
 function Collapsible({ title, note, children, open, defaultOpen = false, onOpenChange, disabled = false, className }: CollapsibleProps) {
   return (
     <CollapsibleRoot
