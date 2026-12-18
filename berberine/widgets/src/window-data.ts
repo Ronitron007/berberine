@@ -25,7 +25,6 @@ const CHIP_VALUE_MAX = 64
  */
 export function windowDataOf(slug: string, record: WindowRecord | undefined, defaults: WindowAgentDefaults & LookFields, title: string): WindowData {
   return {
-    shown: record?.shown ?? true,
     layer: record?.layer ?? defaults.layer,
     locked: record?.locked ?? false,
     ...(record?.x === undefined || record.y === undefined ? {} : { x: record.x, y: record.y }),

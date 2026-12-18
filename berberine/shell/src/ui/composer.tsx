@@ -90,6 +90,8 @@ function useSend({ value, onValueChange, onSend }: Pick<ComposerProps, "value" |
 
 /**
  * A box to write and send a message, such as at the bottom of a chat. It holds plain text only: no files, and no formatting.
+ * @match-words message composer, chat input, compose box, prompt box
+ * @match-rule tag=form + hasChild=textarea + hasChild=button
  * @program later: programs.controls
  */
 function Composer({ label, hideLabel = false, value, onValueChange, onSend, sendLabel = "Send", placeholder, rows = 2, quote, onQuoteRemove, note, disabled = false, className }: ComposerProps) {

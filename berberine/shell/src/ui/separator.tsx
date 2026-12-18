@@ -5,7 +5,12 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** A thin line between two parts. @program Separator */
+/**
+ * A thin line between two parts.
+ * @match-words separator, divider, horizontal line, rule line
+ * @match-rule tag=hr
+ * @program Separator
+ */
 function Separator({
   className,
   orientation = "horizontal",

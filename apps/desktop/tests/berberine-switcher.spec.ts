@@ -16,7 +16,7 @@ const { parseSwitcherCommand, parseSwitcherMessage, WIDGET_SWITCHER_IPC } = awai
 const { DesktopShortcuts } = await import('../src/berberine-shortcuts.ts')
 
 const widget = (slug: string, fields: Partial<SwitcherWidget> = {}): SwitcherWidget =>
-  ({ slug, title: slug.toUpperCase(), value: '', look: undefined, shown: true, minimised: false, ...fields })
+  ({ slug, title: slug.toUpperCase(), value: '', look: undefined, minimised: false, ...fields })
 
 const slugs = (items: readonly { slug: string }[]): string[] => items.map(item => item.slug)
 
@@ -44,12 +44,12 @@ describe('the list of the switcher', () => {
     expect(slugs(switcherList(all, order))).toEqual(['c', 'a', 'b', 'd'])
   })
 
-  it('leaves out a hidden widget and main, and marks a widget in the dock', () => {
+  it('leaves out main, and marks a widget in the dock', () => {
     const order = new FocusOrder()
-    for (const slug of ['main', 'a', 'hidden', 'docked']) order.opened(slug)
+    for (const slug of ['main', 'a', 'docked']) order.opened(slug)
+    order.focused('a')
     order.focused('main')
-    order.focused('hidden')
-    const list = switcherList([widget('main'), widget('a'), widget('hidden', { shown: false }), widget('docked', { minimised: true })], order)
+    const list = switcherList([widget('main'), widget('a'), widget('docked', { minimised: true })], order)
     expect(slugs(list)).toEqual(['a', 'docked'])
     expect(list.map(item => item.docked)).toEqual([false, true])
     expect(list[0]).toEqual({ slug: 'a', title: 'A', value: '', look: undefined, docked: false })
@@ -163,7 +163,7 @@ describe('the switcher window', () => {
   })
 
   it('does nothing with no item', () => {
-    const { switcher, window, holds } = switcherSetup([widget('hidden', { shown: false })])
+    const { switcher, window, holds } = switcherSetup([])
     switcher.press(1)
     expect(window.visible).toBe(false)
     expect(holds).toEqual([])
@@ -231,7 +231,7 @@ describe('the switcher window', () => {
     const widgets = [widget('a'), widget('b')]
     const { switcher, owner, window, command, last } = switcherSetup(widgets)
     switcher.press(1)
-    widgets[1] = widget('b', { shown: false })
+    widgets.pop()
     command({ session: last().session, pick: true })
     expect(owner.pick).not.toHaveBeenCalled()
     expect(window.visible).toBe(false)

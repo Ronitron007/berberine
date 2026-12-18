@@ -25,7 +25,7 @@ afterEach(() => {
 })
 
 const widgets = ['first', 'second'].map((slug) => ({
-  slug, title: slug, status: { kind: 'live' }, agent: false, window: 'hidden', windowData: { layer: 'top', locked: false },
+  slug, title: slug, status: { kind: 'live' }, agent: false, windowData: { layer: 'top', locked: false, minimised: true },
 }))
 
 it('opens outside the rows, and Escape closes it and gives the focus back to its row', async () => {

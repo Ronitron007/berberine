@@ -29,7 +29,12 @@ const badgeVariants = cva(
   },
 );
 
-/** A small label with a tone, such as "Draft" or "Failed". @program Badge */
+/**
+ * A small label with a tone, such as "Draft" or "Failed".
+ * @match-words badge, label tag, status label, pill label
+ * @match-none no tag, role, or type marks a small label; it is a plain styled span.
+ * @program Badge
+ */
 function Badge({
   className,
   variant = "default",

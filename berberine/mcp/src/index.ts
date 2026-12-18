@@ -25,9 +25,8 @@
  */
 import { execFile } from 'node:child_process'
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { readFile, unlink } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { dirname } from 'node:path'
 import { promisify } from 'node:util'
 import { Service } from '@deepseek-ai/cordis'
 import type { Context } from '@deepseek-ai/cordis'
@@ -41,7 +40,6 @@ import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/no
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
-import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
@@ -62,9 +60,14 @@ export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
 import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, SERVER_INSTRUCTIONS } from './interact-guide.ts'
 import { libraryGuide, PARTS_INPUT, shellFile } from './library-guide.ts'
-import { readSkin, writeSkin, type SetSkinResult, type SkinResult } from './skin-setting.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
+import { McpSettingsService, MODE_NAMES, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
+import type { GatedMode, PortFile } from './settings-service.ts'
+
+export { McpSettingsService } from './settings-service.ts'
+export type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
+export type { ModeSetting, ModeSettings, PortFile, PortSetting, RefuseBuildsResult, RefuseBuildsSetting, SetModeRefusal, SetModeResult, SetRefuseBuildsRefusal, SetRefuseBuildsResult } from './settings-service.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -114,7 +117,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 }
 
 /** The error codes of `widget_screenshot` (`window_manager.errors`) that the runtime does not have, with the code of a host with no Electron main. */
-type ScreenshotErrorCode = 'window-hidden' | 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
+type ScreenshotErrorCode = 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
 type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
@@ -145,7 +148,6 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
-  'window-hidden': 'The window of this widget is hidden, so it has no image. When the user wants to see the widget, call window_set with shown true. Then call widget_screenshot again. Do not show a widget that the user hid only to take an image.',
   'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
   'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
   'capture-failed': 'Electron main could not capture the page of this widget. The host did not fail. Call widget_screenshot again in a few seconds. If it fails again, tell the user the message.',
@@ -169,114 +171,6 @@ interface ToolError {
   settingsFile?: string
 }
 
-interface ModeSpec {
-  readonly name: string
-  readonly goal: string
-  /** The dotted key in the settings file that turns the mode off, or null when the mode is always on. */
-  readonly setting: string | null
-  readonly tools: readonly string[]
-}
-
-/**
- * The modes, in the order of `modes.list`. `kit` and `plugin` join this list when their stage ships.
- * `widget_list` and `widget_guide` are shared and belong to no mode. The mode `library` also gates `widget_install`
- * and `widget_reload` of a bundle with `page/` (`agent_library.guide.mode`). The mode `window` holds the tools of the
- * window data (`window_manager.tools`).
- */
-const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
-  { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
-  { name: 'library', goal: 'Write the page of a widget with components of the agent', setting: 'modes.library', tools: ['library_template'] },
-  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, shown state, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
-] as const satisfies readonly ModeSpec[]
-type Mode = (typeof MODES)[number]
-type ModeName = Mode['name']
-/** A mode that a setting can turn off (`modes.terms`). */
-type GatedSpec = Extract<Mode, { setting: string }>
-type GatedMode = GatedSpec['name']
-const MODE_NAMES = MODES.map((mode) => mode.name) as [ModeName, ...ModeName[]]
-/** The setting of each gated mode, from {@link MODES}. */
-const SETTING_OF = Object.fromEntries(MODES.filter((mode): mode is GatedSpec => mode.setting !== null).map((mode) => [mode.name, mode.setting])) as Record<GatedMode, string>
-
-/** The settings file (`modes.settings`). Other keys are for later stages; this stage ignores them. */
-const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), library: z.boolean().optional(), window: z.boolean().optional() }).optional() })
-
-/** The settings at one tool call. `error` is set when the file exists and does not parse; then each mode is on. */
-interface Settings {
-  on: Record<GatedMode, boolean>
-  error?: string
-}
-
-/**
- * The settings file as it is now: the parsed JSON with each key that it has, or the reason that it can not be used.
- * A missing file is an empty object.
- */
-type SettingsFile = { raw: Record<string, unknown>, settings: z.infer<typeof settingsSchema> } | { error: string }
-
-/**
- * Read and check the settings file. The MCP tools and the Settings tab of the main widget read it here, so they can
- * not disagree about a file.
- */
-async function loadSettingsFile(file: string): Promise<SettingsFile> {
-  let text: string
-  try {
-    text = await readFile(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { raw: {}, settings: {} }
-    return { error: `the settings file could not be read: ${error instanceof Error ? error.message : String(error)}` }
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch (error) {
-    return { error: `the settings file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
-  }
-  const checked = settingsSchema.safeParse(parsed)
-  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "library": true, "window": true } }: ${z.prettifyError(checked.error)}` }
-  return { raw: parsed as Record<string, unknown>, settings: checked.data }
-}
-
-/**
- * The key `kit` of the settings file (`kit.settings`), with the parse of `settingsSchema` in `@berberine/kit`, which
- * reads `kit.refuseBuilds` at each change of the kit. Other keys belong to other readers, so the schema is not strict.
- */
-const kitSettingsSchema = z.object({ kit: z.object({ refuseBuilds: z.array(z.string()).optional() }).optional() })
-
-/**
- * kit.pane.actions: the reason that npm does not accept `name`, or undefined for a name that npm accepts. The refuse
- * list takes the names of old packages too, such as `JSONStream`: such a package can reach the kit as a dependency of
- * an extra, and the hook of the kit compares exact names (`kit.settings`).
- */
-function badPackageName(name: string): string | undefined {
-  const checked = validatePackageName(name)
-  if (checked.validForNewPackages || checked.validForOldPackages) return undefined
-  return checked.errors.join(', ')
-}
-
-/**
- * The settings file with its refuse list: the parsed JSON with each key that it has, and the names of
- * `kit.refuseBuilds`. The reason when the file does not parse, also when only its key `kit` does not match.
- */
-async function loadRefuseBuilds(file: string): Promise<{ raw: Record<string, unknown>, names: string[] } | { error: string }> {
-  const loaded = await loadSettingsFile(file)
-  if ('error' in loaded) return loaded
-  const checked = kitSettingsSchema.safeParse(loaded.raw)
-  if (!checked.success) return { error: `the settings file does not match { "kit": { "refuseBuilds": ["<package name>"] } }: ${z.prettifyError(checked.error)}` }
-  return { raw: loaded.raw, names: checked.data.kit?.refuseBuilds ?? [] }
-}
-
-/**
- * Read the settings file. A missing file or key means that each mode is on. A file that can not be read or parsed
- * also turns no mode off, so a broken file never locks the agent out; `berberine_modes` reports its error.
- */
-async function readSettings(file: string): Promise<Settings> {
-  const allOn: Settings['on'] = { create: true, library: true, window: true }
-  const loaded = await loadSettingsFile(file)
-  if ('error' in loaded) return { on: allOn, error: loaded.error }
-  const modes = loaded.settings.modes
-  return { on: { create: modes?.create ?? true, library: modes?.library ?? true, window: modes?.window ?? true } }
-}
-
 /** A call that a mode that is off refuses after it started, such as an install that found `page/` (`agent_library.guide.mode`). */
 class ModeOffError extends Error {
   constructor(readonly mode: GatedMode) {
@@ -290,18 +184,18 @@ const WINDOW_GUIDE = `# Changing widget windows
 
 Each widget has one floating window. The user controls it on the window and in the berberine panel.
 
-1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: shown, layer, locked, x and y, width and height, resizable, minimised, chosen, and look.
-2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, shown, or minimised.
+1. Call widget_list for the slugs. Call window_get with a slug. It gives the window data: layer, locked, x and y, width and height, resizable, minimised, chosen, and look.
+2. Call window_set with the slug and only the fields to change: layer, locked, x and y together, width and height together, or minimised.
 3. chosen names each field that the user set. You can change such a field too.
 4. A value that you set is not a choice of the user, so its field leaves chosen. The user can change it later.
 5. The layer "top" shows the window above each app window, on each desktop. The layer "normal" keeps the window on one desktop, and app windows can cover it.
-6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. To move it, call window_set with locked false first, then send x and y in a second call. A lock does not stop a change of the size, of shown, or of minimised. A locked window still takes clicks.
+6. A locked window does not move when the user drags it, and window_set of x and y gives window-locked. To move it, call window_set with locked false first, then send x and y in a second call. A lock does not stop a change of the size or of minimised. A locked window still takes clicks.
 7. x and y are the screen points of the top-left corner. A window with no x and y is at the default position.
 8. width and height change only when resizable is true. Each one is a whole number of points from 80 to 4096. resizable comes from the field window of the widget definition, and it does not change after the first install.
-9. minimised true puts the window in the dock. minimised false opens it at its last size and place, and it does not take the focus. A hidden window stays hidden when you change only minimised.
-10. shown false hides the window, as Close does, and the widget still runs. shown true brings it back on screen with no focus, also out of the dock. With shown true and minimised true in one call, the widget shows only as its item in the dock. When the user asks to see or open a hidden widget, set shown true. The user hid it on purpose, so do not show it when nothing asks for it. shown is never in chosen. A widget that is turned off gives no-window: only the user can turn it on.
+9. A window is on screen or minimised. minimised true puts the window in the dock, and the widget still runs: each call works. minimised false opens the window at its last size and place, and it does not take the focus.
+10. When the user asks to see or open a minimised widget, set minimised false. The user minimised it on purpose, so do not open it when nothing asks for it. A widget that is turned off gives no-window: only the user can turn it on.
 11. look is the icon and the colour of the widget: icon ({ lucide: "<name>" } or { glyph: "<text>" }), color ("#rrggbb"), and foreground, the colour of the icon. window_set does not change it. Set window.icon and window.color in the widget definition and install it again. When chosen has icon or color, the user chose them in the panel, and the definition does not change them.
-12. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens or hides, also when you set minimised false.
+12. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens, also when you set minimised false.
 `
 
 /** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
@@ -311,7 +205,7 @@ A widget is one TypeScript bundle: src/index.ts. It exports name, inject = ['wid
 apply calls ctx.widgets.register once. The definition has a slug, a title, a program, an initial state, and actions.
 An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
-To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens or hides. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
+To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
 A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
 
@@ -527,7 +421,7 @@ const screenshotAnswerSchema = z.union([
     ok: z.literal(true), png: z.string().min(1), width: z.number().int().positive(), height: z.number().int().positive(),
     scaledFrom: z.object({ width: z.number().int().positive(), height: z.number().int().positive() }).optional(),
   }),
-  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-hidden', 'window-loading', 'capture-failed']), message: z.string() }),
+  z.object({ ok: z.literal(false), code: z.enum(['no-window', 'window-loading', 'capture-failed']), message: z.string() }),
 ])
 type ScreenshotAnswer = z.infer<typeof screenshotAnswerSchema>
 
@@ -590,15 +484,6 @@ function sameSecret(value: string | string[] | undefined, secret: string): boole
   return got.length === want.length && timingSafeEqual(got, want)
 }
 
-/** The port file: the port of the host web server, the nonce of this host start, the host process id, and its start time. */
-export interface PortFile {
-  port: number
-  nonce: string
-  pid: number
-  /** The start of the host process in ms since the epoch, so a reused pid does not count as the owner. */
-  started: number
-}
-
 /** How far the start time from `ps` may differ from the recorded one; `ps` gives whole seconds. */
 const START_TOLERANCE_MS = 3_000
 
@@ -652,15 +537,6 @@ async function otherOwner(portFile: string): Promise<number | undefined> {
   const pid = current?.pid
   if (typeof pid !== 'number' || !Number.isSafeInteger(pid) || pid <= 0 || pid === process.pid) return undefined
   return await ownerAlive(pid, current?.started) ? pid : undefined
-}
-
-/** Replace `path` in one rename with `text`, with mode 0600 in a folder of mode 0700. */
-async function writeFileAtomic(path: string, text: string): Promise<void> {
-  await mkdir(dirname(path), { recursive: true, mode: 0o700 })
-  const temp = `${path}.${randomBytes(4).toString('hex')}.tmp`
-  await writeFile(temp, text, { mode: 0o600 })
-  await chmod(temp, 0o600)
-  await rename(temp, path)
 }
 
 /** Remove the port file when it still names `nonce`; a later host start may have replaced it. */
@@ -754,199 +630,6 @@ export class WidgetInstallerService extends Service {
    */
   turn<T>(slug: string, off: boolean, change: () => Promise<T>): Promise<T> {
     return this.installer.turn(slug, off, change)
-  }
-}
-
-/** One mode in the Settings tab of the main widget (`main_widget.settings`), as the MCP tools read it now. */
-export interface ModeSetting {
-  name: string
-  goal: string
-  /** The dotted key that turns the mode off, or null for `interact`, which is always on. */
-  setting: string | null
-  on: boolean
-}
-
-/** The MCP modes of the Settings tab: each mode, and the settings file (`modes.settings`). */
-export interface ModeSettings {
-  file: string
-  modes: ModeSetting[]
-  /** The file exists and can not be read, is not JSON, or does not match. Each mode is then on, and no switch writes the file. */
-  error?: string
-}
-
-/** The MCP port of the Settings tab: the port in `mcp.json` and the path of the file. The nonce never leaves the host. */
-export interface PortSetting {
-  file: string
-  /** Absent when the file is missing or does not hold a port; `error` then tells why. */
-  port?: number
-  error?: string
-}
-
-/** The code of a switch of a mode that did not write the settings file. */
-export type SetModeRefusal = 'unknown-mode' | 'settings-unreadable' | 'write-failed'
-
-/** The answer of {@link McpSettingsService.setMode}. A refusal leaves the settings file as it was. */
-export type SetModeResult = { ok: true, settings: ModeSettings } | { ok: false, code: SetModeRefusal, message: string }
-
-/** The refused install scripts of the kit section (`kit.settings`): the names of `kit.refuseBuilds`, and the settings file. */
-export interface RefuseBuildsSetting {
-  file: string
-  names: string[]
-}
-
-/** The answer of {@link McpSettingsService.refuseBuilds}: the list, or `settings-unreadable` for a file that does not parse. */
-export type RefuseBuildsResult = { ok: true, setting: RefuseBuildsSetting } | { ok: false, code: 'settings-unreadable', message: string }
-
-/** The code of a change of the refuse list that did not write the settings file. */
-export type SetRefuseBuildsRefusal = 'bad-name' | 'settings-unreadable' | 'write-failed'
-
-/** The answer of {@link McpSettingsService.setRefuseBuilds}. A refusal leaves the settings file as it was. */
-export type SetRefuseBuildsResult = { ok: true, setting: RefuseBuildsSetting } | { ok: false, code: SetRefuseBuildsRefusal, message: string }
-
-/**
- * The service `mcpSettings` (`main_widget.settings`): the settings of the MCP server for the Settings tab of the main
- * widget. It reads the settings file with the parse of the tools, so the tab shows what the next tool call uses. A switch
- * writes the file in one rename and keeps each other key. It never writes a file that does not parse: the operator fixes
- * that file by hand. Only the operator calls it, through the main widget, which the MCP tools do not show.
- *
- * It is the only writer of the settings file (`kit.pane.service`): it also writes `kit.refuseBuilds` for the kit
- * section. Each write waits for the one before it, so a mode switch and a change of the refuse list keep each other.
- */
-export class McpSettingsService extends Service {
-  // A private field (#) does not work: the caller context reads the service through a proxy.
-  private readonly settingsFile: string
-  private readonly portFile: string
-  /** One write at a time, so two switches do not lose a key: each write reads the file that the last one wrote. */
-  private writes: Promise<unknown> = Promise.resolve()
-
-  /** The last request time of each agent name (`connect.host`, `first_run.connect.seen`), owned by `apply`; read only. */
-  private readonly lastRequestAt: ReadonlyMap<string, number>
-
-  constructor(ctx: Context, settingsFile: string, portFile: string, lastRequestAt: ReadonlyMap<string, number> = new Map()) {
-    super(ctx, 'mcpSettings')
-    this.settingsFile = settingsFile
-    this.portFile = portFile
-    this.lastRequestAt = lastRequestAt
-  }
-
-  /**
-   * The time (`Date.now()`) of the last authenticated POST on `/mcp` for each agent name, the `agent` of the token
-   * handshake (`connect.host`). The times stay after a host restart (`first_run.connect.seen`). The name is the label the
-   * caller sent. The adapter check `berberine-check` has no time.
-   * @returns a copy, so the caller can not change the map of the server.
-   */
-  lastRequests(): Record<string, number> {
-    return Object.fromEntries(this.lastRequestAt)
-  }
-
-  /** Each mode with its state at this moment, as `berberine_modes` gives it. */
-  async modes(): Promise<ModeSettings> {
-    const settings = await readSettings(this.settingsFile)
-    const modes = MODES.map((mode) => ({ name: mode.name, goal: mode.goal, setting: mode.setting, on: mode.setting === null ? true : settings.on[mode.name] }))
-    return settings.error === undefined ? { file: this.settingsFile, modes } : { file: this.settingsFile, modes, error: settings.error }
-  }
-
-  /**
-   * Turn the gated mode `mode` on or off. The next tool call reads the new value, with no restart.
-   * @returns the modes after the write, or a refusal: `unknown-mode` for a mode that no setting gates,
-   *   `settings-unreadable` for a file that does not parse, or `write-failed`. A refusal writes nothing.
-   */
-  setMode(mode: string, on: boolean): Promise<SetModeResult> {
-    const run = async (): Promise<SetModeResult> => {
-      if (!Object.hasOwn(SETTING_OF, mode)) return { ok: false, code: 'unknown-mode', message: `no setting turns the mode ${JSON.stringify(mode)} off; the gated modes are ${Object.keys(SETTING_OF).join(', ')}` }
-      const loaded = await loadSettingsFile(this.settingsFile)
-      if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${this.settingsFile}.` }
-      const modes = (loaded.raw.modes ?? {}) as Record<string, unknown>
-      const next = { ...loaded.raw, modes: { ...modes, [mode]: on } }
-      const failed = await this.write(next)
-      if (failed !== undefined) return failed
-      return { ok: true, settings: await this.modes() }
-    }
-    return this.queued(run)
-  }
-
-  /**
-   * kit.settings: the names of `kit.refuseBuilds`, as the next change of the kit reads them. A missing file or key is an
-   * empty list.
-   * @returns the list, or `settings-unreadable` when the file exists and does not parse, also when only its key `kit`
-   *   does not match. The list then can not change until the operator fixes or removes the file.
-   */
-  async refuseBuilds(): Promise<RefuseBuildsResult> {
-    const loaded = await loadRefuseBuilds(this.settingsFile)
-    if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The refuse list can not change until you fix or remove ${this.settingsFile}.` }
-    return { ok: true, setting: { file: this.settingsFile, names: loaded.names } }
-  }
-
-  /**
-   * kit.pane.actions: set `kit.refuseBuilds` to `names`, in the order given, with each name once. The next change of the
-   * kit reads the list; a change that runs now keeps the list that it read.
-   * @returns the list after the write, or a refusal: `bad-name` for a name that npm does not accept, also not for an
-   *   old package (`validate-npm-package-name`), `settings-unreadable` for a file that does not parse, or
-   *   `write-failed`. A refusal writes nothing.
-   */
-  setRefuseBuilds(names: readonly string[]): Promise<SetRefuseBuildsResult> {
-    const run = async (): Promise<SetRefuseBuildsResult> => {
-      const bad = names.flatMap((name) => {
-        const reason = badPackageName(name)
-        return reason === undefined ? [] : [`${JSON.stringify(name)} (${reason})`]
-      })
-      if (bad.length > 0) {
-        return { ok: false, code: 'bad-name', message: `the refuse list takes only names that npm accepts, and npm does not accept ${bad.join(', ')}. The list did not change.` }
-      }
-      const loaded = await loadRefuseBuilds(this.settingsFile)
-      if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The refuse list did not change. Fix or remove ${this.settingsFile}.` }
-      const unique = [...new Set(names)]
-      const kit = (loaded.raw.kit ?? {}) as Record<string, unknown>
-      const next = { ...loaded.raw, kit: { ...kit, refuseBuilds: unique } }
-      const failed = await this.write(next)
-      if (failed !== undefined) return failed
-      return { ok: true, setting: { file: this.settingsFile, names: unique } }
-    }
-    return this.queued(run)
-  }
-
-  /** skins.switch: the skin setting `skin.mode`. A missing file or key, and a value that is not a skin mode, give `system`. */
-  skin(): Promise<SkinResult> { return readSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
-
-  /** skins.switch: write `skin.mode` and keep each other key. A refusal (`bad-skin`, `settings-unreadable`, `write-failed`) writes nothing. */
-  setSkin(mode: string): Promise<SetSkinResult> {
-    return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, (next) => this.write(next)))
-  }
-
-  /** Write `next` as the settings file in one rename. A failure leaves the file as it was. */
-  private async write(next: Record<string, unknown>): Promise<{ ok: false, code: 'write-failed', message: string } | undefined> {
-    try {
-      await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
-      return undefined
-    } catch (error) {
-      return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
-    }
-  }
-
-  /** Run one write of the settings file after the write before it, so that each write reads the file that the last one wrote. */
-  private queued<T>(run: () => Promise<T>): Promise<T> {
-    const result = this.writes.then(run)
-    this.writes = result.catch(() => undefined)
-    return result
-  }
-
-  /** The port in `mcp.json`, which Electron main writes in the desktop app (`safe_host.port`) and a CLI host writes itself. */
-  async port(): Promise<PortSetting> {
-    let text: string
-    try {
-      text = await readFile(this.portFile, 'utf8')
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { file: this.portFile, error: 'the port file does not exist yet: the MCP port is not open' }
-      return { file: this.portFile, error: `the port file could not be read: ${error instanceof Error ? error.message : String(error)}` }
-    }
-    let port: unknown
-    try {
-      port = (JSON.parse(text) as Partial<PortFile> | null)?.port
-    } catch (error) {
-      return { file: this.portFile, error: `the port file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
-    }
-    if (typeof port !== 'number' || !Number.isSafeInteger(port) || port <= 0 || port > 65535) return { file: this.portFile, error: 'the port file holds no port' }
-    return { file: this.portFile, port }
   }
 }
 
@@ -1105,7 +788,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       y: z.number().int().exactOptional(),
       width: z.number().int().exactOptional(),
       height: z.number().int().exactOptional(),
-      shown: z.boolean().exactOptional(),
       minimised: z.boolean().exactOptional(),
     }).strict()
     const mcp = new McpServer(
@@ -1210,7 +892,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_screenshot', {
-      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A hidden window gives window-hidden.',
+      description: 'Give a PNG image of the page of one widget window, as the user sees it, without the bar of the window. The image has the pixels of the display, scaled down to a longest side of 1600 pixels for a larger page. A minimised window gives its image too, and it stays in the dock.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, async (input) => {
@@ -1233,7 +915,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to show, hide, minimise, and move its window, and what a lock and chosen mean.',
+      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.',
       inputSchema: lenient(guideInput),
       annotations: { readOnlyHint: true },
     }, tool(guideInput, async ({ mode, parts }) => ({ mode, ...(mode === 'library' ? await libraryGuide(parts) : { guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }) }), {
@@ -1268,7 +950,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
-      description: 'Give the window data of one widget: shown (false: the window is hidden, and window_set with shown true shows it), layer, locked, the position x and y, the size width and height, resizable, minimised, chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
+      description: 'Give the window data of one widget: layer, locked, the position x and y, the size width and height, resizable, minimised (true: the window is in the dock, and window_set with minimised false opens it), chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
       inputSchema: lenient(windowGetInput),
       annotations: { readOnlyHint: true },
     }, tool(windowGetInput, ({ slug }) => {
@@ -1277,14 +959,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, { mode: 'window' }))
 
     mcp.registerTool('window_set', {
-      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), shown (true shows a hidden window with no focus, also out of the dock; false hides it), or minimised (true puts the window in the dock, false opens it with no focus). x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user, so its field leaves chosen.',
+      description: 'Change the window of one widget. Send only the fields to change: layer ("top" or "normal"), locked, x and y together, width and height together (only when resizable is true, from 80 to 4096 points), or minimised (true puts the window in the dock, false opens it with no focus). x and y of a locked window give window-locked, and the call then changes no field. A value that you set is not a choice of the user, so its field leaves chosen.',
       inputSchema: lenient(windowSetInput),
     }, tool(windowSetInput, async ({ slug, ...change }) => {
       windowSlug(slug)
       return { slug, window: await records.setWindow(slug, change, { by: 'agent' }) }
     }, {
       mode: 'window',
-      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, shown true or false, or minimised true or false. Call widget_guide with mode "window" for the rules.',
+      invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. There is no field shown: minimised false opens the window, and minimised true puts it in the dock. Call widget_guide with mode "window" for the rules.',
     }))
     return mcp
   }
@@ -1294,15 +976,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   /**
    * window_manager.tools: the answer of `widget_screenshot`, an MCP image of the page of the window of `slug`. `main` and
-   * a slug that `widget_list` does not give are unknown (`main_widget.widget`). A widget that is off has no window. The
-   * shown state of the runtime gives `window-hidden` before Electron main is asked.
+   * a slug that `widget_list` does not give are unknown (`main_widget.widget`). A widget that is off has no window. A
+   * minimised window gives its image too (`window_manager.one_state`).
    */
   async function screenshot(slug: string): Promise<CallToolResult> {
     const listed = slug === MAIN_SLUG ? undefined : ctx.widgets.list().find((widget) => widget.slug === slug)
     if (listed === undefined) throw unknownWidget(slug)
     if (listed.off !== undefined) return toolError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
     if (capture === undefined) return toolError('screenshot-unavailable', 'this host has no Electron main, so it has no widget windows')
-    if (!ctx.widgetRecords.windowShown(slug)) return toolError('window-hidden', `the window of ${slug} is hidden`)
     const answer = await capture(slug)
     if (answer.ok) {
       // screenshot_has_no_size_cap: Electron main scales a page with a side over 1600 device pixels down, and the text says so.

@@ -1,7 +1,7 @@
 /**
  * The Widgets tab (`main_widget.widgets`, `main_widget.widgets.list`): one calm list of rows in groups, and the detail
- * view in place of the list. The groups are Needs attention, On screen, In dock, Hidden, and Off (`groups.ts`). Each
- * group sits on one plate, and the line above it gives the name, the count, and Show all or Hide all. The group Off
+ * view in place of the list. The groups are Needs attention, On screen, Minimised, and Off (`groups.ts`). Each
+ * group sits on one plate, and the line above it gives the name, the count, and Open all or Minimise all. The group Off
  * starts closed, and its line gives the count and the titles. With more than ten widgets, a filter field shows above
  * the list. The rows read only the query `widgets`; the detail reads the query `widget` (`widget-row.tsx`).
  * @module @berberine/shell/main-widget/widget-board
@@ -103,15 +103,14 @@ function GroupHead({ group, closed, batch, onBatch, onToggle }: {
       </button>
     )
   }
-  const plan = groupBatch(group.id)
-  const label = plan?.action === 'hide' ? 'Hide all' : 'Show all'
+  const action = groupBatch(group.id)
   return (
     <div className="brnem-group-head" data-brne="group-head" data-group={group.id}>
       <span>{count}</span>
-      {plan === undefined ? null : (
+      {action === undefined ? null : (
         <Button variant="ghost" size="xs" className="brnem-group-batch" disabled={batch !== undefined} onClick={onBatch}
-          data-brne={plan.action === 'hide' ? 'hide-all' : 'show-all'}>
-          {batch === group.id ? BUSY_TEXT[plan.action] : label}
+          data-brne={`${action}-all`}>
+          {batch === group.id ? BUSY_TEXT[action] : action === 'minimise' ? 'Minimise all' : 'Open all'}
         </Button>
       )}
     </div>
@@ -119,8 +118,8 @@ function GroupHead({ group, closed, batch, onBatch, onToggle }: {
 }
 
 /**
- * Show all or Hide all of one group: one call of `show` or `hide` for each widget of the group with a window, one after
- * the other. Each refusal shows above the list.
+ * Open all or Minimise all of one group: one call of `open` or `minimise` for each widget of the group, one after the
+ * other. Each refusal shows above the list.
  */
 function useBatch(onChanged: () => void): { running: GroupId | undefined, errors: string[], run: (group: Group<Widget>) => void } {
   const call = useCall()
@@ -128,14 +127,14 @@ function useBatch(onChanged: () => void): { running: GroupId | undefined, errors
   const [errors, setErrors] = useState<string[]>([])
   const busy = useRef(false)
   async function runAll(group: Group<Widget>): Promise<void> {
-    const plan = groupBatch(group.id)
-    if (plan === undefined || busy.current) return
+    const action = groupBatch(group.id)
+    if (action === undefined || busy.current) return
     busy.current = true
     setRunning(group.id)
     setErrors([])
     const failures: string[] = []
-    for (const { slug } of group.widgets.filter((widget) => widget.window !== undefined)) {
-      const answer = await call(plan.action, plan.keepMinimised ? { slug, keepMinimised: true } : { slug })
+    for (const { slug } of group.widgets) {
+      const answer = await call(action, { slug })
       if (!answer.ok) failures.push(`${slug}: ${answer.message}${answer.nextStep === undefined ? '' : ` ${answer.nextStep}`}`)
     }
     busy.current = false

@@ -4,7 +4,12 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-/** Rows and columns of values, with a head. @program Table */
+/**
+ * Rows and columns of values, with a head.
+ * @match-words table, data grid, rows and columns, data table
+ * @match-rule tag=table
+ * @program Table
+ */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">

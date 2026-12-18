@@ -26,10 +26,10 @@ afterEach(() => {
   mounted = undefined
 })
 
-const windowData = { layer: 'top', locked: false }
+const windowData = { layer: 'top', locked: false, minimised: false }
 const widgets = [
-  { slug: 'stale', title: 'Stale', status: { kind: 'live' }, agent: true, window: 'shown', windowData, stalePage: true },
-  { slug: 'fresh', title: 'Fresh', status: { kind: 'live' }, agent: true, window: 'shown', windowData },
+  { slug: 'stale', title: 'Stale', status: { kind: 'live' }, agent: true, windowData, stalePage: true },
+  { slug: 'fresh', title: 'Fresh', status: { kind: 'live' }, agent: true, windowData },
 ]
 
 function render() {

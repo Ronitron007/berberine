@@ -73,7 +73,7 @@ export class WidgetDock {
 
   /**
    * Show the items of the minimised widgets, the oldest Minimise at the top. With no item, the dock hides.
-   * @param entries - one entry for each minimised widget whose window is shown, in any order.
+   * @param entries - one entry for each minimised widget, in any order.
    */
   setItems(entries: readonly WidgetDockEntry[]): void {
     const items = dockOrder(entries).map(({ slug, title, value, look, attentionAt }) => ({ slug, title, value, look, attentionAt }))

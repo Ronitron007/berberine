@@ -22,6 +22,9 @@ export interface DialogProps {
 
 /**
  * A button that opens a box over the page, such as for details or help. The page can not close it: a person does, so show the result of a form in it.
+ * @match-words dialog, modal, popup window, overlay box
+ * @match-rule tag=dialog
+ * @match-rule role=dialog
  * @program Dialog
  */
 function Dialog({ label, title, children, className }: DialogProps) {

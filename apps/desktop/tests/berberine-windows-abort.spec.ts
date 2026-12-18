@@ -142,9 +142,9 @@ function replacedAbort(url: string): Error {
 }
 
 /** The Host stream: one `hello` frame that lists the slug. The stream stays open until its abort. */
-function serveHello(shown: boolean): void {
+function serveHello(minimised: boolean): void {
   vi.stubGlobal('fetch', async (_url: URL, init: { signal: AbortSignal }) => {
-    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], shown: { [SLUG]: shown } })
+    const frame = JSON.stringify({ type: 'hello', slugs: [SLUG], windows: { [SLUG]: { minimised } } })
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(new TextEncoder().encode(`data: ${frame}\n\n`))
@@ -201,8 +201,8 @@ function loadsOf(window: FakeWindow): FakeWindow['page']['loads'] {
  * Open the window of the slug with the page state `before`. Its first document commits and still loads. Then the page
  * state `after` makes the window load again, and Electron rejects the first load with the abort of the second.
  */
-async function switchWindow(before: WidgetPages, after: WidgetPages, shown = true): Promise<FakeWindow> {
-  serveHello(shown)
+async function switchWindow(before: WidgetPages, after: WidgetPages, minimised = false): Promise<FakeWindow> {
+  serveHello(minimised)
   const windows = new DesktopWidgetWindows()
   open = windows
   windows.setPages(before)
@@ -257,8 +257,8 @@ describe('a load of the page of a slug that rejects with errno -3', () => {
     expect(urls(window)).toEqual([SHELL, PAGE, PAGE])
   })
 
-  it('with the URL of the shell, when the page loads in a window that the operator hid: no failure, and the window stays hidden', async () => {
-    const window = await switchWindow(NO_PAGE, WITH_PAGE, false)
+  it('with the URL of the shell, when the page loads in a minimised window: no failure, and the window does not show', async () => {
+    const window = await switchWindow(NO_PAGE, WITH_PAGE, true)
     await abortedButLoaded(window, replacedAbort(SHELL))
     expect(urls(window)).toEqual([SHELL, PAGE])
     expect(window.visible).toBe(false)
@@ -336,7 +336,7 @@ describe('a load of the shared shell', () => {
 
 describe('the window of a slug', () => {
   it('is 28 points higher than the page of its window data, and loads the page in a view under the header', async () => {
-    serveHello(true)
+    serveHello(false)
     const windows = new DesktopWidgetWindows()
     open = windows
     windows.setPages(NO_PAGE)
@@ -357,8 +357,8 @@ describe('the window of a slug', () => {
 })
 
 describe('the windows of the global keys (window_manager.shortcuts)', () => {
-  it('gives each window with its shown state, and their Minimise puts the window in the dock', async () => {
-    serveHello(true)
+  it('gives each window with its minimised state, and their Minimise puts the window in the dock', async () => {
+    serveHello(false)
     const windows = new DesktopWidgetWindows()
     open = windows
     windows.setPages(NO_PAGE)
@@ -367,7 +367,7 @@ describe('the windows of the global keys (window_manager.shortcuts)', () => {
     const window = fake.windows[0]!
     window.visible = true
     const before = windows.shortcutWindows()
-    expect(before.windows).toEqual([{ slug: SLUG, shown: true, minimised: false, window }])
+    expect(before.windows).toEqual([{ slug: SLUG, minimised: false, window }])
     // Minimise all must minimise: a Minimise with false would open the window, and this window would stay as it is.
     before.minimise(SLUG)
     expect(windows.shortcutWindows().windows[0]!.minimised).toBe(true)

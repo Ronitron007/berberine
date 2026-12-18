@@ -31,7 +31,7 @@ export interface StartupMark {
 }
 
 /** Why a window that the host lists is not visible (`startup_telemetry.timeline`). */
-export type HeldReason = 'host-hidden' | 'minimised' | 'not-loaded'
+export type HeldReason = 'minimised' | 'not-loaded'
 /** The state of a window: visible, or held with a reason. */
 export type WindowState = 'visible' | HeldReason
 
@@ -39,7 +39,7 @@ export type WindowState = 'visible' | HeldReason
 export interface WindowMarks {
   /** Record one mark of Electron main. */
   mark(name: StartupMarkName, fields?: Readonly<Record<string, MarkField>>): void
-  /** A `hello` frame came. `expected` is true for a window that is shown and not minimised. */
+  /** A `hello` frame came. `expected` is true for a window that is not minimised. */
   hello(items: readonly { readonly slug: string, readonly expected: boolean }[]): void
   /** The window of a slug is visible, or held with a reason. */
   windowState(slug: string, state: WindowState): void

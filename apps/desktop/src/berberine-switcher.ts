@@ -38,7 +38,7 @@ const barPreload = (): string => fileURLToPath(new URL('./preload-widget-bar.cjs
 /**
  * Bring the widget window `window` to the front with the focus (`switcher.pick`). A pick takes the path of a row of On
  * screen in the panel, `frontWindow`, and makes berberine the active app, as a dock click does. A close with no pick
- * (`pick` false) only gives the focus back. A hidden window stays as it is.
+ * (`pick` false) only gives the focus back. A minimised window stays as it is.
  * @param window - the window of the widget, or undefined for a widget with no window.
  * @param pick - true for a pick, false for the focus after a close with no pick.
  */
@@ -54,7 +54,7 @@ export function bringWidget(window: BrowserWindow | undefined, pick: boolean): v
 
 /** What the switcher asks of the owner of the widget windows. */
 export interface WidgetSwitcherOwner {
-  /** Each widget window that Electron main holds, also a hidden one. */
+  /** Each widget window that Electron main holds, also a minimised one. */
   widgets(): readonly SwitcherWidget[]
   /** The slug of the widget window that has the focus now, or undefined when no widget window has it. */
   focusedSlug(): string | undefined

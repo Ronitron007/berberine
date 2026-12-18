@@ -16,17 +16,14 @@ export type WidgetLayer = 'top' | 'normal'
  * the drag area of the header: Electron main reads the mouse itself while the drag lasts. `more` opens or closes the
  * more menu: the more button sends it, and so do a right click and a Control-click on the header. `dismiss` closes the
  * menu with no choice (Escape, or a press in the header view outside the header and the menu). `layer`, `reset`,
- * `minimise`, and `close` are the items Show on All Desktops, Reset Position, Minimise, and Close of the menu. A click
- * on the all-desktops mark sends `layer`: the mark shows only while the layer is `top`, so the click turns it off. A
- * click on the lock mark sends `unlock`: Electron main sends `locked` false, and only when the window is locked. The
- * header has no command that locks a window: the panel sets the lock. A double click on the drag area sends
- * `header-double-click`: Electron main minimises the window, unless one of the two presses moved it. `window-button` is
- * one click of the window button. Electron main holds the click wait, and the click rule `windowButtonStep` of
- * `berberine-window-bar.ts` makes the clicks a Minimise or a Close.
+ * and `minimise` are the items Show on All Desktops, Reset Position, and Minimise of the menu. A click of the window
+ * button also sends `minimise`. A click on the all-desktops mark sends `layer`: the mark shows only while the layer is
+ * `top`, so the click turns it off. A click on the lock mark sends `unlock`: Electron main sends `locked` false, and only
+ * when the window is locked. The header has no command that locks a window: the panel sets the lock. A double click on the
+ * drag area sends `header-double-click`: Electron main minimises the window, unless one of the two presses moved it.
  */
 export type WidgetBarCommand =
-  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'close' | 'window-button'
-  | 'header-double-click' | 'unlock'
+  | 'drag-start' | 'drag-end' | 'more' | 'dismiss' | 'layer' | 'reset' | 'minimise' | 'header-double-click' | 'unlock'
 
 /**
  * The layer and the title of a window. The header shows the title, and an all-desktops mark for the layer `top`. The
@@ -50,8 +47,7 @@ export interface WidgetBarMessage extends WidgetBarState {
 }
 
 const COMMANDS: ReadonlySet<unknown> = new Set<WidgetBarCommand>([
-  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button',
-  'header-double-click', 'unlock',
+  'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
 ])
 
 /**

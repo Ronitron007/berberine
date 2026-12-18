@@ -2,13 +2,14 @@
  * berberine widget screenshot (`window_manager.tools` in `docs/specs/window-manager.md`). The MCP tool
  * `widget_screenshot` runs in the Host, and the Host asks Electron main over its IPC channel with the message
  * `berberine-screenshot`, as it asks for the render check. Electron main captures the page of the widget window with
- * `webContents.capturePage()` of the page webContents only. The bar is a separate view over the page
- * (`berberine-window-bar.ts`), so the image holds the page only: not the bar, and not the screen around the window.
+ * `webContents.capturePage()` of the page webContents only, and the page of a minimised window with a DevTools command.
+ * The bar is a separate view over the page (`berberine-window-bar.ts`), so the image holds the page only: not the bar,
+ * and not the screen around the window.
  * The image has the device pixels of the display: a page of 320 by 300 points is 640 by 600 pixels on a display of
  * scale 2.
  * @module berberine-screenshot
  */
-import type { NativeImage } from 'electron'
+import { nativeImage, type Debugger, type NativeImage } from 'electron'
 import { isWidgetSlug } from './berberine-origin.ts'
 
 /** The IPC message of the screenshot, from the Host and back, with the same `callId`. Same name as `@berberine/mcp`. */
@@ -37,18 +38,24 @@ export function parseScreenshotRequest(message: unknown): ScreenshotRequest | un
 /** The widget window of a slug, as `DesktopWidgetWindows.captureTarget` gives it. */
 export interface CaptureTarget {
   /** The page webContents of the window. A test passes a stub. */
-  readonly page: { capturePage(): Promise<NativeImage>; isDestroyed(): boolean; isLoading(): boolean; isCrashed(): boolean }
-  /** The shown state that the Host gave (`main_widget.window_state`). */
-  readonly shown: boolean
+  readonly page: {
+    readonly debugger: Pick<Debugger, 'attach' | 'detach' | 'isAttached' | 'sendCommand'>
+    capturePage(): Promise<NativeImage>
+    isDestroyed(): boolean
+    isLoading(): boolean
+    isCrashed(): boolean
+  }
   /** True after the first load of the page ended. A later load and an ended renderer show in `page`. */
   readonly loaded: boolean
+  /** True while the window is in the dock (`window_manager.one_state`). Its page draws no frame. */
+  readonly minimised: boolean
 }
 
 /**
  * Why Electron main gives no image. `window-loading` is a state that ends soon: the page loads, or its renderer ended
  * and the page has no image until it loads again.
  */
-export type ScreenshotRefusal = 'no-window' | 'window-hidden' | 'window-loading' | 'capture-failed'
+export type ScreenshotRefusal = 'no-window' | 'window-loading' | 'capture-failed'
 
 /**
  * The longest side of an image in device pixels. A page with a longer side gives an image scaled down to this side, with
@@ -102,14 +109,36 @@ function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefi
   return undefined
 }
 
+/** The captures that run on the debugger of a page. The last one detaches it. */
+const captures = new WeakMap<CaptureTarget['page']['debugger'], number>()
+
 /**
- * Capture the page of the widget window of `slug`. It never rejects.
+ * Capture the page of a minimised window. Such a page draws no frame. Thus `capturePage()` gives the picture from before
+ * the window went to the dock, and it fails for a window that was never on screen, as after a start of the app. The
+ * DevTools command draws the page for the capture, with its newest state. The page gets no event, and the window does
+ * not show. The PNG holds the device pixels, so the image has the scale factor 1.
+ */
+async function captureMinimised(page: CaptureTarget['page']): Promise<NativeImage> {
+  const tools = page.debugger
+  if (!tools.isAttached()) tools.attach('1.3')
+  captures.set(tools, (captures.get(tools) ?? 0) + 1)
+  try {
+    const { data } = await tools.sendCommand('Page.captureScreenshot', { format: 'png' }) as { data: string }
+    return nativeImage.createFromBuffer(Buffer.from(data, 'base64'))
+  } finally {
+    const left = (captures.get(tools) ?? 1) - 1
+    captures.set(tools, left)
+    if (left === 0 && tools.isAttached()) tools.detach()
+  }
+}
+
+/**
+ * Capture the page of the widget window of `slug`, also while the window is minimised. It never rejects.
  * @param slug - the slug of the request.
  * @param target - the window of the slug, or undefined when Electron main has no window for it.
  */
 export async function captureWidget(slug: string, target: CaptureTarget | undefined): Promise<ScreenshotAnswer> {
   if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
-  if (!target.shown) return { ok: false, code: 'window-hidden', message: `the window of ${slug} is hidden` }
   const before = loading(slug, target)
   if (before !== undefined) return before
   // A capture that fails because a load or a crash started during it is a page that loads, not a failure.
@@ -118,7 +147,7 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
   try {
     // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
-    const image = await Promise.race([target.page.capturePage(), late])
+    const image = await Promise.race([target.minimised ? captureMinimised(target.page) : target.page.capturePage(), late])
     if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
     if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
     const scale = captureScale(image)

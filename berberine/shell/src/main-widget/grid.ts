@@ -23,30 +23,29 @@ export function widgetOff(widget: { status: { kind: string }, turnedOff?: boolea
   return widget.turnedOff === true || widget.status.kind === 'turned-off'
 }
 
-/** The fields of a row that the eye reads: the status, the Turn off, the shown state, and the minimised state. */
+/** The fields of a row that the eye reads: the status, the Turn off, and the window data. A widget with no window has none. */
 export interface EyeRow {
   status: { kind: string }
   turnedOff?: boolean | undefined
-  window?: string | undefined
   windowData?: { minimised?: boolean | undefined } | undefined
 }
 
 /**
- * True when the window of the widget is open on screen (`dock.terms`): it is shown and not minimised. A widget that is off
- * and a widget with no window are not open on screen.
+ * True when the window of the widget is open on screen (`dock.terms`): it is not minimised. A widget that is off and a
+ * widget with no window are not open on screen.
  */
 export function openOnScreen(widget: EyeRow): boolean {
-  return !widgetOff(widget) && widget.window === 'shown' && widget.windowData?.minimised !== true
+  return !widgetOff(widget) && widget.windowData !== undefined && widget.windowData.minimised !== true
 }
 
 /**
- * The action of the eye of a row (`dock.eye.rules`): `hide` for a window that is open on screen, `show` for a hidden
- * window and for a minimised window, and none for a widget that is off or has no window. In the group Off, Turn
- * on takes the place of the eye. The Show of main also sets `minimised` to false, so it opens a minimised window.
+ * The action of the eye of a row (`dock.eye.rules`): `minimise` for a window that is open on screen, `open` for a
+ * minimised window, and none for a widget that is off or has no window. In the group Off, Turn on takes the place of the
+ * eye.
  */
-export function eyeAction(widget: EyeRow): 'show' | 'hide' | undefined {
-  if (widgetOff(widget) || widget.window === undefined) return undefined
-  return openOnScreen(widget) ? 'hide' : 'show'
+export function eyeAction(widget: EyeRow): 'open' | 'minimise' | undefined {
+  if (widgetOff(widget) || widget.windowData === undefined) return undefined
+  return openOnScreen(widget) ? 'minimise' : 'open'
 }
 
 /** The pressed state of the eye, its `aria-pressed` (`dock.eye.rules`): true only while the window is open on screen. */
@@ -55,15 +54,13 @@ export function eyePressed(widget: EyeRow): boolean {
 }
 
 /**
- * The label of the eye, and its tooltip (`dock.eye.rules`): the name of its action. "Hide" for a window that is open on
- * screen, "Open" for a minimised window that is shown, and "Show" for a hidden window. A widget that is off, or a widget
+ * The label of the eye, and its tooltip (`dock.eye.rules`): the name of its action. A widget that is off, or a widget
  * with no window, gets a label that says it has no window.
  */
 export function eyeLabel(widget: EyeRow, name: string): string {
   const action = eyeAction(widget)
   if (action === undefined) return `${name} has no window`
-  if (action === 'hide') return `Hide ${name}`
-  return widget.window === 'shown' ? `Open ${name}` : `Show ${name}`
+  return action === 'minimise' ? `Minimise ${name}` : `Open ${name}`
 }
 
 /** True when `query` is empty, or the title or the slug holds it. The match ignores case and the spaces around it. */

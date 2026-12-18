@@ -21,8 +21,8 @@ declare module 'berberine:widget' {
      * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
      * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
      * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
-     * window opens or hides. While the dot shows, a request within 10 s of the last one does nothing. A shown
-     * window shows nothing. Ask for an event that needs the user, not for each state change.
+     * window opens. While the dot shows, a request within 10 s of the last one does nothing. A window on screen
+     * shows nothing. Ask for an event that needs the user, not for each state change.
      */
     attention(): void
   }
@@ -45,7 +45,7 @@ declare module 'berberine:widget' {
    * slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
    * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
    * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 132 points. Its Minimise puts the window in the dock at
+   * header opens over the top-right corner of the page, 184 by 106 points. Its Minimise puts the window in the dock at
    * the right edge of the screen: on hover, its item shows the title and the value of the state key that `chip` names.
    */
   export interface WidgetWindow {

@@ -45,6 +45,8 @@ const STEP = "inline-flex h-8 w-7 shrink-0 items-center justify-center rounded-m
 
 /**
  * A field for one exact number, with buttons that go one step up and down. It has no format for money or percent: put the sign in `unit`.
+ * @match-words number input, numeric field, quantity field, stepper
+ * @match-rule tag=input + type=number
  * @program later: programs.controls
  */
 function NumberInput({ label, hideLabel = false, value, onValueChange, onValueCommit, min, max, step = 1, unit, placeholder, help, error, disabled = false, className }: NumberInputProps) {

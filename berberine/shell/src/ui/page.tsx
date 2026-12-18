@@ -24,7 +24,12 @@ export interface PageProps {
 
 const EDGE = "flex min-h-0 min-w-0 flex-col gap-2 overflow-auto px-3 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
 
-/** Fills the window: a top and a bottom that stay, and a middle that scrolls. @program later: programs.frame */
+/**
+ * Fills the window: a top and a bottom that stay, and a middle that scrolls.
+ * @match-words page frame, app layout, header and footer, scroll area
+ * @match-none no tag, role, or type marks a page frame; it is a styled div layout.
+ * @program later: programs.frame
+ */
 function Page({ top, children, bottom, flush = false, className }: PageProps) {
   return (
     <div className={clsx("fixed inset-0 flex min-w-0 flex-col bg-card text-foreground", className)} data-brne="page">

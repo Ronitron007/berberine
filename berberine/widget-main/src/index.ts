@@ -10,8 +10,8 @@
  * rows of a widget through the DSH plugin manager, in the queue of the installer (the service `widgetInstaller` of
  * `@berberine/mcp`). The installer keeps a Turn off, so a later `widget_install` or `widget_reload` of the slug installs
  * the new row off. The mutation `remove` removes an agent widget through the remove path of `widget_remove`. The state of
- * a widget stays in each case. The mutations `show` and `hide` store the shown state of the widget window of a slug
- * (`main_widget.window_state`). The runtime keeps it across Host starts, and Electron main obeys it. The mutations
+ * a widget stays in each case. The mutations `open` and `minimise` put the widget window of a slug on screen or in the
+ * dock (`window_manager.one_state`). The runtime keeps it across Host starts, and Electron main obeys it. The mutations
  * `setLayer`, `setLock`, and `resetPosition` store an operator choice of the layer, the lock, or the position of that
  * window (`window_manager.panel`), with the write of the window route of the bar. The mutations `setLook` and `resetLook`
  * store or delete an operator choice of the icon and the colour of a widget (`dock.look.panel`) through `setLook` of the
@@ -78,10 +78,10 @@ export const CATALOG = 'berberine-main@1'
  * of the shell entry `main.html`. The query `widgets` feeds the Widgets tab, and the query `settings` feeds the
  * Settings tab. A row of `WidgetTable` reads the query `widget` of its slug itself, when the pointer enters the row or
  * the row gets focus, and again on a change frame while its detail view is open (`main_widget.refresh.prefetch`). Their
- * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `show`,
- * `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, `program`, `setLook`, and
- * `resetLook` with the slug of the widget, then run `refresh` (`dock.look.panel`). Show all and Hide all of a group call
- * `show` or `hide` one time for each window of the group (`main_widget.widgets.list`). Quit in the
+ * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `open`,
+ * `minimise`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, `program`, `setLook`, and
+ * `resetLook` with the slug of the widget, then run `refresh` (`dock.look.panel`). Open all and Minimise all of a group call
+ * `open` or `minimise` one time for each window of the group (`main_widget.widgets.list`). Quit in the
  * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`.
  * The rows of `Shortcuts` call `shortcut` with each change, then run `refresh` (`window_manager.shortcuts.change`). The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
@@ -147,14 +147,10 @@ export interface MainWidget {
    */
   turnedOff?: true
   /**
-   * A live or failed widget has a widget window, which shows or is hidden (`main_widget.window_state`). Absent for a
-   * widget with no window: it is turned off, or safe mode keeps it off.
-   */
-  window?: 'shown' | 'hidden'
-  /**
-   * window_manager.panel: the whole window data of the widget window, with `chosen`. The row shows its layer, its lock,
-   * and its position. `x` and `y` are absent when no position is stored: the window is at the default position. Present
-   * when `window` is. The runtime keeps it in memory, so the list reads no storage for it.
+   * window_manager.panel: the whole window data of the widget window, with `chosen`. The row shows its state, its layer,
+   * its lock, and its position. `x` and `y` are absent when no position is stored: the window is at the default position.
+   * Absent for a widget with no window: it is turned off, or safe mode keeps it off. The runtime keeps it in memory, so
+   * the list reads no storage for it.
    */
   windowData?: WindowData
   /** dock.look.record: the icon and the colour, also for a widget with no window. A slug that is not live has no definition look. */
@@ -370,10 +366,10 @@ function kitError(error: unknown): { code: KitErrorCode, message: string } | und
   return { code: code as KitErrorCode, message: error.message }
 }
 
-/** The fields `look`, `window`, and `windowData` of a row, from the window data of its slug. Only a live or failed widget has a window. */
-function windowFields(data: WindowData, windowed: boolean, chip: string | undefined): Pick<MainWidget, 'look' | 'window' | 'windowData' | 'chip'> {
+/** The fields `look`, `windowData`, and `chip` of a row, from the window data of its slug. Only a live or failed widget has a window. */
+function windowFields(data: WindowData, windowed: boolean, chip: string | undefined): Pick<MainWidget, 'look' | 'windowData' | 'chip'> {
   if (!windowed) return { look: data.look }
-  return { look: data.look, window: data.shown ? 'shown' : 'hidden', windowData: data, ...(chip === undefined ? {} : { chip }) }
+  return { look: data.look, windowData: data, ...(chip === undefined ? {} : { chip }) }
 }
 
 /** The code of a `WindowError` of `@berberine/widgets`, read by shape: this package imports only its types. */
@@ -629,23 +625,19 @@ export function apply(ctx: Context): void {
   }
 
   /**
-   * main_widget.window_state: Show or Hide the widget window of `slug`. A Show also opens a minimised window, unless
-   * `keepMinimised` (Show all, dock.eye.rules). Electron main obeys the `window` frame, and main gets a `data` frame.
+   * window_manager.one_state: put the widget window of `slug` on screen. With `front` (main_widget.widgets.list), it then
+   * asks Electron main to bring the window to the front with focus. A `front` of a window that is on screen changes no
+   * window data, so it stores no choice.
    */
-  async function setShown(slug: string, shown: boolean, keepMinimised = false, front = false): Promise<{ slug: string, window: 'shown' | 'hidden', front?: boolean }> {
-    if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget has no widget window; the panel is its only window')
-    try {
-      await host(() => records.setWindowShown(slug, shown, keepMinimised))
-    } catch (error) {
-      if ((error as { code?: unknown }).code !== 'unknown-widget') throw error
-      refuse('no-window', `${slug} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
-    }
-    // main_widget.widgets.list: a Show with `front` then asks Electron main to bring the window to the front with focus.
-    return { slug, window: shown ? 'shown' : 'hidden', ...(front ? { front: await askFront(frontCalls, slug) } : {}) }
+  async function openWindow(slug: string, front: boolean): Promise<{ slug: string, windowData: WindowData, front?: boolean }> {
+    const windowData = host(() => records.windowData(slug))
+    const onScreen = !windowData.minimised && slug !== widgetSlugs[0] && ctx.widgets.list().some((item) => item.slug === slug && item.off === undefined)
+    const opened = front && onScreen ? { slug, windowData } : await changeWindow(slug, { minimised: false })
+    return front ? { ...opened, front: await askFront(frontCalls, slug) } : opened
   }
 
   /**
-   * window_manager.panel: one operator choice of the layer, the lock, or the position of the widget window of `slug`.
+   * window_manager.panel: one operator choice of the state, the layer, the lock, or the position of the window of `slug`.
    * The runtime stores it through the write of the route `POST /api/widget-windows/<slug>`, so the choice goes into
    * `chosen`, as a choice on the bar does. Electron main obeys the `window` frame, and the page of main gets a `data`
    * frame, so the row and the window change at once.
@@ -858,8 +850,8 @@ export function apply(ctx: Context): void {
           return { slug, rev: program.rev, text: program.text }
         }),
       },
-      { name: 'show', kind: 'mutation', args: slugInput.extend({ keepMinimised: z.boolean().optional(), front: z.boolean().optional() }), handler: ({ slug, keepMinimised, front }) => answer(() => setShown(slug, true, keepMinimised === true, front === true)) },
-      { name: 'hide', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => setShown(slug, false)) },
+      { name: 'open', kind: 'mutation', args: slugInput.extend({ front: z.boolean().optional() }), handler: ({ slug, front }) => answer(() => openWindow(slug, front === true)) },
+      { name: 'minimise', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { minimised: true })) },
       { name: 'setLayer', kind: 'mutation', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },
       { name: 'resetPosition', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { reset: true })) },

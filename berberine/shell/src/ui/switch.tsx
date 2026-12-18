@@ -7,6 +7,8 @@ import { clsx } from "clsx";
 
 /**
  * A switch for a setting that acts at once. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`.
+ * @match-words switch, on off switch, setting switch, toggle switch
+ * @match-rule role=switch
  * @program later: programs.controls
  */
 function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {

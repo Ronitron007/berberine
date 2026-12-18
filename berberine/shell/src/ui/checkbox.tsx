@@ -8,6 +8,8 @@ import { clsx } from "clsx";
 
 /**
  * A box to tick, such as for one item of a list. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`.
+ * @match-words checkbox, tick box, check option, agree box
+ * @match-rule tag=input + type=checkbox
  * @program Checkbox
  */
 function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {

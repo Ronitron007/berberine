@@ -31,6 +31,8 @@ export interface TextareaProps {
 
 /**
  * A text field of more lines, with its label, a help text, and an error. For a chat, use composer.
+ * @match-words multi-line text, text area, notes field, long text input
+ * @match-rule tag=textarea
  * @program later: programs.controls
  */
 function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, placeholder, rows = 2, help, error, readOnly = false, disabled = false, className }: TextareaProps) {

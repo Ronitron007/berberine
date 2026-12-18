@@ -29,7 +29,12 @@ export interface StatProps {
 const SIZES = { default: "text-2xl", lg: "text-4xl", hero: "text-6xl leading-tight" };
 const TONES = { default: "text-foreground", success: "text-success", warning: "text-warning", destructive: "text-destructive-text" };
 
-/** One key number with its label, its unit, and how it changed. @program Stat */
+/**
+ * One key number with its label, its unit, and how it changed.
+ * @match-words key number, metric, kpi, big number
+ * @match-none no tag, role, or type marks a number with its label.
+ * @program Stat
+ */
 function Stat({ label, value, unit, change, changeTone = "default", note, size = "default", className }: StatProps) {
   const number = <strong className={clsx(SIZES[size], "font-semibold tabular-nums truncate")} data-brne="stat-value">{String(value)}</strong>;
   return (

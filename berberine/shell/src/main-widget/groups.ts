@@ -6,14 +6,13 @@
 import { isCardStatus, matchesQuery, widgetOff } from './grid.ts'
 
 /** The id of a group, in the order of the tab. */
-export type GroupId = 'attention' | 'on-screen' | 'in-dock' | 'hidden' | 'off'
+export type GroupId = 'attention' | 'on-screen' | 'minimised' | 'off'
 
 /** The groups in the order of the tab, each with the name on its line. */
 export const GROUPS: readonly { id: GroupId, name: string }[] = [
   { id: 'attention', name: 'Needs attention' },
   { id: 'on-screen', name: 'On screen' },
-  { id: 'in-dock', name: 'In dock' },
-  { id: 'hidden', name: 'Hidden' },
+  { id: 'minimised', name: 'Minimised' },
   { id: 'off', name: 'Off' },
 ]
 
@@ -21,20 +20,18 @@ export const GROUPS: readonly { id: GroupId, name: string }[] = [
 export interface GroupRow {
   status: { kind: string }
   turnedOff?: boolean | undefined
-  window?: string | undefined
   windowData?: { minimised?: boolean | undefined } | undefined
 }
 
 /**
  * The group of one widget. A widget that the operator turned off is Off, also in safe mode: Reload can not help it. A
- * failed widget and a widget that safe mode keeps off need attention. A shown window is On screen, or In dock while it
- * is minimised. Each other widget is Hidden.
+ * failed widget and a widget that safe mode keeps off need attention. Each other widget is On screen or Minimised
+ * (`window_manager.one_state`).
  */
 export function groupOf(widget: GroupRow): GroupId {
   if (widgetOff(widget)) return 'off'
   if (isCardStatus(widget.status.kind)) return 'attention'
-  if (widget.window === 'shown') return widget.windowData?.minimised === true ? 'in-dock' : 'on-screen'
-  return 'hidden'
+  return widget.windowData?.minimised === true ? 'minimised' : 'on-screen'
 }
 
 /** One group of the tab and its widgets, in the order of the host. */
@@ -54,26 +51,21 @@ export function groupWidgets<T extends GroupRow>(widgets: readonly T[]): Group<T
   })
 }
 
-/**
- * The batch control on the line of a group: Hide all on On screen, Show all on In dock and on Hidden. Show all of
- * Hidden keeps a minimised window in the dock (`dock.eye.rules`). Show all of In dock puts each window on screen.
- */
-export function groupBatch(id: GroupId): { action: 'show' | 'hide', keepMinimised: boolean } | undefined {
-  if (id === 'on-screen') return { action: 'hide', keepMinimised: false }
-  if (id === 'in-dock') return { action: 'show', keepMinimised: false }
-  if (id === 'hidden') return { action: 'show', keepMinimised: true }
-  return undefined
+/** The batch control on the line of a group: Minimise all on On screen, and Open all on Minimised. */
+export function groupBatch(id: GroupId): 'open' | 'minimise' | undefined {
+  if (id === 'on-screen') return 'minimise'
+  return id === 'minimised' ? 'open' : undefined
 }
 
 /**
- * The main job of a click on the body of a row. In dock or Hidden: `show`, as Show does. On screen: `front`, the window
+ * The main job of a click on the body of a row. Minimised: `open`, as Open does. On screen: `front`, the window
  * comes to the front with focus. Needs attention: `details`. Off: none.
  */
-export function rowJob(widget: GroupRow): 'show' | 'front' | 'details' | undefined {
+export function rowJob(widget: GroupRow): 'open' | 'front' | 'details' | undefined {
   const group = groupOf(widget)
   if (group === 'off') return undefined
   if (group === 'attention') return 'details'
-  return group === 'on-screen' ? 'front' : 'show'
+  return group === 'on-screen' ? 'front' : 'open'
 }
 
 /** The place of a row on the plate of its group: the plate rounds the first and the last row. */
