@@ -407,6 +407,12 @@ if (process.env.DSH_SMOKE_CANVAS === '1') {
   await mkdir(join(home, 'berberine'), { recursive: true })
   writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: false, library: false } })}\n`)
 }
+// skins.switch: DSH_SMOKE_SKIN_MODE=<system|light|dark> starts the app with that skin.mode, so each check and its
+// screenshots run in that skin. A check that writes settings.json later replaces the file.
+if ((process.env.DSH_SMOKE_SKIN_MODE ?? '') !== '') {
+  await mkdir(join(home, 'berberine'), { recursive: true })
+  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ skin: { mode: process.env.DSH_SMOKE_SKIN_MODE } })}\n`)
+}
 if (process.env.DSH_SMOKE_CONNECT === '1') {
   await mkdir(join(connectHome, '.cursor'), { recursive: true })
   await mkdir(join(connectHome, 'Applications', 'Cursor.app'), { recursive: true })
@@ -3885,55 +3891,8 @@ async function checkWidget(page, deadline) {
   const first = await pollWidget(widget, deadline, (value) => value.count !== null && value.dw?.stream === 'open')
   note(`widget first=${JSON.stringify(first.value)}`)
   if (!first.ok) return `widget: no count in the page: ${JSON.stringify(first.value)}`
-  // skins.build_source: the theme source of Electron main picks the skin map of the page. The card of the page must
-  // have the card colour of each skin in src/skins.json. The theme source goes back to light, also when a step fails.
-  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
-  const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
-  const setThemeSource = async (source) => {
-    const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
-    const url = targets[0]?.webSocketDebuggerUrl
-    if (typeof url !== 'string') throw new Error('main inspector: no target')
-    const session = await cdpSession(url, deadline)
-    try {
-      const set = await cdpCall(session, 'Runtime.evaluate', {
-        expression: `(() => { const { nativeTheme } = require('electron'); nativeTheme.themeSource = ${JSON.stringify(source)}; return nativeTheme.themeSource })()`,
-        includeCommandLineAPI: true, returnByValue: true,
-      })
-      if (set?.result?.value !== source) throw new Error(`the theme source is ${JSON.stringify(set?.result?.value ?? set?.exceptionDetails?.text)}, not ${source}`)
-    } finally {
-      session.close()
-    }
-  }
-  const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
-  // skins.main_pages: the header and the fill of the page view follow the skin too. A View of Electron gives no
-  // getter for its fill, so the check records each fill that Electron main sets on the page view of the slug.
-  const watched = await widgetSkinFrame(slug, deadline, 'watch')
-  if (watched?.error !== undefined) return `widget: ${watched.error}`
-  try {
-    for (const skin of ['dark', 'light']) {
-      const hex = skins[skin]['dsw-alias-bg-layer-1']
-      const want = rgb(hex)
-      await setThemeSource(skin)
-      let card
-      let frame
-      const until = Math.min(deadline, Date.now() + 5000)
-      while (Date.now() < until) {
-        card = await cardColour()
-        frame = await widgetSkinFrame(slug, deadline, 'read')
-        if (card === want && frame?.header === want && frame?.fill?.toUpperCase() === hex.toUpperCase()) break
-        await delay(100)
-      }
-      note(`widget skin=${skin} card=${String(card)} header=${String(frame?.header)} fill=${String(frame?.fill)} want=${want} ${hex}`)
-      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
-      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of skins.json`
-      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of skins.json`
-      const shot = await widgetSkinFrame(slug, deadline, 'capture')
-      if (shot?.layers !== undefined) await saveWmShot(`${slug}-${skin}.png`, shot, WIDGET_SKIN_SHOTS).catch((error) => { note(`widget skin: no screenshot: ${error instanceof Error ? error.message : String(error)}`) })
-    }
-  } finally {
-    await setThemeSource('light').catch((error) => { note(`widget skin: the theme source did not go back to light: ${error instanceof Error ? error.message : String(error)}`) })
-    await widgetSkinFrame(slug, deadline, 'unwatch').catch(() => undefined) // ignore-error: the window of the slug is gone, so nothing records its fill
-  }
+  const skinFailed = await checkWidgetSkins(widget, slug, deadline)
+  if (skinFailed !== undefined) return skinFailed
   // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'add', args: { by: 1 } }),
@@ -3953,6 +3912,79 @@ async function checkWidget(page, deadline) {
   note(`widget after-program=${JSON.stringify({ ...reloaded.value, text: reloaded.value?.text?.slice(0, 120) })}`)
   if (!reloaded.ok) return `widget: the page did not show the new program "${title}": ${JSON.stringify(reloaded.value?.dw ?? reloaded.value)}`
   return checkWidgetRemoved(page, deadline)
+}
+
+/**
+ * skins.switch: in the window of `slug`, the card, the header, and the fill of the page view follow setSkin of main
+ * through each skin, with no reload. Gives the failure, or undefined.
+ */
+async function checkWidgetSkins(widget, slug, deadline) {
+  // skins.switch: the action setSkin of main writes skin.mode, and the host tells Electron main, which sets the theme
+  // source. The card of the page must have the card colour of each skin in src/skins.json, with no reload. The skin goes
+  // back to system, the value with no key, also when a step fails.
+  const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
+  const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
+  const themeSource = async () => {
+    const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
+    const url = targets[0]?.webSocketDebuggerUrl
+    if (typeof url !== 'string') throw new Error('main inspector: no target')
+    const session = await cdpSession(url, deadline)
+    try {
+      const read = await cdpCall(session, 'Runtime.evaluate', {
+        expression: `require('electron').nativeTheme.themeSource`, includeCommandLineAPI: true, returnByValue: true,
+      })
+      return read?.result?.value ?? read?.exceptionDetails?.text
+    } finally {
+      session.close()
+    }
+  }
+  const setSkin = async (mode) => {
+    // The same call as the section Appearance of the panel: the action setSkin of main, in the host.
+    const out = await hostWidgets(deadline, "async (widgets, mode) => widgets.call('main', 'setSkin', { mode }, { caller: 'smoke-skin' })", [mode])
+    if (out?.result?.mode !== mode || out.result.applied !== true) throw new Error(`setSkin ${mode}: ${JSON.stringify(out)}`)
+    const source = await themeSource()
+    if (source !== mode) throw new Error(`after setSkin ${mode}, the theme source is ${JSON.stringify(source)}`)
+  }
+  const pageLoads = () => evaluate(widget.webSocketDebuggerUrl, 'performance.timeOrigin', deadline)
+  const loadedAt = await pageLoads()
+  const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
+  // skins.main_pages: the header and the fill of the page view follow the skin too. A View of Electron gives no
+  // getter for its fill, so the check records each fill that Electron main sets on the page view of the slug.
+  const watched = await widgetSkinFrame(slug, deadline, 'watch')
+  if (watched?.error !== undefined) return `widget: ${watched.error}`
+  try {
+    // With the theme source system on a dark Mac, dark changes nothing and Electron main sets no fill. Light first
+    // makes each step below a real change.
+    await setSkin('light')
+    for (const skin of ['dark', 'light']) {
+      const hex = skins[skin]['dsw-alias-bg-layer-1']
+      const want = rgb(hex)
+      await setSkin(skin)
+      let card
+      let frame
+      const until = Math.min(deadline, Date.now() + 5000)
+      while (Date.now() < until) {
+        card = await cardColour()
+        frame = await widgetSkinFrame(slug, deadline, 'read')
+        if (card === want && frame?.header === want && frame?.fill?.toUpperCase() === hex.toUpperCase()) break
+        await delay(100)
+      }
+      note(`widget skin=${skin} card=${String(card)} header=${String(frame?.header)} fill=${String(frame?.fill)} want=${want} ${hex}`)
+      if (await pageLoads() !== loadedAt) return `widget: the page of ${slug} loaded again after setSkin ${skin}`
+      if (card !== want) return `widget: with the theme source ${skin}, the card of ${slug} is ${String(card)}, not ${want} of skins.json`
+      if (frame?.header !== want) return `widget: with the theme source ${skin}, the header of ${slug} is ${String(frame?.header ?? frame?.error)}, not ${want} of skins.json`
+      if (frame?.fill?.toUpperCase() !== hex.toUpperCase()) return `widget: with the theme source ${skin}, the fill of the page view of ${slug} is ${String(frame?.fill ?? frame?.error)}, not ${hex} of skins.json`
+      const shot = await widgetSkinFrame(slug, deadline, 'capture')
+      if (shot?.layers !== undefined) await saveWmShot(`${slug}-${skin}.png`, shot, WIDGET_SKIN_SHOTS).catch((error) => { note(`widget skin: no screenshot: ${error instanceof Error ? error.message : String(error)}`) })
+    }
+    await setSkin('system')
+  } catch (error) {
+    return `widget: ${error instanceof Error ? error.message : String(error)}`
+  } finally {
+    await setSkin('system').catch((error) => { note(`widget skin: the skin did not go back to system: ${error instanceof Error ? error.message : String(error)}`) })
+    await widgetSkinFrame(slug, deadline, 'unwatch').catch(() => undefined) // ignore-error: the window of the slug is gone, so nothing records its fill
+  }
+  return undefined
 }
 
 /**
@@ -4886,17 +4918,17 @@ async function checkMainSettings(target, deadline) {
   if (login.calls !== 0) return `main settings: Electron main called setLoginItemSettings ${String(login.calls)} times in a dev run`
   if (login.openAtLogin !== false || login.status === 'enabled' || login.status === 'requires-approval') return `main settings: macOS has a login item for the dev app: ${JSON.stringify(login)}`
   if (read.loginStatus !== login.status) return `main settings: the tab shows the status ${String(read.loginStatus)}, macOS gives ${String(login.status)}`
-  // main_widget.settings: the order of the sections. Widget kit and Approved agents sit under the closed line Advanced,
+  // main_widget.settings: the order of the sections. Appearance is first (skins.switch). Widget kit and Approved agents sit under the closed line Advanced,
   // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
-    const names = ['settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
+    const names = ['settings-skin', 'settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
     const advanced = document.querySelector('[data-brne=settings-advanced]')
     return { order: nodes.map((node) => node.dataset.brne), open: advanced?.open ?? null,
       inside: ['settings-kit', 'settings-agents'].map((name) => advanced?.querySelector('[data-brne=' + name + ']') !== null && advanced !== null) }
   })())`, deadline)))
   note(`main settings order=${JSON.stringify(order)}`)
-  if (JSON.stringify(order.order) !== '["settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
+  if (JSON.stringify(order.order) !== '["settings-skin","settings-modes","settings-login","settings-shortcuts","settings-port","settings-advanced","settings-kit","settings-agents","settings-quit"]'
     || order.open !== false || JSON.stringify(order.inside) !== '[true,true]') {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }

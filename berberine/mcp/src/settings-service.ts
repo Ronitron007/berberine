@@ -14,6 +14,8 @@ import validatePackageName from 'validate-npm-package-name'
 import { z } from 'zod'
 import { loadKitMatching, readKitMatching, resolveNextKitMatching } from './kit-matching-settings.ts'
 import type { KitMatchingChange, KitMatchingSetting, SetKitMatchingResult } from './kit-matching-settings.ts'
+import { readSkin, writeSkin } from './skin-setting.ts'
+import type { SetSkinResult, SkinResult } from './skin-setting.ts'
 
 interface ModeSpec {
   readonly name: string
@@ -321,6 +323,22 @@ export class McpSettingsService extends Service {
       return { ok: true, setting: { file: this.settingsFile, set: true, ...next } }
     }
     return this.queued(run)
+  }
+
+  /** skins.switch: the skin setting `skin.mode`. A missing file or key, and a value that is not a skin mode, give `system`. */
+  skin(): Promise<SkinResult> { return readSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile) }
+
+  /** skins.switch: write `skin.mode` and keep each other key. A refusal (`bad-skin`, `settings-unreadable`, `write-failed`) writes nothing. */
+  setSkin(mode: string): Promise<SetSkinResult> {
+    const write = async (next: Record<string, unknown>): Promise<{ ok: false, code: 'write-failed', message: string } | undefined> => {
+      try {
+        await writeFileAtomic(this.settingsFile, `${JSON.stringify(next, null, 2)}\n`)
+        return undefined
+      } catch (error) {
+        return { ok: false, code: 'write-failed', message: `the settings file ${this.settingsFile} was not written, so it is as it was: ${error instanceof Error ? error.message : String(error)}` }
+      }
+    }
+    return this.queued(() => writeSkin(() => loadSettingsFile(this.settingsFile), this.settingsFile, mode, write))
   }
 
   /** Run one write of the settings file after the write before it, so that each write reads the file that the last one wrote. */

@@ -2,6 +2,15 @@
 @import "@berberine/shell/page.css";
 @source "./";
 
+/* The skin tokens (skins.agents). Use only these for colours, as Tailwind classes such as bg-card and
+   text-muted-foreground, or as var(--card). Each one has a value in the light skin and in the dark skin, so the page
+   gets both skins. The error text is text-destructive-text: destructive is the error fill.
+   background foreground card card-foreground popover popover-foreground primary primary-foreground secondary
+   secondary-foreground muted muted-foreground accent accent-foreground destructive destructive-foreground
+   destructive-text primary-border thumb-border backdrop info info-fill info-border success success-fill
+   success-border warning warning-fill warning-border border input ring chart-1 chart-2 chart-3 chart-4 chart-5
+*/
+
 /* brne-core:begin. Do not change this block: the install compares it with the template. */
 @layer brne-core {
   .brne-surface { background: var(--card) !important; border-radius: var(--dsw-radius-xl) !important; padding: 12px !important; box-sizing: border-box !important; width: 100% !important; }

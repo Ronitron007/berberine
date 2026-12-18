@@ -112,6 +112,8 @@ import { OLD_APP_TEXT, settleOldApp } from './berberine-old-app.ts'
 import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
 // berberine-trim: added import; startup_telemetry.timeline.
 import { StartupTimeline } from './berberine-startup.ts'
+// berberine-trim: added import; skins.switch.
+import { readSkinMode, settingsFile } from './berberine-skin-setting.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
@@ -470,8 +472,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
 
 async function main(): Promise<void> {
   traceSteps.step('app-ready')
-  // berberine-trim: added line; skins.build_source. The light skin on each Mac until the skin setting (skins.setting):
-  // each page reads its skin from prefers-color-scheme, which follows the theme source. Before the first window.
+  // berberine-trim: added line; skins.switch. Until the read of the skin setting after the migration, the light skin.
   nativeTheme.themeSource = 'light'
   // berberine-trim: added lines; startup_telemetry.timeline. A quit before the record writes it with `complete` false.
   // Not at `before-quit`: the operator can cancel that quit, and the start goes on.
@@ -497,6 +498,9 @@ async function main(): Promise<void> {
   for (const line of migrateDataHome(homedir(), process.env, resolveDshHome(undefined, process.env)).lines) console.info(`berberine-migration: ${line}`)
   // berberine-trim: added line; startup_telemetry.log_file. After the migration, so the home does not move under the file.
   logFile.open(join(resolveDshHome(undefined, process.env), 'berberine', 'logs'), new Date(performance.timeOrigin), process.pid)
+  // berberine-trim: added line; skins.switch. The skin setting before the first window, after the migration of the
+  // home. Each page reads its skin from prefers-color-scheme, which follows the theme source.
+  nativeTheme.themeSource = readSkinMode(settingsFile(resolveDshHome(undefined, process.env)))
   const desktopSettings = await readDesktopSettings(app.getPath('userData'))
   void pruneCrashReports(app.getPath('logs'))
   const journalDirectory = process.env.DSH_DESKTOP_UPDATE_JOURNAL_DIR
@@ -753,6 +757,8 @@ async function main(): Promise<void> {
       onShortcuts: request => widgetShortcuts.answer(request),
       // berberine-trim: added option; main_widget.widgets.list. A row click of the panel brings its window to the front.
       onFront: slug => frontWindow(windowOfPage(widgetWindows.captureTarget(slug)?.page)),
+      // berberine-trim: added option; skins.switch. Electron main is the only writer of the theme source.
+      onSkin: (mode) => { nativeTheme.themeSource = mode },
       // berberine-trim: added option; startup_telemetry.log_file.
       onOutputLine: (source, line) => { logFile.line(source, line) },
       // berberine-trim: added option; startup_telemetry.timeline.host.

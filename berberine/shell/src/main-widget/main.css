@@ -67,7 +67,7 @@ body {
 
 /* One row: the icon, the title, and the chip value. The tools show on hover, on keyboard focus, and while the menu is open. */
 .brnem-row { display: flex; flex-wrap: wrap; align-items: center; min-height: 40px; border-radius: 8px; }
-.brnem-row:hover, .brnem-row:focus-within, .brnem-row[data-menu='true'] { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.brnem-row:hover, .brnem-row:focus-within, .brnem-row[data-menu='true'] { background: var(--accent); }
 .brnem-row-body { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: 8px; }
 button.brnem-row-body { cursor: pointer; }
 .brnem-row-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
@@ -122,7 +122,7 @@ button.brnem-row-body { cursor: pointer; }
 /* The menu of a row (row-menu.tsx): items flat until hover (design.depth). */
 .brnem-menu { position: fixed; z-index: 50; display: flex; flex-direction: column; min-width: 176px; padding: 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 8px; background: var(--popover); color: var(--popover-foreground); }
 .brnem-menu-item { all: unset; box-sizing: border-box; display: flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 5px; font-size: 13px; cursor: default; }
-.brnem-menu-item:hover, .brnem-menu-item:focus-visible, .brnem-menu-item:focus { background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.brnem-menu-item:hover, .brnem-menu-item:focus-visible, .brnem-menu-item:focus { background: var(--accent); }
 .brnem-menu-item[data-danger='true'] { color: var(--destructive-text); }
 
 .brnem-detail { display: flex; flex-direction: column; gap: 12px; }
