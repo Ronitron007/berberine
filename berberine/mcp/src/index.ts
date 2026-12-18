@@ -61,7 +61,7 @@ export type { HoldEvent, HoldInput } from './hold.ts'
 import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS } from './interact-guide.ts'
 import { createApiText, shellFile } from './library-guide.ts'
 import { KitMetricsTracker } from './kit-metrics.ts'
-import { bindKitMatching, registerKitTools } from './kit-tools.ts'
+import { createKitAdmitter, registerKitTools } from './kit-tools.ts'
 import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
@@ -663,6 +663,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const portFile = config.portFile ?? dshHomePath('berberine', 'mcp.json')
   const settingsFile = config.settingsFile ?? dshHomePath('berberine', 'settings.json')
   const metrics = new KitMetricsTracker(dshHomePath('berberine', 'kit-matching-metrics.jsonl'))
+  const admitKit = createKitAdmitter(() => readKitMatching(settingsFile), metrics)
   const seenFile = config.seenFile ?? dshHomePath('berberine', 'agents-seen.json')
   /** New for each host start (each plugin start), so a stale port file or another server does not match. */
   const nonce = randomBytes(16).toString('base64url')
@@ -1165,9 +1166,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (req.method === 'POST') seen.record(row.agent)
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
-    const setting = await readKitMatching(settingsFile)
-    const run = metrics.observe(setting.set ? { askFirst: setting.askFirst === true, scanAtInstall: setting.scanAtInstall === true } : undefined)
-    await bindKitMatching(setting, () => mcpNode(authed, res), run)
+    await admitKit(() => mcpNode(authed, res))
   }
 
   ctx.effect(() => ctx.webServer.register({

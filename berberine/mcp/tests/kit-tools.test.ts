@@ -9,7 +9,7 @@ import { z } from 'zod'
 import type { InstallOutcome } from '../src/creation.ts'
 import type { KitMatchingSetting } from '../src/kit-matching-settings.ts'
 import { KitMetricsTracker } from '../src/kit-metrics.ts'
-import { bindKitMatching, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
+import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
 import { createApiText, shellFile } from '../src/library-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
@@ -61,6 +61,7 @@ function makeOutcome(slug: string): InstallOutcome {
 function makeHarness(options?: {
   onInstall?: (dir: string) => Promise<InstallOutcome>
   onReload?: (slug: string) => Promise<InstallOutcome>
+  onRead?: (setting: KitMatchingSetting) => Promise<KitMatchingSetting>
 }) {
   const work = mkdtempSync(join(tmpdir(), 'kit-tools-'))
   roots.push(work)
@@ -94,7 +95,7 @@ function makeHarness(options?: {
 
   const logger: KitDeps['logger'] = { warn: () => undefined }
 
-  async function toolsFor(setting: KitMatchingSetting): Promise<Record<string, RegisteredTool>> {
+  async function registerTools(): Promise<Record<string, RegisteredTool>> {
     const registered: Record<string, RegisteredTool> = {}
     const fakeMcp: ToolRegistry<TestContext> = {
       registerTool(name, meta, handler) {
@@ -106,34 +107,43 @@ function makeHarness(options?: {
       },
     }
 
-    await bindKitMatching(setting, async () => {
-      registerKitTools<TestContext>(fakeMcp, {
-        tool,
-        guarded: async (run) => {
-          const out = await run()
-          return { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out }
-        },
-        creator: () => installerStub,
-        logFence: (o) => o,
-        withNextStep: (o, nextStep) => ({ ...o, nextStep }),
-        logger,
-        lenient,
-        agentId: 'agent-1',
-        metrics,
-        guideText: async (askFirst?: boolean) => `${createApiText('A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs.', askFirst)}\n${await shellFile('guide.md')}`,
-        windowGuide: '# window guide',
-      })
+    registerKitTools<TestContext>(fakeMcp, {
+      tool,
+      guarded: async (run) => {
+        const out = await run()
+        return { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out }
+      },
+      creator: () => installerStub,
+      logFence: (o) => o,
+      withNextStep: (o, nextStep) => ({ ...o, nextStep }),
+      logger,
+      lenient,
+      agentId: 'agent-1',
+      metrics,
+      guideText: async (askFirst?: boolean) => `${createApiText('A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs.', askFirst)}\n${await shellFile('guide.md')}`,
+      windowGuide: '# window guide',
     })
     return registered
   }
 
-  async function call(setting: KitMatchingSetting, name: string, input: unknown): Promise<Record<string, unknown>> {
-    const switches = setting.set ? { askFirst: setting.askFirst === true, scanAtInstall: setting.scanAtInstall === true } : undefined
-    const run = metrics.observe(switches)
-    const tools = await toolsFor(setting)
-    const toolEntry = tools[name]
-    if (toolEntry === undefined) throw new Error(`missing tool ${name}`)
-    return bodyOf(await bindKitMatching(setting, () => toolEntry.handler(input), run))
+  function toolsFor(setting: KitMatchingSetting): Promise<Record<string, RegisteredTool>> {
+    return bindKitMatching(setting, registerTools)
+  }
+
+  let activeSetting: KitMatchingSetting = ABSENT
+  const admit = createKitAdmitter(
+    () => (options?.onRead ? options.onRead(activeSetting) : Promise.resolve(activeSetting)),
+    metrics,
+  )
+
+  function call(setting: KitMatchingSetting, name: string, input: unknown): Promise<Record<string, unknown>> {
+    activeSetting = setting
+    return admit(async () => {
+      const tools = await registerTools()
+      const toolEntry = tools[name]
+      if (toolEntry === undefined) throw new Error(`missing tool ${name}`)
+      return bodyOf(await toolEntry.handler(input))
+    })
   }
 
   return {
@@ -189,15 +199,21 @@ describe('kit-tools Codex review fixes', () => {
   })
 
   it('S11 late_result: held Version A install completing after B switch does not wipe B metrics', async () => {
+    let signalInstallEntered!: () => void
+    const installEntered = new Promise<void>((resolve) => { signalInstallEntered = resolve })
     let releaseInstall!: () => void
     const h = makeHarness({
-      onInstall: () => new Promise<InstallOutcome>((resolve) => {
-        releaseInstall = () => resolve(makeOutcome('demo'))
-      }),
+      onInstall: () => {
+        signalInstallEntered()
+        return new Promise<InstallOutcome>((resolve) => {
+          releaseInstall = () => resolve(makeOutcome('demo'))
+        })
+      },
     })
     h.setNow(0)
     await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
     const heldInstall = h.call(VERSION_A, 'widget_install', { dir: h.widgetDir })
+    await installEntered
     h.setNow(80)
     await h.call(VERSION_B, 'widget_guide', { mode: 'library' })
     h.setNow(90)
@@ -225,5 +241,74 @@ describe('kit-tools Codex review fixes', () => {
     const createGuide = await h.call(VERSION_B, 'widget_guide', { mode: 'create' })
     expect(String(createGuide.guide)).not.toContain('ready parts such as')
     expect(String(createGuide.guide)).toContain('shadcn-widgets@1')
+  })
+
+  it('S11 admission queue: delayed older read cannot revert newer epoch while handler dispatch stays independent', async () => {
+    let holdNextRead = false
+    let signalReadEntered!: () => void
+    const readEntered = new Promise<void>((resolve) => { signalReadEntered = resolve })
+    let releaseFirstRead!: () => void
+    let releaseInstall!: () => void
+    let bGuideDone = false
+
+    const h = makeHarness({
+      onRead: async (snapshot) => {
+        if (holdNextRead) {
+          holdNextRead = false
+          signalReadEntered()
+          await new Promise<void>((resolve) => { releaseFirstRead = resolve })
+        }
+        return snapshot
+      },
+      onInstall: async () => new Promise<InstallOutcome>((resolve) => {
+        releaseInstall = () => resolve(makeOutcome('demo'))
+      }),
+    })
+
+    h.setNow(0)
+    await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
+    holdNextRead = true
+    const delayedAInstall = h.call(VERSION_A, 'widget_install', { dir: h.widgetDir })
+    await readEntered
+
+    h.setNow(80)
+    const bGuide = h.call(VERSION_B, 'widget_guide', { mode: 'library' }).then((out) => {
+      bGuideDone = true
+      return out
+    })
+    await new Promise<void>((resolve) => setTimeout(resolve, 10))
+
+    h.setNow(90)
+    releaseFirstRead()
+    await bGuide
+    expect(bGuideDone).toBe(true)
+
+    h.setNow(150)
+    await h.call(VERSION_B, 'widget_reload', { slug: 'demo' })
+
+    h.setNow(200)
+    releaseInstall()
+    await delayedAInstall
+
+    const rows = readFileSync(h.metricsFile, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>)
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ action: 'reload', switches: { askFirst: false, scanAtInstall: true }, elapsedMs: 60, attempts: 1 })
+    expect(rows[1]).toMatchObject({ action: 'install', switches: { askFirst: true, scanAtInstall: true }, elapsedMs: 200, attempts: 1 })
+  })
+
+  it('S11 admission queue recovers cleanly when an earlier read rejects', async () => {
+    let failFirst = true
+    const h = makeHarness({
+      onRead: async (snapshot) => {
+        if (failFirst) {
+          failFirst = false
+          throw new Error('transient settings read failure')
+        }
+        return snapshot
+      },
+    })
+    await expect(h.call(VERSION_A, 'widget_guide', { mode: 'library' })).rejects.toThrow('transient settings read failure')
+    const ok = await h.call(VERSION_B, 'widget_guide', { mode: 'library' })
+    expect(ok.mode).toBe('library')
   })
 })

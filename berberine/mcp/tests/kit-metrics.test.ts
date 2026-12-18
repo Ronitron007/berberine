@@ -164,4 +164,30 @@ describe('kit matching metrics', () => {
     expect(written[1]).toMatchObject({ action: 'reload', elapsedMs: 30, attempts: 1, switches: VERSION_A })
     expect(written[2]).toMatchObject({ action: 'reload', elapsedMs: 25, attempts: 1, switches: VERSION_A })
   })
+
+  it('retains only current run state across 1,000 alternating guides while in-flight refs still log cleanly', async () => {
+    const metrics = await tracker()
+    const inFlightA = metrics.observe(VERSION_A)
+    metrics.noteGuide(AGENT, VERSION_A, inFlightA)
+
+    for (let i = 0; i < 1000; i += 1) {
+      now = i + 1
+      metrics.noteGuide(AGENT, i % 2 === 0 ? VERSION_B : VERSION_A)
+    }
+
+    for (const value of Object.values(metrics)) {
+      if (value instanceof Map || value instanceof Set || Array.isArray(value)) {
+        const count = Array.isArray(value) ? value.length : value.size
+        expect(count).toBeLessThanOrEqual(1)
+      }
+    }
+
+    now = 1500
+    await metrics.recordPass({ ...pass, action: 'install', switches: VERSION_A }, inFlightA)
+    now = 1600
+    await metrics.recordPass({ ...pass, action: 'reload', switches: VERSION_A })
+    const written = await lines()
+    expect(written[0]).toMatchObject({ action: 'install', switches: VERSION_A, elapsedMs: 1500, attempts: 1 })
+    expect(written[1]).toMatchObject({ action: 'reload', switches: VERSION_A, elapsedMs: 600, attempts: 1 })
+  })
 })

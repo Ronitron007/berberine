@@ -40,24 +40,24 @@ function sameSwitches(a: KitSwitches | undefined, b: KitSwitches | undefined): b
   return a.askFirst === b.askFirst && a.scanAtInstall === b.scanAtInstall
 }
 
-/** The runs of one host. The maps live on the instance, and a new host starts with none. */
+/** The runs of one host. Only the current epoch stays strongly referenced; older epochs stay alive only via in-flight handles. */
 export class KitMetricsTracker {
   private epoch = 0
   private observed = false
-  private current: KitSwitches | undefined
-  private readonly epochs = new Map<number, Runs>()
+  private current: MetricsRun | undefined
+  private readonly runs = new WeakMap<MetricsRun, Runs>()
 
   constructor(private readonly logFile: string, private readonly now: () => number = Date.now) {}
 
   /** Observe the current switches on request entry; allocate a new run epoch whenever they change. */
   observe(switches: KitSwitches | undefined): MetricsRun {
-    if (!this.observed || !sameSwitches(this.current, switches)) {
+    if (!this.observed || this.current === undefined || !sameSwitches(this.current.switches, switches)) {
       this.observed = true
-      this.current = switches
       this.epoch += 1
-      this.epochs.set(this.epoch, fresh())
+      this.current = { epoch: this.epoch, switches }
+      this.runs.set(this.current, fresh())
     }
-    return { epoch: this.epoch, switches: this.current }
+    return this.current
   }
 
   /** The first call for `agentId` after a reset or a pass sets the start. A later call in that run keeps it. */
@@ -106,10 +106,10 @@ export class KitMetricsTracker {
 
   private runsFor(switches: KitSwitches, captured?: MetricsRun): Runs {
     const target = captured ?? this.observe(switches)
-    let runs = this.epochs.get(target.epoch)
+    let runs = this.runs.get(target)
     if (runs === undefined) {
       runs = fresh()
-      this.epochs.set(target.epoch, runs)
+      this.runs.set(target, runs)
     }
     return runs
   }

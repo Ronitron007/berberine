@@ -45,6 +45,29 @@ export function bindKitMatching<T>(setting: KitMatchingSetting, run: () => Promi
   return kitStore.run({ setting, run: metricsRun }, run)
 }
 
+/**
+ * Create a per-host request gate that serializes reading {@link KitMatchingSetting} and observing the metrics epoch
+ * in admission order, then runs each `/mcp` handler independently with its captured setting and epoch.
+ * @param read Reads the current kit-matching switches from disk.
+ * @param metrics Tracker whose epoch updates only inside the serialized admission step.
+ * @returns Wrapper that admits a `/mcp` request in order and dispatches `run` once the gate advances.
+ */
+export function createKitAdmitter(
+  read: () => Promise<KitMatchingSetting>,
+  metrics: KitMetricsTracker,
+): <T>(run: () => Promise<T>) => Promise<T> {
+  let gate: Promise<void> = Promise.resolve()
+  return <T>(run: () => Promise<T>): Promise<T> => {
+    const admitted = gate.then(async () => {
+      const setting = await read()
+      const runEpoch = metrics.observe(setting.set ? switchesOf(setting) : undefined)
+      return { setting, runEpoch }
+    })
+    gate = admitted.then(() => undefined, () => undefined)
+    return admitted.then(({ setting, runEpoch }) => bindKitMatching(setting, run, runEpoch))
+  }
+}
+
 /** The tool text. Version B names no parts, brief, or needs. An absent key keeps the old sentence. */
 export function guideDescription(askFirst: boolean | undefined): string {
   if (askFirst === false) return GUIDE_B
