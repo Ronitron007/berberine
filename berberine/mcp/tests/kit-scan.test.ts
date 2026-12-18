@@ -31,6 +31,7 @@ const RULES: Record<string, string[]> = {
   'progress': ['tag=progress', 'role=progressbar'],
   'dialog': ['tag=dialog', 'role=dialog'],
   'code-editor': ['tag=pre + attr=contentEditable', 'tag=code + attr=contentEditable'],
+  'status-card': ['tag=article'],
 }
 
 const ref = (text: string): ElementRef => text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
@@ -69,7 +70,7 @@ describe('rule rows of section 3 (S1)', () => {
   })
 
   it('covers each rule row', () => {
-    expect(Object.keys(RULES)).toHaveLength(23)
+    expect(Object.keys(RULES)).toHaveLength(24)
   })
 })
 
