@@ -10,9 +10,9 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)
 [ -n "$staged" ] || exit 0
 
 # Only run when staged files touch Tier-1 scope (berberine/, desktop berberine files, tools/, or CLAUDE.md).
-if ! printf '%s\n' "$staged" | grep -Eq '^(berberine/|apps/desktop/src/berberine-|apps/desktop/src/preload-widget-bar\.ts$|apps/desktop/tests/berberine-|tools/|CLAUDE\.md$)'; then
-  exit 0
-fi
+tier1=$(printf '%s\n' "$staged" | grep -E '^(berberine/|apps/desktop/src/berberine-|apps/desktop/src/preload-widget-bar\.ts$|apps/desktop/tests/berberine-|tools/|CLAUDE\.md$)')
+[ -n "$tier1" ] || exit 0
 
-git diff --cached --check || exit 1
+# The whitespace check reads only the Tier-1 files, so docs that come with a commit or a merge are not checked.
+printf '%s\n' "$tier1" | tr '\n' '\0' | xargs -0 git diff --cached --check -- || exit 1
 exec node "$root/tools/slop-check.mjs" --root "$root"
