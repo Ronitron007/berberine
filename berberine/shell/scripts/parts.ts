@@ -78,23 +78,39 @@ function programProblem(comment: ts.JSDoc | undefined): string | undefined {
 
 const textOf = (tag: ts.JSDocTag) => (ts.getTextOfJSDocComment(tag.comment) ?? '').replaceAll(/\s+/gu, ' ').trim()
 const listOf = (text: string) => text.split(',').map((one) => one.trim())
-const refOf = (text: string): ElementRef => text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
+const NAME = /^[a-z][a-z0-9-]*$/u
+/** A JSX attribute name, such as `aria-pressed` or `contentEditable`. */
+const ATTR = /^[a-zA-Z][\w-]*$/u
+const refOf = (text: string): ElementRef | undefined => {
+  const ref: ElementRef = text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
+  return NAME.test(ref.value) ? ref : undefined
+}
+
+/** One condition of a `@match-rule`, added to `rule`, or what is wrong with it. tag=, type=, and role= come at most once. */
+function addCondition(rule: CompiledRule, condition: string): string | undefined {
+  const [, key = '', not = '', value = ''] = /^(\w+)=(!?)(.*)$/u.exec(condition) ?? []
+  const list = listOf(value)
+  if ((key === 'tag' || key === 'type' || key === 'role') && rule[key] !== undefined) return 'repeats tag=, type=, or role=, which a rule has at most once'
+  const names = list.every((one) => NAME.test(one))
+  const refs = list.map(refOf).filter((one) => one !== undefined)
+  if (key === 'tag' && not === '' && list.length === 1 && names) rule.tag = value
+  else if (key === 'type' && names) rule.type = not === '' ? { allow: list } : { exclude: list }
+  else if (key === 'role' && not === '' && names) rule.role = list
+  else if (key === 'attr' && list.length === 1 && ATTR.test(value)) {
+    const side = not === '' ? 'present' : 'absent'
+    rule.attr = { ...rule.attr, [side]: [...rule.attr?.[side] ?? [], value] }
+  } else if (key === 'hasChild' && not === '' && list.length === 1 && refs.length === 1) rule.hasChild = [...rule.hasChild ?? [], ...refs]
+  else if (key === 'notInside' && not === '' && refs.length === list.length) rule.notInside = [...rule.notInside ?? [], ...refs]
+  else return 'is not one of tag=, type=, role=, attr=, hasChild=, notInside= with valid names, such as `tag=input`, `attr=!aria-pressed`, or `notInside=role:group,form`'
+  return undefined
+}
 
 /** One `@match-rule`, compiled, or what is wrong with it. */
 function ruleOf(text: string): CompiledRule | string {
   const rule: CompiledRule = {}
   for (const condition of text.split('+').map((one) => one.trim())) {
-    const [, key = '', not = '', value = ''] = /^(\w+)=(!?)([\w:-]+(?:,[\w:-]+)*)$/u.exec(condition) ?? []
-    const list = listOf(value)
-    if (key === 'tag' && not === '' && list.length === 1) rule.tag = value
-    else if (key === 'type') rule.type = not === '' ? { allow: list } : { exclude: list }
-    else if (key === 'role' && not === '') rule.role = list
-    else if (key === 'attr' && list.length === 1) {
-      const side = not === '' ? 'present' : 'absent'
-      rule.attr = { ...rule.attr, [side]: [...rule.attr?.[side] ?? [], value] }
-    } else if (key === 'hasChild' && not === '' && list.length === 1) rule.hasChild = [...rule.hasChild ?? [], refOf(value)]
-    else if (key === 'notInside' && not === '') rule.notInside = list.map(refOf)
-    else return `has \`@match-rule ${text}\`, and \`${condition}\` is not one of tag=, type=, role=, attr=, hasChild=, notInside=`
+    const problem = addCondition(rule, condition)
+    if (problem !== undefined) return `has \`@match-rule ${text}\`, and \`${condition}\` ${problem}`
   }
   return rule
 }
@@ -127,8 +143,8 @@ function programOf(comment: ts.JSDoc | undefined, signatures: ReadonlyMap<string
   })
 }
 
-/** The types without the lines of the tags `@match-*`, which only Kit Matching reads. */
-const withoutMatchTags = (types: string) => types.replaceAll(/^[ \t]*\*[ \t]*@match-(?:words|rule|none)\b.*\n/gmu, '')
+/** The types without the tags `@match-*` and their wrapped lines, which only Kit Matching reads. */
+const withoutMatchTags = (types: string) => types.replaceAll(/^[ \t]*\*[ \t]*@match-(?:words|rule|none)\b.*\n(?:[ \t]*\*(?![ \t]*@|\/).*\n)*/gmu, '')
 
 /** The signature of each entry of the catalog, as the guide of the program language writes it, such as `Stat(label: string)`. */
 const signatures = new Map(widgetLibrary.prompt().split('\n').flatMap((line) => {

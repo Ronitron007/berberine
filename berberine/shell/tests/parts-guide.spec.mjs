@@ -104,8 +104,13 @@ describe('the list of the parts', () => {
     const ui = join(folder, 'match')
     mkdirSync(ui)
     const part = (name, tags) => { writeFileSync(join(ui, `${name}.tsx`), `/**\n * A part.\n${tags.map((tag) => ` * ${tag}\n`).join('')} */\nfunction Part() { return null }\nexport { Part }\n`) }
-    part('rule-part', ['@match-words fuel gauge, tank level', '@match-rule tag=input + type=!hidden,file + attr=!role + notInside=role:group,dialog', '@match-rule role=group + hasChild=button + hasChild=role:radio', '@program Stat'])
+    part('rule-part', ['@match-words fuel gauge, tank level', '@match-rule tag=input + type=!hidden,file + attr=!role + notInside=role:group + notInside=dialog', '@match-rule role=group + hasChild=button + hasChild=role:radio', '@program Stat'])
     part('none-part', ['@match-words a picture', '@match-none it draws on a canvas.', '@program later: programs.facts'])
+    writeFileSync(join(ui, 'wrap-part.tsx'), [
+      '/** The props of the part. */', 'interface WrapProps {', '  /** The label of the part. */', '  label: string', '}', '/**', ' * A part.',
+      ' * @match-words first word,', ' *   second synonym', ' * @match-rule tag=input', ' *   + type=text', ' * @program Stat', ' */',
+      'function Wrap(_props: WrapProps) { return null }', 'export { Wrap }', '',
+    ].join('\n'))
     const good = run('--ui', ui)
     expect(good.status, good.out).toBe(0)
     expect(good.list.meta['rule-part']).toEqual({
@@ -119,11 +124,20 @@ describe('the list of the parts', () => {
     expect(good.list.meta['none-part']).toEqual({ name: 'none-part', exports: ['Part'], purpose: 'A part.', matchWords: ['a picture'], rules: [], matchNone: 'it draws on a canvas.', program: [] })
     expect(JSON.stringify(good.list.parts)).not.toContain('@match-')
     expect(good.list.parts['rule-part']).toContain('@program Stat')
+    expect(good.list.meta['wrap-part']).toMatchObject({ matchWords: ['first word', 'second synonym'], rules: [{ tag: 'input', type: { allow: ['text'] } }] })
+    for (const kept of ['A part.', '@program Stat', 'The label of the part.']) expect(good.list.parts['wrap-part']).toContain(kept)
+    for (const gone of ['second synonym', 'type=text']) expect(good.list.parts['wrap-part']).not.toContain(gone)
     part('no-words', ['@match-none a fixture', '@program Stat'])
     part('no-rule', ['@match-words a thing', '@program Stat'])
     part('both', ['@match-words a thing', '@match-rule tag=hr', '@match-none a fixture', '@program Stat'])
     part('bad-key', ['@match-words a thing', '@match-rule foo=bar', '@program Stat'])
     part('empty-word', ['@match-words a thing,', '@match-none a fixture', '@program Stat'])
+    part('two-tags', ['@match-words a thing', '@match-rule tag=button + tag=input', '@program Stat'])
+    part('two-types', ['@match-words a thing', '@match-rule tag=input + type=text + type=!file', '@program Stat'])
+    part('empty-role', ['@match-words a thing', '@match-rule role=group + hasChild=role:', '@program Stat'])
+    part('upper-tag', ['@match-words a thing', '@match-rule tag=BUTTON', '@program Stat'])
+    part('upper-ref', ['@match-words a thing', '@match-rule tag=button + notInside=Form', '@program Stat'])
+    part('empty-attr', ['@match-words a thing', '@match-rule tag=pre + attr=!', '@program Stat'])
     const bad = run('--ui', ui)
     expect(bad.status).toBe(1)
     for (const line of [
@@ -132,7 +146,13 @@ describe('the list of the parts', () => {
       'both.tsx has both @match-rule and @match-none.',
       'bad-key.tsx has `@match-rule foo=bar`, and `foo=bar` is not one of',
       'empty-word.tsx has an empty word in @match-words.',
+      'two-tags.tsx has `@match-rule tag=button + tag=input`, and `tag=input` repeats tag=, type=, or role=, which a rule has at most once.',
+      'two-types.tsx has `@match-rule tag=input + type=text + type=!file`, and `type=!file` repeats tag=, type=, or role=, which a rule has at most once.',
+      'empty-role.tsx has `@match-rule role=group + hasChild=role:`, and `hasChild=role:` is not',
+      'upper-tag.tsx has `@match-rule tag=BUTTON`, and `tag=BUTTON` is not',
+      'upper-ref.tsx has `@match-rule tag=button + notInside=Form`, and `notInside=Form` is not',
+      'empty-attr.tsx has `@match-rule tag=pre + attr=!`, and `attr=!` is not',
     ]) expect(bad.out).toContain(line)
-    expect(bad.out).not.toContain('rule-part')
+    for (const fine of ['rule-part', 'none-part', 'wrap-part']) expect(bad.out).not.toContain(fine)
   }, 60_000)
 })

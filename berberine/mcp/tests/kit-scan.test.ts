@@ -47,7 +47,7 @@ function compile(text: string): CompiledRule {
     if (key === 'role') rule.role = list
     if (key === 'attr') rule.attr = { ...rule.attr, [not ? 'absent' : 'present']: [...(not ? rule.attr?.absent ?? [] : rule.attr?.present ?? []), ...list] }
     if (key === 'hasChild') rule.hasChild = [...rule.hasChild ?? [], ...list.map(ref)]
-    if (key === 'notInside') rule.notInside = list.map(ref)
+    if (key === 'notInside') rule.notInside = [...rule.notInside ?? [], ...list.map(ref)]
   }
   return rule
 }
@@ -98,6 +98,14 @@ describe('containers (S2)', () => {
 
   it('finds a group of buttons in a map, and not its buttons', async () => {
     expect(await usesOf('<div role="group">{items.map((x: string) => <button key={x}>{x}</button>)}</div>')).toEqual(['segmented-control.tsx'])
+  })
+
+  it('keeps each place of two notInside conditions, as parts.ts compiles them (Codex review)', async () => {
+    const meta = { name: 'button', exports: [], purpose: '', matchWords: [], rules: [compile('tag=button + notInside=role:toolbar + notInside=form')], program: [] }
+    expect(meta.rules[0]?.notInside).toEqual([{ kind: 'role', value: 'toolbar' }, { kind: 'tag', value: 'form' }])
+    const load = async () => ({ index: '', parts: {}, meta: { button: meta } })
+    for (const jsx of ['<div role="toolbar"><button /></div>', '<form><button /></form>']) expect((await scan({ 'page/view.tsx': view(jsx) }, load)).hints).toEqual([])
+    expect((await scan({ 'page/view.tsx': view('<div><button /></div>') }, load)).hints.map((hint) => hint.use)).toEqual(['button.tsx'])
   })
 
   it('does not count JSX in an attribute as a child (Codex review)', async () => {
