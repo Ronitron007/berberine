@@ -41,7 +41,7 @@ import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { CreationError, pageTemplateFiles, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
+import { CreationError, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
 import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
@@ -58,11 +58,14 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 // The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
-import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, SERVER_INSTRUCTIONS } from './interact-guide.ts'
-import { libraryGuide, PARTS_INPUT, shellFile } from './library-guide.ts'
+import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS } from './interact-guide.ts'
+import { createApiText, shellFile } from './library-guide.ts'
+import { KitMetricsTracker } from './kit-metrics.ts'
+import { bindKitMatching, registerKitTools } from './kit-tools.ts'
+import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
-import { McpSettingsService, MODE_NAMES, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
+import { McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
 
 export { McpSettingsService } from './settings-service.ts'
@@ -236,9 +239,9 @@ The program is the UI text of the widget. Query("<action>", args, default) runs 
 `
 
 /** The text of `widget_guide`: the widget API, then the OpenUI guide of the component set that the shell generated. */
-async function guideText(): Promise<string> {
+async function guideText(askFirst?: boolean): Promise<string> {
   const openui = await shellFile('guide.md')
-  return WIDGET_API_GUIDE.replace('TYPES', (await widgetTypesText()).trim()) + openui
+  return createApiText(WIDGET_API_GUIDE, askFirst).replace('TYPES', (await widgetTypesText()).trim()) + openui
 }
 
 /** `epoch` names the host start that issued the token; rows of an earlier start (or with no epoch) are void. */
@@ -659,6 +662,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const tokenFile = config.tokenFile ?? dshHomePath('berberine', 'mcp-tokens.json')
   const portFile = config.portFile ?? dshHomePath('berberine', 'mcp.json')
   const settingsFile = config.settingsFile ?? dshHomePath('berberine', 'settings.json')
+  const metrics = new KitMetricsTracker(dshHomePath('berberine', 'kit-matching-metrics.jsonl'))
   const seenFile = config.seenFile ?? dshHomePath('berberine', 'agents-seen.json')
   /** New for each host start (each plugin start), so a stale port file or another server does not match. */
   const nonce = randomBytes(16).toString('base64url')
@@ -755,7 +759,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const widgets = ctx.widgets
     const records = ctx.widgetRecords
     const listInput = z.object({})
-    const guideInput = z.object({ mode: z.enum(MODE_NAMES), parts: PARTS_INPUT })
     const describeInput = z.object({ slug: z.string() })
     const callInput = z.object({
       slug: z.string(),
@@ -774,8 +777,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       timeoutMs: z.number().int().min(1).max(AWAIT_MAX_MS).optional(),
     })
     const templateInput = z.object({ slug: z.string().regex(SLUG).optional(), title: z.string().min(1).max(80).optional() })
-    const libraryTemplateInput = z.object({ slug: z.string().regex(SLUG).optional() })
-    const installInput = z.object({ dir: z.string().min(1) })
     const slugInput = z.object({ slug: z.string().regex(SLUG) })
     const windowGetInput = z.object({ slug: z.string() })
     // window_manager.tools: the runtime parses the change again (pairs and size limits), on the path of the route. A
@@ -914,40 +915,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       return { files, nextStep: 'Write each file under one empty folder (src/index.ts), change it, then call widget_install with the absolute folder path. Call widget_guide with mode "create" for the API and the components.' }
     }))
 
-    mcp.registerTool('widget_guide', {
-      description: 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.',
-      inputSchema: lenient(guideInput),
-      annotations: { readOnlyHint: true },
-    }, tool(guideInput, async ({ mode, parts }) => ({ mode, ...(mode === 'library' ? await libraryGuide(parts) : { guide: mode === 'interact' ? INTERACT_GUIDE : mode === 'window' ? WINDOW_GUIDE : await guideText() }) }), {
-      invalidNextStep: 'Pass mode: interact, create, library, or window. berberine_modes lists the modes. With mode library, parts takes 1 to 20 file names, such as ["stat", "list"].',
-    }))
-
-    mcp.registerTool('widget_install', {
-      description: 'Install the widget in a folder (absolute path, with src/index.ts). The gates compile, lint, type-check, and test-run the code first; code that fails a gate is not installed. A folder with page/ also runs the page gates: the fixed files, the type check, the build, and the render check. A page that imports or uses a file outside page/ installs with a warning. A second install of the same slug replaces the bundle; the state stays.',
-      inputSchema: lenient(installInput),
-    }, tool(installInput, async ({ dir }) => withNextStep(logFence(await creator().install(dir)), 'Call widget_describe with the slug, then widget_call each action to check it.'), { mode: 'create' }))
-
-    mcp.registerTool('widget_reload', {
-      description: 'Run the gates again on the folder that the widget was installed from, and replace the bundle. Use it after you edit the files. The state stays.',
-      inputSchema: lenient(slugInput),
-    }, tool(slugInput, async ({ slug }) => withNextStep(logFence(await creator().reload(slug)), 'Call widget_describe with the slug, then widget_call the changed actions.'), { mode: 'create' }))
+    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE })
 
     mcp.registerTool('widget_remove', {
       description: 'Remove the bundle of a widget that widget_install installed. Its window closes. The state stays, so a later install of the slug gets it back.',
       inputSchema: lenient(slugInput),
     }, tool(slugInput, async ({ slug }) => ({ ...await creator().remove(slug) }), { mode: 'create' }))
-
-    mcp.registerTool('library_template', {
-      description: 'Give the files of the page folder of a widget, with the slug filled in: the fixed index.html, main.tsx, and styles.css, an example child.tsx, and an example library.tsx that adds one component to the component set of the shell. Write them under page/ in the folder of the widget. Call widget_guide with mode "library" first.',
-      inputSchema: lenient(libraryTemplateInput),
-      annotations: { readOnlyHint: true },
-    }, tool(libraryTemplateInput, async ({ slug }) => {
-      const name = slug ?? 'my-widget'
-      return {
-        files: await pageTemplateFiles(name),
-        nextStep: `Write each file under the folder of the widget, next to src/. In src/index.ts, set catalog: '${name}@1' in the widget definition: it is the CATALOG_ID of page/child.tsx. Do not change page/index.html, page/main.tsx, or the brne-core block of page/styles.css. Then call widget_install with the absolute folder path. Call widget_guide with mode "library" for the page rules.`,
-      }
-    }, { mode: 'library' }))
 
     mcp.registerTool('window_get', {
       description: 'Give the window data of one widget: layer, locked, the position x and y, the size width and height, resizable, minimised (true: the window is in the dock, and window_set with minimised false opens it), chosen, and look (icon, color, and foreground). chosen names the fields that the user set. The look comes from window.icon and window.color of the definition, unless the user chose it.',
@@ -1192,7 +1165,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (req.method === 'POST') seen.record(row.agent)
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
-    await mcpNode(authed, res)
+    await bindKitMatching(await readKitMatching(settingsFile), () => mcpNode(authed, res))
   }
 
   ctx.effect(() => ctx.webServer.register({

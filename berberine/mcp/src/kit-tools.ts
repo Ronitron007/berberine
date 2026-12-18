@@ -1,0 +1,235 @@
+/**
+ * The kit-matching tools of the MCP server (spec `kit_matching`, Unit 4): `widget_guide`, `library_template`,
+ * `widget_install`, and `widget_reload`. `apply` passes the closures it already owns, and reads the switches once
+ * per `/mcp` request into {@link bindKitMatching}. An absent key keeps the tools as they were.
+ * @module @berberine/mcp/kit-tools
+ */
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { Context } from '@deepseek-ai/cordis'
+import type { CallToolResult, McpServer, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+import { pageTemplateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
+import { INTERACT_GUIDE } from './interact-guide.ts'
+import type { KitMatchingSetting } from './kit-matching-settings.ts'
+import { KitMetricsTracker, type KitSwitches } from './kit-metrics.ts'
+import { scanWidgetPage, type PageScanResult } from './kit-scan.ts'
+import { matchBrief, matchProgramNeeds } from './kit-search.ts'
+import { libraryGuide, loadPartsCatalog, PARTS_INPUT } from './library-guide.ts'
+import type { GatedMode } from './settings-service.ts'
+import { MODE_NAMES } from './settings-service.ts'
+
+const kitStore = new AsyncLocalStorage<KitMatchingSetting>()
+const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
+const INSTALL_NEXT = 'Call widget_describe with the slug, then widget_call each action to check it.'
+const RELOAD_NEXT = 'Call widget_describe with the slug, then widget_call the changed actions.'
+const GUIDE_LEGACY = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
+const GUIDE_B = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
+const INVALID_LEGACY = 'Pass mode: interact, create, library, or window. berberine_modes lists the modes. With mode library, parts takes 1 to 20 file names, such as ["stat", "list"].'
+const INVALID_B = 'Pass mode: interact, create, library, or window. berberine_modes lists the modes.'
+const LIBRARY_DESCRIPTION = 'Give the files of the page folder of a widget, with the slug filled in: the fixed index.html, main.tsx, and styles.css, an example child.tsx, and an example library.tsx that adds one component to the component set of the shell. Write them under page/ in the folder of the widget. Call widget_guide with mode "library" first.'
+
+type GuideIn = { mode: (typeof MODE_NAMES)[number], parts?: string[] | undefined, needs?: string[] | undefined }
+type BriefIn = { summary: string, needs: string[] }
+
+/** Run `run` with the switches of this `/mcp` request. A missing store is the absent key. */
+export function bindKitMatching<T>(setting: KitMatchingSetting, run: () => Promise<T>): Promise<T> {
+  return kitStore.run(setting, run)
+}
+
+/** The tool text. Version B names no parts, brief, or needs. An absent key keeps the old sentence. */
+export function guideDescription(askFirst: boolean | undefined): string {
+  if (askFirst === false) return GUIDE_B
+  if (askFirst === true) return `${GUIDE_LEGACY} With mode create, needs is one line for each component of a program.`
+  return GUIDE_LEGACY
+}
+
+/** The next step of a bad `widget_guide` input. Version B does not name parts, a brief, or needs. */
+export function guideInvalidNextStep(askFirst: boolean | undefined): string {
+  return askFirst === false ? INVALID_B : INVALID_LEGACY
+}
+
+interface KitToolDeps {
+  tool: <S extends z.ZodType>(schema: S, run: (input: z.infer<S>, signal: AbortSignal) => Record<string, unknown> | Promise<Record<string, unknown>>, options?: { mode?: GatedMode, invalidNextStep?: string }) => (input: unknown, context: ServerContext) => Promise<CallToolResult>
+  guarded: (run: () => Record<string, unknown> | Promise<Record<string, unknown>>) => Promise<CallToolResult>
+  creator: () => WidgetInstaller
+  logFence: (outcome: InstallOutcome) => InstallOutcome
+  withNextStep: (outcome: InstallOutcome, nextStep: string) => Record<string, unknown>
+  logger: Context['logger']
+  lenient: (schema: z.ZodType) => StandardSchemaWithJSON
+  agentId: string
+  metrics: KitMetricsTracker
+  guideText: (askFirst?: boolean) => Promise<string>
+  windowGuide: string
+}
+
+/** Register the four tools. The schemas follow the switches captured for this request. */
+export function registerKitTools(mcp: McpServer, deps: KitToolDeps): void {
+  registerGuide(mcp, deps)
+  registerLibrary(mcp, deps)
+  registerInstall(mcp, deps)
+  registerReload(mcp, deps)
+}
+
+function currentSetting(): KitMatchingSetting {
+  return kitStore.getStore() ?? { file: '', set: false, askFirst: undefined, scanAtInstall: undefined }
+}
+
+function switchesOf(setting: KitMatchingSetting): KitSwitches {
+  return { askFirst: setting.askFirst === true, scanAtInstall: setting.scanAtInstall === true }
+}
+
+function guideSchema(askFirst: boolean | undefined): z.ZodType<GuideIn> {
+  const mode = z.enum(MODE_NAMES)
+  if (askFirst === false) return z.object({ mode }).strict()
+  const parts = PARTS_INPUT
+  if (askFirst === true) return z.object({ mode, parts, needs: z.array(z.string()).min(1).max(20).optional() })
+  return z.object({ mode, parts })
+}
+
+function registerGuide(mcp: McpServer, deps: KitToolDeps): void {
+  const askFirst = currentSetting().askFirst
+  const schema = guideSchema(askFirst)
+  mcp.registerTool('widget_guide', {
+    description: guideDescription(askFirst),
+    inputSchema: deps.lenient(schema),
+    annotations: { readOnlyHint: true },
+  }, deps.tool(schema, (input) => answerGuide(deps, input), { invalidNextStep: guideInvalidNextStep(askFirst) }))
+}
+
+async function answerGuide(deps: KitToolDeps, input: GuideIn): Promise<Record<string, unknown>> {
+  const setting = currentSetting()
+  if (setting.set) deps.metrics.noteGuide(deps.agentId, switchesOf(setting))
+  if (input.mode === 'library') return { mode: input.mode, ...await libraryGuide(setting.askFirst === false ? undefined : input.parts, setting.askFirst) }
+  if (input.mode === 'create') return createGuide(deps, input.mode, setting.askFirst, input.needs)
+  return { mode: input.mode, guide: input.mode === 'interact' ? INTERACT_GUIDE : deps.windowGuide }
+}
+
+async function createGuide(deps: KitToolDeps, mode: GuideIn['mode'], askFirst: boolean | undefined, needs: string[] | undefined): Promise<Record<string, unknown>> {
+  const guide = await deps.guideText(askFirst)
+  if (askFirst !== true || needs === undefined) return { mode, guide }
+  return { mode, guide, programMatches: matchProgramNeeds(needs, await loadPartsCatalog()) }
+}
+
+function librarySchema(askFirst: boolean | undefined) {
+  const slug = z.string().regex(SLUG).optional()
+  if (askFirst !== true) return z.object({ slug })
+  return z.object({ slug, brief: z.object({ summary: z.string(), needs: z.array(z.string()) }).optional() })
+}
+
+function registerLibrary(mcp: McpServer, deps: KitToolDeps): void {
+  const schema = librarySchema(currentSetting().askFirst)
+  mcp.registerTool('library_template', {
+    description: LIBRARY_DESCRIPTION,
+    inputSchema: deps.lenient(schema),
+    annotations: { readOnlyHint: true },
+  }, deps.tool(schema, (input) => answerLibrary(input), { mode: 'library' }))
+}
+
+function pageNext(name: string): string {
+  return `Write each file under the folder of the widget, next to src/. In src/index.ts, set catalog: '${name}@1' in the widget definition: it is the CATALOG_ID of page/child.tsx. Do not change page/index.html, page/main.tsx, or the brne-core block of page/styles.css. Then call widget_install with the absolute folder path. Call widget_guide with mode "library" for the page rules.`
+}
+
+function validBrief(brief: BriefIn | undefined): brief is BriefIn {
+  return brief !== undefined && brief.summary.trim() !== '' && brief.needs.some((need) => need.trim() !== '')
+}
+
+async function answerLibrary(input: { slug?: string | undefined, brief?: BriefIn | undefined }): Promise<Record<string, unknown>> {
+  const setting = currentSetting()
+  if (setting.askFirst === true && !validBrief(input.brief)) {
+    return {
+      ok: false,
+      error: {
+        code: 'brief-required',
+        message: 'library_template needs a component brief before it gives the page files.',
+        nextStep: 'Call library_template again with brief: { summary: "what the widget is", needs: ["one line for each component"] }. No page files were returned.',
+      },
+    }
+  }
+  const name = input.slug ?? 'my-widget'
+  const files = await pageTemplateFiles(name)
+  if (setting.askFirst !== true || input.brief === undefined) return { files, nextStep: pageNext(name) }
+  const found = matchBrief({ summary: input.brief.summary.trim(), needs: input.brief.needs }, await loadPartsCatalog())
+  return { files, matches: found.results, sharedProps: found.sharedProps, nextStep: pageNext(name) }
+}
+
+function registerInstall(mcp: McpServer, deps: KitToolDeps): void {
+  const schema = z.object({ dir: z.string().min(1) })
+  mcp.registerTool('widget_install', {
+    description: 'Install the widget in a folder (absolute path, with src/index.ts). The gates compile, lint, type-check, and test-run the code first; code that fails a gate is not installed. A folder with page/ also runs the page gates: the fixed files, the type check, the build, and the render check. A page that imports or uses a file outside page/ installs with a warning. A second install of the same slug replaces the bundle; the state stays.',
+    inputSchema: deps.lenient(schema),
+  }, deps.tool(schema, ({ dir }) => installWidget(deps, dir), { mode: 'create' }))
+}
+
+async function installWidget(deps: KitToolDeps, dir: string): Promise<Record<string, unknown>> {
+  const setting = currentSetting()
+  let outcome: InstallOutcome
+  try {
+    outcome = await deps.creator().install(dir)
+  } catch (error) {
+    noteRefusal(deps, setting, 'install')
+    throw error
+  }
+  return finish(deps, outcome, 'install', dir, INSTALL_NEXT, setting)
+}
+
+function registerReload(mcp: McpServer, deps: KitToolDeps): void {
+  const schema = z.object({ slug: z.string().regex(SLUG) })
+  mcp.registerTool('widget_reload', {
+    description: 'Run the gates again on the folder that the widget was installed from, and replace the bundle. Use it after you edit the files. The state stays.',
+    inputSchema: deps.lenient(schema),
+  }, deps.tool(schema, ({ slug }) => reloadWidget(deps, slug), { mode: 'create' }))
+}
+
+async function reloadWidget(deps: KitToolDeps, slug: string): Promise<Record<string, unknown>> {
+  const setting = currentSetting()
+  let outcome: InstallOutcome
+  try {
+    outcome = await deps.creator().reload(slug)
+  } catch (error) {
+    noteRefusal(deps, setting, 'reload', slug)
+    throw error
+  }
+  return finish(deps, outcome, 'reload', await folderOf(deps, slug), RELOAD_NEXT, setting)
+}
+
+async function folderOf(deps: KitToolDeps, slug: string): Promise<string | undefined> {
+  try {
+    return await deps.creator().source(slug)
+  } catch (error) {
+    deps.logger.warn('mcp: the widget folder was not read', error)
+    return undefined
+  }
+}
+
+function noteRefusal(deps: KitToolDeps, setting: KitMatchingSetting, action: 'install' | 'reload', slug?: string): void {
+  if (!setting.set) return
+  const switches = switchesOf(setting)
+  if (action === 'install') deps.metrics.noteRefusedInstall(deps.agentId, switches)
+  else if (slug !== undefined) deps.metrics.noteRefusedReload(deps.agentId, slug, switches)
+}
+
+async function finish(deps: KitToolDeps, outcome: InstallOutcome, action: 'install' | 'reload', dir: string | undefined, nextStep: string, setting: KitMatchingSetting): Promise<Record<string, unknown>> {
+  const body: Record<string, unknown> = { ...deps.withNextStep(deps.logFence(outcome), nextStep) }
+  if (!setting.set) return body
+  const scan = await quietScan(deps, dir)
+  if (setting.scanAtInstall === true) {
+    if (scan.skipped === undefined) body.kitHints = scan.hints
+    else body.kitHintsSkipped = scan.skipped
+  }
+  try {
+    await deps.metrics.recordPass({ agentId: deps.agentId, slug: outcome.slug, action, switches: switchesOf(setting), kitPartsImported: scan.kitPartsImported, rawControls: scan.rawControls })
+  } catch (error) {
+    deps.logger.warn('mcp: the kit matching metrics were not written', error)
+  }
+  return body
+}
+
+async function quietScan(deps: KitToolDeps, dir: string | undefined): Promise<PageScanResult> {
+  if (dir === undefined) return { hints: [], kitPartsImported: [], rawControls: { count: 0, kinds: [] }, skipped: 'the widget folder is unknown' }
+  try {
+    return await scanWidgetPage(dir, loadPartsCatalog)
+  } catch (error) {
+    deps.logger.warn('mcp: the kit scan did not run', error)
+    return { hints: [], kitPartsImported: [], rawControls: { count: 0, kinds: [] }, skipped: 'the scan threw' }
+  }
+}
