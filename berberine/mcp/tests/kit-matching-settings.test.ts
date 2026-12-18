@@ -52,6 +52,12 @@ describe('kitMatching settings', () => {
     expect(await readJson()).toEqual({ modes: { create: false }, kitMatching: { askFirst: false, scanAtInstall: true } })
   })
 
+  it('serializes all three writers of the settings file, so each key stays (Codex review)', async () => {
+    const results = await Promise.all([svc.setMode('create', false), svc.setRefuseBuilds(['esbuild']), svc.setKitMatching({ askFirst: true })])
+    expect(results.map((one) => one.ok)).toEqual([true, true, true])
+    expect(await readJson()).toEqual({ modes: { create: false }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: true, scanAtInstall: false } })
+  })
+
   it.each([
     ['a file that is not JSON', '{ "kitMatching": '],
     ['a kitMatching key that is not boolean', JSON.stringify({ kitMatching: { askFirst: 'yes' } })],
