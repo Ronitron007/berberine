@@ -118,4 +118,50 @@ describe('kit matching metrics', () => {
     metrics.noteGuide(AGENT, VERSION_A)
     await expect(metrics.recordPass({ ...pass, action: 'install', switches: VERSION_A })).rejects.toThrow()
   })
+
+  it('isolates late completions from an earlier switch epoch (late_result)', async () => {
+    const metrics = await tracker()
+    const runA = metrics.observe(VERSION_A)
+    metrics.noteGuide(AGENT, VERSION_A, runA)
+    now = 80
+    const runB = metrics.observe(VERSION_B)
+    metrics.noteGuide(AGENT, VERSION_B, runB)
+    now = 90
+    await metrics.recordPass({ ...pass, action: 'install', switches: VERSION_A }, runA)
+    now = 150
+    await metrics.recordPass({ ...pass, action: 'reload', switches: VERSION_B }, runB)
+    const written = await lines()
+    expect(written).toHaveLength(2)
+    expect(written[0]).toMatchObject({ action: 'install', switches: VERSION_A, elapsedMs: 90, attempts: 1 })
+    expect(written[1]).toMatchObject({ action: 'reload', switches: VERSION_B, elapsedMs: 70, attempts: 1 })
+  })
+
+  it('resets active runs when observe sees B or absent state before returning to A', async () => {
+    const metrics = await tracker()
+    const a1 = metrics.observe(VERSION_A)
+    metrics.noteGuide(AGENT, VERSION_A, a1)
+    now = 20
+    await metrics.recordPass({ ...pass, action: 'install', switches: VERSION_A }, a1)
+
+    now = 40
+    metrics.observe(VERSION_B)
+    now = 60
+    const a2 = metrics.observe(VERSION_A)
+    metrics.noteGuide(AGENT, VERSION_A, a2)
+    now = 90
+    await metrics.recordPass({ ...pass, action: 'reload', switches: VERSION_A }, a2)
+
+    now = 110
+    metrics.observe(undefined)
+    now = 130
+    const a3 = metrics.observe(VERSION_A)
+    metrics.noteGuide(AGENT, VERSION_A, a3)
+    now = 155
+    await metrics.recordPass({ ...pass, action: 'reload', switches: VERSION_A }, a3)
+
+    const written = await lines()
+    expect(written).toHaveLength(3)
+    expect(written[1]).toMatchObject({ action: 'reload', elapsedMs: 30, attempts: 1, switches: VERSION_A })
+    expect(written[2]).toMatchObject({ action: 'reload', elapsedMs: 25, attempts: 1, switches: VERSION_A })
+  })
 })

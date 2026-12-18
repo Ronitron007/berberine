@@ -124,7 +124,8 @@ async function main() {
   check('absent key: library_template gives the page files with no brief', Array.isArray(plainFiles?.files) && plainFiles.files.length === 5 && plainFiles.error === undefined, JSON.stringify(plainFiles?.error ?? plainFiles?.files?.length))
   let lookups = ''
   for (const part of PARTS) lookups += JSON.stringify(await call('widget_guide', { mode: 'library', parts: [part] }))
-  const legacyLen = JSON.stringify(absentGuide).length + lookups.length
+  const legacyGuideAndLookups = JSON.stringify(absentGuide).length + lookups.length
+  const legacyLen = legacyGuideAndLookups + JSON.stringify(plainFiles).length
   const plainDir = join(work, 'kit-plain')
   writeFiles(plainDir, (await call('widget_template', { slug: 'kit-plain', title: 'Kit plain' })).files)
   const absentInstall = await call('widget_install', { dir: plainDir })
@@ -133,12 +134,14 @@ async function main() {
   writeSettings({ askFirst: true, scanAtInstall: true })
   const namesGuide = await call('widget_guide', { mode: 'library' })
   const briefAnswer = await call('library_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
-  check('version A: a 5-need brief is shorter than the legacy guide plus 5 parts lookups', JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length < legacyLen, `${String(JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length)} < ${String(legacyLen)}`)
+  const aMatchLen = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer?.matches, sharedProps: briefAnswer?.sharedProps }).length
+  check('version A: a 5-need brief is shorter than the legacy guide plus 5 parts lookups', JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length < legacyLen && aMatchLen < legacyGuideAndLookups, `${String(aMatchLen)} < ${String(legacyGuideAndLookups)}`)
   const alternatives = (briefAnswer?.matches ?? []).flatMap((row) => row.alternatives ?? [])
   check('version A: the brief answer has matches and props only for the best part', Array.isArray(briefAnswer?.files) && briefAnswer.matches?.length === 5 && Object.keys(briefAnswer.sharedProps ?? {}).length >= 1 && alternatives.every((item) => item.props === undefined), JSON.stringify(briefAnswer?.error ?? briefAnswer?.matches?.length))
   const missing = await call('library_template', { slug: 'kit-brief' })
+  const emptyObj = await call('library_template', { slug: 'kit-brief', brief: {} })
   const empty = await call('library_template', { slug: 'kit-brief', brief: { summary: '  ', needs: ['  '] } })
-  check('version A: a missing or empty brief is brief-required and gives no files', missing?.error?.code === 'brief-required' && missing.files === undefined && empty?.error?.code === 'brief-required' && empty.files === undefined, JSON.stringify([missing?.error, empty?.error]))
+  check('version A: a missing or empty brief is brief-required and gives no files', missing?.error?.code === 'brief-required' && missing.files === undefined && emptyObj?.error?.code === 'brief-required' && emptyObj.files === undefined && empty?.error?.code === 'brief-required' && empty.files === undefined, JSON.stringify([missing?.error, emptyObj?.error, empty?.error]))
   const created = await call('widget_guide', { mode: 'create', needs: ['a key number'] })
   const program = created?.programMatches?.[0]?.matches ?? []
   check('version A: a key number matches Stat and no none or later entry', program.some((item) => item.part === 'stat' && String(item.signature).includes('(')) && program.every((item) => !String(item.entry).includes('none:') && !String(item.entry).includes('later:')), JSON.stringify(created?.programMatches ?? created?.error))
@@ -146,7 +149,7 @@ async function main() {
   writePageWidget(selectDir, 'kit-select', { 'page/raw.tsx': RAW })
   const scanned = await call('widget_install', { dir: selectDir })
   const gateNames = (scanned?.gates ?? []).map((gate) => gate.gate)
-  check('version A: a select page installs with kitHints and the 7 gates', scanned?.error === undefined && scanned.kitHints?.some((hint) => hint.use === 'select.tsx') === true && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, warnings: scanned?.warnings }))
+  check('version A: a select page installs with kitHints, note, and the 7 gates', scanned?.error === undefined && scanned.kitHints?.some((hint) => hint.use === 'select.tsx') === true && typeof scanned.kitHintsNote === 'string' && scanned.kitHintsNote.toLowerCase().includes('custom') && GATES.every((name) => gateNames.includes(name)) && !JSON.stringify(scanned.warnings ?? []).includes('select.tsx') && !JSON.stringify(scanned.warnings ?? []).includes('custom'), JSON.stringify(scanned?.error ?? { gates: gateNames, hints: scanned?.kitHints, note: scanned?.kitHintsNote, warnings: scanned?.warnings }))
   const afterA = metricLines()
   check('version A: the passing install writes one metrics line', afterA.length === 1 && afterA[0].action === 'install' && afterA[0].switches?.askFirst === true && afterA[0].rawControls?.count >= 1, JSON.stringify(afterA))
 

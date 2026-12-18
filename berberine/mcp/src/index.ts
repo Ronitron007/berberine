@@ -1165,7 +1165,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     if (req.method === 'POST') seen.record(row.agent)
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
     const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
-    await bindKitMatching(await readKitMatching(settingsFile), () => mcpNode(authed, res))
+    const setting = await readKitMatching(settingsFile)
+    const run = metrics.observe(setting.set ? { askFirst: setting.askFirst === true, scanAtInstall: setting.scanAtInstall === true } : undefined)
+    await bindKitMatching(setting, () => mcpNode(authed, res), run)
   }
 
   ctx.effect(() => ctx.webServer.register({
