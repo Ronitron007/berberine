@@ -88,7 +88,7 @@ const refOf = (text: string): ElementRef | undefined => {
 
 /** One condition of a `@match-rule`, added to `rule`, or what is wrong with it. tag=, type=, and role= come at most once. */
 function addCondition(rule: CompiledRule, condition: string): string | undefined {
-  const [, key = '', not = '', value = ''] = /^(\w+)=(!?)(.*)$/u.exec(condition) ?? []
+  const [, key = '', not = '', value = ''] = /^(\w+)=(!?)(\S*)$/u.exec(condition) ?? []
   const list = listOf(value)
   if ((key === 'tag' || key === 'type' || key === 'role') && rule[key] !== undefined) return 'repeats tag=, type=, or role=, which a rule has at most once'
   const names = list.every((one) => NAME.test(one))

@@ -138,6 +138,8 @@ describe('the list of the parts', () => {
     part('upper-tag', ['@match-words a thing', '@match-rule tag=BUTTON', '@program Stat'])
     part('upper-ref', ['@match-words a thing', '@match-rule tag=button + notInside=Form', '@program Stat'])
     part('empty-attr', ['@match-words a thing', '@match-rule tag=pre + attr=!', '@program Stat'])
+    part('space-value', ['@match-words a thing', '@match-rule tag= button', '@program Stat'])
+    part('space-list', ['@match-words a thing', '@match-rule tag=button + notInside=role:group, form', '@program Stat'])
     const bad = run('--ui', ui)
     expect(bad.status).toBe(1)
     for (const line of [
@@ -152,6 +154,8 @@ describe('the list of the parts', () => {
       'upper-tag.tsx has `@match-rule tag=BUTTON`, and `tag=BUTTON` is not',
       'upper-ref.tsx has `@match-rule tag=button + notInside=Form`, and `notInside=Form` is not',
       'empty-attr.tsx has `@match-rule tag=pre + attr=!`, and `attr=!` is not',
+      'space-value.tsx has `@match-rule tag= button`, and `tag= button` is not',
+      'space-list.tsx has `@match-rule tag=button + notInside=role:group, form`, and `notInside=role:group, form` is not',
     ]) expect(bad.out).toContain(line)
     for (const fine of ['rule-part', 'none-part', 'wrap-part']) expect(bad.out).not.toContain(fine)
   }, 60_000)
