@@ -10,30 +10,12 @@
  * @module berberine-screenshot
  */
 import { nativeImage, type Debugger, type NativeImage } from 'electron'
-import { isWidgetSlug } from './berberine-origin.ts'
+import type { ScreenshotAnswer } from './berberine-screenshot-protocol.ts'
 
-/** The IPC message of the screenshot, from the Host and back, with the same `callId`. Same name as `@berberine/mcp`. */
-export const SCREENSHOT_MESSAGE = 'berberine-screenshot'
+export { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer, type ScreenshotRefusal, type ScreenshotRequest } from './berberine-screenshot-protocol.ts'
 
 /** The capture must end in this time. The Host waits 10 s for the answer. */
 const CAPTURE_LIMIT_MS = 5_000
-
-/** The request of the Host. */
-export interface ScreenshotRequest {
-  readonly callId: number
-  readonly slug: string
-}
-
-/**
- * The request of the Host, parsed at the IPC boundary, or undefined for another message.
- * @param message - one IPC message of the Host.
- */
-export function parseScreenshotRequest(message: unknown): ScreenshotRequest | undefined {
-  if (typeof message !== 'object' || message === null) return undefined
-  const { type, callId, slug } = message as Record<string, unknown>
-  if (type !== SCREENSHOT_MESSAGE || typeof callId !== 'number' || !Number.isSafeInteger(callId) || !isWidgetSlug(slug)) return undefined
-  return { callId, slug }
-}
 
 /** The widget window of a slug, as `DesktopWidgetWindows.captureTarget` gives it. */
 export interface CaptureTarget {
@@ -52,30 +34,10 @@ export interface CaptureTarget {
 }
 
 /**
- * Why Electron main gives no image. `window-loading` is a state that ends soon: the page loads, or its renderer ended
- * and the page has no image until it loads again.
- */
-export type ScreenshotRefusal = 'no-window' | 'window-loading' | 'capture-failed'
-
-/**
  * The longest side of an image in device pixels. A page with a longer side gives an image scaled down to this side, with
  * its aspect ratio.
  */
 export const SCREENSHOT_MAX_SIDE = 1600
-
-/**
- * The answer to the Host: the PNG in base64 with its size in pixels, or a refusal. `scaledFrom` is the size of the page
- * in device pixels when the image is scaled down to {@link SCREENSHOT_MAX_SIDE}.
- */
-export type ScreenshotAnswer =
-  | {
-    readonly ok: true
-    readonly png: string
-    readonly width: number
-    readonly height: number
-    readonly scaledFrom?: { readonly width: number; readonly height: number }
-  }
-  | { readonly ok: false; readonly code: ScreenshotRefusal; readonly message: string }
 
 /**
  * The size rule of an image (text_size_may_be_points_at_scale_2). `getSize()` of a `NativeImage` gives points: the

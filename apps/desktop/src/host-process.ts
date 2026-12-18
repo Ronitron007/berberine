@@ -23,7 +23,7 @@ import { LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemAnswer } from 
 import { parseQuitRequest, QUIT_MESSAGE, runQuit } from './berberine-quit.ts'
 import { parseSkinRequest, SKIN_MESSAGE, type SkinMode } from './berberine-skin-setting.ts'
 // berberine-trim: added import; window_manager.tools. The Host asks Electron main for the screenshot of a widget page.
-import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot.ts'
+import { parseScreenshotRequest, SCREENSHOT_MESSAGE, type ScreenshotAnswer } from './berberine-screenshot-protocol.ts'
 // berberine-trim: added import; main_widget.widgets.list. The Host asks Electron main to bring a window to the front.
 import { FRONT_MESSAGE, parseFrontRequest } from './berberine-window-front-protocol.ts'
 // berberine-trim: added import; window_manager.shortcuts. The Host passes the requests of the section Shortcuts.
