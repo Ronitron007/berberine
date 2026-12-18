@@ -11,8 +11,9 @@ This plan implements `docs/specs/kit-components.md`. Each unit is one PR with a 
 | `kit_components.facts_records` | StatusDot, Avatar, TimeText, KeyValue, Stat, List, ListRow, Message, Text, ClampedText, and the tones of Badge | Show "Show more" on a short text. Then its test fails. | `kit_components.base` |
 | `kit_components.content` | CodeEditor, PlayerBar, Stage | Let the thumb of PlayerBar call back on each step of a drag. Then its test fails. | `kit_components.base` |
 | `kit_components.guide` | The guide for agents lists each component. It is the unit `reuse.guide` of `component_reuse`. | Add a file with no entry. Then the check fails. | `kit_components.base` |
+| `kit_components.status_card` | StatusCard, its story, its guide line, its match words and rule, and the cases of kit matching for it (`kit_components.status_card`) | Remove the rule `tag=article`. Then the scan case of the real parts fails. | `kit_components.guide` |
 
-- All units landed on 2026-12-17, in [Ronitron007/berberine#446](https://github.com/Ronitron007/berberine/pull/446) to [Ronitron007/berberine#456](https://github.com/Ronitron007/berberine/pull/456).
+- The units before `kit_components.status_card` landed on 2026-12-17, in [Ronitron007/berberine#446](https://github.com/Ronitron007/berberine/pull/446) to [Ronitron007/berberine#456](https://github.com/Ronitron007/berberine/pull/456).
 
 - The Field is not in `kit_components.base`. It puts its label and its error on the control inside it, so it waits for the older controls to move to UI SDK (`ui_sdk.existing`).
 
@@ -21,3 +22,5 @@ This plan implements `docs/specs/kit-components.md`. Each unit is one PR with a 
 - `reuse.icons` of `component_reuse` and the Textarea of `reuse.parts` are part of `kit_components.base`.
 
 - The components with "Next" in `page_parts` get their units after these.
+
+- The check of `kit_components.status_card` also runs `corepack pnpm exec vitest run --root berberine/mcp`, which runs the cases of kit matching on the real `dist/parts.json`.

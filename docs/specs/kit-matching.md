@@ -81,6 +81,7 @@ Every row below compiles directly from `@match-rule` tags in `berberine/shell/sr
 | `progress.tsx` | `tag=progress` ; `role=progressbar` | Base control |
 | `dialog.tsx` | `tag=dialog` ; `role=dialog` | Base control |
 | `code-editor.tsx` | `tag=pre + attr=contentEditable` ; `tag=code + attr=contentEditable` | Larger new part (editable code surface) |
+| `status-card.tsx` | `tag=article` | New part (`kit_components.status_card`); a copied part with `data-slot="status-card"` stays silent |
 
 **Parts marked `@match-none` (no reliable rule within the 6-condition grammar; covered by Ask-First):** `avatar`, `badge`, `card`, `chart`, `chip-group`, `clamped-text`, `closable-tabs` *(distinguishing close buttons inside tabs requires inspecting button labels/handlers)*, `combobox`, `confirm-button`, `copy-button` *(requires JS handler analysis)*, `empty`, `icons`, `key-value`, `list`, `message`, `page`, `popover`, `prev-next`, `skeleton`, `split-view` *(requires drag/pointer handler analysis)*, `stage`, `stat`, `status-dot`, `text`, `time-text`, `tooltip`.
 
