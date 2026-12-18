@@ -45,6 +45,13 @@ describe('kitMatching settings', () => {
     expect(await svc.kitMatching()).toEqual({ file, set: true, askFirst: true, scanAtInstall: true })
   })
 
+  it('keeps another key inside kitMatching at each change (Codex review 188)', async () => {
+    await writeFile(file, JSON.stringify({ kitMatching: { other: 'kept' } }))
+    await svc.setKitMatching({ scanAtInstall: true })
+    await svc.setKitMatching({ askFirst: true })
+    expect(await readJson()).toEqual({ kitMatching: { other: 'kept', askFirst: true, scanAtInstall: true } })
+  })
+
   it('serializes a mode switch and a kitMatching switch, so both keys stay', async () => {
     const [mode, kit] = await Promise.all([svc.setMode('create', false), svc.setKitMatching({ scanAtInstall: true })])
     expect(mode.ok).toBe(true)
