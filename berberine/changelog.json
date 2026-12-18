@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.7",
+    "date": "2026-12-18",
+    "notes": "Dark mode is here: pick System, Light, or Dark in Settings, and window headers, menus, tooltips, hover fills, and widget pages follow your choice. The widget kit adds 33 new ready-made components so your agents can build richer, more consistent widgets. Settings also gains Kit matching switches for Ask-First lookup and install-time kit hints. Off-screen widget windows now use one clear Minimised state, each row in the panel has a Turn off button on hover, and widget pages no longer fade on every data refresh."
+  },
+  {
     "version": "0.3.6",
     "date": "2026-12-17",
     "notes": "Updates now install while your widgets are open. Before, Restart to Update stopped with the message \"Could not install the update\". Your widgets also keep their content while the app updates. Versions 0.3.5 and older still have this problem, so get this version from berberine.app/download one time."
