@@ -161,13 +161,12 @@ const partsSchema = z.object({ index: z.string(), parts: z.record(z.string(), z.
 const PARTS_SECTION = /## The parts of the widget kit\n\n[\s\S]*?\nPARTS\n\n/u
 
 /**
- * The page guide for one value of `askFirst`. `undefined` is the guide from before kit matching.
- * `true` replaces the long index with the file names and a brief. `false` removes every mention of parts, a brief, and needs.
+ * The page guide for one value of `askFirst`. `true` and `undefined` (default) replace the long index with the file
+ * names and a brief. `false` removes every mention of parts, a brief, and needs.
  */
-export function libraryGuideText(index: string, askFirst: boolean | undefined, names: readonly string[]): string {
+export function libraryGuideText(_index: string, askFirst: boolean | undefined, names: readonly string[]): string {
   if (askFirst === false) return versionBGuide(LIBRARY_GUIDE)
-  const list = askFirst === true ? namesList(names) : index
-  return LIBRARY_GUIDE.replace('PARTS', () => list)
+  return LIBRARY_GUIDE.replace('PARTS', () => namesList(names))
 }
 
 /** File names only, plus the brief an agent sends before it writes a page (spec `kit_matching`, S6). */

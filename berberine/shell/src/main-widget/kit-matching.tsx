@@ -65,12 +65,12 @@ export function KitMatchingView({ kitMatching, refresh }: { kitMatching: unknown
   return section(
     <>
       <p className="brnem-section-note">
-        With no key in the settings file, agents get the guide and the templates as before. The first switch that you change writes both keys, and the other switch goes off. The next tool call reads the change.
-        {shown.set ? null : <> <span className="brnem-kind" data-brne="kit-matching-not-set">Not set</span></>}
+        With no key in the settings file, both switches are on by default. The first switch that you change writes both keys, and the other switch stays on. The next tool call reads the change.
+        {shown.set ? null : <> <span className="brnem-kind" data-brne="kit-matching-not-set">Default</span></>}
       </p>
       {shown.error === undefined ? null : (
         <div className="brnem-callout" data-tone="error" role="alert" data-brne="kit-matching-error">
-          <strong>The settings file does not parse.</strong> {shown.error} The switches do not change it. Both stay off until you fix or remove the file.
+          <strong>The settings file does not parse.</strong> {shown.error} The switches do not change it until you fix or remove the file.
         </div>
       )}
       <ul className="brnem-settings-list">
@@ -80,7 +80,7 @@ export function KitMatchingView({ kitMatching, refresh }: { kitMatching: unknown
               <span className="text-[12px] font-medium text-foreground">{title}</span>
               <span className="text-[11px] text-muted-foreground">{goal}</span>
             </span>
-            <Switch checked={pending[key] ?? shown[key] ?? false} disabled={disabled} aria-label={title}
+            <Switch checked={pending[key] ?? shown[key] ?? true} disabled={disabled} aria-label={title}
               onCheckedChange={(on) => { void turn(key, on) }} data-brne="kit-matching-switch" data-switch={key} />
           </li>
         ))}
