@@ -17,11 +17,12 @@
     "src/ui",
     "src/components",
     "src/program",
+    "src/slot",
     "src/library.tsx",
     "src/charts-impl.tsx"
   ],
   "scripts": {
-    "build": "vite build && tsx scripts/guide.ts && tsx scripts/parts.ts",
+    "build": "vite build && tsx scripts/guide.ts && tsx scripts/parts.ts && tsx scripts/slot-catalog.ts",
     "skins": "tsx scripts/skins.ts"
   },
   "dependencies": {
