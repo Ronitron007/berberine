@@ -14,13 +14,13 @@ export const AWAIT_MAX_MS = 45_000
  * Server `instructions` sent at MCP `initialize` (`modes.instructions`). Clients read this once on connect, so it
  * holds only timeless protocol guidance and no mutable mode or settings state.
  */
-export const SERVER_INSTRUCTIONS = 'Call berberine_modes first, then widget_guide for the mode you use. To monitor or wait continuously for widget changes, call widget_await in a loop passing the returned cursor as since on each timeout; do not poll or set external timers.'
+export const SERVER_INSTRUCTIONS = 'Call berberine_modes first, then widget_guide for the mode you use. Listening to a widget is a loop: call widget_await, and on each timeout call it again at once with the returned cursor as since, until the task is done or the user tells you to stop. Do not poll or set external timers. A small helper agent can run the loop and bring you only real changes.'
 
 /** Tool description of `widget_await` (`turn_delivery.tool`). */
-export const AWAIT_DESCRIPTION = `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. Holds the call until a matching change arrives or timeoutMs elapses (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). To wait continuously or monitor a widget indefinitely, call widget_await in a loop: a timeout is normal (it keeps each call under client timeouts) and returns an advanced cursor—pass that cursor as since on the next widget_await instead of polling or setting external timers. To wait for one action, set kinds to ["call"] and actions to its name, then read outcome of the call change. With excludeSelf true, your own changes do not match. Each slug of slugs must name a live widget at the start of the call, else the call gives unknown-widget; to wait for a widget that registers later, pass no slugs and set kinds to ["added"]. Gives status changed (with each match and cursor), timeout (with cursor and nextStep), or reset (with cursor and nextStep).`
+export const AWAIT_DESCRIPTION = `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. Holds the call until a matching change arrives or timeoutMs elapses (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). Listening is a loop: call widget_await in a loop, and on each timeout call it again at once with since set to the returned cursor. A timeout is normal (it keeps each call under client timeouts). Keep the loop until the task is done or the user tells you to stop: while no call is held, nobody acts on what the user does in the widget. Do not poll or set external timers. If you can run a small, cheaper helper agent in the background, give it the loop: it returns to you only a changed result and its cursor. To wait for one action, set kinds to ["call"] and actions to its name, then read outcome of the call change. With excludeSelf true, your own changes do not match. Each slug of slugs must name a live widget at the start of the call, else the call gives unknown-widget; to wait for a widget that registers later, pass no slugs and set kinds to ["added"]. Gives status changed (with each match and cursor), timeout (with cursor and nextStep), or reset (with cursor and nextStep).`
 
 /** Next step returned by `widget_await` on `timeout` so agents chain the returned cursor without external timers. */
-export const AWAIT_TIMEOUT_NEXT_STEP = 'No matching change arrived before timeoutMs. This is normal; if you are still waiting or monitoring, call widget_await again with since set to this cursor instead of polling or setting external timers.'
+export const AWAIT_TIMEOUT_NEXT_STEP = 'No matching change arrived before timeoutMs. This is normal. Call widget_await again now with since set to this cursor. Stop only when the task is done or the user tells you to stop: while no call is held, nobody acts on what the user does in the widget.'
 
 /** Next step returned by `widget_await` on `reset` so agents refresh state before waiting again. */
 export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too old. Call widget_list and widget_describe to re-read current state, then call widget_await from the new cursor.'
@@ -45,7 +45,7 @@ widget_await holds the call until a change after the cursor matches, or until ti
 2. Read the widget with widget_describe. If its state already satisfies your task, act now.
 3. Call widget_await from the cursor.
 4. On changed, read the widget again and act. Keep the new cursor.
-5. On timeout, call widget_await again with since set to the cursor of the result. A timeout is normal and keeps each call under client tool-timeout limits; repeat this loop for continuous monitoring instead of polling or setting external timers.
+5. On timeout, call widget_await again at once with since set to the cursor of the result. A timeout is normal. See Keep listening.
 6. On reset, call widget_list and read the widget again. Then wait from the new cursor.
 
 - Get the cursor before you read the widget. A change between the two steps is then in the next wait.
@@ -55,4 +55,14 @@ widget_await holds the call until a change after the cursor matches, or until ti
 - Each slug of slugs must name a live widget at the start of the call. Another slug gives unknown-widget. To wait for a widget that registers later, pass no slugs and set kinds to ["added"].
 - removed does not mean that the widget is gone: a reload gives removed and then added. Call widget_list before you end a workflow.
 - A wait from an old cursor can give the same change again. Before you write back, check your own condition, such as the expected turn.
+
+## Keep listening
+
+Listening is a loop, not one call. While no widget_await call is held, nobody acts on what the user does in the widget.
+
+- On timeout, call widget_await again at once. Do not sleep, poll, or set timers.
+- Keep the loop until the task is done or the user tells you to stop. Then tell the user that you stopped.
+- The user does not know that widget_await exists. Do not build a widget that waits on you, and then end your turn.
+- The user gives input in the widget with its controls, or in its Slot, and you get the change. The user talks to you in your own chat, not in a chat box in the widget.
+- Each round costs a turn of your model. If your client can run a sub-agent in the background, give the loop to a small, cheaper model: it calls widget_await until a change matches, then gives you that change and the cursor. Act, then start it again from that cursor.
 `

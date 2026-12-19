@@ -121,7 +121,7 @@ Every row below compiles directly from `@match-rule` tags in `berberine/shell/sr
   - Guide (names only) + one brief response is shorter in characters than today's full guide + multi-part lookups.
 - **S8 — Version B zero-leak isolation (`askFirst === false`):** When `kitMatching.askFirst` is explicitly `false`:
   1. `widget_guide` tool description omits `parts` and `needs`/brief; `widget_guide({ mode: "library" })` omits the `PARTS` list and any mention of searching or `parts`.
-  2. `widget_guide({ mode: "create" })` omits the sentence *"built from ready parts such as a list, a chat box, a code editor, and tabs"* (while **keeping** the OpenUI `shadcn-widgets@1` component list intact, because a program needs it to compile).
+  2. `widget_guide({ mode: "create" })` omits the sentence *"built from ready parts such as a list, a code editor, and tabs"* (while **keeping** the OpenUI `shadcn-widgets@1` component list intact, because a program needs it to compile).
   3. `library_template` description and response accept `{ slug }` alone and mention no brief or parts.
   - When `kitMatching.askFirst` is **absent (`undefined`)**, today's existing behavior applies unchanged.
 

@@ -34,6 +34,11 @@ A good widget answers "what needs me right now?" in two seconds. Read these rule
 - Show no text that the user can do nothing with, such as a raw file path. Give a button that does the step.
 - Keep the draft of a form under the id of its item. Then a draft never goes to another item.
 
+## Input from the user
+
+- The widget holds no chat with you. Do not add a Composer or a text box that sends messages to you: the user talks to you in your own chat.
+- Take input with controls: fixed buttons, or a Slot where you draw controls at run time. Then keep widget_await running, so you see what the user does.
+
 ## Type, colour, and surface
 
 - The window already draws a card and shows the title. Do not put the whole page in a second Card, and do not repeat the title.

@@ -210,7 +210,7 @@ An action is a query (reads the state) or a mutation (writes with w.update). The
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
 To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
-A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
+A widget can also have a page of its own, built from ready parts such as a list, a code editor, and tabs. Call widget_guide with mode "library" for it.
 A page can have a Slot, where an agent draws controls at run time: set initialState: ctx.slot.start(PORTS) and actions: [...ctx.slot.actions(PORTS, ABOUT), ...yours]. ctx.slot.check(text) checks a drawing with no write. edit takes the rev of the last look and is refused when the slot changed since. look gives validated (the host check passed) and shown (the page acknowledged this revision). The field design says when to use a Slot.
 
 Steps:

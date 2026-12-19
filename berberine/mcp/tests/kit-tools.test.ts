@@ -121,7 +121,7 @@ function makeHarness(options?: {
       lenient,
       agentId: 'agent-1',
       metrics,
-      guideText: async (askFirst?: boolean) => `${createApiText('A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs.', askFirst)}\n${await shellFile('guide.md')}`,
+      guideText: async (askFirst?: boolean) => `${createApiText('A widget can also have a page of its own, built from ready parts such as a list, a code editor, and tabs.', askFirst)}\n${await shellFile('guide.md')}`,
       windowGuide: '# window guide',
     })
     return registered
