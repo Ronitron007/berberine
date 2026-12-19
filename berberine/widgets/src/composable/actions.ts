@@ -1,0 +1,293 @@
+/**
+ * The actions of a slot widget (composable slot, unit `slot.host`, spec S2, S4, S7b, S10), in the shape of the actions of
+ * the runtime. `get`, `guide`, `set`, `reset`, and `measured` act on the widget. `draw`, `edit`, `open`, `drop`, `seen`,
+ * and `look` act on one slot, `main` when the call names none. Each handler reads the state through `normalize`, so flat
+ * state of the prototype reads as nested, and the first write of a slot action stores the nested state. A refusal throws
+ * a {@link SlotRefusal}, so the call commits nothing: a handler that returned the state unchanged would still store a new
+ * rev. The wire answers are those of the contract between the host and the page.
+ * @module @berberine/widgets/composable/actions
+ */
+import { z } from 'zod'
+import { readyCatalog, unavailableText, type SlotCatalog } from './catalog.ts'
+import { isFlat, isNested, normalize } from './normalize.ts'
+import { mergeChange } from './patch.ts'
+import { SlotRefusal, type ActionKind, type ActionKinds, type Check, type Drawing, type Port, type SlotState, type SlotView, type Values } from './types.ts'
+import { validate } from './validate.ts'
+import { fitAll, guideText, startValues } from './values.ts'
+
+/** The most drawings of one slot. A new drawing takes the place of the oldest one. */
+export const MAX_DRAWINGS = 6
+
+/** The actions of the widget whose call runs now, by name. */
+export type RunningActions = ReadonlyMap<string, { readonly kind: ActionKind, readonly handler?: unknown }>
+
+/** What the slot helpers of one runtime share: the catalog, and the actions of the widget whose call runs now. */
+export interface SlotEnv {
+  readonly catalog: SlotCatalog
+  /** The actions of the widget whose call runs now, or undefined outside a call. Only the runtime gives it. */
+  readonly running: () => RunningActions | undefined
+}
+
+/** What a slot handler uses of `w`, the scope of its call. */
+export interface SlotScope {
+  readonly state: unknown
+  update(fn: (state: SlotState) => SlotState): Promise<SlotState>
+}
+
+/** One slot action, in the shape of `WidgetAction` of the runtime. */
+export interface SlotAction<A = unknown> {
+  readonly name: string
+  readonly kind: ActionKind
+  readonly args?: z.ZodType<A>
+  handler(args: A, w: SlotScope): unknown
+}
+
+/** The kind of each slot action: the action map outside a call, at `apply`. */
+const SLOT_ACTION_KINDS = [
+  ['get', 'query'], ['guide', 'query'], ['look', 'query'],
+  ['set', 'mutation'], ['reset', 'mutation'], ['measured', 'mutation'],
+  ['draw', 'mutation'], ['edit', 'mutation'], ['open', 'mutation'], ['drop', 'mutation'], ['seen', 'mutation'],
+] as const
+
+/**
+ * The slot helpers of one runtime: its {@link SlotEnv}, and the ports of each slot action that it made, by the handler.
+ * `check` reads the ports of the widget of the running call there. The map lives as long as the helpers of the runtime.
+ */
+export interface SlotHost extends SlotEnv {
+  readonly owned: WeakMap<object, readonly Port[]>
+}
+
+/** The actions of the running call, else the slot actions. */
+export const kindsOf = (env: SlotEnv): ActionKinds => env.running() ?? new Map(SLOT_ACTION_KINDS.map(([name, kind]) => [name, { kind }]))
+
+/** The ports of the slot actions of the widget whose call runs now. None outside a call. */
+export function runningPorts(host: SlotHost): readonly Port[] {
+  for (const action of host.running()?.values() ?? []) {
+    const ports = typeof action.handler === 'function' ? host.owned.get(action.handler) : undefined
+    if (ports !== undefined) return ports
+  }
+  return []
+}
+
+/** The reads and checks that the handlers of one widget share. */
+interface Kit {
+  readonly ports: readonly Port[]
+  /** The nested state. Throws for state of another shape, and for flat state while the catalog is unavailable. */
+  current(state: unknown): SlotState
+  /** The check of a drawing with the ports of the widget and the actions of the running call. */
+  check(text: string): Check
+  /** The id of a slot: `main` for none. Throws for an id that the widget does not have. */
+  slot(id: string | undefined): string
+  readonly slots: readonly string[]
+}
+
+function kitOf(env: SlotEnv, ports: readonly Port[], slots: readonly string[]): Kit {
+  const ids = ports.map((port) => port.id)
+  const check = (text: string): Check => validate(readyCatalog(env.catalog), text, { ports: ids, actions: kindsOf(env) })
+  return {
+    ports,
+    slots,
+    check,
+    current(state) {
+      if (isNested(state)) return state
+      if (!isFlat(state)) throw new SlotRefusal('the state of this widget is not the state of a slot. Its initialState must be ctx.slot.start(PORTS).')
+      readyCatalog(env.catalog)
+      return normalize(state, check)
+    },
+    slot(id) {
+      const chosen = id ?? 'main'
+      if (!slots.includes(chosen)) throw new SlotRefusal(`there is no slot "${chosen}". The slots are: ${JSON.stringify(slots)}. Nothing changed.`)
+      return chosen
+    },
+  }
+}
+
+const viewOf = (state: SlotState, id: string): SlotView => state.slots[id] ?? { drawings: [], open: '', rev: 1, seen: { rev: 0, errors: [] } }
+const withView = (state: SlotState, id: string, view: SlotView): SlotState => ({ ...state, slots: { ...state.slots, [id]: view } })
+const refusal = (name: string, errors: readonly string[]): SlotRefusal =>
+  new SlotRefusal(`the drawing "${name}" did not pass the check. Nothing changed. Fix these and send it again:\n- ${errors.join('\n- ')}`)
+
+/** The drawing `name` of a slot. Throws when the slot has no such drawing. */
+function named(view: SlotView, name: string): Drawing {
+  const drawing = view.drawings.find((one) => one.name === name)
+  if (drawing === undefined) throw new SlotRefusal(`there is no drawing "${name}". The drawings are: ${view.drawings.map((one) => one.name).join(', ') || 'none'}. Nothing changed.`)
+  return drawing
+}
+
+/**
+ * The slot with `text` as the drawing `name`, open, at the next rev. A new drawing, and a draw of an old name, takes the
+ * values of now as its `before`. An edit keeps the `before` of the drawing.
+ */
+function show(view: SlotView, values: Values, name: string, text: string, before: Values = values): SlotView {
+  const drawing: Drawing = { name, text, before, validated: true, validationErrors: [] }
+  const old = view.drawings.some((one) => one.name === name)
+  const drawings = old ? view.drawings.map((one) => (one.name === name ? drawing : one)) : [...view.drawings, drawing].slice(-MAX_DRAWINGS)
+  return { ...view, drawings, open: name, rev: view.rev + 1 }
+}
+
+const NAME = z.string().min(1).max(40)
+const TEXT = z.string().min(1).max(40_000)
+const SLOT = z.string().min(1).max(40).optional().describe('the id of the slot. Without it, "main"')
+
+/** Keep the type of the args of one action, and give it the shape of the list. */
+const define = <A>(action: SlotAction<A>): SlotAction => action
+
+/** The queries: `get`, `guide`, and `look`. */
+function queries(env: SlotEnv, kit: Kit, about: string): SlotAction[] {
+  return [
+    define({ name: 'get', kind: 'query', handler: (_args: unknown, w) => ({ ...kit.current(w.state), ports: [...kit.ports] }) }),
+    define({
+      name: 'guide', kind: 'query',
+      handler: () => ({ guide: guideText(about, kit.ports, kit.slots, env.catalog.ok ? env.catalog.partsGuide : unavailableText(env.catalog.reason)) }),
+    }),
+    define({
+      name: 'look', kind: 'query', args: z.object({ slot: SLOT }).describe('what the slot shows now, and what the host and the page found'),
+      handler: ({ slot }, w) => {
+        const state = kit.current(w.state)
+        const view = viewOf(state, kit.slot(slot))
+        const drawing = view.drawings.find((one) => one.name === view.open)
+        const shown = view.seen.rev === view.rev
+        const invalid = drawing !== undefined && !drawing.validated ? drawing.validationErrors : []
+        return { open: view.open, rev: view.rev, validated: drawing?.validated ?? true, shown, errors: [...invalid, ...(shown ? view.seen.errors : [])], readings: state.readings ?? {}, values: state.values }
+      },
+    }),
+  ]
+}
+
+/** The writes of the values and the readings: `set`, `reset`, and `measured`. `set` and `reset` answer the whole values. */
+function valueWrites(kit: Kit): SlotAction[] {
+  const write = async (w: SlotScope, change: (values: Values) => Values): Promise<{ values: Values, valuesRev: number }> => {
+    kit.current(w.state)
+    const next = await w.update((state) => {
+      const now = kit.current(state)
+      return { ...now, values: change(now.values), valuesRev: now.valuesRev + 1 }
+    })
+    return { values: next.values, valuesRev: next.valuesRev }
+  }
+  return [
+    define({
+      name: 'set', kind: 'mutation',
+      args: z.object({ values: z.record(z.string(), z.unknown()) }).describe('set one or more ports. A number out of the range goes to the end of the range. It answers all the values and valuesRev'),
+      handler: ({ values }, w) => {
+        const fitted = fitAll(kit.ports, values)
+        return write(w, (now) => ({ ...now, ...fitted }))
+      },
+    }),
+    define({ name: 'reset', kind: 'mutation', handler: (_args: unknown, w) => write(w, () => startValues(kit.ports)) }),
+    define({
+      name: 'measured', kind: 'mutation',
+      args: z.object({ readings: z.record(z.string().max(40), z.string().max(80)) }).describe('only for the page: what the engine measures now'),
+      handler: async ({ readings }, w) => {
+        kit.current(w.state)
+        await w.update((state) => ({ ...kit.current(state), readings }))
+        return null
+      },
+    }),
+  ]
+}
+
+/** The writes of a drawing: `draw` and `edit`. Both need the catalog. */
+function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
+  return [
+    define({
+      name: 'draw', kind: 'mutation',
+      args: z.object({ name: NAME.describe('a short title, for example "Dirty bass"'), screen: TEXT.describe('the OpenUI text of the controls, with a root statement'), slot: SLOT }).describe('draw controls in the slot. Call guide first'),
+      handler: async ({ name, screen, slot }, w) => {
+        readyCatalog(env.catalog)
+        const id = kit.slot(slot)
+        kit.current(w.state)
+        const result = kit.check(screen)
+        if (!result.ok) throw refusal(name, result.errors)
+        const next = await w.update((state) => {
+          const now = kit.current(state)
+          return withView(now, id, show(viewOf(now, id), now.values, name, screen))
+        })
+        return { rev: viewOf(next, id).rev, validated: true }
+      },
+    }),
+    define({
+      name: 'edit', kind: 'mutation',
+      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last look: the edit is refused when the slot changed since'), slot: SLOT }).describe('change a part of the open drawing'),
+      handler: async ({ change, rev, slot }, w) => {
+        const catalog = readyCatalog(env.catalog)
+        const id = kit.slot(slot)
+        const openAtStart = viewOf(kit.current(w.state), id).open
+        const next = await w.update((state) => {
+          const now = kit.current(state)
+          const view = viewOf(now, id)
+          if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call look, and send the edit again with rev ${String(view.rev)}.`)
+          if (view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Call look, and send the edit again.`)
+          const drawing = named(view, view.open)
+          const text = mergeChange(catalog, drawing.text, change)
+          const result = kit.check(text)
+          if (!result.ok) throw refusal(drawing.name, result.errors)
+          return withView(now, id, show(view, now.values, drawing.name, text, drawing.before))
+        })
+        return { rev: viewOf(next, id).rev, validated: true }
+      },
+    }),
+  ]
+}
+
+/** The writes of the slot itself: `open`, `drop`, and `seen`. */
+function slotWrites(kit: Kit): SlotAction[] {
+  const change = async (w: SlotScope, slot: string | undefined, fn: (view: SlotView) => SlotView): Promise<{ rev: number }> => {
+    const id = kit.slot(slot)
+    const next = await w.update((state) => {
+      const now = kit.current(state)
+      return withView(now, id, fn(viewOf(now, id)))
+    })
+    return { rev: viewOf(next, id).rev }
+  }
+  return [
+    define({
+      name: 'open', kind: 'mutation', args: z.object({ name: NAME, slot: SLOT }).describe('show an earlier drawing again'),
+      handler: ({ name, slot }, w) => change(w, slot, (view) => {
+        named(view, name)
+        return { ...view, open: name, rev: view.rev + 1 }
+      }),
+    }),
+    define({
+      name: 'drop', kind: 'mutation', args: z.object({ name: NAME, slot: SLOT }).describe('take a drawing away'),
+      handler: ({ name, slot }, w) => change(w, slot, (view) => {
+        named(view, name)
+        const drawings = view.drawings.filter((one) => one.name !== name)
+        return { ...view, drawings, open: view.open === name ? drawings.at(-1)?.name ?? '' : view.open, rev: view.rev + 1 }
+      }),
+    }),
+    define({
+      name: 'seen', kind: 'mutation',
+      args: z.object({ rev: z.number().int(), errors: z.array(z.string().max(400)).max(20), slot: SLOT }).describe('only for the page: what the page found when it drew the slot. A rev that is not the rev of the slot changes nothing'),
+      handler: async ({ rev, errors, slot }, w) => {
+        const id = kit.slot(slot)
+        if (viewOf(kit.current(w.state), id).rev !== rev) return null
+        await change(w, id, (view) => ({ ...view, seen: { rev, errors } }))
+        return null
+      },
+    }),
+  ]
+}
+
+/**
+ * The slot actions of a widget with `ports`. `about` tells an agent what the widget is. `slots` are the ids of its slots.
+ */
+export function slotActions(host: SlotHost, ports: readonly Port[], about: string, slots: readonly string[] = ['main']): SlotAction[] {
+  const kit = kitOf(host, [...ports], [...slots])
+  const actions = [...queries(host, kit, about), ...valueWrites(kit), ...drawingWrites(host, kit), ...slotWrites(kit)]
+  for (const action of actions) host.owned.set(action.handler, kit.ports)
+  return actions
+}
+
+/**
+ * The nested start state of a slot widget: each port at its start value, `valuesRev` 0, and the slot `main` at rev 1.
+ * A first drawing is checked as a `draw` is, with the slot actions as the action map, and it opens.
+ * @throws {SlotRefusal} for a first drawing that does not pass, or that comes while the catalog is unavailable.
+ */
+export function startState(env: SlotEnv, ports: readonly Port[], first?: { name: string, text: string }): SlotState {
+  if (first !== undefined) {
+    const result = validate(readyCatalog(env.catalog), first.text, { ports: ports.map((port) => port.id), actions: kindsOf(env) })
+    if (!result.ok) throw refusal(first.name, result.errors)
+  }
+  const drawings: Drawing[] = first === undefined ? [] : [{ name: first.name, text: first.text, before: startValues(ports), validated: true, validationErrors: [] }]
+  return { values: startValues(ports), valuesRev: 0, slots: { main: { drawings, open: first?.name ?? '', rev: 1, seen: { rev: 0, errors: [] } } } }
+}
