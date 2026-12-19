@@ -299,31 +299,23 @@ On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a par
 
 - The check: a test calls `widget_guide` in each mode and in each version of `kit_matching`, and compares the field `design`. It fails when a creation mode does not give the field.
 
-### The program guide on request `agent_library.guide.program`
+### No OpenUI in the create guide `agent_library.guide.program`
 
-On 2026-12-19 the operator decided that the OpenUI guide is not a part of each answer of the mode `create`. That day, the answer had 26,461 characters, and 16,909 of them were the OpenUI guide. 16 of the 21 widgets of the operator draw in a page of their own, and their program has 2 to 5 lines.
+On 2026-12-19 the operator decided that the answer of the mode `create` has no OpenUI text. That day, the answer had 26,461 characters, and 16,909 of them were about OpenUI.
 
-| Call of `widget_guide` | Answer |
-|---|---|
-| `mode: "create"` | The widget rules, the types, and the short part about the program. No OpenUI guide. |
-| `mode: "create"`, `program: true` | The OpenUI guide only. It does not repeat the widget rules. |
-| `mode: "create"`, `needs` | `programMatches` and the OpenUI guide, because `needs` describes the components of a program. |
+- `widget_guide` with the mode `create` gives the widget rules and the types. It gives no OpenUI guide, no section about the program, and no program.
 
-- The short part tells when an agent needs the OpenUI guide: before it writes a program that draws the widget itself. It names the exact call.
+- There is no new mode and no new argument for the OpenUI guide. The operator refused both.
 
-- The short part gives the program of a widget with its own page: one component of the page in the root, and one `Query`. An agent that writes such a page needs no more of OpenUI.
+- The operator names the new place of the OpenUI guide later. Until then, `berberine/mcp/widget/openui-intro.md` keeps the section about the program, and the build of the shell still makes `dist/guide.md`. No tool gives them.
 
-- The answer without `program` has at most 11,000 characters.
+- The change does not merge before the operator names that place. Without it, no tool teaches an agent the program language or the component signatures.
 
-- The OpenUI guide does not change, and it keeps each component signature. Its limit stays in `kit_in_programs.count`.
+- `needs` and `programMatches` of `kit_matching` do not change.
 
-- Each version of `kit_matching` takes `program`. The text of version B names no parts, no brief, and no needs.
+- No other text promises the OpenUI guide in the mode `create`: not the page guide, not `widget_template`, and not the widget template.
 
-- Each text that sends an agent to the mode `create` for the components names `program: true`: the page guide, `widget_template`, and the widget template.
-
-- `program` with another mode gives `invalid-args`, with the correct call in the next step.
-
-- The check: a test makes each call of the table in each version, and compares the parts of the answer. It fails when the answer without `program` holds the OpenUI guide.
+- The check: a test reads the answer of the mode `create` in each version of `kit_matching`. It fails when the answer holds OpenUI text.
 
 ### Decisions of the free hour `agent_library.guide.decisions`
 
