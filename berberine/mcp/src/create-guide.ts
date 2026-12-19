@@ -6,10 +6,10 @@
  */
 import { ALLOWED_TEXT } from './page-gate.ts'
 
-const STEP1 = '1. Call widget_template with a slug, a title, and a brief: { summary, needs }. summary says what the widget is. needs has one non-empty line for each component. The answer has src/index.ts, the five files of page/, the parts that fit, and the props of the best part for each need. Without a brief, you get no files.'
+const STEP1 = '1. Call widget_template with a slug, a title, and a brief: { summary, needs }. summary says what the widget is. needs has one non-empty line for each component. The answer has src/index.ts, the five files of page/, the parts that fit, and the props of the best part for each need that has a match. Without a brief, you get no files.'
 const STEP1_B = '1. Call widget_template with a slug and a title. The answer has src/index.ts and the five files of page/.'
-const STEP4 = '4. Build your component in page/library.tsx from the parts of the widget kit.'
-const STEP4_B = '4. Build your component in page/library.tsx.'
+const STEP4 = '4. Build your component in page/library.tsx from the parts of the widget kit. Then change PROGRAM in src/index.ts to match its name, props, and query.'
+const STEP4_B = '4. Build your component in page/library.tsx. Then change PROGRAM in src/index.ts to match its name, props, and query.'
 
 /** The text about the parts of the widget kit. Version B has none of it. */
 const KIT = `## Build from the widget kit
@@ -19,7 +19,7 @@ Build each control of the page from these parts. Then the widgets look and act t
 @@NAMES@@
 
 - Import a part by its file: import { Stat } from '@berberine/shell/ui/stat.tsx'.
-- The answer to your brief gives the props of the best parts. For another part, call widget_guide with mode "create" and parts, for example ["stat", "list"].
+- The answer to your brief gives the props of the parts that match. For another part, call widget_guide with mode "create" and parts, for example ["stat", "list"].
 - Your component owns each value. A part shows the value that you give it, and calls back when a person changes it, for example onValueChange.
 - The parts have their own look in light and dark. Use className for layout only, for example a width. A view has one Button of the variant "default". The other ones are "outline" or "ghost".
 
@@ -40,7 +40,7 @@ An action is a query (reads the state) or a mutation (writes with w.update). The
 3. In src/index.ts, change the state and the actions. catalog is already the CATALOG_ID of page/child.tsx.
 @@STEP4@@
 5. Call widget_install with the absolute folder path. The gates compile, lint, type-check, and test-run the code, and then check the page. Code that fails a gate is not installed.
-6. Check the widget: widget_describe, widget_call for each action, and widget_screenshot for the window. Look at the image after each install.
+6. Check the widget: widget_describe, widget_call for each action, and widget_screenshot for the window. In the desktop app, look at the image after each install. A CLI host gives screenshot-unavailable.
 7. To change the code, edit the files and call widget_reload with the slug. widget_install of the same slug replaces it too. The state stays. widget_describe gives source, the folder of the files.
 8. widget_remove removes the bundle. The state stays.
 
@@ -52,7 +52,15 @@ It exports name, inject = ['widgets', 'timer'], and apply(ctx). apply calls ctx.
 ctx.widgets.register({ slug: SLUG, title: 'My widget', catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
 \`\`\`
 
-A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
+A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout. Use a synchronous callback that ends its promise with .catch(), and write the result with ctx.widgets.update:
+
+\`\`\`ts
+ctx.timeout(() => {
+  work().then((result) => ctx.widgets.update<State>(SLUG, (state) => ({ ...state, result }))).catch((error: unknown) => { ctx.logger.error(error) })
+}, 0)
+\`\`\`
+
+work is your async function, and State is the type of your state.
 
 ## The program of the widget
 
@@ -73,7 +81,7 @@ The order of the keys in props of the component is the order of the arguments in
 - Await each promise, or end it with .catch(). An unhandled rejection ends the host.
 - No loop without an exit, such as while (true) with no break. A loop that blocks stops every widget.
 - apply must not throw. Each action is called once with {} (an action whose args schema refuses {} is not called), then timers run for 1.5 s. The heap limit is 256 MB.
-- Only zod and the types of berberine:widget can be imported. Node built-in modules are not in the types.
+- From packages, only zod and the types of berberine:widget can be imported. Node built-in modules are not in the types. Files in src/ can import each other.
 - The web globals are typed and work: fetch, Request, Response, Headers, URL, AbortController, TextEncoder, TextDecoder, and console. The code runs in the Node host, so window, document, and self do not exist at run time.
 
 ## The types
@@ -158,7 +166,7 @@ They run after the host gates. The first gate that fails stops the install, and 
 | page-build | a build error, a PostCSS or Tailwind config file, @plugin, @config | an import that is not on the list, a file outside page/ that the page reads |
 | page-render | the codes below | the codes below |
 
-The render check loads the built page in a hidden window of 320 by 300 px, with the query answers of the test run. Each diagnostic starts with its code:
+In the desktop app, the render check loads the built page in a hidden window of 320 by 300 px, with the query answers of the test run. A CLI host skips it. Each diagnostic starts with its code:
 - render-error: a component threw. not-ready: the page did not reach ready in time.
 - lost-core-styles: a style overrides a brne-core style of a page state.
 - wrong-catalog: CATALOG_ID of page/child.tsx is not the catalog of the widget.
