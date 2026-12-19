@@ -47,7 +47,7 @@ Implication for data providers: do **not** put Composio or secrets on the page c
 | Execute | Session `execute('GMAIL_FETCH_EMAILS', …)` mapped from Berberine op `gmail.messages.list` (GMAIL_LIST_MESSAGES is deprecated upstream) |
 | Telemetry | SDK default `allowTracking: true`; live adapter sets `allowTracking: false` |
 | Key scopes | Project keys can authorize and execute; do not assume execute-only. Scope empirics deferred |
-| Isolation | No secret isolation between host plugins; policy only (council) |
+| Isolation | Superseded by `composio_dp_spike.calls.credentials`: the key lives in Electron main |
 
 ## Calls on credentials and identity `composio_dp_spike.calls`
 
@@ -57,7 +57,12 @@ Written by Claude on 2026-12-19 after a read of the code, for the operator to ac
 
 `ctx.credentials` (`packages/credentials/*`) stores a value under a name in `$DSH_HOME/.credentials.yaml`, mode 0600, with the process environment as a fallback. That keeps keys out of settings files, logs, and UI views. It does not keep a key from code in the Host: `resolve(ref)` has no caller check, the file is readable by the same OS user, and the Host is a plain child Node process (`apps/desktop/src/host-process.ts`, no permission flags, the environment of Electron main). Each widget row and each agent row runs in that process (`berberine/widgets/src/isolation.ts` only names the row for crash blame). An agent with the mode `create` ships host code through `widget_install`. So an agent can read the Composio key with one install: guarding the agents without guarding the code they write does not hold for keys.
 
-Call: the key leaves the Host. Electron main holds it (Keychain through `safeStorage`) and runs the live `ComposioAdapter`; the Host gets an adapter that asks main over the host IPC channel. Code in the Host can then still ask for data, but it never holds the key. Not built in this spike.
+Call: the key leaves the Host. Built on the branch `spike/key-broker-main`:
+
+- `apps/desktop/src/berberine-data-broker.ts`: Electron main takes the key from the login shell environment (`BERBERINE_COMPOSIO_KEY`, else `COMPOSIO_API_KEY`), stores it in `$DSH_HOME/berberine/keys/composio.bin` encrypted by `safeStorage`, and removes both names from the environment of main and of the Host. It answers the IPC message `berberine-data` (`authorize`, `open`, `wait`, `gmail.fetch`) and makes each Composio call itself. The Connect Link stays in main too: the Host gets a request id.
+- `@berberine/data-providers`: the default adapter asks main (`createMainComposioAdapter`). The package drops `ctx.credentials`, `apiKeyRef`, `resolveApiKey`, the live adapter, the browser opener, and the Connect Link check, which moved to main.
+
+Code in the Host can still ask main for data, since main can not tell which widget in the Host asks; the grants in the Host decide that. A file read gets only the encrypted key: on macOS its Keychain item answers only the app, and another program gets a prompt. The operator should remove the key from the shell profile after the first start, since host code can start a login shell. A key field in the Settings tab of `main` is the later path. `@composio/core` must become a dependency of the desktop app, which needs an install.
 
 ### Identity comes from the runtime, not from the caller `composio_dp_spike.calls.identity`
 

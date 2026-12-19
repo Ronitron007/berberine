@@ -4,14 +4,13 @@
  * @module @berberine/data-providers/runtime
  */
 
-import { createFakeComposioAdapter, createLiveComposioAdapter, createRecordingBrowser, openConnectLink } from './adapter.ts'
+import { createFakeComposioAdapter } from './adapter.ts'
 import type { DataProviderBinding } from './bind.ts'
 import { isDataOperationId, normalizeListArgs, sameOperations } from './catalog.ts'
 import { createDenyConsentPrompt } from './consent.ts'
 import { GrantsStore, viewOf } from './grants-store.ts'
 import { redactText } from './redact.ts'
 import type {
-  BrowserOpener,
   ComposioAdapter,
   ConsentPrompt,
   DataOperationId,
@@ -31,9 +30,7 @@ const DEFAULT_CONNECT_TIMEOUT_MS = 120_000
 export class DataProvidersRuntime {
   readonly store: GrantsStore
   private readonly consent: ConsentPrompt
-  private readonly browser: BrowserOpener
   private adapter: ComposioAdapter | undefined
-  private readonly resolveApiKey: () => Promise<string | undefined>
   private readonly minReadIntervalMs: number
   private readonly connectTimeoutMs: number
   private readonly now: () => number
@@ -42,16 +39,12 @@ export class DataProvidersRuntime {
   private readonly cache = new Map<string, { at: number, result: ReadResult }>()
   /** One in-flight requestGrant per requester key (consent + connect). */
   private readonly grantInFlight = new Map<string, Promise<GrantStatusView>>()
-  private readonly apiKeyRef: string
 
-  constructor(options: DataProvidersOptions & { apiKeyRef?: string }) {
+  constructor(options: DataProvidersOptions) {
     if (options.grantsFile === undefined) throw new Error('grantsFile is required')
     this.store = new GrantsStore(options.grantsFile)
     this.consent = options.consent!
-    this.browser = options.browser!
     this.adapter = options.adapter
-    this.apiKeyRef = options.apiKeyRef ?? 'COMPOSIO_API_KEY'
-    this.resolveApiKey = options.resolveApiKey ?? (async () => undefined)
     this.minReadIntervalMs = options.minReadIntervalMs ?? DEFAULT_MIN_READ_MS
     this.connectTimeoutMs = options.connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS
     this.now = options.now ?? Date.now
@@ -127,12 +120,7 @@ export class DataProvidersRuntime {
 
   private async ensureAdapter(): Promise<ComposioAdapter> {
     if (this.adapter) return this.adapter
-    const key = await this.resolveApiKey()
-    if (key === undefined || key.length === 0) {
-      throw new DataProviderError('key-missing', `Store a Composio project key as credential ref ${this.apiKeyRef} (credentials-local). Do not put it in env for agent child processes.`)
-    }
-    this.adapter = createLiveComposioAdapter({ apiKey: key })
-    return this.adapter
+    throw new DataProviderError('unavailable', 'No data broker: this Host has no Electron main')
   }
 
   private async requestGrant(requester: RequesterId, operations: DeclaredOperations): Promise<GrantStatusView> {
@@ -221,7 +209,7 @@ export class DataProvidersRuntime {
     }
 
     try {
-      await openConnectLink(this.browser, authorize.connectLink)
+      await authorize.open()
     } catch (error) {
       await this.store.set({ ...base, status: 'needs_connection', updatedAt: this.now(), lastError: 'invalid-connect-link' })
       throw error instanceof DataProviderError ? error : new DataProviderError('invalid-connect-link', redactText(String(error)))
@@ -342,9 +330,7 @@ export function createDataProvidersForTest(options: DataProvidersOptions = {}): 
     ...options,
     grantsFile,
     consent: options.consent ?? createDenyConsentPrompt(),
-    browser: options.browser ?? createRecordingBrowser(),
     adapter: options.adapter ?? createFakeComposioAdapter(),
-    resolveApiKey: options.resolveApiKey ?? (async () => 'test-key'),
     minReadIntervalMs: options.minReadIntervalMs ?? 50,
     connectTimeoutMs: options.connectTimeoutMs ?? 1_000,
   })

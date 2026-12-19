@@ -8,9 +8,6 @@ import type { DataOperationId, GmailMessagesListArgs } from './types.ts'
 /** Composio tool slug used under `gmail.messages.list`. Read-only list/fetch of message metadata. */
 export const COMPOSIO_GMAIL_FETCH_EMAILS = 'GMAIL_FETCH_EMAILS' as const
 
-/** Allowed Connect Link host for authorize() redirects. */
-export const CONNECT_LINK_HOST = 'connect.composio.dev'
-
 export interface OperationSpec {
   readonly id: DataOperationId
   readonly title: string
@@ -48,15 +45,4 @@ export function normalizeListArgs(args: GmailMessagesListArgs | undefined): { ma
   const maxResults = Math.min(Math.max(args?.maxResults ?? 10, 1), 50)
   const query = args?.query?.trim()
   return query === undefined || query.length === 0 ? { maxResults } : { maxResults, query }
-}
-
-/** Validate a Connect Link URL before opening the system browser. */
-export function isValidConnectLink(url: string): boolean {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return false
-  }
-  return parsed.protocol === 'https:' && parsed.hostname === CONNECT_LINK_HOST
 }

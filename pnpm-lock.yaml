@@ -1424,9 +1424,6 @@ importers:
       '@composio/core':
         specifier: '>=0.3.0'
         version: 0.36.0(@aws-sdk/credential-provider-node@3.972.84)(@smithy/signature-v4@5.7.4)(google-auth-library@10.7.0(supports-color@9.4.0))(ws@8.21.3)(zod@4.6.6)
-      '@deepseek-ai/dsh-credentials':
-        specifier: workspace:*
-        version: link:../../packages/credentials/credentials
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../packages/util/home-paths

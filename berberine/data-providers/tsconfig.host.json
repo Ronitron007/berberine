@@ -14,15 +14,11 @@
     "src/adapter.ts",
     "src/redact.ts",
     "src/bind.ts",
-    "src/runtime.ts",
-    "src/composio-shim.d.ts"
+    "src/runtime.ts"
   ],
   "references": [
     {
       "path": "../../vendor/cordis"
-    },
-    {
-      "path": "../../packages/credentials/credentials"
     },
     {
       "path": "../../packages/util/home-paths"

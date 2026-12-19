@@ -6,6 +6,7 @@ See [`docs/explore/composio-data-provider/spike-findings.md`](../../docs/explore
 
 ## Known Limitations and Deferred Work
 
-- Live Electron consent and system-browser opener are injectable; desktop main wiring is deferred.
-- `@composio/core` is an optional peer; unit tests use the fake adapter.
+- The Composio key and the live calls live in Electron main (`apps/desktop/src/berberine-data-broker.ts`); the Host adapter asks it over IPC. A CLI Host has no broker.
+- Live Electron consent is injectable; desktop main wiring of the consent dialog is deferred.
+- `@composio/core` must become a dependency of the desktop app (not done: it needs an install). Unit tests use the fake adapter.
 - Hosted proxy, writes, other toolkits, account picker, background sync, and process-level sandboxing are out of spike scope.
