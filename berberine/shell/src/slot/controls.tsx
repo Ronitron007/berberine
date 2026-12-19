@@ -38,7 +38,7 @@ export function shown(v: number, port: NumberPort): string {
   return port.unit === undefined ? text : `${text}${port.unit === '%' ? '' : ' '}${port.unit}`
 }
 
-/** A wrong port name shows in the slot, and goes back to the agent in `look`. */
+/** A wrong port name shows in the slot, and goes back to the agent in `draw`, `edit`, or `get`. */
 export function Missing({ id, want }: { id: string, want: string }) {
   const ports = usePorts()
   const text = `"${id}" is not a ${want} port. ${want} ports: ${[...ports.list.values()].filter((p) => p.kind === want).map((p) => p.id).join(', ')}`

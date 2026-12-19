@@ -63,6 +63,37 @@ describe('listen_loop.shown', () => {
     expect(await shownAnswer(h.deps, 'w', {}, { rev: 2 }, signal)).toEqual({ rev: 2 })
     expect(await shownAnswer(host().deps, 'w', {}, 'drawn', signal)).toBe('drawn')
   })
+
+  it('stops at once when a newer rev supersedes the wait', async () => {
+    const h = host({ waitMs: 2000 })
+    const started = Date.now()
+    const answer = shownAnswer(h.deps, 'w', {}, { rev: 2, validated: true }, signal)
+    setTimeout(() => { h.see(3, []) }, 15)
+    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet' })
+    expect(Date.now() - started).toBeLessThan(300)
+    expect(h.listeners.size).toBe(0)
+  })
+
+  it('stops cleanly when the widget is removed mid-wait instead of throwing', async () => {
+    const h = host({ waitMs: 2000 })
+    let gone = false
+    const deps: ShownDeps = {
+      ...h.deps,
+      state: (slug) => {
+        if (gone) throw new Error(`unknown widget ${slug}`)
+        return h.deps.state(slug)
+      },
+    }
+    const started = Date.now()
+    const answer = shownAnswer(deps, 'w', {}, { rev: 2, validated: true }, signal)
+    setTimeout(() => {
+      gone = true
+      for (const fn of [...h.listeners]) fn({ slug: 'w', kind: 'removed' })
+    }, 15)
+    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet' })
+    expect(Date.now() - started).toBeLessThan(300)
+    expect(h.listeners.size).toBe(0)
+  })
 })
 
 describe('slotSeen and hasSlot', () => {

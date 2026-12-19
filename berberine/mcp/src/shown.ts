@@ -45,26 +45,39 @@ export function slotSeen(data: unknown, id: string): { rev: number, errors: stri
 export async function shownAnswer(deps: ShownDeps, slug: string, args: unknown, result: unknown, signal: AbortSignal): Promise<unknown> {
   const id = isObject(args) && typeof args.slot === 'string' ? args.slot : 'main'
   const rev = isObject(result) ? result.rev : undefined
-  if (!isObject(result) || typeof rev !== 'number' || slotSeen(deps.state(slug), id) === undefined) return result
+  const readSeen = (): { rev: number, errors: string[] } | undefined => {
+    try {
+      return slotSeen(deps.state(slug), id)
+    } catch (_error) {
+      // Widget was removed or stopped after the mutation committed; treat as not shown.
+      return undefined
+    }
+  }
+  if (!isObject(result) || typeof rev !== 'number' || readSeen() === undefined) return result
   if (!deps.hasWindows) return { ...result, shown: false, why: 'no window' }
   if (deps.minimised(slug)) return { ...result, shown: false, why: 'minimised' }
-  const errors = (): string[] | undefined => {
-    const seen = slotSeen(deps.state(slug), id)
-    return seen?.rev === rev ? seen.errors : undefined
+  const check = (): { done: true, errors?: string[] } | { done: false } => {
+    const seen = readSeen()
+    if (seen === undefined || seen.rev > rev) return { done: true }
+    if (seen.rev === rev) return { done: true, errors: seen.errors }
+    return { done: false }
   }
-  // A `seen` of an older rev ends a round too, so wait again until the rev matches or the time is up.
+  // A `seen` of an older rev ends a round too, so wait again until the rev matches, is superseded, or the time is up.
   const deadline = Date.now() + (deps.waitMs ?? SHOWN_WAIT_MS)
-  let found = errors()
-  while (found === undefined && Date.now() < deadline) {
+  let status = check()
+  while (!status.done && Date.now() < deadline) {
     const event = await hold({
       request: signal,
       stop: deps.stop,
-      timeoutMs: deadline - Date.now(),
-      watch: (end) => deps.listen((change) => { if (change.slug === slug && change.kind === 'state' && change.action === 'seen') end() }),
+      timeoutMs: Math.max(1, deadline - Date.now()),
+      watch: (end) => deps.listen((change) => {
+        if (change.slug !== slug) return
+        if ((change.kind === 'state' && change.action === 'seen') || change.kind === 'removed') end()
+      }),
     })
-    found = errors()
+    status = check()
     if (event !== 'end') break
   }
-  if (found === undefined) return { ...result, shown: false, why: 'not shown yet' }
-  return { ...result, shown: true, errors: found }
+  if (!status.done || status.errors === undefined) return { ...result, shown: false, why: 'not shown yet' }
+  return { ...result, shown: true, errors: status.errors }
 }

@@ -29,7 +29,8 @@
     "src/settings-service.ts",
     "src/kit-matching-settings.ts",
     "src/kit-metrics.ts",
-    "src/kit-tools.ts"
+    "src/kit-tools.ts",
+    "src/shown.ts"
   ],
   "references": [
     {

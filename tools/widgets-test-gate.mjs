@@ -25,7 +25,7 @@
  *   the commit of `ask`, and the timer of `askLater` outside a call. The gate passes with no fault.
  * - The widget of tools/fixtures/slot-gate-widget.mjs (unit slot.host, composable slot): `apply` builds its state with
  *   `ctx.slot.start` and a first drawing, and its actions with `ctx.slot.actions`. The report gives `ok` for `get`,
- *   `guide`, `look`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
+ *   `guide`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
  *   refusal. With a first drawing that names an unknown port, `apply` throws and the test gate fails.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
@@ -266,7 +266,7 @@ export function apply(ctx: WidgetContext): void {
   const slotAction = (name) => slotReport?.actions.find((entry) => entry.name === name)
   const slotDetail = `${describe(slotRun)} applyError=${String(slotReport?.applyError)} actions=${JSON.stringify(slotReport?.actions?.map(({ result: _result, ...entry }) => entry))} faults=${JSON.stringify(slotReport?.faults)}`
   check('slot.host: apply builds the state with ctx.slot.start and a first drawing, and the actions with ctx.slot.actions',
-    slotReport?.applyError === null && ['get', 'guide', 'look', 'reset'].every((name) => slotAction(name)?.outcome === 'ok') && slotAction('draw')?.outcome === 'skipped', slotDetail)
+    slotReport?.applyError === null && ['get', 'guide', 'reset'].every((name) => slotAction(name)?.outcome === 'ok') && slotAction('look') === undefined && slotAction('draw')?.outcome === 'skipped', slotDetail)
   check('slot.host: probe runs ctx.slot.check from the built bundle, and the check refuses the unknown port "nope"',
     slotAction('probe')?.outcome === 'ok' && slotAction('probe')?.result?.some?.((error) => error.includes('there is no port "nope"')) && slotRun.test?.ok === true && slotReport?.faults.length === 0, slotDetail)
   const badSlot = await testRun(bundle('slot-gate-bad', slotGateSource('slot-gate-bad', BAD_FIRST)), undefined)
