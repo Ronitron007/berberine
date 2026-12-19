@@ -102,11 +102,19 @@ When you build the widget:
 - An empty Slot shows one line with an example request, for example "Ask for a dirtier bass".
 - The engine works when the Slot is empty or broken.
 
+The setup:
+- In src/index.ts, the runtime gives the actions: actions: ctx.slot.actions(PORTS, ABOUT). PORTS is the list of ports. ABOUT tells an agent in two sentences what the widget is. The types Port and SlotState are in berberine:widget, and initialState has the shape SlotState. A widget with a Slot needs no other import in src/.
+- In the page, import { SlotFrame, PortsContext, useSlotPorts, usePort, isSlotData } from '@berberine/shell/slot'.
+- useSlotPorts(data, 'main') gives the ports from the answer of the query get. Put PortsContext around the page, so the engine, your fixed controls, and the Slot use the same ports.
+- Then put <SlotFrame data={data} id="main" hint="Ask for a dirtier bass" /> below the engine.
+- Make the engine one time, and let it read the ports as they change. Do not make it again when data changes: that stops the sound or the picture.
+- Do not copy the files of a Slot from another widget.
+
 When you draw in the Slot:
 1. Call the action guide of the widget. It gives the ports and the controls.
 2. Call draw with one to four controls that answer the words of the user. Name the drawing by its result, for example "Dirty bass".
 3. Call look. validated true means that the host took the drawing. shown true means that the window painted it. It stays false while the window is minimised, so do not wait for it. Fix each entry of errors.
-4. For a small change, call edit with only the statements that change. open shows an earlier drawing again.
+4. For a small change, call edit with only the statements that change, and with the rev that look gave. A refused edit means that the drawing changed after that look: call look again. open shows an earlier drawing again.
 
 | The user wants | Draw |
 |---|---|
@@ -115,7 +123,7 @@ When you draw in the Slot:
 | To see or hear the difference | Compare: hold it to get the state before the drawing |
 | One exact value | Knob or Fader, with a small, useful range |
 | Two values together | Pad, with names on its edges |
-| On and off, or one of a few options | Switch or Choice |
+| On and off, or one of a few options | OnOff or Choice |
 | A pattern of steps | Roll |
 | A target to reach | Goal, only when the widget has readings |
 
