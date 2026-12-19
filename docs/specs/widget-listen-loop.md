@@ -36,7 +36,7 @@ The operator: a user should never know what `widget_await` is. When a widget may
 
 The `nextStep` of a successful `widget_install` and the interact guide say this.
 
-Open: the helper dies when the agent's session ends, so the next session does not know the user said yes. A small fix is to store the yes with the widget on the host, so the next agent that connects sees it and starts the helper again without asking. Not built; it waits for the operator.
+Decided on 20 December 2026: the ask is for one session. Any agent can still act on the widget at any time, but listening ends when the session ends, and the next session asks again if it needs to listen. The host does not store the yes.
 
 ## Slots: output made on the fly `listen_loop.slots`
 
@@ -86,5 +86,5 @@ No check ran. The operator asked for no tests on this night.
 | Presence in the widget | The operator |
 | A server limit that stops an agent from ending its turn | None: the server can not see a turn |
 | Message bubbles in the Slot catalog | The operator |
-| Storing the user's yes to listen with the widget (`listen_loop.ask`) | The operator |
+| Storing the user's yes to listen across sessions (`listen_loop.ask`). The operator decided against it for now: the ask is per session, any agent can still act on the widget, and listening ends with the session. | The operator |
 | A real visibility signal from Electron main (another desktop, covered window) | A draw that waits the full 5 s on a window the user can see |
