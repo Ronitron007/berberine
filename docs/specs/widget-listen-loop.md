@@ -26,15 +26,21 @@ Each round of the loop costs a turn of the agent's model. An idle round in a big
 
 This is advice only. The server does not know which model calls it, and needs no change for it.
 
-## Ask before listening `listen_loop.ask`
+## Tell before listening `listen_loop.ask`
 
-The operator: a user should never know what `widget_await` is. When a widget may need the agent to act on what the user does, the agent asks once and then listens.
+The operator: a user should never know what `widget_await` is. When a widget takes the user's input, the agent tells the user and starts listening.
 
-1. Right after an agent installs or builds a widget, it decides whether the widget needs it to act on what the user does there.
-2. If it does, it tells the user in plain words, as to someone who knows nothing about listening: it would like to keep watching this widget, and it would do that with a small, cheap helper agent. It asks for a yes.
-3. Only on that yes does it start the helper loop. It never names `widget_await` to the user.
+1. When an agent installs, changes, or uses a widget that takes input from the user, such as typed text or a press, it tells the user in plain words, as to someone who knows nothing about listening, that it is starting to watch the widget for them, and to say if that is a problem.
+2. Then it starts the loop, in a small, cheap helper agent if it can. It never names `widget_await` to the user.
 
-The `nextStep` of a successful `widget_install` and the interact guide say this.
+## Hints where agents meet them `listen_loop.hints`
+
+Two short hints in `berberine/mcp/src/interact-guide.ts`, not recipes:
+
+- `LISTEN_HINT`: the rule of `listen_loop.ask`.
+- `SLOT_HINT`: if the agent must answer through the widget with controls or elements that it does not have, it draws them in the Slot. A widget with no Slot may need one, added with the mode `create`.
+
+They go in the `nextStep` of a successful `widget_install` and `widget_reload`. `widget_describe` gives `hint`: one line for a widget with a Slot ("draw there") or with none ("it may need one"), and `LISTEN_HINT`.
 
 Decided on 20 December 2026: the ask is for one session. Any agent can still act on the widget at any time, but listening ends when the session ends, and the next session asks again if it needs to listen. The host does not store the yes.
 
@@ -70,14 +76,17 @@ The MCP server can count held calls for each slug, in `widget_await` of `berberi
 | `berberine/mcp/src/interact-guide.ts` | The loop rule and the helper advice in the server instructions, the tool description, the timeout `nextStep`, and the new section "Keep listening" |
 | `berberine/mcp/src/design-guide.ts` | The section "Input from the user", and the Slot section rewritten as a principle plus hints |
 | `tools/widgets-mcp.mjs` | The exact server instructions, where the check copies them |
-| `berberine/mcp/src/kit-tools.ts` | The `nextStep` of a successful install asks the agent to decide and ask (`listen_loop.ask`) |
-| `berberine/mcp/src/index.ts` | `widget_call` of `draw` and `edit` waits for `seen` (`listen_loop.shown`); the widget API guide says so |
+| `berberine/mcp/src/kit-tools.ts` | The `nextStep` of install and reload gives both hints (`listen_loop.hints`) |
+| `berberine/mcp/src/shown.ts` | New: the draw wait, moved out of `index.ts` so a test can drive it |
+| `berberine/mcp/src/index.ts` | `widget_call` of `draw` and `edit` calls `shownAnswer`; `widget_describe` gives `hint`; the widget API guide says so |
 | `berberine/widgets/src/composable/actions.ts`, `values.ts`, `index.ts` | `look` removed; the slot guide and the refusals of `edit` name `get` |
-| `berberine/widgets/tests/slot-runtime.spec.ts`, `slot-validate.spec.ts` | The cases of `look` read `get` instead |
+| `berberine/widgets/tests/slot-runtime.spec.ts`, `slot-validate.spec.ts` | The cases of `look` read `get` instead; new case: `look` is an unknown action |
+| `berberine/mcp/tests/shown.test.ts`, `listen-hints.test.ts` | New tests for the draw wait and the hints |
+| `berberine/mcp/tests/kit-tools.test.ts` | New case: install and reload give both hints; the Slot heading and the removed table follow the guide |
 | `berberine/shell/src/slot/frame.tsx`, `guard.tsx` | Comments only |
 | `docs/specs/widget-turn-delivery.md` | Step 5 of `turn_delivery.consumer` points here |
 
-No check ran. The operator asked for no tests on this night.
+What ran, on a cloud machine with the repository's packages installed from its lockfile (without install scripts, the vendor packages read from source): the 11 test files of `berberine/mcp`, 157 tests, all pass, including the new ones. `slot-validate.spec.ts` passes. `slot-runtime.spec.ts` was not run: the operator asked to stop the test runs before it finished. No type check, no smoke run, no app run.
 
 ## Not in this spec `listen_loop.deferred`
 

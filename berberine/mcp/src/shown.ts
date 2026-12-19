@@ -52,15 +52,19 @@ export async function shownAnswer(deps: ShownDeps, slug: string, args: unknown, 
     const seen = slotSeen(deps.state(slug), id)
     return seen?.rev === rev ? seen.errors : undefined
   }
-  if (errors() === undefined) {
-    await hold({
+  // A `seen` of an older rev ends a round too, so wait again until the rev matches or the time is up.
+  const deadline = Date.now() + (deps.waitMs ?? SHOWN_WAIT_MS)
+  let found = errors()
+  while (found === undefined && Date.now() < deadline) {
+    const event = await hold({
       request: signal,
       stop: deps.stop,
-      timeoutMs: deps.waitMs ?? SHOWN_WAIT_MS,
+      timeoutMs: deadline - Date.now(),
       watch: (end) => deps.listen((change) => { if (change.slug === slug && change.kind === 'state' && change.action === 'seen') end() }),
     })
+    found = errors()
+    if (event !== 'end') break
   }
-  const found = errors()
   if (found === undefined) return { ...result, shown: false, why: 'not shown yet' }
   return { ...result, shown: true, errors: found }
 }
