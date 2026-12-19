@@ -1,5 +1,7 @@
 # Kit Matching v1 — MVP Specification (v3.1)
 
+On 2026-12-19, `library_template` became a part of `widget_template`, and the mode `library` a part of `create` (`agent_library.guide.one_way`). Read each old name below as the new one.
+
 **Date:** 2026-12-18  
 **Target base commit:** `origin/main` @ `36de20914e` (includes `docs/specs/kit-in-programs.md` from `91ed8df138`)  
 **Status:** Spec v3.1 — Claude-checked (`board #36` reply `#131`, `board #37` replies `#132`–`#136`); all 3 final text fixes applied, ready for Operator approval on `Spec Board #34`  
