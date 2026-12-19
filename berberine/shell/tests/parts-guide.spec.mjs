@@ -13,6 +13,10 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 
 const SHELL = fileURLToPath(new URL('../', import.meta.url))
+const STAT_PROGRAM = [{
+  entry: 'Stat',
+  signature: 'Stat(label: string, value: string | number, note?: string, unit?: string, change?: string, tone?: "default" | "success" | "warning" | "destructive", size?: "default" | "lg" | "hero")',
+}]
 const TSX = createRequire(import.meta.url).resolve('tsx/cli')
 const folder = mkdtempSync(join(tmpdir(), 'berberine-parts-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
@@ -49,7 +53,7 @@ describe('the list of the parts', () => {
       expect(one.matchWords.length, one.name).toBeGreaterThan(0)
       expect(one.rules.length > 0 !== (one.matchNone !== undefined), one.name).toBe(true)
     }
-    expect(list.meta['stat'].program).toEqual([{ entry: 'Stat', signature: 'Stat(label: string, value: string | number, note?: string)' }])
+    expect(list.meta['stat'].program).toEqual(STAT_PROGRAM)
   }, 60_000)
 
   it('is not made while a part says nothing about itself', () => {
@@ -107,7 +111,7 @@ describe('the list of the parts', () => {
     mkdirSync(ui)
     const part = (name, tags) => { writeFileSync(join(ui, `${name}.tsx`), `/**\n * A part.\n${tags.map((tag) => ` * ${tag}\n`).join('')} */\nfunction Part() { return null }\nexport { Part }\n`) }
     part('rule-part', ['@match-words fuel gauge, tank level', '@match-rule tag=input + type=!hidden,file + attr=!role + notInside=role:group + notInside=dialog', '@match-rule role=group + hasChild=button + hasChild=role:radio', '@program Stat'])
-    part('none-part', ['@match-words a picture', '@match-none it draws on a canvas.', '@program later: programs.facts'])
+    part('none-part', ['@match-words a picture', '@match-none it draws on a canvas.', '@program none: It holds a drawing.'])
     writeFileSync(join(ui, 'wrap-part.tsx'), [
       '/** The props of the part. */', 'interface WrapProps {', '  /** The label of the part. */', '  label: string', '}', '/**', ' * A part.',
       ' * @match-words first word,', ' *   second synonym', ' * @match-rule tag=input', ' *   + type=text', ' * @program Stat', ' */',
@@ -121,7 +125,7 @@ describe('the list of the parts', () => {
         { tag: 'input', type: { exclude: ['hidden', 'file'] }, attr: { absent: ['role'] }, notInside: [{ kind: 'role', value: 'group' }, { kind: 'tag', value: 'dialog' }] },
         { role: ['group'], hasChild: [{ kind: 'tag', value: 'button' }, { kind: 'role', value: 'radio' }] },
       ],
-      program: [{ entry: 'Stat', signature: 'Stat(label: string, value: string | number, note?: string)' }],
+      program: STAT_PROGRAM,
     })
     expect(good.list.meta['none-part']).toEqual({ name: 'none-part', exports: ['Part'], purpose: 'A part.', matchWords: ['a picture'], rules: [], matchNone: 'it draws on a canvas.', program: [] })
     expect(JSON.stringify(good.list.parts)).not.toContain('@match-')
