@@ -253,7 +253,7 @@ async function codeBuild(plain) {
   const { chunks, outDir, start } = await buildTemplate('code', (page) => {
     const library = join(page, 'library.tsx')
     const before = readFileSync(library, 'utf8')
-    const stat = `        <Stat label="Count" value={props.count?.toLocaleString() ?? '–'} />\n`
+    const stat = `        <Stat label="Count" value={props.count?.toLocaleString() ?? '–'} note={refusal} />\n`
     const after = before.replace(stat, `${stat}        <CodeEditor label="Code" value={String(props.count)} language="ts" />\n`)
     if (after === before) throw new Error('the Counter of the page template changed')
     writeFileSync(library, `import { CodeEditor } from '@berberine/shell/ui/code-editor.tsx'\n${after}`)

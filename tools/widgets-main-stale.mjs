@@ -2,8 +2,8 @@
  * The stale page part of tools/widgets-main.mjs (spec skins, part skins.old_pages, unit skins.stale_pages). A page
  * widget that widget_install builds has no stalePage in the query widgets of main. When its record page-builds.json
  * names another shell hash for its live build, and when the record is gone, the row has stalePage, and the row keeps
- * its status and its window. Reload of main
- * builds the page again and clears the mark. The record then gives the live build the shell hash of the app. This
+ * its status and its window. With the mode create off,
+ * widget_reload of an agent gives mode-off, and reload of main builds the page again and clears the mark. The record then gives the live build the shell hash of the app. This
  * module is not a check by itself: tools/widgets-main.mjs calls it with its helpers.
  * @module tools/widgets-main-stale
  */
@@ -16,8 +16,8 @@ const STALE_SLUG = 'main-stale'
 
 /**
  * skins.old_pages: the stale mark of the query widgets, and reload of main as the app. A page widget installs with a
- * record of its build. A record with another shell hash, or no record, marks the row. Reload of main
- * builds the page again and clears the mark.
+ * record of its build. A record with another shell hash, or no record, marks the row. With the mode create off,
+ * widget_reload of an agent gives mode-off, and reload of main builds the page again and clears the mark.
  */
 export async function stalePagePart({ call, route, listRows, waitRows, check, work }) {
   const dir = join(work, 'agent', STALE_SLUG)
@@ -46,12 +46,20 @@ export async function stalePagePart({ call, route, listRows, waitRows, check, wo
   const sampleRow = (await listRows()).get('sample')
   check('skins.old_pages: a widget with no page has no stalePage', sampleRow !== undefined && sampleRow.stalePage === undefined, JSON.stringify(sampleRow))
 
-  const reloaded = await route('main', 'reload', { slug: STALE_SLUG })
-  const after = (await waitRows((rows) => rows.get(STALE_SLUG)?.status?.kind === 'live' && rows.get(STALE_SLUG)?.stalePage === undefined)).get(STALE_SLUG)
-  check('skins.old_pages: reload of main builds the page again and clears stalePage',
-    reloaded.body?.result?.ok === true && reloaded.body.result.application === 'applied' && after?.status?.kind === 'live' && after.stalePage === undefined
-      && record()?.[live()] === builtShell,
-    JSON.stringify({ reloaded: reloaded.body, after, record: record(), live: live(), builtShell }))
+  const off = await route('main', 'setMode', { mode: 'create', on: false })
+  try {
+    const agentReload = await call('widget_reload', { slug: STALE_SLUG })
+    check('skins.old_pages: with the mode create off, widget_reload of a page widget gives mode-off',
+      off.body?.result?.ok !== false && agentReload.isError && agentReload.body?.error?.code === 'mode-off', JSON.stringify({ off: off.body, reload: agentReload.body }))
+    const reloaded = await route('main', 'reload', { slug: STALE_SLUG })
+    const after = (await waitRows((rows) => rows.get(STALE_SLUG)?.status?.kind === 'live' && rows.get(STALE_SLUG)?.stalePage === undefined)).get(STALE_SLUG)
+    check('skins.old_pages: with the mode create off, reload of main builds the page again and clears stalePage',
+      reloaded.body?.result?.ok === true && reloaded.body.result.application === 'applied' && after?.status?.kind === 'live' && after.stalePage === undefined
+        && record()?.[live()] === builtShell,
+      JSON.stringify({ reloaded: reloaded.body, after, record: record(), live: live(), builtShell }))
+  } finally {
+    await route('main', 'setMode', { mode: 'create', on: true })
+  }
   const removed = await route('main', 'remove', { slug: STALE_SLUG })
   check('skins.old_pages: Remove of main removes the page widget and its record', removed.body?.result?.ok === true && !existsSync(recordFile), JSON.stringify(removed.body))
 }

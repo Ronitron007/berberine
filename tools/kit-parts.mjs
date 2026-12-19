@@ -226,7 +226,8 @@ try {
     'page/child.tsx': child.replaceAll('kit-guide', 'kit-template'),
     'page/library.tsx': readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8'),
   })
-  check('the example library of the template uses two parts of the kit, and passes the page gates with no warning', template.open.length === 0 && template.outcome.build !== undefined, JSON.stringify(template.open))
+  const templateLibrary = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8')
+  check('the example library of the template uses two parts of the kit, and passes the page gates with no warning', (templateLibrary.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && template.open.length === 0 && template.outcome.build !== undefined, JSON.stringify(template.open))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }
