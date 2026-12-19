@@ -8,6 +8,7 @@
     "./ui/*": "./src/ui/*",
     "./components/*": "./src/components/*",
     "./library": "./src/library.tsx",
+    "./slot": "./src/slot/index.tsx",
     "./page.css": "./page.css",
     "./package.json": "./package.json"
   },
