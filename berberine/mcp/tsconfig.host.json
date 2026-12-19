@@ -21,6 +21,7 @@
     "src/page-build-child.ts",
     "src/adapter.ts",
     "src/hold.ts",
+    "src/watch-tracker.ts",
     "src/await-filter.ts",
     "src/agents-seen.ts",
     "src/kit-types.ts",

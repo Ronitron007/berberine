@@ -242,6 +242,8 @@ The operator decided this on 2026-12-08. The window buttons are a Close button a
 
 ## The header `window_manager.header`
 
+The [listening indicator](header-presence.md) beside the title shows held MCP waits.
+
 The operator decided the header on 2026-12-09, after research on the Human Interface Guidelines of Apple (`window_manager.checked`). The header replaces the pill of `window_manager.pill` and its window buttons. The chip stays until the dock of `docs/specs/dock.md` replaces it.
 
 - **Header:** a strip of 28 points at the top of each widget window. The page of the widget starts under the header. The header never covers the page.

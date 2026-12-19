@@ -747,6 +747,7 @@ async function main(): Promise<void> {
       // main_widget.settings: the Host asks for the login item of the Settings tab.
       // window_manager.tools: the Host asks for the screenshot of the page of a widget window.
       // main_widget.panel: the Quit control of the panel asks Electron main to quit.
+      onWatchers: (watchers) => { widgetWindows.bars.setWatchers(watchers) },
       onMcp: (mcp) => { mcpLink?.update(mcp) },
       onRenderCheck: check => renderChecks.run(check),
       onPages: (pages) => { widgetWindows.setPages(pages) },
