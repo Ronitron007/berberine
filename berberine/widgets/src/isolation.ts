@@ -142,7 +142,7 @@ export function runningRow(): string | undefined {
 }
 
 /** widget_fv.crash: the slug that the row id of `row` names, as `bundleName` of `@berberine/mcp` gives it, or undefined. */
-function slugOfRow(row: string): string | undefined {
+export function slugOfRow(row: string): string | undefined {
   return /^berberine-(?:agent|widget)-([a-z0-9][a-z0-9-]*?)(?:\.b)?$/.exec(rowId(row))?.[1]
 }
 

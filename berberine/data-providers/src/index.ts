@@ -10,13 +10,16 @@ import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import type {} from '@deepseek-ai/dsh-credentials'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
-import type { DataProviderBinding } from './bind.ts'
 import { createDenyConsentPrompt } from './consent.ts'
 import { DataProvidersRuntime } from './runtime.ts'
+import { OPERATION_IDS } from './catalog.ts'
+import { DataProviderError } from './types.ts'
 import type {
   ComposioAdapter,
+  DataOperationId,
   DataProvidersOptions,
   DeclaredOperations,
+  GmailMessagesListArgs,
   RequesterId,
 } from './types.ts'
 
@@ -41,7 +44,6 @@ export type {
   RequesterId,
   RequesterKind,
 } from './types.ts'
-export type { DataProviderBinding } from './bind.ts'
 export { DataProviderError } from './types.ts'
 export { OPERATIONS, OPERATION_IDS, COMPOSIO_GMAIL_FETCH_EMAILS, CONNECT_LINK_HOST, isValidConnectLink } from './catalog.ts'
 export { createDenyConsentPrompt, createScriptedConsentPrompt, createElectronConsentPrompt, consentDialogCopy } from './consent.ts'
@@ -116,8 +118,40 @@ export class DataProvidersService extends Service {
     this.runtime.setAdapter(adapter)
   }
 
-  bind(requester: RequesterId, operations: DeclaredOperations): DataProviderBinding {
-    return this.runtime.bind(requester, operations)
+  /**
+   * spike data_identity: the data of one widget. Only the widget runtime calls this, with the slug and the Loader row
+   * of the call that it runs (`w.data`), so no widget names its own identity. The grant pins the row: a row of
+   * another name for the same slug, such as a new install, does not use it until the operator allows it again.
+   * @param slug - the slug of the running call.
+   * @param row - the Loader row id of that slug.
+   * @returns the four calls that a widget handler sees.
+   */
+  forWidget(slug: string, row: string) {
+    const requester: RequesterId = {
+      kind: row.startsWith('berberine-agent-') ? 'agent-widget' : 'first-party-widget',
+      id: slug,
+      pluginId: row,
+      sourcePackage: row,
+    }
+    const runtime = this.runtime
+    const granted = async (): Promise<DeclaredOperations | undefined> => {
+      const record = await runtime.store.get(requester.kind, requester.id)
+      if (record === undefined || record.pluginId !== row) return undefined
+      return record.operations.length === 0 ? undefined : record.operations
+    }
+    return {
+      status: async () => {
+        const operations = await granted()
+        return operations === undefined ? { status: 'not_granted', operations: [] } : runtime.bind(requester, operations).status()
+      },
+      requestGrant: (operations: readonly string[]) => runtime.bind(requester, operations as DeclaredOperations).requestGrant(),
+      read: async (operation: string, args?: unknown) => {
+        const operations = await granted()
+        if (operations === undefined) throw new DataProviderError('not-granted', 'Ask the operator for a grant first')
+        return runtime.bind(requester, operations).read(operation as DataOperationId, args as GmailMessagesListArgs | undefined)
+      },
+      revokeGrant: () => runtime.bind(requester, OPERATION_IDS).revokeGrant(),
+    }
   }
 }
 

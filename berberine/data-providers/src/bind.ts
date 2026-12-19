@@ -11,7 +11,7 @@ import type {
   RequesterId,
 } from './types.ts'
 
-/** Bound API for one requester. Host-half only; never exposed to widget pages. */
+/** Bound API for one requester. Internal to the runtime: widgets get it only through `w.data` (spike data_identity). */
 export interface DataProviderBinding {
   readonly requester: RequesterId
   readonly operations: DeclaredOperations
