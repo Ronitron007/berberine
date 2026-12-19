@@ -119,11 +119,6 @@ export interface ConsentPrompt {
   request(input: ConsentRequest): Promise<ConsentDecision>
 }
 
-/** Injectable system-browser opener for Connect Links. */
-export interface BrowserOpener {
-  open(url: string): Promise<void>
-}
-
 /** One connected Gmail account known to the adapter. */
 export interface ConnectedAccount {
   readonly accountId: string
@@ -131,9 +126,12 @@ export interface ConnectedAccount {
   readonly label?: string
 }
 
-/** Result of starting an authorize() flow. The Connect Link must never leave the host. */
+/**
+ * One Connect flow, started by the adapter. The Connect Link stays with the adapter, which runs in Electron main for a
+ * live account (`composio_dp_spike.calls.credentials`); the Host only asks it to open the link and to wait.
+ */
 export interface AuthorizeStart {
-  readonly connectLink: string
+  open(): Promise<void>
   waitForConnection(timeoutMs: number): Promise<ConnectedAccount>
 }
 
@@ -152,10 +150,8 @@ export interface ComposioAdapter {
 export interface DataProvidersOptions {
   readonly grantsFile?: string
   readonly consent?: ConsentPrompt
-  readonly browser?: BrowserOpener
+  /** The adapter. Defaults to the broker of Electron main, which holds the key. */
   readonly adapter?: ComposioAdapter
-  /** Resolve the BYOK Composio API key. Defaults to credentials + COMPOSIO_API_KEY ref. */
-  readonly resolveApiKey?: () => Promise<string | undefined>
   /** Minimum ms between live reads of the same operation for one grant. */
   readonly minReadIntervalMs?: number
   /** Connect wait timeout. */

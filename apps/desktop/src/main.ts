@@ -114,6 +114,8 @@ import { BerberineLogFile, copyConsole } from './berberine-log-file.ts'
 import { StartupTimeline } from './berberine-startup.ts'
 // berberine-trim: added import; skins.switch.
 import { readSkinMode, settingsFile } from './berberine-skin-setting.ts'
+// berberine-trim: added line; spike composio_dp_spike.calls.credentials.
+import { dataBrokerChannel, KEY_ENV_NAMES, keyFile, takeKey } from './berberine-data-broker.ts'
 
 // berberine-trim: rename.migration. Added line. The user data folder of berberine, before its first read and before the
 // single-instance lock, so the app before the rename never holds the lock of berberine.
@@ -535,8 +537,15 @@ async function main(): Promise<void> {
     for (const failure of result.failures) console.warn(`desktop login shell: ${failure.shell} failed (${failure.reason})`)
     return result.environment
   })
-  let hostEnvironment: NodeJS.ProcessEnv = process.env
-  const prepareHostEnvironment = async (): Promise<void> => { hostEnvironment = await loginShell }
+  // berberine-trim: spike composio_dp_spike.calls.credentials. Old lines:
+  // let hostEnvironment: NodeJS.ProcessEnv = process.env
+  // const prepareHostEnvironment = async (): Promise<void> => { hostEnvironment = await loginShell }
+  // The Composio key stays in Electron main: neither the environment of the Host nor of main keeps a key name.
+  const composioKeyFile = keyFile(resolveDshHome(undefined, process.env))
+  const dataBroker = dataBrokerChannel(composioKeyFile)
+  let hostEnvironment: NodeJS.ProcessEnv = takeKey(process.env, composioKeyFile)
+  for (const name of KEY_ENV_NAMES) delete process.env[name]
+  const prepareHostEnvironment = async (): Promise<void> => { hostEnvironment = takeKey(await loginShell, composioKeyFile) }
   let quitting = false
   let startup: Promise<void> | undefined
   let workspaceRecovery: Promise<void> | undefined
@@ -729,7 +738,9 @@ async function main(): Promise<void> {
       primaryRuntime,
       packageManager: resources,
       frameReceiverPath: resources.frameReceiverPath,
-      channels: [textures.channel],
+      // berberine-trim: spike composio_dp_spike.calls.credentials. Old line:
+      // channels: [textures.channel],
+      channels: [textures.channel, dataBroker],
       onFailure(error) {
         void textures.dispose().catch((closeError: unknown) => { console.error('Shared texture cleanup failed', closeError) })
         onFailure(error)

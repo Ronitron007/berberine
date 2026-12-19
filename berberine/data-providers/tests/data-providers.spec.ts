@@ -8,10 +8,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   createFakeComposioAdapter,
-  createRecordingBrowser,
   summarizeGmailData,
 } from '../src/adapter.ts'
-import { isValidConnectLink } from '../src/catalog.ts'
 import { consentDialogCopy, createScriptedConsentPrompt } from '../src/consent.ts'
 import { assertNoSecretsInGrants, redactText } from '../src/redact.ts'
 import { createDataProvidersForTest } from '../src/runtime.ts'
@@ -50,15 +48,16 @@ afterEach(() => { clock = 1_000_000 })
 async function harness(extra: Parameters<typeof createDataProvidersForTest>[0] = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'dp-'))
   const grantsFile = join(dir, 'grants.json')
-  const browser = createRecordingBrowser()
   const adapter = createFakeComposioAdapter({
     connections: [{ accountId: 'ca_1', toolkit: 'gmail' }],
   })
+  // The Connect Links that the adapter opened (in Electron main for a live account).
+  const opened = ((extra.adapter ?? adapter) as ReturnType<typeof createFakeComposioAdapter>).state.opened
+  const browser = { opened }
   const runtime = createDataProvidersForTest({
     grantsFile,
     now,
     minReadIntervalMs: 100,
-    browser,
     adapter,
     consent: createScriptedConsentPrompt(['allow']),
     ...extra,
@@ -67,12 +66,6 @@ async function harness(extra: Parameters<typeof createDataProvidersForTest>[0] =
 }
 
 describe('catalog and redaction', () => {
-  it('accepts only the connect.composio.dev host', () => {
-    expect(isValidConnectLink('https://connect.composio.dev/link/ln_x')).toBe(true)
-    expect(isValidConnectLink('https://evil.example/link/ln_x')).toBe(false)
-    expect(isValidConnectLink('http://connect.composio.dev/link/ln_x')).toBe(false)
-  })
-
   it('redacts connect links and key-like tokens from text', () => {
     expect(redactText('open https://connect.composio.dev/link/ln_secret now')).toContain('[connect-link]')
     expect(redactText('api_key=ak_live_123')).toContain('[redacted]')
@@ -225,16 +218,6 @@ describe('grant allow and denial paths', () => {
     expect(browser.opened[0]).toMatch(/^https:\/\/connect\.composio\.dev\//)
   })
 
-  it('refuses an invalid Connect Link host and never opens it', async () => {
-    const adapter = createFakeComposioAdapter({
-      connections: [],
-      connectLink: 'https://phishing.example/oauth',
-    })
-    const { runtime, browser } = await harness({ adapter, consent: createScriptedConsentPrompt(['allow']) })
-    await expect(runtime.bind(widget, ops).requestGrant()).rejects.toMatchObject({ code: 'invalid-connect-link' })
-    expect(browser.opened).toHaveLength(0)
-  })
-
   it('rate-limits live reads and serves cache within the interval', async () => {
     const { runtime, adapter } = await harness({
       consent: createScriptedConsentPrompt(['allow']),
@@ -265,7 +248,7 @@ describe('grant allow and denial paths', () => {
     adapter.authorize = async () => {
       const start = await original()
       return {
-        connectLink: start.connectLink,
+        open: () => start.open(),
         waitForConnection: async (ms) => {
           await gate
           return start.waitForConnection(ms)
@@ -292,7 +275,6 @@ describe('grant allow and denial paths', () => {
     const { runtime, grantsFile } = await harness({
       adapter,
       consent: createScriptedConsentPrompt(['allow']),
-      resolveApiKey: async () => 'ak_live_should_never_appear',
     })
     const bound = runtime.bind(widget, ops)
     await bound.requestGrant()

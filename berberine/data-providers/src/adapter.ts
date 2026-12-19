@@ -1,22 +1,21 @@
 /**
- * Composio adapter interface, fake for tests, and live BYOK adapter.
+ * Composio adapters: the broker of Electron main, which holds the key, and a fake for tests.
  * @module @berberine/data-providers/adapter
  */
 
-import { isValidConnectLink } from './catalog.ts'
-import { redactText } from './redact.ts'
 import type {
   AuthorizeStart,
-  BrowserOpener,
   ComposioAdapter,
   ConnectedAccount,
   GmailMessageSummary,
 } from './types.ts'
-import { DataProviderError } from './types.ts'
+import { DataProviderError, type DataProviderErrorCode } from './types.ts'
 
 export interface FakeAdapterState {
   connections: ConnectedAccount[]
   connectLink?: string
+  /** The Connect Links that `open()` opened. */
+  opened: string[]
   /** When set, waitForConnection rejects with this code after the given ms (0 = immediate). */
   waitOutcome?: { code: 'connect-timeout' | 'connect-abandoned' | 'account', account?: ConnectedAccount, delayMs?: number }
   fetchEmails?: (input: { accountId: string, maxResults: number, query?: string }) => Promise<readonly GmailMessageSummary[]>
@@ -30,6 +29,7 @@ export function createFakeComposioAdapter(initial: Partial<FakeAdapterState> = {
   const state: FakeAdapterState = {
     connections: initial.connections ?? [],
     connectLink: initial.connectLink ?? 'https://connect.composio.dev/link/ln_test',
+    opened: [],
     authorizeCalls: 0,
     executeCalls: 0,
     ...(initial.waitOutcome === undefined ? {} : { waitOutcome: initial.waitOutcome }),
@@ -44,7 +44,9 @@ export function createFakeComposioAdapter(initial: Partial<FakeAdapterState> = {
       state.authorizeCalls += 1
       const link = state.connectLink ?? 'https://connect.composio.dev/link/ln_test'
       const start: AuthorizeStart = {
-        connectLink: link,
+        async open() {
+          state.opened.push(link)
+        },
         async waitForConnection(_timeoutMs) {
           const outcome = state.waitOutcome
           if (outcome === undefined) {
@@ -82,79 +84,6 @@ export function createFakeComposioAdapter(initial: Partial<FakeAdapterState> = {
   }
 }
 
-export interface LiveComposioAdapterOptions {
-  readonly apiKey: string
-  /** Optional dynamic import of `@composio/core` for tests. */
-  readonly loadSdk?: () => Promise<typeof import('@composio/core')>
-  readonly userId?: string
-}
-
-type SessionLike = Awaited<ReturnType<InstanceType<typeof import('@composio/core').Composio>['create']>>
-
-/**
- * Live BYOK adapter. Never logs the API key or Connect Link.
- * Telemetry is off (`allowTracking: false`). The key comes from credentials, not process.env inheritance for agents.
- */
-export function createLiveComposioAdapter(options: LiveComposioAdapterOptions): ComposioAdapter {
-  const userId = options.userId ?? 'berberine-owner'
-  let sessionPromise: Promise<SessionLike> | undefined
-
-  const session = async (): Promise<SessionLike> => {
-    if (sessionPromise) return sessionPromise
-    sessionPromise = (async () => {
-      const load = options.loadSdk ?? (() => import('@composio/core'))
-      const { Composio } = await load()
-      const composio = new Composio({ apiKey: options.apiKey, allowTracking: false })
-      return composio.create(userId, { toolkits: ['gmail'] })
-    })()
-    return sessionPromise
-  }
-
-  return {
-    async listConnections() {
-      // Spike: the live path discovers accounts through authorize/wait; list is filled by the service after connect.
-      // A fuller spike can call connectedAccounts.list when the SDK surface is pinned.
-      return []
-    },
-    async authorize() {
-      const s = await session()
-      const request = await s.authorize('gmail')
-      const connectLink = request.redirectUrl ?? ''
-      if (!isValidConnectLink(connectLink)) {
-        throw new DataProviderError('invalid-connect-link', 'Connect Link host is not connect.composio.dev')
-      }
-      return {
-        connectLink,
-        async waitForConnection(timeoutMs) {
-          try {
-            const account = await request.waitForConnection(timeoutMs)
-            return { accountId: account.id, toolkit: 'gmail' as const }
-          } catch (error) {
-            const message = redactText(error instanceof Error ? error.message : String(error))
-            if (/timeout/i.test(message)) throw new DataProviderError('connect-timeout', message)
-            throw new DataProviderError('connect-abandoned', message)
-          }
-        },
-      }
-    },
-    async executeGmailFetchEmails(input) {
-      const s = await session()
-      const result = await s.execute('GMAIL_FETCH_EMAILS', {
-        max_results: input.maxResults,
-        ...(input.query === undefined ? {} : { query: input.query }),
-        verbose: false,
-        include_payload: false,
-        connected_account_id: input.accountId,
-      })
-      const failed = result.resultType === 'failed' || result.resultType === 'blocked' || result.successful === false
-      if (failed) {
-        throw new DataProviderError('adapter-failed', redactText(result.error ?? 'Gmail fetch failed'))
-      }
-      return summarizeGmailData(result.data)
-    },
-  }
-}
-
 /** Map Composio GMAIL_FETCH_EMAILS payloads into safe summary fields only. */
 export function summarizeGmailData(data: unknown): GmailMessageSummary[] {
   const root = data as { messages?: unknown, data?: { messages?: unknown } } | unknown[] | null
@@ -180,21 +109,64 @@ export function summarizeGmailData(data: unknown): GmailMessageSummary[] {
   }).filter((m) => m.id.length > 0)
 }
 
-/** Open a validated Connect Link in the system browser. */
-export async function openConnectLink(browser: BrowserOpener, url: string): Promise<void> {
-  if (!isValidConnectLink(url)) {
-    throw new DataProviderError('invalid-connect-link', 'Refusing to open a Connect Link that is not https://connect.composio.dev/…')
-  }
-  await browser.open(url)
-}
+/** The IPC message type of the broker of Electron main. It is `DATA_MESSAGE` of `apps/desktop/src/berberine-data-broker.ts`. */
+const DATA_MESSAGE = 'berberine-data'
+/** The time limit of one ask, beyond the Connect wait of the ask. */
+const ASK_LIMIT_MS = 30_000
 
-/** No-op browser for tests that only check validation. */
-export function createRecordingBrowser(): BrowserOpener & { readonly opened: string[] } {
-  const opened: string[] = []
+/**
+ * The adapter of a Host with Electron main (`composio_dp_spike.calls.credentials`). Each call asks the broker of
+ * Electron main, which holds the Composio key and makes the call. The Host gets results only.
+ * @returns the adapter, or undefined in a Host with no IPC channel (a CLI host).
+ */
+export function createMainComposioAdapter(): ComposioAdapter | undefined {
+  if (!process.connected || process.send === undefined) return undefined
+  let nextCall = 0
+  const ask = (request: Record<string, unknown>, limitMs = ASK_LIMIT_MS): Promise<Record<string, unknown>> => new Promise((resolve, reject) => {
+    const callId = nextCall++
+    const listen = (message: unknown): void => {
+      if (typeof message !== 'object' || message === null) return
+      const reply = message as Record<string, unknown>
+      if (reply.type !== DATA_MESSAGE || reply.callId !== callId) return
+      done()
+      if (reply.ok === true) resolve((reply.value ?? {}) as Record<string, unknown>)
+      else reject(new DataProviderError(String(reply.code) as DataProviderErrorCode, String(reply.message)))
+    }
+    const timer = setTimeout(() => {
+      done()
+      reject(new DataProviderError('unavailable', `Electron main did not answer in ${String(limitMs)} ms`))
+    }, limitMs)
+    function done(): void {
+      clearTimeout(timer)
+      process.off('message', listen)
+    }
+    process.on('message', listen)
+    process.send!({ ...request, type: DATA_MESSAGE, callId }, (error: Error | null) => {
+      if (error === null) return
+      done()
+      reject(new DataProviderError('unavailable', `the Host could not ask Electron main: ${error.message}`))
+    })
+  })
   return {
-    opened,
-    async open(url) {
-      opened.push(url)
+    // As the live adapter of #487: the broker finds the account through the Connect flow.
+    async listConnections() {
+      return []
+    },
+    async authorize() {
+      const { requestId } = await ask({ method: 'authorize' })
+      return {
+        async open() {
+          await ask({ method: 'open', requestId })
+        },
+        async waitForConnection(timeoutMs) {
+          const { accountId } = await ask({ method: 'wait', requestId, timeoutMs }, timeoutMs + ASK_LIMIT_MS)
+          return { accountId: String(accountId), toolkit: 'gmail' as const }
+        },
+      }
+    },
+    async executeGmailFetchEmails(input) {
+      const { data } = await ask({ method: 'gmail.fetch', ...input })
+      return summarizeGmailData(data)
     },
   }
 }
