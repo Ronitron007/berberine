@@ -213,7 +213,7 @@ To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets
 A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
 
 Steps:
-1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.
+1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program. Follow the rules of design in this answer for what the window shows.
 2. Call widget_install with the absolute folder path. The gates compile, lint, type-check, and test-run the code.
 3. Check the widget: widget_describe, then widget_call each action.
 4. To change the code, edit the files and call widget_reload with the slug. widget_install of the same slug replaces it too.

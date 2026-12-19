@@ -22,6 +22,8 @@ export async function libraryGuidePart(client, body, check) {
     gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'no height', 'wider than the window'].every((word) => lText.includes(word)),
     see: lText.includes('widget_describe') && lText.includes('window'),
     create: lText.includes('widget_guide with mode "create"') && !lText.includes('interface WidgetContext'),
+    // agent_library.guide.design: the design rules come in a field of their own.
+    design: (libraryGuide?.design ?? '').startsWith('# Designing a widget'),
     // skins.agents: one short line sends the agent to the skin tokens that page/styles.css lists.
     skin: lText.includes('only the skin tokens') && lText.includes('page/styles.css lists them'),
   }

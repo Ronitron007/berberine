@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { pageTemplateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
+import { DESIGN_GUIDE } from './design-guide.ts'
 import { INTERACT_GUIDE } from './interact-guide.ts'
 import type { KitMatchingSetting } from './kit-matching-settings.ts'
 import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metrics.ts'
@@ -27,8 +28,8 @@ const kitStore = new AsyncLocalStorage<KitRequestContext>()
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
 const INSTALL_NEXT = 'Call widget_describe with the slug, then widget_call each action to check it.'
 const RELOAD_NEXT = 'Call widget_describe with the slug, then widget_call the changed actions.'
-const GUIDE_LEGACY = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
-const GUIDE_B = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
+const GUIDE_LEGACY = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create and library also give design: the rules for the layout, the words, and the colours, and the check on screenshots.'
+const GUIDE_B = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create and library also give design: the rules for the layout, the words, and the colours, and the check on screenshots.'
 const INVALID_LEGACY = 'Pass mode: interact, create, library, or window. berberine_modes lists the modes. With mode library, parts takes 1 to 20 file names, such as ["stat", "list"].'
 const INVALID_B = 'Pass mode: interact, create, library, or window. berberine_modes lists the modes.'
 const LIBRARY_DESCRIPTION = 'Give the files of the page folder of a widget, with the slug filled in: the fixed index.html, main.tsx, and styles.css, an example child.tsx, and an example library.tsx that adds one component to the component set of the shell. Write them under page/ in the folder of the widget. Call widget_guide with mode "library" first.'
@@ -149,15 +150,18 @@ async function answerGuide<Ctx>(deps: KitToolDeps<Ctx>, input: GuideIn): Promise
   const ctx = currentContext()
   const activeRun = runFor(deps, ctx)
   if (ctx.setting.error === undefined) deps.metrics.noteGuide(deps.agentId, switchesOf(ctx.setting), activeRun)
-  if (input.mode === 'library') return { mode: input.mode, ...await libraryGuide(ctx.setting.askFirst === false ? undefined : input.parts, ctx.setting.askFirst) }
+  if (input.mode === 'library') {
+    const parts = ctx.setting.askFirst === false ? undefined : input.parts
+    return { mode: input.mode, ...(parts === undefined ? { design: DESIGN_GUIDE } : {}), ...await libraryGuide(parts, ctx.setting.askFirst) }
+  }
   if (input.mode === 'create') return createGuide(deps, input.mode, ctx.setting.askFirst, input.needs)
   return { mode: input.mode, guide: input.mode === 'interact' ? INTERACT_GUIDE : deps.windowGuide }
 }
 
 async function createGuide<Ctx>(deps: KitToolDeps<Ctx>, mode: GuideIn['mode'], askFirst: boolean | undefined, needs: string[] | undefined): Promise<Record<string, unknown>> {
   const guide = await deps.guideText(askFirst)
-  if (askFirst === false || needs === undefined) return { mode, guide }
-  return { mode, guide, programMatches: matchProgramNeeds(needs, await loadPartsCatalog()) }
+  if (askFirst === false || needs === undefined) return { mode, design: DESIGN_GUIDE, guide }
+  return { mode, design: DESIGN_GUIDE, guide, programMatches: matchProgramNeeds(needs, await loadPartsCatalog()) }
 }
 
 function librarySchema(askFirst: boolean | undefined) {

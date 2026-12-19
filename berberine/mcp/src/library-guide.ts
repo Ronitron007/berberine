@@ -112,7 +112,7 @@ The program reads the state with a Query and gives it to the component:
 
 ## Build a whole app on a page
 
-One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. For a list that opens a detail, show the List or the detail in the same place. Keep what the agent must see in the host state, and only the state of the view in React. It must work in a window of 320 px.
+One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. Follow the rules of design in this answer for the layout and the words. Keep what the agent must see in the host state, and only the state of the view in React. It must work in a window of 320 px.
 
 ## The page gates
 
