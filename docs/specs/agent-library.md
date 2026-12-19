@@ -217,6 +217,8 @@ Each rule of this part is a decision of the free hour of 2026-11-16. The data fo
 
 ### The mode `agent_library.guide.mode`
 
+The operator replaced this part on 2026-12-19. See `agent_library.guide.one_way`.
+
 - The mode `library` joins the answer of `deepwidgets_modes` (`modes.list`). Its goal is to write the page of a widget with components of the agent.
 
 - The setting of the mode is `modes.library` in the settings file. A missing key means that the mode is on.
@@ -232,6 +234,8 @@ When the mode is off:
 - A page that is installed keeps its window. The setting stops an install, not a page.
 
 ### The tool `library_template` `agent_library.guide.template`
+
+The operator replaced this part on 2026-12-19. See `agent_library.guide.one_way`.
 
 - `library_template` gives the files of the page folder for one slug: the three fixed files, an example `child.tsx`, and an example `library.tsx`.
 
@@ -255,6 +259,8 @@ When the mode is off:
 
 ### The guide `agent_library.guide.text`
 
+The operator replaced this part on 2026-12-19. See `agent_library.guide.one_way`.
+
 `widget_guide` with the mode `library` gives the page guide. It holds these parts:
 
 - the page folder, and the files that the agent must not change
@@ -275,11 +281,9 @@ The page guide does not repeat the guide of the program language. It tells the a
 
 On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a part of the guide for agents that create widgets.
 
-- `widget_guide` with the mode `create` or `library` gives the design rules in the field `design`, before `guide`. The call with `parts` does not give them.
+- `widget_guide` with the mode `create` gives the design rules in the field `design`, before `guide`. The call with `parts` does not give them.
 
 - The text is one constant in `berberine/mcp/src/design-guide.ts`, with at most 5,000 characters. It is a field of its own because the page guide has 7,999 of its 8,000 characters.
-
-- Both modes give it. A widget with no page uses only the guide of the mode `create`.
 
 - The text keeps each rule of the skill that an agent can follow in any MCP client: the layout, the words, the type, the colours, the states, and the screenshot score.
 
@@ -299,23 +303,34 @@ On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a par
 
 - The check: a test calls `widget_guide` in each mode and in each version of `kit_matching`, and compares the field `design`. It fails when a creation mode does not give the field.
 
-### No OpenUI in the create guide `agent_library.guide.program`
+### One way to make a widget `agent_library.guide.one_way`
 
-On 2026-12-19 the operator decided that the answer of the mode `create` has no OpenUI text. That day, the answer had 26,461 characters, and 16,909 of them were about OpenUI.
+On 2026-12-19 the operator decided that an agent makes widgets in one way only. Each new widget has a page of its own. The guide for creation and the guide for the page are one guide, in one call. This part wins over each other part of this spec, of `modes`, and of `kit_matching` that says something else.
 
-- `widget_guide` with the mode `create` gives the widget rules and the types. It gives no OpenUI guide, no section about the program, and no program.
+| Today | After |
+|---|---|
+| `widget_guide` with the modes `create` and `library` | `widget_guide` with the mode `create` gives one guide for both halves |
+| `widget_template` gives `src/index.ts`, and `library_template` gives `page/` | `widget_template` gives all six files, with `catalog` set |
+| The modes `interact`, `create`, `library`, and `window` | The modes `interact`, `create`, and `window` |
+| `create` ends with the OpenUI guide, 16,909 of its 26,461 characters | No OpenUI guide |
 
-- There is no new mode and no new argument for the OpenUI guide. The operator refused both.
+- The tool `library_template`, the mode `library`, and the setting `modes.library` go away. A settings file that still has the key `modes.library` stays valid, and the key does nothing. The setting `modes.create` covers the page too.
 
-- The operator names the new place of the OpenUI guide later. Until then, `berberine/mcp/widget/openui-intro.md` keeps the section about the program, and the build of the shell still makes `dist/guide.md`. No tool gives them.
+- `widget_template` takes the slug, the title, and the brief. With Ask first on, it needs the brief, as `library_template` did. The answer has the matches and the props.
 
-- The change does not merge before the operator names that place. Without it, no tool teaches an agent the program language or the component signatures.
+- `widget_guide` with the mode `create` and `parts` gives the props of those parts.
 
-- `needs` and `programMatches` of `kit_matching` do not change.
+- The guide has at most 17,000 characters. It tells of one program only: the two lines that put the component of the page in the window.
 
-- No other text promises the OpenUI guide in the mode `create`: not the page guide, not `widget_template`, and not the widget template.
+- Version B of `kit_matching` gives the same guide with no text about parts, a brief, or needs.
 
-- The check: a test reads the answer of the mode `create` in each version of `kit_matching`. It fails when the answer holds OpenUI text.
+- A widget with no page that is installed keeps working, and `widget_install` and `widget_reload` still take its folder. No guide and no template tells an agent to make one.
+
+- `berberine/mcp/widget/openui-intro.md` keeps the cut section about the program, and the build of the shell still makes `dist/guide.md`. No tool gives them. The operator names their new place later. `<Slot>` needs that place before it ships.
+
+- `needs` and `programMatches` of the mode `create` do not change.
+
+- The check: a test reads the tools, the modes, and the guide in each version of `kit_matching`. It fails when a second way comes back, or when the guide holds the OpenUI guide.
 
 ### Decisions of the free hour `agent_library.guide.decisions`
 
