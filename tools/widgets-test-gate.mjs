@@ -23,6 +23,10 @@
  *   `w.attention()` and `ctx.widgets.attention` with the rules of the host. `askInQuery` gives `threw` with the refusal
  *   text of a write, and `askThenThrow` gives `threw` and stores no attention. The report names two stored attentions:
  *   the commit of `ask`, and the timer of `askLater` outside a call. The gate passes with no fault.
+ * - The widget of tools/fixtures/slot-gate-widget.mjs (unit slot.host, composable slot): `apply` builds its state with
+ *   `ctx.slot.start` and a first drawing, and its actions with `ctx.slot.actions`. The report gives `ok` for `get`,
+ *   `guide`, `look`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
+ *   refusal. With a first drawing that names an unknown port, `apply` throws and the test gate fails.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -36,6 +40,7 @@ import { ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widg
 import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
 import { queryWriteSource } from './fixtures/query-write-widget.mjs'
+import { BAD_FIRST, slotGateSource } from './fixtures/slot-gate-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'gate-stall'
@@ -254,6 +259,21 @@ export function apply(ctx: WidgetContext): void {
   check('commit.runtime: an in-place change of w.state with no w.update stores nothing in the test gate, as in the host',
     readOutcome('changeInPlace')?.outcome === 'ok' && readOutcome('seeInPlace')?.outcome === 'ok' && read.test?.ok === true,
     `${describe(read)} actions=${JSON.stringify(readReport?.actions)} faults=${JSON.stringify(readReport?.faults)}`)
+
+  // slot.host (composable slot): the stand-in gives ctx.slot, the shared slot helpers of the runtime, with the real check.
+  const slotRun = await testRun(bundle('slot-gate', slotGateSource('slot-gate')), undefined)
+  const slotReport = reportOf(slotRun.run)
+  const slotAction = (name) => slotReport?.actions.find((entry) => entry.name === name)
+  const slotDetail = `${describe(slotRun)} applyError=${String(slotReport?.applyError)} actions=${JSON.stringify(slotReport?.actions?.map(({ result: _result, ...entry }) => entry))} faults=${JSON.stringify(slotReport?.faults)}`
+  check('slot.host: apply builds the state with ctx.slot.start and a first drawing, and the actions with ctx.slot.actions',
+    slotReport?.applyError === null && ['get', 'guide', 'look', 'reset'].every((name) => slotAction(name)?.outcome === 'ok') && slotAction('draw')?.outcome === 'skipped', slotDetail)
+  check('slot.host: probe runs ctx.slot.check from the built bundle, and the check refuses the unknown port "nope"',
+    slotAction('probe')?.outcome === 'ok' && slotAction('probe')?.result?.some?.((error) => error.includes('there is no port "nope"')) && slotRun.test?.ok === true && slotReport?.faults.length === 0, slotDetail)
+  const badSlot = await testRun(bundle('slot-gate-bad', slotGateSource('slot-gate-bad', BAD_FIRST)), undefined)
+  const badReport = reportOf(badSlot.run)
+  check('slot.host: a first drawing with an unknown port makes apply throw in the test run, and the test gate fails',
+    /there is no port "nowhere"/.test(badReport?.applyError ?? '') && badSlot.test?.ok === false,
+    `${describe(badSlot)} applyError=${String(badReport?.applyError)}`)
 
   const failed = results.filter((ok) => !ok).length
   if (failed === 0 && results.length > 0) {

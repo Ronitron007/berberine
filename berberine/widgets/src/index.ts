@@ -23,6 +23,7 @@ import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetL
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
+import { createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -30,6 +31,8 @@ declare module '@deepseek-ai/cordis' {
     widgets: WidgetsService
     /** The install records of the widget runtime (`widget_fv.install`). Only the installer uses them. */
     widgetRecords: WidgetRecordsService
+    /** The slot helpers of the widget runtime (composable slot), mixed in from {@link WidgetsService.slot}. */
+    slot: SlotHelpers
   }
 }
 
@@ -716,9 +719,17 @@ function runtimeOf(service: object): Runtime {
  * belongs to the fiber that made it.
  */
 export class WidgetsService extends Service {
-  constructor(ctx: Context, runtime: Runtime) {
+  /**
+   * composable slot (`ctx.slot`): the slot helpers that each widget of this runtime shares. They are pure: none of them
+   * sets state. A read-only property, so widget code can not swap the helpers of the other widgets.
+   */
+  declare readonly slot: SlotHelpers
+
+  constructor(ctx: Context, runtime: Runtime, slot: SlotHelpers) {
     super(ctx, 'widgets')
     runtimes.set(this, runtime)
+    Object.defineProperty(this, 'slot', { value: slot, enumerable: true })
+    ctx.mixin('widgets', ['slot'])
   }
 
   // A private field (#) does not work: the caller context reads the service through a proxy. The runtime is in the
@@ -1162,6 +1173,12 @@ export function apply(ctx: Context, config: Config): void {
   const events = new Set<OpenStream>()
   const slot = new AsyncLocalStorage<Slot>()
   const attention = createAttention({ current: () => slot.getStore(), liveEntry, lateWrite, changeWindow, fail: (code, message) => new WidgetError(code, message), warn: (message) => { ctx.logger.warn(message) } })
+  // composable slot (`ctx.slot`): the slot catalog loads here, once, and its parser compiles here, never in a handler. A
+  // catalog that does not load makes each drawing check refuse with `slot-catalog-unavailable` until a later start. The
+  // checks read the actions of the widget whose call runs now through this closure, which widget code never gets.
+  const catalog = loadCatalog(slotCatalogFile)
+  if (!catalog.ok) ctx.logger.warn(`widgets: the slot catalog is unavailable, so slot widgets can not draw: ${catalog.reason}`)
+  const slotHelpers = createSlot({ catalog, running: () => { const store = slot.getStore(); return store === undefined ? undefined : widgets.get(store.slug)?.registration.actions } })
   const inflight = new Map<string, { hash: string, promise: Promise<CallOutcome> }>()
   let domain: WidgetsDomain | undefined
 
@@ -2338,7 +2355,7 @@ export function apply(ctx: Context, config: Config): void {
     listen,
     listening: () => listeners.size,
   }
-  new WidgetsService(ctx, runtime)
+  new WidgetsService(ctx, runtime, slotHelpers)
   new WidgetRecordsService(ctx, runtime)
 }
 export * from './storage-migrate.ts'

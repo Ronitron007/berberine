@@ -49,8 +49,8 @@ const ALLOWED = [
   'react-dom/client',
   '@openuidev/react-lang',
   '@berberine/widget-kit',
-  // The component set of the shell, which an agent library extends (`agent_library.guide.template`).
-  '@berberine/shell/library',
+  // The component set of the shell, which an agent library extends (`agent_library.guide.template`), and its live slot.
+  '@berberine/shell/library', '@berberine/shell/slot',
   // The props schemas of `defineComponent`. The page gets the copy of `@openuidev/react-lang`.
   'zod',
   // Vite adds this import to the entry of the page itself.
