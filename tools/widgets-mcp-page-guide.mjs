@@ -1,40 +1,42 @@
 /**
- * The page guide of widget_guide for tools/widgets-mcp.mjs: mode library gives the guide, in at most 8,000 characters
- * without the list of the parts of the widget kit (agent_library.guide.text). The list has each part of
- * berberine/shell/src/ui/, and with the argument parts the tool gives the props of those parts (kit_components.guide).
+ * The guide of widget_guide with mode create for tools/widgets-mcp.mjs (agent_library.guide.one_way): one guide for the
+ * host half and the page, with no OpenUI text. The list has each part of berberine/shell/src/ui/, and with the argument
+ * parts the tool gives the props of those parts (kit_components.guide).
  */
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const UI = fileURLToPath(new URL('../berberine/shell/src/ui', import.meta.url))
+const OPENUI = ['@Run', 'Mutation(', '## Syntax Rules', 'OpenUI', 'ENTIRE response']
 
 /** Runs the part with the MCP client of the check, its reader of an answer, and its `check`. */
-export async function libraryGuidePart(client, body, check) {
-  const libraryGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library' } }))
-  const lText = libraryGuide?.guide ?? ''
-  // agent_library.guide.text: each part of the page guide, with no copy of the create guide. It has at most 8,000 characters
-  // without the list of the parts of the widget kit (kit_components.guide).
+export async function pageGuidePart(client, body, check) {
+  const guide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'create' } }))
+  const text = guide?.guide ?? ''
   const parts = {
-    folder: lText.includes('page/index.html') && lText.includes('page/main.tsx') && lText.includes('brne-core'),
-    contract: lText.includes('ChildProps') && lText.includes('CATALOG_ID') && lText.includes('catalog'),
-    imports: lText.includes('@berberine/shell/library') && lText.includes('@berberine/shell/ui/*') && lText.includes('zod'),
-    component: lText.includes('defineComponent') && lText.includes('z.object('),
-    gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'no height', 'wider than the window'].every((word) => lText.includes(word)),
-    see: lText.includes('widget_describe') && lText.includes('window'),
-    create: lText.includes('widget_guide with mode "create"') && !lText.includes('interface WidgetContext'),
-    // skins.agents: one short line sends the agent to the skin tokens that page/styles.css lists.
-    skin: lText.includes('only the skin tokens') && lText.includes('page/styles.css lists them'),
+    host: text.includes('# The host half: src/index.ts') && text.includes('ctx.widgets.register') && text.includes('interface WidgetContext'),
+    program: text.includes('root = Card([Steps(s.count)])') && text.includes('s = Query("get", {}, {count: null})'),
+    folder: text.includes('page/index.html') && text.includes('page/main.tsx') && text.includes('brne-core'),
+    contract: text.includes('ChildProps') && text.includes('CATALOG_ID') && text.includes('catalog'),
+    imports: text.includes('@berberine/shell/library') && text.includes('@berberine/shell/ui/*') && text.includes('zod'),
+    component: text.includes('defineComponent') && text.includes('z.object('),
+    gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'wider than the window'].every((word) => text.includes(word)),
+    see: text.includes('widget_describe') && text.includes('widget_screenshot'),
+    template: text.includes('widget_template with a slug, a title, and a brief'),
+    skin: text.includes('only the skin tokens') && text.includes('page/styles.css lists them'),
+    noOpenUi: OPENUI.every((word) => !text.includes(word)),
   }
-  const kitLines = [...lText.matchAll(/^- ([a-z-]+)\.tsx(?=[:.] )(.*)$/gmu)]
-  const written = lText.length - kitLines.reduce((sum, [line]) => sum + line.length + 1, 0)
-  check('widget_guide with mode library gives the page guide with each part, in at most 8,000 characters without the list of the parts', !libraryGuide?.error && lText.length > 0 && written <= 8000 && Object.values(parts).every(Boolean),
-    `${String(written)} characters, and ${String(lText.length)} with the list, parts ${JSON.stringify(parts)}`)
+  check('widget_guide with mode create gives one guide for the host half and the page, with no OpenUI text, in at most 17,000 characters',
+    !guide?.error && text.length > 0 && text.length <= 17_000 && Object.values(parts).every(Boolean), `${String(text.length)} characters, parts ${JSON.stringify(parts)}`)
+  const kitLine = text.split('\n').find((line) => line.startsWith('alert, ')) ?? ''
   // closable-tabs-item.tsx is a piece of closable-tabs.tsx, marked @internal.
   const kitFiles = readdirSync(UI).filter((file) => file.endsWith('.tsx') && file !== 'closable-tabs-item.tsx').map((file) => file.slice(0, -4)).sort()
-  check('widget_guide with mode library lists each part of the widget kit, with a line that says what it is for', kitFiles.length > 40 && JSON.stringify(kitLines.map(([, name]) => name)) === JSON.stringify(kitFiles) && kitLines.every(([, , line]) => /\. [A-Z].*\.$/u.test(line)),
-    `missing ${kitFiles.filter((file) => !kitLines.some(([, name]) => name === file)).join(', ') || 'none'}`)
-  const asked = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library', parts: ['stat', '@berberine/shell/ui/list.tsx', 'no-part'] } }))
+  check('widget_guide with mode create lists each part of the widget kit', kitFiles.length > 40 && kitLine === kitFiles.join(', '),
+    `missing ${kitFiles.filter((file) => !kitLine.split(', ').includes(file)).join(', ') || 'none'}`)
+  const asked = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'create', parts: ['stat', '@berberine/shell/ui/list.tsx', 'no-part'] } }))
   check('widget_guide with parts gives the props of those parts and no guide, and names the parts when one is unknown',
     asked?.guide === undefined && JSON.stringify(Object.keys(asked?.parts ?? {})) === JSON.stringify(['@berberine/shell/ui/stat.tsx', '@berberine/shell/ui/list.tsx']) && asked.parts['@berberine/shell/ui/stat.tsx'].includes('changeTone?: "default" | "success"') && asked.parts['@berberine/shell/ui/list.tsx'].includes('onPress?: () => void') && JSON.stringify(asked.unknown) === '["no-part"]' && kitFiles.every((file) => asked.nextStep.includes(file)),
     JSON.stringify(asked)?.slice(0, 400))
+  const retired = await client.callTool({ name: 'widget_guide', arguments: { mode: 'library' } })
+  check('widget_guide with the old mode library gives invalid-args, and the next step names the modes', retired.isError === true && body(retired)?.error?.code === 'invalid-args' && /interact, create, or window/.test(body(retired)?.error?.nextStep ?? ''), JSON.stringify(body(retired)))
 }

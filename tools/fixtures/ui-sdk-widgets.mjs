@@ -7,7 +7,7 @@
  *   Tone has `value` from the Query (`s.tone`), `choice` `$tone`, and the action `setTone`: the host state is the truth
  *   (`ui_sdk.value`). Mode has `value` `$mode` and the action `setMode`: the store of the page is the truth. Size has
  *   `value` `$size` and no action: a filter of the page.
- * - `writeSelectPage(dir, slug, files)` writes a widget with a page from the files of `library_template`. Its library
+ * - `writeSelectPage(dir, slug, files)` writes a widget with a page from the files of `widget_template`. Its library
  *   (`PAGE_LIBRARY`) extends the shell library, keeps the example `Note`, and adds `Picker`, which imports the part
  *   `@berberine/shell/ui/select.tsx` directly. Its program (`PAGE_PROGRAM`) uses the Tone Select of the catalog,
  *   `Picker`, and `Note`.
@@ -16,7 +16,7 @@
  *   action `setLevel`). The Dialog Details holds the saved tone and a Button that runs `bump`. Size is a Combobox filter
  *   of the page (`$size`), and the Popover More holds the level and a Button. Size and More are at the end of the page,
  *   so after a scroll they are near the bottom of the window. `writeControlsShell(dir, slug)` writes the widget for the
- *   shared shell, and `writeControlsPage(dir, slug, files)` writes it with the page of `library_template` as it is: its
+ *   shared shell, and `writeControlsPage(dir, slug, files)` writes it with the page of `widget_template` as it is: its
  *   library extends the shell library and imports no part, so each control loads from its lazy chunk.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -147,7 +147,7 @@ export const library = widgetLibrary.extend({
 `
 
 /**
- * Write the widget `slug` with a page in `dir`: each file of `files`, the answer of `library_template` for `slug`, with
+ * Write the widget `slug` with a page in `dir`: each file of `files`, the answer of `widget_template` for `slug`, with
  * `PAGE_LIBRARY` in place of `page/library.tsx`, and `src/index.ts` with the catalog `<slug>@1` of `page/child.tsx`.
  */
 export function writeSelectPage(dir, slug, files) {
@@ -176,7 +176,7 @@ export function writeControlsShell(dir, slug) {
 }
 
 /**
- * Write the controls widget `slug` with a page in `dir`: each file of `files`, the answer of `library_template` for
+ * Write the controls widget `slug` with a page in `dir`: each file of `files`, the answer of `widget_template` for
  * `slug`, as it is, and `src/index.ts` with the catalog `<slug>@1` of `page/child.tsx`.
  */
 export function writeControlsPage(dir, slug, files) {

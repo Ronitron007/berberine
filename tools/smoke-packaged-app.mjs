@@ -16,7 +16,7 @@
  * 5. MCP token handshake over `$DSH_HOME/berberine/mcp.json` (`0600`), `widget_install` of a host-only widget (3/3
  *    gates) and of a custom-page widget importing `date-fns` + `@berberine/shell` + `zod` (all 7/7 gates: `compile`,
  *    `lint`, `test`, `page-files`, `page-types`, `page-build`, `page-render`, with 0 fence warnings and no skipped
- *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `library_template` with
+ *    render warning), live custom-page DOM verification, and `widget_remove`. Then a page from `widget_template` with
  *    the Select of UI SDK (`ui_sdk.select`, tools/fixtures/ui-sdk-widgets.mjs) passes the same 7 gates with 0 warnings:
  *    its window shows the Select of the catalog and the agent component on the part, and a `widget_call` write shows.
  *    A widget for the shared shell with three Selects (`writeSelectShell`) installs with 0 warnings. After a reload of
@@ -681,7 +681,7 @@ try {
   const mcp = await createMcpClient(portFile)
   check('mcp.json pid is Electron main pid', mcp.pid === activeApp.child.pid, `mcp.pid=${String(mcp.pid)} app.pid=${String(activeApp.child.pid)}`)
   const tools = await mcp.listTools()
-  check('MCP exposes widget_install and library_template', tools.includes('widget_install') && tools.includes('library_template'), tools.join(','))
+  check('MCP exposes widget_install and widget_template, and no library_template', tools.includes('widget_install') && tools.includes('widget_template') && !tools.includes('library_template'), tools.join(','))
   await checkAdapterPath(home, APP_PATH, 'packaged app')
 
   // Verify UIElement (no Dock icon) via lsappinfo
@@ -830,8 +830,8 @@ try {
 
   // ui_sdk.select: a page with the Select of UI SDK. The part and UI SDK come from app.asar.unpacked through
   // @berberine/shell (ui_sdk.placement). A failed test gate with a stall (widget.gate_stall) runs one more time.
-  const selectTemplate = await mcp.callTool('library_template', { slug: 'pkg-select' })
-  check('library_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
+  const selectTemplate = await mcp.callTool('widget_template', { slug: 'pkg-select', title: 'Pkg select', brief: { summary: 'A widget with a page', needs: ['a select control'] } })
+  check('widget_template gives the page files for the Select page', !selectTemplate.isError && Array.isArray(selectTemplate.parsed?.files), selectTemplate.text)
   const selectDir = writeSelectPage(join(work, 'pkg-select'), 'pkg-select', selectTemplate.parsed.files)
   let selectInstall = await mcp.callTool('widget_install', { dir: selectDir })
   if (selectInstall.isError && selectInstall.parsed?.error?.gate === 'test' && (selectInstall.parsed?.error?.diagnostics ?? []).some((line) => String(line).startsWith('stall:'))) {
@@ -910,7 +910,7 @@ try {
   check('widget_remove cleaned up the Select shell widget', !removeSelectShell.isError, removeSelectShell.text)
 
   // ui_sdk.controls: the Combobox, the Slider, the Dialog, and the Popover of the catalog, in the shared shell and on a
-  // page from library_template as it is. Each window loads each control part from its own lazy chunk, which is not in
+  // page from widget_template as it is. Each window loads each control part from its own lazy chunk, which is not in
   // the start load of the served html, and shows the values of the host state. A widget_call write shows.
   const controlsWant = (tone, level) => JSON.stringify({ combos: [tone, 'M'], level, dialog: 'Details', popover: 'More' })
   const controlsRead = 'JSON.stringify({ combos: [...document.querySelectorAll("[data-brne=combobox-input]")].map((el) => el.value), level: document.querySelector("[data-brne=slider] [role=slider]")?.getAttribute("aria-valuetext") ?? null, dialog: document.querySelector("[data-brne=dialog-trigger]")?.textContent ?? null, popover: document.querySelector("[data-brne=popover-trigger]")?.textContent ?? null })'
@@ -919,8 +919,8 @@ try {
     if (kind === 'shell') {
       controlsDir = writeControlsShell(join(work, slug), slug)
     } else {
-      const controlsTemplate = await mcp.callTool('library_template', { slug })
-      check('library_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
+      const controlsTemplate = await mcp.callTool('widget_template', { slug, title: 'Pkg controls', brief: { summary: 'A widget with a page', needs: ['a select control'] } })
+      check('widget_template gives the page files for the controls page', !controlsTemplate.isError && Array.isArray(controlsTemplate.parsed?.files), controlsTemplate.text)
       controlsDir = writeControlsPage(join(work, slug), slug, controlsTemplate.parsed.files)
     }
     let controlsInstall = await mcp.callTool('widget_install', { dir: controlsDir })

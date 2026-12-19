@@ -81,6 +81,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -1002,7 +1003,7 @@ async function settingsPart(call, dir) {
   const names = settings?.modes?.modes?.map((mode) => `${mode.name}:${String(mode.setting)}:${String(mode.on)}`)
   check('the query settings gives each mode from the settings file, with interact always on',
     read.body?.ok === true && settings?.modes?.ok === true && settings.modes.file === settingsFile && settings.modes.error === undefined
-      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","library:modes.library:true","window:modes.window:true"]',
+      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","window:modes.window:true"]',
     JSON.stringify(settings?.modes))
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
@@ -1053,7 +1054,7 @@ async function hostPart() {
   }
 
   // ---- the test widget: the template, with its count at 3 ----
-  const template = await call('widget_template', { slug: SLUG, title: 'Main Check' })
+  const template = legacyTemplate(SLUG, 'Main Check')
   const files = template.body?.files ?? []
   const dir = join(work, 'agent', SLUG)
   for (const file of files) {
