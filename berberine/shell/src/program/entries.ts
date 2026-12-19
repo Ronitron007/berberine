@@ -15,8 +15,9 @@ import { Col, Table } from '../components/table.tsx'
 import { TextContent } from '../components/text-content.tsx'
 import { BarChart, LineChart, Series } from './charts.tsx'
 import { Button, Checkbox, Combobox, Input, Select, Slider } from './controls.tsx'
-import { Empty, Stat } from './facts.tsx'
-import { Card, Dialog, List, Popover, Row } from './layout.tsx'
+import { Avatar, ClampedText, Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
+import { Icon } from './icon.tsx'
+import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
 
 type Entry = LibraryDefinition['components'][number]
 
@@ -31,13 +32,16 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
   return [
     {
       name: 'Layout',
-      entries: [Card, Row, List, Dialog, Popover, Separator],
-      notes: [`A Node is each component of this guide except ${INNER.join(' and ')}. A plain string is not a Node: put it in TextContent.`],
+      entries: [Card, Row, List, ListRow, Dialog, Popover, Separator],
+      notes: [`A Node is each component of this guide except ${INNER.join(' and ')}. A plain string is not a Node: put it in Text.`],
     },
     {
       name: 'Text and facts',
-      entries: [CardHeader, TextContent, Stat, Badge, Progress, Alert, Empty],
-      notes: [],
+      entries: [CardHeader, Text, Icon, Avatar, StatusDot, StatusLine, TimeText, ClampedText, Stat, Badge, Progress, Alert, Empty, Skeleton, KeyValue, Message],
+      notes: [
+        'icon, of Icon, Avatar, Empty, and the avatar of Message: a Lucide name, such as "trash-2". A name that Lucide does not have draws nothing.',
+        'A time, of TimeText and Message: an ISO text, such as "2026-12-17T09:30:00Z", or the milliseconds since 1970.',
+      ],
     },
     {
       name: 'Controls',
@@ -58,20 +62,28 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
   ]
 }
 
+/** The entries that a program can still use, and that the guide does not list (`kit_in_programs.names`). */
+const HIDDEN: Entry[] = [TextContent]
+
 /** Each entry of the catalog. */
-export const entries = (): Entry[] => groups().flatMap((group) => group.entries)
+export const entries = (): Entry[] => [...groups().flatMap((group) => group.entries), ...HIDDEN]
 
 /** The groups as OpenUI takes them. */
 export const entryGroups = (): ComponentGroup[] =>
   groups().map(({ name, entries: members, notes }) => ({ name, components: members.map((entry) => entry.name), notes }))
 
 /**
- * The schema of a `children` argument: each Node. The guide prints the list as `Node`.
+ * The schema of one Node, such as the leading of a ListRow. The guide prints it as `Node`.
  * Each argument gets a union of its own. zod moves a union that is in a circle out of the JSON schema of its argument, and
- * then the parser of OpenUI takes a string in the children with no error.
+ * then the parser of OpenUI takes a string in the place of a Node with no error.
  */
-export function nodes(): z.ZodArray<z.ZodUnion<Entry['ref'][]>> {
+export function node(): z.ZodUnion<Entry['ref'][]> {
   const union = z.union(entries().filter((entry) => !INNER.includes(entry.name)).map((entry) => entry.ref))
   tagSchemaId(union, 'Node')
-  return z.array(union)
+  return union
+}
+
+/** The schema of a `children` argument: each Node, in a list of its own (see `node`). */
+export function nodes(): z.ZodArray<z.ZodUnion<Entry['ref'][]>> {
+  return z.array(node())
 }

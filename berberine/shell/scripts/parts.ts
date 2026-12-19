@@ -50,7 +50,7 @@ function commentOf(source: ts.SourceFile, name: string): ts.JSDoc | undefined {
 }
 
 /** The units that add the entries of the parts with no entry yet (`kit_in_programs.plan.units`). */
-const UNITS = ['programs.facts', 'programs.controls', 'programs.frame']
+const UNITS = ['programs.controls', 'programs.frame']
 
 /** What is wrong with the tag `@program` of a comment (`kit_in_programs.check`), or undefined. */
 function programProblem(comment: ts.JSDoc | undefined): string | undefined {

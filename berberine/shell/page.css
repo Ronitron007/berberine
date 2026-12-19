@@ -24,6 +24,8 @@
 @source "./src/ui";
 @source "./src/components";
 @source "./src/program";
+/* The icon data holds Lucide names, such as "table" and "underline", which are also Tailwind classes. */
+@source not "./src/program/icon-data.js";
 @source "./src/charts-impl.tsx";
 @source "../widget-kit/src";
 

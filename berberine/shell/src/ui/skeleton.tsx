@@ -23,7 +23,7 @@ export interface SkeletonShapeProps {
 
 /**
  * Shows the layout before its data is there. Take it away when the data comes. For an error or no data, use Alert or Empty.
- * @program later: programs.facts
+ * @program Skeleton
  */
 function Skeleton({ label, children, className }: SkeletonProps) {
   // A region that comes into the page with its text is silent, so the region of UI SDK says it.

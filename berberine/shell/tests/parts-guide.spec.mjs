@@ -70,13 +70,14 @@ describe('the list of the parts', () => {
     const part = (name, tag) => { writeFileSync(join(ui, `${name}.tsx`), `/** A part. ${tag} */\nfunction Part() { return null }\nexport { Part }\n`) }
     part('right-name', '@program Stat')
     part('right-none', '@program none: It holds a drawing.')
-    part('right-later', '@program later: programs.facts')
+    part('right-later', '@program later: programs.controls')
     const good = run('--ui', ui)
     expect(good.status, good.out).toBe(0)
     part('no-tag', '')
     part('wrong-name', '@program Stat, Statt')
     part('no-reason', '@program none:')
     part('no-unit', '@program later: some day')
+    part('landed-unit', '@program later: programs.facts')
     part('no-name', '@program')
     part('two-tags', '@program Stat @program Badge')
     const bad = run('--ui', ui)
@@ -86,6 +87,7 @@ describe('the list of the parts', () => {
       'wrong-name.tsx has `@program Stat, Statt`, and the catalog has no entry "Statt".',
       'no-reason.tsx has `@program none` with no reason.',
       'no-unit.tsx has `@program later` with no unit of the plan',
+      'landed-unit.tsx has `@program later` with no unit of the plan',
       'no-name.tsx has an empty tag @program.',
       'two-tags.tsx has more than one tag @program.',
       '@program none: <reason>',
