@@ -102,12 +102,20 @@ When you build the widget:
 - An empty Slot shows one line with an example request, for example "Ask for a dirtier bass".
 - The engine works when the Slot is empty or broken.
 
-The setup:
-- In src/index.ts, the runtime gives the actions: actions: ctx.slot.actions(PORTS, ABOUT). PORTS is the list of ports. ABOUT tells an agent in two sentences what the widget is. The types Port and SlotState are in berberine:widget, and initialState has the shape SlotState. A widget with a Slot needs no other import in src/.
-- In the page, import { SlotFrame, PortsContext, useSlotPorts, usePort, isSlotData } from '@berberine/shell/slot'.
-- useSlotPorts(data, 'main') gives the ports from the answer of the query get. Put PortsContext around the page, so the engine, your fixed controls, and the Slot use the same ports.
-- Then put <SlotFrame data={data} id="main" hint="Ask for a dirtier bass" /> below the engine.
-- Make the engine one time, and let it read the ports as they change. Do not make it again when data changes: that stops the sound or the picture.
+The setup in src/index.ts. The runtime gives ctx.slot, so import nothing for it:
+  initialState: ctx.slot.start(PORTS),
+  actions: ctx.slot.actions(PORTS, ABOUT),
+PORTS is a Port[] (the type is in berberine:widget). ABOUT tells an agent in two sentences what the widget is.
+
+The setup in the page, where s is the answer of the query get:
+  import { SlotFrame, PortsContext, useSlotPorts } from '@berberine/shell/slot'
+  const ports = useSlotPorts(s)
+  <PortsContext.Provider value={ports}>
+    <Engine />
+    <SlotFrame data={s} id="main" hint="Ask for a dirtier bass" />
+  </PortsContext.Provider>
+- The engine and your fixed controls read a port with usePort(id), from the same import.
+- Make the engine one time. Do not make it again when s changes: that stops the sound or the picture.
 - Do not copy the files of a Slot from another widget.
 
 When you draw in the Slot:
