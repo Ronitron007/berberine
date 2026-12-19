@@ -239,7 +239,7 @@ The spec settles the shape, but four structural facts are inferred from reading 
    - **Allowed imports:** every `@berberine/...` module the guide imports is on `ALLOWED` (`page-gate.ts`).
    - **Real exports:** every name the guide imports from `@berberine/shell/slot` is an export of `berberine/shell/src/slot/index.tsx`. Today that list is `SlotFrame, useSlotPorts, isSlotData, PortsContext, usePort, usePorts, useValues, Ports, KnobView` and the other Views, plus the `SlotData`/`Value`/`Values`/`Port` types.
    - **Real host API:** every `ctx.slot.<name>` in the guide is a member of the `Slot` interface in `mcp/widget/widget.d.ts` (`start`, `actions`, `check`).
-   - **Budget:** the design field is at most 4,000 characters.
+   - **Budget:** the Slot section of the design field is at most 4,000 characters. The rest of the design field keeps its own limit of 5,000, so the whole field is at most 9,000. These are the limits in PR 483 and `design-guide.test.ts`. An earlier version of this plan applied the 4,000 cap to the whole design field. That was wrong (Codex, Agent Board #24).
 3. **Align the text with the built API.**
    - **Host.** `ctx.slot.actions(PORTS, ABOUT)` returns an **array**, so a widget's own actions are spread after it: `actions: [...ctx.slot.actions(PORTS, ABOUT), myAction]`. `inject` stays `['widgets','timer']`.
    - **Page.** `library.tsx` guards with `isSlotData(s)`. The view does `const ports = useSlotPorts(s)` (it returns `Ports` only, with no `call`), then `<PortsContext.Provider value={ports}>…<SlotFrame data={s} id="main" hint="…" /></PortsContext.Provider>`. Fixed UI reads ports with `usePort(id)`/`useValues()` or uses `KnobView`.
