@@ -16,7 +16,7 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { Domain, KvTable } from '@deepseek-ai/dsh-storage-domain'
 import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
+import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, slugOfRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
@@ -215,6 +215,24 @@ export interface WidgetScope<S> extends AttentionScope {
   update(fn: (state: S) => S): Promise<S>
   /** Aborted at the timeout of the call. */
   readonly signal: AbortSignal
+  /**
+   * spike data_identity: the data providers of this widget, or undefined when no broker runs. The runtime binds it to
+   * the slug and the Loader row of the running call, so a handler never names itself and can not name another widget.
+   */
+  readonly data: WidgetData | undefined
+}
+
+/** spike data_identity: one widget's view of the data broker. The broker owns grants and credentials. */
+export interface WidgetData {
+  status(): Promise<unknown>
+  requestGrant(operations: readonly string[]): Promise<unknown>
+  read(operation: string, args?: unknown): Promise<unknown>
+  revokeGrant(): Promise<unknown>
+}
+
+/** spike data_identity: the service `dataProviders`, as the runtime sees it. */
+export interface DataBroker {
+  forWidget(slug: string, row: string): WidgetData
 }
 
 /** One action of a widget. `args` is checked before the queue. */
@@ -1567,6 +1585,12 @@ export function apply(ctx: Context, config: Config): void {
         return write(entry, fn, run)
       },
       signal: run.signal, attention: () => { attention.mark(run, action) },
+      // spike data_identity: the identity comes from the entry of this call (its slug and its Loader row), not from the
+      // handler. The page route and widget_call both end here, so one path serves the page and the agents.
+      // A row whose id names another slug gets no data, so a row can not take the grants of a slug by registering it.
+      data: entry.registration.row === undefined || slugOfRow(entry.registration.row) !== entry.slug
+        ? undefined
+        : (ctx.get('dataProviders') as DataBroker | undefined)?.forWidget(entry.slug, rowId(entry.registration.row)),
     }
     const late = `${entry.slug}.${action.name} took longer than ${String(timeoutMs)} ms`
     let timer: ReturnType<typeof setTimeout> | undefined

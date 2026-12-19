@@ -18,6 +18,16 @@ declare module 'berberine:widget' {
     /** Aborted at the timeout of the call. */
     readonly signal: AbortSignal
     /**
+     * spike data_identity: the data of this widget (Gmail and others), when the operator granted it. The runtime binds
+     * it to this widget. A handler never names itself. The widget never sees a key or a token.
+     */
+    readonly data: {
+      status(): Promise<unknown>
+      requestGrant(operations: readonly string[]): Promise<unknown>
+      read(operation: string, args?: unknown): Promise<unknown>
+      revokeGrant(): Promise<unknown>
+    } | undefined
+    /**
      * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
      * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
      * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the

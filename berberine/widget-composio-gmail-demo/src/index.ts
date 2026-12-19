@@ -5,8 +5,8 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
-import type { DataProviderBinding } from '@berberine/data-providers'
-import type {} from '@berberine/widgets'
+import type { GrantStatusView, ReadResult } from '@berberine/data-providers'
+import type { WidgetScope } from '@berberine/widgets'
 import { z } from 'zod'
 
 export interface DemoState {
@@ -29,7 +29,7 @@ revoke = Mutation("revoke", {})
 `
 
 export const name = 'berberine-widget-composio-gmail-demo'
-export const inject = ['widgets', 'dataProviders']
+export const inject = ['widgets']
 
 export interface Config {}
 export const Config: Schema<Config> = Schema.object({})
@@ -46,63 +46,40 @@ function withError(state: DemoState, error: string): DemoState {
   return { ...state, error }
 }
 
-function connectHandler(bound: DataProviderBinding) {
-  return async (_args: Record<string, never>, w: { update: (fn: (state: DemoState) => DemoState) => unknown }) => {
-    try {
-      const status = await bound.requestGrant()
-      return w.update((state) => ({
-        ...state,
-        status: status.status,
-        ...(status.lastError === undefined ? {} : { error: status.lastError }),
-      }))
-    } catch (error) {
-      return w.update((state) => ({ ...withError(state, errorText(error)), status: 'not_granted' }))
-    }
+type Scope = WidgetScope<DemoState>
+
+/** spike data_identity: `w.data` is bound to this widget by the runtime; the widget never names itself. */
+function dataOf(w: Scope): NonNullable<Scope['data']> {
+  if (w.data === undefined) throw Object.assign(new Error('no data broker runs'), { code: 'unavailable' })
+  return w.data
+}
+
+async function connect(_args: Record<string, never>, w: Scope) {
+  try {
+    const status = await dataOf(w).requestGrant(['gmail.messages.list']) as GrantStatusView
+    return w.update((state) => ({ ...state, status: status.status, ...(status.lastError === undefined ? {} : { error: status.lastError }) }))
+  } catch (error) {
+    return w.update((state) => ({ ...withError(state, errorText(error)), status: 'not_granted' }))
   }
 }
 
-function refreshHandler(bound: DataProviderBinding) {
-  return async (_args: Record<string, never>, w: { update: (fn: (state: DemoState) => DemoState) => unknown }) => {
-    try {
-      const result = await bound.read('gmail.messages.list', { maxResults: 10 })
-      const status = await bound.status()
-      const next: DemoState = {
-        status: status.status,
-        messages: result.messages.map((m) => ({
-          id: m.id,
-          subject: m.subject,
-          from: m.from,
-          date: m.date,
-          snippet: m.snippet,
-        })),
-      }
-      return w.update(() => next)
-    } catch (error) {
-      return w.update((state) => withError(state, errorText(error)))
-    }
+async function refresh(_args: Record<string, never>, w: Scope) {
+  try {
+    const result = await dataOf(w).read('gmail.messages.list', { maxResults: 10 }) as ReadResult
+    const status = await dataOf(w).status() as GrantStatusView
+    const messages = result.messages.map(m => ({ id: m.id, subject: m.subject, from: m.from, date: m.date, snippet: m.snippet }))
+    return w.update(() => ({ status: status.status, messages }))
+  } catch (error) {
+    return w.update((state) => withError(state, errorText(error)))
   }
 }
 
-function revokeHandler(bound: DataProviderBinding) {
-  return async (_args: Record<string, never>, w: { update: (fn: (state: DemoState) => DemoState) => unknown }) => {
-    const status = await bound.revokeGrant()
-    const next: DemoState = {
-      status: status.status,
-      messages: [],
-      ...(status.lastError === undefined ? {} : { error: status.lastError }),
-    }
-    return w.update(() => next)
-  }
+async function revoke(_args: Record<string, never>, w: Scope) {
+  const status = await dataOf(w).revokeGrant() as GrantStatusView
+  return w.update(() => ({ status: status.status, messages: [], ...(status.lastError === undefined ? {} : { error: status.lastError }) }))
 }
 
 export function apply(ctx: Context): void {
-  const bound = ctx.dataProviders.bind({
-    kind: 'first-party-widget',
-    id: widgetSlugs[0],
-    pluginId: '@berberine/widget-composio-gmail-demo',
-    sourcePackage: '@berberine/widget-composio-gmail-demo',
-  }, ['gmail.messages.list'])
-
   ctx.widgets.register({
     slug: widgetSlugs[0],
     title: 'Gmail (Composio)',
@@ -111,9 +88,9 @@ export function apply(ctx: Context): void {
     initialState: { status: 'not_granted', messages: [] as DemoState['messages'] } satisfies DemoState,
     actions: [
       { name: 'get', kind: 'query', handler: (_args, w) => w.state },
-      { name: 'connect', kind: 'mutation', args: z.object({}), handler: connectHandler(bound) },
-      { name: 'refresh', kind: 'mutation', args: z.object({}), handler: refreshHandler(bound) },
-      { name: 'revoke', kind: 'mutation', args: z.object({}), handler: revokeHandler(bound) },
+      { name: 'connect', kind: 'mutation', args: z.object({}), handler: connect },
+      { name: 'refresh', kind: 'mutation', args: z.object({}), handler: refresh },
+      { name: 'revoke', kind: 'mutation', args: z.object({}), handler: revoke },
     ],
   })
 }

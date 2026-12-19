@@ -49,6 +49,22 @@ Implication for data providers: do **not** put Composio or secrets on the page c
 | Key scopes | Project keys can authorize and execute; do not assume execute-only. Scope empirics deferred |
 | Isolation | No secret isolation between host plugins; policy only (council) |
 
+## Calls on credentials and identity `composio_dp_spike.calls`
+
+Written by Claude on 2026-12-19 after a read of the code, for the operator to accept or reject.
+
+### The Credentials plugin keeps keys out of config, not away from widget code `composio_dp_spike.calls.credentials`
+
+`ctx.credentials` (`packages/credentials/*`) stores a value under a name in `$DSH_HOME/.credentials.yaml`, mode 0600, with the process environment as a fallback. That keeps keys out of settings files, logs, and UI views. It does not keep a key from code in the Host: `resolve(ref)` has no caller check, the file is readable by the same OS user, and the Host is a plain child Node process (`apps/desktop/src/host-process.ts`, no permission flags, the environment of Electron main). Each widget row and each agent row runs in that process (`berberine/widgets/src/isolation.ts` only names the row for crash blame). An agent with the mode `create` ships host code through `widget_install`. So an agent can read the Composio key with one install: guarding the agents without guarding the code they write does not hold for keys.
+
+Call: the key leaves the Host. Electron main holds it (Keychain through `safeStorage`) and runs the live `ComposioAdapter`; the Host gets an adapter that asks main over the host IPC channel. Code in the Host can then still ask for data, but it never holds the key. Not built in this spike.
+
+### Identity comes from the runtime, not from the caller `composio_dp_spike.calls.identity`
+
+`bind(requester)` let each caller name itself. The spike branch removes it from `ctx.dataProviders`. A handler gets `w.data`, which the widget runtime binds to the slug and the Loader row of the call it runs (`berberine/widgets/src/index.ts` `execute`). The page route and `widget_call` both end there, so one path serves the page and the agents. A row whose id names another slug gets no `w.data`. A grant names the row that the operator allowed, so a new install of the slug asks again (`runtime.ts` `requestGrant`).
+
+This stops honest code from using another widget's grant. It does not stop host code that sets out to break the runtime, because it shares the process.
+
 ## What shipped in this spike `composio_dp_spike.ship`
 
 1. **`@berberine/data-providers`** — Cordis service `ctx.dataProviders` with typed catalog (`gmail.messages.list`), `grants.json`, injectable consent + browser, fake/live Composio adapters, `bind()` for first-party widgets, agent widgets, and agents.

@@ -142,7 +142,9 @@ export class DataProvidersRuntime {
 
     const run = (async (): Promise<GrantStatusView> => {
       const existing = await this.store.get(requester.kind, requester.id)
-      if (existing?.status === 'ready' && sameOperations(existing.operations, operations) && existing.accountId !== undefined) {
+      // spike data_identity: a grant names the Loader row that the operator allowed; a new row (a new install) asks again.
+      if (existing?.status === 'ready' && existing.pluginId === requester.pluginId
+        && sameOperations(existing.operations, operations) && existing.accountId !== undefined) {
         return viewOf(existing, operations)
       }
 
