@@ -181,6 +181,9 @@ export class Ports {
     this.settle()
   }
 
+  /** The page no longer owns the pending measurement. */
+  cancelMeasurement(): void { clearTimeout(this.readingTimer) }
+
   /** New readings of the engine. The host gets them 400 ms after the last change. */
   measure(readings: Record<string, string>): void {
     if (this.call === null) throw new Error(NO_PORTS)

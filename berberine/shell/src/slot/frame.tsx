@@ -38,7 +38,7 @@ function Refresh({ ids }: { ids: RefObject<string[]> }) {
   return null
 }
 
-/** The renderer of one drawing. The guard around it keys it by name, so a new name gets new Look state. */
+/** The renderer of one drawing. A new revision ends gestures before the replacement controls take input. */
 function Drawn({ drawing, onError }: { drawing: Drawing, onError: (found: OpenUIError[]) => void }) {
   const tools = useToolProvider()
   const [looks] = useState(() => new Map<string, string[]>())
@@ -100,7 +100,7 @@ function Live({ drawing, rev, seenRev, id, hint }: { drawing: Drawing | undefine
   if (drawing === undefined) return <p className="sl-empty">{hint}</p>
   return (
     <SlotRunContext.Provider value={run}>
-      <Guard key={drawing.name} rev={rev} onBreak={onBreak}>
+      <Guard key={rev} rev={rev} onBreak={onBreak}>
         <Drawn drawing={drawing} onError={onError} />
       </Guard>
     </SlotRunContext.Provider>

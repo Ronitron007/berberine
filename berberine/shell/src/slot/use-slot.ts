@@ -54,11 +54,13 @@ export function useSlotPorts(data: SlotData): Ports {
   const call = useCall()
   const [ports] = useState(() => {
     const made = new Ports(call)
+    made.readings = { ...data.readings }
     made.sync(data, data.ports)
     return made
   })
   const { values, valuesRev, ports: list } = data
   useLayoutEffect(() => { ports.connect(call) }, [ports, call])
   useLayoutEffect(() => { ports.sync({ values, valuesRev }, list) }, [ports, values, valuesRev, list])
+  useLayoutEffect(() => () => { ports.cancelMeasurement() }, [ports])
   return ports
 }

@@ -106,6 +106,21 @@ describe('S5: a gesture on the page', () => {
   const knob = () => document.querySelector('[role=slider]')
   const shown = () => Number(knob().getAttribute('aria-valuenow'))
 
+  it('ignores moves and releases from a different pointer on the same knob', async () => {
+    const host = pageHost({ a: 20, b: 0 })
+    page(host, data(20, 1))
+    dragTo(knob(), 20, 60)
+    fire(knob(), 'pointerdown', 500, 2)
+    fire(knob(), 'pointermove', 470, 2)
+    fire(knob(), 'pointerup', 470, 2)
+    expect(shown()).toBe(60)
+    expect(host.sets()).toHaveLength(0)
+    fire(knob(), 'pointermove', 410, 1)
+    fire(knob(), 'pointerup', 410, 1)
+    await flush()
+    expect(host.sets()).toEqual([{ name: 'set', args: { values: { a: 80 } } }])
+  })
+
   it('keeps the live value over a stale sync, and sends exactly one set at the release', async () => {
     const host = pageHost({ a: 20, b: 0 })
     page(host, data(20, 1))
@@ -280,6 +295,35 @@ describe('S6: Compare in a drawing', () => {
     expect(now()).toEqual([50, 50, 50])
     await flush()
     expect(calls.filter((one) => one.name === 'set')).toEqual([])
+  })
+
+  it('finishes the old drag when an edit changes the knob port under the same name', async () => {
+    page(data(WITHOUT, 1))
+    await vi.waitFor(() => { expect(document.querySelector('.sl-knob')).not.toBeNull() })
+    dragTo(document.querySelector('.sl-knob'), 50, 80)
+    page(data('root = Card([Knob("b")])', 2))
+    await flush()
+    expect(calls.filter(one => one.name === 'set')).toEqual([{ name: 'set', args: { values: { a: 80 } } }])
+    fire(document.querySelector('.sl-knob'), 'pointermove', 400)
+    expect(ports.values.b).toBe(0)
+  })
+
+  it('restores saved readings when the page mounts', () => {
+    page({ ...data(WITHOUT, 1), readings: { level: 'saved' } })
+    expect(ports.readings).toEqual({ level: 'saved' })
+  })
+
+  it('cancels a pending measurement when the page unmounts', async () => {
+    await compare()
+    vi.useFakeTimers()
+    try {
+      act(() => { ports.measure({ level: 'old' }) })
+      render(null)
+      await vi.advanceTimersByTimeAsync(450)
+      expect(calls.filter(one => one.name === 'measured')).toEqual([])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('stops when a redraw takes Compare away', async () => {

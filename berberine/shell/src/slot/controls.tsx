@@ -54,47 +54,50 @@ function useKind<K extends Port['kind']>(id: string, kind: K): Extract<Port, { k
  * One gesture on ports: `start` holds them, and `end` commits them once. A second `end`, such as the lost capture after
  * a pointerup, does nothing. An unmount in the middle of a gesture ends it, so its last live value is saved.
  */
-function useGesture(): { active: () => boolean, start: (ids: string[]) => void, end: () => void } {
+function useGesture() {
   const ports = usePorts()
-  const held = useRef<string[] | undefined>(undefined)
-  const end = useCallback(() => {
-    const ids = held.current
-    if (ids === undefined) return
+  const held = useRef<{ pointer: number, ids: string[] } | undefined>(undefined)
+  const finish = useCallback(() => {
+    const gesture = held.current
+    if (!gesture) return
     held.current = undefined
-    ports.commit(ids)
+    ports.commit(gesture.ids)
   }, [ports])
-  useEffect(() => end, [end])
-  const start = (ids: string[]): void => {
-    if (held.current !== undefined) return
-    held.current = ids
+  useEffect(() => finish, [finish])
+  const start = (e: ReactPointerEvent<HTMLElement>, ids: string[], capture = true): boolean => {
+    if (held.current) return false
+    if (capture) e.currentTarget.setPointerCapture(e.pointerId)
+    else e.currentTarget.releasePointerCapture(e.pointerId)
+    held.current = { pointer: e.pointerId, ids }
     ports.hold(ids)
+    return true
   }
-  return { active: () => held.current !== undefined, start, end }
+  const active = (e: ReactPointerEvent<HTMLElement>): boolean => held.current?.pointer === e.pointerId
+  const end = (e: ReactPointerEvent<HTMLElement>): void => { if (active(e)) finish() }
+  return { active, start, end }
 }
 
 /** The pointer handlers that end a gesture. */
-const ends = (end: () => void) => ({ onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end })
+const ends = (end: (e: ReactPointerEvent<HTMLElement>) => void) => ({ onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end })
 
 /** A drag, the keys, and the wheel of one control with a value from 0 to 1. */
 export function useDial(ids: string[], read: () => number, write: (t: number) => void, travel = 150) {
   const ports = usePorts()
   const gesture = useGesture()
   const drag = useRef<{ x: number, y: number, t: number } | undefined>(undefined)
-  const end = (): void => { drag.current = undefined; gesture.end() }
   const nudge = (by: number): void => { ports.hold(ids); write(clamp(read() + by, 0, 1)); ports.commit(ids) }
   return {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-      e.currentTarget.setPointerCapture(e.pointerId)
+      if (!gesture.start(e, ids)) return
       drag.current = { x: e.clientX, y: e.clientY, t: read() }
-      gesture.start(ids)
     },
     onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
       const d = drag.current
-      if (d === undefined) return
+      if (d === undefined || !gesture.active(e)) return
       const moved = (d.y - e.clientY) + (e.clientX - d.x)
       write(clamp(d.t + moved / (e.shiftKey ? travel * 5 : travel), 0, 1))
     },
-    ...ends(end),
+    ...ends(gesture.end),
     onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
       const by = e.key === 'ArrowUp' || e.key === 'ArrowRight' ? 0.02 : e.key === 'ArrowDown' || e.key === 'ArrowLeft' ? -0.02 : e.key === 'PageUp' ? 0.1 : e.key === 'PageDown' ? -0.1 : e.key === 'Home' ? -1 : e.key === 'End' ? 1 : 0
       if (by !== 0) { e.preventDefault(); nudge(by) }
@@ -163,8 +166,8 @@ export function FaderView({ port, label, min, max }: NumberProps) {
       <span className="sl-fader-top"><span className="sl-name">{name}</span><span className="sl-value">{shown(v, def)}</span></span>
       <div className="sl-track" ref={track} role="slider" tabIndex={0} aria-label={name} aria-valuemin={range.min} aria-valuemax={range.max} aria-valuenow={v} aria-valuetext={shown(v, def)}
         onKeyDown={keys.onKeyDown} onDoubleClick={() => { ports.set({ [port]: def.start }) }}
-        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); gesture.start([port]); at(e) }}
-        onPointerMove={(e) => { if (gesture.active()) at(e) }} {...ends(gesture.end)}>
+        onPointerDown={(e) => { if (gesture.start(e, [port])) at(e) }}
+        onPointerMove={(e) => { if (gesture.active(e)) at(e) }} {...ends(gesture.end)}>
         <span className="sl-fill" style={{ width: `${String(toUnit(v, range) * 100)}%` }} />
         <span className="sl-thumb" style={{ left: `${String(toUnit(v, range) * 100)}%` }} />
       </div>
@@ -199,8 +202,8 @@ export function PadView({ x, y, edges }: { x: string, y: string, edges: string[]
         const dy = e.key === 'ArrowUp' ? 0.03 : e.key === 'ArrowDown' ? -0.03 : 0
         if (dx !== 0 || dy !== 0) { e.preventDefault(); ports.hold([x, y]); write(tx + dx, ty + dy); ports.commit([x, y]) }
       }}
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); gesture.start([x, y]); at(e) }}
-      onPointerMove={(e) => { if (gesture.active()) at(e) }} {...ends(gesture.end)}>
+      onPointerDown={(e) => { if (gesture.start(e, [x, y])) at(e) }}
+      onPointerMove={(e) => { if (gesture.active(e)) at(e) }} {...ends(gesture.end)}>
       <span className="sl-edge sl-left">{left}</span><span className="sl-edge sl-right">{right}</span>
       <span className="sl-edge sl-bottom">{bottom}</span><span className="sl-edge sl-top">{top}</span>
       <i className="sl-line-x" style={{ left: `${String(tx * 100)}%` }} /><i className="sl-line-y" style={{ top: `${String((1 - ty) * 100)}%` }} />
@@ -317,17 +320,16 @@ export function RollView({ port, label, playing }: { port: string, label?: strin
   const rows = useMemo(() => (def === undefined ? [] : Array.from({ length: def.max - Math.max(def.min < 0 ? 0 : 1, def.min) + 1 }, (_, i) => def.max - i)), [def])
   if (def === undefined) return <Missing id={port} want="steps" />
   const put = (column: number, next: number): void => { const now = ports.values[port]; if (Array.isArray(now)) ports.live({ [port]: now.map((v, i) => (i === column ? next : v)) }) }
-  const end = (): void => { paint.current = undefined; gesture.end() }
   // The cells give the pointer back at pointerdown, so a drag paints across them: the roll ends at up, leave, and cancel.
   return (
-    <div className="sl-roll" onPointerUp={end} onPointerLeave={end} onPointerCancel={end}>
+    <div className="sl-roll" onPointerUp={gesture.end} onPointerLeave={gesture.end} onPointerCancel={gesture.end}>
       <span className="sl-name">{label ?? def.label}</span>
       <div className="sl-grid" style={{ gridTemplateColumns: `repeat(${String(def.length)}, minmax(0, 1fr))` }}>
         {rows.flatMap((row) => steps.map((v, column) => (
           <button key={`${String(row)}-${String(column)}`} type="button" aria-label={`step ${String(column + 1)}, ${String(row)}`} aria-pressed={v === row}
             className={column === playing ? 'sl-now' : undefined} data-beat={column % 4 === 0 ? '' : undefined}
-            onPointerDown={(e) => { e.currentTarget.releasePointerCapture(e.pointerId); gesture.start([port]); const next = v === row ? def.min : row; paint.current = next; put(column, next) }}
-            onPointerEnter={() => { if (paint.current !== undefined) put(column, paint.current === def.min ? def.min : row) }} />
+            onPointerDown={(e) => { if (!gesture.start(e, [port], false)) return; const next = v === row ? def.min : row; paint.current = next; put(column, next) }}
+            onPointerEnter={(e) => { if (gesture.active(e) && paint.current !== undefined) put(column, paint.current === def.min ? def.min : row) }} />
         )))}
       </div>
     </div>
