@@ -180,7 +180,7 @@ describe('start: the nested start state of a slot widget', () => {
     const slot = createSlot({ catalog, running: () => undefined })
     const state = slot.start(PORTS, { first: { name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])' } })
     expect(state.slots.main).toEqual({
-      drawings: [{ name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])', before: state.values, validated: true, validationErrors: [] }],
+      drawings: [{ name: 'First', text: 'root = Card([Knob("cutoff"), OnOff("arrows")])', before: state.values, checkedAgainst: expect.any(String), validated: true, validationErrors: [] }],
       open: 'First', rev: 1, seen: { rev: 0, errors: [] },
     })
   })
@@ -191,4 +191,9 @@ describe('start: the nested start state of a slot widget', () => {
     expect(() => blind.start(PORTS, { first: { name: 'First', text: 'root = Card([Knob("cutoff")])' } })).toThrow(/^slot-catalog-unavailable/)
     expect(blind.start(PORTS).slots.main?.rev).toBe(1)
   })
+})
+
+it.each(['', 'A'.repeat(41)])('refuses an unusable first drawing name %j', (name) => {
+  const slot = createSlot({ catalog, running: () => undefined })
+  expect(() => slot.start([], { first: { name, text: 'root = Card([])' } })).toThrow(/name/)
 })

@@ -22,10 +22,10 @@ export const isFlat = (state: unknown): state is FlatState =>
  * One drawing of the flat state, with the verdict of `check`. A drawing that passes after the rename of `Toggle` keeps the
  * new text. A drawing that fails keeps its text as it was, with the errors.
  */
-function upgrade(drawing: FlatState['drawings'][number], check: (text: string) => Check): Drawing {
+function upgrade(drawing: FlatState['drawings'][number], check: (text: string) => Check, checkedAgainst?: string): Drawing {
   const renamed = renameToggle(drawing.text).text
   const result = check(renamed)
-  return { name: drawing.name, text: result.ok ? renamed : drawing.text, before: drawing.before, validated: result.ok, validationErrors: result.errors }
+  return { ...(checkedAgainst === undefined ? {} : { checkedAgainst }), name: drawing.name, text: result.ok ? renamed : drawing.text, before: drawing.before, validated: result.ok, validationErrors: result.errors }
 }
 
 /**
@@ -33,12 +33,12 @@ function upgrade(drawing: FlatState['drawings'][number], check: (text: string) =
  * each drawing. Values, readings, the open drawing, the rev, what the page saw, and each `before` snapshot stay.
  * @param check - checks the text of one drawing. Only flat state calls it.
  */
-export function normalize(stored: SlotState | FlatState, check: (text: string) => Check): SlotState {
+export function normalize(stored: SlotState | FlatState, check: (text: string) => Check, checkedAgainst?: string): SlotState {
   if (isNested(stored)) return stored
   return {
     values: stored.values,
     valuesRev: 0,
     ...(stored.readings === undefined ? {} : { readings: stored.readings }),
-    slots: { main: { drawings: stored.drawings.map((drawing) => upgrade(drawing, check)), open: stored.open, rev: stored.slotRev, seen: stored.seen } },
+    slots: { main: { drawings: stored.drawings.map((drawing) => upgrade(drawing, check, checkedAgainst)), open: stored.open, rev: stored.slotRev, seen: stored.seen } },
   }
 }

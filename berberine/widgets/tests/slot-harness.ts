@@ -90,7 +90,7 @@ export interface SlotRuntime {
   /** Wait until `slug` is live, and its seed write landed. */
   live(slug: string): Promise<void>
   /** Register a slot widget with `ctx.slot.start(ports)` and `ctx.slot.actions(ports, about)`, and wait for its seed. */
-  widget(slug: string, options?: { ports?: Port[], extra?: WidgetAction<unknown>[] }): Promise<void>
+  widget(slug: string, options?: { ports?: Port[], extra?: WidgetAction<unknown>[], first?: { name: string, text: string } }): Promise<void>
   call(slug: string, action: string, args?: unknown, requestId?: string): Promise<CallOutcome>
   answer<T>(slug: string, action: string, args?: unknown): Promise<T>
   data(slug: string): Promise<SlotData>
@@ -171,12 +171,12 @@ export function slotRuntime(): SlotRuntime {
       await one.runtime?.restart()
     },
     live: seeded,
-    async widget(slug, { ports = PORTS, extra = [] } = {}) {
+    async widget(slug, { ports = PORTS, extra = [], first } = {}) {
       const fiber = live().plugin({
         name: slug,
         inject: ['widgets'],
         apply(owner: Context) {
-          owner.widgets.register({ slug, title: slug, program: 'root = Card([])', initialState: owner.slot.start(ports), actions: [...owner.slot.actions(ports, `The ${slug} widget.`), ...extra] })
+          owner.widgets.register({ slug, title: slug, program: 'root = Card([])', initialState: owner.slot.start(ports, first ? { first } : {}), actions: [...owner.slot.actions(ports, `The ${slug} widget.`), ...extra] })
         },
       })
       await fiber.await()

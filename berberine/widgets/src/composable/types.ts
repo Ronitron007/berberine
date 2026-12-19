@@ -21,10 +21,10 @@ export type Port =
   | (PortBase & { kind: 'steps', length: number, min: number, max: number, start: number[] })
 
 /**
- * One drawing of a slot. `validated` is the verdict of the host check. Only a drawing of the old flat state can have
- * `validated: false`, and the page never mounts such a drawing.
+ * One drawing of a slot. `validated` is the verdict of the host check. A saved verdict can become stale when the
+ * registration changes. checkedAgainst belongs to storage only.
  */
-export interface Drawing { name: string, text: string, before: Values, validated: boolean, validationErrors: string[] }
+export interface Drawing { name: string, text: string, before: Values, validated: boolean, validationErrors: string[], checkedAgainst?: string }
 
 /** One slot: its drawings, the open drawing, its rev, and what the page reported for a rev. */
 export interface SlotView { drawings: Drawing[], open: string, rev: number, seen: { rev: number, errors: string[] } }

@@ -74,6 +74,10 @@ interface Kit {
   readonly ports: readonly Port[]
   /** The nested state. Throws for state of another shape, and for flat state while the catalog is unavailable. */
   current(state: unknown): SlotState
+  /** Current registration and port ids for a saved verdict. */
+  signature(): string
+  /** Page view of the saved drawings, checked against the running widget. */
+  read(state: unknown): SlotState
   /** The check of a drawing with the ports of the widget and the actions of the running call. */
   check(text: string): Check
   /** The id of a slot: `main` for none. Throws for an id that the widget does not have. */
@@ -81,18 +85,53 @@ interface Kit {
   readonly slots: readonly string[]
 }
 
+/** Only the action names, kinds and port ids affect registration-dependent checks. */
+function signature(actions: ActionKinds, ids: readonly string[]): string {
+  return JSON.stringify([Array.from(actions.keys()).sort().map(name => [name, actions.get(name)?.kind]), [...ids].sort()])
+}
+
 function kitOf(env: SlotEnv, ports: readonly Port[], slots: readonly string[]): Kit {
   const ids = ports.map((port) => port.id)
   const check = (text: string): Check => validate(readyCatalog(env.catalog), text, { ports: ids, actions: kindsOf(env) })
+  // Each kit belongs to one catalog and port list. Keep only the last six results for this registration.
+  const cache = new Map<string, Check>()
+  let previous = ''
+  const readDrawing = (drawing: Drawing, key: string): Drawing => {
+    const { checkedAgainst, ...visible } = drawing
+    if (!env.catalog.ok) {
+      if (drawing.validated && checkedAgainst === key) return visible
+      return { ...visible, validated: false, validationErrors: [unavailableText(env.catalog.reason)] }
+    }
+    let result = cache.get(drawing.text)
+    if (!result) {
+      result = check(drawing.text)
+      if (cache.size >= MAX_DRAWINGS) cache.delete(cache.keys().next().value ?? '')
+      cache.set(drawing.text, result)
+    }
+    return { ...visible, validated: result.ok, validationErrors: [...result.errors] }
+  }
   return {
     ports,
     slots,
     check,
+    signature: () => signature(kindsOf(env), ids),
+    read(state) {
+      const now = this.current(state)
+      const key = this.signature()
+      if (key !== previous) {
+        cache.clear()
+        previous = key
+      }
+      const views = Object.entries(now.slots).map(([id, view]) => [
+        id, { ...view, drawings: view.drawings.map(drawing => readDrawing(drawing, key)) },
+      ])
+      return { ...now, slots: Object.fromEntries(views) }
+    },
     current(state) {
       if (isNested(state)) return state
       if (!isFlat(state)) throw new SlotRefusal('the state of this widget is not the state of a slot. Its initialState must be ctx.slot.start(PORTS).')
       readyCatalog(env.catalog)
-      return normalize(state, check)
+      return normalize(state, check, this.signature())
     },
     slot(id) {
       const chosen = id ?? 'main'
@@ -118,8 +157,8 @@ function named(view: SlotView, name: string): Drawing {
  * The slot with `text` as the drawing `name`, open, at the next rev. A new drawing, and a draw of an old name, takes the
  * values of now as its `before`. An edit keeps the `before` of the drawing.
  */
-function show(view: SlotView, values: Values, name: string, text: string, before: Values = values): SlotView {
-  const drawing: Drawing = { name, text, before, validated: true, validationErrors: [] }
+function show(view: SlotView, checkedAgainst: string, values: Values, name: string, text: string, before: Values = values): SlotView {
+  const drawing: Drawing = { name, text, before, checkedAgainst, validated: true, validationErrors: [] }
   const old = view.drawings.some((one) => one.name === name)
   const drawings = old ? view.drawings.map((one) => (one.name === name ? drawing : one)) : [...view.drawings, drawing].slice(-MAX_DRAWINGS)
   return { ...view, drawings, open: name, rev: view.rev + 1 }
@@ -135,7 +174,7 @@ const define = <A>(action: SlotAction<A>): SlotAction => action
 /** The queries: `get`, `guide`, and `look`. */
 function queries(env: SlotEnv, kit: Kit, about: string): SlotAction[] {
   return [
-    define({ name: 'get', kind: 'query', handler: (_args: unknown, w) => ({ ...kit.current(w.state), ports: [...kit.ports] }) }),
+    define({ name: 'get', kind: 'query', handler: (_args: unknown, w) => ({ ...kit.read(w.state), ports: [...kit.ports] }) }),
     define({
       name: 'guide', kind: 'query',
       handler: () => ({ guide: guideText(about, kit.ports, kit.slots, env.catalog.ok ? env.catalog.partsGuide : unavailableText(env.catalog.reason)) }),
@@ -143,7 +182,7 @@ function queries(env: SlotEnv, kit: Kit, about: string): SlotAction[] {
     define({
       name: 'look', kind: 'query', args: z.object({ slot: SLOT }).describe('what the slot shows now, and what the host and the page found'),
       handler: ({ slot }, w) => {
-        const state = kit.current(w.state)
+        const state = kit.read(w.state)
         const view = viewOf(state, kit.slot(slot))
         const drawing = view.drawings.find((one) => one.name === view.open)
         const shown = view.seen.rev === view.rev
@@ -200,7 +239,7 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
         if (!result.ok) throw refusal(name, result.errors)
         const next = await w.update((state) => {
           const now = kit.current(state)
-          return withView(now, id, show(viewOf(now, id), now.values, name, screen))
+          return withView(now, id, show(viewOf(now, id), kit.signature(), now.values, name, screen))
         })
         return { rev: viewOf(next, id).rev, validated: true }
       },
@@ -221,7 +260,7 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
           const text = mergeChange(catalog, drawing.text, change)
           const result = kit.check(text)
           if (!result.ok) throw refusal(drawing.name, result.errors)
-          return withView(now, id, show(view, now.values, drawing.name, text, drawing.before))
+          return withView(now, id, show(view, kit.signature(), now.values, drawing.name, text, drawing.before))
         })
         return { rev: viewOf(next, id).rev, validated: true }
       },
@@ -285,9 +324,10 @@ export function slotActions(host: SlotHost, ports: readonly Port[], about: strin
  */
 export function startState(env: SlotEnv, ports: readonly Port[], first?: { name: string, text: string }): SlotState {
   if (first !== undefined) {
+    if (!NAME.safeParse(first.name).success) throw new SlotRefusal('the first drawing name must have 1 to 40 characters')
     const result = validate(readyCatalog(env.catalog), first.text, { ports: ports.map((port) => port.id), actions: kindsOf(env) })
     if (!result.ok) throw refusal(first.name, result.errors)
   }
-  const drawings: Drawing[] = first === undefined ? [] : [{ name: first.name, text: first.text, before: startValues(ports), validated: true, validationErrors: [] }]
+  const drawings: Drawing[] = first === undefined ? [] : [{ name: first.name, text: first.text, checkedAgainst: signature(kindsOf(env), ports.map(port => port.id)), before: startValues(ports), validated: true, validationErrors: [] }]
   return { values: startValues(ports), valuesRev: 0, slots: { main: { drawings, open: first?.name ?? '', rev: 1, seen: { rev: 0, errors: [] } } } }
 }

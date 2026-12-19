@@ -67,6 +67,31 @@ describe('S4: Query names a query and Mutation names a mutation, of the live act
     expect(await answer('synth', 'draw', { name: 'B', screen: text('Query("customQuery", {})') })).toEqual({ rev: 3, validated: true })
   })
 
+  it.each([true, false])('rechecks saved queries on restart and recovers when the query returns (catalog %s)', async (available) => {
+    const extra = [...CUSTOM]
+    const mutation = vi.fn(() => 'changed')
+    await host.boot()
+    await host.widget('synth', { extra })
+    const screen = text('Query("customQuery", {})')
+    await call('synth', 'draw', { name: 'A', screen })
+    const saved = structuredClone(record('synth')?.data)
+    if (!available) vi.stubEnv(SLOT_CATALOG_ENV, host.files.missing)
+    extra[1] = { name: 'customQuery', kind: 'mutation', handler: mutation }
+    await host.restart()
+    await host.live('synth')
+    const error = expect.stringMatching(available ? /names a mutation/ : /slot-catalog-unavailable/)
+    expect((await data('synth')).slots.main?.drawings[0]).toMatchObject({ text: screen, validated: false, validationErrors: [error] })
+    expect(await answer('synth', 'look')).toMatchObject({ validated: false, errors: [error] })
+    expect(mutation).not.toHaveBeenCalled()
+    await call('synth', 'measured', { readings: {} })
+    expect(record('synth')?.data).toMatchObject({ slots: (saved as { slots: object }).slots })
+    extra.splice(0, extra.length, ...CUSTOM)
+    await host.restart()
+    await host.live('synth')
+    expect((await data('synth')).slots.main?.drawings[0]).toMatchObject({ text: screen, validated: true, validationErrors: [] })
+    expect(await answer('synth', 'look')).toMatchObject({ validated: true, errors: [] })
+  })
+
   it('refuses an edit whose merged program brings in Query("reset")', async () => {
     await synth()
     await call('synth', 'draw', { name: 'A', screen: 'root = Card([a])\na = TextContent("x")' })
@@ -244,7 +269,7 @@ describe('S10: the first mutation stores the nested state in one write', () => {
       valuesRev: 0,
       readings,
       slots: { main: {
-        drawings: LAB.drawings.map((drawing, index) => ({ name: drawing.name, text: index === 1 ? OPEN_TEXT : drawing.text, before: drawing.before, validated: true, validationErrors: [] })),
+        drawings: LAB.drawings.map((drawing, index) => ({ name: drawing.name, text: index === 1 ? OPEN_TEXT : drawing.text, before: drawing.before, checkedAgainst: expect.any(String), validated: true, validationErrors: [] })),
         open: LAB.open, rev: 13, seen: { rev: 13, errors: [] },
       } },
     })
@@ -293,4 +318,15 @@ describe('the slot catalog is missing at the first read of flat state', () => {
     expect(storageRev('lab')).toBe(LAB_REV + 1)
     expect(record('lab')?.data).toMatchObject({ slots: { main: { drawings: [{ validated: true }, { validated: true, text: OPEN_TEXT }] } } })
   })
+})
+
+it('can open and drop a first drawing at the name limit', async () => {
+  await host.boot()
+  const first = { name: 'A'.repeat(40), text: 'root = Card([])' }
+  await host.widget('synth', { first })
+  await call('synth', 'draw', { name: 'B', screen: first.text })
+  await call('synth', 'open', { name: first.name })
+  expect((await data('synth')).slots.main?.open).toBe(first.name)
+  await call('synth', 'drop', { name: first.name })
+  expect((await data('synth')).slots.main?.open).toBe('B')
 })
