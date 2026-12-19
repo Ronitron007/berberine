@@ -63,6 +63,6 @@ Listening is a loop, not one call. While no widget_await call is held, nobody ac
 - On timeout, call widget_await again at once. Do not sleep, poll, or set timers.
 - Keep the loop until the task is done or the user tells you to stop. Then tell the user that you stopped.
 - The user does not know that widget_await exists. Do not build a widget that waits on you, and then end your turn.
-- The user gives input in the widget with its controls, or in its Slot, and you get the change. The user talks to you in your own chat, not in a chat box in the widget.
+- The user gives input any way the widget offers, such as its controls, its Slot, or typed text, and you get the change. Answer in the controls or the Slot by default. When an answer must be text, show it in a box that appears for the moment and then goes away, not in a lasting chat history.
 - Each round costs a turn of your model. If your client can run a sub-agent in the background, give the loop to a small, cheaper model: it calls widget_await until a change matches, then gives you that change and the cursor. Act, then start it again from that cursor.
 `

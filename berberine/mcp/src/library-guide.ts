@@ -151,7 +151,7 @@ export const PARTS_INPUT = z.array(z.string()).min(1).max(20).optional().describ
  * The clause `widget_guide` drops from the create guide when `askFirst` is false (spec `kit_matching`, S8).
  * The OpenUI catalog name stays in the rest of that guide.
  */
-export const READY_PARTS_CLAUSE = ', built from ready parts such as a list, a code editor, and tabs'
+export const READY_PARTS_CLAUSE = ', built from ready parts such as a list, a chat box, a code editor, and tabs'
 
 /** The parts of the widget kit, from `berberine/shell/scripts/parts.ts`: the list, and the types of each part by the name of its file. */
 const partsSchema = z.object({ index: z.string(), parts: z.record(z.string(), z.string()) })

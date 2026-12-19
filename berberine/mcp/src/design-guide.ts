@@ -36,8 +36,8 @@ A good widget answers "what needs me right now?" in two seconds. Read these rule
 
 ## Input from the user
 
-- The widget holds no chat with you. Do not add a Composer or a text box that sends messages to you: the user talks to you in your own chat.
-- Take input with controls: fixed buttons, or a Slot where you draw controls at run time. Then keep widget_await running, so you see what the user does.
+- The user gives input any way the widget offers: buttons, a Slot, or typed text in a Composer. Keep widget_await running, so you see it.
+- Put your answer in the controls or the Slot by default. When it must be text, show it in a box that appears for the moment and then goes away. Do not keep a growing chat history.
 
 ## Type, colour, and surface
 

@@ -1,6 +1,6 @@
 # Keep listening, and take input through slots `listen_loop`
 
-**Draft. 20 December 2026 (IST).** The operator asked for it on a voice call: agents that drive berberine must treat `widget_await` as a loop, a small helper agent should run that loop, and widgets must take the user's input through slots, not new chat composers.
+**Draft. 20 December 2026 (IST).** The operator asked for it on a voice call: agents that drive berberine must treat `widget_await` as a loop, a small helper agent should run that loop, and a widget's answers go into its slots, not into a chat log. He then said the Composer stays: the user may type, but the default output is not a text box with an answer.
 
 The per-client hold length and the progress pings are in a separate spec of the same night. This spec does not repeat them.
 
@@ -8,7 +8,7 @@ The per-client hold length and the progress pings are in a separate spec of the 
 
 An agent built a widget with a chat box. It wired the user's messages into state for `widget_await`, called it, and then ended its turn. The widget showed "Waiting for agent" and nothing came. The user does not know that `widget_await` exists, and should not need to.
 
-Two things went wrong. The agent stopped listening. And it built a second chat inside the widget, where the user already has a chat with the agent.
+Two things went wrong. The agent stopped listening. And the widget's output was a chat log of text answers, where slots and controls would serve better.
 
 ## The loop rule `listen_loop.rule`
 
@@ -26,12 +26,12 @@ Each round of the loop costs a turn of the agent's model. An idle round in a big
 
 This is advice only. The server does not know which model calls it, and needs no change for it.
 
-## Slots, not chat composers `listen_loop.slots`
+## Answers go in slots, not a chat log `listen_loop.slots`
 
-- The user talks to the agent in the agent's own chat. A widget holds no chat with the agent.
-- A widget takes input with controls: fixed buttons, or a Slot where the agent draws controls at run time (`@berberine/shell/slot`). The agent gets each change through `widget_await`.
-- The design guide has a section "Input from the user" with these two rules. The widget API guide and the create guide no longer give "a chat box" as an example of a ready part.
-- The part `Composer` stays in the kit. Other widgets may use it for text that is not a chat with the agent. Whether to remove it is the operator's choice.
+- Input stays open. The user gives input any way the widget offers: buttons, a Slot, or typed text in a `Composer`. The `Composer` part stays in the kit, and the guides still name "a chat box" as a ready part.
+- The output changes. By default the agent answers in the widget's controls or its Slot (`@berberine/shell/slot`), not as a text reply.
+- When an answer must be text, it shows in a box that appears for the moment and then goes away. The widget does not keep a growing chat history.
+- The design guide section "Input from the user" and the interact guide section "Keep listening" say this. The kit has no part for the short-lived box yet; a page builds it from its own parts.
 
 ## Presence `listen_loop.presence`
 
@@ -45,8 +45,7 @@ The MCP server can count held calls for each slug, in `widget_await` of `berberi
 |---|---|
 | `berberine/mcp/src/interact-guide.ts` | The loop rule and the helper advice in the server instructions, the tool description, the timeout `nextStep`, and the new section "Keep listening" |
 | `berberine/mcp/src/design-guide.ts` | The section "Input from the user" |
-| `berberine/mcp/src/index.ts`, `berberine/mcp/src/library-guide.ts` | "a chat box" removed from the ready-parts example |
-| `tools/widgets-mcp.mjs`, `berberine/mcp/tests/kit-tools.test.ts`, `docs/specs/kit-matching.md` | The same texts, where they are copied |
+| `tools/widgets-mcp.mjs` | The exact server instructions, where the check copies them |
 | `docs/specs/widget-turn-delivery.md` | Step 5 of `turn_delivery.consumer` points here |
 
 No check ran. The operator asked for no tests on this night.
@@ -57,4 +56,4 @@ No check ran. The operator asked for no tests on this night.
 |---|---|
 | Presence in the widget | The operator |
 | A server limit that stops an agent from ending its turn | None: the server can not see a turn |
-| Removing the part `Composer` | The operator |
+| A kit part for the short-lived answer box | A second widget that builds one |
