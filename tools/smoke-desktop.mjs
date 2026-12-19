@@ -21,10 +21,10 @@
  * its slug, removes it with widget_remove, and finds the window closed (widget.creation).
  * When the folder has page/, the install answer must have the render check gate (page-render) with no skipped warning,
  * and the built page in the profile (agent_library.build_gate). With DSH_SMOKE_CREATE_CASES set to a JSON file of
- * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text> }], each case installs
+ * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text>, selector?: <css> }], each case installs
  * first, in order: a case with `refuse` must fail in the gate page-render with a diagnostic that starts with that code,
  * and with `nextStep` in its next step. A case with `warnings` must install with each text in its warnings. A case
- * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element
+ * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element, or in the element of `selector`
  * (agent_library.guide). The check then removes an installed case.
  * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/berberine read-only and asks the MCP port for a token.
  * The answer must be 500, and the output of the app must have the ctx.logger line of @berberine/mcp (safe_host.log).
@@ -3361,7 +3361,7 @@ async function checkCreate(deadline) {
       if (missing.length > 0) return `create: the case ${item.dir} has no warning ${JSON.stringify(missing)}: ${JSON.stringify(answer.body?.warnings)}`
       if (typeof item.shows === 'string') {
         const slug = answer.body?.slug
-        const read = await pollOrigin(slug, Math.min(deadline, Date.now() + 20_000), (value) => value.url === widgetUrl(slug, 'page') && value.note === item.shows && value.notice === null)
+        const read = await pollOrigin(slug, Math.min(deadline, Date.now() + 20_000), (value) => value.url === widgetUrl(slug, 'page') && value.note === item.shows && value.notice === null, item.selector)
         note(`create case ${item.dir} shows=${JSON.stringify(read.value)}`)
         if (!read.ok) return `create: the window of the case ${item.dir} does not show ${JSON.stringify(item.shows)}: ${JSON.stringify(read.value)}`
       }
@@ -3610,7 +3610,7 @@ async function checkCanvas(deadline) {
  * Read the one page on the widget origin of `slug`: its URL, origin, the note of the page fixture, and the notice.
  * A load gives the window a new renderer target, so the read finds the page by its origin.
  */
-async function readOrigin(slug, until) {
+async function readOrigin(slug, until, selector = '[data-brne=note]') {
   try {
     const prefix = `dsh-app://w-${slug}.widget/`
     const targets = (await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json())
@@ -3618,7 +3618,7 @@ async function readOrigin(slug, until) {
     if (targets.length !== 1) return { error: `${String(targets.length)} pages on ${prefix}` }
     const target = targets[0]
     return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({ url: location.href, origin: location.origin,
-  note: document.querySelector('[data-brne=note]')?.textContent ?? null, notice: document.querySelector('[data-brne=page-failed]')?.textContent ?? null,
+  note: document.querySelector(${JSON.stringify(selector)})?.textContent ?? null, notice: document.querySelector('[data-brne=page-failed]')?.textContent ?? null,
   catalog: window.__dw?.catalog ?? null, state: window.__dw?.state ?? null })`, Math.min(until, Date.now() + 3000))))
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'evaluate failed' }
@@ -3626,10 +3626,10 @@ async function readOrigin(slug, until) {
 }
 
 /** Poll the page on the widget origin of `slug` until `accept` takes its read. Gives the last read, and whether it was accepted. */
-async function pollOrigin(slug, until, accept) {
+async function pollOrigin(slug, until, accept, selector) {
   let last
   while (Date.now() < until) {
-    last = await readOrigin(slug, until)
+    last = await readOrigin(slug, until, selector)
     if (last.error === undefined && accept(last)) return { value: last, ok: true }
     await delay(250)
   }

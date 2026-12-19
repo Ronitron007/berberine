@@ -294,7 +294,7 @@ export async function templateFiles(slug: string, title: string): Promise<{ path
   const examples = ['child.tsx', 'library.tsx']
   const read = (name: string): Promise<string> => readFile(join(tools().pageTemplate, name), 'utf8')
   return [
-    { path: 'src/index.ts', text: text.replaceAll('__SLUG__', slug).replaceAll('__TITLE__', title) },
+    { path: 'src/index.ts', text: text.replaceAll('__SLUG__', slug).replaceAll("'__TITLE__'", () => JSON.stringify(title)) },
     ...await Promise.all([
       ...fixed.map(async (name) => ({ path: `page/${name}`, text: await read(name) })),
       ...examples.map(async (name) => ({ path: `page/${name}`, text: (await read(name)).replaceAll('__SLUG__', slug) })),
