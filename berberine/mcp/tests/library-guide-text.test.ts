@@ -6,10 +6,12 @@ const LEAK = /\b(parts|brief|needs)\b/i
 const INDEX = '- stat.tsx: A big number with a label.\n- list.tsx: Rows of items.\n'
 
 describe('library guide text', () => {
-  it('keeps the full index when askFirst is absent', () => {
-    const guide = libraryGuideText(INDEX, undefined, ['stat'])
-    expect(guide).toContain('A big number with a label.')
-    expect(guide).toContain('## The parts of the widget kit')
+  it('defaults to Ask first (names and brief) when askFirst is absent', () => {
+    const guide = libraryGuideText(INDEX, undefined, ['list', 'stat'])
+    expect(guide).toContain('- list.tsx')
+    expect(guide).toContain('- stat.tsx')
+    expect(guide).toContain('brief')
+    expect(guide).not.toContain('A big number with a label.')
     expect(guide).toContain('shadcn-widgets@1')
   })
 

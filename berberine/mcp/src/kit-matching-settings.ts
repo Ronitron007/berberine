@@ -12,8 +12,8 @@ import { loadSettingsFile } from './settings-service.ts'
 const kitMatchingSchema = z.object({ kitMatching: z.object({ askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional() }).optional() })
 
 /**
- * The switches as the next tool call reads them. A key that is absent is `undefined`: the tools then keep the behavior
- * from before kit matching. `set` is true when the file gives at least one of the two keys.
+ * The switches as the next tool call reads them. A key that is absent is `undefined` in the file and defaults to on
+ * (`true`). `set` is true when the file gives at least one of the two keys.
  */
 export interface KitMatchingSetting {
   file: string
@@ -60,12 +60,12 @@ export async function readKitMatching(file: string): Promise<KitMatchingSetting>
 }
 
 /**
- * The switches after `change`. Both keys are explicit booleans: the first change writes the untouched switch as false,
- * so turning on only `scanAtInstall` gives Version B, `{ askFirst: false, scanAtInstall: true }`.
+ * The switches after `change`. Both keys are explicit booleans: the first change keeps the untouched switch on (`true`),
+ * matching the default when absent.
  */
 export function resolveNextKitMatching(current: KitMatchingSetting, change: KitMatchingChange): { askFirst: boolean, scanAtInstall: boolean } {
   return {
-    askFirst: change.askFirst ?? current.askFirst ?? false,
-    scanAtInstall: change.scanAtInstall ?? current.scanAtInstall ?? false,
+    askFirst: change.askFirst ?? current.askFirst ?? true,
+    scanAtInstall: change.scanAtInstall ?? current.scanAtInstall ?? true,
   }
 }

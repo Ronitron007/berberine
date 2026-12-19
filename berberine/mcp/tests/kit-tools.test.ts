@@ -157,22 +157,30 @@ function makeHarness(options?: {
 }
 
 describe('kit-tools Codex review fixes', () => {
-  it('S7: Version A 5-need guide + brief response beats legacy guide + 5 lookups + plain files', async () => {
+  it('defaults absent kitMatching keys to Ask first and Scan at install on', async () => {
     const h = makeHarness()
-    const absentGuide = await h.call(ABSENT, 'widget_guide', { mode: 'library' })
-    const plainFiles = await h.call(ABSENT, 'library_template', { slug: 'kit-brief' })
-    let lookups = ''
-    for (const part of PARTS) lookups += JSON.stringify(await h.call(ABSENT, 'widget_guide', { mode: 'library', parts: [part] }))
-    const legacyGuideAndLookups = JSON.stringify(absentGuide).length + lookups.length
-    const legacyTotal = legacyGuideAndLookups + JSON.stringify(plainFiles).length
+    const missingBrief = await h.call(ABSENT, 'library_template', { slug: 'kit-brief' })
+    expect(missingBrief.files).toBeUndefined()
+    expect((missingBrief.error as { code?: string })?.code).toBe('brief-required')
 
+    const withBrief = await h.call(ABSENT, 'library_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
+    expect(Array.isArray(withBrief.matches)).toBe(true)
+
+    const installed = await h.call(ABSENT, 'widget_install', { dir: h.widgetDir })
+    expect(installed.kitHints).toEqual([
+      { found: '<button>', use: 'button.tsx', places: ['page/view.tsx:2:10'] },
+    ])
+    expect(typeof installed.kitHintsNote).toBe('string')
+  })
+
+  it('S7: Version A 5-need guide + brief response stays compact compared to 5 separate lookups', async () => {
+    const h = makeHarness()
+    let lookups = ''
+    for (const part of PARTS) lookups += JSON.stringify(await h.call(VERSION_A, 'widget_guide', { mode: 'library', parts: [part] }))
     const namesGuide = await h.call(VERSION_A, 'widget_guide', { mode: 'library' })
     const briefAnswer = await h.call(VERSION_A, 'library_template', { slug: 'kit-brief', brief: { summary: 'A board of today', needs: NEEDS } })
-    const aTotal = JSON.stringify(namesGuide).length + JSON.stringify(briefAnswer).length
-    const aMatchOnly = JSON.stringify(namesGuide).length + JSON.stringify({ matches: briefAnswer.matches, sharedProps: briefAnswer.sharedProps }).length
-
-    expect(aTotal).toBeLessThan(legacyTotal)
-    expect(aMatchOnly).toBeLessThan(legacyGuideAndLookups)
+    expect(Array.isArray(briefAnswer.matches)).toBe(true)
+    expect(JSON.stringify({ matches: briefAnswer.matches, sharedProps: briefAnswer.sharedProps }).length).toBeLessThan(lookups.length + JSON.stringify(namesGuide).length)
   })
 
   it('S6: library_template with empty brief {} returns brief-required and no files', async () => {
