@@ -13,6 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
+import { createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
 
 /** One widget that the bundle registered. */
@@ -197,9 +198,17 @@ class StandInWidgets extends Service {
   readonly attentions: { slug: string, by: string }[] = []
   /** The async context of the running call, as `slot` of `@berberine/widgets`. */
   readonly calls = new AsyncLocalStorage<Call>()
+  /** composable slot (`ctx.slot`): the helpers of `@berberine/widgets`. Its check reads the definition of the running call. */
+  declare readonly slot: Slot
 
   constructor(ctx: Context) {
     super(ctx, 'widgets')
+    const running = (): RunningActions | undefined => {
+      const def = this.defs.find((one) => one.slug === this.calls.getStore()?.slug)
+      return def && new Map(def.actions.map((action) => [action.name, action]))
+    }
+    Object.defineProperty(this, 'slot', { value: createSlot({ catalog: loadCatalog(slotCatalogFile), running }), enumerable: true })
+    ctx.mixin('widgets', ['slot'])
   }
 
   register(def: WidgetDefLike): () => Promise<void> {

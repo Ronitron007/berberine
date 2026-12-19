@@ -120,10 +120,80 @@ declare module 'berberine:widget' {
     error(...args: unknown[]): void
   }
 
+  /** The value of one port of a slot widget. */
+  export type Value = number | boolean | string | number[]
+  /** The value of each port, by port id. */
+  export type Values = Record<string, Value>
+  /** One port. A slot control names it by its id. */
+  interface PortBase {
+    id: string
+    label: string
+    /** One line for the agent, for example what 0 means. */
+    hint?: string
+  }
+  /** A number from min to max. curve 'log' spreads a wide range, such as a frequency. */
+  export interface NumberPort extends PortBase { kind: 'number', min: number, max: number, step?: number, unit?: string, curve?: 'log', start: number }
+  /** On or off. */
+  export interface SwitchPort extends PortBase { kind: 'switch', start: boolean }
+  /** One of the options. */
+  export interface ChoicePort extends PortBase { kind: 'choice', options: string[], start: string }
+  /** length whole numbers from min to max, such as the steps of a bar. */
+  export interface StepsPort extends PortBase { kind: 'steps', length: number, min: number, max: number, start: number[] }
+  /** A port of a slot widget: a named thing that the user and the agent both set. */
+  export type Port = NumberPort | SwitchPort | ChoicePort | StepsPort
+
+  /** One drawing of a slot. */
+  export interface Drawing {
+    name: string
+    /** The OpenUI text of the controls. */
+    text: string
+    /** The values when the drawing came. Compare goes back to them. */
+    before: Values
+    /** False for an old drawing that fails the check of the host. The page does not show it. */
+    validated: boolean
+    validationErrors: string[]
+  }
+  /** One slot: its drawings (at most 6, the oldest goes first) and the open drawing. */
+  export interface SlotView {
+    drawings: Drawing[]
+    open: string
+    /** Grows by one with each draw, edit, open, and drop. */
+    rev: number
+    /** What the page found when it showed the slot at a rev. */
+    seen: { rev: number, errors: string[] }
+  }
+  /** The state of a slot widget. The slot of v1 is slots.main. */
+  export interface SlotState {
+    values: Values
+    /** Grows by one with each set and reset. */
+    valuesRev: number
+    /** What the page measures, for Goal. */
+    readings?: Record<string, string>
+    slots: Record<string, SlotView>
+  }
+
+  /**
+   * The slot helpers: a widget with ports and a slot, where an agent draws controls for the ports. Set
+   * `initialState: ctx.slot.start(PORTS)` and `actions: ctx.slot.actions(PORTS, ABOUT)`, and add your own actions.
+   */
+  export interface Slot {
+    /** The start state. A first drawing is checked as a draw is: a bad one throws. */
+    start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
+    /**
+     * The actions get, guide, look (queries) and set, reset, measured, draw, edit, open, drop, seen (mutations). A refused
+     * call throws and changes nothing. edit takes the rev of the last look, and refuses when the slot changed since.
+     */
+    actions(ports: readonly Port[], about: string): WidgetAction<SlotState, unknown>[]
+    /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */
+    check(text: string): { ok: boolean, errors: string[] }
+  }
+
   /** The `ctx` of a widget bundle: inject `['widgets', 'timer']`. */
   export interface WidgetContext {
     readonly widgets: Widgets
     readonly logger: Logger
+    /** The slot helpers. */
+    readonly slot: Slot
     /** Run `callback` once after `ms`. The timer stops with the widget. */
     timeout(callback: () => void, ms: number): () => void
     /** Run `callback` every `ms`. The timer stops with the widget. */
