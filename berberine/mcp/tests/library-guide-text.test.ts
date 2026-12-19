@@ -6,6 +6,12 @@ const LEAK = /\b(parts|brief|needs)\b/i
 const INDEX = '- stat.tsx: A big number with a label.\n- list.tsx: Rows of items.\n'
 
 describe('library guide text', () => {
+  it.each([true, false])('fits the prose budget including instructions (askFirst %s)', (askFirst) => {
+    const guide = libraryGuideText(INDEX, askFirst, ['list', 'stat'])
+    const prose = guide.replace('- list.tsx\n- stat.tsx\n', '')
+    expect(prose.length).toBeLessThanOrEqual(8000)
+  })
+
   it('defaults to Ask first (names and brief) when askFirst is absent', () => {
     const guide = libraryGuideText(INDEX, undefined, ['list', 'stat'])
     expect(guide).toContain('- list.tsx')

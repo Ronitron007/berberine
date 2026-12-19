@@ -10,6 +10,7 @@ import type { InstallOutcome } from '../src/creation.ts'
 import type { KitMatchingSetting } from '../src/kit-matching-settings.ts'
 import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
+import { DESIGN_GUIDE } from '../src/design-guide.ts'
 import { createApiText, shellFile } from '../src/library-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
@@ -249,6 +250,25 @@ describe('kit-tools Codex review fixes', () => {
     const createGuide = await h.call(VERSION_B, 'widget_guide', { mode: 'create' })
     expect(String(createGuide.guide)).not.toContain('ready parts such as')
     expect(String(createGuide.guide)).toContain('shadcn-widgets@1')
+  })
+
+  it('gives the design rules with both creation guides in both versions, and not with the props of named parts', async () => {
+    const h = makeHarness()
+    for (const version of [VERSION_A, VERSION_B, ABSENT]) {
+      for (const mode of ['create', 'library']) {
+        expect((await h.call(version, 'widget_guide', { mode })).design).toBe(DESIGN_GUIDE)
+      }
+      for (const mode of ['interact', 'window']) {
+        expect(await h.call(version, 'widget_guide', { mode })).not.toHaveProperty('design')
+      }
+    }
+    expect(await h.call(VERSION_A, 'widget_guide', { mode: 'create', needs: ['a key number'] })).toHaveProperty('design', DESIGN_GUIDE)
+    expect(await h.call(VERSION_A, 'widget_guide', { mode: 'library', parts: ['stat'] })).not.toHaveProperty('design')
+    expect(DESIGN_GUIDE).toContain('# Designing a widget')
+    expect(DESIGN_GUIDE).toContain('## A Slot: controls that an agent draws at run time')
+    for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"', 'OnOff or Choice']) expect(DESIGN_GUIDE).toContain(name)
+    expect(DESIGN_GUIDE.length).toBeLessThanOrEqual(9000)
+    expect(DESIGN_GUIDE).not.toMatch(/\b(parts|brief)\b|widget kit/i)
   })
 
   it('S11 admission queue: delayed older read cannot revert newer epoch while handler dispatch stays independent', async () => {
