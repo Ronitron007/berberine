@@ -64,13 +64,14 @@ export function usePageVisible(): boolean {
 }
 
 /** A count that a component can follow with {@link useChangeCount}, with no render of the core. */
-interface ChangeCounter {
+export interface ChangeCounter {
   get: () => number
   subscribe: (listener: () => void) => () => void
   bump: () => void
 }
 
-function changeCounter(): ChangeCounter {
+/** A new count at 0. The core makes one for each page, and bumps it each time that it runs the queries again. */
+export function changeCounter(): ChangeCounter {
   let count = 0
   const listeners = new Set<() => void>()
   return {
@@ -81,6 +82,14 @@ function changeCounter(): ChangeCounter {
 }
 
 const ChangeContext = createContext<ChangeCounter | undefined>(undefined)
+
+/**
+ * Gives the components inside the count `value` for {@link useChangeCount}. The core puts it around each page, so a
+ * component reads the count with no outer `<Renderer.Root>` (composable_slot S1).
+ */
+export function ChangeProvider({ value, children }: { value: ChangeCounter, children: ReactNode }) {
+  return <ChangeContext.Provider value={value}>{children}</ChangeContext.Provider>
+}
 
 /**
  * main_widget.refresh.prefetch: the number of times that the core ran the queries again for a change frame, a `hello`
@@ -325,13 +334,13 @@ function Core({ env }: { env: Env }) {
       onAction: (event) => { record(`action:${event.type}`) },
     }
     body = (
-      <ChangeContext.Provider value={changes}>
+      <ChangeProvider value={changes}>
         <Child root={root}>
           <Renderer.Content style={NO_FADE} />
           <RefreshBridge dw={dw} queryIdsRef={queryIdsRef} refreshRef={refreshRef} />
           {programErrors.length === 0 ? null : <StateView kind="error" title="The program has errors" detail={programErrors.map((error) => error.message).join(', ')} />}
         </Child>
-      </ChangeContext.Provider>
+      </ChangeProvider>
     )
   }
   return (
