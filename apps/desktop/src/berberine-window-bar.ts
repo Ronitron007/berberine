@@ -22,6 +22,7 @@
  */
 import { fileURLToPath } from 'node:url'
 import { ipcMain, Menu, screen, WebContentsView, type BrowserWindow, type IpcMainEvent, type WebContents } from 'electron'
+import { watcherState, type WatchersBySlug } from './berberine-watchers.ts'
 import { parseBarCommand, WIDGET_BAR_IPC, type WidgetBarMessage, type WidgetBarState } from './berberine-window-bar-protocol.ts'
 import {
   barBounds, MENU_ITEM_HEIGHT, MENU_PADDING, MENU_SEPARATOR_HEIGHT, menuFits, WIDGET_HEADER_HEIGHT, WIDGET_MENU_GAP,
@@ -31,6 +32,8 @@ import { LOCK_MARK_TOOLTIP, LOCK_SHAPE } from './berberine-window-lock.ts'
 import type { ScreenPoint, ScreenRect } from './berberine-window-place.ts'
 import { HeaderTip, headerPoint, PIN_SHAPE, TIP_LABEL, TIP_SHEET, tipBounds } from './berberine-window-tips.ts'
 import { barSkinSheet } from './berberine-skin.ts'
+
+type WindowTitle = Pick<WidgetBarState, 'layer' | 'title'>
 
 /** The space between the header and the left edge and the right edge of the window, in points. */
 const HEADER_PADDING = 4
@@ -101,6 +104,21 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 [data-bar=header]{position:fixed;top:0;left:0;right:0;box-sizing:border-box;height:${String(WIDGET_HEADER_HEIGHT)}px;display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,max-content) minmax(max-content,1fr);column-gap:${String(TITLE_GAP)}px;align-items:center;padding:0 ${String(HEADER_PADDING)}px;background:var(--surface);color:var(--secondary);cursor:default}
 [data-bar=start],[data-bar=end]{display:flex;align-items:center}
 [data-bar=end]{justify-content:flex-end}
+[data-bar=caption]{display:flex;align-items:center;min-width:0}
+[data-bar=presence]{display:none;flex:none;align-items:center;gap:4px;padding-left:6px;height:24px;font-size:11px}
+[data-watching=true] [data-bar=presence]{display:flex}
+[data-bar=presence]::before{content:"";flex:none;width:6px;height:6px;background:var(--success);border-radius:50%}
+[data-bar=harness]{max-width:40vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (width < 240px){[data-bar=harness]{display:none}}
+@media (width < 110px){
+  [data-watching=true] [data-bar=header]{padding:0 1px;column-gap:1px}
+  [data-watching=true] [data-bar=presence]{padding-left:2px}
+  [data-watching=true] [data-bar=header] button{width:14px}
+}
+@media (prefers-reduced-motion:no-preference){
+  [data-watching=true] [data-bar=presence]::before{animation:settle 600ms ease-out}
+  @keyframes settle{from{transform:scale(1.45);opacity:.6}to{transform:scale(1);opacity:1}}
+}
 [data-bar=title]{min-width:0;height:${String(WIDGET_HEADER_HEIGHT)}px;line-height:${String(WIDGET_HEADER_HEIGHT)}px;text-align:center;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--secondary);pointer-events:none}
 [data-bar=window-button],[data-bar=more],[data-bar=layer-mark],[data-bar=lock-mark]{all:unset;flex:none;box-sizing:border-box;height:${String(CONTROL_SIZE)}px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--secondary)}
 [data-bar=window-button]{width:${String(CONTROL_SIZE)}px;display:none}
@@ -124,7 +142,7 @@ ${TIP_SHEET}
 </style></head><body><div data-berberine-bar data-layer="top" data-locked="false" data-menu="false" data-hover="false" data-focused="false">
 <div data-bar="header">
 <span data-bar="start"><button type="button" data-bar="window-button" data-tip="${WINDOW_BUTTON_TOOLTIP}" aria-label="Minimise">${MINUS}</button></span>
-<span data-bar="title"></span>
+<span data-bar="caption"><span data-bar="title"></span><span data-bar="presence" role="status"><span data-bar="harness"></span></span></span>
 <span data-bar="end"><button type="button" data-bar="lock-mark" data-tip="${LOCK_MARK_TOOLTIP}" aria-label="Unlock the position">${LOCK}</button><button type="button" data-bar="layer-mark" data-tip="${LAYER_MARK_TOOLTIP}" aria-label="Show only on this desktop">${PIN}</button><button type="button" data-bar="more" data-tip="${MORE_TOOLTIP}" aria-label="More" aria-haspopup="menu" aria-expanded="false">${ELLIPSIS}</button></span>
 </div>
 <div data-bar="menu" role="menu">
@@ -162,7 +180,7 @@ export interface WidgetBar {
   /** The header view over the top of the window. */
   readonly view: WebContentsView
   /** Show the layer and the title of the window in the header and in the menu. */
-  setState(state: WidgetBarState): void
+  setState(state: WindowTitle): void
 }
 
 /** One drag on the header: a press on its drag area, from the press to the release. */
@@ -183,7 +201,7 @@ interface BarEntry {
   readonly slug: string
   readonly window: BrowserWindow
   readonly view: WebContentsView
-  state: WidgetBarState
+  state: WindowTitle
   /** The lock of the last state message: true while {@link WidgetBarOwner.movable} is false. */
   locked: boolean
   /** True while the more menu in the window is open. */
@@ -214,6 +232,21 @@ function contains(rect: ScreenRect, point: ScreenPoint): boolean {
 
 /** The bars of all widget windows, the hover check, the menus, the window buttons, and the drags. */
 export class WidgetWindowBars {
+  private watchers: WatchersBySlug = {}
+
+  /** Replace all counts, including those for windows that have not opened yet. */
+  setWatchers(next: WatchersBySlug): void {
+    const previous = this.watchers
+    this.watchers = next
+    for (const entry of this.bars.values()) {
+      const before = watcherState(previous[entry.slug])
+      const after = watcherState(next[entry.slug])
+      if (before.watcherTip === after.watcherTip && before.watcherLabel === after.watcherLabel) continue
+      entry.tip.track(undefined)
+      this.send(entry)
+    }
+  }
+
   /**
    * Where the mouse is, in screen points. The smoke check `DSH_SMOKE_WM` replaces this function (the hover hook) to put
    * the mouse point in a window without a move of the real mouse.
@@ -238,7 +271,7 @@ export class WidgetWindowBars {
    * @param page - the webContents of the page view: a press on the page closes the menu.
    * @param state - the layer and the title of the window.
    */
-  attach(slug: string, window: BrowserWindow, page: WebContents, state: WidgetBarState): WidgetBar {
+  attach(slug: string, window: BrowserWindow, page: WebContents, state: WindowTitle): WidgetBar {
     this.listen()
     const view = new WebContentsView({ webPreferences: {
       preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true,
@@ -423,7 +456,7 @@ export class WidgetWindowBars {
   private send(entry: BarEntry): void {
     const contents = entry.view.webContents
     entry.locked = !this.owner.movable(entry.slug)
-    const message: WidgetBarMessage = { ...entry.state, locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused }
+    const message: WidgetBarMessage = { ...entry.state, ...watcherState(this.watchers[entry.slug]), locked: entry.locked, menu: entry.menu, hover: entry.hover, focused: entry.focused }
     if (!contents.isDestroyed()) contents.send(WIDGET_BAR_IPC.state, message)
   }
 

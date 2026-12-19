@@ -15,6 +15,8 @@ import { desktopNodeEnvironment } from './node-environment.ts'
 import { isHostMcp, type HostMcp } from './berberine-mcp-port.ts'
 // berberine-trim: added import; agent_library.build_gate.render. The Host asks Electron main for the render check of a page.
 import { parseRenderCheckJob, type RenderCheckJob, type RenderCheckResult } from './berberine-render-check.ts'
+// berberine-trim: header_presence.
+import { watchersSchema, type WatchersBySlug } from './berberine-watchers.ts'
 // berberine-trim: added import; agent_library.serving. The Host sends the page state of the widgets.
 import { parseWidgetPages, type WidgetPages } from './berberine-origin.ts'
 // berberine-trim: added import; main_widget.settings. The Host asks Electron main for the login item.
@@ -102,6 +104,7 @@ interface PlatformSessionEvent {
 //   | { readonly type: 'berberine-quit'; readonly callId: number }
 type BerberineHostEvent = { readonly type: 'berberine-mcp'; readonly mcp: HostMcp | null }
   | { readonly type: 'berberine-render-check'; readonly checkId: number; readonly check: RenderCheckJob }
+  | { readonly type: 'berberine-watchers'; readonly watchers: WatchersBySlug }
   | { readonly type: 'berberine-pages'; readonly root: string; readonly pages: Readonly<Record<string, string>> }
   | { readonly type: 'berberine-login-item'; readonly callId: number; readonly open: boolean | null }
   | { readonly type: 'berberine-screenshot'; readonly callId: number; readonly slug: string }
@@ -177,6 +180,9 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     // berberine-trim: added case; agent_library.build_gate.render.
     case 'berberine-render-check':
       return Number.isSafeInteger(candidate.checkId) && parseRenderCheckJob(candidate.check) !== undefined
+    // berberine-trim: header_presence.
+    case 'berberine-watchers':
+      return watchersSchema.safeParse(candidate.watchers).success
     // berberine-trim: added case; agent_library.serving.
     case 'berberine-pages':
       return parseWidgetPages(candidate) !== undefined
@@ -305,6 +311,8 @@ export interface DesktopHostProcessOptions {
   readonly onPluginOperation?: (record: PluginOperationRecord) => void
   /** Feature exchanges attached before the spawned Host sends its first message. */
   readonly channels?: readonly DesktopHostChannel[]
+  // berberine-trim: header_presence.
+  readonly onWatchers?: (watchers: WatchersBySlug) => void
   // berberine-trim: added option; safe_host.port. Receives the MCP row state of this Host, and null at its exit.
   readonly onMcp?: (mcp: HostMcp | null) => void
   // berberine-trim: added option; agent_library.build_gate.render. Runs the render check that the Host asks for.
@@ -445,12 +453,17 @@ export class DesktopHostProcess {
       }
       else if (message.type === 'platform-session') this.options.onPlatformSession?.(message.session)
       // berberine-trim: added branch; safe_host.port.
-      else if (message.type === 'berberine-mcp') this.options.onMcp?.(message.mcp)
+      else if (message.type === 'berberine-mcp') {
+        if (message.mcp === null) this.options.onWatchers?.({})
+        this.options.onMcp?.(message.mcp)
+      }
       // berberine-trim: added branch; agent_library.build_gate.render.
       else if (message.type === 'berberine-render-check') {
         const check = parseRenderCheckJob(message.check)
         if (check !== undefined) this.renderCheck(child, message.checkId, check)
       }
+      // berberine-trim: header_presence.
+      else if (message.type === 'berberine-watchers') this.options.onWatchers?.(message.watchers)
       // berberine-trim: added branch; agent_library.serving.
       else if (message.type === 'berberine-pages') {
         const pages = parseWidgetPages(message)
@@ -501,6 +514,7 @@ export class DesktopHostProcess {
       child.once('close', (code, signal) => {
         // berberine-trim: safe_host.port. Electron main keeps the port file across a Host restart; the gap answers 503.
         // removeDeadMcpPortFile(child.pid, this.environment)
+        this.options.onWatchers?.({})
         this.options.onMcp?.(null)
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
         // berberine-trim: widget_phase2.isolation.blame. The exit failure carries the child pid, so the supervisor

@@ -30,6 +30,9 @@ export type WidgetBarCommand =
  * menu shows a check mark at Show on All Desktops for the layer `top`.
  */
 export interface WidgetBarState {
+  readonly watching: boolean
+  readonly watcherLabel: string
+  readonly watcherTip: string
   readonly layer: WidgetLayer
   readonly title: string
 }
@@ -66,8 +69,9 @@ export function parseBarCommand(value: unknown): WidgetBarCommand | undefined {
  */
 export function parseBarMessage(value: unknown): WidgetBarMessage | undefined {
   if (typeof value !== 'object' || value === null) return undefined
-  const { layer, title, locked, menu, hover, focused } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
+  const { layer, title, locked, menu, hover, focused, watching, watcherLabel, watcherTip } = value as Partial<Record<keyof WidgetBarMessage, unknown>>
   if ((layer !== 'top' && layer !== 'normal') || typeof title !== 'string' || typeof locked !== 'boolean') return undefined
   if (typeof menu !== 'boolean' || typeof hover !== 'boolean' || typeof focused !== 'boolean') return undefined
-  return { layer, title, locked, menu, hover, focused }
+  if (typeof watching !== 'boolean' || typeof watcherLabel !== 'string' || typeof watcherTip !== 'string') return undefined
+  return { layer, title, locked, menu, hover, focused, watching, watcherLabel, watcherTip }
 }

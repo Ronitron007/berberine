@@ -29,7 +29,7 @@ export const PIN_SHAPE = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1
  * (`berberine-skin.ts`), so it holds no colour value. A long text wraps at {@link TIP_MAX_WIDTH}, or at the width of a
  * smaller window. The label takes no pointer events. The `hidden` attribute hides it.
  */
-export const TIP_SHEET = `[data-bar=tip]{position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;left:${String(TIP_INSET)}px;box-sizing:border-box;width:max-content;max-width:min(${String(TIP_MAX_WIDTH)}px,calc(100vw - ${String(2 * TIP_INSET)}px));padding:2px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--secondary);font-size:11px;line-height:15px;white-space:normal;pointer-events:none}`
+export const TIP_SHEET = `[data-bar=tip]{position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;left:${String(TIP_INSET)}px;box-sizing:border-box;width:max-content;max-width:min(${String(TIP_MAX_WIDTH)}px,calc(100vw - ${String(2 * TIP_INSET)}px));padding:2px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--secondary);font-size:11px;line-height:15px;white-space:normal;overflow-wrap:anywhere;pointer-events:none}`
 
 /** The label element of the header page. One label shows at a time. */
 export const TIP_LABEL = '<div data-bar="tip" role="tooltip" hidden></div>'

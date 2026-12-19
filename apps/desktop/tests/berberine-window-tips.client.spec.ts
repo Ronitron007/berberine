@@ -96,6 +96,7 @@ function layout(element: Element): Rect {
     return { x: Number.parseFloat((element as HTMLElement).style.left || '4'), y: WIDGET_HEADER_HEIGHT + 2, width, height: 21 }
   }
   if (name === undefined || !shows(element)) return { x: 0, y: 0, width: 0, height: 0 }
+  if (name === 'presence') return { x: 160, y: 2, width: 90, height: 24 }
   if (name === 'window-button') return { x: 4, y: 4, width: 20, height: 20 }
   let right = WINDOW.width - 4
   for (const item of ['more', 'layer-mark', 'lock-mark'] as const) {
@@ -278,4 +279,20 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     expect(label()).toBeNull()
     expect(f.view.bounds.height).toBe(WIDGET_HEADER_HEIGHT)
   })
+})
+
+it('shows all agents without focus and clears the visible tip when the host disconnects', async () => {
+  const f = make()
+  f.bars.setWatchers({ sample: [{ harness: 'Claude Code', count: 2 }, { harness: 'Codex', count: 1 }] })
+  expect(at('harness').textContent).toBe('Claude Code +1')
+  await f.pointAt({ x: 163, y: 10 })
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  expect(label()?.text).toBe('Listening: Claude Code (2), Codex')
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS + TIP_DELAY_MS)
+  expect(label()?.text).toBe('Listening: Codex')
+  f.bars.setWatchers({})
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()).toBeNull()
+  expect(shows(at('presence'))).toBe(false)
 })
