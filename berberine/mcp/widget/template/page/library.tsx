@@ -3,6 +3,7 @@
  * components of this widget added. A component has a name, a description for the program, its props as a zod
  * schema, and a React component. `slots` puts it in the children of a parent, such as "Card.children".
  */
+import { useState } from 'react'
 import { defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
 import { widgetLibrary } from '@berberine/shell/library'
@@ -17,12 +18,17 @@ const Counter = defineComponent({
   props: z.object({ count: z.number().nullable() }),
   component: function Counter({ props }) {
     const call = useCall()
+    const [refusal, setRefusal] = useState('')
+    const run = async (action: string, args: Record<string, unknown>) => {
+      const answer = await call(action, args)
+      setRefusal(answer.ok ? '' : answer.message)
+    }
     return (
       <div className="flex flex-col items-start gap-2">
-        <Stat label="Count" value={props.count?.toLocaleString() ?? '–'} />
+        <Stat label="Count" value={props.count?.toLocaleString() ?? '–'} note={refusal} />
         <div className="flex gap-2">
-          <Button size="sm" onClick={() => { void call('add', { by: 1 }) }}>Add 1</Button>
-          <Button size="sm" variant="outline" onClick={() => { void call('reset', {}) }}>Reset</Button>
+          <Button size="sm" onClick={() => { void run('add', { by: 1 }) }}>Add 1</Button>
+          <Button size="sm" variant="outline" onClick={() => { void run('reset', {}) }}>Reset</Button>
         </div>
       </div>
     )

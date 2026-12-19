@@ -276,6 +276,8 @@ describe('kit-tools Codex review fixes', () => {
         const guide = String((await h.call(setting, 'widget_guide', { mode: 'create' })).guide)
         for (const text of ['# The host half: src/index.ts', '# The page: page/', 'interface WidgetContext', 'page-render', 'catalog: \'my-widget@1\'']) expect(guide).toContain(text)
         for (const word of OPENUI_TEXT) expect(guide).not.toContain(word)
+        expect(guide).toContain('change PROGRAM in src/index.ts')
+        expect(guide).toContain('.catch((error: unknown)')
         expect(guide).not.toContain(sample.slice(0, 1500))
         expect(guide).toContain('root = Card([Steps(s.count)])')
         expect(guide.length).toBeLessThanOrEqual(17_000)
@@ -291,6 +293,8 @@ describe('kit-tools Codex review fixes', () => {
       const b = String((await h.call(VERSION_B, 'widget_guide', { mode: 'create' })).guide)
       expect(b).not.toMatch(LEAK)
       expect(b).toContain('widget_template with a slug and a title')
+      const answer = await h.call(VERSION_B, 'widget_template', { slug: 'one-way', title: 'One way' })
+      for (const file of answer.files as { path: string, text: string }[]) expect(file.text, file.path).not.toMatch(LEAK)
     })
 
     it('widget_template gives the six files with src/index.ts first, and the catalog set', async () => {
