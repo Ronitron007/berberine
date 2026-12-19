@@ -8,7 +8,7 @@
 import { useLayoutEffect, useState } from 'react'
 import { useCall } from '@berberine/widget-kit'
 import type { Port } from './parts.ts'
-import { Ports, type Values } from './ports.ts'
+import { Ports, type Committed, type Values } from './ports.ts'
 
 /** One drawing of a slot. A drawing with `validated: false` failed the rules of the host, and the page never mounts it. */
 export interface Drawing {
@@ -29,9 +29,7 @@ export interface SlotView {
 }
 
 /** The state of a slot widget. `valuesRev` grows at each write of `values`. */
-export interface SlotState {
-  values: Values
-  valuesRev: number
+export interface SlotState extends Committed {
   readings?: Record<string, string>
   slots: Record<string, SlotView>
 }

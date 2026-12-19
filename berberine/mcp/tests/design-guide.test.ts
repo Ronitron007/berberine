@@ -8,6 +8,7 @@ import { ALLOWED_TEXT } from '../src/page-gate.ts'
 
 const SLOT_INDEX = fileURLToPath(new URL('../../shell/src/slot/index.tsx', import.meta.url))
 const WIDGET_TYPES = fileURLToPath(new URL('../widget/widget.d.ts', import.meta.url))
+const SLOT_HEADING = '\n## A Slot'
 
 function parse(file: string, text: string): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -59,6 +60,8 @@ function allowed(from: string): boolean {
 }
 
 describe('design guide: the Slot', () => {
+  const slot = DESIGN_GUIDE.slice(DESIGN_GUIDE.indexOf(SLOT_HEADING))
+
   it('imports only modules that the page gate allows', () => {
     const imports = guideImports(DESIGN_GUIDE)
     expect(imports.map((one) => one.from)).toContain('@berberine/shell/slot')
@@ -75,8 +78,28 @@ describe('design guide: the Slot', () => {
   it('names only members of ctx.slot', () => {
     const members = slotMembers()
     expect(members).toEqual(expect.arrayContaining(['start', 'actions', 'check']))
-    const named = ctxSlotNames(DESIGN_GUIDE)
+    const api = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+    const named = [...ctxSlotNames(DESIGN_GUIDE), ...ctxSlotNames(api)]
     expect(named.length).toBeGreaterThan(0)
     for (const name of named) expect(members, name).toContain(name)
+  })
+
+  it('separates reset failures from an unexpected success payload', () => {
+    expect(slot).toContain('if (!r.ok) show(r.message)')
+    expect(slot).toContain('else if (isCommitted(r.result)) ports.sync(r.result)')
+    expect(slot).toContain('else show("Unexpected reset result")')
+  })
+
+  it('explains seen and gives separate recovery steps for edit failures', () => {
+    expect(slot).toContain('seen.rev === rev')
+    expect(slot).toContain('stale rev')
+    expect(slot).toContain('invalid program')
+    expect(slot).toContain('slot-catalog-unavailable')
+  })
+
+  it('keeps the Slot part to 4,000 characters and the rest to 5,000', () => {
+    expect(DESIGN_GUIDE.indexOf(SLOT_HEADING)).toBeGreaterThan(0)
+    expect(slot.length).toBeLessThanOrEqual(4000)
+    expect(DESIGN_GUIDE.length - slot.length).toBeLessThanOrEqual(5000)
   })
 })

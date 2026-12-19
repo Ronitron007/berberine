@@ -55,7 +55,7 @@ A file in page/ may import only: ${ALLOWED_TEXT}, and files in page/.
 
 ## The parts of the widget kit
 
-Build each control of the page from these parts. Then the widgets look and act the same, there are fewer bugs, and there is less code to write. Write a part of your own only for what is not here.
+Reuse these controls for consistent behaviour. Write your own only when none fits.
 - Import a part by its file: import { Stat } from '@berberine/shell/ui/stat.tsx'.
 - Before you use a part, call widget_guide with mode "library" and parts, for example ["stat", "list"]. It gives the props.
 - Your component owns each value. A part shows the value that you give it, and calls back when a person changes it, for example onValueChange.

@@ -81,63 +81,56 @@ For each state, the reviewer sees only the images and answers three questions, 1
 The reviewer is a model of another family. Your own review does not count, also not in a new chat. Fix the lowest score first, install again, take new images, and score again until each point is there (15 of 15 with all five states). Then show the widget to the user, and say what still blocks it. When you cannot reach another model, answer the questions yourself, fix what you find, and tell the user that no other model checked the widget.
 `
 
-/**
- * The rules for a widget with a composable slot (`composable_slot`, section 3.4). It was at most 4,000 characters. With
- * the built API (unit `slot.guide`) it is about 4,600, and the whole field is at most 9,200.
- */
+/** The rules for a widget with a composable slot (`composable_slot`, section 3.4). At most 4,000 characters. */
 const SLOT_RULES = `
 ## A Slot: controls that an agent draws at run time
 
-A Slot is one region of a page where an agent draws and changes OpenUI controls while the widget runs, with no install. The engine stays. The controls change.
+Imagine several likely tasks, loaded items and follow-up requests. For each, sketch the smallest useful set of controls. Which controls stay? Which change together?
 
-Use a Slot only when at least 3 of these 4 are true:
-1. A fixed, rich engine must keep running: audio, WebGL, a simulation, or an interactive canvas.
-2. There are too many values or questions to show at once.
-3. The controls depend on what the user asked just now, for example "make the bass dirtier".
-4. To drag and see the result at once is better than one more chat turn.
+Group tasks that use the same controls, even if the data differs. Keep one layout or a few predictable modes fixed. Use a Slot when the remaining combinations would bury the next action or require a custom panel for each case.
 
-It fits a music studio, a photo grader, or a simulator. It does not fit notes, boards, to-do lists, settings, timers, or fixed dashboards: build a normal page for those.
+For example, a console can keep a common controller and swap game-specific inputs. A planner can offer different ways to resolve each scheduling conflict.
 
-When you build the widget:
-- The engine, the main view, the navigation, and the primary action are fixed code of the page. Only the controls that depend on a request go in the Slot.
-- A widget has one Slot, below or beside the engine, so the user sees a control and its effect together.
-- Declare the ports first. A port is a named value that the engine reads, with a label, a range, a unit, a start value, and a hint. An agent can draw a control only for a port, so make a port for each value that is worth a change.
-- An empty Slot shows one line with an example request, for example "Ask for a dirtier bass".
-- The engine works when the Slot is empty or broken.
+Keep the main view, navigation and primary action usable with an empty or broken Slot. Place one Slot near what it changes. Declare each adjustable value as a port with a label, start value, range, unit and hint as applicable.
 
-The setup in src/index.ts. The runtime gives ctx.slot, so import nothing for it:
+In src/index.ts use ctx.slot directly:
   initialState: ctx.slot.start(PORTS),
   actions: [...ctx.slot.actions(PORTS, ABOUT), ...yourActions],
-PORTS is a Port[] (the type is in berberine:widget). ABOUT tells an agent in two sentences what the widget is. ctx.slot.check(text) checks a program as draw does, with no write.
+Use Port[] from berberine:widget. ABOUT describes the widget. Inside a handler, ctx.slot.check(text) validates without writing.
 
-The setup in the page, where s is the answer of the query get. library.tsx shows the view only when isSlotData(s) is true:
+In the page, library.tsx shows the view only when isSlotData(s) is true, where s is the answer of get:
   import { isCommitted, isSlotData, KnobView, PortsContext, SlotFrame, usePort, useSlotPorts, useValues } from '@berberine/shell/slot'
   import { useCall } from '@berberine/widget-kit'
   const ports = useSlotPorts(s)
   <PortsContext.Provider value={ports}>
-    <Engine />
-    <SlotFrame data={s} id="main" hint="Ask for a dirtier bass" />
+    <MainView />
+    <SlotFrame data={s} id="main" hint="Ask to compare options" />
   </PortsContext.Provider>
-- The engine and your fixed controls read a port with usePort(id) or useValues(), or show a KnobView.
-- Make the engine one time. Do not make it again when s changes: that stops the sound or the picture.
-- Your own Reset runs const r = await call('reset', {}) from useCall(). When r.ok and isCommitted(r.result), pass r.result to ports.sync. Else show r.message.
-- For a Goal, the engine gives its readings to ports.measure(readings).
-- Do not copy the files of a Slot from another widget.
+- Keep the main view mounted. Use the shared Slot code. Read values with usePort(id) or useValues(). Use KnobView for fixed knobs.
+- Call useCall() in the component. Let show display feedback by Reset.
+  const call = useCall()
+  async function reset() {
+    const r = await call('reset', {})
+    if (!r.ok) show(r.message)
+    else if (isCommitted(r.result)) ports.sync(r.result)
+    else show("Unexpected reset result")
+  }
+- set and reset return all values and valuesRev. ports.measure(readings) saves after 400 ms of quiet. Unmount cancels pending work. Saved readings return on remount.
 
 When you draw in the Slot:
-1. Call the action guide of the widget. It gives the ports and the controls.
-2. Call draw with one to four controls that answer the words of the user, and a root statement. Name the drawing by its result in 1 to 40 characters, for example "Dirty bass".
-3. Call look. validated true means that the host took the drawing. shown true means that the window painted it. It stays false while the window is minimised, so do not wait for it. Fix each entry of errors.
-4. For a small change, call edit with only the statements that change, and with the rev that look gave. A refused edit means that the drawing changed after that look: call look again. open shows an earlier drawing again.
+1. Call the action guide for the ports and the controls.
+2. Call draw with a name of 1 to 40 characters that says the result, such as "Compare options", and a screen of one to four controls with a root statement.
+3. Call look. validated reports the host check. shown means the page acknowledged this revision (seen.rev === rev). It says nothing about current visibility. Check errors.
+4. Send edit({change, rev}) with changed statements and the rev from look. For a stale rev, look again and review the new drawing before editing. Correct an invalid program. For slot-catalog-unavailable, restore the shell catalog and restart the host before retrying.
 
-A Slot keeps 6 drawings. Query must name a query action, and Mutation a mutation action, or the drawing shows a repair message until it is drawn again.
+Use open to recall one of 6 drawings. Query requires a query action and Mutation requires a mutation. Saved drawings are checked against current actions. In repair mode, correct the drawing or restore the matching action.
 
 | The user wants | Draw |
 |---|---|
 | One quality in plain words, such as "warmer" | Macro: one knob that moves several ports, the best part |
 | Ideas to try | Two to four Look buttons, side by side |
-| To see or hear the difference | Compare: hold it to get the state before the drawing |
-| One exact value | Knob or Fader, with a small, useful range |
+| To see or hear the difference | Compare: hold it for the state before the drawing |
+| One exact value | Knob or Fader, with a small range |
 | Two values together | Pad, with names on its edges |
 | On and off, or one of a few options | OnOff or Choice |
 | A pattern of steps | Roll |
@@ -147,7 +140,7 @@ A Slot keeps 6 drawings. Query must name a query action, and Mutation a mutation
 - Put Compare in each drawing that changes how something looks or sounds.
 - Do not draw a control for each port. A wall of knobs is the problem that the Slot solves.
 
-Also look at these states: an empty Slot, four controls at 320 px, a broken control while the engine runs, and a change of the drawing with no restart of the engine.
+Check empty, broken and four-control layouts at 320 px. Redraw without restarting the page.
 `
 
 /** The field `design` of `widget_guide`. */
