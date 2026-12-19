@@ -112,7 +112,7 @@ The program reads the state with a Query and gives it to the component:
 
 ## Build a whole app on a page
 
-One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. Follow the rules of design in this answer for the layout and the words. Keep what the agent must see in the host state, and only the state of the view in React. It must work in a window of 320 px.
+One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. Follow the rules of design in this answer for the layout and the words. Keep what the agent must see in the host state, and only the state of the view in React.
 
 ## The page gates
 
@@ -134,9 +134,7 @@ Its warnings: the body has no height, the content is wider than the window, and 
 
 ## See the page
 
-- widget_screenshot gives an image of the window. Look at it after each install.
 - widget_describe gives the state, and source, the folder of the files. widget_call changes the state.
-- The app puts a header of 28 px with the title above the page, so the page does not show the title again.
 - When the page fails two times in 60 s, its window shows the shared page with a notice. Fix it and install again.
 `
 

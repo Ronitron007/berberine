@@ -211,6 +211,7 @@ A mutation stores its state one time, when its handler ends. In a mutation, w.up
 To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
 A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
+A page can have a Slot, where an agent draws controls at run time: set initialState: ctx.slot.start(PORTS) and actions: [...ctx.slot.actions(PORTS, ABOUT), ...yours]. ctx.slot.check(text) checks a drawing with no write. edit takes the rev of the last look and is refused when the slot changed since. look gives validated (the host took the drawing) and shown (the window painted it). The field design says when to use a Slot.
 
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program. Follow the rules of design in this answer for what the window shows.
