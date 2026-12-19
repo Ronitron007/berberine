@@ -112,6 +112,20 @@ function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   return error
 }
 
+/** listen_loop.shown: the longest time that a slot `draw` or `edit` waits for the page to show its rev. */
+const SHOWN_WAIT_MS = 5_000
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** What the page reported for one slot (`seen`), from the state of a slot widget. Undefined for state of another shape. */
+function slotSeen(data: unknown, id: string): { rev: number, errors: string[] } | undefined {
+  const slots = isObject(data) ? data.slots : undefined
+  const view = isObject(slots) ? slots[id] : undefined
+  const seen = isObject(view) ? view.seen : undefined
+  if (!isObject(seen) || typeof seen.rev !== 'number') return undefined
+  return { rev: seen.rev, errors: Array.isArray(seen.errors) ? seen.errors.filter((error): error is string => typeof error === 'string') : [] }
+}
+
 /** The `no-window` error of the window data in the runtime (`window_manager.errors`), with the same code and text. */
 function noWindow(slug: string): Error & { code: 'no-window' } {
   const error = Object.assign(new Error(`${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`), { code: 'no-window' as const })
@@ -211,7 +225,7 @@ A mutation stores its state one time, when its handler ends. In a mutation, w.up
 To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
 
 A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
-A page can have a Slot, where an agent draws controls at run time: set initialState: ctx.slot.start(PORTS) and actions: [...ctx.slot.actions(PORTS, ABOUT), ...yours]. ctx.slot.check(text) checks a drawing with no write. edit takes the rev of the last look and is refused when the slot changed since. look gives validated (the host check passed) and shown (the page acknowledged this revision). The field design says when to use a Slot.
+A page can have a Slot, where an agent draws controls at run time: set initialState: ctx.slot.start(PORTS) and actions: [...ctx.slot.actions(PORTS, ABOUT), ...yours]. ctx.slot.check(text) checks a drawing with no write. draw and edit answer when the page has drawn the new rev, with shown and the errors that the page found; a minimised window answers at once with shown false. edit takes the rev of your last draw or edit and is refused when the slot changed since. The field design says when to use a Slot.
 
 Steps:
 1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program. Follow the rules of design in this answer for what the window shows.
@@ -829,13 +843,42 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     mcp.registerTool('widget_call', {
       description: 'Run one widget action. For a mutation, pass a new requestId. After a timeout, retry with the same requestId.',
       inputSchema: lenient(callInput),
-    }, tool(callInput, async ({ slug, action, args, requestId }) => {
+    }, tool(callInput, async ({ slug, action, args, requestId }, signal) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
       const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_describe. Do not send this requestId again for a new operation.' }
+      if (action === 'draw' || action === 'edit') return { ...outcome, result: await shownAnswer(slug, args, outcome.result, signal) }
       return { ...outcome }
     }))
+
+    /**
+     * listen_loop.shown: the answer of a slot `draw` or `edit`, held until the page reports this rev with `seen`. A host
+     * with no Electron main has no window, and a minimised window draws nothing that the agent can count on, so both answer
+     * at once. The wait ends at SHOWN_WAIT_MS with "not shown yet". Any other `draw` or `edit` answers as it was.
+     */
+    async function shownAnswer(slug: string, args: unknown, result: unknown, signal: AbortSignal): Promise<unknown> {
+      const id = isObject(args) && typeof args.slot === 'string' ? args.slot : 'main'
+      const rev = isObject(result) ? result.rev : undefined
+      if (typeof rev !== 'number' || slotSeen(widgets.get(slug).data, id) === undefined) return result
+      if (!process.connected) return { ...(result as object), shown: false, why: 'no window' }
+      if (records.windowData(slug).minimised) return { ...(result as object), shown: false, why: 'minimised' }
+      const shown = (): string[] | undefined => {
+        const seen = slotSeen(widgets.get(slug).data, id)
+        return seen?.rev === rev ? seen.errors : undefined
+      }
+      if (shown() === undefined) {
+        await hold({
+          request: signal,
+          stop: stopping.signal,
+          timeoutMs: SHOWN_WAIT_MS,
+          watch: (end) => widgets.listen((change) => { if (change.slug === slug && change.kind === 'state' && change.action === 'seen') end() }),
+        })
+      }
+      const errors = shown()
+      if (errors === undefined) return { ...(result as object), shown: false, why: 'not shown yet' }
+      return { ...(result as object), shown: true, errors }
+    }
 
     mcp.registerTool('widget_changes', {
       description: 'The changes after a cursor from widget_list or an earlier widget_changes. Each change names who made it in `by`. With no cursor, it gives a cursor for now.',

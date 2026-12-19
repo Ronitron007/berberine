@@ -92,7 +92,7 @@ const SLOT_RULES = `
 
 When the widget must show something made on the fly, put a program in a Slot. You change it with draw and edit, and the widget is never installed again.
 
-What goes in it is open, and yours to find. It might be a knob for the one quality the user cares about now, a compare of two versions, a list or chart of what you just found, an answer for this moment, or, once the catalog has them, message bubbles. Try a drawing, look at it, change it. Keep what helps the user's next step.
+What goes in it is open, and yours to find. It might be a knob for the one quality the user cares about now, a compare of two versions, a list or chart of what you just found, an answer for this moment, or, once the catalog has them, message bubbles. Try a drawing, read what draw answers, change it. Keep what helps the user's next step.
 
 Keep the main view, navigation and primary action usable with an empty or broken Slot. Place one Slot near what it changes. Declare each adjustable value as a port with a label, start value, range, unit and hint as applicable.
 
@@ -123,8 +123,8 @@ In the page, library.tsx shows the view only when isSlotData(s) is true, where s
 When you draw in the Slot:
 1. Call the action guide for the ports and the controls.
 2. Call draw with a name of 1 to 40 characters that says the result, and a program with a root statement.
-3. Call look. validated reports the host check. shown means the page acknowledged this revision (seen.rev === rev). It says nothing about current visibility. Check errors.
-4. Send edit({change, rev}) with changed statements and the rev from look. For a stale rev, look again and review the new drawing before editing. Correct an invalid program. For slot-catalog-unavailable, restore the shell catalog and restart the host before retrying.
+3. draw and edit answer when the page has drawn the new rev (seen.rev === rev): shown true, with the errors that the page found. A minimised window answers at once with shown false. After 5 s, shown is false: not shown yet.
+4. Send edit({change, rev}) with changed statements and the rev of your last draw or edit. For a stale rev, call get and review the new drawing before editing. Correct an invalid program. For slot-catalog-unavailable, restore the shell catalog and restart the host before retrying.
 
 Use open to recall one of 6 drawings. Query requires a query action and Mutation requires a mutation. Saved drawings are checked against current actions. In repair mode, correct the drawing or restore the matching action.
 

@@ -21,7 +21,7 @@ export interface Slot {
   start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
   /**
    * The slot actions: `get`, `guide`, `set`, `reset`, `measured`, and the actions of one slot, `draw`, `edit`, `open`,
-   * `drop`, `seen`, and `look`. `about` tells an agent what the widget is. `slots` are the ids of the slots, `['main']`.
+   * `drop`, and `seen`. `about` tells an agent what the widget is. `slots` are the ids of the slots, `['main']`.
    */
   actions(ports: readonly Port[], about: string, options?: { slots?: readonly string[] }): SlotAction[]
   /**

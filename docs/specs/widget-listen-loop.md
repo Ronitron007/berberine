@@ -33,6 +33,18 @@ This is advice only. The server does not know which model calls it, and needs no
 - What goes in the Slot is open. The guide hints at a range (a knob, a compare, a list or chart, an answer for the moment, message bubbles once the catalog has them) and invites the agent to try, look, and change. It gives no fixed recipe.
 - The Slot section of the design guide was rewritten this way: the opening rules on grouping tasks and the table of "the user wants, draw" are gone, and the cap of one to four controls is gone (it was guide advice, not a host rule). The API and the draw, look and edit steps stay.
 
+## Draw waits for the page `listen_loop.shown`
+
+The operator, on the same call: no `look`. `draw` answers when the page has drawn, and says so when the window is minimised.
+
+- `widget_call` of `draw` or `edit` on a slot widget does not answer when the host check passes. It waits until the page sends `seen` for the new rev, then answers `shown: true` with the errors that the page found.
+- A minimised window answers at once: `shown: false, why: "minimised"`. A host with no Electron main has no window: `why: "no window"`.
+- The wait ends after 5 s (`SHOWN_WAIT_MS`) with `shown: false, why: "not shown yet"`.
+- How the host knows the window is visible: the window record of the slug (`minimised`), and `process.connected` for an Electron main. This is the record that the dock and `window_get` read. It is the simplest signal the host already has. It does not see a window on another desktop, or one behind other windows; those still answer within the wait.
+- The wait is in `widget_call` of `berberine/mcp/src/index.ts`, not in the action. A mutation stores its state only when its handler ends, so `draw` can not wait for `seen`, which is another mutation, inside its own handler. It applies to an action named `draw` or `edit` whose answer has a numeric `rev`, on a widget whose state has that slot.
+- `look` is removed. `get` gives the slot state, its `seen`, the values, and the readings. A refusal of a stale `edit` now says to call `get`.
+- `seen` stays the report of the page. The page still sends it 60 ms after it draws a rev (`berberine/shell/src/slot/frame.tsx`).
+
 ## Presence `listen_loop.presence`
 
 Not built. The operator's rule: the host knows that an agent listens while it holds a `widget_await` call on a slug. After a round ends, if the same agent calls again within about 10 s, it still listens. Else the widget shows that the agent is away.
@@ -46,6 +58,10 @@ The MCP server can count held calls for each slug, in `widget_await` of `berberi
 | `berberine/mcp/src/interact-guide.ts` | The loop rule and the helper advice in the server instructions, the tool description, the timeout `nextStep`, and the new section "Keep listening" |
 | `berberine/mcp/src/design-guide.ts` | The section "Input from the user", and the Slot section rewritten as a principle plus hints |
 | `tools/widgets-mcp.mjs` | The exact server instructions, where the check copies them |
+| `berberine/mcp/src/index.ts` | `widget_call` of `draw` and `edit` waits for `seen` (`listen_loop.shown`); the widget API guide says so |
+| `berberine/widgets/src/composable/actions.ts`, `values.ts`, `index.ts` | `look` removed; the slot guide and the refusals of `edit` name `get` |
+| `berberine/widgets/tests/slot-runtime.spec.ts`, `slot-validate.spec.ts` | The cases of `look` read `get` instead |
+| `berberine/shell/src/slot/frame.tsx`, `guard.tsx` | Comments only |
 | `docs/specs/widget-turn-delivery.md` | Step 5 of `turn_delivery.consumer` points here |
 
 No check ran. The operator asked for no tests on this night.
@@ -57,3 +73,4 @@ No check ran. The operator asked for no tests on this night.
 | Presence in the widget | The operator |
 | A server limit that stops an agent from ending its turn | None: the server can not see a turn |
 | Message bubbles in the Slot catalog | The operator |
+| A real visibility signal from Electron main (another desktop, covered window) | A draw that waits the full 5 s on a window the user can see |

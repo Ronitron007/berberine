@@ -58,10 +58,10 @@ describe('S4: the diagnostics of the parser, not its errors alone', () => {
 
 describe('S4: Query names a query and Mutation names a mutation, of the live actions of the widget', () => {
   const text = (tool: string): string => `root = Card([TextContent("x")])\nq = ${tool}`
-  it('refuses Query("reset"), Mutation("look"), and Query("customMutation"), and takes Query("get") and Query("customQuery")', async () => {
+  it('refuses Query("reset"), Mutation("guide"), and Query("customMutation"), and takes Query("get") and Query("customQuery")', async () => {
     await synth()
     await refused('synth', 'draw', { name: 'A', screen: text('Query("reset", {})') }, /Query\("reset"\) names a mutation/)
-    await refused('synth', 'draw', { name: 'A', screen: text('Mutation("look", {})') }, /Mutation\("look"\) names a query/)
+    await refused('synth', 'draw', { name: 'A', screen: text('Mutation("guide", {})') }, /Mutation\("guide"\) names a query/)
     await refused('synth', 'draw', { name: 'A', screen: text('Query("customMutation", {})') }, /names a mutation/)
     expect(await answer('synth', 'draw', { name: 'A', screen: text('Query("get", {})') })).toEqual({ rev: 2, validated: true })
     expect(await answer('synth', 'draw', { name: 'B', screen: text('Query("customQuery", {})') })).toEqual({ rev: 3, validated: true })
@@ -81,7 +81,6 @@ describe('S4: Query names a query and Mutation names a mutation, of the live act
     await host.live('synth')
     const error = expect.stringMatching(available ? /names a mutation/ : /slot-catalog-unavailable/)
     expect((await data('synth')).slots.main?.drawings[0]).toMatchObject({ text: screen, validated: false, validationErrors: [error] })
-    expect(await answer('synth', 'look')).toMatchObject({ validated: false, errors: [error] })
     expect(mutation).not.toHaveBeenCalled()
     await call('synth', 'measured', { readings: {} })
     expect(record('synth')?.data).toMatchObject({ slots: (saved as { slots: object }).slots })
@@ -89,7 +88,6 @@ describe('S4: Query names a query and Mutation names a mutation, of the live act
     await host.restart()
     await host.live('synth')
     expect((await data('synth')).slots.main?.drawings[0]).toMatchObject({ text: screen, validated: true, validationErrors: [] })
-    expect(await answer('synth', 'look')).toMatchObject({ validated: true, errors: [] })
   })
 
   it('refuses an edit whose merged program brings in Query("reset")', async () => {
@@ -106,7 +104,6 @@ describe('S4: Query names a query and Mutation names a mutation, of the live act
     await host.boot({ state: { synth: { rev: 9, data: old } } })
     await host.widget('synth', { extra: CUSTOM })
     expect((await data('synth')).slots.main?.drawings[0]).toMatchObject({ name: 'Old', validated: false, validationErrors: [expect.stringMatching(/Query\("reset"\) names a mutation/)] })
-    expect(await answer('synth', 'look')).toMatchObject({ open: 'Old', validated: false, errors: [expect.stringMatching(/names a mutation/)] })
   })
 })
 
@@ -123,14 +120,14 @@ describe('S4: edit checks the merged program', () => {
   })
 })
 
-describe('a stale edit: rev of the look of the agent', () => {
+describe('a stale edit: rev of the last draw of the agent', () => {
   it('refuses an edit with rev 5 after a draw of the same name made rev 6, and keeps the drawing', async () => {
     await synth()
     await call('synth', 'draw', { name: 'A', screen: 'root = Card([a])\na = Knob("cutoff")' })
     await call('synth', 'draw', { name: 'B', screen: 'root = Card([Knob("drive")])' })
     await call('synth', 'draw', { name: 'C', screen: 'root = Card([OnOff("arrows")])' })
     await call('synth', 'open', { name: 'A' })
-    expect(await answer('synth', 'look')).toMatchObject({ open: 'A', rev: 5 })
+    expect((await data('synth')).slots.main).toMatchObject({ open: 'A', rev: 5 })
     await call('synth', 'draw', { name: 'A', screen: 'root = Card([a])\na = Fader("cutoff")' })
     await refused('synth', 'edit', { change: 'a = Knob("drive")', rev: 5 }, /rev 5[\s\S]*rev 6/)
     expect((await data('synth')).slots.main?.drawings.find((drawing) => drawing.name === 'A')?.text).toBe('root = Card([a])\na = Fader("cutoff")')
@@ -144,7 +141,7 @@ describe('S2: the slot id', () => {
     expect(await answer('synth', 'draw', { name: 'A', screen: 'root = Card([Knob("cutoff")])' })).toEqual({ rev: 2, validated: true })
     expect(await answer('synth', 'draw', { name: 'B', screen: 'root = Card([Knob("drive")])', slot: 'main' })).toEqual({ rev: 3, validated: true })
     await refused('synth', 'draw', { name: 'C', screen: 'root = Card([Knob("cutoff")])', slot: 'other' }, /"other"[\s\S]*\["main"\]/)
-    await expect(call('synth', 'look', { slot: 'other' })).rejects.toThrow(/\["main"\]/)
+    await expect(call('synth', 'open', { name: 'A', slot: 'other' })).rejects.toThrow(/\["main"\]/)
     const state = await data('synth')
     expect(Object.keys(state.slots)).toEqual(['main'])
     expect(state.slots.main?.drawings.map((drawing) => drawing.name)).toEqual(['A', 'B'])
@@ -185,27 +182,29 @@ describe('valuesRev: one more for each write of the values, with the whole commi
   })
 })
 
-describe('S7b: look tells what the host knows', () => {
-  it('gives validated true and shown false after a draw with no page, and shown true after the page saw that rev', async () => {
+describe('S7b: seen stores what the page found for the rev of the slot', () => {
+  it('keeps seen after a draw with no page, ignores an old rev, and stores the errors of the current rev', async () => {
     await synth()
     const { rev } = await answer<{ rev: number }>('synth', 'draw', { name: 'A', screen: 'root = Card([Knob("cutoff")])' })
-    expect(await answer('synth', 'look')).toEqual({ open: 'A', rev, validated: true, shown: false, errors: [], readings: {}, values: START })
+    expect((await data('synth')).slots.main).toMatchObject({ open: 'A', rev, seen: { rev: 0, errors: [] } })
     await call('synth', 'seen', { rev: rev - 1, errors: ['old'] })
-    expect(await answer('synth', 'look')).toMatchObject({ shown: false, errors: [] })
+    expect((await data('synth')).slots.main?.seen).toEqual({ rev: 0, errors: [] })
     await call('synth', 'seen', { rev, errors: ['Knob: a render error'] })
-    expect(await answer('synth', 'look')).toMatchObject({ validated: true, shown: true, errors: ['Knob: a render error'] })
+    expect((await data('synth')).slots.main?.seen).toEqual({ rev, errors: ['Knob: a render error'] })
   })
 
   it('gives validated false and the errors for a stored legacy drawing that fails the check', async () => {
     const old: FlatState = { values: START, open: 'Old', slotRev: 2, seen: { rev: 2, errors: [] }, drawings: [{ name: 'Old', text: 'root = Card([Knob("gone")])', before: START }] }
     await host.boot({ state: { synth: { rev: 3, data: old } } })
     await host.widget('synth')
-    expect(await answer('synth', 'look')).toMatchObject({ open: 'Old', rev: 2, validated: false, errors: [expect.stringMatching(/there is no port "gone"/)] })
+    const main = (await data('synth')).slots.main
+    expect(main).toMatchObject({ open: 'Old', rev: 2 })
+    expect(main?.drawings[0]).toMatchObject({ validated: false, validationErrors: [expect.stringMatching(/there is no port "gone"/)] })
   })
 })
 
 describe('S10: reads normalize flat state, and the stored record does not change', () => {
-  it('shows slots.main and OnOff on the first get and look, with no write', async () => {
+  it('shows slots.main and OnOff on the first get, with no write', async () => {
     await host.lab()
     const before = JSON.stringify(record('lab'))
     const state = await data('lab')
@@ -215,7 +214,7 @@ describe('S10: reads normalize flat state, and the stored record does not change
     expect(state.slots.main).toMatchObject({ open: LAB.open, rev: 13 })
     expect(state.slots.main?.drawings.map((drawing) => drawing.validated)).toEqual([true, true])
     expect(state.slots.main?.drawings[1]?.text).toBe(OPEN_TEXT)
-    expect(await answer('lab', 'look')).toMatchObject({ open: LAB.open, rev: 13, validated: true, shown: true, values: LAB.values, readings: LAB.readings })
+    expect(state.slots.main?.seen.rev).toBe(13)
     expect(storageRev('lab')).toBe(LAB_REV)
     expect(JSON.stringify(record('lab'))).toBe(before)
     expect(record('lab')?.data).toEqual(LAB)
@@ -284,7 +283,7 @@ describe('the slot catalog is missing or made for another lang-core', () => {
     await refused('synth', 'edit', { change: 'a = Knob("cutoff")' }, /^slot-catalog-unavailable/)
     expect(await answer('synth', 'set', { values: { cutoff: 0.1 } })).toEqual({ values: { ...START, cutoff: 0.1 }, valuesRev: 1 })
     expect(await answer('synth', 'reset')).toEqual({ values: START, valuesRev: 2 })
-    expect(await answer('synth', 'look')).toMatchObject({ open: '', rev: 1, validated: true })
+    expect((await data('synth')).slots.main).toMatchObject({ open: '', rev: 1 })
     await call('synth', 'seen', { rev: 1, errors: [] })
     await call('synth', 'measured', { readings: { level: 'low' } })
     expect((await data('synth')).readings).toEqual({ level: 'low' })
@@ -306,7 +305,6 @@ describe('the slot catalog is missing at the first read of flat state', () => {
     await refused('lab', 'get', {}, /^slot-catalog-unavailable/)
     await refused('lab', 'measured', { readings: { outcome: 'orbit' } }, /^slot-catalog-unavailable/)
     await refused('lab', 'seen', { rev: 13, errors: [] }, /^slot-catalog-unavailable/)
-    await refused('lab', 'look', {}, /^slot-catalog-unavailable/)
     expect(JSON.stringify(record('lab'))).toBe(before)
 
     vi.stubEnv(SLOT_CATALOG_ENV, host.files.catalog)
