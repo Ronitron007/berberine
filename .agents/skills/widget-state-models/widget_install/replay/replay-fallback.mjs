@@ -7,6 +7,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, ROOT, writeWidget, program, afterRegister, compose, short, checks, agentDeps } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-fallback-'))
 const host = new Host(work)
@@ -51,7 +52,7 @@ const count = async () => (await host.call('widget_call', { slug: 'a', action: '
 const committed = () => { try { return JSON.parse(readFileSync(join(host.home, 'berberine/committed.json'), 'utf8')).a } catch { return undefined } }
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   await host.call('widget_install', { dir: writeWidget(work, 'a-v1', tpl, program('SEED-P1')) })
   const r2 = await host.call('widget_install', { dir: writeWidget(work, 'a-v2', tpl, program('SEED-P2')) })
   await host.call('widget_call', { slug: 'a', action: 'add', args: { by: 5 }, requestId: 'r1' })

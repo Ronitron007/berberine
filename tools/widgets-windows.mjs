@@ -49,6 +49,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { attentionPart } from './widgets-dock-attention.mjs'
 import { dockPart } from './widgets-dock-window.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -392,7 +393,7 @@ async function hostPart() {
   await attentionPart({ call, route, windowRoute, openEvents, helloWindow, restart, waitRows, check, work })
 
   // ---- window_manager.defaults: the agent defaults apply only to a new widget ----
-  const template = await call('widget_template', { slug: SLUG, title: 'Windows Check' })
+  const template = legacyTemplate(SLUG, 'Windows Check')
   const files = template.body?.files ?? []
   const dir = join(work, 'agent', SLUG)
   for (const file of files) {

@@ -2,6 +2,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, short } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-builtin-'))
 const host = new Host(work)
@@ -14,7 +15,7 @@ try {
   console.log('0 rows:', short(await ins.run(rows)))
   console.log('1 user turns built-in sample off:', short(await ins.run(toggle(false))))
   console.log('  list:', short((await host.list()).map((w) => w.slug)))
-  const tpl = (await host.call('widget_template', { slug: 'sample', title: 'Agent Sample' })).body.files[0].text
+  const tpl = legacyTemplateText('sample', 'Agent Sample')
   const r = await host.call('widget_install', { dir: writeWidget(work, 'agent-sample', tpl, program('AGENT-SAMPLE')) })
   console.log('2 agent installs slug sample:', r.isError, short(r.body?.error ?? { replaced: r.body?.replaced, application: r.body?.application }))
   console.log('  loader rows with id berberine-widget-sample:', short(await ins.run(entries)))

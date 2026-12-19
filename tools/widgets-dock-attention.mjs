@@ -17,6 +17,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ASK_LATER_MS, ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widget.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const SLUG = 'attention-check'
 /** The limit of attention for each slug (`dock.provisional`), `ATTENTION_LIMIT_MS` of `@berberine/widgets`. */
@@ -50,7 +51,7 @@ const windowFrames = (frames, index) => frames.slice(index).filter((frame) => fr
 
 /** Install the attention widget from the files of the template. Gives false when the install fails. */
 async function install({ call, waitRows, check, work }) {
-  const template = await call('widget_template', { slug: SLUG, title: 'Attention Check' })
+  const template = legacyTemplate(SLUG, 'Attention Check')
   const dir = join(work, 'agent', SLUG)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })

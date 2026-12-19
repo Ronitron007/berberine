@@ -6,6 +6,7 @@ import { createServer } from 'node:http'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, afterRegister, lateRegister, compose, short, freePort, checks } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-quarantine-'))
 const host = new Host(work)
@@ -18,7 +19,7 @@ const quarantined = () => { try { return JSON.parse(readFileSync(join(host.home,
 const widgetA = async () => (await host.list()).find((w) => w.slug === 'a')
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const crashy = `if ('setProgram' in ctx.widgets) ctx.interval(() => { void fetch('http://127.0.0.1:${mport}/').then((r) => r.text()).then((t) => { if (t === 'crash') throw new Error('v1 crashed the host') }) }, 200)`
   const v1 = writeWidget(work, 'a-v1', tpl, compose(program('SEED-P1'), afterRegister(crashy)))
   const r1 = await host.call('widget_install', { dir: v1 })

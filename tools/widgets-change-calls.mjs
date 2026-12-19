@@ -2,7 +2,7 @@
 /**
  * Host check of the widget calls after a widget change.
  * It boots the CLI host (web profile) with a new DSH_HOME on free loopback ports. An MCP SDK client installs two
- * widgets from widget_template, without their page: `steady`, which gets the timed calls, and `subject`, which changes.
+ * widgets from the legacy template, without their page: `steady`, which gets the timed calls, and `subject`, which changes.
  * Each change goes through the plugin manager, which writes the profile `package.json` or the profile patch file and
  * then reconciles the profile. The changes are:
  * - widget_install of `subject`, and widget_install of changed sources (the replace);
@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -199,7 +200,7 @@ async function main() {
   const listed = async (slug) => (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === slug)
   /** Write the template of `slug` without its page, so the install runs no page build. Gives the folder. */
   const writeTemplate = async (slug) => {
-    const template = await call('widget_template', { slug, title: `Change Calls ${slug}` })
+    const template = legacyTemplate(slug, `Change Calls ${slug}`)
     const dir = join(work, 'agent', slug)
     for (const file of template.body?.files ?? []) {
       if (file.path.startsWith('page/')) continue
