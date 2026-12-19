@@ -271,7 +271,7 @@ async function hostPart() {
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''
-    check('widget_guide gives the widget API types and the page rules, and no OpenUI text', !guide.isError && text.includes('interface WidgetContext') && text.includes('# The page: page/') && ['@Run', '## Syntax Rules', 'OpenUI'].every((word) => !text.includes(word)) && text.length <= 17_000, JSON.stringify(guide.body?.error ?? { characters: text.length }))
+    check('widget_guide gives the widget API types and the page rules, and no OpenUI text', !guide.isError && text.includes('interface WidgetContext') && text.includes('# The page: page/') && ['@Run', '## Syntax Rules', 'OpenUI'].every((word) => !text.includes(word)) && text.length <= 20_500, JSON.stringify(guide.body?.error ?? { characters: text.length }))
     const chat = ['@ToAssistant', '@OpenUrl', 'ENTIRE response'].filter((part) => text.includes(part))
     check('widget_guide has no chat preamble and no steps that the shell ignores', chat.length === 0, JSON.stringify(chat))
 

@@ -9,6 +9,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { templateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
+import { DESIGN_GUIDE } from './design-guide.ts'
 import { INTERACT_GUIDE } from './interact-guide.ts'
 import type { KitMatchingSetting } from './kit-matching-settings.ts'
 import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metrics.ts'
@@ -27,8 +28,8 @@ const kitStore = new AsyncLocalStorage<KitRequestContext>()
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
 const INSTALL_NEXT = 'Call widget_describe with the slug, then widget_call each action to check it.'
 const RELOAD_NEXT = 'Call widget_describe with the slug, then widget_call the changed actions.'
-const GUIDE_LEGACY = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, the rules that the install gates check, and the parts of the widget kit; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
-const GUIDE_B = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, and the rules that the install gates check. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean.'
+const GUIDE_LEGACY = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, the rules that the install gates check, and the parts of the widget kit; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create also gives design: the rules for the layout, the words, and the colours, the Slot, and the check on screenshots.'
+const GUIDE_B = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, and the rules that the install gates check. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create also gives design: the rules for the layout, the words, and the colours, the Slot, and the check on screenshots.'
 const INVALID_LEGACY = 'Pass mode: interact, create, or window. berberine_modes lists the modes. With mode create, parts takes 1 to 20 file names, such as ["stat", "list"].'
 const INVALID_B = 'Pass mode: interact, create, or window. berberine_modes lists the modes.'
 const TEMPLATE_DESCRIPTION = 'Give the six files of a widget, with the slug and title filled in: src/index.ts first, then the files of page/. Write them into an empty folder, change them, then call widget_install with the absolute folder path. Call widget_guide with mode "create" first.'
@@ -156,8 +157,8 @@ async function answerGuide<Ctx>(deps: KitToolDeps<Ctx>, input: GuideIn): Promise
 async function createGuide<Ctx>(deps: KitToolDeps<Ctx>, mode: GuideIn['mode'], askFirst: boolean | undefined, input: GuideIn): Promise<Record<string, unknown>> {
   if (askFirst !== false && input.parts !== undefined) return { mode, ...await partsProps(input.parts) }
   const guide = await deps.guideText(askFirst)
-  if (askFirst === false || input.needs === undefined) return { mode, guide }
-  return { mode, guide, programMatches: matchProgramNeeds(input.needs, await loadPartsCatalog()) }
+  if (askFirst === false || input.needs === undefined) return { mode, design: DESIGN_GUIDE, guide }
+  return { mode, design: DESIGN_GUIDE, guide, programMatches: matchProgramNeeds(input.needs, await loadPartsCatalog()) }
 }
 
 function templateSchema(askFirst: boolean | undefined) {

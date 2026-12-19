@@ -14,7 +14,7 @@ const STEP4_B = '4. Build your component in page/library.tsx. Then change PROGRA
 /** The text about the parts of the widget kit. Version B has none of it. */
 const KIT = `## Build from the widget kit
 
-Build each control of the page from these parts. Then the widgets look and act the same, there are fewer bugs, and there is less code to write. Write a part of your own only for what is not here.
+Reuse these controls for consistent behaviour. Write your own only when none fits.
 
 @@NAMES@@
 
@@ -32,6 +32,8 @@ A widget is one folder with two halves:
 - page/, the page: React components that show the state and call the actions.
 
 An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
+
+Follow the rules of design in this answer for what the window shows. A page can have a Slot, where an agent draws controls at run time. design says when and how to use it.
 
 ## Steps
 
@@ -145,11 +147,10 @@ export const library = widgetLibrary.extend({
 })
 \`\`\`
 
-- One component of your own for the whole widget is fine. Page keeps a top and a bottom in place, and Empty shows that there is nothing. For a list that opens a detail, show the List or the detail in the same place.
+- One component of your own for the whole widget is fine. Page keeps a top and a bottom in place, and Empty shows that there is nothing.
 - Keep what the agent must see in the host state, and only the state of the view in React.
 - useCall() gives call(action, args), which runs an action of src/index.ts. It never throws. The answer is { ok: true, result } or { ok: false, message }: show the message.
 - The page gets nothing from another address, also no image, font, or sound. The host half can fetch, and give an image as a data: URL.
-- The page must work in a window of 320 px. The app puts a header of 28 px with the title above it, so the page does not show the title again.
 
 ## Allowed imports in page/
 

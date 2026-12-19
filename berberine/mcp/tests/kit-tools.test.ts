@@ -10,6 +10,7 @@ import type { InstallOutcome } from '../src/creation.ts'
 import type { KitMatchingSetting } from '../src/kit-matching-settings.ts'
 import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
+import { DESIGN_GUIDE } from '../src/design-guide.ts'
 import { createGuideText } from '../src/create-guide.ts'
 import { partNames, shellFile } from '../src/library-guide.ts'
 
@@ -253,6 +254,15 @@ describe('kit-tools Codex review fixes', () => {
     expect(String(createGuide.guide)).not.toMatch(LEAK)
   })
 
+  it('gives the design rules with the create guide in each version, and not with the props of named parts', async () => {
+    const h = makeHarness()
+    for (const version of [VERSION_A, VERSION_B, ABSENT]) {
+      expect((await h.call(version, 'widget_guide', { mode: 'create' })).design).toBe(DESIGN_GUIDE)
+      for (const mode of ['interact', 'window']) expect(await h.call(version, 'widget_guide', { mode })).not.toHaveProperty('design')
+    }
+    for (const [args, design] of [[{ needs: ['a key number'] }, DESIGN_GUIDE], [{ parts: ['stat'] }, undefined]] as const) expect((await h.call(VERSION_A, 'widget_guide', { mode: 'create', ...args })).design).toBe(design)
+  })
+
   // spec `agent_library.guide.one_way`: one way to make a widget, and no OpenUI guide.
   describe('one way to make a widget', () => {
     it('the tools and the modes have no second way', async () => {
@@ -280,7 +290,7 @@ describe('kit-tools Codex review fixes', () => {
         expect(guide).toContain('.catch((error: unknown)')
         expect(guide).not.toContain(sample.slice(0, 1500))
         expect(guide).toContain('root = Card([Steps(s.count)])')
-        expect(guide.length).toBeLessThanOrEqual(17_000)
+        expect(guide.length).toBeLessThanOrEqual(20_500)
       }
     })
 

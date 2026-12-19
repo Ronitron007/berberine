@@ -80,7 +80,7 @@ The server `instructions` text is sent on connect: `"Call berberine_modes first,
 |---|---|---|
 | `berberine_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
 | `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. |
-| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `window`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. With `parts`, it gives the props of those parts of the widget kit. |
+| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `window`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. The field `design` gives the design rules of a widget (spec `agent_library.guide.design`). With `parts`, it gives only the props of those parts of the widget kit. |
 | `widget_describe` | `interact` | Gives the actions of one widget, the argument schemas, and the state. For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
 | `widget_changes` | `interact` | Gives the changes after a cursor. |
