@@ -1,0 +1,5 @@
+- insert:
+    # berberine-spike: opt-in Composio Gmail demo; off by default
+    - id: berberine-widget-composio-gmail-demo
+      name: '@berberine/widget-composio-gmail-demo'
+      disabled: true

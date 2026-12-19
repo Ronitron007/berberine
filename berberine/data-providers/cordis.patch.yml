@@ -1,0 +1,3 @@
+- insert:
+    - id: berberine-data-providers
+      name: '@berberine/data-providers'

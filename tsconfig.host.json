@@ -703,6 +703,8 @@
     { "path": "./berberine/widget-main/tsconfig.host.json" },
     { "path": "./berberine/kit/tsconfig.host.json" },
     { "path": "./berberine/mcp/tsconfig.host.json" },
+    { "path": "./berberine/data-providers/tsconfig.host.json" },
+    { "path": "./berberine/widget-composio-gmail-demo/tsconfig.host.json" },
     { "path": "./packages/boot/plugin-manager" },
     { "path": "./packages/boot/plugin-market" },
     { "path": "./packages/llm/plugin-package-inventory-deepseek" },
