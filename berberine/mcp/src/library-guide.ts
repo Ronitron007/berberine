@@ -9,6 +9,7 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
+import type { PartMeta, PartsCatalog } from './kit-types.ts'
 import { ALLOWED_TEXT } from './page-gate.ts'
 
 /** The page guide. `widget_guide` puts the list of the parts in place of PARTS. */
@@ -32,7 +33,7 @@ Steps:
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-You can add more files in page/. Tailwind classes work in each one, with the tokens of the shell, for example bg-card, text-muted-foreground, and border-border.
+You can add more files in page/. For colours use only the skin tokens, such as bg-card and text-muted-foreground. page/styles.css lists them.
 
 ## The child and its catalog
 
@@ -148,13 +149,50 @@ export function shellFile(name: string): Promise<string> {
 /** The argument `parts` of `widget_guide`. */
 export const PARTS_INPUT = z.array(z.string()).min(1).max(20).optional().describe('Only with mode library: the files of the parts of the widget kit whose props you need, for example ["stat", "list"].')
 
+/**
+ * The clause `widget_guide` drops from the create guide when `askFirst` is false (spec `kit_matching`, S8).
+ * The OpenUI catalog name stays in the rest of that guide.
+ */
+export const READY_PARTS_CLAUSE = ', built from ready parts such as a list, a chat box, a code editor, and tabs'
+
 /** The parts of the widget kit, from `berberine/shell/scripts/parts.ts`: the list, and the types of each part by the name of its file. */
 const partsSchema = z.object({ index: z.string(), parts: z.record(z.string(), z.string()) })
 
+const PARTS_SECTION = /## The parts of the widget kit\n\n[\s\S]*?\nPARTS\n\n/u
+
+/**
+ * The page guide for one value of `askFirst`. `true` and `undefined` (default) replace the long index with the file
+ * names and a brief. `false` removes every mention of parts, a brief, and needs.
+ */
+export function libraryGuideText(_index: string, askFirst: boolean | undefined, names: readonly string[]): string {
+  if (askFirst === false) return versionBGuide(LIBRARY_GUIDE)
+  return LIBRARY_GUIDE.replace('PARTS', () => namesList(names))
+}
+
+/** File names only, plus the brief an agent sends before it writes a page (spec `kit_matching`, S6). */
+function namesList(names: readonly string[]): string {
+  const lines = [...names].sort().map((name) => `- ${name}.tsx`)
+  return [
+    'Send a component brief before you write the page. Call library_template with brief: { summary, needs }.',
+    'summary says what the widget is. needs has one non-empty line for each component. The answer names the parts that fit, and the props of the best part for each need.',
+    ...lines,
+  ].join('\n')
+}
+
+/** Version B: the page guide with no parts list and no word parts, brief, or needs (spec `kit_matching`, S8). */
+function versionBGuide(guide: string): string {
+  return guide
+    .replace(' from the parts of the widget kit', '')
+    .replace(PARTS_SECTION, '')
+    .replace('- @berberine/shell/ui/<file> gives a part of the widget kit, and ', '- @berberine/shell/ui/* and ')
+    .replace('Build it from the parts: ', '')
+}
+
 /** The page guide with the list of the parts, or the types of the parts that an agent names (`kit_components.guide`). */
-export async function libraryGuide(names: string[] | undefined): Promise<Record<string, unknown>> {
+export async function libraryGuide(names: string[] | undefined, askFirst?: boolean): Promise<Record<string, unknown>> {
+  if (askFirst === false) return { guide: libraryGuideText('', false, []) }
   const { index, parts } = partsSchema.parse(JSON.parse(await shellFile('parts.json')))
-  if (names === undefined) return { guide: LIBRARY_GUIDE.replace('PARTS', () => index) }
+  if (names === undefined) return { guide: libraryGuideText(index, askFirst, Object.keys(parts)) }
   const asked = [...new Set(names.map((name) => name.replace(/^@berberine\/shell\/ui\//u, '').replace(/\.tsx$/u, '')))]
   const found = asked.filter((name) => Object.hasOwn(parts, name))
   const unknown = asked.filter((name) => !Object.hasOwn(parts, name))
@@ -162,4 +200,34 @@ export async function libraryGuide(names: string[] | undefined): Promise<Record<
     parts: Object.fromEntries(found.map((name) => [`@berberine/shell/ui/${name}.tsx`, parts[name]])),
     ...(unknown.length === 0 ? {} : { unknown, nextStep: `There is no part ${unknown.join(', ')}. Name a part by its file. The parts are: ${Object.keys(parts).join(', ')}.` }),
   }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
+
+/** True when `value` has the fields of one part in `dist/parts.json`. */
+function isPartMeta(value: unknown): value is PartMeta {
+  if (!isRecord(value) || typeof value.name !== 'string' || typeof value.purpose !== 'string') return false
+  if (!strings(value.exports) || !strings(value.matchWords) || !Array.isArray(value.rules) || !Array.isArray(value.program)) return false
+  if (value.matchNone !== undefined && typeof value.matchNone !== 'string') return false
+  return value.rules.every((rule) => isRecord(rule)) && value.program.every((entry) => isRecord(entry) && typeof entry.entry === 'string' && typeof entry.signature === 'string')
+}
+
+/** `dist/parts.json` with its match data. Ask-first search and the install scan both read it. */
+export async function loadPartsCatalog(): Promise<PartsCatalog> {
+  const value: unknown = JSON.parse(await shellFile('parts.json'))
+  const { index, parts } = partsSchema.parse(value)
+  if (!isRecord(value) || !isRecord(value.meta)) throw new Error('parts.json has no meta')
+  const meta: Record<string, PartMeta> = {}
+  for (const [name, item] of Object.entries(value.meta)) {
+    if (!isPartMeta(item)) throw new Error(`parts.json meta of ${name} does not match`)
+    meta[name] = item
+  }
+  return { index, parts, meta }
+}
+
+/** The create-guide text. Version B drops the ready-parts clause and keeps the rest, including shadcn-widgets@1. */
+export function createApiText(api: string, askFirst: boolean | undefined): string {
+  return askFirst === false ? api.replace(READY_PARTS_CLAUSE, '') : api
 }

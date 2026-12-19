@@ -1,7 +1,7 @@
 /**
  * The host part of `tools/widgets-windows.mjs` for the attention of a widget (spec `dock`, part `dock.attention`). It
  * installs the widget of `tools/fixtures/attention-widget.mjs` with the files of the template, and checks:
- * - An attention on a shown window changes nothing: no `window` frame, and no attention in the window data.
+ * - An attention on a window on screen changes nothing: no `window` frame, and no attention in the window data.
  * - An attention on a minimised window gives a `window` frame with `attention` true and a new `attentionAt`.
  * - A second attention within 10 s gives no new `attentionAt`. After 10 s, `ctx.widgets.attention` from a timer gives a
  *   new one.
@@ -9,7 +9,7 @@
  *   nothing. The dot stays through a host start.
  * - `minimised` false clears the dot. On a minimised window with no dot, a mutation that calls `w.attention()` and then
  *   throws stores no attention, and a query that calls it gets the refusal of a write.
- * - `shown` false, the Close of the header, and the Hide of `main` clear the dot.
+ * - The Open of `main` clears the dot.
  * At the end, the Remove of `main` removes the widget and its window record.
  * This module is not a check by itself: `tools/widgets-windows.mjs` calls it with the helpers of its host.
  * @module tools/widgets-dock-attention
@@ -65,7 +65,7 @@ async function install({ call, waitRows, check, work }) {
 }
 
 /**
- * The window frames of one attention: a shown window changes nothing, a minimised one gets the dot, the limit of 10 s
+ * The window frames of one attention: a window on screen changes nothing, a minimised one gets the dot, the limit of 10 s
  * holds, and an attention after it gives a new `attentionAt`.
  * @param {HostHelpers} host
  * @returns {Promise<number | undefined>} the last `attentionAt`.
@@ -77,7 +77,7 @@ async function framesPart({ route, windowRoute, openEvents, helloWindow, check }
   const shownAsk = await route(SLUG, 'ask')
   await sleep(500)
   const shownHello = await helloWindow(SLUG)
-  check('dock.attention: an attention on a shown window changes nothing: no window frame, and no dot in the window data',
+  check('dock.attention: an attention on a window on screen changes nothing: no window frame, and no dot in the window data',
     shownAsk.body?.ok === true && windowFrames(stream.frames, 0).length === 0 && shownHello?.minimised === false && noDot(shownHello),
     JSON.stringify({ answer: shownAsk.body, frames: windowFrames(stream.frames, 0), hello: shownHello }))
 
@@ -114,7 +114,7 @@ async function framesPart({ route, windowRoute, openEvents, helloWindow, check }
 
 /**
  * The attention fields are not operator choices, and the dot stays through `window_set` and a host start. The open of the
- * window, its Close, and the Hide of `main` clear it, and a throw or a query stores none.
+ * window, also by the Open of `main`, clears it, and a throw or a query stores none.
  * @param {HostHelpers} host
  * @param {number | undefined} at - the `attentionAt` of the dot.
  */
@@ -148,16 +148,11 @@ async function clearPart({ call, route, windowRoute, helloWindow, restart, waitR
 
   await route(SLUG, 'ask')
   const asked = await helloWindow(SLUG)
-  const closed = await windowRoute(SLUG, { shown: false })
-  await windowRoute(SLUG, { shown: true, minimised: true })
-  await route(SLUG, 'ask')
-  const askedAgain = await helloWindow(SLUG)
-  const hidden = await route('main', 'hide', { slug: SLUG })
-  const hiddenHello = await helloWindow(SLUG)
-  check('dock.attention: shown false, the Close of the header, and the Hide of main each clear the dot',
-    asked?.attention === true && closed.status === 200 && noDot(closed.body?.window) && askedAgain?.attention === true
-      && hidden.body?.result?.ok === true && hiddenHello?.shown === false && noDot(hiddenHello),
-    JSON.stringify({ asked, closed: closed.body?.window, askedAgain, hidden: hidden.body, hiddenHello }))
+  const mainOpened = await route('main', 'open', { slug: SLUG })
+  const mainHello = await helloWindow(SLUG)
+  check('dock.attention: the Open of main clears the dot',
+    asked?.attention === true && mainOpened.body?.result?.ok === true && mainHello?.minimised === false && noDot(mainHello),
+    JSON.stringify({ asked, opened: mainOpened.body, mainHello }))
 }
 
 /**

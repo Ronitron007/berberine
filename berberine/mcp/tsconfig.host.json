@@ -16,11 +16,19 @@
     "src/page-gate.ts",
     "src/seed.ts",
     "src/shell-hash.ts",
+    "src/skin-setting.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
     "src/hold.ts",
     "src/await-filter.ts",
-    "src/agents-seen.ts"
+    "src/agents-seen.ts",
+    "src/kit-types.ts",
+    "src/kit-search.ts",
+    "src/kit-scan.ts",
+    "src/settings-service.ts",
+    "src/kit-matching-settings.ts",
+    "src/kit-metrics.ts",
+    "src/kit-tools.ts"
   ],
   "references": [
     {

@@ -48,7 +48,12 @@ const buttonVariants = cva(
   },
 );
 
-/** A button for one action. Its variants are default, outline, secondary, ghost, link, and destructive. @program Button */
+/**
+ * A button for one action. Its variants are default, outline, secondary, ghost, link, and destructive.
+ * @match-words action button, click button, submit button, primary action
+ * @match-rule tag=button + attr=!aria-pressed + attr=!data-active + attr=!role + notInside=role:tablist,role:group
+ * @program Button
+ */
 function Button({
   className,
   variant = "default",

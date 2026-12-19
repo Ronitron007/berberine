@@ -21,7 +21,7 @@ export interface ScreenRect extends ScreenPoint {
   readonly height: number
 }
 
-/** The window data of one slug (`window_manager.terms`), without the shown state and `chosen`. */
+/** The window data of one slug (`window_manager.terms`), without `chosen`. */
 export interface WidgetWindowData {
   layer: WidgetLayer
   locked: boolean
@@ -52,9 +52,8 @@ export interface WidgetChipText {
   readonly value: string | undefined
 }
 
-/** The window data of one frame of the Host, with the shown state (`main_widget.window_state`), the chip text, and the look. */
+/** The window data of one frame of the Host, with the chip text and the look. */
 export interface HostWindowData extends WidgetWindowData {
-  readonly shown: boolean
   readonly chip: WidgetChipText
   /** The look of the widget (`dock.look.record`), or undefined in a frame of an older Host. */
   readonly look: DockLook | undefined
@@ -62,10 +61,9 @@ export interface HostWindowData extends WidgetWindowData {
 
 /**
  * An operator choice that Electron main did not get the Host to store yet (`window_manager.route`). Each field is one
- * change of the bar or of the window edges. `shown` false is the Close of the more menu (`window_manager.header`).
+ * change of the bar or of the window edges.
  */
 export interface PendingChoice {
-  readonly shown?: boolean
   readonly layer?: WidgetLayer
   /** `false` is a click on the lock mark of the header (`window_manager.header`). The header never locks a window. */
   readonly locked?: boolean
@@ -108,12 +106,11 @@ const isSize = (value: unknown): value is number =>
 
 /**
  * Parse the window data of one frame at the boundary. A missing or bad field takes its default, so a frame of an older
- * Host, with only the shown state, gives the defaults.
+ * Host gives the defaults.
  * @param value - the `window` object of a frame, or the entry of its slug in `windows` of a `hello`.
- * @param shown - the `shown` value of the frame, used when `value` has none.
  * @param chip - the `chip` object of a frame, or the entry of its slug in `chips` of a `hello` (`dock.window.items`).
  */
-export function parseWindowData(value: unknown, shown: unknown, chip?: unknown): HostWindowData {
+export function parseWindowData(value: unknown, chip?: unknown): HostWindowData {
   const data = newWindowData()
   const frame = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {}
   const placed = Number.isSafeInteger(frame.x) && Number.isSafeInteger(frame.y)
@@ -121,7 +118,6 @@ export function parseWindowData(value: unknown, shown: unknown, chip?: unknown):
   const sized = isSize(frame.width) && isSize(frame.height)
   const text = typeof chip === 'object' && chip !== null ? chip as Record<string, unknown> : {}
   return {
-    shown: (frame.shown ?? shown) !== false,
     layer: frame.layer === 'normal' ? 'normal' : 'top',
     locked: frame.locked === true,
     position,
@@ -138,7 +134,7 @@ export function parseWindowData(value: unknown, shown: unknown, chip?: unknown):
 
 /**
  * The window data that a window shows: the data of the Host, with each choice that waits for the Host over it. An open
- * or a Close that waits hides the dot of the Host, as the Host deletes it (`dock.attention`).
+ * that waits hides the dot of the Host, as the Host deletes it (`dock.attention`).
  * @param host - the window data of the last frame.
  * @param pending - the choices that the Host does not have yet.
  */
@@ -152,7 +148,7 @@ export function withPending(host: WidgetWindowData, pending: PendingChoice | und
     resizable: host.resizable,
     minimised: pending?.minimised ?? host.minimised,
     minimisedAt: host.minimisedAt,
-    attentionAt: pending?.minimised === false || pending?.shown === false ? undefined : host.attentionAt,
+    attentionAt: pending?.minimised === false ? undefined : host.attentionAt,
   }
 }
 
@@ -162,7 +158,6 @@ export function withPending(host: WidgetWindowData, pending: PendingChoice | und
  */
 export function choiceBody(pending: PendingChoice): Record<string, unknown> {
   return {
-    ...(pending.shown === undefined ? {} : { shown: pending.shown }),
     ...(pending.layer === undefined ? {} : { layer: pending.layer }),
     ...(pending.locked === undefined ? {} : { locked: pending.locked }),
     ...(pending.position === undefined ? {} : { x: pending.position.x, y: pending.position.y }),
@@ -181,7 +176,6 @@ export function settleChoice(pending: PendingChoice | undefined, sent: PendingCh
   if (pending === undefined) return undefined
   const same = (a: ScreenPoint | PendingChoice['size'] | undefined, b: typeof a): boolean => JSON.stringify(a) === JSON.stringify(b)
   const rest: { -readonly [K in keyof PendingChoice]: PendingChoice[K] } = {}
-  if (pending.shown !== undefined && pending.shown !== sent.shown) rest.shown = pending.shown
   if (pending.layer !== undefined && pending.layer !== sent.layer) rest.layer = pending.layer
   if (pending.locked !== undefined && pending.locked !== sent.locked) rest.locked = pending.locked
   if (pending.position !== undefined && !same(pending.position, sent.position)) rest.position = pending.position

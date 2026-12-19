@@ -106,6 +106,8 @@ function useSide({ root, list, opener, closer }: Parts, isOpen: boolean, change:
 
 /**
  * A main area with a side at its right, such as a history, that lies over the main area in a narrow window.
+ * @match-words split view, resizable panes, side by side panes, divider drag
+ * @match-none no tag, role, or type marks a split; it needs drag and pointer handler analysis.
  * @program later: programs.frame
  */
 function SplitView({ label, side, children, open, defaultOpen = false, onOpenChange, flush = false, className }: SplitViewProps) {

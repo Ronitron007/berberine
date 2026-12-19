@@ -50,10 +50,8 @@ export const WidgetSchema = z.object({
   agent: z.boolean(),
   /** Each plugin row is off. In safe mode the status stays `safe-mode`, and this field shows the Turn off. */
   turnedOff: z.literal(true).optional(),
-  /** The shown state of the widget window (`main_widget.window_state`). Absent for a widget with no window. */
-  window: z.enum(['shown', 'hidden']).optional(),
   /**
-   * The layer, the lock, and the stored position of the widget window (`window_manager.panel`). `x` and `y` are absent
+   * The state, the layer, the lock, and the stored position of the widget window (`window_manager.panel`). `x` and `y` are absent
    * when no position is stored: the window is at the default position. Absent for a widget with no window.
    */
   windowData: z.object({
@@ -112,6 +110,14 @@ export const PortAnswerSchema = z.union([
   z.object({ ok: z.literal(true), file: z.string(), port: z.number().optional(), error: z.string().optional() }),
   RefusalSchema,
 ])
+
+/**
+ * The switches of kit matching (`kit_matching`, S10; type `KitMatchingSetting` of `@berberine/mcp`). A key that is absent
+ * in the settings file is absent here, and `set` is false when both are. `error`: the file does not parse, so no switch writes it.
+ */
+export const KitMatchingSchema = z.object({ file: z.string(), set: z.boolean(), askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional(), error: z.string().optional() })
+export type KitMatching = z.infer<typeof KitMatchingSchema>
+export const KitMatchingAnswerSchema = z.union([KitMatchingSchema.extend({ ok: z.literal(true) }), RefusalSchema])
 
 /** The status of the widget kit (`kit.pane.view`). */
 export const KitStatusSchema = z.enum(['starting', 'ready', 'changing', 'unavailable'])
@@ -225,6 +231,10 @@ export const CustomAgentsPartSchema = z.object({
   check: AdapterCheckSchema.optional(),
 })
 export type CustomAgentsPart = z.infer<typeof CustomAgentsPartSchema>
+
+/** skins.switch: the skin setting of the section Appearance. */
+export const SKIN_MODES = ['system', 'light', 'dark'] as const
+export const SkinAnswerSchema = z.union([z.object({ ok: z.literal(true), mode: z.enum(SKIN_MODES) }), RefusalSchema])
 
 /** The launch-at-login switch, as Electron main reads it back. `settable` is false in a dev run. */
 export const LoginItemAnswerSchema = z.union([

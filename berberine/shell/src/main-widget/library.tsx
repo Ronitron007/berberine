@@ -3,7 +3,7 @@
  * `Panel` holds the tabs Widgets, Connect, and Settings, and Quit at the end of the tab bar (`main_widget.panel`).
  * `WidgetTable` is the Widgets tab (`main_widget.widgets.list`): the list in groups, and the detail view with the look
  * popover (`dock.look.panel`). The status badge, the state viewer, and the actions list are parts of the detail, and a
- * program can also use each one alone. `ModeSwitches`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with
+ * program can also use each one alone. `ModeSwitches`, `KitMatching`, `LaunchAtLogin`, `Shortcuts`, `McpPort`, `Advanced` (with
  * `WidgetKit` and `ApprovedAgents`), and `QuitApp` are the sections of the Settings tab (`main_widget.settings`,
  * `kit.pane.view`, `window_manager.shortcuts.change`). `ConnectApps` is the Connect tab
  * (`connect.wizard`).
@@ -20,6 +20,8 @@ import { ConnectAppsView } from './connect.tsx'
 import { SetupGuideButton } from './setup-guide.tsx'
 import { ActionListView, StateView, StatusPill } from './parts.tsx'
 import { ActionSchema, StateSchema, StatusSchema, WidgetSchema } from './schema.ts'
+import { AppearanceView } from './appearance.tsx'
+import { KitMatchingView } from './kit-matching.tsx'
 import { AdvancedView, ApprovedAgentsView, LaunchAtLoginView, McpPortView, ModeSwitchesView, QuitAppView, WidgetKitView } from './settings.tsx'
 import { ShortcutsView } from './shortcuts.tsx'
 import { DETAIL_EVENT, WidgetBoard } from './widget-board.tsx'
@@ -105,7 +107,7 @@ function WidgetTableView({ widgets, refresh }: { widgets: unknown, refresh: Trig
 
 const WidgetTable = defineComponent({
   name: 'WidgetTable',
-  description: 'The Widgets tab: one list of rows in groups (Needs attention, On screen, In dock, Hidden, Off). A row shows the icon, the title, and the chip value; on hover, the eye and Details. A click on a row does the main job of its group. The detail reads the query widget for its state, program, actions, source, and rows, and its icon opens the look popover. widgets is null while the query loads. refresh runs after a control changes a widget.',
+  description: 'The Widgets tab: one list of rows in groups (Needs attention, On screen, Minimised, Off). A row shows the icon, the title, and the chip value; on hover, the eye and Details. A click on a row does the main job of its group. The detail reads the query widget for its state, program, actions, source, and rows, and its icon opens the look popover. widgets is null while the query loads. refresh runs after a control changes a widget.',
   props: z.object({ widgets: z.array(WidgetSchema).nullable(), refresh: action().optional() }),
   component: ({ props }) => <WidgetTableView widgets={props.widgets} refresh={props.refresh as TriggerPlan | undefined} />,
 })
@@ -125,6 +127,17 @@ const ModeSwitches = defineComponent({
   description: 'The MCP modes of the Settings tab: one switch for each gated mode, and interact as always on. modes is null while the query loads. refresh runs after a switch.',
   props: z.object({ modes: z.unknown(), refresh: action().optional() }),
   component: ({ props }) => <ModeSwitchesPart modes={props.modes} refresh={props.refresh as TriggerPlan | undefined} />,
+})
+
+function KitMatchingPart({ kitMatching, refresh }: { kitMatching: unknown, refresh: TriggerPlan | undefined }) {
+  return <KitMatchingView kitMatching={kitMatching} refresh={useRefresh(refresh)} />
+}
+
+const KitMatching = defineComponent({
+  name: 'KitMatching',
+  description: 'The section Kit matching of the Settings tab: the switches Ask first and Scan at install. kitMatching is null while the query loads. refresh runs after a switch.',
+  props: z.object({ kitMatching: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <KitMatchingPart kitMatching={props.kitMatching} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 function WidgetKitPart({ kit, refresh }: { kit: unknown, refresh: TriggerPlan | undefined }) {
@@ -150,6 +163,17 @@ const McpPort = defineComponent({
   description: 'The MCP port of the Settings tab: the port and the path of mcp.json, read only, each with a copy button. port is null while the query loads.',
   props: z.object({ port: z.unknown() }),
   component: ({ props }) => <McpPortView port={props.port} />,
+})
+
+function AppearancePart({ skin, refresh }: { skin: unknown, refresh: TriggerPlan | undefined }) {
+  return <AppearanceView skin={skin} refresh={useRefresh(refresh)} />
+}
+
+const Appearance = defineComponent({
+  name: 'Appearance',
+  description: 'The section Appearance of the Settings tab: System, Light, or Dark. skin is null while the query loads. refresh runs after a choice.',
+  props: z.object({ skin: z.unknown(), refresh: action().optional() }),
+  component: ({ props }) => <AppearancePart skin={props.skin} refresh={props.refresh as TriggerPlan | undefined} />,
 })
 
 function LaunchAtLoginPart({ loginItem, refresh }: { loginItem: unknown, refresh: TriggerPlan | undefined }) {
@@ -199,7 +223,7 @@ const QuitApp = defineComponent({
   component: () => <QuitAppView />,
 })
 
-const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, ModeSwitches.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
+const tabChildren = [WidgetTable.ref, Note.ref, StatusBadge.ref, StateViewer.ref, ActionList.ref, Appearance.ref, ModeSwitches.ref, KitMatching.ref, WidgetKit.ref, ApprovedAgents.ref, McpPort.ref, LaunchAtLogin.ref, Shortcuts.ref, ConnectApps.ref, Advanced.ref, QuitApp.ref]
 
 const Tab = defineComponent({
   name: 'Tab',
@@ -284,5 +308,5 @@ const Panel = defineComponent({
 /** The library of `berberine-main@1`. The root is `Panel`. */
 export const mainLibrary = createLibrary({
   root: 'Panel',
-  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, ModeSwitches, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
+  components: [Panel, Tab, WidgetTable, Note, StatusBadge, StateViewer, ActionList, Appearance, ModeSwitches, KitMatching, WidgetKit, ApprovedAgents, McpPort, LaunchAtLogin, Shortcuts, ConnectApps, Advanced, QuitApp],
 })

@@ -26,7 +26,12 @@ export interface MessageProps {
   className?: string;
 }
 
-/** One post in a chat or a thread, of a person or a model. @program Message */
+/**
+ * One post in a chat or a thread, of a person or a model.
+ * @match-words message, chat message, post, thread entry
+ * @match-none no tag, role, or type marks a chat message; it is a styled div.
+ * @program Message
+ */
 function Message({ author, avatar, time, children, quote, actions, className }: MessageProps) {
   const name = useId();
   return (

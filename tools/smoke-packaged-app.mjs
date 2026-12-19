@@ -712,7 +712,7 @@ try {
       return { text: document.body?.innerText ?? '', group: row?.dataset.group ?? null, title: row?.querySelector('[data-brne=row]')?.innerText ?? '' }
     })()`).catch(() => undefined)
     mainText = String(page?.text ?? '')
-    sampleRow = ['on-screen', 'in-dock', 'hidden', 'off'].includes(page?.group) && String(page?.title).includes('Sample')
+    sampleRow = ['on-screen', 'minimised', 'off'].includes(page?.group) && String(page?.title).includes('Sample')
     if (sampleRow) break
     await delay(300)
   }

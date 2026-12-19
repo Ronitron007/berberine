@@ -1,10 +1,10 @@
 /**
- * The sizes of the header and of its menu, the window size, the click rule of the window button
- * (window_manager.header), and the parse of the bar protocol. These are pure functions, so the spec needs no fake.
+ * The sizes of the header and of its menu, the window size (window_manager.header), and the parse of the bar protocol.
+ * These are pure functions, so the spec needs no fake.
  */
 import { describe, expect, it } from 'vitest'
 import {
-  barBounds, pageBounds, pageSize, windowButtonStep, windowSize, WIDGET_HEADER_HEIGHT, WINDOW_BUTTON_WAIT_MS,
+  barBounds, pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT,
 } from '../src/berberine-window-header.ts'
 import { parseBarCommand, parseBarMessage } from '../src/berberine-window-bar-protocol.ts'
 
@@ -26,27 +26,14 @@ describe('the window size', () => {
   })
 })
 
-describe('the click rule of the window button', () => {
-  it('waits 300 ms after a first click, closes on a second click in that time, and minimises when the wait ends', () => {
-    expect(WINDOW_BUTTON_WAIT_MS).toBe(300)
-    const first = windowButtonStep(undefined, { kind: 'click', at: 1000 })
-    expect(first).toEqual({ waitEnds: 1300, action: undefined })
-    expect(windowButtonStep(first.waitEnds, { kind: 'click', at: 1299 })).toEqual({ waitEnds: undefined, action: 'close' })
-    expect(windowButtonStep(first.waitEnds, { kind: 'wait-end' })).toEqual({ waitEnds: undefined, action: 'minimise' })
-    // A click after the end of a wait whose timer did not run yet: the first click minimises.
-    expect(windowButtonStep(first.waitEnds, { kind: 'click', at: 1300 })).toEqual({ waitEnds: undefined, action: 'minimise' })
-    expect(windowButtonStep(undefined, { kind: 'wait-end' })).toEqual({ waitEnds: undefined, action: undefined })
-  })
-})
-
 describe('the bar protocol', () => {
   it('parses only known commands and states', () => {
     const commands = [
-      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'close', 'window-button', 'header-double-click',
-      'unlock',
+      'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
-    const unknown = [undefined, 'hide', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
+    // A window is on screen or minimised: no Close, and no Hide (window_manager.one_state).
+    const unknown = [undefined, 'hide', 'close', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
     const message = { layer: 'normal', title: 'Sample', locked: true, menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)

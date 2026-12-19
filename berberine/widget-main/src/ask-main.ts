@@ -89,3 +89,17 @@ const FRONT_LIMIT_MS = 2_000
 export function askFront(next: { id: number }, slug: string): Promise<boolean> {
   return askMain(next, { type: FRONT_MESSAGE, slug }, FRONT_LIMIT_MS, { unavailable: false, failed: () => false, read: reply => reply.front === true })
 }
+
+/** The IPC message of a change of the skin setting. It is `SKIN_MESSAGE` of `apps/desktop/src/berberine-skin-setting.ts`. */
+const SKIN_MESSAGE = 'berberine-skin'
+/** Electron main sets the theme source and answers at once. */
+const SKIN_LIMIT_MS = 2_000
+
+/**
+ * skins.switch: tell Electron main the new skin setting, which it sets as the theme source. A host with no IPC channel,
+ * such as a CLI host, has no Electron main: the setting stays in the settings file only.
+ * @returns true when Electron main set the theme source; false with no Electron main or no answer.
+ */
+export function askSkin(next: { id: number }, mode: string): Promise<boolean> {
+  return askMain(next, { type: SKIN_MESSAGE, mode }, SKIN_LIMIT_MS, { unavailable: false, failed: () => false, read: reply => reply.ok === true })
+}

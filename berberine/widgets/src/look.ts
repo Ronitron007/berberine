@@ -191,7 +191,7 @@ export function resolveLook(choice: LookFields, definition: LookFields, title: s
  */
 export function lookRecord(current: WindowRecord | undefined, change: LookFields, choices: readonly WindowChoice[]): WindowRecord {
   const chosen = new Set<WindowChoice>(current?.chosen ?? [])
-  const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
+  const next: WindowRecord = { ...current, updatedAt: Date.now() }
   if (change.icon !== undefined) {
     next.icon = change.icon
     chosen.add('icon')

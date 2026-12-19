@@ -139,7 +139,7 @@ async function start(window: Record<string, unknown>): Promise<InstanceType<type
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
         host.stream = controller
-        push({ type: 'hello', slugs: [SLUG], shown: { [SLUG]: true }, windows: { [SLUG]: window } })
+        push({ type: 'hello', slugs: [SLUG], windows: { [SLUG]: window } })
         init.signal.addEventListener('abort', () => { controller.error(init.signal.reason) })
       },
     })
@@ -180,7 +180,7 @@ describe('the size of a widget window', () => {
 
   it('takes a size of an agent (window_set) as the page size, and the window grows by the header', async () => {
     const window = await start(sized(400, 200))
-    push({ type: 'window', slug: SLUG, shown: true, window: sized(500, 300) })
+    push({ type: 'window', slug: SLUG, window: sized(500, 300) })
     await vi.waitFor(() => { expect(window.sizes.at(-1)).toEqual([500, 328]) })
     expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 500, height: 300 })
     // The size of an agent is not an operator choice: nothing goes to the route.
@@ -194,7 +194,7 @@ describe('the size of a widget window', () => {
     window.emit('resized')
     await vi.waitFor(() => { expect(host.posts).toEqual([{ width: 640, height: 400 }]) })
     expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 640, height: 400 })
-    push({ type: 'window', slug: SLUG, shown: true, window: { ...sized(640, 400), chosen: ['width', 'height'] } })
+    push({ type: 'window', slug: SLUG, window: { ...sized(640, 400), chosen: ['width', 'height'] } })
     await new Promise((resolve) => { setTimeout(resolve, 50) })
     expect(window.sizes).toEqual([])
     expect(window.size).toEqual([640, 428])
@@ -212,7 +212,7 @@ describe('the size of a widget window', () => {
     const first = await start(sized(400, 200))
     push({ type: 'removed', slug: SLUG })
     await vi.waitFor(() => { expect(first.destroyed).toBe(true) })
-    push({ type: 'added', slug: SLUG, shown: true, window: { ...sized(640, 400), chosen: ['width', 'height'] } })
+    push({ type: 'added', slug: SLUG, window: { ...sized(640, 400), chosen: ['width', 'height'] } })
     await vi.waitFor(() => { expect(fake.windows).toHaveLength(2) })
     const second = fake.windows[1]!
     expect(second.options).toMatchObject({ width: 640, height: 428 })
@@ -221,13 +221,13 @@ describe('the size of a widget window', () => {
 
   it('takes a page of 80 and of 4096 points, and a size outside them gives the default page of 320 by 300', async () => {
     const window = await start(sized(400, 200))
-    push({ type: 'window', slug: SLUG, shown: true, window: sized(80, 80) })
+    push({ type: 'window', slug: SLUG, window: sized(80, 80) })
     await vi.waitFor(() => { expect(window.sizes.at(-1)).toEqual([80, 108]) })
-    push({ type: 'window', slug: SLUG, shown: true, window: sized(4096, 4096) })
+    push({ type: 'window', slug: SLUG, window: sized(4096, 4096) })
     await vi.waitFor(() => { expect(window.sizes.at(-1)).toEqual([4096, 4124]) })
-    push({ type: 'window', slug: SLUG, shown: true, window: sized(79, 300) })
+    push({ type: 'window', slug: SLUG, window: sized(79, 300) })
     await vi.waitFor(() => { expect(window.sizes.at(-1)).toEqual([320, 328]) })
-    push({ type: 'window', slug: SLUG, shown: true, window: sized(4096, 4097) })
+    push({ type: 'window', slug: SLUG, window: sized(4096, 4097) })
     await new Promise((resolve) => { setTimeout(resolve, 50) })
     expect(window.sizes.at(-1)).toEqual([320, 328])
     expect(window.sizes).toEqual([[80, 108], [4096, 4124], [320, 328]])

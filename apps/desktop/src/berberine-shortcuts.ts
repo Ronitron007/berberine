@@ -312,9 +312,7 @@ export class DesktopShortcuts {
 /** One widget window as the two shortcuts see it (`window_manager.shortcuts`). */
 export interface ShortcutWindow {
   readonly slug: string
-  /** The shown state that the Host gave (`main_widget.window_state`). */
-  readonly shown: boolean
-  /** True while the window is a chip (`window_manager.pill`). */
+  /** True while the window is in the dock (`window_manager.one_state`). */
   readonly minimised: boolean
   readonly window: Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'showInactive'>
 }
@@ -322,25 +320,24 @@ export interface ShortcutWindow {
 /** The widget windows and the Minimise of their header, as `DesktopWidgetWindows.shortcutWindows` gives them. */
 export interface ShortcutWindows {
   readonly windows: readonly ShortcutWindow[]
-  /** Minimise of the header: the window becomes a chip, as an operator choice. */
+  /** Minimise of the header: the window goes to the dock, as an operator choice. */
   readonly minimise: (slug: string) => void
 }
 
-/** The windows that a shortcut acts on: each shown window that is not minimised. */
+/** The windows that a shortcut acts on: each window on screen. */
 function openWindows(windows: readonly ShortcutWindow[]): ShortcutWindow[] {
-  return windows.filter(item => item.shown && !item.minimised && !item.window.isDestroyed())
+  return windows.filter(item => !item.minimised && !item.window.isDestroyed())
 }
 
 /**
- * Minimise all (`window_manager.shortcuts.minimise`): Minimise of the header for each shown window that is not
- * minimised. A hidden window stays hidden and does not get the minimised state.
+ * Minimise all (`window_manager.shortcuts.minimise`): Minimise of the header for each window on screen.
  */
 export function minimiseAll({ windows, minimise }: ShortcutWindows): void {
   for (const item of openWindows(windows)) minimise(item.slug)
 }
 
 /**
- * Bring all to front (`window_manager.shortcuts.front`): each shown window that is not minimised comes in front of the
+ * Bring all to front (`window_manager.shortcuts.front`): each window on screen comes in front of the
  * windows of the other apps, and the app in front keeps the focus. A window whose page did not load yet is not
  * visible, and it shows when its load ends, as before. It writes no window data.
  */

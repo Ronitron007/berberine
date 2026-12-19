@@ -1358,10 +1358,8 @@ describe('desktop main startup', () => {
     expect(harness.hosts).toHaveLength(0)
   })
 
-  // berberine-trim: skins.build_source. Electron main sets the theme source to light before it makes a window, so the
-  // startup palette is light also when the system is dark. Old line:
-  // it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
-  it.each([[false, '#f9fafb'], [true, '#f9fafb']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
+  // berberine-trim: skins.switch. With no skin.mode, the theme source is system, so the startup palette follows the system.
+  it.each([[false, '#f9fafb'], [true, '#1b1b1c']] as const)('paints the Windows workspace in its startup palette (dark=%s)', async (dark, color) => {
     vi.spyOn(process, 'platform', 'get').mockReturnValue('win32')
     harness.nativeTheme.shouldUseDarkColors = dark
     await import('../src/main.ts')
@@ -1431,14 +1429,27 @@ describe('desktop main startup', () => {
     // listener(event, 'light')
     // expect(harness.nativeTheme.themeSource).toBe('dark')
     window.webContents.mainFrame.url = 'dsh-app://app/'
+    const before = harness.nativeTheme.themeSource
     for (const source of ['dark', 'system', 'light', 'invalid']) {
       listener({ ...event, senderFrame: { url: 'dsh-app://app/' } }, source)
       listener(event, source)
-      expect(harness.nativeTheme.themeSource).toBe('light')
+      expect(harness.nativeTheme.themeSource).toBe(before)
     }
   })
 
-  it('sets the theme source to light before it makes a window (skins.build_source)', async () => {
+  // skins.switch: Electron main reads skin.mode of settings.json before it makes a window, and sets the theme source to it.
+  it.each([
+    [undefined, 'system'],
+    ['system', 'system'],
+    ['light', 'light'],
+    ['dark', 'dark'],
+    ['sepia', 'system'],
+  ] as const)('sets the theme source from skin.mode %s before it makes a window', async (mode, expected) => {
+    if (mode !== undefined) {
+      const home = process.env.BERBERINE_HOME!
+      mkdirSync(join(home, 'berberine'), { recursive: true })
+      writeFileSync(join(home, 'berberine', 'settings.json'), JSON.stringify({ modes: { create: false }, skin: { mode } }))
+    }
     const writes: { source: unknown, windows: number }[] = []
     let source: unknown = 'dark'
     Object.defineProperty(harness.nativeTheme, 'themeSource', {
@@ -1450,8 +1461,17 @@ describe('desktop main startup', () => {
     await import('../src/main.ts')
     await harness.preparing.promise
     expect(harness.windows.length).toBeGreaterThan(0)
-    expect(writes).toEqual([{ source: 'light', windows: 0 }])
-    expect(harness.nativeTheme.shouldUseDarkColors).toBe(false)
+    expect(writes.at(-1)).toEqual({ source: expected, windows: 0 })
+    expect(writes.every(write => write.windows === 0)).toBe(true)
+  })
+
+  it('sets the theme source on each message berberine-skin of the host (skins.switch)', async () => {
+    await readyForUpdate()
+    const options = harness.hosts[0]!.options
+    for (const mode of ['dark', 'light', 'system'] as const) {
+      options.onSkin!(mode)
+      expect(harness.nativeTheme.themeSource).toBe(mode)
+    }
   })
 
   it('serves packaged shell documents instead of rejecting the shell origin', async () => {

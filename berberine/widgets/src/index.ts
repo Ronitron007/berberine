@@ -19,11 +19,10 @@ import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
 import { readJson, writeJsonSync } from './records.ts'
-import { shownRecord } from './window-shown.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
-import { chipPlaceWrites, LEGACY_WINDOW_FIELDS, withoutChipPlace } from './window-legacy.ts'
+import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -290,7 +289,6 @@ export interface WindowChip {
  * route carry it. `x` and `y` are missing when the window has no stored position: it then sits at the default position.
  */
 export interface WindowData extends AttentionFields {
-  shown: boolean
   layer: WindowLayer
   locked: boolean
   x?: number
@@ -298,7 +296,7 @@ export interface WindowData extends AttentionFields {
   width: number
   height: number
   resizable: boolean
-  /** True while the window is an item in the dock (`dock.window`). */
+  /** True while the window is off the screen and its item is in the dock (`window_manager.one_state`). */
   minimised: boolean
   /** The time of the last write of `minimised` true (`dock.window.items`). The oldest item is at the top of the dock. */
   minimisedAt?: number
@@ -339,9 +337,8 @@ export class WindowError extends Error {
 
 /**
  * One change of the window data by the operator or an agent ({@link WindowCaller}). `x` and `y` come together, and
- * `width` and `height` come together. `shown` false hides the window, as Close in the more menu of the header does, and
- * true shows it (`main_widget.window_state`). `minimised` true puts the window in the dock, and false opens it
- * (`dock.window`). `reset` deletes the position and its choice.
+ * `width` and `height` come together. `minimised` true puts the window in the dock, and false opens it
+ * (`window_manager.one_state`). `reset` deletes the position and its choice.
  */
 export interface WindowChange {
   layer?: WindowLayer
@@ -350,7 +347,6 @@ export interface WindowChange {
   y?: number
   width?: number
   height?: number
-  shown?: boolean
   minimised?: boolean
   reset?: true
 }
@@ -470,7 +466,7 @@ const programSchema = z.object({
 }).strict()
 /**
  * main_widget.window_state and window_manager.data: the window data of the widget window of a slug. The operator
- * and an agent (`window_set`) change `shown`. A slug with no record shows: a new widget starts as shown. The Remove of the
+ * and an agent (`window_set`) change it. A slug with no record has its window on screen. The Remove of the
  * operator deletes the record. An agent `widget_remove` keeps it, so a later install of the slug comes up as it was.
  * The other fields are optional, so a record of the format before `wm.store` still reads. A record with no `resizable`
  * has no agent defaults yet: the next live registration of the slug writes them (window_manager.defaults). The stored
@@ -478,7 +474,6 @@ const programSchema = z.object({
  * change of the limits never makes the domain fail to open.
  */
 const windowSchema = z.object({
-  shown: z.boolean(),
   updatedAt: z.number(),
   layer: z.enum(['top', 'normal']).optional(),
   locked: z.boolean().optional(),
@@ -492,7 +487,7 @@ const windowSchema = z.object({
   chosen: z.array(z.enum(WINDOW_CHOICES)).optional(),
   ...LOOK_RECORD_FIELDS, ...ATTENTION_RECORD_FIELDS,
 }).strict()
-/** dock.window.chip: the stored form also reads a record from before the dock. The start deletes its chip place. */
+/** The stored form also reads a record of an older app version (`window-legacy.ts`). The start writes it in the new form. */
 const storedWindowSchema = windowSchema.extend({
   ...LEGACY_WINDOW_FIELDS,
   chosen: z.array(z.enum([...WINDOW_CHOICES, 'chipX', 'chipY'])).optional(),
@@ -524,7 +519,7 @@ export type ProgramRecord = z.infer<typeof programSchema>
 type StoredRequest = z.infer<typeof requestSchema>
 type WriteMark = z.infer<typeof writeMarkSchema>
 export type WindowRecord = z.infer<typeof windowSchema>
-/** A stored window record, also of the format before the dock (`dock.window.chip`). */
+/** A stored window record, also of an older app version (`window-legacy.ts`). */
 export type StoredWindowRecord = z.infer<typeof storedWindowSchema>
 
 /** A checked definition, as the runtime keeps it. */
@@ -595,8 +590,6 @@ interface Runtime extends AttentionRuntime {
   holdLift(slug: string): void
   settleLift(slug: string, ok: boolean): void
   rowsOf(slug: string): RegisteredRows
-  windowShown(slug: string): boolean
-  setWindowShown(slug: string, shown: boolean, keepMinimised?: boolean): Promise<void>
   windowData(slug: string): WindowData
   windowChip(slug: string): WindowChip
   windowKnown(slug: string): boolean
@@ -645,18 +638,17 @@ function windowDefaults(slug: string, value: unknown): Registration['window'] {
 
 /**
  * Parse one change of the window data at the boundary: the body of `POST /api/widget-windows/<slug>`
- * (`window_manager.route`), or a change of the service method `setWindow`. It refuses `chipX` and `chipY` as unknown
- * fields (`dock.window.chip`).
+ * (`window_manager.route`), or a change of the service method `setWindow`. It refuses `shown`, `chipX`, and `chipY` as
+ * unknown fields (`window_manager.one_state.shown`, `dock.window.chip`).
  * @throws {WindowError} `bad-request` for a body with an unknown field, a bad value, a lone `x` or `width`, or nothing.
  */
 function parseWindowChange(body: unknown): WindowChange {
   const refuse = (message: string): never => { throw new WindowError('bad-request', message) }
   if (body === null || typeof body !== 'object' || Array.isArray(body)) refuse('the body must be a JSON object')
-  const { layer, locked, x, y, width, height, shown, minimised, reset, ...rest } = body as Record<string, unknown>
+  const { layer, locked, x, y, width, height, minimised, reset, ...rest } = body as Record<string, unknown>
   const unknown = Object.keys(rest)
-  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, shown, minimised, or reset`)
+  if (unknown.length > 0) refuse(`the body has the unknown field ${JSON.stringify(unknown[0])}; it takes layer, locked, x and y, width and height, minimised, or reset`)
   const change: WindowChange = {}
-  if (shown !== undefined) change.shown = typeof shown === 'boolean' ? shown : refuse('shown must be true or false')
   if (minimised !== undefined) change.minimised = typeof minimised === 'boolean' ? minimised : refuse('minimised must be true or false')
   if (layer !== undefined) change.layer = layer === 'top' || layer === 'normal' ? layer : refuse('layer must be "top" or "normal"')
   if (locked !== undefined) change.locked = typeof locked === 'boolean' ? locked : refuse('locked must be true or false')
@@ -932,26 +924,9 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
-   * main_widget.window_state: whether the widget window of `slug` shows. A slug with no stored choice shows. The main
-   * widget reads it for the Window field of its Widgets tab.
-   */
-  windowShown(slug: string): boolean {
-    return guard(() => runtimeOf(this).windowShown(slug))
-  }
-
-  /**
-   * main_widget.window_state: store the shown state of the widget window of `slug`, across Host starts. Electron main
-   * shows or hides the window. The Show and Hide actions of main call it. A Show opens a minimised window, unless
-   * `keepMinimised` (Show all): `shownRecord` gives the record.
-   * @throws {WidgetError} `unknown-widget` when `slug` has no widget window: no live or failed entry, or the main widget.
-   */
-  setWindowShown(slug: string, shown: boolean, keepMinimised = false): Promise<void> {
-    return guard(() => runtimeOf(this).setWindowShown(slug, shown, keepMinimised))
-  }
-
-  /**
    * window_manager.panel: the whole window data of the widget window of `slug`, with `chosen`, as the frames of the
-   * events route carry it. The main widget reads it for the layer, the lock, and the position of its Widgets tab.
+   * events route carry it. The main widget reads it for the window state, the layer, the lock, and the position of its
+   * Widgets tab.
    */
   windowData(slug: string): WindowData {
     return guard(() => runtimeOf(this).windowData(slug))
@@ -998,8 +973,8 @@ export class WidgetRecordsService extends Service {
   }
 
   /**
-   * main_widget.window_state and window_manager.defaults: forget the window data of `slug`: the shown state, each
-   * operator choice, and the agent defaults. A later install of it is a new widget: it starts as shown, with the agent
+   * main_widget.window_state and window_manager.defaults: forget the window data of `slug`: the minimised state, each
+   * operator choice, and the agent defaults. A later install of it is a new widget: it starts on screen, with the agent
    * defaults of its definition. The Remove of the operator in the main widget calls it. An agent `widget_remove` does
    * not, as for a Turn off.
    */
@@ -1191,8 +1166,8 @@ export function apply(ctx: Context, config: Config): void {
   let domain: WidgetsDomain | undefined
 
   const ready = ctx.storageDomain.open(widgetsDomain).then(async (opened) => {
-    // dock.window.chip: one pass deletes the chip place of each record before any read of the window data.
-    for (const [slug, clean] of chipPlaceWrites(opened.table('windows').entries(), WINDOW_CHOICES)) await opened.table('windows').put(slug, clean)
+    // dock.window.chip and window_manager.one_state: one pass writes each record of an older app version in its new form.
+    for (const [slug, record] of legacyWrites(opened.table('windows').entries(), WINDOW_CHOICES)) await opened.table('windows').put(slug, record)
     domain = opened
     const now = Date.now()
     const expired = [...opened.table('requests').entries()].filter(([, record]) => now - record.at > requestTtlMs).map(([key]) => key)
@@ -1323,7 +1298,7 @@ export function apply(ctx: Context, config: Config): void {
    */
   function windowRecord(slug: string): WindowRecord | undefined {
     try {
-      return withoutChipPlace(domain?.table('windows').get(slug), WINDOW_CHOICES)
+      return currentRecord(domain?.table('windows').get(slug), WINDOW_CHOICES)
     } catch (error) {
       if (!windowReadFailed) ctx.logger.warn(`widgets: the window data of the widget windows can not be read; each window shows with its defaults: ${errorText(error)}`)
       windowReadFailed = true
@@ -1342,15 +1317,13 @@ export function apply(ctx: Context, config: Config): void {
     return chipOfState(registration?.title ?? slug, registration?.window.chip, () => stateOf(slug)?.data ?? registration?.initialState)
   }
 
-  /** main_widget.window_state: whether the widget window of `slug` shows. A slug with no record shows. */
-  const shownOf = (slug: string): boolean => windowRecord(slug)?.shown ?? true
   function sendEvent(message: unknown): void {
     const frame = sseFrame(message)
     for (const open of [...events]) open.send(frame)
   }
   /**
    * One frame of the events route for `slug`. An `added` frame carries the whole window data of its window in `window`,
-   * the shown state also in `shown`, and the title and the chip value of its dock item in `chip` (dock.window.items).
+   * and the title and the chip value of its dock item in `chip` (dock.window.items).
    */
   function pushEvent(message: { type: 'added' | 'removed', slug: string }): void {
     if (!windowed(message.slug)) return
@@ -1358,28 +1331,24 @@ export function apply(ctx: Context, config: Config): void {
       sendEvent(message)
       return
     }
-    const window = windowOf(message.slug)
-    sendEvent({ ...message, shown: window.shown, window, chip: chipOf(message.slug) })
+    sendEvent({ ...message, window: windowOf(message.slug), chip: chipOf(message.slug) })
   }
   /**
-   * The first frame of the events route: each slug with a widget window, its shown state, its whole window data, and the
-   * text of its chip.
+   * The first frame of the events route: each slug with a widget window, its whole window data, and the text of its chip.
    */
-  function eventsHello(): {
-    type: 'hello', slugs: string[], shown: Record<string, boolean>, windows: Record<string, WindowData>, chips: Record<string, WindowChip>
-  } {
+  function eventsHello(): { type: 'hello', slugs: string[], windows: Record<string, WindowData>, chips: Record<string, WindowChip> } {
     const slugs = [...widgets.keys()].filter(windowed)
     const windows = Object.fromEntries(slugs.map((slug) => [slug, windowOf(slug)]))
     const chips = Object.fromEntries(slugs.map((slug) => [slug, chipOf(slug)]))
-    return { type: 'hello', slugs, shown: Object.fromEntries(slugs.map((slug) => [slug, windows[slug]?.shown ?? true])), windows, chips }
+    return { type: 'hello', slugs, windows, chips }
   }
   ctx.on('domain/changed', (change) => {
     if (change.domain !== 'widgets') return
     if (change.table === 'windows') {
       // main_widget.window_state: the write is durable, so Electron main can obey it. A slug that is not live has no window.
       if (!widgets.has(change.key) || !windowed(change.key)) return
-      const window = windowData(change.key, change.operation === 'put' ? change.value as WindowRecord : undefined)
-      sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
+      const window = windowData(change.key, change.operation === 'put' ? currentRecord(change.value as StoredWindowRecord, WINDOW_CHOICES) : undefined)
+      sendEvent({ type: 'window', slug: change.key, window, chip: chipOf(change.key) })
       signalMain()
       return
     }
@@ -1390,10 +1359,7 @@ export function apply(ctx: Context, config: Config): void {
       // dock.window.items: the item of a minimised window shows a live value of the state. Electron main gets the new
       // text in a `window` frame. A window that is not minimised gets the text with the frame of its Minimise.
       const record = windowed(change.key) && widgets.get(change.key)?.registration.window.chip !== undefined ? windowRecord(change.key) : undefined
-      if (record?.minimised === true) {
-        const window = windowData(change.key, record)
-        sendEvent({ type: 'window', slug: change.key, shown: window.shown, window, chip: chipOf(change.key) })
-      }
+      if (record?.minimised === true) sendEvent({ type: 'window', slug: change.key, window: windowData(change.key, record), chip: chipOf(change.key) })
     }
     else if (change.table === 'program') push(change.key, { type: 'program', rev })
   })
@@ -2193,7 +2159,7 @@ export function apply(ctx: Context, config: Config): void {
     methods: ['GET'],
     requestBody: 'buffered',
     fetch: guarded(async (request) => {
-      // main_widget.window_state: the hello frame gives the stored shown state, so the stream waits for the domain. A
+      // main_widget.window_state: the hello frame gives the stored window state, so the stream waits for the domain. A
       // domain that did not open shows each window, as a widget with no stored choice.
       await ready.catch(() => undefined)
       return eventStream(request, events, eventsHello)
@@ -2205,7 +2171,7 @@ export function apply(ctx: Context, config: Config): void {
    * window_writes_skip_queued_write: the window changes run one after another, in the order of the calls. Each change
    * reads the record in memory at its turn, after each earlier change landed, and makes at most one write: one job on the
    * domain write chain. Only these changes write the table `windows`, so the read sees each earlier write. Thus the last
-   * request wins, also for a write that waits in the queue, and a forget after a queued Hide leaves no record.
+   * request wins, also for a write that waits in the queue, and a forget after a queued Minimise leaves no record.
    */
   let windowTail: Promise<unknown> = Promise.resolve()
   /**
@@ -2216,17 +2182,13 @@ export function apply(ctx: Context, config: Config): void {
   function changeWindow(slug: string, change: (current: WindowRecord | undefined) => WindowRecord | null | undefined): Promise<void> {
     const turn = async (): Promise<void> => {
       const table = (await ready).table('windows')
-      const next = change(withoutChipPlace(table.get(slug), WINDOW_CHOICES))
+      const next = change(currentRecord(table.get(slug), WINDOW_CHOICES))
       if (next === null) await table.delete(slug)
-      else if (next !== undefined) await table.put(slug, next)
+      else if (next !== undefined) await table.put(slug, storedRecord(next))
     }
     const job = windowTail.then(turn, turn)
     windowTail = job.catch(() => undefined)
     return job
-  }
-  async function setWindowShown(slug: string, shown: boolean, keepMinimised = false): Promise<void> {
-    if (!windowed(slug) || !widgets.has(slug)) throw new WidgetError('unknown-widget', `${JSON.stringify(slug)} has no widget window: it is not live`)
-    await changeWindow(slug, (current) => shownRecord(current, shown, WINDOW_CHOICES, keepMinimised))
   }
   async function forgetWindow(slug: string): Promise<void> {
     await changeWindow(slug, () => null)
@@ -2242,7 +2204,6 @@ export function apply(ctx: Context, config: Config): void {
     if (!windowed(slug)) return
     await changeWindow(slug, (current) => current?.resizable !== undefined ? undefined : {
       ...current,
-      shown: current?.shown ?? true,
       updatedAt: Date.now(),
       layer: current?.layer ?? defaults.layer,
       locked: current?.locked ?? false,
@@ -2254,31 +2215,26 @@ export function apply(ctx: Context, config: Config): void {
   }
   /**
    * window_manager.route: store one change of the operator. Each value is an operator choice, so its field goes into
-   * `chosen`. `reset` deletes the position and its choice. `shown` writes the shown state as the Show and the Hide of
-   * main do (main_widget.window_state), in the same record write, and `chosen` does not name it. Thus `shown` true also
-   * opens a minimised window, unless the change names `minimised`.
+   * `chosen`. `reset` deletes the position and its choice.
    *
    * window_manager.agent_choices: a value of an agent (`by` is `agent`) takes the place of an operator choice, so its
    * field leaves `chosen`. The change reads the lock at its turn on the write chain, so a lock that lands just before it
-   * refuses a move. A lock does not stop a resize, a minimise, a Show, or a Hide (`window_manager.provisional`).
+   * refuses a move. A lock does not stop a resize, a minimise, or an open (`window_manager.provisional`).
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
    *   `not-resizable` for a size of a slug whose window does not resize, `window-locked` for an agent position of a
    *   locked window, and `bad-request` for an agent change with `reset`. A refused change writes nothing.
    */
-  async function setWindow(slug: string, asked: WindowChange, by: WindowCaller): Promise<WindowData> {
+  async function setWindow(slug: string, change: WindowChange, by: WindowCaller): Promise<WindowData> {
     if (!windowed(slug)) throw new WindowError('unknown-widget', 'the main widget has no widget window; the panel is its only window')
     if (!widgets.has(slug)) throw new WindowError('no-window', `${JSON.stringify(slug)} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
-    if (by === 'agent' && asked.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
+    if (by === 'agent' && change.reset === true) throw new WindowError('bad-request', 'reset is a control of the operator in the panel; an agent can not reset the position')
     await changeWindow(slug, (current) => {
-      const opens = asked.shown === true && asked.minimised === undefined && current?.minimised === true
-      const change = opens ? { ...asked, minimised: false } : asked
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       if (by === 'agent' && change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
-      const next: WindowRecord = { ...current, shown: current?.shown ?? true, updatedAt: Date.now() }
+      const next: WindowRecord = { ...current, updatedAt: Date.now() }
       if (change.layer !== undefined) next.layer = change.layer
       if (change.locked !== undefined) next.locked = change.locked
-      if (change.shown !== undefined) next.shown = change.shown
       if (change.minimised !== undefined) next.minimised = change.minimised
       dockChange(next, change)
       if (change.x !== undefined && change.y !== undefined) {
@@ -2371,8 +2327,6 @@ export function apply(ctx: Context, config: Config): void {
     holdLift: (slug) => { installing.add(slug); isolation.holdLift(slug) },
     settleLift: (slug, ok) => { installing.delete(slug); isolation.settleLift(slug, ok) },
     rowsOf,
-    windowShown: shownOf,
-    setWindowShown: (slug, shown, keepMinimised) => admit(() => setWindowShown(slug, shown, keepMinimised)),
     windowData: windowOf,
     windowChip: chipOf,
     windowKnown: (slug) => windowRoutes.has(slug),

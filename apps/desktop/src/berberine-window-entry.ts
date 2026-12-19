@@ -31,9 +31,7 @@ export interface WidgetWindow {
   counted: number
   /** The times of the recent failures of the agent page. */
   failures: number[]
-  /** The shown state that the Host gave (`main_widget.window_state`). A hidden window loads, but it does not show. */
-  shown: boolean
-  /** True after a load of the window ended: a Show can show it at once. */
+  /** True after a load of the window ended: an open can show it at once. A minimised window also loads. */
   loaded?: true
   /** The place of the window in the default column. */
   readonly row: number

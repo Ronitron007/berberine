@@ -131,11 +131,10 @@ if (isSwitcherPage(location.href)) exposeSwitcher()
 window.addEventListener('DOMContentLoaded', () => {
   const header = control('header')
   if (header !== null) wireHeader(header)
-  // Each click of the window button goes to Electron main, which holds the click wait (`windowButtonStep`).
-  control('window-button')?.addEventListener('click', () => { send('window-button') })
+  control('window-button')?.addEventListener('click', () => { send('minimise') })
   wireMarks()
   control('more')?.addEventListener('click', () => { send('more') })
-  for (const name of ['layer', 'reset', 'minimise', 'close'] as const) control(name)?.addEventListener('click', () => { send(name) })
+  for (const name of ['layer', 'reset', 'minimise'] as const) control(name)?.addEventListener('click', () => { send(name) })
   // A press in the view outside the header and the menu closes the menu.
   document.addEventListener('pointerdown', (event) => {
     if (state?.menu === true && !(event.target instanceof Element && event.target.closest('[data-bar=header], [data-bar=menu]') !== null)) send('dismiss')

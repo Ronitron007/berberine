@@ -4,13 +4,13 @@
  * of its slug (`agent_library.serving` in `docs/specs/agent-library.md`): the built page of the slug when the Host
  * lists a page link for it, else the shared shell. This module also answers the requests of a widget origin.
  * The Host keeps the window data of each slug (`main_widget.window_state`, `window_manager.data`): each frame of the
- * events stream carries the shown state, the layer, the lock, the position, and the size, and this module makes the
+ * events stream carries the minimised state, the layer, the lock, the position, and the size, and this module makes the
  * window match it. Each window has the header of `window_manager.header` (`berberine-window-bar.ts`) on top, and its
  * page in a separate view under the header. The size in the window data is the size of the page, and the window is
  * the height of the header higher. The header changes the layer, the lock, and the position of the window
- * (`window_manager.move`), its Reset Position moves the window to the default position, its Close hides the window, and
- * its Minimise puts the window in the dock (`berberine-dock.ts`). A click on its item opens the window again. This module sends each such
- * operator choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
+ * (`window_manager.move`), its Reset Position moves the window to the default position, and its Minimise puts the window
+ * in the dock (`berberine-dock.ts`). A click on its item opens the window again. This module sends each such operator
+ * choice to the Host route `POST /api/widget-windows/<slug>` with the Host cookie. A choice
  * that the Host does not have yet waits here, and it wins over the frames until the Host has it: a change made while the
  * Host is down goes to the next Host.
  * @module berberine-windows
@@ -60,9 +60,9 @@ export interface WidgetOriginServers {
 }
 
 /**
- * Keep one panel window open for each slug that the Host lists, shown or hidden as the Host says.
+ * Keep one panel window open for each slug that the Host lists, on screen or minimised as the Host says.
  * A Host that becomes ready gets a new stream. The windows stay open while the Host is down;
- * the `hello` frame of the next stream syncs them and their shown state.
+ * the `hello` frame of the next stream syncs them and their window data.
  */
 export class DesktopWidgetWindows {
   private readonly windows = new Map<string, WidgetWindow>()
@@ -71,7 +71,7 @@ export class DesktopWidgetWindows {
    * stays after the window closes.
    */
   private readonly data = new Map<string, WidgetWindowData>()
-  /** The last frame of each slug: window data, shown state, title and chip value, and look (`dock.look.record`). */
+  /** The last frame of each slug: window data, title and chip value, and look (`dock.look.record`). */
   private readonly host = new Map<string, HostWindowData>()
   /** The operator choices of each slug that the Host does not have yet (`window_manager.route`). */
   private readonly pending = new Map<string, WindowChoice>()
@@ -84,7 +84,6 @@ export class DesktopWidgetWindows {
     toggleLayer: (slug) => { this.toggleLayer(slug) },
     unlock: (slug) => { unlockChosen(this.windows.get(slug)?.window, this.data.get(slug), (choice) => { this.choose(slug, choice) }) },
     reset: (slug) => { this.resetChosen(slug) },
-    close: (slug) => { this.closeChosen(slug) },
     minimise: (slug) => { this.minimiseChosen(slug, true) },
     movable: slug => this.data.get(slug)?.locked === false,
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
@@ -95,9 +94,9 @@ export class DesktopWidgetWindows {
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   /** The widget switcher (`switcher`). The windows give it their opens and focus events, and a pick opens a window. */
   readonly switcher = new WidgetSwitcher({
-    widgets: () => [...this.windows].filter(([, { window }]) => !window.isDestroyed()).map(([slug, { shown }]) => {
+    widgets: () => [...this.windows].filter(([, { window }]) => !window.isDestroyed()).map(([slug]) => {
       const frame = this.host.get(slug)
-      return { slug, title: frame?.chip.title ?? slug, value: frame?.chip.value ?? '', look: frame?.look, shown, minimised: this.data.get(slug)?.minimised === true }
+      return { slug, title: frame?.chip.title ?? slug, value: frame?.chip.value ?? '', look: frame?.look, minimised: this.data.get(slug)?.minimised === true }
     }),
     focusedSlug: () => [...this.windows].find(([, { window }]) => !window.isDestroyed() && window.isFocused())?.[0],
     pick: (slug, docked) => { if (docked) this.openFromDock(slug); else bringWidget(this.windows.get(slug)?.window, true) },
@@ -169,7 +168,7 @@ export class DesktopWidgetWindows {
   captureTarget(slug: string): CaptureTarget | undefined {
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed() || entry.page.webContents.isDestroyed()) return undefined
-    return { page: entry.page.webContents, shown: entry.shown, loaded: entry.loaded === true }
+    return { page: entry.page.webContents, loaded: entry.loaded === true, minimised: this.data.get(slug)?.minimised === true }
   }
 
   /**
@@ -250,8 +249,9 @@ export class DesktopWidgetWindows {
       if (frame === undefined) continue
       if (frame.type === 'hello') {
         this.failures = 0
-        // The first hello names the expected windows: shown, also after a choice that waits, and not minimised.
-        this.startup.hello(frame.slugs.map(({ slug, data }) => ({ slug, expected: (this.pending.get(slug)?.shown ?? data.shown) && data.minimised !== true })))
+        // The first hello names the expected windows: not minimised, also after a choice that waits.
+        const minimised = (slug: string, host: boolean): boolean => this.pending.get(slug)?.minimised ?? host
+        this.startup.hello(frame.slugs.map(({ slug, data }) => ({ slug, expected: !minimised(slug, data.minimised) })))
         this.sync(frame.slugs)
       }
       else if (frame.type === 'added' || frame.type === 'window') this.obey(frame.slug, frame.data)
@@ -271,8 +271,8 @@ export class DesktopWidgetWindows {
 
   /**
    * Obey the window data of one frame: open the window of the slug, or make the open window match the data. Each choice
-   * that waits for the Host wins over the frame, so a frame from before the choice does not undo it. This holds for a
-   * Close of the header too: the window stays hidden. Then the choices of the slug go to the Host.
+   * that waits for the Host wins over the frame, so a frame from before the choice does not undo it. Then the choices of
+   * the slug go to the Host.
    * @param slug - the slug of the frame.
    * @param frame - the window data of the frame.
    */
@@ -283,14 +283,13 @@ export class DesktopWidgetWindows {
     this.sending.get(slug)?.frame(frame)
     const pending = this.pending.get(slug)
     const next = shownData(frame, pending)
-    const shown = pending?.shown ?? frame.shown
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed()) {
       this.data.set(slug, next)
-      this.open(slug, shown)
+      this.open(slug)
     } else {
       this.apply(slug, entry, next)
-      this.show(slug, entry, shown)
+      this.present(slug, entry)
     }
     this.flush(slug)
   }
@@ -301,9 +300,8 @@ export class DesktopWidgetWindows {
    * page. The window data of the slug gives its layer, lock, place, and the size of the page (`window_manager.move`).
    * The window is the height of the header higher. The webContents of the window itself loads nothing: the header and
    * the page cover it.
-   * @param shown - false keeps the window hidden (`main_widget.window_state`).
    */
-  private open(slug: string, shown: boolean): void {
+  private open(slug: string): void {
     this.watchDisplays()
     const data = this.dataOf(slug)
     const row = this.windows.size
@@ -337,10 +335,10 @@ export class DesktopWidgetWindows {
     const contents = page.webContents
     const stamp = this.pages?.pages.get(slug)
     const bar = this.bars.attach(slug, window, contents, { layer: data.layer, title: this.titleOf(slug) })
-    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], shown, row, page, bar, nativeMove: false, nativeMoving: false }
+    const entry: WidgetWindow = { window, mode: stamp === undefined ? 'shell' : 'page', stamp, loads: 0, counted: 0, failures: [], row, page, bar, nativeMove: false, nativeMoving: false }
     this.windows.set(slug, entry)
     this.switcher.order.opened(slug)
-    this.startup.mark('window-created', { slug, shown, minimised: data.minimised === true })
+    this.startup.mark('window-created', { slug, minimised: data.minimised })
     window.on('resize', () => {
       if (!window.isDestroyed()) page.setBounds(pageBounds(window.getContentBounds()))
     })
@@ -387,24 +385,16 @@ export class DesktopWidgetWindows {
     this.present(slug, entry)
   }
 
-  /** Obey the shown state of the Host. */
-  private show(slug: string, entry: WidgetWindow, shown: boolean): void {
-    entry.shown = shown
-    this.present(slug, entry)
-  }
-
   /**
-   * Make the window and the dock match the shown state and the minimised state (`main_widget.window_state`,
-   * `dock.window`). A shown window that is not minimised shows with no focus, so it does not take the keys of the
-   * operator. A window whose page did not load yet shows when its load ends. A shown minimised window hides, and its item
-   * shows in the dock with the last text of the Host. A hidden window has no item. The window keeps its size and place
-   * while it is in the dock.
+   * Make the window and the dock match the minimised state (`window_manager.one_state`, `dock.window`). A window that is
+   * not minimised shows with no focus, so it does not take the keys of the operator. A window whose page did not load yet
+   * shows when its load ends. A minimised window hides, and its item shows in the dock with the last text of the Host.
+   * The window keeps its size and place while it is in the dock, and its page still runs.
    */
   private present(slug: string, entry: WidgetWindow): void {
     const { window } = entry
     if (window.isDestroyed()) return
-    const minimised = this.data.get(slug)?.minimised === true
-    if (!entry.shown || minimised) window.hide()
+    if (this.data.get(slug)?.minimised === true) window.hide()
     else if (entry.loaded === true && !window.isVisible()) {
       window.showInactive()
       this.bars.watch()
@@ -415,16 +405,15 @@ export class DesktopWidgetWindows {
 
   /** Give the startup timeline the state of the window of `slug`: visible, or held with its reason. */
   private report(slug: string, entry: WidgetWindow): void {
-    const state: WindowState = !entry.shown ? 'host-hidden'
-      : this.data.get(slug)?.minimised === true ? 'minimised'
-        : entry.loaded === true ? 'visible' : 'not-loaded'
+    const state: WindowState = this.data.get(slug)?.minimised === true ? 'minimised'
+      : entry.loaded === true ? 'visible' : 'not-loaded'
     this.startup.windowState(slug, state)
   }
 
-  /** Give the dock one item for each shown window that is minimised (`dock.window.items`). */
+  /** Give the dock one item for each minimised window (`dock.window.items`). */
   private syncDock(): void {
     const items = [...this.windows]
-      .filter(([slug, entry]) => entry.shown && !entry.window.isDestroyed() && this.data.get(slug)?.minimised === true)
+      .filter(([slug, entry]) => !entry.window.isDestroyed() && this.data.get(slug)?.minimised === true)
       .map(([slug]) => {
         const frame = this.host.get(slug)
         const data = this.data.get(slug)
@@ -450,7 +439,7 @@ export class DesktopWidgetWindows {
       if (window.isDestroyed() || this.stopped || load !== entry.loads) return
       entry.loaded = true
       this.startup.mark('load-end', { slug, load })
-      if (entry.shown && this.data.get(slug)?.minimised !== true) {
+      if (this.data.get(slug)?.minimised !== true) {
         window.showInactive()
         this.bars.watch()
       }
@@ -624,13 +613,13 @@ export class DesktopWidgetWindows {
     return sendWindowChoice(target, slug, choice, () => this.target === target)
   }
 
-  /** After a send ended, the window takes the data and the shown state of the Host, with the choices that still wait. */
+  /** After a send ended, the window takes the data of the Host, with the choices that still wait. */
   private rematch(slug: string): void {
     const host = this.host.get(slug)
     const entry = this.windows.get(slug)
     if (host === undefined || entry === undefined) return
     this.apply(slug, entry, shownData(host, this.pending.get(slug)))
-    this.show(slug, entry, this.pending.get(slug)?.shown ?? host.shown)
+    this.present(slug, entry)
   }
 
   /** The window data of a slug. A slug with no data gets the data of a new widget. */
@@ -721,23 +710,10 @@ export class DesktopWidgetWindows {
     this.flush(slug)
   }
 
-  /**
-   * Close in the more menu of the header, and a double click of its window button (`window_manager.header`): the window
-   * hides at once, and the Host gets `shown` false
-   * as an operator choice. This is the Hide of the panel (`main_widget.window_state`), so the window stays hidden through
-   * a Host start and a Turn off and Turn on, until Show in the panel or a `window_set` of an agent with `shown` true.
-   */
-  private closeChosen(slug: string): void {
-    const entry = this.windows.get(slug)
-    if (entry === undefined || entry.window.isDestroyed()) return
-    this.show(slug, entry, false)
-    this.choose(slug, { shown: false })
-  }
-
   /** The windows and the Minimise of their header, for the two global keys of `window_manager.shortcuts`. */
   shortcutWindows(): ShortcutWindows {
     const minimised = (slug: string): boolean => this.data.get(slug)?.minimised === true
-    const windows = [...this.windows].map(([slug, { shown, window }]) => ({ slug, shown, window, minimised: minimised(slug) }))
+    const windows = [...this.windows].map(([slug, { window }]) => ({ slug, window, minimised: minimised(slug) }))
     return { windows, minimise: (slug) => { this.minimiseChosen(slug, true) } }
   }
 

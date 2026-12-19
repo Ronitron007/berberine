@@ -271,6 +271,34 @@ When the mode is off:
 
 The page guide does not repeat the guide of the program language. It tells the agent to read the guide of the mode `create` for that. The page guide has at most 8,000 characters without the list of the parts (`component_reuse.use.guide`).
 
+### The design rules `agent_library.guide.design`
+
+On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a part of the guide for agents that create widgets.
+
+- `widget_guide` with the mode `create` or `library` gives the design rules in the field `design`, before `guide`. The call with `parts` does not give them.
+
+- The text is one constant in `berberine/mcp/src/design-guide.ts`, with at most 5,000 characters. It is a field of its own because the page guide has 7,999 of its 8,000 characters.
+
+- Both modes give it. A widget with no page uses only the guide of the mode `create`.
+
+- The text keeps each rule of the skill that an agent can follow in any MCP client: the layout, the words, the type, the colours, the states, and the screenshot score.
+
+- These rules of the skill change, because an agent of a user does not have what they need:
+
+| In the skill | In the guide |
+|---|---|
+| Run the skills `critique`, `distill`, `clarify`, and `audit` | The same work as short steps. An MCP client does not have these skills. |
+| Read `src/ui/` of the shell | Not in the text. The page guide and the component brief name the components. |
+| The five states of Spec Board, such as ten plans | The same five states for any widget. A state that the widget does not have lowers the total by 3. |
+| A model of another family must give the score | The same. An agent that cannot reach another model scores the images itself and tells the user that no other model checked the widget. |
+| A title of 18 px | The heading of an item has 18 px. The window header shows the title of the widget. |
+
+- The text names no component list and no component brief, so each version of `kit_matching` gives the same text.
+
+- No gate checks the design (`design.agents`).
+
+- The check: a test calls `widget_guide` in each mode and in each version of `kit_matching`, and compares the field `design`. It fails when a creation mode does not give the field.
+
 ### Decisions of the free hour `agent_library.guide.decisions`
 
 | Decision | Data |

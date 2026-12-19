@@ -10,8 +10,8 @@
  * rows of a widget through the DSH plugin manager, in the queue of the installer (the service `widgetInstaller` of
  * `@berberine/mcp`). The installer keeps a Turn off, so a later `widget_install` or `widget_reload` of the slug installs
  * the new row off. The mutation `remove` removes an agent widget through the remove path of `widget_remove`. The state of
- * a widget stays in each case. The mutations `show` and `hide` store the shown state of the widget window of a slug
- * (`main_widget.window_state`). The runtime keeps it across Host starts, and Electron main obeys it. The mutations
+ * a widget stays in each case. The mutations `open` and `minimise` put the widget window of a slug on screen or in the
+ * dock (`window_manager.one_state`). The runtime keeps it across Host starts, and Electron main obeys it. The mutations
  * `setLayer`, `setLock`, and `resetPosition` store an operator choice of the layer, the lock, or the position of that
  * window (`window_manager.panel`), with the write of the window route of the bar. The mutations `setLook` and `resetLook`
  * store or delete an operator choice of the icon and the colour of a widget (`dock.look.panel`) through `setLook` of the
@@ -22,7 +22,7 @@
  * stall in them is not blamed on this widget. The other code of each action runs in its call, so a loop there is blamed
  * on this widget within 2 s (as_host_covers_main_handlers, decision `widget.watchdog_rule`).
  *
- * The query `settings` and the mutations `setMode` and `setLoginItem` are the host half of the Settings tab
+ * The query `settings` and the mutations `setMode`, `setKitMatching`, and `setLoginItem` are the host half of the Settings tab
  * (`main_widget.settings`). The modes and the port come from the service `mcpSettings` of `@berberine/mcp`, which
  * reads the files that the MCP tools read. The launch-at-login switch goes to Electron main over the IPC channel of the
  * host (the message `berberine-login-item`), because the page talks only to the host. Electron main sets the login
@@ -49,12 +49,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
-import type { CreationErrorCode, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
+import type { CreationErrorCode, KitMatchingSetting, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
 import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { askFront, askMain, askQuit } from './ask-main.ts'
+import { askFront, askMain, askQuit, askSkin } from './ask-main.ts'
 import { askShortcuts, shortcutOpInput, type ShortcutRefusal, type ShortcutsAnswer, type ShortcutsOp, type ShortcutsState } from './shortcuts.ts'
 import { connectActions } from './connect/actions.ts'
 import { adapterPath, CHAT_APP_IDS, connectWriters, hostConnectEnv, migrateConnectEntries, RENAME_AGENTS_RECORD } from './connect/index.ts'
@@ -78,11 +78,11 @@ export const CATALOG = 'berberine-main@1'
  * of the shell entry `main.html`. The query `widgets` feeds the Widgets tab, and the query `settings` feeds the
  * Settings tab. A row of `WidgetTable` reads the query `widget` of its slug itself, when the pointer enters the row or
  * the row gets focus, and again on a change frame while its detail view is open (`main_widget.refresh.prefetch`). Their
- * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `show`,
- * `hide`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, `program`, `setLook`, and
- * `resetLook` with the slug of the widget, then run `refresh` (`dock.look.panel`). Show all and Hide all of a group call
- * `show` or `hide` one time for each window of the group (`main_widget.widgets.list`). Quit in the
- * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches` and `LaunchAtLogin` call `setMode` and `setLoginItem`, then run `refresh`.
+ * defaults are null, so the page shows a loading state, not an empty list. The controls of `WidgetTable` call `open`,
+ * `minimise`, `setLayer`, `setLock`, `resetPosition`, `turnOff`, `turnOn`, `remove`, `reload`, `program`, `setLook`, and
+ * `resetLook` with the slug of the widget, then run `refresh` (`dock.look.panel`). Open all and Minimise all of a group call
+ * `open` or `minimise` one time for each window of the group (`main_widget.widgets.list`). Quit in the
+ * tab bar and `QuitApp`, the last row of the Settings tab, call `quit`. The switches of `ModeSwitches`, `KitMatching`, and `LaunchAtLogin` call `setMode`, `setKitMatching`, and `setLoginItem`, then run `refresh`.
  * The rows of `Shortcuts` call `shortcut` with each change, then run `refresh` (`window_manager.shortcuts.change`). The controls of
  * `WidgetKit` call `kitAdd`, `kitRemove`, and `setRefuseBuilds`, then run `refresh`, and `WidgetKit` runs `refresh` each
  * second while a change of the kit runs (`kit.pane.actions`). `Advanced` holds `WidgetKit` and `ApprovedAgents` under
@@ -96,10 +96,10 @@ export const CATALOG = 'berberine-main@1'
  */
 export const PROGRAM = `root = Panel("berberine", [widgetsTab, connectTab, settingsTab])
 widgetsTab = Tab("Widgets", [WidgetTable(w.widgets, Action([@Run(w)]))])
-settingsTab = Tab("Settings", [ModeSwitches(s.modes, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
+settingsTab = Tab("Settings", [Appearance(s.skin, Action([@Run(s)])), ModeSwitches(s.modes, Action([@Run(s)])), KitMatching(s.kitMatching, Action([@Run(s)])), LaunchAtLogin(s.loginItem, Action([@Run(s)])), Shortcuts(s.shortcuts, Action([@Run(s)])), McpPort(s.port), Advanced([WidgetKit(s.kit, Action([@Run(s)])), ApprovedAgents()]), QuitApp()])
 connectTab = Tab("Connect", [ConnectApps(c.apps, c.custom, Action([@Run(c)]))])
 w = Query("widgets", {}, {widgets: null})
-s = Query("settings", {}, {modes: null, port: null, loginItem: null, kit: null, shortcuts: null})
+s = Query("settings", {}, {modes: null, kitMatching: null, port: null, loginItem: null, kit: null, shortcuts: null, skin: null})
 c = Query("connectApps", {}, {apps: null, custom: null})
 `
 
@@ -147,14 +147,10 @@ export interface MainWidget {
    */
   turnedOff?: true
   /**
-   * A live or failed widget has a widget window, which shows or is hidden (`main_widget.window_state`). Absent for a
-   * widget with no window: it is turned off, or safe mode keeps it off.
-   */
-  window?: 'shown' | 'hidden'
-  /**
-   * window_manager.panel: the whole window data of the widget window, with `chosen`. The row shows its layer, its lock,
-   * and its position. `x` and `y` are absent when no position is stored: the window is at the default position. Present
-   * when `window` is. The runtime keeps it in memory, so the list reads no storage for it.
+   * window_manager.panel: the whole window data of the widget window, with `chosen`. The row shows its state, its layer,
+   * its lock, and its position. `x` and `y` are absent when no position is stored: the window is at the default position.
+   * Absent for a widget with no window: it is turned off, or safe mode keeps it off. The runtime keeps it in memory, so
+   * the list reads no storage for it.
    */
   windowData?: WindowData
   /** dock.look.record: the icon and the colour, also for a widget with no window. A slug that is not live has no definition look. */
@@ -217,6 +213,11 @@ const loginItemInput = z.object({ open: z.boolean() })
 const kitAddInput = z.object({ spec: z.string() })
 const kitRemoveInput = z.object({ name: z.string() })
 const refuseBuildsInput = z.object({ names: z.array(z.string()) })
+/** kit_matching S10: the input of `setKitMatching`. A call gives at least one switch; the first change writes both keys. */
+const kitMatchingInput = z.object({ askFirst: z.boolean().optional(), scanAtInstall: z.boolean().optional() })
+  .refine((change) => change.askFirst !== undefined || change.scanAtInstall !== undefined, { message: 'give askFirst, scanAtInstall, or both' })
+/** skins.switch: the input of `setSkin`. `mcpSettings` refuses a value that is not a skin mode. */
+const skinInput = z.object({ mode: z.string() })
 const connectInput = z.object({ app: z.enum(CHAT_APP_IDS) })
 const customAddInput = z.object({ name: z.string().max(CUSTOM_NAME_MAX) })
 
@@ -292,11 +293,15 @@ export type MainKit = KitState & { refuseBuilds: MainAnswer<RefuseBuildsSetting>
 /** The answer of the query `settings`: one part for each section of the Settings tab that the host fills. */
 export interface MainSettings {
   modes: MainAnswer<ModeSettings>
+  /** kit_matching S10: the switches `askFirst` and `scanAtInstall`. `set` is false while the settings file has neither key. */
+  kitMatching: MainAnswer<KitMatchingSetting>
   /** A refusal with the code `unavailable` when the host has no service `kit`: the section shows only its message. */
   kit: MainAnswer<MainKit>
   port: MainAnswer<PortSetting>
   loginItem: MainAnswer<LoginItemSetting>
   shortcuts: MainAnswer<ShortcutsState>
+  /** skins.switch: the skin setting of the section Appearance. */
+  skin: MainAnswer<{ mode: string }>
 }
 
 /**
@@ -305,7 +310,7 @@ export interface MainSettings {
  * `disconnectApp`; the error of a change that started goes to the field `change` of `connectApps`.
  */
 export type MainRefusalCode = 'unknown-widget' | 'built-in' | 'no-row' | 'no-window' | 'unavailable' | 'change-failed' | 'bad-look' | CreationErrorCode
-  | SetModeRefusal | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal
+  | SetModeRefusal | 'bad-skin' | LoginItemRefusal | KitErrorCode | 'kit-busy' | SetRefuseBuildsRefusal | 'connect-busy' | ShortcutRefusal | CustomAgentRefusal | FirstRunRefusal
 
 /** A refusal of an action of `main`: the result of the action, so that the page routes by `code`, not by the message. */
 export interface MainRefusal {
@@ -366,10 +371,10 @@ function kitError(error: unknown): { code: KitErrorCode, message: string } | und
   return { code: code as KitErrorCode, message: error.message }
 }
 
-/** The fields `look`, `window`, and `windowData` of a row, from the window data of its slug. Only a live or failed widget has a window. */
-function windowFields(data: WindowData, windowed: boolean, chip: string | undefined): Pick<MainWidget, 'look' | 'window' | 'windowData' | 'chip'> {
+/** The fields `look`, `windowData`, and `chip` of a row, from the window data of its slug. Only a live or failed widget has a window. */
+function windowFields(data: WindowData, windowed: boolean, chip: string | undefined): Pick<MainWidget, 'look' | 'windowData' | 'chip'> {
   if (!windowed) return { look: data.look }
-  return { look: data.look, window: data.shown ? 'shown' : 'hidden', windowData: data, ...(chip === undefined ? {} : { chip }) }
+  return { look: data.look, windowData: data, ...(chip === undefined ? {} : { chip }) }
 }
 
 /** The code of a `WindowError` of `@berberine/widgets`, read by shape: this package imports only its types. */
@@ -625,23 +630,19 @@ export function apply(ctx: Context): void {
   }
 
   /**
-   * main_widget.window_state: Show or Hide the widget window of `slug`. A Show also opens a minimised window, unless
-   * `keepMinimised` (Show all, dock.eye.rules). Electron main obeys the `window` frame, and main gets a `data` frame.
+   * window_manager.one_state: put the widget window of `slug` on screen. With `front` (main_widget.widgets.list), it then
+   * asks Electron main to bring the window to the front with focus. A `front` of a window that is on screen changes no
+   * window data, so it stores no choice.
    */
-  async function setShown(slug: string, shown: boolean, keepMinimised = false, front = false): Promise<{ slug: string, window: 'shown' | 'hidden', front?: boolean }> {
-    if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget has no widget window; the panel is its only window')
-    try {
-      await host(() => records.setWindowShown(slug, shown, keepMinimised))
-    } catch (error) {
-      if ((error as { code?: unknown }).code !== 'unknown-widget') throw error
-      refuse('no-window', `${slug} has no widget window: it is not live, it is turned off, or safe mode keeps it off`)
-    }
-    // main_widget.widgets.list: a Show with `front` then asks Electron main to bring the window to the front with focus.
-    return { slug, window: shown ? 'shown' : 'hidden', ...(front ? { front: await askFront(frontCalls, slug) } : {}) }
+  async function openWindow(slug: string, front: boolean): Promise<{ slug: string, windowData: WindowData, front?: boolean }> {
+    const windowData = host(() => records.windowData(slug))
+    const onScreen = !windowData.minimised && slug !== widgetSlugs[0] && ctx.widgets.list().some((item) => item.slug === slug && item.off === undefined)
+    const opened = front && onScreen ? { slug, windowData } : await changeWindow(slug, { minimised: false })
+    return front ? { ...opened, front: await askFront(frontCalls, slug) } : opened
   }
 
   /**
-   * window_manager.panel: one operator choice of the layer, the lock, or the position of the widget window of `slug`.
+   * window_manager.panel: one operator choice of the state, the layer, the lock, or the position of the window of `slug`.
    * The runtime stores it through the write of the route `POST /api/widget-windows/<slug>`, so the choice goes into
    * `chosen`, as a choice on the bar does. Electron main obeys the `window` frame, and the page of main gets a `data`
    * frame, so the row and the window change at once.
@@ -661,6 +662,7 @@ export function apply(ctx: Context): void {
   /** The ids of the quit calls to Electron main. */
   const quitCalls = { id: 1 }
   const shortcutCalls = { id: 1 }
+  const skinCalls = { id: 1 }
   /** The ids of the front calls to Electron main (`main_widget.widgets.list`). */
   const frontCalls = { id: 1 }
 
@@ -696,14 +698,16 @@ export function apply(ctx: Context): void {
   /** Each section of the Settings tab that the host fills. A section that fails gives its refusal; the others still show. */
   async function settingsAnswer(): Promise<MainSettings> {
     const mcp = ctx.get('mcpSettings')
-    const [modes, kit, port, loginItem, shortcuts] = await Promise.all([
+    const [modes, kitMatching, kit, port, loginItem, shortcuts, skin] = await Promise.all([
       mcp === undefined ? noMcp() : host(() => mcp.modes()).then((value): MainAnswer<ModeSettings> => ({ ok: true, ...value })),
+      mcp === undefined ? noMcp() : host(() => mcp.kitMatching()).then((value): MainAnswer<KitMatchingSetting> => ({ ok: true, ...value })),
       kitAnswer(),
       mcp === undefined ? noMcp() : host(() => mcp.port()).then((value): MainAnswer<PortSetting> => ({ ok: true, ...value })),
       askLoginItem(loginCalls, null).then(loginItemResult),
       askShortcuts(shortcutCalls, { op: 'get' }).then(shortcutsResult),
+      mcp === undefined ? noMcp() : host(() => mcp.skin()),
     ])
-    return { modes, kit, port, loginItem, shortcuts }
+    return { modes, kitMatching, kit, port, loginItem, shortcuts, skin }
   }
 
   /** The kit section for a host with no service `kit` (`kit.pane.actions`), as {@link noMcp} for the MCP sections. */
@@ -767,6 +771,31 @@ export function apply(ctx: Context): void {
     return result.setting
   }
 
+  /**
+   * skins.switch: write `skin.mode` through `mcpSettings`, then tell Electron main, which sets the theme source. Each
+   * open window follows with no reload. `applied` is false in a host with no Electron main, such as a CLI host.
+   */
+  async function setSkin(mode: string): Promise<{ mode: string, applied: boolean }> {
+    const mcp = ctx.get('mcpSettings')
+    if (mcp === undefined) return refuse('unavailable', noMcp().message)
+    const result = await host(() => mcp.setSkin(mode))
+    if (!result.ok) return refuse(result.code, result.message)
+    return { mode: result.mode, applied: await askSkin(skinCalls, result.mode) }
+  }
+
+  /**
+   * kit_matching S10: write the switches `kitMatching.askFirst` and `kitMatching.scanAtInstall` through `mcpSettings`,
+   * the only writer. The first change writes both keys. A settings file that does not parse refuses with `settings-unreadable`
+   * and stays as it was; the other controls of the tab still work. The next MCP tool call reads the change.
+   */
+  async function setKitMatching({ askFirst, scanAtInstall }: z.infer<typeof kitMatchingInput>): Promise<KitMatchingSetting> {
+    const mcp = ctx.get('mcpSettings')
+    if (mcp === undefined) return refuse('unavailable', noMcp().message)
+    const result = await host(() => mcp.setKitMatching({ ...(askFirst === undefined ? {} : { askFirst }), ...(scanAtInstall === undefined ? {} : { scanAtInstall }) }))
+    if (!result.ok) return refuse(result.code, result.message)
+    return result.setting
+  }
+
   /** Turn a gated mode on or off in the settings file. The next MCP tool call reads it. */
   async function setMode(mode: string, on: boolean): Promise<ModeSettings> {
     const mcp = ctx.get('mcpSettings')
@@ -816,6 +845,8 @@ export function apply(ctx: Context): void {
       { name: 'widget', kind: 'query', args: slugInput, handler: ({ slug }) => answer(() => describeOne(slug)) },
       { name: 'settings', kind: 'query', timeoutMs: SETTINGS_TIMEOUT_MS, handler: settingsAnswer },
       { name: 'setMode', kind: 'mutation', args: modeInput, handler: ({ mode, on }) => answer(() => setMode(mode, on)) },
+      { name: 'setKitMatching', kind: 'mutation', args: kitMatchingInput, handler: (change) => answer(() => setKitMatching(change)) },
+      { name: 'setSkin', kind: 'mutation', args: skinInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ mode }) => answer(() => setSkin(mode)) },
       { name: 'setLoginItem', kind: 'mutation', args: loginItemInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: ({ open }) => answer(() => setLoginItem(open)) },
       { name: 'shortcut', kind: 'mutation', args: shortcutOpInput, timeoutMs: SETTINGS_TIMEOUT_MS, handler: request => answer(() => changeShortcut(shortcutCalls, request)) },
       { name: 'kitAdd', kind: 'mutation', args: kitAddInput, handler: ({ spec }) => answer(() => startKitChange({ kind: 'add', spec })) },
@@ -839,8 +870,8 @@ export function apply(ctx: Context): void {
           return { slug, rev: program.rev, text: program.text }
         }),
       },
-      { name: 'show', kind: 'mutation', args: slugInput.extend({ keepMinimised: z.boolean().optional(), front: z.boolean().optional() }), handler: ({ slug, keepMinimised, front }) => answer(() => setShown(slug, true, keepMinimised === true, front === true)) },
-      { name: 'hide', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => setShown(slug, false)) },
+      { name: 'open', kind: 'mutation', args: slugInput.extend({ front: z.boolean().optional() }), handler: ({ slug, front }) => answer(() => openWindow(slug, front === true)) },
+      { name: 'minimise', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { minimised: true })) },
       { name: 'setLayer', kind: 'mutation', args: layerInput, handler: ({ slug, layer }) => answer(() => changeWindow(slug, { layer })) },
       { name: 'setLock', kind: 'mutation', args: lockInput, handler: ({ slug, locked }) => answer(() => changeWindow(slug, { locked })) },
       { name: 'resetPosition', kind: 'mutation', args: slugInput, handler: ({ slug }) => answer(() => changeWindow(slug, { reset: true })) },

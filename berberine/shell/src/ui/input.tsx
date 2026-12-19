@@ -4,6 +4,8 @@ import { clsx } from "clsx";
 
 /**
  * A text field of one line. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`.
+ * @match-words text input, text field, single-line input, form field
+ * @match-rule tag=input + type=!hidden,checkbox,radio,range,number,date,file + attr=!role
  * @program Input
  */
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {

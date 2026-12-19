@@ -133,7 +133,6 @@ export class ChoiceSend {
 function frameHasChoice(frame: HostWindowData, sent: WindowChoice): boolean {
   if (sent.reset === true) return frame.position === undefined
   const values: PendingChoice = {
-    shown: frame.shown,
     layer: frame.layer,
     locked: frame.locked,
     size: { width: frame.width, height: frame.height },

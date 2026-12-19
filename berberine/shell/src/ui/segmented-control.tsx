@@ -28,7 +28,12 @@ export interface SegmentedControlProps<Value extends string = string> {
   className?: string;
 }
 
-/** Two to five short options in one bar, with one always on, such as a view. @program later: programs.controls */
+/**
+ * Two to five short options in one bar, with one always on, such as a view.
+ * @match-words segmented control, view switcher, option bar, button group choice
+ * @match-rule role=group,radiogroup + hasChild=button
+ * @program later: programs.controls
+ */
 function SegmentedControl<Value extends string>({ label, hideLabel = false, options, value, onValueChange, disabled = false, className }: SegmentedControlProps<Value>) {
   const labelId = useId();
   return (

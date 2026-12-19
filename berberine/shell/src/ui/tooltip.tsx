@@ -23,6 +23,8 @@ const TRIGGER = "button:not([role]), [role=button], [role=tab], a[href]";
 
 /**
  * A few words on a control on hover and on focus, such as the name of an icon button.
+ * @match-words tooltip, hover hint, label on hover, hint text
+ * @match-none no tag, role, or type marks a tooltip; it is a hover handler and a positioned div.
  * @program none: It holds one button. `iconOnly` of a button entry shows the label as a tooltip.
  */
 function Tooltip({ text, shortcut, children, disabled = false }: TooltipProps) {
