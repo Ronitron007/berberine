@@ -26,6 +26,18 @@ Each round of the loop costs a turn of the agent's model. An idle round in a big
 
 This is advice only. The server does not know which model calls it, and needs no change for it.
 
+## Ask before listening `listen_loop.ask`
+
+The operator: a user should never know what `widget_await` is. When a widget may need the agent to act on what the user does, the agent asks once and then listens.
+
+1. Right after an agent installs or builds a widget, it decides whether the widget needs it to act on what the user does there.
+2. If it does, it tells the user in plain words, as to someone who knows nothing about listening: it would like to keep watching this widget, and it would do that with a small, cheap helper agent. It asks for a yes.
+3. Only on that yes does it start the helper loop. It never names `widget_await` to the user.
+
+The `nextStep` of a successful `widget_install` and the interact guide say this.
+
+Open: the helper dies when the agent's session ends, so the next session does not know the user said yes. A small fix is to store the yes with the widget on the host, so the next agent that connects sees it and starts the helper again without asking. Not built; it waits for the operator.
+
 ## Slots: output made on the fly `listen_loop.slots`
 
 - Input stays open. The user gives input any way the widget offers, typing in a `Composer` included. The `Composer` part stays in the kit.
@@ -58,6 +70,7 @@ The MCP server can count held calls for each slug, in `widget_await` of `berberi
 | `berberine/mcp/src/interact-guide.ts` | The loop rule and the helper advice in the server instructions, the tool description, the timeout `nextStep`, and the new section "Keep listening" |
 | `berberine/mcp/src/design-guide.ts` | The section "Input from the user", and the Slot section rewritten as a principle plus hints |
 | `tools/widgets-mcp.mjs` | The exact server instructions, where the check copies them |
+| `berberine/mcp/src/kit-tools.ts` | The `nextStep` of a successful install asks the agent to decide and ask (`listen_loop.ask`) |
 | `berberine/mcp/src/index.ts` | `widget_call` of `draw` and `edit` waits for `seen` (`listen_loop.shown`); the widget API guide says so |
 | `berberine/widgets/src/composable/actions.ts`, `values.ts`, `index.ts` | `look` removed; the slot guide and the refusals of `edit` name `get` |
 | `berberine/widgets/tests/slot-runtime.spec.ts`, `slot-validate.spec.ts` | The cases of `look` read `get` instead |
@@ -73,4 +86,5 @@ No check ran. The operator asked for no tests on this night.
 | Presence in the widget | The operator |
 | A server limit that stops an agent from ending its turn | None: the server can not see a turn |
 | Message bubbles in the Slot catalog | The operator |
+| Storing the user's yes to listen with the widget (`listen_loop.ask`) | The operator |
 | A real visibility signal from Electron main (another desktop, covered window) | A draw that waits the full 5 s on a window the user can see |
