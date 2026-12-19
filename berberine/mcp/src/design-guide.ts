@@ -81,31 +81,36 @@ For each state, the reviewer sees only the images and answers three questions, 1
 The reviewer is a model of another family. Your own review does not count, also not in a new chat. Fix the lowest score first, install again, take new images, and score again until each point is there (15 of 15 with all five states). Then show the widget to the user, and say what still blocks it. When you cannot reach another model, answer the questions yourself, fix what you find, and tell the user that no other model checked the widget.
 `
 
-/** The rules for a widget with a composable slot (`composable_slot`, section 3.4). At most 4,000 characters. */
+/**
+ * The rules for a widget with a composable slot (`composable_slot`, section 3.4). It was at most 4,000 characters. With
+ * the built API (unit `slot.guide`) it is about 4,600, and the whole field is at most 9,200.
+ */
 const SLOT_RULES = `
 ## A Slot: controls that an agent draws at run time
 
-A Slot is one region of a page where an agent draws OpenUI controls while the widget runs, with no install.
+A Slot is one region of a page where an agent draws and changes OpenUI controls while the widget runs, with no install. The engine stays. The controls change.
 
 Use a Slot only when at least 3 of these 4 are true:
-1. A rich engine must keep running: audio, WebGL, a simulation, or a canvas.
-2. There are too many values to show at once.
+1. A fixed, rich engine must keep running: audio, WebGL, a simulation, or an interactive canvas.
+2. There are too many values or questions to show at once.
 3. The controls depend on what the user asked just now, for example "make the bass dirtier".
-4. Dragging and seeing the result beats one more chat turn.
+4. To drag and see the result at once is better than one more chat turn.
 
-It fits a music studio, a photo grader, or a simulator. For notes, lists, settings, or dashboards, build a normal page.
+It fits a music studio, a photo grader, or a simulator. It does not fit notes, boards, to-do lists, settings, timers, or fixed dashboards: build a normal page for those.
 
 When you build the widget:
-- The engine, the main view, and the primary action are fixed code. Only the controls that depend on a request go in one Slot, below or beside the engine.
-- Declare the ports first. A port is a named value that the engine reads, with a label, a range, a unit, a start value, and a hint. An agent can draw a control only for a port.
+- The engine, the main view, the navigation, and the primary action are fixed code of the page. Only the controls that depend on a request go in the Slot.
+- A widget has one Slot, below or beside the engine, so the user sees a control and its effect together.
+- Declare the ports first. A port is a named value that the engine reads, with a label, a range, a unit, a start value, and a hint. An agent can draw a control only for a port, so make a port for each value that is worth a change.
+- An empty Slot shows one line with an example request, for example "Ask for a dirtier bass".
 - The engine works when the Slot is empty or broken.
 
-In src/index.ts the runtime gives ctx.slot, so import nothing for it:
+The setup in src/index.ts. The runtime gives ctx.slot, so import nothing for it:
   initialState: ctx.slot.start(PORTS),
   actions: [...ctx.slot.actions(PORTS, ABOUT), ...yourActions],
-PORTS is a Port[] of berberine:widget. ABOUT says in two sentences what the widget is. ctx.slot.check(text) checks a program as draw does, with no write.
+PORTS is a Port[] (the type is in berberine:widget). ABOUT tells an agent in two sentences what the widget is. ctx.slot.check(text) checks a program as draw does, with no write.
 
-In the page, library.tsx shows the view only when isSlotData(s) is true, where s is the answer of get:
+The setup in the page, where s is the answer of the query get. library.tsx shows the view only when isSlotData(s) is true:
   import { isCommitted, isSlotData, KnobView, PortsContext, SlotFrame, usePort, useSlotPorts, useValues } from '@berberine/shell/slot'
   import { useCall } from '@berberine/widget-kit'
   const ports = useSlotPorts(s)
@@ -113,25 +118,26 @@ In the page, library.tsx shows the view only when isSlotData(s) is true, where s
     <Engine />
     <SlotFrame data={s} id="main" hint="Ask for a dirtier bass" />
   </PortsContext.Provider>
-- The engine and your fixed controls read ports with usePort(id) or useValues(), or show a KnobView.
-- Make the engine one time. Do not make it again when s changes: that stops the sound.
-- A button of your own runs const r = await call('reset', {}), with call from useCall(). set and reset answer all the values: when r.ok and isCommitted(r.result), give r.result to ports.sync. Else show r.message.
-- The engine gives what it measures to ports.measure(readings), for a Goal.
+- The engine and your fixed controls read a port with usePort(id) or useValues(), or show a KnobView.
+- Make the engine one time. Do not make it again when s changes: that stops the sound or the picture.
+- Your own Reset runs const r = await call('reset', {}) from useCall(). When r.ok and isCommitted(r.result), pass r.result to ports.sync. Else show r.message.
+- For a Goal, the engine gives its readings to ports.measure(readings).
+- Do not copy the files of a Slot from another widget.
 
 When you draw in the Slot:
-1. Call the action guide for the ports and the controls.
-2. Call draw with a name of 1 to 40 characters that says the result, such as "Dirty bass", and a screen of one to four controls with a root statement.
-3. Call look. validated true: the host took it. shown true: the window painted it. It stays false while the window is minimised: do not wait. Fix each entry of errors.
-4. For a small change, call edit with only the statements that change and the rev of that look. A refused edit means that the drawing changed: look again.
+1. Call the action guide of the widget. It gives the ports and the controls.
+2. Call draw with one to four controls that answer the words of the user, and a root statement. Name the drawing by its result in 1 to 40 characters, for example "Dirty bass".
+3. Call look. validated true means that the host took the drawing. shown true means that the window painted it. It stays false while the window is minimised, so do not wait for it. Fix each entry of errors.
+4. For a small change, call edit with only the statements that change, and with the rev that look gave. A refused edit means that the drawing changed after that look: call look again. open shows an earlier drawing again.
 
-The Slot keeps the last 6 drawings, and open shows one again. Query names a query action, and Mutation a mutation action. Each read checks the drawings again, so when the actions change, a drawing can show a repair message until it is drawn again.
+A Slot keeps 6 drawings. Query must name a query action, and Mutation a mutation action, or the drawing shows a repair message until it is drawn again.
 
 | The user wants | Draw |
 |---|---|
 | One quality in plain words, such as "warmer" | Macro: one knob that moves several ports, the best part |
 | Ideas to try | Two to four Look buttons, side by side |
-| To see or hear the difference | Compare: hold it for the state before the drawing |
-| One exact value | Knob or Fader, with a small range |
+| To see or hear the difference | Compare: hold it to get the state before the drawing |
+| One exact value | Knob or Fader, with a small, useful range |
 | Two values together | Pad, with names on its edges |
 | On and off, or one of a few options | OnOff or Choice |
 | A pattern of steps | Roll |
@@ -141,7 +147,7 @@ The Slot keeps the last 6 drawings, and open shows one again. Query names a quer
 - Put Compare in each drawing that changes how something looks or sounds.
 - Do not draw a control for each port. A wall of knobs is the problem that the Slot solves.
 
-Also check an empty Slot, four controls at 320 px, and a broken control while the engine runs.
+Also look at these states: an empty Slot, four controls at 320 px, a broken control while the engine runs, and a change of the drawing with no restart of the engine.
 `
 
 /** The field `design` of `widget_guide`. */

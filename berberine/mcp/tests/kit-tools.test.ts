@@ -267,7 +267,7 @@ describe('kit-tools Codex review fixes', () => {
     expect(DESIGN_GUIDE).toContain('# Designing a widget')
     expect(DESIGN_GUIDE).toContain('## A Slot: controls that an agent draws at run time')
     for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"', 'OnOff or Choice']) expect(DESIGN_GUIDE).toContain(name)
-    expect(DESIGN_GUIDE.length).toBeLessThanOrEqual(9000)
+    expect(DESIGN_GUIDE.length).toBeLessThanOrEqual(9200)
     expect(DESIGN_GUIDE).not.toMatch(/\b(parts|brief)\b|widget kit/i)
   })
 

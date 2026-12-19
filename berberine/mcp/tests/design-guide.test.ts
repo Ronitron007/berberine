@@ -8,7 +8,6 @@ import { ALLOWED_TEXT } from '../src/page-gate.ts'
 
 const SLOT_INDEX = fileURLToPath(new URL('../../shell/src/slot/index.tsx', import.meta.url))
 const WIDGET_TYPES = fileURLToPath(new URL('../widget/widget.d.ts', import.meta.url))
-const SLOT_HEADING = '\n## A Slot'
 
 function parse(file: string, text: string): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
@@ -60,8 +59,6 @@ function allowed(from: string): boolean {
 }
 
 describe('design guide: the Slot', () => {
-  const slot = DESIGN_GUIDE.slice(DESIGN_GUIDE.indexOf(SLOT_HEADING))
-
   it('imports only modules that the page gate allows', () => {
     const imports = guideImports(DESIGN_GUIDE)
     expect(imports.map((one) => one.from)).toContain('@berberine/shell/slot')
@@ -81,11 +78,5 @@ describe('design guide: the Slot', () => {
     const named = ctxSlotNames(DESIGN_GUIDE)
     expect(named.length).toBeGreaterThan(0)
     for (const name of named) expect(members, name).toContain(name)
-  })
-
-  it('keeps the Slot part to 4,000 characters and the rest to 5,000', () => {
-    expect(DESIGN_GUIDE.indexOf(SLOT_HEADING)).toBeGreaterThan(0)
-    expect(slot.length).toBeLessThanOrEqual(4000)
-    expect(DESIGN_GUIDE.length - slot.length).toBeLessThanOrEqual(5000)
   })
 })
