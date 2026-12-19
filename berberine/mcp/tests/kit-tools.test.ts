@@ -12,6 +12,7 @@ import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
 import { DESIGN_GUIDE } from '../src/design-guide.ts'
 import { createApiText, shellFile } from '../src/library-guide.ts'
+import { LISTEN_HINT, SLOT_HINT } from '../src/interact-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
 type KitDeps = Parameters<typeof registerKitTools<TestContext>>[1]
@@ -156,6 +157,17 @@ function makeHarness(options?: {
     call,
   }
 }
+
+describe('listen_loop.hints in the answers of install and reload', () => {
+  it('gives the listening hint and the Slot hint after an install and a reload', async () => {
+    const h = makeHarness()
+    for (const [name, args] of [['widget_install', { dir: h.widgetDir }], ['widget_reload', { slug: 'demo' }]] as const) {
+      const answer = await h.call(ABSENT, name, args)
+      expect(answer.nextStep).toEqual(expect.stringContaining(LISTEN_HINT))
+      expect(answer.nextStep).toEqual(expect.stringContaining(SLOT_HINT))
+    }
+  })
+})
 
 describe('kit-tools Codex review fixes', () => {
   it('defaults absent kitMatching keys to Ask first and Scan at install on', async () => {

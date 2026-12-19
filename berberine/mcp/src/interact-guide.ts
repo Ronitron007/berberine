@@ -22,6 +22,20 @@ export const AWAIT_DESCRIPTION = `Wait for a change after a cursor from widget_l
 /** Next step returned by `widget_await` on `timeout` so agents chain the returned cursor without external timers. */
 export const AWAIT_TIMEOUT_NEXT_STEP = 'No matching change arrived before timeoutMs. This is normal. Call widget_await again now with since set to this cursor. Stop only when the task is done or the user tells you to stop: while no call is held, nobody acts on what the user does in the widget.'
 
+/** listen_loop.hints: what an agent does when a widget takes input from the user. It goes in the answers of install, reload, and describe. */
+export const LISTEN_HINT = 'If the widget takes input from the user, such as typed text or a press, tell the user in plain words that you are starting to watch it for them, and to say if that is a problem. Then start the widget_await loop, in a small, cheap helper agent if you can. Never name widget_await to the user.'
+
+/** listen_loop.hints: when to draw in a Slot, or to add one. */
+export const SLOT_HINT = 'If you must answer through the widget with controls or elements that it does not have, draw them in its Slot. A widget with no Slot may need one: add it with the mode create.'
+
+/** listen_loop.hints: the hint of widget_describe, for a widget with a Slot or with none. */
+export function useHint(hasSlot: boolean): string {
+  const slot = hasSlot
+    ? 'This widget has a Slot: when you must answer through it with controls or elements that it does not have, draw them there.'
+    : 'This widget has no Slot. If you must answer through it with controls or elements that it does not have, it may need one: add it with the mode create.'
+  return `${slot} ${LISTEN_HINT}`
+}
+
 /** Next step returned by `widget_await` on `reset` so agents refresh state before waiting again. */
 export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too old. Call widget_list and widget_describe to re-read current state, then call widget_await from the new cursor.'
 
@@ -63,7 +77,7 @@ Listening is a loop, not one call. While no widget_await call is held, nobody ac
 - On timeout, call widget_await again at once. Do not sleep, poll, or set timers.
 - Keep the loop until the task is done or the user tells you to stop. Then tell the user that you stopped.
 - The user does not know that widget_await exists. Do not build a widget that waits on you, and then end your turn.
-- Ask before you keep listening. Right after you install or build a widget, decide whether it needs you to act on what the user does in it. If it does, tell the user in plain words that you would like to keep watching this widget, with a small, cheap helper agent, and ask for a yes. Start the loop only on that yes. Never name widget_await to the user.
+- Tell the user before you keep listening. When a widget takes input from the user, tell the user in plain words that you are starting to watch it for them, and to say if that is a problem. Then start the loop. Never name widget_await to the user.
 - The user gives input any way the widget offers, such as its controls, its Slot, or typed text, and you get the change. When your answer must be made on the fly, draw it in the widget's Slot; what you draw there is open.
 - Each round costs a turn of your model. If your client can run a sub-agent in the background, give the loop to a small, cheaper model: it calls widget_await until a change matches, then gives you that change and the cursor. Act, then start it again from that cursor.
 `

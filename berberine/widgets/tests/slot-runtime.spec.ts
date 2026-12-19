@@ -182,6 +182,14 @@ describe('valuesRev: one more for each write of the values, with the whole commi
   })
 })
 
+describe('listen_loop.shown: the slot has no look action', () => {
+  it('refuses look as an unknown action, and get gives the slot and what the page saw', async () => {
+    await synth()
+    await expect(call('synth', 'look', {})).rejects.toMatchObject({ code: 'unknown-action' })
+    expect((await data('synth')).slots.main?.seen).toEqual({ rev: 0, errors: [] })
+  })
+})
+
 describe('S7b: seen stores what the page found for the rev of the slot', () => {
   it('keeps seen after a draw with no page, ignores an old rev, and stores the errors of the current rev', async () => {
     await synth()

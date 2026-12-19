@@ -43,6 +43,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { CreationError, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { hasSlot, shownAnswer } from './shown.ts'
 import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
@@ -58,7 +59,7 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 // The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
-import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS } from './interact-guide.ts'
+import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS, useHint } from './interact-guide.ts'
 import { createApiText, shellFile } from './library-guide.ts'
 import { KitMetricsTracker } from './kit-metrics.ts'
 import { createKitAdmitter, registerKitTools } from './kit-tools.ts'
@@ -110,20 +111,6 @@ function unknownWidget(slug: string): Error & { code: 'unknown-widget' } {
   const error = Object.assign(new Error(`no widget ${JSON.stringify(slug)}`), { code: 'unknown-widget' as const })
   error.name = 'WidgetError'
   return error
-}
-
-/** listen_loop.shown: the longest time that a slot `draw` or `edit` waits for the page to show its rev. */
-const SHOWN_WAIT_MS = 5_000
-
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** What the page reported for one slot (`seen`), from the state of a slot widget. Undefined for state of another shape. */
-function slotSeen(data: unknown, id: string): { rev: number, errors: string[] } | undefined {
-  const slots = isObject(data) ? data.slots : undefined
-  const view = isObject(slots) ? slots[id] : undefined
-  const seen = isObject(view) ? view.seen : undefined
-  if (!isObject(seen) || typeof seen.rev !== 'number') return undefined
-  return { rev: seen.rev, errors: Array.isArray(seen.errors) ? seen.errors.filter((error): error is string => typeof error === 'string') : [] }
 }
 
 /** The `no-window` error of the window data in the runtime (`window_manager.errors`), with the same code and text. */
@@ -837,7 +824,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
-      return { ...located, rev: state.rev, state: state.data }
+      return { ...located, rev: state.rev, state: state.data, hint: useHint(hasSlot(state.data)) }
     }))
 
     mcp.registerTool('widget_call', {
@@ -848,37 +835,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_describe. Do not send this requestId again for a new operation.' }
-      if (action === 'draw' || action === 'edit') return { ...outcome, result: await shownAnswer(slug, args, outcome.result, signal) }
+      if (action === 'draw' || action === 'edit') {
+        const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
+        return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
+      }
       return { ...outcome }
     }))
-
-    /**
-     * listen_loop.shown: the answer of a slot `draw` or `edit`, held until the page reports this rev with `seen`. A host
-     * with no Electron main has no window, and a minimised window draws nothing that the agent can count on, so both answer
-     * at once. The wait ends at SHOWN_WAIT_MS with "not shown yet". Any other `draw` or `edit` answers as it was.
-     */
-    async function shownAnswer(slug: string, args: unknown, result: unknown, signal: AbortSignal): Promise<unknown> {
-      const id = isObject(args) && typeof args.slot === 'string' ? args.slot : 'main'
-      const rev = isObject(result) ? result.rev : undefined
-      if (typeof rev !== 'number' || slotSeen(widgets.get(slug).data, id) === undefined) return result
-      if (!process.connected) return { ...(result as object), shown: false, why: 'no window' }
-      if (records.windowData(slug).minimised) return { ...(result as object), shown: false, why: 'minimised' }
-      const shown = (): string[] | undefined => {
-        const seen = slotSeen(widgets.get(slug).data, id)
-        return seen?.rev === rev ? seen.errors : undefined
-      }
-      if (shown() === undefined) {
-        await hold({
-          request: signal,
-          stop: stopping.signal,
-          timeoutMs: SHOWN_WAIT_MS,
-          watch: (end) => widgets.listen((change) => { if (change.slug === slug && change.kind === 'state' && change.action === 'seen') end() }),
-        })
-      }
-      const errors = shown()
-      if (errors === undefined) return { ...(result as object), shown: false, why: 'not shown yet' }
-      return { ...(result as object), shown: true, errors }
-    }
 
     mcp.registerTool('widget_changes', {
       description: 'The changes after a cursor from widget_list or an earlier widget_changes. Each change names who made it in `by`. With no cursor, it gives a cursor for now.',

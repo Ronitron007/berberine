@@ -10,7 +10,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { pageTemplateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
 import { DESIGN_GUIDE } from './design-guide.ts'
-import { INTERACT_GUIDE } from './interact-guide.ts'
+import { INTERACT_GUIDE, LISTEN_HINT, SLOT_HINT } from './interact-guide.ts'
 import type { KitMatchingSetting } from './kit-matching-settings.ts'
 import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metrics.ts'
 import { scanWidgetPage, type PageScanResult } from './kit-scan.ts'
@@ -26,8 +26,8 @@ interface KitRequestContext {
 
 const kitStore = new AsyncLocalStorage<KitRequestContext>()
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
-const INSTALL_NEXT = 'Call widget_describe with the slug, then widget_call each action to check it. Then decide whether this widget needs you to act on what the user does in it. If it does, tell the user in plain words that you would like to keep watching it, with a small, cheap helper agent, and ask for a yes. Start the helper only on that yes. Never name widget_await to the user.'
-const RELOAD_NEXT = 'Call widget_describe with the slug, then widget_call the changed actions.'
+const INSTALL_NEXT = `Call widget_describe with the slug, then widget_call each action to check it. ${LISTEN_HINT} ${SLOT_HINT}`
+const RELOAD_NEXT = `Call widget_describe with the slug, then widget_call the changed actions. ${LISTEN_HINT} ${SLOT_HINT}`
 const GUIDE_LEGACY = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with the parts of the widget kit and your own components, and the page gates; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create and library also give design: the rules for the layout, the words, and the colours, and the check on screenshots.'
 const GUIDE_B = 'Give the guide of one mode. interact: how to list, describe, call, and follow widgets. create: the widget API types, the rules that the install gates check, and the OpenUI Lang guide of the component set for the program. library: how to write the page of a widget with your own components, and the page gates. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create and library also give design: the rules for the layout, the words, and the colours, and the check on screenshots.'
 const INVALID_LEGACY = 'Pass mode: interact, create, library, or window. berberine_modes lists the modes. With mode library, parts takes 1 to 20 file names, such as ["stat", "list"].'
