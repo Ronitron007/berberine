@@ -1,6 +1,6 @@
 # Keep listening, and take input through slots `listen_loop`
 
-**Draft. 20 December 2026 (IST).** The operator asked for it on a voice call: agents that drive berberine must treat `widget_await` as a loop, a small helper agent should run that loop, and a widget's answers go into its slots, not into a chat log. He then said the Composer stays: the user may type, but the default output is not a text box with an answer.
+**Draft. 20 December 2026 (IST).** The operator asked for it on a voice call: agents that drive berberine must treat `widget_await` as a loop, a small helper agent should run that loop, and output made on the fly goes in a Slot program. He then said the Composer stays, and that the Slot guide should hint at possibilities and invite experiments, not give direct examples.
 
 The per-client hold length and the progress pings are in a separate spec of the same night. This spec does not repeat them.
 
@@ -8,7 +8,7 @@ The per-client hold length and the progress pings are in a separate spec of the 
 
 An agent built a widget with a chat box. It wired the user's messages into state for `widget_await`, called it, and then ended its turn. The widget showed "Waiting for agent" and nothing came. The user does not know that `widget_await` exists, and should not need to.
 
-Two things went wrong. The agent stopped listening. And the widget's output was a chat log of text answers, where slots and controls would serve better.
+Two things went wrong. The agent stopped listening. And the widget's output was a chat log of text answers, where a program in a Slot could have shown the answer in whatever form fits.
 
 ## The loop rule `listen_loop.rule`
 
@@ -26,12 +26,12 @@ Each round of the loop costs a turn of the agent's model. An idle round in a big
 
 This is advice only. The server does not know which model calls it, and needs no change for it.
 
-## Answers go in slots, not a chat log `listen_loop.slots`
+## Slots: output made on the fly `listen_loop.slots`
 
-- Input stays open. The user gives input any way the widget offers: buttons, a Slot, or typed text in a `Composer`. The `Composer` part stays in the kit, and the guides still name "a chat box" as a ready part.
-- The output changes. By default the agent answers in the widget's controls or its Slot (`@berberine/shell/slot`), not as a text reply.
-- When an answer must be text, it shows in a box that appears for the moment and then goes away. The widget does not keep a growing chat history.
-- The design guide section "Input from the user" and the interact guide section "Keep listening" say this. The kit has no part for the short-lived box yet; a page builds it from its own parts.
+- Input stays open. The user gives input any way the widget offers, typing in a `Composer` included. The `Composer` part stays in the kit.
+- The one principle: when output has to be made on the fly, without installing the widget again, the agent puts a program in a Slot.
+- What goes in the Slot is open. The guide hints at a range (a knob, a compare, a list or chart, an answer for the moment, message bubbles once the catalog has them) and invites the agent to try, look, and change. It gives no fixed recipe.
+- The Slot section of the design guide was rewritten this way: the opening rules on grouping tasks and the table of "the user wants, draw" are gone, and the cap of one to four controls is gone (it was guide advice, not a host rule). The API and the draw, look and edit steps stay.
 
 ## Presence `listen_loop.presence`
 
@@ -44,7 +44,7 @@ The MCP server can count held calls for each slug, in `widget_await` of `berberi
 | File | Change |
 |---|---|
 | `berberine/mcp/src/interact-guide.ts` | The loop rule and the helper advice in the server instructions, the tool description, the timeout `nextStep`, and the new section "Keep listening" |
-| `berberine/mcp/src/design-guide.ts` | The section "Input from the user" |
+| `berberine/mcp/src/design-guide.ts` | The section "Input from the user", and the Slot section rewritten as a principle plus hints |
 | `tools/widgets-mcp.mjs` | The exact server instructions, where the check copies them |
 | `docs/specs/widget-turn-delivery.md` | Step 5 of `turn_delivery.consumer` points here |
 
@@ -56,4 +56,4 @@ No check ran. The operator asked for no tests on this night.
 |---|---|
 | Presence in the widget | The operator |
 | A server limit that stops an agent from ending its turn | None: the server can not see a turn |
-| A kit part for the short-lived answer box | A second widget that builds one |
+| Message bubbles in the Slot catalog | The operator |
