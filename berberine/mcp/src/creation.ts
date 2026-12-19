@@ -190,11 +190,6 @@ export interface CreationServices {
    */
   readonly onPages?: ((state: PageState) => void) | undefined
   /**
-   * agent_library.guide.mode: runs when the bundle has `page/`, before the page gates. The same look at `page/` decides
-   * both, so a `page/` that comes during the host gates can not pass a switch that is off. It throws to refuse the page.
-   */
-  readonly checkPageMode?: (() => Promise<void>) | undefined
-  /**
    * kit.gates: the service `kit` of `@berberine/kit`, or undefined while its row is not there. The page gates get the
    * real folders of the core and of the extras from it.
    */
@@ -287,25 +282,24 @@ export const legacyBundleName = (slug: string): string => `berberine-widget-${sl
 /** Each package name that an agent bundle of one of `slugs` can have. */
 const bundleNamesOf = (slugs: readonly string[]): Set<string> => new Set(slugs.flatMap((slug) => [bundleName(slug), secondBundleName(slug), legacyBundleName(slug)]))
 
-/** The template files, with the slug and title filled in. */
+/**
+ * The six files of the template for `slug` and `title` (`agent_library.guide.one_way`): `src/index.ts` first, then the
+ * fixed files `index.html`, `main.tsx`, and `styles.css`, and the example `child.tsx` and `library.tsx` of `page/`.
+ * The widget sets `catalog` to the id `<slug>@1` of the child.
+ */
 export async function templateFiles(slug: string, title: string): Promise<{ path: string, text: string }[]> {
   const text = await readFile(tools().template, 'utf8')
-  return [{ path: 'src/index.ts', text: text.replaceAll('__SLUG__', slug).replaceAll('__TITLE__', title) }]
-}
-
-/**
- * The files of the page folder for `slug` (`agent_library.guide.template`): the fixed files `index.html`, `main.tsx`,
- * and `styles.css`, and the example `child.tsx` and `library.tsx`. The child names the catalog `<slug>@1`.
- */
-export async function pageTemplateFiles(slug: string): Promise<{ path: string, text: string }[]> {
   // The install compares the fixed files with the template by hash, so only the example files get the slug.
   const fixed = ['index.html', 'main.tsx', 'styles.css']
   const examples = ['child.tsx', 'library.tsx']
   const read = (name: string): Promise<string> => readFile(join(tools().pageTemplate, name), 'utf8')
-  return Promise.all([
-    ...fixed.map(async (name) => ({ path: `page/${name}`, text: await read(name) })),
-    ...examples.map(async (name) => ({ path: `page/${name}`, text: (await read(name)).replaceAll('__SLUG__', slug) })),
-  ])
+  return [
+    { path: 'src/index.ts', text: text.replaceAll('__SLUG__', slug).replaceAll('__TITLE__', title) },
+    ...await Promise.all([
+      ...fixed.map(async (name) => ({ path: `page/${name}`, text: await read(name) })),
+      ...examples.map(async (name) => ({ path: `page/${name}`, text: (await read(name)).replaceAll('__SLUG__', slug) })),
+    ]),
+  ]
 }
 
 /** The widget type file text, for the guide. */
@@ -549,12 +543,11 @@ export interface PageRoots {
 /**
  * Run the three gates on `dir/src/index.ts`, then the page gates when `dir` has `page/`. The first failed gate stops
  * the run. `renderCheck` runs the render check of the page; without it, that check is skipped with a warning.
- * `checkPageMode` runs when `dir` has `page/`, before the page gates, and its error stops the run. Then `kit` gives the
- * packages of the page gates (`kit.gates`).
+ * `kit` gives the packages of the page gates (`kit.gates`).
  * @throws {CreationError} `bad-source` when the folder has no `src/index.ts`, or `kit-unavailable` when `dir` has
  * `page/` and the widget kit is unavailable.
  */
-export async function runGates(dir: string, pages: PageRoots, renderCheck?: RenderCheck, checkPageMode?: () => Promise<void>, kit?: () => PageKitSource | undefined): Promise<GatesOutcome> {
+export async function runGates(dir: string, pages: PageRoots, renderCheck?: RenderCheck, kit?: () => PageKitSource | undefined): Promise<GatesOutcome> {
   const staging = await stage(dir)
   try {
     const configs = await writeConfigs(staging)
@@ -571,8 +564,6 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
     gates.push(relativize(report, staging))
     if (widget === undefined) return { gates }
     if (!await hasPage(dir)) return { gates, code, widget }
-    // agent_library.guide.mode: the look above decides the switch and the page gates.
-    await checkPageMode?.()
     const packages = await pageKit(kit)
     const t = tools()
     const page = await runPageGates(dir, { slug: widget.slug, program: widget.program, catalog: widget.catalog, answers }, { oxlint: t.oxlint, tsgolint: t.tsgolint }, renderCheck,
@@ -1021,20 +1012,19 @@ export class WidgetInstaller {
   }
 
   /**
-   * Run the gates and install `dir`. A bundle of the same slug is replaced. With `byApp`, the app installs it, not an
-   * agent (`canvas.ship`): the mode switch of `library` does not stop the page gates.
+   * Run the gates and install `dir`. A bundle of the same slug is replaced.
    */
-  install(dir: string, options: { byApp?: boolean } = {}): Promise<InstallOutcome> {
-    return this.serial(() => this.installNow(dir, undefined, options.byApp === true))
+  install(dir: string): Promise<InstallOutcome> {
+    return this.serial(() => this.installNow(dir, undefined))
   }
 
-  /** Run the gates on the source folder of the installed `slug` again and replace its bundle. `byApp`: as in {@link install} (`skins.old_pages`). */
-  reload(slug: string, options: { byApp?: boolean } = {}): Promise<InstallOutcome> {
+  /** Run the gates on the source folder of the installed `slug` again and replace its bundle (`skins.old_pages`). */
+  reload(slug: string): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)
       const meta = await this.meta(slug, names)
       if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
-      return this.installNow(meta.source, slug, options.byApp === true)
+      return this.installNow(meta.source, slug)
     })
   }
 
@@ -1098,9 +1088,9 @@ export class WidgetInstaller {
     if (this.folderOfName(slug, name) !== this.folderOfName(slug, keep)) await this.clearBundle(slug, name)
   }
 
-  private async installNow(dir: string, expected: string | undefined, byApp = false): Promise<InstallOutcome> {
+  private async installNow(dir: string, expected: string | undefined): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
-    const outcome = await runGates(dir, pages, this.services.renderCheck, byApp ? undefined : this.services.checkPageMode, this.services.kit)
+    const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit)
     try {
       return await this.installGated(dir, expected, outcome)
     } catch (error) {

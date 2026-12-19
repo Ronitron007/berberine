@@ -18,7 +18,7 @@ What the app does today:
 
 - **MCP server for agents.** The host runs an MCP server (`berberine/mcp`). In the desktop app, Electron main binds a fixed local port, 47615 by default. It forwards each request to the host. An agent can list widgets, read their state, and call their actions. The server does not show `main` to agents. See [berberine/mcp/README.md](berberine/mcp/README.md) for the port, the port file, and the token handshake.
 
-- **MCP modes.** The server groups its tools in three modes. The mode `interact` is always on. In the mode `create`, an agent can also install, reload, and remove widgets. In the mode `library`, an agent can write the page of a widget with components of the agent. The settings file `$DSH_HOME/berberine/settings.json`, or the Settings tab of `main`, can turn `create` and `library` off. The tools are `berberine_modes`, `widget_list`, `widget_describe`, `widget_call`, `widget_changes`, `widget_guide`, `widget_template`, `widget_install`, `widget_reload`, `widget_remove`, and `library_template`.
+- **MCP modes.** The server groups its tools in three modes: `interact`, `create`, and `window`. The mode `interact` is always on. In the mode `create`, an agent makes a widget with a page, and installs, reloads, and removes widgets. The settings file `$DSH_HOME/berberine/settings.json`, or the Settings tab of `main`, can turn `create` and `window` off. The tools are `berberine_modes`, `widget_list`, `widget_describe`, `widget_call`, `widget_changes`, `widget_guide`, `widget_template`, `widget_install`, `widget_reload`, and `widget_remove`.
 
 - **Crash handling.** The host restarts after a crash. A crash watchdog stops a widget that loops, and a widget that crashes the host is quarantined until its files change.
 

@@ -10,6 +10,7 @@
     "src/creation.ts",
     "src/interact-guide.ts",
     "src/library-guide.ts",
+    "src/create-guide.ts",
     "src/loop-check.ts",
     "src/testrun-child.ts",
     "src/icon-names.json",

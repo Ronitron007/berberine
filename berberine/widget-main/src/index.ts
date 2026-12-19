@@ -32,8 +32,7 @@
  *
  * The mutation `reload` runs `reload(slug)` of the widget installer, the reload path of the MCP tool `widget_reload`: the
  * gates run again on the source folder of an agent widget, and the new bundle replaces the old one
- * (`main_widget.widgets`). A built-in widget refuses with the code of the installer. It runs as the app, so it works when
- * the mode `library` is off (`skins.old_pages`). The query `widgets` marks a widget whose page comes from an older shell
+ * (`main_widget.widgets`). A built-in widget refuses with the code of the installer. It runs as the app (`skins.old_pages`). The query `widgets` marks a widget whose page comes from an older shell
  * of the app with `stalePage`, and the row shows Reload.
  *
  * The kit section of the Settings tab (`kit.pane`) reads `snapshot()` of the service `kit` of `@berberine/kit`, which

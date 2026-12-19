@@ -80,16 +80,15 @@ The server `instructions` text is sent on connect: `"Call berberine_modes first,
 |---|---|---|
 | `berberine_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
 | `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. |
-| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, `library`, or `window`. |
+| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `window`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. With `parts`, it gives the props of those parts of the widget kit. |
 | `widget_describe` | `interact` | Gives the actions of one widget, the argument schemas, and the state. For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
 | `widget_changes` | `interact` | Gives the changes after a cursor. |
 | `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. Each slug of `slugs` must name a live widget at the start of the call, else the call gives `unknown-widget`. To wait for a widget that registers later, give no `slugs` and set `kinds` to `["added"]`. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
-| `widget_template` | `create` | Gives the files of the TypeScript widget template. |
+| `widget_template` | `create` | Gives the six files of a widget: `src/index.ts` first, then the five files of `page/`. The widget sets `catalog` to the id `<slug>@1` of the example child. With Ask first on, it needs a `brief`, and the answer has the matching parts. |
 | `widget_install` | `create` | Runs the gates on a widget folder and installs the widget. A second install of one slug replaces the bundle. The state stays. |
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
-| `library_template` | `library` | Gives the five files of the page folder of a widget: the three fixed files, an example `child.tsx`, and an example `library.tsx`. The example child has the catalog id `<slug>@1`. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
 | `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
 
@@ -109,13 +108,12 @@ A mode is one type of job that an agent does through this server. The spec is `d
 |---|---|---|
 | `interact` | Use widgets that exist. | None. This mode is always on. |
 | `create` | Write, change, or remove a widget. | `modes.create` |
-| `library` | Write the page of a widget with components of the agent. | `modes.library` |
 | `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. | `modes.window` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
 ```json
-{ "modes": { "create": true, "library": true, "window": true } }
+{ "modes": { "create": true, "window": true } }
 ```
 
 - The value `false` turns that mode off.
@@ -126,6 +124,8 @@ The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
 - If the file does not parse, each mode is on. `berberine_modes` gives the error in `settingsError`.
 
+- An old file can still have `modes.library`. The key does nothing.
+
 - The file also holds the key `kit` of the widget kit (spec `kit.settings`). A switch of a mode keeps this key.
 
 When a mode is off, its tools stay in the tool list. A call of `widget_install`, `widget_reload`, or `widget_remove` then does nothing. It gives the error code `mode-off`, with the fields `mode`, `setting`, and `settingsFile`. `widget_template` and `widget_guide` still answer, because they only read.
@@ -133,8 +133,6 @@ When a mode is off, its tools stay in the tool list. A call of `widget_install`,
 When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
 
 `chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. `minimised` true puts the window in the dock, and the widget still runs. `minimised` false opens the window with no focus. A call with `shown` gives `invalid-args`, because a window has one state off the screen (spec `window_manager.one_state`). `window_get` and `window_set` give `no-window` for a widget that is turned off, removed, or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
-
-When the mode `library` is off, `library_template` gives `mode-off` (spec `agent_library.guide.mode`). `widget_install` and `widget_reload` also give `mode-off`, with the mode `library`, for a widget folder that has `page/`. A widget folder with no `page/` installs as before. A page that is installed keeps its window.
 
 ## Gates `mcp_readme.gates`
 

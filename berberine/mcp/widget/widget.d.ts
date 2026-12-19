@@ -22,7 +22,7 @@ declare module 'berberine:widget' {
      * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
      * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
      * window opens. While the dot shows, a request within 10 s of the last one does nothing. A window on screen
-     * shows nothing. Ask for an event that needs the user, not for each state change.
+     * shows nothing. Ask for an event that the user must see, not for each state change.
      */
     attention(): void
   }
@@ -83,11 +83,10 @@ declare module 'berberine:widget' {
     /** Lowercase letters, digits, and `-`. At most 63 characters. */
     slug: string
     title: string
-    /** The seed OpenUI Lang text. See widget_guide. */
+    /** The short text that puts the component of the page in the window. See "The program of the widget". */
     program: string
     /**
-     * The id of the component set of the program. The default is `shadcn-widgets@1`, the set of the shared page.
-     * A widget with a page sets it to the `CATALOG_ID` of `page/child.tsx`. See widget_guide with mode "library".
+     * The id of the component set of the page. Set it to the `CATALOG_ID` of `page/child.tsx`.
      */
     catalog?: string
     /** The first window data of a new widget. A bad value fails the registration. */

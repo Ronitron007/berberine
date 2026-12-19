@@ -41,7 +41,7 @@ import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { CreationError, seedRoot, templateFiles, widgetTypesText, WidgetInstaller } from './creation.ts'
+import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
 import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
@@ -59,7 +59,8 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
 import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS } from './interact-guide.ts'
-import { createApiText, shellFile } from './library-guide.ts'
+import { createGuideText } from './create-guide.ts'
+import { partNames } from './library-guide.ts'
 import { KitMetricsTracker } from './kit-metrics.ts'
 import { createKitAdmitter, registerKitTools } from './kit-tools.ts'
 import { readKitMatching } from './kit-matching-settings.ts'
@@ -174,14 +175,6 @@ interface ToolError {
   settingsFile?: string
 }
 
-/** A call that a mode that is off refuses after it started, such as an install that found `page/` (`agent_library.guide.mode`). */
-class ModeOffError extends Error {
-  constructor(readonly mode: GatedMode) {
-    super(`the mode ${mode} is off`)
-    this.name = 'ModeOffError'
-  }
-}
-
 /** The guide of the mode `window` (`window_manager.tools`): the window data, and the rule of the operator choices. */
 const WINDOW_GUIDE = `# Changing widget windows
 
@@ -201,47 +194,9 @@ Each widget has one floating window. The user controls it on the window and in t
 12. attention true and attentionAt show that the widget asked for the eye of the user (w.attention()) while its window was minimised: its item in the dock has a dot. Only the widget code sets them. They go when the window opens, also when you set minimised false.
 `
 
-/** The text of `widget_guide` before the OpenUI guide: the widget API (`widget_phase2.creation.tools`). */
-const WIDGET_API_GUIDE = `# Writing a widget
-
-A widget is one TypeScript bundle: src/index.ts. It exports name, inject = ['widgets', 'timer'], and apply(ctx).
-apply calls ctx.widgets.register once. The definition has a slug, a title, a program, an initial state, and actions.
-An action is a query (reads the state) or a mutation (writes with w.update). The window and the agent run the same actions.
-A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout, and write the result with ctx.widgets.update.
-To ask for the eye of the user, call w.attention() in a mutation, or ctx.widgets.attention(slug) in a timer. It acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing. A query can not ask. A state write never jiggles the item.
-
-A widget can also have a page of its own, built from ready parts such as a list, a chat box, a code editor, and tabs. Call widget_guide with mode "library" for it.
-
-Steps:
-1. Call widget_template. Write its files into an empty folder. Change the slug, title, state, actions, and program.
-2. Call widget_install with the absolute folder path. The gates compile, lint, type-check, and test-run the code.
-3. Check the widget: widget_describe, then widget_call each action.
-4. To change the code, edit the files and call widget_reload with the slug. widget_install of the same slug replaces it too.
-5. widget_remove removes the bundle. The state stays.
-
-Rules that the gates check:
-- No raw setTimeout, setInterval, setImmediate, or queueMicrotask, also not as globalThis.setTimeout, window.setTimeout, or self.setTimeout. Use ctx.timeout and ctx.interval: they stop with the widget.
-- Await each promise, or end it with .catch(). An unhandled rejection ends the host.
-- No loop without an exit, such as while (true) with no break. A loop that blocks stops every widget.
-- apply must not throw. Each action is called once with {} (an action whose args schema refuses {} is not called), then timers run for 1.5 s. The heap limit is 256 MB.
-- Only zod and the types of berberine:widget can be imported. Node built-in modules are not in the types.
-- The web globals are typed and work: fetch, Request, Response, Headers, URL, AbortController, TextEncoder, TextDecoder, and console. The code runs in the Node host, so window, document, and self do not exist at run time.
-
-The types of the widget API (import type { WidgetContext } from 'berberine:widget'):
-
-\`\`\`ts
-TYPES
-\`\`\`
-
-# The program: OpenUI Lang
-
-The program is the UI text of the widget. Query("<action>", args, default) runs a query action. Mutation("<action>", args) runs a mutation action.
-`
-
-/** The text of `widget_guide`: the widget API, then the OpenUI guide of the component set that the shell generated. */
+/** The text of `widget_guide` for the mode `create` (`agent_library.guide.one_way`): the types and the list of the parts come from files. */
 async function guideText(askFirst?: boolean): Promise<string> {
-  const openui = await shellFile('guide.md')
-  return createApiText(WIDGET_API_GUIDE, askFirst).replace('TYPES', (await widgetTypesText()).trim()) + openui
+  return createGuideText(await widgetTypesText(), askFirst === false ? [] : await partNames(), askFirst)
 }
 
 /** `epoch` names the host start that issued the token; rows of an earlier start (or with no epoch) are void. */
@@ -614,11 +569,11 @@ export class WidgetInstallerService extends Service {
   /**
    * main_widget.widgets: reload the agent bundle of `slug` for the operator, the reload path of `widget_reload`. The gates
    * run again on its source folder, and the new bundle replaces the old one. A Turn off of the slug stays.
-   * skins.old_pages: it runs as the app, as a seed install does, so it works when the mode `library` is off.
+   * skins.old_pages: it runs as the app, as a seed install does.
    * @throws {CreationError} `not-installed` when no agent bundle has the slug, or the failure of a gate.
    */
   reload(slug: string): Promise<InstallOutcome> {
-    return this.installer.reload(slug, { byApp: true })
+    return this.installer.reload(slug)
   }
 
   /** skins.old_pages: the slugs of `slugs` whose live page comes from an older shell of the app, a stale page. */
@@ -703,7 +658,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
 
   /** The answer of a failed tool call. A runtime error keeps its code; any other error is `internal-error`. */
   function failure(error: unknown): CallToolResult {
-    if (error instanceof ModeOffError) return modeOff(error.mode)
     if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
     if (isWindowError(error)) return toolError(error.code, error.message)
@@ -777,7 +731,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // turn_delivery.tool: the helper needs a bounded time limit; 2^31, Infinity, and NaN give an instant timeout.
       timeoutMs: z.number().int().min(1).max(AWAIT_MAX_MS).optional(),
     })
-    const templateInput = z.object({ slug: z.string().regex(SLUG).optional(), title: z.string().min(1).max(80).optional() })
     const slugInput = z.object({ slug: z.string().regex(SLUG) })
     const windowGetInput = z.object({ slug: z.string() })
     // window_manager.tools: the runtime parses the change again (pairs and size limits), on the path of the route. A
@@ -907,15 +860,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       }
     })
 
-    mcp.registerTool('widget_template', {
-      description: 'Give the files of the TypeScript widget template, with the slug and title filled in. Write them into an empty folder, change them, then call widget_install with the absolute folder path.',
-      inputSchema: lenient(templateInput),
-      annotations: { readOnlyHint: true },
-    }, tool(templateInput, async ({ slug, title }) => {
-      const files = await templateFiles(slug ?? 'my-widget', title ?? 'My widget')
-      return { files, nextStep: 'Write each file under one empty folder (src/index.ts), change it, then call widget_install with the absolute folder path. Call widget_guide with mode "create" for the API and the components.' }
-    }))
-
     registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE })
 
     mcp.registerTool('widget_remove', {
@@ -1037,11 +981,6 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
           ctx.logger.warn('mcp: Electron main did not get the page state of the widgets', error)
         })
       } : undefined,
-      // agent_library.guide.mode: the installer asks at its one look at page/, so a page/ written during the host
-      // gates can not pass the switch.
-      checkPageMode: async () => {
-        if (!(await readSettings(settingsFile)).on.library) throw new ModeOffError('library')
-      },
       // kit.gates: the kit row is not a dependency of this row, so a widget with no page/ installs without it.
       kit: () => ctx.get('kit'),
     })
@@ -1053,7 +992,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir, { byApp: true }), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
     } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')
