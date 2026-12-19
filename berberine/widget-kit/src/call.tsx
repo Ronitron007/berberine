@@ -22,6 +22,7 @@ export type CallResult =
 export type CallAction = (name: string, args?: Record<string, unknown>) => Promise<CallResult>
 
 const CallContext = createContext<CallAction | undefined>(undefined)
+const ToolsContext = createContext<Tools | undefined>(undefined)
 
 function isMcpClient(tools: NonNullable<Tools>): tools is McpClientLike {
   return typeof (tools as Partial<McpClientLike>).callTool === 'function'
@@ -54,15 +55,33 @@ function makeCall(tools: Tools): CallAction {
   }
 }
 
-/** Gives the components inside the call function of `tools`. The core puts it around each page. */
+/** Gives the components inside the call function of `tools`, and `tools` itself. The core puts it around each page. */
 export function CallProvider({ tools, children }: { tools: Tools, children: ReactNode }) {
   const call = useMemo(() => makeCall(tools), [tools])
-  return <CallContext.Provider value={call}>{children}</CallContext.Provider>
+  return (
+    <ToolsContext.Provider value={tools}>
+      <CallContext.Provider value={call}>{children}</CallContext.Provider>
+    </ToolsContext.Provider>
+  )
 }
+
+/** The error of a hook that a component calls outside each CallProvider, so outside the page of a widget. */
+const outsidePage = (hook: string): Error => new Error(`${hook}: the component is outside the page of a widget`)
 
 /** Gives `call(action, args)`, which runs an action of the widget. The page reads its queries again after a change. */
 export function useCall(): CallAction {
   const call = useContext(CallContext)
-  if (call === undefined) throw new Error('useCall: the component is outside the page of a widget')
+  if (call === undefined) throw outsidePage('useCall')
   return call
+}
+
+/**
+ * Gives the tools of the page: the same object that `call` of {@link useCall} runs, and that the core gives
+ * `<Renderer.Root>` as `toolProvider`. It is null with no host. A component that mounts its own `<Renderer.Root>`, such
+ * as a slot, gives it these tools, so it needs no outer root (composable_slot S1).
+ */
+export function useToolProvider(): Tools {
+  const tools = useContext(ToolsContext)
+  if (tools === undefined) throw outsidePage('useToolProvider')
+  return tools
 }

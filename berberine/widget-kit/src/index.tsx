@@ -21,8 +21,8 @@ import { NoAnswerError, openChannel, type StreamState, type WidgetChannel } from
 /** The page channel, for a page of the shell that calls a widget with no program, such as the setup page of main. */
 export { openChannel, type StreamHandlers, type WidgetChannel } from './channel.ts'
 
-/** How a component runs an action with its own arguments (`reuse.call`). */
-export { CallProvider, useCall, type CallAction, type CallResult } from './call.tsx'
+/** How a component runs an action with its own arguments (`reuse.call`), and reads the tools of the page (S1). */
+export { CallProvider, useCall, useToolProvider, type CallAction, type CallResult } from './call.tsx'
 
 /** The props of `<Renderer.Root>` that the core makes. The child adds `library` and puts `children` inside. */
 export type RootProps = Required<Pick<RendererProps, 'response' | 'toolProvider' | 'queryLoader' | 'onParseResult' | 'onError' | 'onAction'>>

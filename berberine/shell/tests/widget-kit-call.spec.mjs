@@ -1,9 +1,10 @@
 /**
  * The action calls of a page (`reuse.call`): `useCall()` of @berberine/widget-kit with a stub tool provider, and in a page
- * that the core mounts. Each answer has one shape, and no call throws.
+ * that the core mounts. Each answer has one shape, and no call throws. `useToolProvider()` gives the tools of the same
+ * CallProvider (composable_slot S1, unit slot.kit).
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
-import { CallProvider, mountWidget, useCall } from '@berberine/widget-kit'
+import { CallProvider, mountWidget, useCall, useToolProvider } from '@berberine/widget-kit'
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -17,17 +18,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/** The call function that a component inside a CallProvider gets. */
-function callOf(tools) {
-  let call
+/**
+ * What `hook` gives a component inside `<CallProvider tools={tools}>`, or with `tools` undefined, in no CallProvider.
+ * `thrown` is the error of a component that threw: `act` throws it again.
+ */
+function hookIn(hook, tools) {
+  const seen = {}
   const Control = () => {
-    call = useCall()
+    seen.got = hook()
     return null
   }
   root = createRoot(document.body.appendChild(document.createElement('div')))
-  act(() => { root.render(h(CallProvider, { tools }, h(Control))) })
-  return call
+  try {
+    act(() => { root.render(tools === undefined ? h(Control) : h(CallProvider, { tools }, h(Control))) })
+  } catch (error) {
+    seen.thrown = error
+  }
+  return seen
 }
+/** The call function that a component inside a CallProvider gets. */
+const callOf = (tools) => hookIn(useCall, tools).got
 /** A tool provider of one answer. `asked` holds the calls. */
 const provider = (answer, asked = []) => ({ callTool: (input) => {
   asked.push(input)
@@ -84,5 +94,21 @@ describe('reuse.call: useCall', () => {
     await act(async () => { document.querySelector('#send').click() })
     await vi.waitFor(() => { expect(answer).toEqual({ ok: true, result: { sent: 1 } }) })
     expect(asked.at(-1)).toEqual(['/api/widgets/desk/call', JSON.stringify({ action: 'reply', args: { text: 'Hello' } })])
+  })
+})
+
+describe('slot.kit: useToolProvider', () => {
+  it('gives the same tools that the CallProvider around it got', () => {
+    const client = provider({ content: [] })
+    const inPage = hookIn(useToolProvider, client)
+    expect(inPage.thrown).toBeUndefined()
+    expect(inPage.got).toBe(client)
+    const handlers = { reply: async () => ({ sent: 1 }) }
+    expect(hookIn(useToolProvider, handlers).got).toBe(handlers)
+    expect(hookIn(useToolProvider, null)).toEqual({ got: null, thrown: undefined })
+  })
+  it('throws outside the page of a widget, as useCall does', () => {
+    expect(hookIn(useCall).thrown?.message).toBe('useCall: the component is outside the page of a widget')
+    expect(hookIn(useToolProvider).thrown?.message).toBe('useToolProvider: the component is outside the page of a widget')
   })
 })
