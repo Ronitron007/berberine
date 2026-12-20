@@ -3,8 +3,8 @@
  * of a page. An agent changes its text, and nothing around it draws again. The slot reads the tools of the page with
  * `useToolProvider()` and the change count with `useChangeCount()`, so it needs no outer `Renderer.Root`. Its controls
  * use the `Ports` of `PortsContext`, the one instance of the page. `open`, `drop`, and `seen` go through `useCall()` with
- * the id of the slot. The errors of the open drawing go back to the host with `seen`, so the agent reads them with
- * `look`, and a new rev starts with none. A drawing that failed the rules of the host (`validated: false`) is never
+ * the id of the slot. The errors of the open drawing go back to the host with `seen`, so the agent gets them in the answer of `draw` or
+ * `edit`, and a new rev starts with none. A drawing that failed the rules of the host (`validated: false`) is never
  * mounted: mounting would run its queries. The slot shows its errors and makes no call.
  * @module @berberine/shell/slot/frame
  */

@@ -170,14 +170,14 @@ describe('the bar channel', () => {
     const contents = f.view.webContents as unknown as { send: ReturnType<typeof vi.fn> }
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', locked: false, menu: false, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false,
     })
     const sends = contents.send.mock.calls.length
     f.bar.setState({ layer: 'normal', title: 'Counter' })
     expect(contents.send).toHaveBeenCalledTimes(sends)
     f.send('more')
     expect(contents.send).toHaveBeenLastCalledWith(WIDGET_BAR_IPC.state, {
-      layer: 'normal', title: 'Counter', locked: false, menu: true, hover: false, focused: false,
+      layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: false,
     })
   })
 })
@@ -401,4 +401,21 @@ describe('a drag on the header', () => {
     f.send('drag-end')
     expect(f.owner.drag).not.toHaveBeenCalled()
   })
+})
+
+it('keeps current listening agents through a bar reload and ignores other slugs', () => {
+  const f = make()
+  const sample = [{ harness: 'Hermes', count: 1 }]
+  f.bars.setWatchers({ sample })
+  const contents = f.view.webContents
+  vi.mocked(contents.send).mockClear()
+  f.bars.setWatchers({ sample, other: sample })
+  expect(contents.send).not.toHaveBeenCalled()
+  contents.emit('did-finish-load')
+  expect(f.state()).toMatchObject({ watching: true, watcherLabel: 'Hermes', watcherTip: 'Listening: Hermes' })
+  // After the MCP row goes, a header that loads again starts with no listeners.
+  f.bars.setWatchers({})
+  contents.emit('did-finish-load')
+  expect(f.state()).toMatchObject({ watching: false, watcherLabel: '', watcherTip: '' })
+  f.bars.stop()
 })

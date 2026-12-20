@@ -180,8 +180,8 @@ declare module 'berberine:widget' {
     /** The start state. A first drawing is checked as a draw is: a bad one throws. */
     start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
     /**
-     * The actions get, guide, look (queries) and set, reset, measured, draw, edit, open, drop, seen (mutations). A refused
-     * call throws and changes nothing. edit takes the rev of the last look, and refuses when the slot changed since.
+     * The actions get, guide (queries) and set, reset, measured, draw, edit, open, drop, seen (mutations). A refused
+     * call throws and changes nothing. edit takes the rev of the last draw or edit, and refuses when the slot changed since.
      */
     actions(ports: readonly Port[], about: string): WidgetAction<SlotState, unknown>[]
     /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */

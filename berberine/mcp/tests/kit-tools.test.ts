@@ -12,6 +12,7 @@ import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
 import { DESIGN_GUIDE } from '../src/design-guide.ts'
 import { createApiText, shellFile } from '../src/library-guide.ts'
+import { LISTEN_HINT, SLOT_HINT } from '../src/interact-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
 type KitDeps = Parameters<typeof registerKitTools<TestContext>>[1]
@@ -157,6 +158,17 @@ function makeHarness(options?: {
   }
 }
 
+describe('listen_loop.hints in the answers of install and reload', () => {
+  it('gives the listening hint and the Slot hint after an install and a reload', async () => {
+    const h = makeHarness()
+    for (const [name, args] of [['widget_install', { dir: h.widgetDir }], ['widget_reload', { slug: 'demo' }]] as const) {
+      const answer = await h.call(ABSENT, name, args)
+      expect(answer.nextStep).toEqual(expect.stringContaining(LISTEN_HINT))
+      expect(answer.nextStep).toEqual(expect.stringContaining(SLOT_HINT))
+    }
+  })
+})
+
 describe('kit-tools Codex review fixes', () => {
   it('defaults absent kitMatching keys to Ask first and Scan at install on', async () => {
     const h = makeHarness()
@@ -265,8 +277,8 @@ describe('kit-tools Codex review fixes', () => {
     expect(await h.call(VERSION_A, 'widget_guide', { mode: 'create', needs: ['a key number'] })).toHaveProperty('design', DESIGN_GUIDE)
     expect(await h.call(VERSION_A, 'widget_guide', { mode: 'library', parts: ['stat'] })).not.toHaveProperty('design')
     expect(DESIGN_GUIDE).toContain('# Designing a widget')
-    expect(DESIGN_GUIDE).toContain('## A Slot: controls that an agent draws at run time')
-    for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"', 'OnOff or Choice']) expect(DESIGN_GUIDE).toContain(name)
+    expect(DESIGN_GUIDE).toContain('## A Slot: a program you draw at run time')
+    for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"']) expect(DESIGN_GUIDE).toContain(name)
     expect(DESIGN_GUIDE.length).toBeLessThanOrEqual(9000)
     expect(DESIGN_GUIDE).not.toMatch(/\b(parts|brief)\b|widget kit/i)
   })

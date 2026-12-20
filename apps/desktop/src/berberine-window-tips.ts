@@ -29,7 +29,7 @@ export const PIN_SHAPE = '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1
  * (`berberine-skin.ts`), so it holds no colour value. A long text wraps at {@link TIP_MAX_WIDTH}, or at the width of a
  * smaller window. The label takes no pointer events. The `hidden` attribute hides it.
  */
-export const TIP_SHEET = `[data-bar=tip]{position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;left:${String(TIP_INSET)}px;box-sizing:border-box;width:max-content;max-width:min(${String(TIP_MAX_WIDTH)}px,calc(100vw - ${String(2 * TIP_INSET)}px));padding:2px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--secondary);font-size:11px;line-height:15px;white-space:normal;pointer-events:none}`
+export const TIP_SHEET = `[data-bar=tip]{position:fixed;top:${String(WIDGET_HEADER_HEIGHT + WIDGET_MENU_GAP)}px;left:${String(TIP_INSET)}px;box-sizing:border-box;width:max-content;max-width:min(${String(TIP_MAX_WIDTH)}px,calc(100vw - ${String(2 * TIP_INSET)}px));padding:2px 6px;background:var(--surface);border:1px solid var(--line);border-radius:5px;color:var(--secondary);font-size:11px;line-height:15px;white-space:normal;overflow-wrap:anywhere;pointer-events:none}`
 
 /** The label element of the header page. One label shows at a time. */
 export const TIP_LABEL = '<div data-bar="tip" role="tooltip" hidden></div>'
@@ -38,6 +38,8 @@ export const TIP_LABEL = '<div data-bar="tip" role="tooltip" hidden></div>'
 interface ShownTip {
   readonly control: ScreenRect
   readonly bottom: number
+  /** The `data-bar` name of the control. */
+  readonly bar: string | undefined
 }
 
 /**
@@ -64,7 +66,7 @@ function showScript(point: ScreenPoint): string {
   const box = control.getBoundingClientRect()
   const width = tip.getBoundingClientRect().width
   tip.style.left = Math.max(${String(TIP_INSET)}, Math.min(box.left, innerWidth - ${String(TIP_INSET)} - width)) + 'px'
-  return { control: { x: box.left, y: box.top, width: box.width, height: box.height }, bottom: Math.ceil(tip.getBoundingClientRect().bottom) }
+  return { control: { x: box.left, y: box.top, width: box.width, height: box.height }, bottom: Math.ceil(tip.getBoundingClientRect().bottom), bar: control.dataset.bar }
 })()`
 }
 
@@ -110,6 +112,8 @@ export class HeaderTip {
   private point: ScreenPoint | undefined
   /** The control whose label shows. */
   private control: ScreenRect | undefined
+  /** The `data-bar` name of that control. */
+  private bar: string | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   /** True from a show call until the next hide call: the page can show a label. */
   private drawn = false
@@ -140,12 +144,25 @@ export class HeaderTip {
     this.timer = setTimeout(() => { void this.show(point) }, TIP_DELAY_MS)
   }
 
+  /**
+   * The text of a control changed: if its label shows, or a label is still being found, hide it and forget the point,
+   * so the next read of the hover check shows the new text after the delay, or nothing when the control has gone. A
+   * shown label of another control stays.
+   * @param bar - the `data-bar` name of the control.
+   */
+  refresh(bar: string): void {
+    if (this.bar !== bar && !(this.drawn && this.bar === undefined)) return
+    this.point = undefined
+    this.hide()
+  }
+
   /** Hide the label and stop its wait: a click, a press, a choice, a hide of the window, or the end of the header. */
   hide(): void {
     clearTimeout(this.timer)
     this.timer = undefined
     this.hides += 1
     this.control = undefined
+    this.bar = undefined
     if (this.drawn) {
       this.drawn = false
       void this.run(HIDE_SCRIPT)
@@ -163,6 +180,7 @@ export class HeaderTip {
     const shown = await this.run(showScript(point)) as ShownTip | null
     if (hides !== this.hides || shown === null) return
     this.control = shown.control
+    this.bar = shown.bar
     this.bottom = shown.bottom
     this.resize()
   }

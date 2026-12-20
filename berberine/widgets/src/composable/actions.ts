@@ -1,7 +1,7 @@
 /**
  * The actions of a slot widget (composable slot, unit `slot.host`, spec S2, S4, S7b, S10), in the shape of the actions of
- * the runtime. `get`, `guide`, `set`, `reset`, and `measured` act on the widget. `draw`, `edit`, `open`, `drop`, `seen`,
- * and `look` act on one slot, `main` when the call names none. Each handler reads the state through `normalize`, so flat
+ * the runtime. `get`, `guide`, `set`, `reset`, and `measured` act on the widget. `draw`, `edit`, `open`, `drop`, and
+ * `seen` act on one slot, `main` when the call names none. Each handler reads the state through `normalize`, so flat
  * state of the prototype reads as nested, and the first write of a slot action stores the nested state. A refusal throws
  * a {@link SlotRefusal}, so the call commits nothing: a handler that returned the state unchanged would still store a new
  * rev. The wire answers are those of the contract between the host and the page.
@@ -44,7 +44,7 @@ export interface SlotAction<A = unknown> {
 
 /** The kind of each slot action: the action map outside a call, at `apply`. */
 const SLOT_ACTION_KINDS = [
-  ['get', 'query'], ['guide', 'query'], ['look', 'query'],
+  ['get', 'query'], ['guide', 'query'],
   ['set', 'mutation'], ['reset', 'mutation'], ['measured', 'mutation'],
   ['draw', 'mutation'], ['edit', 'mutation'], ['open', 'mutation'], ['drop', 'mutation'], ['seen', 'mutation'],
 ] as const
@@ -171,24 +171,16 @@ const SLOT = z.string().min(1).max(40).optional().describe('the id of the slot. 
 /** Keep the type of the args of one action, and give it the shape of the list. */
 const define = <A>(action: SlotAction<A>): SlotAction => action
 
-/** The queries: `get`, `guide`, and `look`. */
+/**
+ * The queries: `get` and `guide`. `look` is gone (`listen_loop.shown`): `widget_call` of `draw` and `edit` waits for the
+ * `seen` of the page, and `get` gives the rest.
+ */
 function queries(env: SlotEnv, kit: Kit, about: string): SlotAction[] {
   return [
     define({ name: 'get', kind: 'query', handler: (_args: unknown, w) => ({ ...kit.read(w.state), ports: [...kit.ports] }) }),
     define({
       name: 'guide', kind: 'query',
       handler: () => ({ guide: guideText(about, kit.ports, kit.slots, env.catalog.ok ? env.catalog.partsGuide : unavailableText(env.catalog.reason)) }),
-    }),
-    define({
-      name: 'look', kind: 'query', args: z.object({ slot: SLOT }).describe('what the slot shows now, and what the host and the page found'),
-      handler: ({ slot }, w) => {
-        const state = kit.read(w.state)
-        const view = viewOf(state, kit.slot(slot))
-        const drawing = view.drawings.find((one) => one.name === view.open)
-        const shown = view.seen.rev === view.rev
-        const invalid = drawing !== undefined && !drawing.validated ? drawing.validationErrors : []
-        return { open: view.open, rev: view.rev, validated: drawing?.validated ?? true, shown, errors: [...invalid, ...(shown ? view.seen.errors : [])], readings: state.readings ?? {}, values: state.values }
-      },
     }),
   ]
 }
@@ -246,7 +238,7 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
     }),
     define({
       name: 'edit', kind: 'mutation',
-      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last look: the edit is refused when the slot changed since'), slot: SLOT }).describe('change a part of the open drawing'),
+      args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit is refused when the slot changed since'), slot: SLOT }).describe('change a part of the open drawing'),
       handler: async ({ change, rev, slot }, w) => {
         const catalog = readyCatalog(env.catalog)
         const id = kit.slot(slot)
@@ -254,8 +246,8 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
         const next = await w.update((state) => {
           const now = kit.current(state)
           const view = viewOf(now, id)
-          if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call look, and send the edit again with rev ${String(view.rev)}.`)
-          if (view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Call look, and send the edit again.`)
+          if (rev !== undefined && rev !== view.rev) throw new SlotRefusal(`the slot changed after rev ${String(rev)}: it is at rev ${String(view.rev)}, with "${view.open}" open. Nothing changed. Call get, and send the edit again with rev ${String(view.rev)}.`)
+          if (view.open !== openAtStart) throw new SlotRefusal(`the open drawing changed from "${openAtStart}" to "${view.open}". Nothing changed. Call get, and send the edit again.`)
           const drawing = named(view, view.open)
           const text = mergeChange(catalog, drawing.text, change)
           const result = kit.check(text)

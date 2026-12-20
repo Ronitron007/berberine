@@ -1,6 +1,6 @@
 /**
  * The error boundary of a slot (composable slot, unit `slot.page`, S7a). A part that breaks shows its error in its
- * place, and the engine goes on. The error goes back to the host with `seen`, so the agent reads it with `look`. A new
+ * place, and the engine goes on. The error goes back to the host with `seen`, so the agent gets it from `draw`, `edit`, or `get`. A new
  * rev of the drawing gives each part a new chance, so the errors of an old rev never stay.
  * @module @berberine/shell/slot/guard
  */

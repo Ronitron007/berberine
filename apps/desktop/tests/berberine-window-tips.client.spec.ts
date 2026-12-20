@@ -15,7 +15,7 @@ const fake = vi.hoisted(() => ({
   page: new Map<string, (event: unknown, value: unknown) => void>(),
   /** The header view of the test, and its webContents: the only sender of the preload. */
   view: undefined as { bounds: { x: number; y: number; width: number; height: number } } | undefined,
-  contents: undefined as (import('node:events').EventEmitter & { mainFrame: unknown }) | undefined,
+  contents: undefined as (import('node:events').EventEmitter & { mainFrame: unknown, executeJavaScript: (code: string) => Promise<unknown> }) | undefined,
 }))
 
 vi.mock('electron', async () => {
@@ -96,6 +96,7 @@ function layout(element: Element): Rect {
     return { x: Number.parseFloat((element as HTMLElement).style.left || '4'), y: WIDGET_HEADER_HEIGHT + 2, width, height: 21 }
   }
   if (name === undefined || !shows(element)) return { x: 0, y: 0, width: 0, height: 0 }
+  if (name === 'presence') return { x: 160, y: 2, width: 90, height: 24 }
   if (name === 'window-button') return { x: 4, y: 4, width: 20, height: 20 }
   let right = WINDOW.width - 4
   for (const item of ['more', 'layer-mark', 'lock-mark'] as const) {
@@ -152,8 +153,9 @@ function make() {
   bars.cursorPoint = () => cursor
   bars.attach('sample', window as never, new EventEmitter() as never, { layer: 'top', title: 'Sample' })
   const view = fake.view
-  if (view === undefined || fake.contents === undefined) throw new Error('the bars made no header view')
-  fake.contents.emit('did-finish-load')
+  const contents = fake.contents
+  if (view === undefined || contents === undefined) throw new Error('the bars made no header view')
+  contents.emit('did-finish-load')
   bars.watch()
   /** Put the mouse on a point of the window, in points of the window, and let one hover check read it. */
   const pointAt = async (point: { x: number; y: number }) => {
@@ -166,7 +168,7 @@ function make() {
     const { x, y, width, height } = at(name).getBoundingClientRect()
     await pointAt({ x: x + width / 2, y: y + height / 2 })
   }
-  return { owner, bars, window, view, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
+  return { owner, bars, window, view, contents, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
 }
 
 /** The label as it shows: its text and its rect, or null while it hides. */
@@ -278,4 +280,54 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     expect(label()).toBeNull()
     expect(f.view.bounds.height).toBe(WIDGET_HEADER_HEIGHT)
   })
+})
+
+it('shows all agents without focus and clears the visible tip when the host disconnects', async () => {
+  const f = make()
+  f.bars.setWatchers({ sample: [{ harness: 'Claude Code', count: 2 }, { harness: 'Codex', count: 1 }] })
+  expect(at('harness').textContent).toBe('Claude Code +1')
+  await f.pointAt({ x: 163, y: 10 })
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  expect(label()?.text).toBe('Listening: Claude Code (2), Codex')
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS + TIP_DELAY_MS)
+  expect(label()?.text).toBe('Listening: Codex')
+  f.bars.setWatchers({})
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()).toBeNull()
+  expect(shows(at('presence'))).toBe(false)
+})
+
+it.each(['lock-mark', 'layer-mark'] as const)('keeps the %s label under a still pointer when the listening agents change', async (name) => {
+  const f = make()
+  await f.onControl(name)
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  expect(label()?.text).toBe(TIPS[name])
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()?.text).toBe(TIPS[name])
+  f.bars.setWatchers({})
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()?.text).toBe(TIPS[name])
+})
+
+it('drops a presence label still being found when the listeners end', async () => {
+  const f = make()
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await f.pointAt({ x: 163, y: 10 })
+  // Hold the answer of the first label script, as a slow renderer would, while its result is already decided.
+  const { contents } = f
+  const run = contents.executeJavaScript
+  let release = () => {}
+  contents.executeJavaScript = (code) => {
+    contents.executeJavaScript = run
+    const answer = run(code)
+    return new Promise((resolve) => { release = () => { resolve(answer) } })
+  }
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  f.bars.setWatchers({})
+  release()
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS + TIP_DELAY_MS)
+  expect(label()).toBeNull()
+  expect(f.view.bounds.height).toBe(WIDGET_HEADER_HEIGHT)
 })

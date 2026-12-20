@@ -21,6 +21,7 @@
     "src/page-build-child.ts",
     "src/adapter.ts",
     "src/hold.ts",
+    "src/watch-tracker.ts",
     "src/await-filter.ts",
     "src/agents-seen.ts",
     "src/kit-types.ts",
@@ -29,7 +30,8 @@
     "src/settings-service.ts",
     "src/kit-matching-settings.ts",
     "src/kit-metrics.ts",
-    "src/kit-tools.ts"
+    "src/kit-tools.ts",
+    "src/shown.ts"
   ],
   "references": [
     {

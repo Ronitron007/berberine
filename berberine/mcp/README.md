@@ -74,6 +74,8 @@ The host keeps the 64 newest tokens.
 
 ## Tools `mcp_readme.tools`
 
+On desktop, held `widget_await` calls drive the [listening indicator](../../docs/specs/header-presence.md) in floating window headers.
+
 The server `instructions` text is sent on connect: `"Call berberine_modes first, then widget_guide for the mode you use. To monitor or wait continuously for widget changes, call widget_await in a loop passing the returned cursor as since on each timeout; do not poll or set external timers."` An MCP client reads that text only when it connects. Thus the text holds only timeless protocol guidance and no mutable mode or settings facts.
 
 | Tool | Mode | Use |

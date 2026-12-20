@@ -49,7 +49,7 @@ export class Ports {
   values: Values = {}
   /** The ports of the widget, by id. */
   list = new Map<string, Port>()
-  /** What the engine measures, such as the shape of an orbit. A Goal compares with it, and the agent reads it in `look`. */
+  /** What the engine measures, such as the shape of an orbit. A Goal compares with it, and the agent reads it in `get`. */
   readings: Record<string, string> = {}
   /** Called when a part finds a new problem, such as a wrong port name. */
   onProblem: (() => void) | undefined

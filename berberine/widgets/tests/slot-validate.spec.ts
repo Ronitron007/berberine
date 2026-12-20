@@ -32,7 +32,7 @@ function ready(catalog: SlotCatalog): ReadyCatalog {
 
 /** The actions of a widget with the slot actions, one custom mutation, and one custom query. */
 const ACTIONS: ActionKinds = new Map(([
-  ['get', 'query'], ['guide', 'query'], ['look', 'query'],
+  ['get', 'query'], ['guide', 'query'],
   ['set', 'mutation'], ['reset', 'mutation'], ['measured', 'mutation'], ['draw', 'mutation'], ['edit', 'mutation'],
   ['open', 'mutation'], ['drop', 'mutation'], ['seen', 'mutation'],
   ['customMutation', 'mutation'], ['customQuery', 'query'],
@@ -119,7 +119,7 @@ describe('S4: a drawing passes only with an explicit root, complete text, known 
     ['an unknown action', 'root = Card([TextContent("hi")])\nq = Query("nope", {})', /names no action/],
     ['a Query of a mutation', 'root = Card([TextContent("hi")])\nq = Query("reset", {})', /names a mutation/],
     ['a Query of a custom mutation', 'root = Card([TextContent("hi")])\nq = Query("customMutation", {})', /names a mutation/],
-    ['a Mutation of a query', 'root = Card([TextContent("hi")])\nm = Mutation("look", {})', /names a query/],
+    ['a Mutation of a query', 'root = Card([TextContent("hi")])\nm = Mutation("guide", {})', /names a query/],
     ['an action name that is not plain text', 'root = Card([TextContent("hi")])\nq = Query($t, {})\n$t = "get"', /plain text/],
     ['a fallback root', 'box = Card([])', /no root statement/],
     ['an unresolved name', 'root = Card([missing])', /missing/],
