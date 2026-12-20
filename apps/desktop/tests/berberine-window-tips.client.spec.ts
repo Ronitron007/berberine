@@ -309,3 +309,24 @@ it.each(['lock-mark', 'layer-mark'] as const)('keeps the %s label under a still 
   await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
   expect(label()?.text).toBe(TIPS[name])
 })
+
+it('drops a presence label still being found when the listeners end', async () => {
+  const f = make()
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await f.pointAt({ x: 163, y: 10 })
+  // Hold the answer of the first label script, as a slow renderer would, while its result is already decided.
+  const contents = fake.contents as unknown as { executeJavaScript: (code: string) => Promise<unknown> }
+  const run = contents.executeJavaScript
+  let release = () => {}
+  contents.executeJavaScript = (code) => {
+    contents.executeJavaScript = run
+    const answer = run(code)
+    return new Promise((resolve) => { release = () => { resolve(answer) } })
+  }
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  f.bars.setWatchers({})
+  release()
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS + TIP_DELAY_MS)
+  expect(label()).toBeNull()
+  expect(f.view.bounds.height).toBe(WIDGET_HEADER_HEIGHT)
+})

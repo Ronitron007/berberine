@@ -145,12 +145,13 @@ export class HeaderTip {
   }
 
   /**
-   * The text of a control changed: if its label shows, hide it and forget the point, so the next read of the hover
-   * check shows the new text after the delay, or nothing when the control has gone. Other labels stay.
+   * The text of a control changed: if its label shows, or a label is still being found, hide it and forget the point,
+   * so the next read of the hover check shows the new text after the delay, or nothing when the control has gone. A
+   * shown label of another control stays.
    * @param bar - the `data-bar` name of the control.
    */
   refresh(bar: string): void {
-    if (this.bar !== bar) return
+    if (this.bar !== bar && !(this.drawn && this.bar === undefined)) return
     this.point = undefined
     this.hide()
   }
