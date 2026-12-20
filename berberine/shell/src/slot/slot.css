@@ -1,7 +1,7 @@
 /* The look of the slot (composable slot, unit slot.page): soft raised controls on the card, in the colours of the skin.
    `.sl-onoff` is the `.sl-toggle` of the prototype (plan delta D1). */
 .sl-frame { --sl-up: inset 0 1px 0 color-mix(in srgb, white 12%, transparent), 0 1px 2px rgb(0 0 0 / .18), 0 4px 10px rgb(0 0 0 / .14); --sl-in: inset 0 1px 3px rgb(0 0 0 / .28); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.sl-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sl-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; }
 .sl-tab { display: inline-flex; align-items: center; flex: none; border-radius: 999px; color: var(--muted-foreground); font-size: 12px; }
 .sl-tab > button:first-child { padding: 4px 4px 4px 12px; }
 .sl-tab .sl-x { width: 20px; height: 20px; margin-right: 3px; border-radius: 999px; opacity: 0; line-height: 1; }

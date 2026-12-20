@@ -23,7 +23,8 @@ import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetL
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
-import { createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
+import { checkCycles, subscribe } from './subscriptions.ts'
+import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -224,6 +225,8 @@ export interface WidgetScope<S> extends AttentionScope {
 export interface WidgetAction<S, A = unknown> {
   name: string
   kind: 'query' | 'mutation'
+  /** A shared query accepts {} and publishes its result to subscribing widgets. */
+  shared?: boolean
   args?: z.ZodType<A>
   timeoutMs?: number
   handler(args: A, w: WidgetScope<S>): unknown
@@ -380,11 +383,14 @@ export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]>
   initialState: S
   /** The timeout of each action without its own `timeoutMs`. */
   timeoutMs?: number
+  /** Deliver a shared query result as { value } to a local mutation. */
+  subscriptions?: readonly Subscription[]
   actions: { readonly [K in keyof T]: WidgetAction<S, T[K]> }
 }
 
 /** One action in `describe()`. */
 export interface WidgetActionDescription {
+  shared?: true
   name: string
   kind: 'query' | 'mutation'
   /** The JSON Schema of `args` (from `z.toJSONSchema`), or null when the action takes no args schema. */
@@ -395,6 +401,7 @@ export interface WidgetActionDescription {
 
 /** The answer of `describe()`. */
 export interface WidgetDescription extends WidgetSummary {
+  subscriptions?: Subscription[]
   actions: WidgetActionDescription[]
   /** The component set of the program (`main_widget.catalog`). Only a live widget has it: a failed or off widget has no definition. */
   catalog?: string
@@ -527,6 +534,7 @@ export type StoredWindowRecord = z.infer<typeof storedWindowSchema>
 
 /** A checked definition, as the runtime keeps it. */
 interface Registration {
+  subscriptions: Subscription[]
   slug: string
   title: string
   program: string
@@ -694,8 +702,9 @@ function buildRegistration(def: WidgetDef<unknown>): Registration {
     if (actions.has(action.name)) throw new TypeError(`widgets: ${def.slug}: action ${action.name} repeats`)
     actions.set(action.name, action)
   }
+  const subscriptions = checkSubscriptions(def.slug, def.actions, def.subscriptions)
   const window = windowDefaults(def.slug, def.window)
-  return { slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
+  return { subscriptions, slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
 }
 
 const hashOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -1935,6 +1944,10 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`widgets: ${message}`)
       throw new WidgetError('safe-mode', message)
     }
+    checkCycles(slug, registration.subscriptions, (source) => [
+      ...(widgets.get(source)?.registration.subscriptions ?? []),
+      ...(standby.get(source)?.registration.subscriptions ?? []),
+    ])
     // An agent row keeps the seed rule of an agent row, so its registration skips the scan of the Loader cache.
     registration.builtIn = registration.agent !== true && builtIn()
     registration.replaceable = registration.agent === true
@@ -2091,8 +2104,16 @@ export function apply(ctx: Context, config: Config): void {
     logChange({ slug, kind: 'added', by: 'host' })
     pushEvent({ type: 'added', slug })
 
+    const disconnect = registration.subscriptions.map((link) => subscribe({
+      listen,
+      source: (id) => widgets.get(id)?.registration,
+      call: (id, action, args, caller) => admit(() => call(id, action, args, { caller })),
+      warn: (message, error) => { ctx.logger.warn(message, error) },
+    }, slug, link))
+
     entry.end = async () => {
       if (widgets.get(slug) !== entry) return
+      for (const stop of disconnect) stop()
       widgets.delete(slug)
       // safe_host.cleanup: a crash, a stop of the Host, and a reload of this runtime do not remove the widget. Its pages
       // and windows see the stream end, as at a kill, and they come back with the next runtime. No standby takes the slug.
@@ -2155,7 +2176,9 @@ export function apply(ctx: Context, config: Config): void {
     return {
       ...summary(entry),
       catalog: entry.registration.catalog,
+      ...(entry.registration.subscriptions.length ? { subscriptions: structuredClone(entry.registration.subscriptions) } : {}),
       actions: [...entry.registration.actions.values()].map((action) => ({
+        ...(action.shared === true ? { shared: true as const } : {}),
         name: action.name,
         kind: action.kind,
         args: action.args === undefined ? null : z.toJSONSchema(action.args),
@@ -2292,7 +2315,7 @@ export function apply(ctx: Context, config: Config): void {
   const isolation = createIsolation(ctx, {
     hold(slugs, row, reason, fiber) {
       const disposers = slugs.filter((slug) => !widgets.has(slug)).map((slug) => add({
-        slug, title: slug, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
+        slug, subscriptions: [], title: slug, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },

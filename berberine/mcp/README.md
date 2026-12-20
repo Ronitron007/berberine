@@ -2,6 +2,10 @@
 
 This package is the MCP server for widgets. An agent uses it to read and change the widgets of the desktop app. The server is a route on the web server of the host. The host is the Node process that runs the plugins.
 
+## Widget subscriptions
+
+A widget can follow a shared query without an agent or an open page. Use `widget_describe` to see which queries have `shared: true` and which `subscriptions` a widget declares. See [Widget subscriptions](../../docs/specs/widget-subscriptions.md) for a pair of examples, delivery timing and failure handling.
+
 ## Port setting `mcp_readme.port`
 
 The desktop app binds a fixed port. The default port is 47615.

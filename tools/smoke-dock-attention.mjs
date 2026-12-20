@@ -15,9 +15,10 @@ const SLUG = 'attention-smoke'
 const S = JSON.stringify(SLUG)
 /** The name of the CSS animation of the jiggle in berberine/shell/src/dock/dock.css. */
 const JIGGLE = 'brnd-jiggle'
-/** The colours of the dot: a Hive fill (#FFC41F) with a Bark rim (#8A6608). */
+/** The colours of the dot: a Hive fill (#FFC41F) with a Bark rim in light mode and a Root rim in dark mode. */
 const HIVE = 'rgb(255, 196, 31)'
 const BARK = 'rgb(138, 102, 8)'
+const ROOT = 'rgb(201, 154, 14)'
 
 /**
  * A script for the dock page: start an empty log of the animation events of the items in
@@ -47,6 +48,7 @@ const READ_ITEM = `JSON.stringify((() => {
   const square = icon?.getBoundingClientRect()
   const style = dot === null ? null : getComputedStyle(dot)
   return {
+    dark: matchMedia('(prefers-color-scheme: dark)').matches,
     item: item !== null, label: item?.getAttribute('aria-label') ?? null, jiggle: icon?.dataset.jiggle ?? null,
     running: icon === null ? [] : icon.getAnimations().map((animation) => animation.animationName ?? null),
     dot: dot === null ? null : { fill: style.backgroundColor, rim: style.borderTopColor, width: box.width, height: box.height, right: box.right - square.right, top: square.top - box.top },
@@ -100,8 +102,8 @@ function jiggleProblems(seen) {
   }
   const dot = seen?.after?.dot
   const near = (value, want) => typeof value === 'number' && Math.abs(value - want) < 0.5
-  if (dot?.fill !== HIVE || dot.rim !== BARK || !near(dot.width, 8) || !near(dot.height, 8) || !near(dot.right, 2) || !near(dot.top, 2)) {
-    problems.push(`the item does not show the dot of 8 points, Hive with a Bark rim, 2 points past its top-right corner: ${JSON.stringify(dot)}`)
+  if (dot?.fill !== HIVE || dot.rim !== (seen.after.dark ? ROOT : BARK) || !near(dot.width, 8) || !near(dot.height, 8) || !near(dot.right, 2) || !near(dot.top, 2)) {
+    problems.push(`the item does not show the dot of 8 points, Hive with the active skin’s accent rim, 2 points past its top-right corner: ${JSON.stringify(dot)}`)
   }
   if (seen?.after?.jiggle !== null || seen.after.running.length !== 0) problems.push(`the jiggle mark or an animation stays after the jiggle: ${JSON.stringify(seen?.after)}`)
   if (!Number.isSafeInteger(seen?.host?.attentionAt)) problems.push(`Electron main has no attentionAt for the item: ${JSON.stringify(seen?.host)}`)

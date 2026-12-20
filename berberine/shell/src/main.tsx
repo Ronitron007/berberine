@@ -8,6 +8,7 @@
 import { Renderer } from '@openuidev/react-lang'
 import { mountWidget, type ChildProps } from '@berberine/widget-kit'
 import { CATALOG_ID, widgetLibrary } from './library.tsx'
+import './scroll-thumb.ts'
 import './styles.css'
 
 /** The default child: `<Renderer.Root>` with the library of `shadcn-widgets@1`. */

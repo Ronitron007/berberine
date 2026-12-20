@@ -8,8 +8,7 @@
 body { --brnd-surface: var(--dsw-alias-bg-layer-1); --brnd-fg: var(--dsw-alias-label-primary); --brnd-muted: var(--dsw-alias-label-secondary); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; color: var(--brnd-fg); font: 12px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
 #root { height: 100%; }
-.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: var(--brnd-surface); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
-.brnd-dock::-webkit-scrollbar { display: none; }
+.brnd-dock { box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 6px; overflow-x: hidden; overflow-y: auto; background: var(--brnd-surface); border-radius: 12px; box-shadow: inset 0 0 0 0.5px var(--dsw-alias-border-l1); }
 .brnd-dock[data-hover='true'] { padding-left: 10px; }
 .brnd-item { all: unset; box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 28px; border-radius: 6px; cursor: default; }
 .brnd-item:focus-visible { outline: 2px solid var(--brnd-fg); outline-offset: 1px; }

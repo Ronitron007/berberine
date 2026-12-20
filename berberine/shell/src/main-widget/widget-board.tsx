@@ -193,7 +193,7 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
         )}
         {shownQuery.trim() !== '' && !items.some((item) => item.kind === 'head') ? <p className="brnem-section-note" data-brne="filter-empty">No widget matches the filter.</p> : null}
       </div>
-      <div className="brnem-list" data-brne="widget-list">
+      <div className="brnem-list" data-brne="widget-list" tabIndex={0} role="region" aria-label="Widgets">
         {items.map((item) => item.kind === 'head'
           ? <GroupHead key={`head:${item.group.id}`} group={item.group} closed={item.closed} batch={batch.running}
               onBatch={() => { batch.run(item.group) }} onToggle={() => { setOffOpen(!offOpen) }} />

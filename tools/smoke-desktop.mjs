@@ -231,6 +231,7 @@ import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
@@ -238,6 +239,7 @@ import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
+import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
@@ -738,6 +740,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'watchdog') failed = await checkHostWatchdog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'mcp-port') failed = await checkMcpPortOwner(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_SUBSCRIPTIONS === '1') failed = await checkSubscriptions({ deadline, temp, mcpTool, findWidgetPage, pollWidget, note })
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_STARTUP === '1') failed = await checkStartup(deadline)
@@ -4762,9 +4765,8 @@ async function checkConnectPanel(deadline, soon) {
   if (cursor.text !== 'Not connected' || cursor.button !== 'connect' || cursor.disabled !== false || !String(cursor.preview).includes(fixedPath)) {
     return `connect: the Cursor row has no Connect button or no preview of the fixed path: ${JSON.stringify(cursor)}`
   }
-
-  // stale_request_shows_connected: the second Connect follows a first call of Cursor in the same host run. The row must
-  // wait for a new call.
+  const scrollFailure = await evaluate(target.webSocketDebuggerUrl, `(${checkPanelScroll.toString()})()`, soon(5000), true)
+  if (scrollFailure) return `connect: ${scrollFailure}`
   for (const round of ['first', 'second']) {
     const failed = await cursorRound(target, round, fixedPath, deadline, soon)
     if (failed !== undefined) return failed
@@ -5176,7 +5178,8 @@ async function checkMainKit(target, deadline) {
  */
 function checkOldProfile() {
   const bundles = JSON.parse(readFileSync(join(desktopProfile, 'package.json'), 'utf8')).dsh?.profile?.bundles
-  const logged = readFileSync(logPath, 'utf8').includes('berberine-profile: added the template bundles @berberine/widget-main to ')
+  const added = PROFILE_BUNDLES.filter((bundle) => !OLD_PROFILE_BUNDLES.includes(bundle))
+  const logged = readFileSync(logPath, 'utf8').includes(`berberine-profile: added the template bundles ${added.join(', ')} to `)
   note(`old profile bundles=${JSON.stringify(bundles)} logged=${String(logged)}`)
   if (JSON.stringify(bundles) !== JSON.stringify(PROFILE_BUNDLES)) return `old profile: the bundles are ${JSON.stringify(bundles)}`
   return logged ? undefined : 'old profile: Electron main did not log the added bundle'
