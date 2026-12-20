@@ -1,8 +1,8 @@
 /** Host snapshots contain display names and counts only. */
 import { z } from 'zod'
 
-export const watchersSchema = z.record(z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/), z.array(z.object({
-  harness: z.string().regex(/^[ -~]{1,64}$/),
+export const watchersSchema = z.record(z.string(), z.array(z.object({
+  harness: z.string(),
   count: z.number().int().positive(),
 })).min(1))
 

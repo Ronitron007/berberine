@@ -242,7 +242,7 @@ export class WidgetWindowBars {
       const before = watcherState(previous[entry.slug])
       const after = watcherState(next[entry.slug])
       if (before.watcherTip === after.watcherTip && before.watcherLabel === after.watcherLabel) continue
-      entry.tip.track(undefined)
+      entry.tip.refresh('presence')
       this.send(entry)
     }
   }

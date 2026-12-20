@@ -296,3 +296,16 @@ it('shows all agents without focus and clears the visible tip when the host disc
   expect(label()).toBeNull()
   expect(shows(at('presence'))).toBe(false)
 })
+
+it.each(['lock-mark', 'layer-mark'] as const)('keeps the %s label under a still pointer when the listening agents change', async (name) => {
+  const f = make()
+  await f.onControl(name)
+  await vi.advanceTimersByTimeAsync(TIP_DELAY_MS)
+  expect(label()?.text).toBe(TIPS[name])
+  f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()?.text).toBe(TIPS[name])
+  f.bars.setWatchers({})
+  await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
+  expect(label()?.text).toBe(TIPS[name])
+})
