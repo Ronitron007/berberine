@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   barBounds, pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT,
 } from '../src/berberine-window-header.ts'
+import { watchersSchema } from '../src/berberine-watchers.ts'
 import { parseBarCommand, parseBarMessage } from '../src/berberine-window-bar-protocol.ts'
 
 describe('the window size', () => {
@@ -35,7 +36,7 @@ describe('the bar protocol', () => {
     // A window is on screen or minimised: no Close, and no Hide (window_manager.one_state).
     const unknown = [undefined, 'hide', 'close', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
-    const message = { layer: 'normal', title: 'Sample', locked: true, menu: true, hover: true, focused: false }
+    const message = { layer: 'normal', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: true, menu: true, hover: true, focused: false }
     expect(parseBarMessage(message)).toEqual(message)
     expect(parseBarMessage({ ...message, locked: undefined })).toBeUndefined()
     expect(parseBarMessage({ ...message, title: undefined })).toBeUndefined()
@@ -44,4 +45,10 @@ describe('the bar protocol', () => {
     expect(parseBarMessage({ ...message, layer: 'desktop' })).toBeUndefined()
     expect(parseBarMessage(null)).toBeUndefined()
   })
+})
+
+it('rejects malformed agent counts, names and empty groups before forwarding', () => {
+  for (const sample of [[], [{ harness: 'Codex', count: 0 }], [{ harness: 7, count: 1 }]]) {
+    expect(watchersSchema.safeParse({ sample }).success).toBe(false)
+  }
 })

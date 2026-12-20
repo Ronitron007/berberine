@@ -62,8 +62,8 @@ function allowed(from: string): boolean {
 describe('design guide', () => {
   it('has the rules for a widget and for the Slot, with the built names, and no text about the kit matching', () => {
     expect(DESIGN_GUIDE).toContain('# Designing a widget')
-    expect(DESIGN_GUIDE).toContain('## A Slot: controls that an agent draws at run time')
-    for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"', 'OnOff or Choice']) expect(DESIGN_GUIDE).toContain(name)
+    expect(DESIGN_GUIDE).toContain('## A Slot: a program you draw at run time')
+    for (const name of ["from '@berberine/shell/slot'", 'ctx.slot.start(PORTS)', 'ctx.slot.actions(PORTS, ABOUT)', 'const ports = useSlotPorts(s)', '<SlotFrame data={s} id="main"', 'Use KnobView for fixed knobs']) expect(DESIGN_GUIDE).toContain(name)
     expect(DESIGN_GUIDE.length).toBeLessThanOrEqual(9000)
     expect(DESIGN_GUIDE).not.toMatch(/\b(parts|brief)\b|widget kit/i)
   })

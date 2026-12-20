@@ -43,6 +43,8 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { hasSlot, shownAnswer } from './shown.ts'
+import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
 import { seedWidgets, type SeedOutcome } from './seed.ts'
@@ -58,7 +60,7 @@ export type { PageInput, PageKit, PageOutcome, RenderCheckRequest, RenderCheckRe
 // The check tools/mcp-hold.mjs runs the held-call helper with no host (`turn_delivery.hold`).
 export { hold, ServerStoppedError } from './hold.ts'
 export type { HoldEvent, HoldInput } from './hold.ts'
-import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS } from './interact-guide.ts'
+import { AWAIT_DEFAULT_MS, AWAIT_DESCRIPTION, AWAIT_MAX_MS, AWAIT_RESET_NEXT_STEP, AWAIT_TIMEOUT_NEXT_STEP, SERVER_INSTRUCTIONS, useHint } from './interact-guide.ts'
 import { createGuideText } from './create-guide.ts'
 import { partNames } from './library-guide.ts'
 import { KitMetricsTracker } from './kit-metrics.ts'
@@ -427,7 +429,7 @@ interface PagesMessage extends PageState {
   type: 'berberine-pages'
 }
 
-function sendToMain(message: ForwardMessage | PagesMessage): Promise<void> {
+function sendToMain(message: ForwardMessage | PagesMessage | { type: 'berberine-watchers', watchers: WatchersBySlug }): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!process.connected || process.send === undefined) { resolve(); return }
     process.send(message, (error: Error | null) => { if (error === null) resolve(); else reject(error) })
@@ -647,12 +649,24 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return row === undefined || row.epoch !== epoch ? undefined : { ...row, token }
   }
 
+  const watchers = forwarded && process.connected ? new WatchTracker(
+    () => ctx.widgets.list().filter(widget => !widget.off && widget.slug !== MAIN_SLUG).map(widget => widget.slug),
+    watchers => {
+      sendToMain({ type: 'berberine-watchers', watchers }).catch((error: unknown) => {
+        ctx.logger.warn('mcp: Electron main did not receive listening agents', error)
+      })
+    },
+  ) : undefined
+  if (watchers) ctx.widgets.listen(({ slug, kind }) => {
+    if (slug !== MAIN_SLUG && (kind === 'added' || kind === 'removed')) watchers.membership(slug, kind === 'added')
+  })
   /**
    * The stop signal of the plugin scope (`turn_delivery.hold`). A stop and a reload of the plugin abort it, so each held
    * call ends with `server-stopped`.
    */
   const stopping = new AbortController()
   ctx.effect(() => () => {
+    watchers?.stop()
     stopping.abort()
   }, 'mcp: end the held calls')
 
@@ -710,7 +724,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     return settings.error === undefined ? { modes, settingsFile } : { modes, settingsFile, settingsError: settings.error }
   }
 
-  function buildServer(agentId: string): McpServer {
+  function buildServer(agentId: string, agent: string): McpServer {
     const widgets = ctx.widgets
     const records = ctx.widgetRecords
     const listInput = z.object({})
@@ -775,17 +789,21 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
-      return { ...located, rev: state.rev, state: state.data }
+      return { ...located, rev: state.rev, state: state.data, hint: useHint(hasSlot(state.data)) }
     }))
 
     mcp.registerTool('widget_call', {
       description: 'Run one widget action. For a mutation, pass a new requestId. After a timeout, retry with the same requestId.',
       inputSchema: lenient(callInput),
-    }, tool(callInput, async ({ slug, action, args, requestId }) => {
+    }, tool(callInput, async ({ slug, action, args, requestId }, signal) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
       const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_describe. Do not send this requestId again for a new operation.' }
+      if (action === 'draw' || action === 'edit') {
+        const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
+        return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
+      }
       return { ...outcome }
     }))
 
@@ -812,37 +830,50 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
       // turn_delivery.tool.place: the examined place. Each round examines the log from it, not from since.
       let place = since
-      for (;;) {
-        const read = widgets.changes(place)
-        if (read.reset === true) return { status: 'reset', cursor: read.cursor, nextStep: AWAIT_RESET_NEXT_STEP }
-        const found = read.changes.filter(matches)
-        if (found.length > 0) return { status: 'changed', cursor: read.cursor, changes: found }
-        place = read.cursor
-        const left = deadline - Date.now()
-        if (left <= 0) return { status: 'timeout', cursor: read.cursor, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
-        const epoch = read.cursor.split(':')[0] ?? ''
-        // turn_delivery.tool: the read above and the listener below are in one synchronous block, so no record lands
-        // between them. The listener runs inside the write: it moves the place past a record that does not match, and
-        // at a match it only ends the round. The next round then examines the log after the write.
-        const event = await hold({
-          request: signal,
-          stop: stopping.signal,
-          timeoutMs: left,
-          watch: (end) => {
-            try {
-              return widgets.listen((change) => {
-                if (matches(change)) end()
-                else place = `${epoch}:${String(change.seq)}`
-              })
-            } catch (error) {
-              // `listen` owns its listener through an effect of this fiber, which throws while the fiber unloads.
-              if ((error as { code?: unknown } | null)?.code === 'INACTIVE_EFFECT') throw new ServerStoppedError(undefined)
-              throw error
-            }
-          },
-        })
-        // The client is gone, so no one reads this answer.
-        if (event === 'abort') return { status: 'timeout', cursor: place, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
+      let finish: ((grace: boolean) => void) | undefined
+      let grace = false
+      try {
+        for (;;) {
+          const read = widgets.changes(place)
+          if (read.reset === true) return { status: 'reset', cursor: read.cursor, nextStep: AWAIT_RESET_NEXT_STEP }
+          const found = read.changes.filter(matches)
+          if (found.length > 0) {
+            grace = true
+            return { status: 'changed', cursor: read.cursor, changes: found }
+          }
+          place = read.cursor
+          const left = deadline - Date.now()
+          if (left <= 0) {
+            grace = true
+            return { status: 'timeout', cursor: read.cursor, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
+          }
+          const epoch = read.cursor.split(':')[0] ?? ''
+          // turn_delivery.tool: the read above and the listener below are in one synchronous block, so no record lands
+          // between them. The listener runs inside the write: it moves the place past a record that does not match, and
+          // at a match it only ends the round. The next round then examines the log after the write.
+          if (!signal.aborted && !stopping.signal.aborted) finish ??= watchers?.start(agentId, agent, { slugs, kinds })
+          const event = await hold({
+            request: signal,
+            stop: stopping.signal,
+            timeoutMs: left,
+            watch: (end) => {
+              try {
+                return widgets.listen((change) => {
+                  if (matches(change)) end()
+                  else place = `${epoch}:${String(change.seq)}`
+                })
+              } catch (error) {
+                // `listen` owns its listener through an effect of this fiber, which throws while the fiber unloads.
+                if ((error as { code?: unknown } | null)?.code === 'INACTIVE_EFFECT') throw new ServerStoppedError(undefined)
+                throw error
+              }
+            },
+          })
+          // The client is gone, so no one reads this answer.
+          if (event === 'abort') return { status: 'timeout', cursor: place, nextStep: AWAIT_TIMEOUT_NEXT_STEP }
+        }
+      } finally {
+        finish?.(grace && !signal.aborted && !stopping.signal.aborted)
       }
     }))
 
@@ -998,7 +1029,10 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')
   })
 
-  const modern = createMcpHandler((request) => buildServer(request.authInfo?.clientId ?? 'anonymous'), {
+  const modern = createMcpHandler(({ authInfo }) => {
+    const agent = authInfo?.extra?.agent
+    return buildServer(authInfo?.clientId ?? 'anonymous', typeof agent === 'string' ? agent : 'anonymous')
+  }, {
     legacy: 'stateless',
     onerror: (error) => { ctx.logger.warn('mcp: the handler reported an error', error) },
   })
@@ -1104,7 +1138,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }
     if (req.method === 'POST') seen.record(row.agent)
     // The SDK types `method` and `url` as present under exactOptionalPropertyTypes; node:http fills both for a server request.
-    const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [] } }) as NodeIncomingMessageLike
+    const authed = Object.assign(req, { auth: { token: row.token, clientId: row.agentId, scopes: [], extra: { agent: row.agent } } }) as NodeIncomingMessageLike
     await admitKit(() => mcpNode(authed, res))
   }
 

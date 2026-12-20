@@ -320,13 +320,13 @@ On 2026-12-19 the operator decided that an agent makes widgets in one way only. 
 
 - `widget_guide` with the mode `create` and `parts` gives the props of those parts.
 
-- The guide has at most 17,000 characters. It tells of one program only: the two lines that put the component of the page in the window.
+- The guide has at most 20,500 characters. The types of `ctx.slot` are about 3,400 of them. `design` is a field of its own. It tells of one program only: the two lines that put the component of the page in the window.
 
 - Version B of `kit_matching` gives the same guide with no text about parts, a brief, or needs.
 
 - A widget with no page that is installed keeps working, and `widget_install` and `widget_reload` still take its folder. No guide and no template tells an agent to make one.
 
-- `berberine/mcp/widget/openui-intro.md` keeps the cut section about the program, and the build of the shell still makes `dist/guide.md`. No tool gives them. The operator names their new place later. `<Slot>` needs that place before it ships.
+- `berberine/mcp/widget/openui-intro.md` keeps the cut section about the program, and the build of the shell still makes `dist/guide.md`. No tool gives them. The operator names their new place later. The action `guide` of a Slot widget gives the Slot controls with their arguments. It gives only the names of the other components.
 
 - `needs` and `programMatches` of the mode `create` do not change.
 

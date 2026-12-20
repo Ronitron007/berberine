@@ -10,7 +10,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { templateFiles, type InstallOutcome, type WidgetInstaller } from './creation.ts'
 import { DESIGN_GUIDE } from './design-guide.ts'
-import { INTERACT_GUIDE } from './interact-guide.ts'
+import { INTERACT_GUIDE, LISTEN_HINT, SLOT_HINT } from './interact-guide.ts'
 import type { KitMatchingSetting } from './kit-matching-settings.ts'
 import { KitMetricsTracker, type KitSwitches, type MetricsRun } from './kit-metrics.ts'
 import { scanWidgetPage, type PageScanResult } from './kit-scan.ts'
@@ -26,8 +26,8 @@ interface KitRequestContext {
 
 const kitStore = new AsyncLocalStorage<KitRequestContext>()
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
-const INSTALL_NEXT = 'Call widget_describe with the slug, then widget_call each action to check it.'
-const RELOAD_NEXT = 'Call widget_describe with the slug, then widget_call the changed actions.'
+const INSTALL_NEXT = `Call widget_describe with the slug, then widget_call each action to check it. ${LISTEN_HINT} ${SLOT_HINT}`
+const RELOAD_NEXT = `Call widget_describe with the slug, then widget_call the changed actions. ${LISTEN_HINT} ${SLOT_HINT}`
 const GUIDE_LEGACY = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, the rules that the install gates check, and the parts of the widget kit; with parts, the props of those parts. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create also gives design: the rules for the layout, the words, and the colours, the Slot, and the check on screenshots.'
 const GUIDE_B = 'Give the guide to make a widget (mode create), and the guides of the other modes. interact: how to list, describe, call, and follow widgets. create: the host half and the page of a widget, the widget API types, and the rules that the install gates check. window: the window data of a widget, how to open, minimise, and move its window, and what a lock and chosen mean. create also gives design: the rules for the layout, the words, and the colours, the Slot, and the check on screenshots.'
 const INVALID_LEGACY = 'Pass mode: interact, create, or window. berberine_modes lists the modes. With mode create, parts takes 1 to 20 file names, such as ["stat", "list"].'

@@ -34,6 +34,11 @@ A good widget answers "what needs me right now?" in two seconds. Read these rule
 - Show no text that the user can do nothing with, such as a raw file path. Give a button that does the step.
 - Keep the draft of a form under the id of its item. Then a draft never goes to another item.
 
+## Input from the user
+
+- The user gives input any way the widget offers: buttons, a Slot, or typed text in a Composer. Keep widget_await running, so you see it.
+- When your answer must be made on the fly, draw it in a Slot rather than install the widget again. The Slot section says more.
+
 ## Type, colour, and surface
 
 - The window already draws a card and shows the title. Do not put the whole page in a second Card, and do not repeat the title.
@@ -83,13 +88,11 @@ The reviewer is a model of another family. Your own review does not count, also 
 
 /** The rules for a widget with a composable slot (`composable_slot`, section 3.4). At most 4,000 characters. */
 const SLOT_RULES = `
-## A Slot: controls that an agent draws at run time
+## A Slot: a program you draw at run time
 
-Imagine several likely tasks, loaded items and follow-up requests. For each, sketch the smallest useful set of controls. Which controls stay? Which change together?
+When the widget must show something made on the fly, put a program in a Slot. You change it with draw and edit, and the widget is never installed again.
 
-Group tasks that use the same controls, even if the data differs. Keep one layout or a few predictable modes fixed. Use a Slot when the remaining combinations would bury the next action or require a custom panel for each case.
-
-For example, a console can keep a common controller and swap game-specific inputs. A planner can offer different ways to resolve each scheduling conflict.
+What goes in it is open, and yours to find. It might be a knob for the one quality the user cares about now, a compare of two versions, a list or chart of what you just found, an answer for this moment, or, once the catalog has them, message bubbles. Try a drawing, read what draw answers, change it. Keep what helps the user's next step.
 
 Keep the main view, navigation and primary action usable with an empty or broken Slot. Place one Slot near what it changes. Declare each adjustable value as a port with a label, start value, range, unit and hint as applicable.
 
@@ -119,28 +122,13 @@ In the page, library.tsx shows the view only when isSlotData(s) is true, where s
 
 When you draw in the Slot:
 1. Call the action guide for the ports and the controls.
-2. Call draw with a name of 1 to 40 characters that says the result, such as "Compare options", and a screen of one to four controls with a root statement.
-3. Call look. validated reports the host check. shown means the page acknowledged this revision (seen.rev === rev). It says nothing about current visibility. Check errors.
-4. Send edit({change, rev}) with changed statements and the rev from look. For a stale rev, look again and review the new drawing before editing. Correct an invalid program. For slot-catalog-unavailable, restore the shell catalog and restart the host before retrying.
+2. Call draw with a name of 1 to 40 characters that says the result, and a program with a root statement.
+3. draw and edit answer when the page has drawn the new rev (seen.rev === rev): shown true, with the errors that the page found. A minimised window answers at once with shown false. After 5 s, shown is false: not shown yet.
+4. Send edit({change, rev}) with changed statements and the rev of your last draw or edit. For a stale rev, call get and review the new drawing before editing. Correct an invalid program. For slot-catalog-unavailable, restore the shell catalog and restart the host before retrying.
 
 Use open to recall one of 6 drawings. Query requires a query action and Mutation requires a mutation. Saved drawings are checked against current actions. In repair mode, correct the drawing or restore the matching action.
 
-| The user wants | Draw |
-|---|---|
-| One quality in plain words, such as "warmer" | Macro: one knob that moves several ports, the best part |
-| Ideas to try | Two to four Look buttons, side by side |
-| To see or hear the difference | Compare: hold it for the state before the drawing |
-| One exact value | Knob or Fader, with a small range |
-| Two values together | Pad, with names on its edges |
-| On and off, or one of a few options | OnOff or Choice |
-| A pattern of steps | Roll |
-| A target to reach | Goal, only when the widget has readings |
-
-- Label a control by its effect, "Dirt", and not by its port, "bassDrive".
-- Put Compare in each drawing that changes how something looks or sounds.
-- Do not draw a control for each port. A wall of knobs is the problem that the Slot solves.
-
-Check empty, broken and four-control layouts at 320 px. Redraw without restarting the page.
+Check empty, broken and busy drawings at 320 px. Redraw without restarting the page.
 `
 
 /** The field `design` of `widget_guide`. */

@@ -37,7 +37,7 @@ export interface ChipGroupProps<Value extends string = string> {
  * A few short choices as chips, with none, one, or many on, such as filters.
  * @match-words chips, filter chips, tag choices, multi select chips
  * @match-none no tag, role, or type marks a chip; chips are plain buttons or spans with no fixed role.
- * @program later: programs.controls
+ * @program ChipGroup
  */
 function ChipGroup<Value extends string>({ label, hideLabel = false, options, value, onValueChange, multiple = true, disabled = false, className }: ChipGroupProps<Value>) {
   const labelId = useId();

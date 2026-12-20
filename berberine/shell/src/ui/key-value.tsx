@@ -21,7 +21,7 @@ export interface KeyValueProps {
  * Facts about one thing. For the same facts about many things, use a Table.
  * @match-words key value, facts list, details list, property list
  * @match-none no tag, role, or type marks a key and value pair; it is a styled div or dl.
- * @program later: programs.facts
+ * @program KeyValue
  */
 function KeyValue({ items, className }: KeyValueProps) {
   const shown = items.filter((item) => !nothing(item.value));

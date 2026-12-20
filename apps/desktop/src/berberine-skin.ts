@@ -37,6 +37,8 @@ export interface SkinValues {
   readonly mutedText: string
   /** The border of the menu and of a tip, and the line between menu items: the hairline (`dsw-alias-border-l1`). */
   readonly hairline: string
+  /** The listening indicator uses the shell success text color. */
+  readonly success: string
   /** The fill of a control or a menu item under the pointer: the hover fill, `--accent` (`dsw-alias-interactive-bg-hover`). */
   readonly hover: string
 }
@@ -49,6 +51,7 @@ const TOKENS: Readonly<Record<keyof SkinValues, string>> = {
   secondaryText: 'dsw-alias-label-secondary',
   mutedText: 'dsw-alias-label-tertiary',
   hairline: 'dsw-alias-border-l1',
+  success: 'bb-success-text',
   hover: 'dsw-alias-interactive-bg-hover',
 }
 
@@ -72,13 +75,14 @@ export function skinValues(name: SkinName): SkinValues {
     secondaryText: value(TOKENS.secondaryText),
     mutedText: value(TOKENS.mutedText),
     hairline: value(TOKENS.hairline),
+    success: value(TOKENS.success),
     hover: value(TOKENS.hover),
   }
 }
 
 /** The custom properties of the header page for one skin, as the body of a CSS rule. */
 function barProperties(values: SkinValues): string {
-  return `--surface:${values.card};--pop:${values.popover};--fg:${values.text};--secondary:${values.secondaryText};--muted:${values.mutedText};--line:${values.hairline};--hover:${values.hover}`
+  return `--surface:${values.card};--pop:${values.popover};--fg:${values.text};--secondary:${values.secondaryText};--muted:${values.mutedText};--line:${values.hairline};--hover:${values.hover};--success:${values.success}`
 }
 
 /**

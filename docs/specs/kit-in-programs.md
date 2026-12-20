@@ -40,14 +40,12 @@ The arguments stand in the order of the program. A `?` marks an argument that ca
 |---|---|
 | `text` | `Text(text, size?, heading?, muted?, heavy?)` |
 | `icons` | `Icon(name, label?)` |
-| `avatar` | `Avatar(name, src?, icon?, color?, size?)` |
 | `status-dot` | `StatusDot(label, tone?, pulse?, hideLabel?)` |
 | `status-line` | `StatusLine(text)` |
 | `time-text` | `TimeText(value, kind?, action?)`. The action runs when a countdown ends. |
 | `key-value` | `KeyValue(items)`. An item is `{label, value}`, and the value is a text or a Node. |
 | `list` | `ListRow(title, note?, action?, trailing?, leading?, selected?, wrap?)`, in a `List` |
 | `message` | `Message(author, text, time?, actions?, quote?, avatar?)` |
-| `clamped-text` | `ClampedText(text, lines?)` |
 | `skeleton` | `Skeleton(label, shapes?)`. The shapes are `"line"`, `"box"`, and `"mark"`. |
 | `code-editor` | `CodeEditor(label, value?, language?, action?, choice?, height?, line?)` |
 
@@ -62,11 +60,20 @@ The arguments stand in the order of the program. A `?` marks an argument that ca
 | `number-input` | `NumberInput(label, value?, action?, choice?, min?, max?, step?, unit?)` |
 | `date-picker` | `DatePicker(label, value?, action?, choice?, range?, min?, max?)` |
 | `textarea` | `Textarea(label, value?, action?, choice?, placeholder?, rows?, help?, error?)` |
-| `composer` | `Composer(label, value, action, placeholder?, sendLabel?, note?, quote?, quoteRemove?)` |
-| `confirm-button` | `ConfirmButton(label, action, confirmLabel?, icon?, iconOnly?)` |
-| `copy-button` | `CopyButton(text, label?, iconOnly?)` |
+| `composer` | `Composer(label, value, action, placeholder?, sendLabel?, note?)` |
+| `confirm-button` | `Button(label, action, variant?, size?, icon?, confirm)`. With `confirm` true, the first press asks, and the second press runs the action. |
+| `copy-button` | `Button(label, null, variant?, size?, icon?, null, copy)`. A press copies the text `copy`. |
 | `prev-next` | `PrevNext(label, position, previous?, next?, now?, nowLabel?)` |
 | `player-bar` | `PlayerBar(label, playing, position, duration, toggle, seek?, choice?)` |
+
+On 2026-12-20 the operator kept `chip-group`, `composer`, and the two kinds of `Button` of this table for the unit `programs.controls`. A confirm button and a copy button are one `Button` entry: one entry for each button. The other rows of this table wait for his choice.
+
+### Charts `kit_in_programs.entries.charts`
+
+| Part | Entry |
+|---|---|
+| `heatmap` | `Heatmap(label, rows, columns, values, unit?)`. `values` has one list for each row, with one number or `null` for each column. One hue, from pale to full. The operator asked for it on 2026-12-20. |
+| `stage` | `Stage(label, shapes, width?, height?)` scales a drawing from a positive view box (default 160 by 90). Each shape has a `kind` of `rect`, `ellipse`, `line`, `path`, `text`, or `image`. Shapes paint in list order and can come from a Query. Images use inline base64 raster data. Colors can use skin tokens. |
 
 ### Frame and move `kit_in_programs.entries.frame`
 
@@ -85,7 +92,7 @@ A new argument stands after the old ones.
 
 | Entry | New |
 |---|---|
-| `Button` | `icon?`, `iconOnly?`, `disabled?`, the variant `"link"`, and the sizes `"xs"` and `"lg"` |
+| `Button` | `icon?`, `confirm?`, and `copy?` (built). `iconOnly?`, `disabled?`, the variant `"link"`, and the sizes `"xs"` and `"lg"` wait. |
 | `Input` | `action?`, which runs on Enter, and `choice?` |
 | `Checkbox` | `checked` also takes a `$variable`. |
 | `Stat` | `unit?`, `change?`, `tone?`, `size?` |
@@ -100,9 +107,10 @@ A new argument stands after the old ones.
 
 | Part | Reason |
 |---|---|
-| `stage` | It holds a drawing that code makes. A program has no drawing and no function to give. |
 | `chart` | It is the frame of a chart that code draws. `BarChart` and `LineChart` are the charts of a program. |
 | `tooltip` | It holds one button. `iconOnly` of a button entry shows the label as a tooltip. |
+| `avatar` | The operator left it out on 2026-12-20. A `Message` still draws one for its author. |
+| `clamped-text` | The operator left it out on 2026-12-20. `Text` shows a long text whole. |
 
 The sub-parts of `alert`, `card`, and `table` are inner pieces. The arguments of `Alert`, `Card`, and `Table` give their text.
 

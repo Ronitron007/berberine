@@ -3,10 +3,12 @@
  * getter, as zod asks for a schema that holds itself: the list of Nodes also has the entries of this file.
  * @module @berberine/shell/program/layout
  */
-import { defineComponent } from '@openuidev/react-lang'
-import { Suspense, lazy } from 'react'
+import { action, defineComponent, useTriggerAction, type ElementNode } from '@openuidev/react-lang'
+import { Fragment, Suspense, createContext, lazy, useContext } from 'react'
 import { z } from 'zod'
-import { nodes } from './entries.ts'
+import { List as UiList, ListRow as UiListRow } from '../ui/list.tsx'
+import { node, nodes } from './entries.ts'
+import type { TriggerPlan } from './value.ts'
 
 export const Card = defineComponent({
   name: 'Card',
@@ -22,11 +24,49 @@ export const Row = defineComponent({
   component: ({ props, renderNode }) => <div className="flex flex-wrap items-center gap-2 [&>*]:min-w-0">{renderNode(props.children)}</div>,
 })
 
+/** A ListRow is an `<li>`: true in a List that draws a `<ul>`. */
+const InList = createContext(false)
+const isListRow = (child: unknown) => typeof child === 'object' && child !== null && (child as Partial<ElementNode>).typeName === 'ListRow'
+
 export const List = defineComponent({
   name: 'List',
-  description: 'Vertical list of rows, for example @Each output. Separates rows with a hairline.',
+  description: 'Vertical list of rows, for example ListRows from @Each. Separates rows with a hairline.',
   props: z.object({ get children() { return nodes() } }),
-  component: ({ props, renderNode }) => <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>,
+  component: ({ props, renderNode }) => {
+    // A List with no ListRow keeps the markup of the entry from before the ListRow, so an old program gives the same page.
+    if (!props.children.some(isListRow)) return <div className="flex flex-col divide-y divide-border [&>*]:min-w-0">{renderNode(props.children)}</div>
+    // The keys are the places, as renderNode gives them to the children, so a child keeps its state when the list grows.
+    return (
+      <InList value={true}>
+        <UiList>{props.children.map((child, index) => <Fragment key={index}>{isListRow(child) ? renderNode(child) : <li>{renderNode(child)}</li>}</Fragment>)}</UiList>
+      </InList>
+    )
+  },
+})
+
+export const ListRow = defineComponent({
+  name: 'ListRow',
+  description: 'One row of a List. action runs on a press of the row. note: a quiet text below the title. trailing: a short text or a Node at the end. leading: a Node at the start, such as an Icon, an Avatar, or a StatusDot. selected: the open row.',
+  props: z.object({
+    title: z.string(),
+    get note() { return z.union([z.string(), node()]).optional() },
+    action: action().optional(),
+    get trailing() { return z.union([z.string(), node()]).optional() },
+    get leading() { return node().optional() },
+    selected: z.boolean().optional(),
+    wrap: z.boolean().optional(),
+  }),
+  component: ({ props, renderNode }) => {
+    const trigger = useTriggerAction()
+    const inList = useContext(InList)
+    const plan = props.action as TriggerPlan | undefined
+    const row = (
+      <UiListRow title={props.title} note={renderNode(props.note)} trailing={renderNode(props.trailing)} leading={renderNode(props.leading)}
+        selected={props.selected === true} wrap={props.wrap === true} {...(plan == null ? {} : { onPress: () => { void trigger(props.title, undefined, plan) } })} />
+    )
+    // A ListRow out of a List is a list of one row, so its `<li>` stands in a `<ul>`.
+    return inList ? row : <UiList>{row}</UiList>
+  },
 })
 
 /** A button of the height of a trigger, off, while the chunk of the Dialog or the Popover loads. */

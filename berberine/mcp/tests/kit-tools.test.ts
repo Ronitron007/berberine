@@ -10,9 +10,11 @@ import type { InstallOutcome } from '../src/creation.ts'
 import type { KitMatchingSetting } from '../src/kit-matching-settings.ts'
 import { KitMetricsTracker } from '../src/kit-metrics.ts'
 import { bindKitMatching, createKitAdmitter, registerKitTools, type ToolRegistry } from '../src/kit-tools.ts'
+import { makeOutcome } from './install-outcome.ts'
 import { DESIGN_GUIDE } from '../src/design-guide.ts'
 import { createGuideText } from '../src/create-guide.ts'
 import { partNames, shellFile } from '../src/library-guide.ts'
+import { LISTEN_HINT, SLOT_HINT } from '../src/interact-guide.ts'
 
 interface TestContext { mcpReq: { signal: AbortSignal } }
 type KitDeps = Parameters<typeof registerKitTools<TestContext>>[1]
@@ -43,25 +45,6 @@ function bodyOf(result: CallToolResult): Record<string, unknown> {
   if (result.structuredContent !== undefined) return result.structuredContent
   const first = result.content[0]
   return first?.type === 'text' ? (JSON.parse(first.text) as Record<string, unknown>) : {}
-}
-
-function makeOutcome(slug: string): InstallOutcome {
-  return {
-    slug,
-    replaced: false,
-    application: 'applied',
-    programUpdated: false,
-    gates: [
-      { gate: 'compile', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'lint', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'test', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-files', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-types', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-build', ok: true, ms: 1, diagnostics: [], warnings: [] },
-      { gate: 'page-render', ok: true, ms: 1, diagnostics: [], warnings: [] },
-    ],
-    warnings: [],
-  }
 }
 
 function makeHarness(options?: {
@@ -161,6 +144,17 @@ function makeHarness(options?: {
     call,
   }
 }
+
+describe('listen_loop.hints in the answers of install and reload', () => {
+  it('gives the listening hint and the Slot hint after an install and a reload', async () => {
+    const h = makeHarness()
+    for (const [name, args] of [['widget_install', { dir: h.widgetDir }], ['widget_reload', { slug: 'demo' }]] as const) {
+      const answer = await h.call(ABSENT, name, args)
+      expect(answer.nextStep).toEqual(expect.stringContaining(LISTEN_HINT))
+      expect(answer.nextStep).toEqual(expect.stringContaining(SLOT_HINT))
+    }
+  })
+})
 
 describe('kit-tools Codex review fixes', () => {
   it('defaults absent kitMatching keys to Ask first and Scan at install on', async () => {
