@@ -4,7 +4,9 @@ import type { WidgetChange } from '@berberine/widgets'
 
 const WATCH_GRACE_MS = 10_000
 /** Known `--app` ids get their product name; any other client shows the name it sent. */
-const names = new Map([['claude-code', 'Claude Code'], ['antigravity', 'Antigravity'], ['codex', 'Codex'], ['cursor', 'Cursor'], ['hermes', 'Hermes']])
+const names: Readonly<Record<string, string>> = Object.freeze({
+  'claude-code': 'Claude Code', antigravity: 'Antigravity', codex: 'Codex', cursor: 'Cursor', hermes: 'Hermes',
+})
 /** Kinds a widget's own changes arrive as; a wait for only added or removed watches no widget. */
 const LIVE_KINDS: ReadonlySet<string> = new Set<WidgetChange['kind']>(['state', 'call', 'program'])
 
@@ -28,7 +30,7 @@ export class WatchTracker {
   /** Register one held request and return its completion callback. */
   start(agentId: string, agent: string, { slugs, kinds }: AwaitFilters): (grace: boolean) => void {
     if (kinds && !kinds.some(kind => LIVE_KINDS.has(kind))) return () => {}
-    const harness = names.get(agent) ?? agent
+    const harness = Object.hasOwn(names, agent) ? names[agent] ?? agent : agent
     const wait: Wait = { agentId, harness, filter: slugs, slugs: new Set(slugs ?? this.live()) }
     for (const slug of wait.slugs) {
       for (const prior of this.waits) {
