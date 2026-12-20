@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
-
+import { subscriptions } from './widget-subscriptions-check.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const work = await mkdtemp(join(process.env.WIDGETS_RUNTIME_TMP ?? tmpdir(), 'widgets-runtime-'))
@@ -97,7 +97,6 @@ async function startHost(port, inspectPort) {
 }
 
 // ---- inspector: Loader lookup as in tools/smoke-desktop.mjs ----
-
 function cdpSession(url) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url)
@@ -834,6 +833,7 @@ async function main() {
     // commit_at_end runs first, while requestTtlMs has its default, so a request record can not expire during a case.
     await commitAtEnd(host)
     await callRecord(host)
+    await subscriptions(host, check)
     await firstHost(host)
     replay = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 5 }, requestId: 'restart-1' })
   } finally {

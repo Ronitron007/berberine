@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
-import { createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
 
 /** One widget that the bundle registered. */
@@ -94,7 +94,8 @@ interface WidgetDefLike {
   window?: unknown
   initialState: unknown
   timeoutMs?: number
-  actions: ActionDef[]
+  subscriptions?: readonly Subscription[]
+  actions: (ActionDef & { shared?: boolean })[]
 }
 
 const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 300)
@@ -166,6 +167,7 @@ function checkDefinition(def: WidgetDefLike): void {
     if (names.has(action.name)) throw new TypeError(`widgets: ${def.slug}: action ${action.name} repeats`)
     names.add(action.name)
   }
+  checkSubscriptions(def.slug, def.actions, def.subscriptions)
 }
 
 /**
