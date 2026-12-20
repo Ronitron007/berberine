@@ -25,8 +25,6 @@ beforeAll(() => {
   // React runs act() only where the environment says that it supports act().
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
-  // jsdom has no font set. The ClampedText measures again when a font loads.
-  if (document.fonts === undefined) Object.defineProperty(document, 'fonts', { configurable: true, value: { addEventListener() {}, removeEventListener() {} } })
 })
 afterAll(() => {
   vi.unstubAllGlobals()
@@ -100,16 +98,6 @@ describe('each new entry draws from a program with no program error', () => {
     await vi.waitFor(() => { expect(logged.mock.calls.map(([line]) => line)).toEqual(['Icon: Lucide has no icon "no-such-icon"', 'Icon: Lucide has no icon "constructor"']) })
   })
 
-  it('Avatar: the initials, a picture, and an icon in place of the initials', async () => {
-    const { page, errors } = await draw('root = Card([Row([Avatar("Ada Lovelace"), Avatar("Model", null, "bot", "#3A7BD5", "lg")])])')
-    const [person, model] = await until(() => { const found = page.querySelectorAll('[data-brne=avatar]'); return found.length === 2 ? [...found] : undefined })
-    expect(errors).toEqual([])
-    expect([person.textContent, person.getAttribute('title')]).toEqual(['AL', 'Ada Lovelace'])
-    expect(model.className).toContain('size-12')
-    expect(model.getAttribute('style')).toContain('#3A7BD5')
-    await until(() => model.querySelector('svg[data-icon=bot]'))
-  })
-
   it('StatusDot: the label shows, and hideLabel hides it from the eye only', async () => {
     const { page, errors } = await draw('root = Card([StatusDot("Running", "success", true), StatusDot("Idle", null, null, true)])')
     expect(errors).toEqual([])
@@ -145,13 +133,6 @@ $done = "no"`)
     const [state, runs, owner] = page.querySelectorAll('dd')
     expect(state.querySelector('[data-slot=badge][data-variant=success]')?.textContent).toBe('Ready')
     expect([runs.textContent, owner.textContent]).toEqual(['0', 'Ada'])
-  })
-
-  it('ClampedText', async () => {
-    const { page, errors } = await draw('root = Card([ClampedText("One\\nTwo\\nThree\\nFour", 2)])')
-    expect(errors).toEqual([])
-    const body = page.querySelector('[data-brne=clamped-text] p')
-    expect([body?.textContent, body?.style.getPropertyValue('--lines')]).toEqual(['One\nTwo\nThree\nFour', '2'])
   })
 
   it('Skeleton: the shapes in their order, and three lines with no shapes', async () => {

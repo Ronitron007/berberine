@@ -40,14 +40,12 @@ The arguments stand in the order of the program. A `?` marks an argument that ca
 |---|---|
 | `text` | `Text(text, size?, heading?, muted?, heavy?)` |
 | `icons` | `Icon(name, label?)` |
-| `avatar` | `Avatar(name, src?, icon?, color?, size?)` |
 | `status-dot` | `StatusDot(label, tone?, pulse?, hideLabel?)` |
 | `status-line` | `StatusLine(text)` |
 | `time-text` | `TimeText(value, kind?, action?)`. The action runs when a countdown ends. |
 | `key-value` | `KeyValue(items)`. An item is `{label, value}`, and the value is a text or a Node. |
 | `list` | `ListRow(title, note?, action?, trailing?, leading?, selected?, wrap?)`, in a `List` |
 | `message` | `Message(author, text, time?, actions?, quote?, avatar?)` |
-| `clamped-text` | `ClampedText(text, lines?)` |
 | `skeleton` | `Skeleton(label, shapes?)`. The shapes are `"line"`, `"box"`, and `"mark"`. |
 | `code-editor` | `CodeEditor(label, value?, language?, action?, choice?, height?, line?)` |
 
@@ -111,6 +109,8 @@ A new argument stands after the old ones.
 | `stage` | It holds a drawing that code makes. A program has no drawing and no function to give. |
 | `chart` | It is the frame of a chart that code draws. `BarChart` and `LineChart` are the charts of a program. |
 | `tooltip` | It holds one button. `iconOnly` of a button entry shows the label as a tooltip. |
+| `avatar` | The operator left it out on 2026-12-20. A `Message` still draws one for its author. |
+| `clamped-text` | The operator left it out on 2026-12-20. `Text` shows a long text whole. |
 
 The sub-parts of `alert`, `card`, and `table` are inner pieces. The arguments of `Alert`, `Card`, and `Table` give their text.
 

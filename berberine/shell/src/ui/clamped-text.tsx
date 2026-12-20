@@ -22,7 +22,7 @@ export interface ClampedTextProps {
  * The first lines of a long text, with a button that shows the rest.
  * @match-words clamped text, read more, show more, truncated text
  * @match-none no tag, role, or type marks clamped text; it needs CSS and handler analysis.
- * @program ClampedText
+ * @program none: Rohan left it out of programs on 2026-12-20. Text shows a long text whole.
  */
 function ClampedText({ text, lines = 3, moreLabel = "Show more", lessLabel = "Show less", className }: ClampedTextProps) {
   const body = useRef<HTMLParagraphElement>(null);

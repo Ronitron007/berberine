@@ -15,7 +15,7 @@ import { Col, Table } from '../components/table.tsx'
 import { TextContent } from '../components/text-content.tsx'
 import { BarChart, Heatmap, LineChart, Series } from './charts.tsx'
 import { Button, Checkbox, ChipGroup, Combobox, Composer, Input, Select, Slider } from './controls.tsx'
-import { Avatar, ClampedText, Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
+import { Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
 import { Icon } from './icon.tsx'
 import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
 
@@ -37,9 +37,9 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
     },
     {
       name: 'Text and facts',
-      entries: [CardHeader, Text, Icon, Avatar, StatusDot, StatusLine, TimeText, ClampedText, Stat, Badge, Progress, Alert, Empty, Skeleton, KeyValue, Message],
+      entries: [CardHeader, Text, Icon, StatusDot, StatusLine, TimeText, Stat, Badge, Progress, Alert, Empty, Skeleton, KeyValue, Message],
       notes: [
-        'icon, of Icon, Avatar, Empty, and the avatar of Message: a Lucide name, such as "trash-2". A name that Lucide does not have draws nothing.',
+        'icon, of Icon, Empty, and the avatar of Message: a Lucide name, such as "trash-2". A name that Lucide does not have draws nothing.',
         'A time, of TimeText and Message: an ISO text, such as "2026-12-17T09:30:00Z", or the milliseconds since 1970.',
       ],
     },

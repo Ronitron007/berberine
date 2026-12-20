@@ -25,8 +25,6 @@ export const Icon: Story = {
   },
 }
 
-export const Avatar: Story = { args: { text: 'root = Card([Row([Avatar("Ada Lovelace", null, null, null, "sm"), Avatar("Grace Hopper"), Avatar("Model", null, "bot", null, "lg")])])' } }
-
 export const StatusDot: Story = { args: { text: 'root = Card([StatusDot("Running", "success", true), StatusDot("Waits for you", "warning"), StatusDot("Failed", "destructive"), StatusDot("Idle"), Row([Text("Only the dot"), StatusDot("Draft", "info", null, true)])])' } }
 
 export const StatusLine: Story = { args: { text: 'root = Card([Text("Notes", "base", 2), Text("Each note saves itself."), StatusLine("Saved")])' } }
@@ -61,8 +59,6 @@ export const Message: Story = {
     return <Program text={`root = Card([Message("Ada Lovelace", "Can you check the build?", ${String(now - 12 * MINUTE)}, [Button("Reply", null, "ghost")]), Message("Model", "The build passed.\\nThe release is ready.", ${String(now - 2 * MINUTE)}, null, {author: "Ada Lovelace", text: "Can you check the build?"}, {icon: "bot"})])`} />
   },
 }
-
-export const ClampedText: Story = { args: { text: 'root = Card([ClampedText("The build of the release runs on the Mac of the operator. It signs the app, puts the image in the store, and writes the notes of the release. A person can read each step in the log.", 2)])' } }
 
 export const Skeleton: Story = { args: { text: 'root = Card([Skeleton("Loading the board", ["mark", "line", "line", "box"]), Skeleton("Loading the notes")])' } }
 
