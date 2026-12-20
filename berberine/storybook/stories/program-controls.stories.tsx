@@ -44,4 +44,9 @@ export const Heatmap: Story = {
 /** A Stage drawn from shapes as data: what an agent can put in a slot. */
 export const Stage: Story = {
   args: { text: 'root = Card([Stage("A small scene", [{kind: "rect", x: 10, y: 10, width: 40, height: 30, fill: "var(--primary)"}, {kind: "ellipse", x: 60, y: 10, width: 30, height: 30, color: "var(--destructive)", size: 2}, {kind: "line", points: [[10, 80], [50, 60], [90, 80]]}, {kind: "path", d: "M100 10 L150 10 L125 40 Z", fill: "var(--chart-2)"}, {kind: "text", x: 100, y: 70, text: "Hello", size: 10}])])' },
+  play: async ({ canvas }) => {
+    const drawing = await canvas.findByRole('group', { name: 'A small scene' })
+    await waitFor(() => expect(drawing.querySelector('svg text')).toBeVisible())
+    await expect(drawing.querySelector('svg')?.getBoundingClientRect().width).toBeGreaterThan(0)
+  },
 }

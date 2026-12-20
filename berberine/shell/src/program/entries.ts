@@ -13,10 +13,11 @@ import { Progress } from '../components/progress.tsx'
 import { Separator } from '../components/separator.tsx'
 import { Col, Table } from '../components/table.tsx'
 import { TextContent } from '../components/text-content.tsx'
-import { BarChart, Heatmap, LineChart, Series, Stage } from './charts.tsx'
+import { BarChart, Heatmap, LineChart, Series } from './charts.tsx'
 import { Button, Checkbox, ChipGroup, Combobox, Composer, Input, Select, Slider } from './controls.tsx'
 import { Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
 import { Icon } from './icon.tsx'
+import { Stage } from './stage.tsx'
 import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
 
 type Entry = LibraryDefinition['components'][number]

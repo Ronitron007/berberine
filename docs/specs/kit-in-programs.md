@@ -73,6 +73,7 @@ On 2026-12-20 the operator kept `chip-group`, `composer`, and the two kinds of `
 | Part | Entry |
 |---|---|
 | `heatmap` | `Heatmap(label, rows, columns, values, unit?)`. `values` has one list for each row, with one number or `null` for each column. One hue, from pale to full. The operator asked for it on 2026-12-20. |
+| `stage` | `Stage(label, shapes, width?, height?)` scales a drawing from a positive view box (default 160 by 90). Each shape has a `kind` of `rect`, `ellipse`, `line`, `path`, `text`, or `image`. Shapes paint in list order and can come from a Query. Images use inline base64 raster data. Colors can use skin tokens. |
 
 ### Frame and move `kit_in_programs.entries.frame`
 
@@ -106,7 +107,6 @@ A new argument stands after the old ones.
 
 | Part | Reason |
 |---|---|
-| `stage` | It holds a drawing that code makes. A program has no drawing and no function to give. |
 | `chart` | It is the frame of a chart that code draws. `BarChart` and `LineChart` are the charts of a program. |
 | `tooltip` | It holds one button. `iconOnly` of a button entry shows the label as a tooltip. |
 | `avatar` | The operator left it out on 2026-12-20. A `Message` still draws one for its author. |

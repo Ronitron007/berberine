@@ -1,5 +1,5 @@
 /**
- * The check of the entry Stage (spike: a slot canvas that an agent draws on). A program gives the shapes as data, and the
+ * The check of the entry Stage in a slot. A program gives the shapes as data, and the
  * Stage draws them as svg. The shapes can also come from a Query. The host checks a slot drawing with the schema of the
  * slot library, so a drawing with a Stage passes there. In the live slot, the Stage draws next to a Knob, and the error of a
  * shape with a missing field goes back to the host in `seen`, so the agent gets it from `draw`.
@@ -16,7 +16,7 @@ import { PortsContext, SlotFrame, useSlotPorts } from '../src/slot/index.tsx'
 import { slotLibrary } from '../src/slot/library.ts'
 
 beforeAll(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   // The Stage draws once it has a size. This observer gives one size at once.
   vi.stubGlobal('ResizeObserver', class {
     constructor(changed) { this.changed = changed }
@@ -29,6 +29,7 @@ afterAll(() => { vi.unstubAllGlobals() })
 let root
 afterEach(async () => {
   await act(async () => { root?.unmount() })
+  vi.restoreAllMocks()
   root = undefined
   document.body.replaceChildren()
 })
@@ -49,7 +50,7 @@ const ALL = `root = Card([Stage("A small scene", [
   {kind: "line", points: [[10, 80], [50, 60], [90, 80]]},
   {kind: "path", d: "M100 10 L150 10 L125 40 Z", fill: "orange"},
   {kind: "text", x: 100, y: 70, text: "Hello", size: 10},
-  {kind: "image", x: 120, y: 50, width: 20, height: 20, src: "data:image/gif;base64,R0lGODlhAQABAAAAACw="}
+  {kind: "image", x: 120, y: 50, width: 20, height: 20, src: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="}
 ], 160, 90)])`
 
 describe('Stage', () => {
@@ -62,6 +63,7 @@ describe('Stage', () => {
     expect(svg.querySelector('rect').style.fill).toBe('var(--primary)')
     expect(svg.querySelector('ellipse').getAttribute('cx')).toBe('75')
     expect(svg.querySelector('polyline').getAttribute('points')).toBe('10,80 50,60 90,80')
+    expect(svg.querySelector('image').getAttribute('href')).toMatch(/^data:image\/gif;base64,/)
     expect(svg.querySelector('text').textContent).toBe('Hello')
     expect(page.querySelector('[data-brne=stage-drawing]').getAttribute('aria-label')).toBe('A small scene')
   })
@@ -73,6 +75,22 @@ describe('Stage', () => {
     await vi.waitFor(() => { expect(page.querySelector('svg text')?.textContent).toBe('From the host') })
     expect(errors).toEqual([])
     expect(page.querySelector('svg').getAttribute('viewBox')).toBe('0 0 160 90')
+  })
+
+  it.each([
+    ['remote image', '{kind: "image", x: 0, y: 0, width: 1, height: 1, src: "https://example.org/pixel"}'],
+    ['external paint', '{kind: "rect", x: 0, y: 0, width: 1, height: 1, fill: "url(https://example.org/p)"}'],
+    ['short line', '{kind: "line", points: [[1, 2]]}'],
+    ['negative radius', '{kind: "ellipse", x: 0, y: 0, width: -1, height: 1}'],
+  ])('reports %s before rendering the drawing', async (_, item) => {
+    const { errors, page } = await draw(`root = Card([Stage("Invalid", [${item}])])`)
+    expect(errors.length).toBeGreaterThan(0)
+    expect(page.querySelector('[data-brne=stage-drawing] svg')).toBeNull()
+  })
+
+  it('rejects an empty viewBox', async () => {
+    const { errors } = await draw('root = Card([Stage("Invalid", [], 0, 10)])')
+    expect(errors.length).toBeGreaterThan(0)
   })
 
   it('gives a program error for a shape with a missing field, which the slot sends back to the agent', async () => {
@@ -119,6 +137,5 @@ describe('the live slot', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const seen = await open('root = Card([Stage("Broken", [{kind: "rect", x: 1, y: 1}])])')
     expect(seen.errors.length).toBeGreaterThan(0)
-    vi.restoreAllMocks()
   })
 })
