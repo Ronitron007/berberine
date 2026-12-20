@@ -1,6 +1,6 @@
 # Monid data provider for production (draft spec)
 
-Status: **draft, pushed early on request (Dec 20).** Sections marked UNFINISHED are not done. No code is written for this yet.
+Status: **ready for your review (Dec 20).** No code is written for this yet. Section 8 lists what Monid's docs leave open.
 Written by Claude for Rohan to review. Claims from code name the file on branch `spike/key-broker-main` (PR 496, stacked on PR 494 and PR 487). Claims about Monid name the doc page on monid.ai. Guesses say "guess".
 
 ## The one decision this needs from you
@@ -22,7 +22,7 @@ Recommendation: A. It is the same shape as the Composio path, the consent dialog
    - MCP (`mcp.monid.ai/v1`) gives an agent open discover/run. That skips the grant. Keep out of widgets.
    - x402 (pay per run in USDC, `docs/guide/pay-with-x402.md`) is a second payment path. Keep out.
 4. **Discover and inspect stay out of the widget runtime.** They are authoring steps: the agent that writes a widget picks endpoints when it writes the catalog entry. Widgets only run.
-5. **Dead code in the Host adapter.** `createMainComposioAdapter().listConnections()` always returns `[]` (`berberine/data-providers/src/adapter.ts`). Remove it from the adapter interface if nothing reads it (UNFINISHED: check callers).
+5. **Split the grant flow: consent for every provider, Connect for Composio only.** `DataProvidersRuntime.requestGrant` (`berberine/data-providers/src/runtime.ts`) runs consent, then `listConnections`, then the Composio Connect flow, then pins a Gmail account. Monid has no per-user account to connect: the key is the account. So the Connect part moves behind the Composio adapter and a Monid grant is consent only. This also fixes a bug PR 496 brings in: `createMainComposioAdapter().listConnections()` always returns `[]` (`adapter.ts`), so `requestGrant` opens a new Connect tab on every grant even when Gmail is already connected. Either the broker lists Composio connected accounts, or the runtime stops asking (guess: list them; it is one SDK call).
 6. **One copy of the IPC message name.** `DATA_MESSAGE = 'berberine-data'` is written twice, in `adapter.ts` and in the broker. Keep one (guess: a tiny shared constants module both packages can import; check the desktop build allows it).
 
 ## 2. What PR 487 / 494 / 496 still need for production
@@ -52,20 +52,19 @@ Recommendation: A. It is the same shape as the Composio path, the consent dialog
   - `idempotency-key` header = one id per Host call, so a retry never charges twice (keys last 7 days per workspace, same page).
 - 200 = finished (`COMPLETED` or `BLOCKED`). 202 = async: poll `GET /v1/runs/:runId` until a terminal status (`docs/api/run`, `docs/api/runs/get`). Poll interval is not documented (guess: start 1 s, back off to 5 s, stop at the Host call's time limit, then `POST /v1/runs/:runId/stop`, which bills zero for `STOPPED`).
 - `COMPLETED` only means the provider answered: check `providerResponse.httpStatus` (`docs/api/runs/get`).
-- Error mapping (codes from `api-reference/runs/start-an-endpoint-run.md`):
+- Error mapping (Monid codes from `api-reference/runs/start-an-endpoint-run.md`). Existing codes are in `DataProviderErrorCode` (`berberine/data-providers/src/types.ts`); reuse them, add only four, one per thing the user can act on:
 
-| Monid | Berberine error code |
-|---|---|
-| 401 | `key-invalid` |
-| 402 | `wallet-empty` |
-| 403 `INSUFFICIENT_SCOPE` | `key-scope` |
-| 400 `MAX_COST_EXCEEDED` | `over-cap` |
-| 200 `BLOCKED` | `budget-blocked` |
-| 408 / `TIMED_OUT` | `timed-out` |
-| 429 (honour `Retry-After`) | `rate-limited` |
-| 410 `ENDPOINT_RETIRED` | `endpoint-retired` |
-| `COMPLETED` with provider non-2xx, or 502 | `provider-error` |
-| 500 / `FAILED` | `unavailable` |
+| Monid | Berberine code | What the user does |
+|---|---|---|
+| 401, 403 | `key-rejected` (new) | Paste a new key |
+| 402 | `wallet-empty` (new) | Top up at Monid |
+| 400 `MAX_COST_EXCEEDED`, 200 `BLOCKED` | `spend-limit` (new) | Raise the cap or wait for the budget window |
+| `COMPLETED` with provider non-2xx, 502, 410 `ENDPOINT_RETIRED` | `provider-error` (new) | Nothing; the widget shows it failed |
+| 429 (honour `Retry-After`) | `rate-limited` (exists) | Wait |
+| 408 / `TIMED_OUT`, 500 / `FAILED`, network | `unavailable` (exists) | Try again |
+| no key stored | `key-missing` (exists) | Paste a key |
+
+`adapter-failed` stays for Composio only until its own errors get the same table.
 
 Not charged: 408, 502, provider errors, `STOPPED`, 400, 410, 429 (same pages).
 
@@ -76,18 +75,19 @@ Not charged: 408, 502, provider errors, `STOPPED`, 400, 410, 429 (same pages).
 - Main checks that the operation is in the catalog and that `maxCost` is not above the catalog's cap. Main can't tell which widget asks (broker comment); the Host grant decides that.
 - Known limit, unchanged: host code shares the Host process with Cordis plugins (Dec 19), so code that sets out to break the runtime can call the IPC channel itself. The key still never leaves main, and the Monid workspace budget caps the damage.
 
-## 6. What to test (UNFINISHED)
+## 6. What to test
 
 - Broker with a fake `fetch`: each row of the error table; 202 then poll then `COMPLETED`; stop on time limit; idempotency key reused on retry; key never in any answer or log line.
 - Key store: safeStorage off refuses; rotate drops cache; remove deletes file.
-- Host: widget without grant gets `not-granted`; a row whose id names another slug gets no `w.data`; a new install asks again.
+- Host: widget without grant gets `not-granted`; a row whose id names another slug gets no `w.data`; a new install asks again; a Monid grant never opens a Connect tab; a Composio grant with Gmail already connected does not open one either.
+- IPC: a malformed message is ignored by `parseRequest` (broker); a Host that exits mid-call gets no answer and main does not crash.
 - One live run against a free Monid endpoint (`tags: free` filter on discover) with a real key, after your yes.
 
 ## 7. Out of scope
 
 Agent-side open discover/run, Monid MCP, OAuth, x402, tenants (`X-Monid-Tenant`), Berberine billing its own users, webhooks.
 
-## 8. Open questions (UNFINISHED)
+## 8. Open questions (Monid's docs don't answer these)
 
 - Which scope `POST /v1/discover/endpoints` needs (page names none). Only matters for authoring.
 - Rate limits: no numbers documented; 429 carries `Retry-After` and `RateLimit-*` headers.
