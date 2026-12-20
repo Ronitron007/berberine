@@ -9,13 +9,15 @@ export async function checkPanelScroll() {
   const system = matchMedia('(forced-colors: active)').matches || !matchMedia('(prefers-contrast: no-preference)').matches
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
   try {
-    list.scrollTop = 100
-    await pause(120)
-    if (list.scrollTop <= 0 || positions() !== before || window.scrollY) return 'the list must scroll independently'
+    const scrolled = new Promise(resolve => list.addEventListener('scroll', () => resolve(true), { once: true }))
+    const start = list.scrollTop
+    list.scrollTop = start === 0 ? 100 : 0
+    if (!await Promise.race([scrolled, pause(2000)])) return `no native scroll event (${document.visibilityState})`
+    if (list.scrollTop === start || positions() !== before || window.scrollY) return 'the list must scroll independently'
     if (system) return null
     if (list.offsetWidth !== list.clientWidth) return 'reserved scrollbar gutter'
     const thumb = document.querySelector('.brne-thumb-visible')
-    if (!thumb || getComputedStyle(thumb).width !== '3px') return 'missing 3px thumb'
+    if (!thumb || getComputedStyle(thumb).width !== '3px') return `missing 3px thumb (${document.visibilityState}, ${thumb?.style.cssText ?? 'absent'}, ${list.clientWidth}/${list.scrollWidth})`
     await pause(800)
     if (getComputedStyle(thumb).opacity !== '0') return 'the thumb stayed visible'
     return null
