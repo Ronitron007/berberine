@@ -5177,7 +5177,8 @@ async function checkMainKit(target, deadline) {
  */
 function checkOldProfile() {
   const bundles = JSON.parse(readFileSync(join(desktopProfile, 'package.json'), 'utf8')).dsh?.profile?.bundles
-  const logged = readFileSync(logPath, 'utf8').includes('berberine-profile: added the template bundles @berberine/widget-main to ')
+  const added = PROFILE_BUNDLES.filter((bundle) => !OLD_PROFILE_BUNDLES.includes(bundle))
+  const logged = readFileSync(logPath, 'utf8').includes(`berberine-profile: added the template bundles ${added.join(', ')} to `)
   note(`old profile bundles=${JSON.stringify(bundles)} logged=${String(logged)}`)
   if (JSON.stringify(bundles) !== JSON.stringify(PROFILE_BUNDLES)) return `old profile: the bundles are ${JSON.stringify(bundles)}`
   return logged ? undefined : 'old profile: Electron main did not log the added bundle'

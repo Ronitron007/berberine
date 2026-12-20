@@ -612,7 +612,7 @@ export async function checkUiSdkParts(h) {
     a.session.close()
 
     // The widget with a page from library_template: the page gates, the catalog Select, and the part in Picker.
-    const template = await tool('library_template', { slug: PAGE_SLUG })
+    const template = await tool('library_template', { slug: PAGE_SLUG, brief: { summary: 'Tone picker', needs: ['Select a tone', 'Show the current selection in a custom Picker'] } })
     expect('page: library_template gives the page files', !template.isError && (template.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: template.body?.error })
     started = Date.now()
     const pageInstall = await install(writeSelectPage(join(work, PAGE_SLUG), PAGE_SLUG, template.body.files), 'page')
@@ -671,7 +671,7 @@ export async function checkUiSdkParts(h) {
     expect('controls shell: widget_install passes with 0 warnings', !controlsInstall.isError && (controlsInstall.body?.warnings ?? ['no warnings field']).length === 0,
       { ms: Date.now() - started, error: controlsInstall.body?.error, warnings: controlsInstall.body?.warnings })
     await checkControls(CONTROLS_SLUG, 'shell', 'controls shell')
-    const controlsTemplate = await tool('library_template', { slug: CONTROLS_PAGE_SLUG })
+    const controlsTemplate = await tool('library_template', { slug: CONTROLS_PAGE_SLUG, brief: { summary: 'Tone and level controls', needs: ['Adjust level with a slider', 'Filter sizes with a combobox', 'Show details in a dialog', 'Open more options in a popover'] } })
     expect('controls page: library_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
     started = Date.now()
     const controlsPageInstall = await install(writeControlsPage(join(work, CONTROLS_PAGE_SLUG), CONTROLS_PAGE_SLUG, controlsTemplate.body.files), 'controls page')
