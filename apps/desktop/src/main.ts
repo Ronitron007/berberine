@@ -748,7 +748,11 @@ async function main(): Promise<void> {
       // window_manager.tools: the Host asks for the screenshot of the page of a widget window.
       // main_widget.panel: the Quit control of the panel asks Electron main to quit.
       onWatchers: (watchers) => { widgetWindows.bars.setWatchers(watchers) },
-      onMcp: (mcp) => { mcpLink?.update(mcp) },
+      // header_presence: listeners end with the MCP row, on unload and on a Host crash alike.
+      onMcp: (mcp) => {
+        mcpLink?.update(mcp)
+        if (mcp === null) widgetWindows.bars.setWatchers({})
+      },
       onRenderCheck: check => renderChecks.run(check),
       onPages: (pages) => { widgetWindows.setPages(pages) },
       onLoginItem: open => loginItem.answer(open),

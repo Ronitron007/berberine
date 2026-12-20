@@ -525,16 +525,19 @@ it.each([undefined, '', 7])('rejects malformed Platform account identity %s on p
   await host.stop()
 })
 
-it('forwards listening agents and clears them on both MCP unload and host crash', async () => {
+it('forwards listening agents as sent and reports the MCP row gone on both unload and host crash', async () => {
   const watchers = { sample: [{ harness: 'Codex', count: 1 }] }
   const publish = `process.send({ type: 'berberine-watchers', watchers: ${JSON.stringify(watchers)} })`
   const runtime = projectWithHost(HTTP_HOST.replace("process.send({ type: 'ready'",
     `${publish}; process.send({ type: 'berberine-mcp', mcp: null }); ${publish}; process.send({ type: 'ready'`))
-  const changed = vi.fn()
-  const host = new DesktopHostProcess(process.execPath, runtime, runtime, { onWatchers: changed })
+  const events: unknown[] = []
+  const host = new DesktopHostProcess(process.execPath, runtime, runtime, {
+    onWatchers: (value) => { events.push(['watchers', value]) },
+    onMcp: (value) => { events.push(['mcp', value]) },
+  })
   hosts.push(host)
   const { url } = await host.start()
-  expect(changed.mock.calls).toEqual([[watchers], [{}], [watchers]])
+  expect(events).toEqual([['watchers', watchers], ['mcp', null], ['watchers', watchers]])
   await fetch(new URL('/crash', url))
-  await expect.poll(() => changed.mock.lastCall).toEqual([{}])
+  await expect.poll(() => events.at(-1)).toEqual(['mcp', null])
 })

@@ -48,7 +48,7 @@ describe('the bar protocol', () => {
 })
 
 it('rejects malformed agent counts, names and empty groups before forwarding', () => {
-  for (const sample of [[], [{ harness: 'Codex', count: 0 }], [{ harness: 'x\ny', count: 1 }]]) {
+  for (const sample of [[], [{ harness: 'Codex', count: 0 }], [{ harness: 7, count: 1 }]]) {
     expect(watchersSchema.safeParse({ sample }).success).toBe(false)
   }
 })

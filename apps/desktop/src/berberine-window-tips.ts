@@ -38,6 +38,8 @@ export const TIP_LABEL = '<div data-bar="tip" role="tooltip" hidden></div>'
 interface ShownTip {
   readonly control: ScreenRect
   readonly bottom: number
+  /** The `data-bar` name of the control. */
+  readonly bar: string | undefined
 }
 
 /**
@@ -64,7 +66,7 @@ function showScript(point: ScreenPoint): string {
   const box = control.getBoundingClientRect()
   const width = tip.getBoundingClientRect().width
   tip.style.left = Math.max(${String(TIP_INSET)}, Math.min(box.left, innerWidth - ${String(TIP_INSET)} - width)) + 'px'
-  return { control: { x: box.left, y: box.top, width: box.width, height: box.height }, bottom: Math.ceil(tip.getBoundingClientRect().bottom) }
+  return { control: { x: box.left, y: box.top, width: box.width, height: box.height }, bottom: Math.ceil(tip.getBoundingClientRect().bottom), bar: control.dataset.bar }
 })()`
 }
 
@@ -110,6 +112,8 @@ export class HeaderTip {
   private point: ScreenPoint | undefined
   /** The control whose label shows. */
   private control: ScreenRect | undefined
+  /** The `data-bar` name of that control. */
+  private bar: string | undefined
   private timer: ReturnType<typeof setTimeout> | undefined
   /** True from a show call until the next hide call: the page can show a label. */
   private drawn = false
@@ -140,12 +144,24 @@ export class HeaderTip {
     this.timer = setTimeout(() => { void this.show(point) }, TIP_DELAY_MS)
   }
 
+  /**
+   * The text of a control changed: if its label shows, hide it and forget the point, so the next read of the hover
+   * check shows the new text after the delay, or nothing when the control has gone. Other labels stay.
+   * @param bar - the `data-bar` name of the control.
+   */
+  refresh(bar: string): void {
+    if (this.bar !== bar) return
+    this.point = undefined
+    this.hide()
+  }
+
   /** Hide the label and stop its wait: a click, a press, a choice, a hide of the window, or the end of the header. */
   hide(): void {
     clearTimeout(this.timer)
     this.timer = undefined
     this.hides += 1
     this.control = undefined
+    this.bar = undefined
     if (this.drawn) {
       this.drawn = false
       void this.run(HIDE_SCRIPT)
@@ -163,6 +179,7 @@ export class HeaderTip {
     const shown = await this.run(showScript(point)) as ShownTip | null
     if (hides !== this.hides || shown === null) return
     this.control = shown.control
+    this.bar = shown.bar
     this.bottom = shown.bottom
     this.resize()
   }

@@ -453,10 +453,7 @@ export class DesktopHostProcess {
       }
       else if (message.type === 'platform-session') this.options.onPlatformSession?.(message.session)
       // berberine-trim: added branch; safe_host.port.
-      else if (message.type === 'berberine-mcp') {
-        if (message.mcp === null) this.options.onWatchers?.({})
-        this.options.onMcp?.(message.mcp)
-      }
+      else if (message.type === 'berberine-mcp') this.options.onMcp?.(message.mcp)
       // berberine-trim: added branch; agent_library.build_gate.render.
       else if (message.type === 'berberine-render-check') {
         const check = parseRenderCheckJob(message.check)
@@ -514,7 +511,6 @@ export class DesktopHostProcess {
       child.once('close', (code, signal) => {
         // berberine-trim: safe_host.port. Electron main keeps the port file across a Host restart; the gap answers 503.
         // removeDeadMcpPortFile(child.pid, this.environment)
-        this.options.onWatchers?.({})
         this.options.onMcp?.(null)
         const suffix = this.stderr.trim() === '' ? '' : `: ${this.stderr.trim()}`
         // berberine-trim: widget_phase2.isolation.blame. The exit failure carries the child pid, so the supervisor

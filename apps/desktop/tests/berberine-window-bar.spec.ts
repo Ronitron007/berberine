@@ -413,5 +413,9 @@ it('keeps current listening agents through a bar reload and ignores other slugs'
   expect(contents.send).not.toHaveBeenCalled()
   contents.emit('did-finish-load')
   expect(f.state()).toMatchObject({ watching: true, watcherLabel: 'Hermes', watcherTip: 'Listening: Hermes' })
+  // After the MCP row goes, a header that loads again starts with no listeners.
+  f.bars.setWatchers({})
+  contents.emit('did-finish-load')
+  expect(f.state()).toMatchObject({ watching: false, watcherLabel: '', watcherTip: '' })
   f.bars.stop()
 })
