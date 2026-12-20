@@ -769,7 +769,8 @@ async function libraryPart(call, slugs) {
   check('the template sets catalog to the id of the example child, and the example library extends the library of the shell with one component',
     text('src/index.ts')?.includes(`catalog: '${LIBRARY_SLUG}@1'`) === true && text('page/child.tsx')?.includes(`export const CATALOG_ID = '${LIBRARY_SLUG}@1'`) === true && text('page/library.tsx')?.includes("from '@berberine/shell/library'") === true && text('page/library.tsx')?.includes('widgetLibrary.extend(') === true,
     JSON.stringify(answer.body?.nextStep))
-  const retired = await call('library_template', { slug: LIBRARY_SLUG })
+  // The client of the SDK throws for a tool that the server does not list, and an older client gives isError.
+  const retired = await call('library_template', { slug: LIBRARY_SLUG }).catch((error) => ({ isError: true, body: String(error?.message ?? error) }))
   check('the tool library_template is gone', retired.isError === true, JSON.stringify(retired.body))
 
   const dir = await templateBundle(call, LIBRARY_SLUG, join(work, 'agent', LIBRARY_SLUG))
