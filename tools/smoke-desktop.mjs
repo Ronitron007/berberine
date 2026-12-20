@@ -231,6 +231,7 @@ import { linuxGroupWatcherSource, linuxListenPorts } from './smoke-desktop-linux
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 import { capturePageRetry, composeShot, decodePng, oneColor, pixelDiff } from './smoke-capture.mjs'
 import { checkUiSdkParts } from './ui-sdk-parts.mjs'
+import { checkSubscriptions } from './smoke-subscriptions.mjs'
 import { checkKeys } from './smoke-desktop-keys.mjs'
 import { checkSwitcher } from './smoke-switcher.mjs'
 import { checkMainRows } from './smoke-main-rows.mjs'
@@ -737,6 +738,7 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'watchdog') failed = await checkHostWatchdog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_HOST_RESTART === 'mcp-port') failed = await checkMcpPortOwner(deadline)
         if (failed === undefined && (process.env.DSH_SMOKE_CREATE ?? '') !== '') failed = await checkCreate(deadline)
+        if (failed === undefined && process.env.DSH_SMOKE_SUBSCRIPTIONS === '1') failed = await checkSubscriptions({ deadline, temp, mcpTool, findWidgetPage, pollWidget, note })
         if (failed === undefined && process.env.DSH_SMOKE_CANVAS === '1') failed = await checkCanvas(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_LOG === '1') failed = await checkLog(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_STARTUP === '1') failed = await checkStartup(deadline)
@@ -5175,7 +5177,8 @@ async function checkMainKit(target, deadline) {
  */
 function checkOldProfile() {
   const bundles = JSON.parse(readFileSync(join(desktopProfile, 'package.json'), 'utf8')).dsh?.profile?.bundles
-  const logged = readFileSync(logPath, 'utf8').includes('berberine-profile: added the template bundles @berberine/widget-main to ')
+  const added = PROFILE_BUNDLES.filter((bundle) => !OLD_PROFILE_BUNDLES.includes(bundle))
+  const logged = readFileSync(logPath, 'utf8').includes(`berberine-profile: added the template bundles ${added.join(', ')} to `)
   note(`old profile bundles=${JSON.stringify(bundles)} logged=${String(logged)}`)
   if (JSON.stringify(bundles) !== JSON.stringify(PROFILE_BUNDLES)) return `old profile: the bundles are ${JSON.stringify(bundles)}`
   return logged ? undefined : 'old profile: Electron main did not log the added bundle'

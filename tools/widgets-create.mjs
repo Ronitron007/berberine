@@ -718,7 +718,7 @@ const LIBRARY_SLUG = 'create-library'
 const LIBRARY_FILES = ['page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']
 /** The line of the template definition that the catalog goes after. */
 const TITLE_LINE = "    title: '__TITLE__',"
-/** The text of the example Note in the program of the window part. */
+const LIBRARY_BRIEF = { summary: 'A widget with a custom note', needs: ['Render a short note inside the card'] }
 const LIBRARY_NOTE = 'the example component of library_template'
 /** The bundle folders of the window part, written by libraryPart while the host runs. */
 const libraryWindow = { wrong: '', note: '' }
@@ -729,7 +729,7 @@ const libraryWindow = { wrong: '', note: '' }
  */
 async function libraryBundle(call, slug, dir, { catalog = false, program = (text) => text } = {}) {
   const template = (await call('widget_template', { slug, title: 'Library check' })).body?.files ?? []
-  const page = (await call('library_template', { slug })).body?.files ?? []
+  const page = (await call('library_template', { slug, brief: LIBRARY_BRIEF })).body?.files ?? []
   if (page.length !== LIBRARY_FILES.length) throw new Error(`library_template gave ${String(page.length)} files for ${slug}`)
   const source = template.find((file) => file.path === 'src/index.ts')?.text ?? ''
   const titleLine = TITLE_LINE.replace('__TITLE__', 'Library check')
@@ -758,7 +758,7 @@ async function libraryPart(call, slugs) {
     JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && library?.on === true && library?.setting === 'modes.library' && JSON.stringify(library?.tools) === JSON.stringify(['library_template']),
     JSON.stringify(modes))
 
-  const answer = await call('library_template', { slug: LIBRARY_SLUG })
+  const answer = await call('library_template', { slug: LIBRARY_SLUG, brief: LIBRARY_BRIEF })
   const files = answer.body?.files ?? []
   const text = (path) => files.find((file) => file.path === path)?.text
   check('library_template gives five files: the three fixed files of the template, and the example child and library',
@@ -799,7 +799,7 @@ async function libraryPart(call, slugs) {
   check('with modes.library false, berberine_modes shows library off and create on',
     shown.find((mode) => mode.name === 'library')?.on === false && shown.find((mode) => mode.name === 'create')?.on === true, JSON.stringify(shown))
   const refused = {
-    library_template: await call('library_template', { slug: LIBRARY_SLUG }),
+    library_template: await call('library_template', { slug: LIBRARY_SLUG, brief: LIBRARY_BRIEF }),
     'widget_install of a bundle with page/': await call('widget_install', { dir: otherDir }),
     'widget_install of the installed page': await call('widget_install', { dir }),
     'widget_reload of a slug with page/': await call('widget_reload', { slug: LIBRARY_SLUG }),
@@ -834,7 +834,7 @@ async function libraryPart(call, slugs) {
     JSON.stringify(plain.body?.error ?? plain.body?.gates?.map((gate) => gate.gate)))
   const guide = await call('widget_guide', { mode: 'library' })
   check('with library off, widget_guide with mode library still answers, with the list of the parts',
-    !guide.isError && guide.body?.guide?.includes('\n- stat.tsx: Stat.') === true,
+    !guide.isError && guide.body?.guide?.split('\n').includes('- stat.tsx') === true && guide.body.guide.includes('library_template with brief'),
     JSON.stringify(guide.body?.error ?? guide.body?.guide?.length))
   rmSync(settingsFile)
 
