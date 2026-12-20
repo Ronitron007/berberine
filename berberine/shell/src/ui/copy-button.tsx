@@ -32,7 +32,7 @@ const SHOWN = { copied: 2000, failed: 5000 };
  * A button that copies a text, and shows that it did.
  * @match-words copy button, copy to clipboard, copy text, copied feedback
  * @match-none it is a plain button; the copy action needs handler analysis.
- * @program later: programs.controls
+ * @program Button
  */
 function CopyButton({ text, label = "Copy", hideLabel = false, variant = "outline", disabled = false, className }: CopyButtonProps) {
   const [result, setResult] = useState<{ is: keyof typeof SHOWN } | null>(null);

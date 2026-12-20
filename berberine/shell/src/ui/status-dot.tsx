@@ -31,7 +31,7 @@ const TONES = {
  * A small dot that tells a state with its colour, beside a label. A change of the state is silent. Use a StatusLine for a change that a screen reader must hear.
  * @match-words status dot, health dot, online dot, state light
  * @match-none no tag, role, or type marks a status dot; it is a styled span.
- * @program later: programs.facts
+ * @program StatusDot
  */
 function StatusDot({ label, showLabel = false, tone = "default", pulse = false, className }: StatusDotProps) {
   return (

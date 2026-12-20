@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@berberine/shell": "workspace:*",
+    "@openuidev/react-lang": "1.0.1",
     "@storybook/addon-docs": "11.0.6",
     "@storybook/react-vite": "11.0.6",
     "@tailwindcss/vite": "4.3.3",

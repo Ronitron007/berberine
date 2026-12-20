@@ -23,7 +23,7 @@
     "src/charts-impl.tsx"
   ],
   "scripts": {
-    "build": "vite build && tsx scripts/guide.ts && tsx scripts/parts.ts && tsx scripts/slot-catalog.ts",
+    "build": "tsx scripts/icons.ts && vite build && tsx scripts/guide.ts && tsx scripts/parts.ts && tsx scripts/slot-catalog.ts",
     "skins": "tsx scripts/skins.ts"
   },
   "dependencies": {

@@ -57,7 +57,7 @@ function initialsOf(name: string): string {
  * A small square mark for a person or a model: a picture, an icon, or the initials.
  * @match-words avatar, profile picture, user icon, initials badge
  * @match-none no tag, role, or type marks a picture or initials mark; it is a styled span or image.
- * @program later: programs.facts
+ * @program none: Rohan left it out of programs on 2026-12-20. A Message still draws one for its author.
  */
 function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = false, className }: AvatarProps) {
   return (

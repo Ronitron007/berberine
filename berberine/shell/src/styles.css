@@ -28,6 +28,8 @@
 @source "./";
 /* Tailwind also reads the folder of the Vite root. The saved HTML of the old programs must not put its classes in the sheet. */
 @source not "../tests/fixtures";
+/* The icon data holds Lucide names, such as "table" and "underline", which are also Tailwind classes. */
+@source not "./program/icon-data.json";
 /* The core's state views use the utility classes `text-xs underline` (agent_library.main_split). */
 @source "../../widget-kit/src";
 
