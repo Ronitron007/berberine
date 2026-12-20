@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.9",
+    "date": "2026-12-20",
+    "notes": "Widget headers now show which agents are listening for your input. Agents can add and update controls in a widget’s Slot without reinstalling it, and get confirmation when the widget shows the change. Updated widget guides explain how agents can keep listening for input and build controls on demand."
+  },
+  {
     "version": "0.3.8",
     "date": "2026-12-19",
     "notes": "Kit matching (Ask first and Scan at install) is now on by default so new installs get matched widget kit parts and install-time hints out of the box. You can still turn either switch off in Settings."
