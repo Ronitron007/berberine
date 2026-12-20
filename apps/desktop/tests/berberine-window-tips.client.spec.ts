@@ -15,7 +15,7 @@ const fake = vi.hoisted(() => ({
   page: new Map<string, (event: unknown, value: unknown) => void>(),
   /** The header view of the test, and its webContents: the only sender of the preload. */
   view: undefined as { bounds: { x: number; y: number; width: number; height: number } } | undefined,
-  contents: undefined as (import('node:events').EventEmitter & { mainFrame: unknown }) | undefined,
+  contents: undefined as (import('node:events').EventEmitter & { mainFrame: unknown, executeJavaScript: (code: string) => Promise<unknown> }) | undefined,
 }))
 
 vi.mock('electron', async () => {
@@ -153,8 +153,9 @@ function make() {
   bars.cursorPoint = () => cursor
   bars.attach('sample', window as never, new EventEmitter() as never, { layer: 'top', title: 'Sample' })
   const view = fake.view
-  if (view === undefined || fake.contents === undefined) throw new Error('the bars made no header view')
-  fake.contents.emit('did-finish-load')
+  const contents = fake.contents
+  if (view === undefined || contents === undefined) throw new Error('the bars made no header view')
+  contents.emit('did-finish-load')
   bars.watch()
   /** Put the mouse on a point of the window, in points of the window, and let one hover check read it. */
   const pointAt = async (point: { x: number; y: number }) => {
@@ -167,7 +168,7 @@ function make() {
     const { x, y, width, height } = at(name).getBoundingClientRect()
     await pointAt({ x: x + width / 2, y: y + height / 2 })
   }
-  return { owner, bars, window, view, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
+  return { owner, bars, window, view, contents, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
 }
 
 /** The label as it shows: its text and its rect, or null while it hides. */
@@ -315,7 +316,7 @@ it('drops a presence label still being found when the listeners end', async () =
   f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
   await f.pointAt({ x: 163, y: 10 })
   // Hold the answer of the first label script, as a slow renderer would, while its result is already decided.
-  const contents = fake.contents as unknown as { executeJavaScript: (code: string) => Promise<unknown> }
+  const { contents } = f
   const run = contents.executeJavaScript
   let release = () => {}
   contents.executeJavaScript = (code) => {
