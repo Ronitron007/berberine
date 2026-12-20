@@ -251,7 +251,7 @@ No package or SDK part holds a tool call until an event of the app.
 
 4. On `changed`, read the widget again and act. Keep the new cursor.
 
-5. On `timeout`, call `widget_await` again from the cursor of the result.
+5. On `timeout`, call `widget_await` again at once from the cursor of the result. Keep the loop until the task is done or the user says stop ([`listen_loop`](widget-listen-loop.md)).
 
 6. On `reset`, read `widget_list` and the widget again. Then wait from the new cursor.
 

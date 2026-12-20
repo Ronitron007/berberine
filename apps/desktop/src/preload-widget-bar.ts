@@ -60,6 +60,14 @@ function applyMark(name: string, on: boolean): void {
 function apply(): void {
   const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')
   if (bar === null || state === undefined) return
+  bar.dataset.watching = String(state.watching)
+  const presence = control('presence')
+  if (presence !== null) {
+    presence.dataset.tip = state.watcherTip
+    presence.setAttribute('aria-label', state.watcherTip)
+  }
+  const harness = control('harness')
+  if (harness !== null && harness.textContent !== state.watcherLabel) harness.textContent = state.watcherLabel
   bar.dataset.layer = state.layer
   bar.dataset.locked = String(state.locked)
   bar.dataset.menu = String(state.menu)

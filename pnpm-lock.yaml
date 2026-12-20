@@ -1807,6 +1807,9 @@ importers:
 
   berberine/widgets:
     dependencies:
+      '@berberine/shell':
+        specifier: workspace:*
+        version: link:../shell
       '@deepseek-ai/dsh-home-paths':
         specifier: workspace:*
         version: link:../../packages/util/home-paths
@@ -1822,6 +1825,9 @@ importers:
       '@deepseek-ai/schemastery':
         specifier: link:../../vendor/schemastery
         version: link:../../vendor/schemastery
+      '@openuidev/lang-core':
+        specifier: 1.0.1
+        version: 1.0.1(@modelcontextprotocol/sdk@1.31.0(supports-color@9.4.0)(zod@4.6.6))(zod@4.6.6)
       zod:
         specifier: 4.6.6
         version: 4.6.6

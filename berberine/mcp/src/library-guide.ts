@@ -55,7 +55,7 @@ A file in page/ may import only: ${ALLOWED_TEXT}, and files in page/.
 
 ## The parts of the widget kit
 
-Build each control of the page from these parts. Then the widgets look and act the same, there are fewer bugs, and there is less code to write. Write a part of your own only for what is not here.
+Reuse these controls for consistent behaviour. Write your own only when none fits.
 - Import a part by its file: import { Stat } from '@berberine/shell/ui/stat.tsx'.
 - Before you use a part, call widget_guide with mode "library" and parts, for example ["stat", "list"]. It gives the props.
 - Your component owns each value. A part shows the value that you give it, and calls back when a person changes it, for example onValueChange.
@@ -112,7 +112,7 @@ The program reads the state with a Query and gives it to the component:
 
 ## Build a whole app on a page
 
-One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. For a list that opens a detail, show the List or the detail in the same place. Keep what the agent must see in the host state, and only the state of the view in React. It must work in a window of 320 px.
+One component of your own for the whole widget is fine, for example App(s.items). Build it from the parts: Page keeps a top and a bottom in place, and Empty shows that there is nothing. Follow the rules of design in this answer for the layout and the words. Keep what the agent must see in the host state, and only the state of the view in React.
 
 ## The page gates
 
@@ -134,9 +134,7 @@ Its warnings: the body has no height, the content is wider than the window, and 
 
 ## See the page
 
-- widget_screenshot gives an image of the window. Look at it after each install.
 - widget_describe gives the state, and source, the folder of the files. widget_call changes the state.
-- The app puts a header of 28 px with the title above the page, so the page does not show the title again.
 - When the page fails two times in 60 s, its window shows the shared page with a notice. Fix it and install again.
 `
 

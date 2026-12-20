@@ -48,7 +48,7 @@ beforeAll(async () => {
 
 /** The state message of Electron main, with the base of an unlocked window on top, with the mouse over it. */
 const setState = (change: Record<string, unknown> = {}): void => {
-  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', locked: false, menu: false, hover: true, focused: true, ...change })
+  ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: true, ...change })
 }
 
 beforeEach(() => {
@@ -60,12 +60,12 @@ beforeEach(() => {
 
 describe('the header preload', () => {
   it('shows the title, the mark, the hover, the focus, and the menu that Electron main sends', () => {
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', locked: false, menu: false, hover: true, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: false })
     const bar = document.querySelector<HTMLElement>('[data-berberine-bar]')!
     expect(at('title').textContent).toBe('Counter')
     expect(dataOf(bar)).toMatchObject({ layer: 'top', menu: 'false', hover: 'true', focused: 'false' })
     expect(at('layer').getAttribute('aria-checked')).toBe('true')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', locked: false, menu: true, hover: false, focused: true })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'normal', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: true, hover: false, focused: true })
     expect(dataOf(bar)).toMatchObject({ layer: 'normal', menu: 'true', hover: 'false', focused: 'true' })
     expect(at('layer').getAttribute('aria-checked')).toBe('false')
     expect(at('more').getAttribute('aria-expanded')).toBe('true')
@@ -75,7 +75,7 @@ describe('the header preload', () => {
     // A bad message changes nothing.
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top' })
     expect(bar.dataset.layer).toBe('normal')
-    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', locked: false, menu: false, hover: false, focused: false })
+    ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false })
   })
 
   it('minimises at the first click of the window button, and its double click does not reach the drag area', () => {

@@ -41,6 +41,7 @@ function expected(skin: 'light' | 'dark'): Record<string, string> {
     '--secondary': values['dsw-alias-label-secondary']!,
     '--muted': values['dsw-alias-label-tertiary']!,
     '--line': values['dsw-alias-border-l1']!,
+    '--success': values['bb-success-text']!,
     '--hover': values['dsw-alias-interactive-bg-hover']!,
   }
 }

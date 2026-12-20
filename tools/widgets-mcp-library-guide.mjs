@@ -22,16 +22,18 @@ export async function libraryGuidePart(client, body, check) {
     gates: ['page-files', 'page-types', 'page-build', 'page-render', 'render-error', 'not-ready', 'lost-core-styles', 'wrong-catalog', 'load-failed', 'no height', 'wider than the window'].every((word) => lText.includes(word)),
     see: lText.includes('widget_describe') && lText.includes('window'),
     create: lText.includes('widget_guide with mode "create"') && !lText.includes('interface WidgetContext'),
+    // agent_library.guide.design: the design rules come in a field of their own.
+    design: (libraryGuide?.design ?? '').startsWith('# Designing a widget'),
     // skins.agents: one short line sends the agent to the skin tokens that page/styles.css lists.
     skin: lText.includes('only the skin tokens') && lText.includes('page/styles.css lists them'),
   }
-  const kitLines = [...lText.matchAll(/^- ([a-z-]+)\.tsx(?=[:.] )(.*)$/gmu)]
+  const kitLines = [...lText.matchAll(/^- ([a-z0-9-]+)\.tsx$/gmu)]
   const written = lText.length - kitLines.reduce((sum, [line]) => sum + line.length + 1, 0)
   check('widget_guide with mode library gives the page guide with each part, in at most 8,000 characters without the list of the parts', !libraryGuide?.error && lText.length > 0 && written <= 8000 && Object.values(parts).every(Boolean),
     `${String(written)} characters, and ${String(lText.length)} with the list, parts ${JSON.stringify(parts)}`)
   // closable-tabs-item.tsx is a piece of closable-tabs.tsx, marked @internal.
   const kitFiles = readdirSync(UI).filter((file) => file.endsWith('.tsx') && file !== 'closable-tabs-item.tsx').map((file) => file.slice(0, -4)).sort()
-  check('widget_guide with mode library lists each part of the widget kit, with a line that says what it is for', kitFiles.length > 40 && JSON.stringify(kitLines.map(([, name]) => name)) === JSON.stringify(kitFiles) && kitLines.every(([, , line]) => /\. [A-Z].*\.$/u.test(line)),
+  check('widget_guide with mode library lists each kit filename once in sorted order and requests a component brief', kitFiles.length > 40 && JSON.stringify(kitLines.map(([, name]) => name)) === JSON.stringify(kitFiles) && lText.includes('library_template with brief: { summary, needs }'),
     `missing ${kitFiles.filter((file) => !kitLines.some(([, name]) => name === file)).join(', ') || 'none'}`)
   const asked = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'library', parts: ['stat', '@berberine/shell/ui/list.tsx', 'no-part'] } }))
   check('widget_guide with parts gives the props of those parts and no guide, and names the parts when one is unknown',
