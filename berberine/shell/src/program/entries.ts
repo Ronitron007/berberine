@@ -17,6 +17,7 @@ import { BarChart, Heatmap, LineChart, Series } from './charts.tsx'
 import { Button, Checkbox, ChipGroup, Combobox, Composer, Input, Select, Slider } from './controls.tsx'
 import { Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
 import { Icon } from './icon.tsx'
+import { Stage } from './stage.tsx'
 import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
 
 type Entry = LibraryDefinition['components'][number]
@@ -56,7 +57,7 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
     },
     {
       name: 'Table and charts',
-      entries: [Table, Col, BarChart, LineChart, Series, Heatmap],
+      entries: [Table, Col, BarChart, LineChart, Series, Heatmap, Stage],
       notes: [],
     },
   ]
