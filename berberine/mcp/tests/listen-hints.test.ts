@@ -8,7 +8,23 @@ describe('listen_loop.hints', () => {
   it('tells the agent to tell the user in plain words before it listens, and never to name the tool to the user', () => {
     expect(LISTEN_HINT).toContain('tell the user in plain words')
     expect(LISTEN_HINT).toContain('Never name widget_await to the user')
-    expect(LISTEN_HINT).toContain('helper agent')
+  })
+
+  it.each([
+    ['connect', SERVER_INSTRUCTIONS],
+    ['tool description', AWAIT_DESCRIPTION],
+    ['interact guide', INTERACT_GUIDE],
+    ['install and reload', LISTEN_HINT],
+    ['describe with a Slot', useHint(true)],
+    ['describe without a Slot', useHint(false)],
+  ])('explains who wakes the main agent and who answers in %s', (_, text) => {
+    expect(text).toContain('lower-cost model')
+    expect(text).toContain('background sub-agent')
+    expect(text).toContain('wake the main agent with the change and cursor')
+    expect(text).toContain('keep your turn open')
+    expect(text).toContain('call widget_await yourself')
+    expect(text).toContain('reply in the widget')
+    expect(text).toContain('resume from the returned cursor')
   })
 
   it('points to the Slot, and to adding one when the widget has none', () => {
@@ -24,6 +40,15 @@ describe('listen_loop.hints', () => {
       expect(text).toContain('the task is done')
     }
     expect(INTERACT_GUIDE).toContain('## Keep listening')
+  })
+
+  it('points listeners to the result fields for a matching event', () => {
+    for (const text of [AWAIT_DESCRIPTION, INTERACT_GUIDE]) {
+      expect(text).toContain('result.status')
+      expect(text).toContain('"changed"')
+      expect(text).toContain('result.changes')
+      expect(text).toContain('result.cursor')
+    }
   })
 
   it('names no look action in the Slot guide', () => {

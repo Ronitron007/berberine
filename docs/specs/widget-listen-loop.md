@@ -22,16 +22,16 @@ The rule is in four places that an agent reads: the server instructions, the des
 
 ## The helper agent `listen_loop.helper`
 
-Each round of the loop costs a turn of the agent's model. An idle round in a big model costs too much. The guide tells an agent whose client can run a sub-agent in the background to give the loop to a small, cheaper model. The helper calls `widget_await` until a change matches, then returns that change and the cursor. The main agent acts, then starts the helper again from that cursor.
+When the client can wake the main agent, a background sub-agent running a lower-cost model holds `widget_await` and renews timeouts silently. When `result.status === "changed"`, it wakes the main agent with `result.changes` and `result.cursor`. A process that only logs events cannot deliver messages. If the client lacks this handoff, the main agent keeps its turn open and waits directly.
 
-This is advice only. The server does not know which model calls it, and needs no change for it.
+The main agent reads the widget, answers each new message in the widget, and resumes the wait from the returned cursor. This includes input received while it was replying. On reset, get a fresh cursor before reading the widget again. The [header indicator](header-presence.md) shows a held wait or its grace period. It cannot confirm that the main agent received the change.
 
 ## Tell before listening `listen_loop.ask`
 
 The operator: a user should never know what `widget_await` is. When a widget takes the user's input, the agent tells the user and starts listening.
 
 1. When an agent installs, changes, or uses a widget that takes input from the user, such as typed text or a press, it tells the user in plain words, as to someone who knows nothing about listening, that it is starting to watch the widget for them, and to say if that is a problem.
-2. Then it starts the loop, in a small, cheap helper agent if it can. It never names `widget_await` to the user.
+2. Then it starts the loop as described in `listen_loop.helper`. It never names `widget_await` to the user.
 
 ## Hints where agents meet them `listen_loop.hints`
 
