@@ -13,8 +13,8 @@ import { Progress } from '../components/progress.tsx'
 import { Separator } from '../components/separator.tsx'
 import { Col, Table } from '../components/table.tsx'
 import { TextContent } from '../components/text-content.tsx'
-import { BarChart, LineChart, Series } from './charts.tsx'
-import { Button, Checkbox, Combobox, Input, Select, Slider } from './controls.tsx'
+import { BarChart, Heatmap, LineChart, Series } from './charts.tsx'
+import { Button, Checkbox, ChipGroup, Combobox, Composer, Input, Select, Slider } from './controls.tsx'
 import { Avatar, ClampedText, Empty, KeyValue, Message, Skeleton, Stat, StatusDot, StatusLine, Text, TimeText } from './facts.tsx'
 import { Icon } from './icon.tsx'
 import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
@@ -45,18 +45,18 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
     },
     {
       name: 'Controls',
-      entries: [Button, Input, Checkbox, Select, Combobox, Slider],
+      entries: [Button, Input, Checkbox, Select, Combobox, Slider, ChipGroup, Composer],
       notes: [
-        'Select, Combobox, and Slider share these arguments:',
+        'Select, Combobox, Slider, and ChipGroup share these arguments:',
         '- value: what the control shows, a $variable or a Query field.',
         '- action: runs after a change.',
         '- choice: a $variable that gets the new value before action runs. A Mutation reads it.',
-        '- options, of Select and Combobox: strings, or {value, label} objects.',
+        '- options, of Select, Combobox, and ChipGroup: strings, or {value, label} objects.',
       ],
     },
     {
       name: 'Table and charts',
-      entries: [Table, Col, BarChart, LineChart, Series],
+      entries: [Table, Col, BarChart, LineChart, Series, Heatmap],
       notes: [],
     },
   ]

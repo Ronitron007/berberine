@@ -1,25 +1,8 @@
-import { Renderer } from '@openuidev/react-lang'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, userEvent, waitFor } from 'storybook/test'
-import { widgetLibrary } from '@berberine/shell/library'
+import { Program } from './program.tsx'
 
-// The entries of the facts and content parts (`kit_in_programs.entries.facts`), each drawn from an OpenUI program with the
-// library of the shared page, as an agent writes it. A program error goes to the console, so the check of the Storybook
-// fails on it.
-
-interface ProgramProps {
-  /** The OpenUI program. */
-  text: string
-}
-
-/** Draws one program with the library of the shared page. */
-function Program({ text }: ProgramProps) {
-  return (
-    <Renderer.Root response={text} library={widgetLibrary} onError={(errors) => { for (const error of errors) console.error(`program error: ${error.message}`) }}>
-      <Renderer.Content />
-    </Renderer.Root>
-  )
-}
+// The entries of the facts and content parts (`kit_in_programs.entries.facts`), each drawn from an OpenUI program.
 
 export default { title: 'Programs/Facts', component: Program } satisfies Meta<typeof Program>
 type Story = StoryObj<typeof Program>

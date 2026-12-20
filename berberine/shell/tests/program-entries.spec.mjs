@@ -1,5 +1,5 @@
 /**
- * The check of the entries of programs (`kit_in_programs`, unit `programs.facts` of docs/plans/kit-in-programs.md). Each
+ * The check of the entries of programs (`kit_in_programs`, units `programs.facts` and `programs.controls` of docs/plans/kit-in-programs.md). Each
  * program renders with the real renderer of OpenUI and the library of the shared page. Each new entry draws with no program
  * error, and each new argument of an old entry shows. An Icon draws the shapes of its Lucide name, and a name that Lucide
  * does not have draws nothing and logs the name. A press on a ListRow from @Each runs the action of that row. A text in the
@@ -41,13 +41,13 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-/** Renders a program. Gives the page and the program errors, which `errors` keeps up to date. */
-async function draw(text) {
+/** Renders a program, with the host calls of `toolProvider` if it is given. Gives the page and the program errors, which `errors` keeps up to date. */
+async function draw(text, toolProvider) {
   const page = document.body.appendChild(document.createElement('div'))
   const errors = []
   root = createRoot(page)
   await act(async () => {
-    root.render(h(Renderer.Root, { response: text, library: widgetLibrary, onError: (found) => { errors.splice(0, Infinity, ...found) } }, h(Renderer.Content)))
+    root.render(h(Renderer.Root, { response: text, library: widgetLibrary, toolProvider, onError: (found) => { errors.splice(0, Infinity, ...found) } }, h(Renderer.Content)))
   })
   return { page, errors }
 }
@@ -243,6 +243,122 @@ $made = "no"`)
     const cells = [...page.querySelectorAll('tbody tr')].map((row) => [...row.querySelectorAll('td')])
     expect(cells[0][1].querySelector('[data-slot=badge][data-variant=success]')?.textContent).toBe('Ready')
     expect(cells.map((row) => row.map((cell) => cell.textContent))).toEqual([['Ada', 'Ready', '3'], ['Grace', 'Away', '0']])
+  })
+})
+
+/** A host that keeps the arguments of each call, and refuses the tool `refuse`. A Query of the tool `state` gets `state`. */
+function host(state = {}) {
+  const calls = []
+  return {
+    calls,
+    callTool: ({ name: tool, arguments: args }) => {
+      calls.push([tool, args])
+      return tool === 'refuse' ? Promise.reject(new Error('refused')) : Promise.resolve({ content: [], structuredContent: state })
+    },
+  }
+}
+
+/** Types a text into a field the way a person does, so React sees the change. */
+async function type(field, text) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set
+  await act(async () => {
+    setter.call(field, text)
+    field.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+describe('the controls of programs.controls', () => {
+  it('Button: an icon before the label', async () => {
+    const { page, errors } = await draw('root = Card([Button("Remind me", null, "outline", null, "bell")])')
+    const bell = await until(() => page.querySelector('button[data-brne=button] svg[data-icon=bell]'))
+    expect(errors).toEqual([])
+    expect(bell.closest('button').textContent).toBe('Remind me')
+  })
+
+  it('Button with confirm: the first press asks, and only the second press runs the action', async () => {
+    const { page, errors } = await draw('root = Card([Button("Delete", Action([@Set($gone, "yes")]), "ghost", null, "trash-2", true), Text("Gone " + $gone)])')
+    const button = await until(() => page.querySelector('button[data-brne=confirm-button]'))
+    expect(errors).toEqual([])
+    await press(button)
+    expect(button.textContent).toContain('Delete?')
+    expect(page.textContent).not.toContain('Gone yes')
+    // A second press within half a second is part of a double-click, so the test waits past it.
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 600) }) })
+    await press(button)
+    expect(page.textContent).toContain('Gone yes')
+  })
+
+  it('Button with copy: a press copies the text, and the button says so', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    const { page, errors } = await draw('root = Card([Button("Copy link", null, null, null, null, null, "https://example.com/a")])')
+    const button = await until(() => page.querySelector('button[data-brne=copy-button]'))
+    expect(errors).toEqual([])
+    await press(button)
+    expect(writeText).toHaveBeenCalledWith('https://example.com/a')
+    await until(() => (button.textContent.includes('Copied') ? button : undefined))
+  })
+
+  it('ChipGroup with a $variable: each press turns a chip on or off', async () => {
+    const { page, errors } = await draw('$tags = ["Bug"]\nroot = Card([ChipGroup("Tags", ["Bug", "Idea", "Docs"], $tags), Text("On: " + @Count($tags))])')
+    const chips = await until(() => { const found = page.querySelectorAll('[data-brne=chip]'); return found.length === 3 ? [...found] : undefined })
+    expect(errors).toEqual([])
+    expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false'])
+    await press(chips[2])
+    expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true'])
+    expect(page.textContent).toContain('On: 2')
+  })
+
+  it('ChipGroup with a Query field and a choice: the Mutation gets the new value', async () => {
+    const provider = host({ tags: ['Idea'] })
+    const { page, errors } = await draw(`s = Query("state", {}, {tags: []})
+save = Mutation("setTags", {tags: $picked})
+root = Card([ChipGroup("Tags", ["Bug", "Idea"], s.tags, Action([@Run(save)]), $picked)])`, provider)
+    const chips = await until(() => { const found = page.querySelectorAll('[data-brne=chip][aria-pressed=true]'); return found.length === 1 ? [...page.querySelectorAll('[data-brne=chip]')] : undefined })
+    expect(errors).toEqual([])
+    await press(chips[0])
+    await vi.waitFor(() => { expect(provider.calls.filter(([tool]) => tool === 'setTags')).toEqual([['setTags', { tags: ['Bug', 'Idea'] }]]) })
+  })
+
+  it('Composer: a send that ends well empties the box, and the Mutation gets the text', async () => {
+    const provider = host()
+    const { page, errors } = await draw(`$draft = ""
+post = Mutation("post", {text: $draft})
+root = Card([Composer("Message", $draft, Action([@Run(post)]), "Write a message")])`, provider)
+    const box = await until(() => page.querySelector('[data-brne=composer] textarea'))
+    expect(errors).toEqual([])
+    await type(box, 'Hello there')
+    await press(page.querySelector('button[data-brne=composer-send]'))
+    await vi.waitFor(() => { expect(box.value).toBe('') })
+    expect(provider.calls.filter(([tool]) => tool === 'post')).toEqual([['post', { text: 'Hello there' }]])
+    expect(page.querySelector('[data-brne=composer-problem]')).toBeNull()
+  })
+
+  it('Composer: after a refusal the text stays, and the box says that it was not sent', async () => {
+    const { page, errors } = await draw(`$draft = ""
+post = Mutation("refuse", {text: $draft})
+root = Card([Composer("Message", $draft, Action([@Run(post)]))])`, host())
+    const box = await until(() => page.querySelector('[data-brne=composer] textarea'))
+    expect(errors).toEqual([])
+    await type(box, 'Keep me')
+    await press(page.querySelector('button[data-brne=composer-send]'))
+    const problem = await until(() => page.querySelector('[data-brne=composer-problem]'))
+    expect(problem.textContent).toBe('The text was not sent.')
+    expect(box.value).toBe('Keep me')
+  })
+
+  it('Heatmap: a cell for each value in a shade of its size, a dashed cell with no value, and the words of each cell', async () => {
+    const { page, errors } = await draw('root = Card([Heatmap("Commits by day", ["Mon", "Tue"], ["9", "10", "11"], [[0, 2, 4], [1, null, 4]], "commits")])')
+    expect(errors).toEqual([])
+    const map = page.querySelector('[data-brne=heatmap]')
+    expect(map.querySelector('caption').textContent).toBe('Commits by day')
+    const cells = [...map.querySelectorAll('[data-brne=heatmap-cell]')]
+    expect(cells.map((cell) => cell.getAttribute('title'))).toEqual([
+      'Mon, 9: 0 commits', 'Mon, 10: 2 commits', 'Mon, 11: 4 commits', 'Tue, 9: 1 commits', 'Tue, 10: no value', 'Tue, 11: 4 commits'])
+    expect(cells[0].style.backgroundColor).toContain('12%')
+    expect(cells[2].style.backgroundColor).toContain('100%')
+    expect(cells[4].style.backgroundColor).toBe('')
+    expect(map.querySelector('[data-brne=heatmap-key]').textContent).toBe('04 commits')
   })
 })
 

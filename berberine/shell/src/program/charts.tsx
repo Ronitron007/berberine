@@ -6,6 +6,7 @@ import { defineComponent } from '@openuidev/react-lang'
 import { Suspense, lazy } from 'react'
 import { z } from 'zod'
 import type { ChartProps } from '../charts-impl.tsx'
+import { Heatmap as UiHeatmap } from '../ui/heatmap.tsx'
 
 const SeriesSchema = z.object({ category: z.string(), values: z.array(z.number()) })
 export const Series = defineComponent({ name: 'Series', description: 'One named data series with values matching labels.', props: SeriesSchema, component: () => null })
@@ -21,4 +22,17 @@ export const BarChart = defineComponent({
 export const LineChart = defineComponent({
   name: 'LineChart', description: 'Line chart for trends over categories.', props: chartProps(),
   component: ({ props }) => <Suspense fallback={chartFallback}><LazyLine props={props satisfies ChartProps} /></Suspense>,
+})
+
+export const Heatmap = defineComponent({
+  name: 'Heatmap',
+  description: 'A grid of numbers as shades of one colour, such as activity by day and hour. values: one list for each row, with one number for each column, or null for no value. unit: a short unit after each number.',
+  props: z.object({
+    label: z.string(),
+    rows: z.array(z.string()),
+    columns: z.array(z.string()),
+    values: z.array(z.array(z.number().nullable())),
+    unit: z.string().optional(),
+  }),
+  component: ({ props }) => <UiHeatmap label={props.label} rows={props.rows} columns={props.columns} values={props.values} {...(props.unit == null ? {} : { unit: props.unit })} />,
 })

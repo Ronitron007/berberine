@@ -62,11 +62,19 @@ The arguments stand in the order of the program. A `?` marks an argument that ca
 | `number-input` | `NumberInput(label, value?, action?, choice?, min?, max?, step?, unit?)` |
 | `date-picker` | `DatePicker(label, value?, action?, choice?, range?, min?, max?)` |
 | `textarea` | `Textarea(label, value?, action?, choice?, placeholder?, rows?, help?, error?)` |
-| `composer` | `Composer(label, value, action, placeholder?, sendLabel?, note?, quote?, quoteRemove?)` |
-| `confirm-button` | `ConfirmButton(label, action, confirmLabel?, icon?, iconOnly?)` |
-| `copy-button` | `CopyButton(text, label?, iconOnly?)` |
+| `composer` | `Composer(label, value, action, placeholder?, sendLabel?, note?)` |
+| `confirm-button` | `Button(label, action, variant?, size?, icon?, confirm)`. With `confirm` true, the first press asks, and the second press runs the action. |
+| `copy-button` | `Button(label, null, variant?, size?, icon?, null, copy)`. A press copies the text `copy`. |
 | `prev-next` | `PrevNext(label, position, previous?, next?, now?, nowLabel?)` |
 | `player-bar` | `PlayerBar(label, playing, position, duration, toggle, seek?, choice?)` |
+
+On 2026-12-20 the operator kept `chip-group`, `composer`, and the two kinds of `Button` of this table for the unit `programs.controls`. A confirm button and a copy button are one `Button` entry: one entry for each button. The other rows of this table wait for his choice.
+
+### Charts `kit_in_programs.entries.charts`
+
+| Part | Entry |
+|---|---|
+| `heatmap` | `Heatmap(label, rows, columns, values, unit?)`. `values` has one list for each row, with one number or `null` for each column. One hue, from pale to full. The operator asked for it on 2026-12-20. |
 
 ### Frame and move `kit_in_programs.entries.frame`
 
@@ -85,7 +93,7 @@ A new argument stands after the old ones.
 
 | Entry | New |
 |---|---|
-| `Button` | `icon?`, `iconOnly?`, `disabled?`, the variant `"link"`, and the sizes `"xs"` and `"lg"` |
+| `Button` | `icon?`, `confirm?`, and `copy?` (built). `iconOnly?`, `disabled?`, the variant `"link"`, and the sizes `"xs"` and `"lg"` wait. |
 | `Input` | `action?`, which runs on Enter, and `choice?` |
 | `Checkbox` | `checked` also takes a `$variable`. |
 | `Stat` | `unit?`, `change?`, `tone?`, `size?` |

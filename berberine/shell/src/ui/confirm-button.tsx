@@ -40,7 +40,7 @@ const DOUBLE = 500;
  * A button that asks one time before it acts, such as to delete.
  * @match-words confirmation button, confirm delete, are you sure, two step button
  * @match-none it is a plain button; the two step ask needs handler analysis.
- * @program later: programs.controls
+ * @program Button
  */
 function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant = "outline", hideLabel = false, icon, disabled = false, className }: ConfirmButtonProps) {
   const [asking, setAsking] = useState(false);
