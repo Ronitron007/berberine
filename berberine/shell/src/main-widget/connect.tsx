@@ -244,7 +244,7 @@ export function ConnectAppsView({ apps, custom, refresh }: { apps: unknown, cust
       <p className="brnem-section-note">Connect adds berberine to a chat app. It writes the entry, or runs the command, that its row shows. The row shows Connected after the first call of the chat app.</p>
       <AgentSearch query={query} onQuery={setQuery} />
       {shown.length === 0 && (part === undefined || customRows(part.agents, query).length === 0) ? <p className="brnem-section-note" data-brne="connect-search-empty">No agent matches the search.</p> : null}
-      <ul className="brnem-settings-list">
+      <ul className="brnem-settings-list" tabIndex={0} aria-label="Chat apps">
         {shown.map((app) => <ConnectRow key={app.id} app={app} base={apps} refresh={refresh} now={now} />)}
         {part === undefined ? null : <CustomAgentsView part={part} namedIds={rows.map((app) => app.id)} query={query} refresh={refresh} now={now} base={custom} lastCall={(at) => lastCallText(at, now)} />}
       </ul>
