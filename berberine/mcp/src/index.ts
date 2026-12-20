@@ -44,6 +44,7 @@ import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
 import { hasSlot, shownAnswer } from './shown.ts'
+import { listRow } from './list-answer.ts'
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
 import { awaitMatcher, firstDeadSlug } from './await-filter.ts'
 import { AgentsSeen } from './agents-seen.ts'
@@ -771,10 +772,13 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }, tool(listInput, modesAnswer))
 
     mcp.registerTool('widget_list', {
-      description: 'List the live widgets: slug, title, state revision, program revision. Also gives a cursor for widget_changes.',
+      description: 'List the live widgets: slug, title, state revision, program revision. slot is true for a widget with a Slot, where you can draw controls at run time. shared names the queries that other widgets can subscribe to. links names the values that the widget gets from other widgets. Also gives a cursor for widget_changes. Call it before you make a widget: one that exists can fit.',
       inputSchema: lenient(listInput),
       annotations: { readOnlyHint: true },
-    }, tool(listInput, () => ({ cursor: widgets.cursor(), widgets: widgets.list().filter((widget) => widget.slug !== MAIN_SLUG) })))
+    }, tool(listInput, () => {
+      const deps = { describe: (slug: string) => widgets.describe(slug), state: (slug: string) => widgets.get(slug).data }
+      return { cursor: widgets.cursor(), widgets: widgets.list().filter((widget) => widget.slug !== MAIN_SLUG).map((widget) => listRow(widget, deps)) }
+    }))
 
     mcp.registerTool('widget_describe', {
       description: 'Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs) and its current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',

@@ -17,7 +17,7 @@ const LISTEN_HANDOFF = 'Use a lower-cost model as a background sub-agent only if
  * Server `instructions` sent at MCP `initialize` (`modes.instructions`). Clients read this once on connect, so it
  * holds only timeless protocol guidance and no mutable mode or settings state.
  */
-export const SERVER_INSTRUCTIONS = `When using Berberine, call berberine_modes first, then widget_guide for the mode you use. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating. Use only modes returned by berberine_modes. For linked values, see the interact guide. When listening, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with the returned cursor as since. Do not poll or set external timers. ${LISTEN_HANDOFF}`
+export const SERVER_INSTRUCTIONS = `When using Berberine, call berberine_modes first, then widget_guide for the mode you use. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value that a widget shares. Use only modes returned by berberine_modes. Listen only when the user must answer you through a widget. For linked values, see the interact guide. When listening, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with the returned cursor as since. Do not poll or set external timers. ${LISTEN_HANDOFF}`
 
 /** Tool description of `widget_await` (`turn_delivery.tool`). */
 export const AWAIT_DESCRIPTION = `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. Holds the call until a matching change arrives or timeoutMs elapses (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). To listen, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with since set to the returned cursor. Do not poll or set external timers. ${LISTEN_HANDOFF} To wait for one action, set kinds to ["call"] and actions to its name, then read outcome of the call change. With excludeSelf true, your own changes do not match. Each slug of slugs must name a live widget at the start of the call, else the call gives unknown-widget; to wait for a widget that registers later, pass no slugs and set kinds to ["added"]. Branch on result.status. For "changed", read result.changes and result.cursor. For "timeout" or "reset", follow result.nextStep with the returned cursor.`
@@ -45,6 +45,18 @@ export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too
 /** The guide of the mode `interact` (`modes.guide`): the rules that the server instructions held before the modes. */
 export const INTERACT_GUIDE = `# Using widgets
 
+## Before you answer
+
+Agents often miss these steps. Do them in this order.
+
+1. Pick the mode. To use a widget that exists or answer through it, use interact. To make a widget, or to add a Slot, a shared query, or a subscription, use create. To move, show, or minimise a window, use window.
+2. Call widget_list. A widget that exists can fit the task. Use it or change it before you make a new one.
+3. Look for slot: true. A Slot is a place in the window where you draw controls at run time, such as a question with two buttons. Use it for a question or a control that you need one time. For a control that stays, change the code.
+4. Look for shared. It names the values that another widget keeps current. When the user wants such a value, link to it. Copy it only when the user wants the value of one moment.
+5. Decide if you listen. Listen when the user must answer you through the widget, such as a question in a Slot, a review queue, or a typed message. Do not listen when the widget works by itself, such as a calculator or a linked value. To listen, follow Keep listening.
+
+## Steps
+
 1. Call widget_list. It gives the live widgets and a cursor for widget_changes.
 2. Call widget_describe with a slug before you call an action of that widget. It gives the actions, their args JSON Schema, and the state.
 3. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
@@ -57,7 +69,7 @@ export const INTERACT_GUIDE = `# Using widgets
 ## Reuse and subscriptions
 
 - Inspect the matching widget first. Use an existing action for a one-time change. For a new question or control on the fly, use an existing Slot. For lasting changes, preserve saved inputs and reload the editable source with the create guide. Create a new widget only if needed. If create is disabled, explain the limit and continue in chat. Verify state and visible results before claiming success.
-- For a snapshot, read once and apply once. For ongoing sync, check whether widget_describe exposes subscriptions on the target and a source query with shared: true. If either is missing, offer a snapshot and explain the difference. Never widen sharing without permission. Reuse a matching link or follow the create guide only if it documents subscriptions.
+- For a snapshot, read once and apply once. For ongoing sync, find the source in widget_list: shared names the queries that you can link. The target needs a subscription to that query and a mutation that takes { value }. links in widget_list shows the links that exist: reuse a matching one. To add a link, follow the create guide. If the source has no shared query that matches, offer a snapshot and explain the difference. Never widen sharing without permission: to add shared: true to a query, ask the user first.
 - A subscription tracks the latest value while both widgets run in the same host. Changes can coalesce. A missing source leaves the last value. Verify delivery before claiming a live link. For every individual decision, use the change feed and check each call outcome instead.
 
 ## Waiting for a change

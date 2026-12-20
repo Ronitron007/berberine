@@ -95,11 +95,7 @@ declare module 'berberine:widget' {
     window?: WidgetWindow
     initialState: S
     timeoutMs?: number
-    /**
-     * Each link runs the source's shared query with {} on connect and after state commits.
-     * A changed answer calls your local mutation with { value: answer }. Validate value with zod.
-     * Use a setter. Updates may coalesce and reconnect delivers again. Cycles are refused.
-     */
+    /** Links to shared queries of other widgets: see Link to another widget. Cycles are refused. */
     subscriptions?: readonly { source: string, query: string, mutation: string }[]
     actions: { readonly [K in keyof T]: WidgetAction<S, T[K]> }
   }

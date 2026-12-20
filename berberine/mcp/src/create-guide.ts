@@ -41,9 +41,9 @@ Follow the rules of design in this answer for what the window shows. A page can 
 2. Write all files into one empty folder.
 3. In src/index.ts, change the state and the actions. catalog is already the CATALOG_ID of page/child.tsx.
 @@STEP4@@
-5. Call widget_install with the absolute folder path. The gates compile, lint, type-check, and test-run the code, and then check the page. Code that fails a gate is not installed.
-6. Check the widget: widget_describe, widget_call for each action, and widget_screenshot for the window. In the desktop app, look at the image after each install. A CLI host gives screenshot-unavailable.
-7. To change the code, edit the files and call widget_reload with the slug. widget_install of the same slug replaces it too. The state stays. widget_describe gives source, the folder of the files.
+5. Call widget_install with the absolute folder path. It runs the gates below. Code that fails a gate is not installed.
+6. Check the widget: widget_describe, widget_call for each action, and widget_screenshot after each install.
+7. To change the code, edit the files in source, the folder that widget_describe gives, and call widget_reload with the slug. The state stays.
 8. widget_remove removes the bundle. The state stays.
 
 # The host half: src/index.ts
@@ -62,7 +62,10 @@ ctx.timeout(() => {
 }, 0)
 \`\`\`
 
-work is your async function, and State is the type of your state.
+
+## Link to another widget
+
+To follow a value of another widget, add subscriptions: { source, query, mutation }. source is its slug, and query is its query with shared: true. The host calls the mutation with { value } at the start, after each source change, and after a reconnect. Write a setter, and check value with zod. To share a value, set shared: true on a query that takes {} and gives small JSON. Share only what each widget may read.
 
 ## The program of the widget
 
@@ -79,7 +82,7 @@ The order of the keys in props of the component is the order of the arguments in
 
 ## Rules that the gates check
 
-- No raw setTimeout, setInterval, setImmediate, or queueMicrotask, also not as globalThis.setTimeout, window.setTimeout, or self.setTimeout. Use ctx.timeout and ctx.interval: they stop with the widget.
+- No raw setTimeout, setInterval, setImmediate, or queueMicrotask, also not through globalThis, window, or self. Use ctx.timeout and ctx.interval: they stop with the widget.
 - Await each promise, or end it with .catch(). An unhandled rejection ends the host.
 - No loop without an exit, such as while (true) with no break. A loop that blocks stops every widget.
 - apply must not throw. Each action is called once with {} (an action whose args schema refuses {} is not called), then timers run for 1.5 s. The heap limit is 256 MB.

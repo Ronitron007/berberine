@@ -85,7 +85,7 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | Tool | Mode | Use |
 |---|---|---|
 | `berberine_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
-| `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. |
+| `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. A row has `slot: true` for a widget with a Slot, `shared` with the names of its shared queries, and `links` with its subscriptions (`agent_answers.discover`). Each field is present only when it has a value. |
 | `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `window`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. The field `design` gives the design rules of a widget (spec `agent_library.guide.design`). With `parts`, it gives only the props of those parts of the widget kit. |
 | `widget_describe` | `interact` | Gives the actions of one widget, the argument schemas, and the state. For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
@@ -112,8 +112,8 @@ A mode is one type of job that an agent does through this server. The spec is `d
 
 | Mode | Goal | Setting |
 |---|---|---|
-| `interact` | Use widgets that exist. | None. This mode is always on. |
-| `create` | Write, change, or remove a widget. | `modes.create` |
+| `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input. | None. This mode is always on. |
+| `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription. | `modes.create` |
 | `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. | `modes.window` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:

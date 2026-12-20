@@ -31,8 +31,8 @@ interface ModeSpec {
  * window data (`window_manager.tools`).
  */
 export const MODES = [
-  { name: 'interact', goal: 'Use widgets that exist', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
-  { name: 'create', goal: 'Write, change, or remove a widget', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
+  { name: 'interact', goal: 'Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
+  { name: 'create', goal: 'Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
