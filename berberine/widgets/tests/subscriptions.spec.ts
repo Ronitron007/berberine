@@ -136,3 +136,17 @@ it('removes a pending subscription when its target goes away', async () => {
   await new Promise<void>((resolve) => setImmediate(resolve))
   expect(current('pack').rev).toBe(0)
 })
+
+it('refreshes both subscribers without delivering an unchanged projection twice', async () => {
+  const read = vi.fn(async (hue: number) => Math.floor(hue / 10))
+  mount('brand', undefined, true, read)
+  mount('pack', 'brand')
+  mount('poster', 'brand')
+  await Promise.all([painted('pack', 0), painted('poster', 0)])
+  await set(9)
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4))
+  await set(17)
+  await Promise.all([painted('pack', 1), painted('poster', 1)])
+  expect(current('pack').rev).toBe(2)
+  expect(current('poster').rev).toBe(2)
+})
