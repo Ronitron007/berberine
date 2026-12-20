@@ -238,6 +238,7 @@ import { checkWmAttention } from './smoke-dock-attention.mjs'
 import { checkWmDock, WM_DOCK_HELPERS } from './smoke-dock-window.mjs'
 import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
+import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -4761,9 +4762,8 @@ async function checkConnectPanel(deadline, soon) {
   if (cursor.text !== 'Not connected' || cursor.button !== 'connect' || cursor.disabled !== false || !String(cursor.preview).includes(fixedPath)) {
     return `connect: the Cursor row has no Connect button or no preview of the fixed path: ${JSON.stringify(cursor)}`
   }
-
-  // stale_request_shows_connected: the second Connect follows a first call of Cursor in the same host run. The row must
-  // wait for a new call.
+  const scrollFailure = await evaluate(target.webSocketDebuggerUrl, `(${checkPanelScroll.toString()})()`, soon(5000), true)
+  if (scrollFailure) return `connect: ${scrollFailure}`
   for (const round of ['first', 'second']) {
     const failed = await cursorRound(target, round, fixedPath, deadline, soon)
     if (failed !== undefined) return failed

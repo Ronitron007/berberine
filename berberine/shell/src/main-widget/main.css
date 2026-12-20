@@ -10,11 +10,36 @@ body {
   --border: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
 
-/* The head stays over the rows that scroll under it, so its layer is above the layers of `.brnem-face`. */
+/* The tab bar stays outside each tab's scrollport. The surface has 12px padding on each edge. */
+[data-brne='main-panel'] { height: calc(100dvh - 24px); }
+.brnem-tab-panel {
+  min-height: 0;
+  overflow: auto;
+  margin: 0 -12px -12px;
+  padding: 0 12px 12px;
+}
+/* Keep the search inputs outside the scrollable lists. Short windows can still scroll the whole tab. */
+.brnem-tab-panel[data-state='active']:has(.brnem-board),
+.brnem-tab-panel[data-state='active']:has([data-brne='connect-apps']),
+.brnem-board {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.brnem-board,
+.brnem-tab-panel [data-brne='connect-apps'] { flex: 1; min-height: 0; }
+.brnem-chrome { flex: none; }
+.brnem-tab-panel .brnem-list,
+.brnem-tab-panel [data-brne='connect-apps'] > .brnem-settings-list {
+  overflow: auto;
+  min-height: 72px;
+  margin-inline: -10px;
+  padding-inline: 10px;
+}
+.brnem-list > *, .brnem-settings-list > * { flex-shrink: 0; }
 .brnem-panel-head {
-  position: sticky;
-  top: 0;
   z-index: 2;
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 10px;

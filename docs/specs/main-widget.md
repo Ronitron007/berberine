@@ -66,6 +66,8 @@ The research for this spec is in `main_widget.research`.
 
 ## The panel `main_widget.panel`
 
+- The launcher keeps the tabs and the search field in place while the widget or agent list scrolls. Each list takes keyboard focus. The shell overlays a translucent 3 px thumb during native scrolling and starts fading it after 600 ms of inactivity. Reduced motion skips the fade, reduced transparency uses a solid thumb, and contrast overrides keep the system scrollbar.
+
 - The panel is a normal `BrowserWindow` with no frame, not a window of `type: 'panel'`. It opens below the menu bar icon, on the display of the icon.
 
 - The panel does not show in the window switcher.
