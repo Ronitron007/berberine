@@ -129,6 +129,10 @@ describe('first_run.wizard.steps: the walk with a stub of main', () => {
     expect(node.querySelector('[data-brne=setup-request-text]').textContent).toBe(EXAMPLES[0].request)
     expect(node.querySelector('[data-brne=setup-request-copy]')).not.toBeNull()
     expect(node.querySelector('.brnes-title').textContent).toBe('Send your first request in Cursor')
+    const details = node.querySelector('[data-brne=setup-row-details]')
+    expect(node.querySelector('[data-brne=setup-first-request]').compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(details.open).toBe(false)
+    expect(details.contains(waiting)).toBe(true)
 
     main.state.apps.find((item) => item.id === 'cursor').lastRequestAt = Date.now() + 1
     await frame()
@@ -277,6 +281,12 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     expect(node.querySelector('[data-brne=setup-request-text]')).not.toBeNull()
     expect(help()).toBeNull()
     expect(row().querySelector('[data-brne=connect-after-add]')).toBeNull()
+    // first_run.wizard.first_request: the request comes first, and the row folds under Connection details.
+    const request = node.querySelector('[data-brne=setup-first-request]')
+    const details = node.querySelector('[data-brne=setup-row-details]')
+    expect(request.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(details.open).toBe(false)
+    expect(details.contains(row())).toBe(true)
 
     main.state.custom.agents[0].addedAt = Date.now() - 61_000
     await frame()

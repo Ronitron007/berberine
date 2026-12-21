@@ -220,7 +220,8 @@ function FirstRequest({ name, connected, hint, since, now, help }: { name: strin
 /**
  * Connect: before the add, what Connect changes and how to undo it, and the row of the picked app with its entry under
  * Technical details. A missing prerequisite (first_run.connect.prereq) turns Connect off and says what to do. After the
- * add, the step shows the first request at once ({@link FirstRequest}). The step does not go on by itself at the first
+ * add, the step shows the first request at once ({@link FirstRequest}), first in the step, and folds the row under
+ * Connection details, so the request shows with no scroll. The step does not go on by itself at the first
  * call: it goes on when a new widget comes (`wizard.tsx`), or at I made a widget.
  */
 export function ConnectStep({ picked, data, now, refresh, onKept, onTry, onMade, onRepick }: {
@@ -289,8 +290,15 @@ export function ConnectStep({ picked, data, now, refresh, onKept, onTry, onMade,
           </span>
         </div>
       ) : null}
-      <ul className="brnes-plate brnem-settings-list" data-brne="setup-row">{row}</ul>
-      {saved ? <FirstRequest name={name} connected={connected} hint={hint} since={since} now={now} help={help} /> : null}
+      {saved ? (
+        <>
+          <FirstRequest name={name} connected={connected} hint={hint} since={since} now={now} help={help} />
+          <details className="brnes-other" data-brne="setup-row-details">
+            <summary>Connection details</summary>
+            <ul className="brnes-plate brnem-settings-list" data-brne="setup-row">{row}</ul>
+          </details>
+        </>
+      ) : <ul className="brnes-plate brnem-settings-list" data-brne="setup-row">{row}</ul>}
     </StepBody>
   )
 }

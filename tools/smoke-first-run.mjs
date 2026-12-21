@@ -7,7 +7,8 @@
  * The first start must open the setup window of 640 by 560 on the setup page, not on top, with the Dock icon. The close
  * button at the step Pick your agent must hide the Dock icon, and the page must write `skipped` at that step. The menu
  * item "Setup Guide…" and the button Setup guide of the Connect tab must open one window. The check then walks the steps
- * with a stub custom agent, whose first call goes through the fixed path. Done must write `done`, and Finish must close
+ * with a stub custom agent, whose first call goes through the fixed path. After the first call, the first request and its
+ * Copy button must show in the scroll region with no scroll. Done must write `done`, and Finish must close
  * the window. A second start with the record must open no window. A third start with the marker and no record must open
  * no window and write `skipped`. The check saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
  * @module tools/smoke-first-run
@@ -198,6 +199,16 @@ async function walkSteps(h) {
   const connected = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-state]')?.dataset.state ?? null", soon(h, 5000)), (value) => value === 'connected', soon(h))
   if (!connected.ok) return `first-run: the first call did not show Connected on the step Connect: ${JSON.stringify(connected.value)}`
   if (await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]') !== null", soon(h, 5000)) !== true) return 'first-run: the step Connect does not keep the first request after the first call'
+  // The request and its Copy button show in the scroll region of the window with no scroll.
+  const inView = await h.evaluate(page.webSocketDebuggerUrl, `(() => {
+    const box = document.querySelector('[data-brne=setup-scroll]')?.getBoundingClientRect()
+    const copy = document.querySelector('[data-brne=setup-request-copy]')?.getBoundingClientRect()
+    const text = document.querySelector('[data-brne=setup-request-text]')?.getBoundingClientRect()
+    if (box === undefined || copy === undefined || text === undefined) return { ok: false }
+    const inside = (r) => r.top >= box.top && r.bottom <= box.bottom
+    return { ok: inside(text) && inside(copy), box: [box.top, box.bottom], text: [text.top, text.bottom], copy: [copy.top, copy.bottom] }
+  })()`, soon(h, 5000))
+  if (inView?.ok !== true) return `first-run: the first request is not in view with no scroll: ${JSON.stringify(inView)}`
   await shoot(h, page, 'connected')
   await click(h, page, '[data-brne=setup-more]')
   if (!(await waitStep(h, page, 'try')).ok) return 'first-run: More ideas did not show the step More ideas'

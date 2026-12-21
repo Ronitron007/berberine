@@ -223,7 +223,7 @@ The wizard has five steps. A row of dots shows the step. Each step except Done h
 
 ### The first request `first_run.wizard.first_request`
 
-The step Connect shows the first request as soon as the entry of the picked agent is saved. It never waits for the first call before it shows the request that makes that call. The first request is the first item of `first_run.wizard.examples`. The state line under the row has words, not only colour:
+The step Connect shows the first request as soon as the entry of the picked agent is saved. It never waits for the first call before it shows the request that makes that call. The first request is the first item of `first_run.wizard.examples`. After the save, the state line and the request come first in the step, and the row of the agent folds under Connection details. Thus the request and Copy show in the setup window with no scroll, also for a custom agent with its long entry. The state line under the row has words, not only colour:
 
 | State | Line | Next action |
 |---|---|---|
@@ -258,7 +258,7 @@ The first list has these requests. Each one makes a widget with no account and n
 
 - `node tools/widgets-main.mjs` checks `checkAdapter` with a good fixed path, a missing one, and one that never answers.
 
-- `DSH_SMOKE_FIRST_RUN=1 node tools/smoke-desktop.mjs` checks the setup window at a first start. It checks the Dock icon, the steps with a stub agent, the record, and no window at the next start. It saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
+- `DSH_SMOKE_FIRST_RUN=1 node tools/smoke-desktop.mjs` checks the setup window at a first start. It checks the Dock icon, the steps with a stub agent, the first request in view with no scroll after the first call, the record, and no window at the next start. It saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
 
 ## Spikes `first_run.spikes`
 
