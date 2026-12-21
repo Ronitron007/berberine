@@ -320,6 +320,18 @@ describe('first_run.wizard.plain and first_run.connect.prereq: Claude and ChatGP
     return main
   }
 
+  it('marks an entry of another adapter Needs repair, with the same words as the row of the step Connect', async () => {
+    const main = featured(stubMain())
+    Object.assign(main.state.apps[0], { entry: true, command: '/Users/me/.old-home/bin/berberine-mcp' })
+    const { node } = await render(main)
+    await click(node.querySelector('[data-brne=setup-start]'))
+    const choice = pick(node, 'claude-desktop')
+    expect([choice.dataset.mark, choice.querySelector('.brnes-mark').textContent]).toEqual(['needs-repair', 'Needs repair'])
+    await click(choice)
+    const row = node.querySelector('[data-brne=connect-app][data-app=claude-desktop]')
+    expect([row.dataset.state, row.textContent.includes('Needs repair')]).toEqual(['needs-repair', true])
+  })
+
   it('names the apps Claude and ChatGPT, marks a missing CLI Needs setup, and turns Connect off until Check again finds it', async () => {
     const main = featured(stubMain())
     const { node, frame } = await render(main)

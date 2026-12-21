@@ -40,22 +40,24 @@ export const FEATURED: Readonly<Record<string, string>> = { 'claude-desktop': 'C
 export const friendlyName = (app: ConnectApp): string => FEATURED[app.id] ?? app.name
 
 /** The mark of a choice (first_run.wizard.plain): its state in words, so it does not need colour. */
-type ChoiceMark = 'connected' | 'needs-setup' | 'installed' | undefined
+type ChoiceMark = 'connected' | 'needs-repair' | 'needs-setup' | 'installed' | undefined
 
 /**
- * The mark of a named app. Connected after a call since the add. Needs setup when the entry waits for its first call,
- * when it needs repair, or when the app is found but its CLI is missing (first_run.connect.prereq). Installed when
- * the app is found. Else no mark.
+ * The mark of a named app. Connected after a call since the add. Needs repair when the entry names another adapter
+ * (first_run.connect.drift), the same words as the row of the step Connect. Needs setup when the entry waits for its
+ * first call, or when the app is found but its CLI is missing (first_run.connect.prereq). Installed when the app is
+ * found. Else no mark.
  */
 export function choiceMark(app: ConnectApp): ChoiceMark {
   const state = connectState(app)
   if (state === 'connected') return 'connected'
-  if (state === 'waiting' || state === 'needs-repair') return 'needs-setup'
+  if (state === 'needs-repair') return 'needs-repair'
+  if (state === 'waiting') return 'needs-setup'
   if (!app.found) return undefined
   return app.missing === undefined ? 'installed' : 'needs-setup'
 }
 
-const MARK_TEXT: Record<Exclude<ChoiceMark, undefined>, string> = { 'connected': 'Connected', 'needs-setup': 'Needs setup', 'installed': 'Installed' }
+const MARK_TEXT: Record<Exclude<ChoiceMark, undefined>, string> = { 'connected': 'Connected', 'needs-repair': 'Needs repair', 'needs-setup': 'Needs setup', 'installed': 'Installed' }
 
 /**
  * The layout of a step with a list: the title, the text under it, an optional `head` such as the search field, the
