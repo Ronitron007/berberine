@@ -98,17 +98,32 @@ async function setupPage(h, until) {
 /** The step of the wizard, as `data-step` of the page gives it, or null. */
 const stepOf = (h, page) => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup]')?.dataset.step ?? null", soon(h, 5000))
 const waitStep = (h, page, step, ms = 30_000) => poll(() => stepOf(h, page), (value) => value === step, soon(h, ms))
-const click = (h, page, selector) => h.evaluate(page.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, soon(h, 5000))
+/** Give the error of a debugger call the name of its step, so a failed run tells which call stopped. */
+async function named(what, run) {
+  try {
+    return await run()
+  } catch (error) {
+    throw new Error(`first-run: ${what}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+const click = (h, page, selector) => named(`click ${selector}`, () => h.evaluate(page.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, soon(h, 5000)))
+
+/**
+ * The animations of the step that end: an endless one, such as the pulse of the wait for a widget, never ends, so the
+ * screenshot does not wait for it.
+ */
+const ENDING_ANIMATIONS = "document.getAnimations().filter((item) => item.playState === 'running' && item.effect?.getComputedTiming().endTime !== Infinity).length"
 
 /** Save `steps-<name>.png` of the setup window after the animations of the step end and the page paints again. */
 async function shoot(h, page, name) {
-  await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.getAnimations().filter((item) => item.playState === 'running').length", soon(h, 5000)), (count) => count === 0, soon(h, 5000), 100)
-  await h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true)
-  const data = await withSetup(h, `async function () {
+  await poll(() => h.evaluate(page.webSocketDebuggerUrl, ENDING_ANIMATIONS, soon(h, 5000)), (count) => count === 0, soon(h, 5000), 100)
+  await named(`the paint before the screenshot ${name}`, () => h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true))
+  const data = await named(`the capture of ${name}`, () => withSetup(h, `async function () {
     ${capturePageRetry.toString()}
     const image = await capturePageRetry(this.current.webContents)
     return image.isEmpty() ? null : image.toPNG().toString('base64')
-  }`)
+  }`))
   if (typeof data !== 'string') throw new Error(`first-run: the capture of ${name} is empty`)
   await mkdir(FIRST_RUN_SHOTS, { recursive: true })
   await writeFile(join(FIRST_RUN_SHOTS, `steps-${name}.png`), Buffer.from(data, 'base64'))
