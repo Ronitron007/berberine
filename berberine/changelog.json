@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.11",
+    "date": "2026-12-21",
+    "notes": "Agents can now see which widgets accept live controls, what they share and how they are linked. Updated guidance helps agents reuse your widgets and listen when you need to reply. Widget authors now get the code and page together from widget_template. This replaces library_template and the separate library mode. With kit matching on, send a component brief with your template request."
+  },
+  {
     "version": "0.3.10",
     "date": "2026-12-21",
     "notes": "Widgets can now share live values. Change a color in one widget and a connected widget can update automatically. The launcher keeps search and tabs in place while you scroll, and slim scroll indicators fade away when you stop. Agents can also add drawings, heatmaps, chip groups and message composers to widgets."
