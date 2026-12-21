@@ -46,6 +46,8 @@ export interface ConnectAppRow {
   preview: string
   /** What the chat app needs after the add, such as a restart. */
   afterAdd: string
+  /** The program that Connect needs and that this computer does not have, such as `codex` (first_run.connect.prereq). */
+  missing?: string
   /** The time of the last request of this chat app at the MCP server. It stays after a host restart (`first_run.connect.seen`). */
   lastRequestAt?: number
   /** The change that runs now, or the end of the last change since the host started. */
@@ -85,9 +87,10 @@ export function connectActions(deps: ConnectActionsDeps) {
       const [isFound, entry, command] = await Promise.all([writer.detect(), writer.state(), writer.command()])
       const at = last[id]
       const change = changes.get(id)
+      const missing = writer.missing?.()
       return {
         id, name: writer.name, found: isFound, entry, ...(command === undefined ? {} : { command }), adapterPath: path,
-        preview: writer.preview(path), afterAdd: writer.afterAdd,
+        preview: writer.preview(path), afterAdd: writer.afterAdd, ...(missing === undefined ? {} : { missing }),
         ...(at === undefined ? {} : { lastRequestAt: at }), ...(change === undefined ? {} : { change }), ...(shared === undefined ? {} : { check: shared }),
       }
     }))

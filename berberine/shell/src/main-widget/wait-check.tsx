@@ -30,7 +30,7 @@ const CHECK_ANSWER_SCHEMA = z.object({ check: AdapterCheckSchema })
  * The button Check the connection and the result of the last check. The check answers at once, and the row reads its end
  * in the next answer of the query. `base` is that answer: the started check shows until the next answer.
  */
-function AdapterCheckView({ appId, check: last, base, refresh }: { appId: string, check: AdapterCheck | undefined, base: unknown, refresh: () => void }) {
+export function AdapterCheckView({ appId, check: last, base, refresh }: { appId: string, check: AdapterCheck | undefined, base: unknown, refresh: () => void }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<AdapterCheck>(base)
   const [calling, setCalling] = useState(false)

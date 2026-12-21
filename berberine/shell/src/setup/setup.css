@@ -127,3 +127,28 @@ body {
 .brnes-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; color: var(--muted-foreground); }
 .brnes-foot [data-brne='setup-back'], .brnes-foot [data-brne='setup-skip'] { color: var(--muted-foreground); }
 .brnes-foot [data-brne='setup-back']:hover, .brnes-foot [data-brne='setup-skip']:hover { color: var(--foreground); }
+
+/* first_run.wizard.plain: the featured apps get larger choices. Other apps, the notes, and Technical details fold away. */
+.brnes-choices--featured .brnes-choice { min-height: 48px; }
+.brnes-choices--featured .brnes-choice-name { font-size: 15px; font-weight: 600; }
+.brnes-choices--featured > li:last-child { grid-column: auto; }
+.brnes-choices--featured > li:last-child .brnes-choice { border-style: solid; background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: -1px -1px 0 var(--bb-depth-hilite), 1px 1px 3px var(--bb-depth-shadow); }
+.brnes-mark[data-kind='needs-setup'] { background: transparent; box-shadow: inset 0 0 0 1px var(--border); color: var(--foreground); }
+.brnes-other { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.brnes-other > summary, .brnes-page details > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--foreground); }
+.brnes-other > summary:focus-visible, .brnes-page details > summary:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: 2px; border-radius: 4px; }
+.brnes-other[open] > * + * { margin-top: 8px; }
+.brnes-note { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 85%, transparent); font-size: 13px; line-height: 19px; color: var(--foreground); }
+.brnes-note p { margin: 0; }
+.brnes-page .brnem-tech > summary { font-size: 12px; color: var(--muted-foreground); }
+.brnes-page .brnem-tech[open] { display: flex; flex-direction: column; gap: 6px; }
+
+/* first_run.wizard.first_request: the state of the app and the request to copy. The state has words and an icon, not only colour. */
+.brnes-first { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.brnes-state { display: block; margin: 0; font-size: 14px; line-height: 20px; color: var(--foreground); }
+.brnes-state[data-state='connected'] { display: flex; align-items: center; gap: 6px; color: var(--success); font-weight: 600; }
+.brnes-state svg { width: 16px; height: 16px; flex: none; }
+.brnes-request { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; padding: 10px 10px 10px 14px; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--card) 90%, transparent); }
+.brnes-request-text { font-size: 14px; line-height: 20px; color: var(--foreground); user-select: text; -webkit-user-select: text; cursor: text; }
+.brnes-request-note { grid-column: 1 / -1; min-height: 0; font-size: 12px; color: var(--muted-foreground); }
+.brnes-request-note:empty { display: none; }

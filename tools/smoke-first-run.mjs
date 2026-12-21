@@ -167,7 +167,7 @@ async function reopen(h) {
   return { page }
 }
 
-/** Walk Welcome, Pick your agent, Connect, Try it, and Done with the stub custom agent, then Finish. */
+/** Walk Welcome, Choose your chat app, Connect, More ideas, and Done with the stub custom agent, then Finish. */
 async function walkSteps(h) {
   const { page, failed } = await reopen(h)
   if (failed !== undefined) return failed
@@ -194,7 +194,13 @@ async function walkSteps(h) {
   const listed = await h.adapterToolsList(AGENT_ID, soon(h))
   h.note(`first-run tools/list of ${AGENT_ID}=${JSON.stringify(listed)}`)
   if (!listed.names.includes('widget_list')) return `first-run: the fixed path did not answer tools/list: ${JSON.stringify(listed)}`
-  if (!(await waitStep(h, page, 'try')).ok) return 'first-run: the first call did not move Connect to Try it'
+  // first_run.wizard.first_request: the first call shows Connected, the request stays, and the step stays on Connect.
+  const connected = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-state]')?.dataset.state ?? null", soon(h, 5000)), (value) => value === 'connected', soon(h))
+  if (!connected.ok) return `first-run: the first call did not show Connected on the step Connect: ${JSON.stringify(connected.value)}`
+  if (await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]') !== null", soon(h, 5000)) !== true) return 'first-run: the step Connect does not keep the first request after the first call'
+  await shoot(h, page, 'connected')
+  await click(h, page, '[data-brne=setup-more]')
+  if (!(await waitStep(h, page, 'try')).ok) return 'first-run: More ideas did not show the step More ideas'
   await shoot(h, page, 'try')
   await click(h, page, '[data-brne=setup-made]')
   if (!(await waitStep(h, page, 'done')).ok) return 'first-run: I made a widget did not show Done'

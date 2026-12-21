@@ -207,6 +207,8 @@ export const ConnectAppSchema = z.object({
   adapterPath: z.string(),
   preview: z.string(),
   afterAdd: z.string(),
+  /** The program that Connect needs and that this computer does not have, such as `codex` (first_run.connect.prereq). */
+  missing: z.string().optional(),
   lastRequestAt: z.number().optional(),
   change: ConnectChangeSchema.optional(),
   check: AdapterCheckSchema.optional(),
