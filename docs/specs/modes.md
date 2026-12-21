@@ -18,8 +18,8 @@ The full list of modes is `interact`, `create`, `kit`, `library`, and `plugin`. 
 
 | Mode | Goal | Tools | Gated |
 |---|---|---|---|
-| `interact` | Use widgets that exist | `widget_describe`, `widget_call`, `widget_changes` | No |
-| `create` | Write, change, or remove a widget | `widget_template`, `widget_install`, `widget_reload`, `widget_remove` | Yes, by the setting `modes.create` |
+| `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input | `widget_describe`, `widget_call`, `widget_changes` | No |
+| `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription | `widget_template`, `widget_install`, `widget_reload`, `widget_remove` | Yes, by the setting `modes.create` |
 | `window` | Read and change the window of a widget, also a field with an operator choice (`window_manager.agent_choices`) | `window_get`, `window_set` | Yes, by the setting `modes.window` |
 
 `widget_list` and `widget_guide` are shared tools. They belong to no single mode, and they always answer.

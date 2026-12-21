@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -198,7 +199,7 @@ async function hostPart() {
   /** The widget_list item of the slug, or undefined. */
   const listed = async () => (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === SLUG)
 
-  const template = await call('widget_template', { slug: SLUG, title: 'Row Toggle Check' })
+  const template = legacyTemplate(SLUG, 'Row Toggle Check')
   const dir = join(work, 'agent', SLUG)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })

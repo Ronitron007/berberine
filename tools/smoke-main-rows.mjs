@@ -17,6 +17,7 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
 import { checkStaleRow } from './smoke-main-stale.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 /** The folder of the screenshots of the list: list-12.png, look.png, detail.png, failed.png, and stale.png. */
 export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-rows')
@@ -292,7 +293,7 @@ async function checkFailed(h) {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const template = await tool('widget_template', { slug, title: 'Smoke Failing' })
+  const template = legacyTemplate(slug, 'Smoke Failing')
   const dir = join(h.temp, slug)
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })
@@ -300,7 +301,7 @@ async function checkFailed(h) {
   }
   const source = join(dir, 'src', 'index.ts')
   const head = 'export function apply(ctx: WidgetContext): void {\n'
-  if (!existsSync(source) || !readFileSync(source, 'utf8').includes(head)) return 'main rows: widget_template gave no apply function to change'
+  if (!existsSync(source) || !readFileSync(source, 'utf8').includes(head)) return 'main rows: the legacy template gave no apply function to change'
   writeFileSync(source, readFileSync(source, 'utf8').replace(head, head + throwLine))
   const start = Date.now()
   const oldPid = h.hostPid()

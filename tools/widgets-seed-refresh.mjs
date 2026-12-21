@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Host, checks, outside, program, recordOf, short, writeWidget } from '../.agents/skills/widget-state-models/widget_install/replay/lib.mjs'
+import { legacyTemplateText } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 /** The seed program in the code of this checkout. The host must store it. */
@@ -52,7 +53,7 @@ try {
     first?.text === SEED && first.seed === hashOf(SEED) && first.rev === 1, short(first))
   const main = await recordOf(ins, 'main')
   check('first start: the record of main has the seed hash of its text', typeof main?.text === 'string' && main.seed === hashOf(main.text), short(main))
-  const tpl = (await host.call('widget_template', { slug: AGENT, title: 'Seed agent' })).body?.files?.[0]?.text
+  const tpl = legacyTemplateText(AGENT, 'Seed agent')
   const installed = await host.call('widget_install', { dir: writeWidget(work, AGENT, tpl, program('AGENT SEED')) })
   check('first start: the agent widget installs', !installed.isError && installed.body?.application === 'applied', short(installed.body?.error ?? installed.body))
   const agentRecord = { rev: 4, text: AGENT_STORED, updatedAt: 2000 }

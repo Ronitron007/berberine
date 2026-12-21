@@ -21,10 +21,10 @@
  * its slug, removes it with widget_remove, and finds the window closed (widget.creation).
  * When the folder has page/, the install answer must have the render check gate (page-render) with no skipped warning,
  * and the built page in the profile (agent_library.build_gate). With DSH_SMOKE_CREATE_CASES set to a JSON file of
- * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text> }], each case installs
+ * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text>, selector?: <css> }], each case installs
  * first, in order: a case with `refuse` must fail in the gate page-render with a diagnostic that starts with that code,
  * and with `nextStep` in its next step. A case with `warnings` must install with each text in its warnings. A case
- * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element
+ * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element, or in the element of `selector`
  * (agent_library.guide). The check then removes an installed case.
  * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/berberine read-only and asks the MCP port for a token.
  * The answer must be 500, and the output of the app must have the ctx.logger line of @berberine/mcp (safe_host.log).
@@ -32,7 +32,7 @@
  * startup_telemetry.timeline that a normal start gives, and the log file of the start must have a main, a host, and a
  * startup line (startup_telemetry.checks).
  * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
- * Selects in the shared shell, and a page from library_template with a Select through the page gates. The keys, the
+ * Selects in the shared shell, and a page from widget_template with a Select through the page gates. The keys, the
  * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
  * The check saves results.json and the screenshots in $TMPDIR/berberine-ui-sdk-parts/.
  * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
@@ -200,7 +200,7 @@
  * watchdog-widget. A 150 MB JSON.parse in host code must not end the host. Then the watchdog widget loops in an
  * action: the host must die within 2.5 s and come back, the watchdog window must show failed with the reason, and the
  * sample page must stay live, with no safe mode and no second crash (`widget.isolation_watchdog`).
- * With DSH_SMOKE_CANVAS=1, the run starts with the npm registry blocked and the modes create and library off. The app
+ * With DSH_SMOKE_CANVAS=1, the run starts with the npm registry blocked and the mode create off. The app
  * must install the canvas by itself at its first start (canvas.ship): its window must show, the profile must have its
  * built page, the seed record must name it, and widget_install of an agent must give mode-off. Then the modes go on, and
  * the check installs the seed folder berberine/mcp/widget/seed/canvas over MCP (canvas.board).
@@ -241,6 +241,7 @@ import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
 import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
@@ -405,9 +406,9 @@ if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
  * holder, and the page must then read the end of the start by itself.
  */
 if (process.env.DSH_SMOKE_CANVAS === '1') {
-  // canvas.ship: the seed install runs while the modes create and library are off, because the app does it, not an agent.
+  // canvas.ship: the seed install runs while the mode create is off, because the app does it, not an agent.
   await mkdir(join(home, 'berberine'), { recursive: true })
-  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: false, library: false } })}\n`)
+  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: false } })}\n`)
 }
 // skins.switch: DSH_SMOKE_SKIN_MODE=<system|light|dark> starts the app with that skin.mode, so each check and its
 // screenshots run in that skin. A check that writes settings.json later replaces the file.
@@ -1667,7 +1668,7 @@ async function checkWmScreenshotFresh(deadline, call, shoot) {
   if (added.isError) return `wm screenshot: the add of sample failed: ${JSON.stringify(added.body)}`
   if (changed === 0) return 'wm screenshot: after an add of sample, widget_screenshot gives the same image as before the add: an old image'
   const slug = 'wm-shot-two'
-  const template = await tool('widget_template', { slug, title: 'Second window' })
+  const template = legacyTemplate(slug, 'Second window')
   const dir = join(temp, slug)
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })
@@ -3363,7 +3364,7 @@ async function checkCreate(deadline) {
       if (missing.length > 0) return `create: the case ${item.dir} has no warning ${JSON.stringify(missing)}: ${JSON.stringify(answer.body?.warnings)}`
       if (typeof item.shows === 'string') {
         const slug = answer.body?.slug
-        const read = await pollOrigin(slug, Math.min(deadline, Date.now() + 20_000), (value) => value.url === widgetUrl(slug, 'page') && value.note === item.shows && value.notice === null)
+        const read = await pollOrigin(slug, Math.min(deadline, Date.now() + 20_000), (value) => value.url === widgetUrl(slug, 'page') && value.note === item.shows && value.notice === null, item.selector)
         note(`create case ${item.dir} shows=${JSON.stringify(read.value)}`)
         if (!read.ok) return `create: the window of the case ${item.dir} does not show ${JSON.stringify(item.shows)}: ${JSON.stringify(read.value)}`
       }
@@ -3413,7 +3414,7 @@ async function mcpTool(deadline) {
 /**
  * skins.old_pages: one start with a stale page of canvas. The record names another shell hash for the live build, as
  * after an app update with a new shell. The next host start installs the canvas again from its seed folder, with the
- * modes create and library still off, and the record then gives the live build the shell hash of the app.
+ * mode create still off, and the record then gives the live build the shell hash of the app.
  */
 async function checkCanvasStale(slug, profile, seedLines, soon) {
   const slugDir = join(profile, 'berberine-widgets', slug)
@@ -3458,8 +3459,8 @@ async function checkCanvas(deadline) {
   const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
   const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
 
-  // canvas.ship: the app installs the canvas at its first start, with no install call, no npm registry, and the modes
-  // create and library off.
+  // canvas.ship: the app installs the canvas at its first start, with no install call, no npm registry, and the mode
+  // create off.
   if (await waitWindowShown(slug, true, soon(120_000)) !== true) return `canvas: seed: the window of canvas did not show at the first start: ${JSON.stringify(seedLines())}`
   // The seed writes its log line after the install applies, so a moment after the window shows.
   for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
@@ -3472,7 +3473,7 @@ async function checkCanvas(deadline) {
   const tool = await mcpTool(deadline)
   const modeOff = await tool('widget_install', { dir: seed })
   if (modeOff.body?.error?.code !== 'mode-off') return `canvas: seed: with create off, widget_install of an agent did not give mode-off: ${JSON.stringify(modeOff.body)}`
-  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: true, library: true } })}\n`)
+  writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: true } })}\n`)
 
   const installed = await tool('widget_install', { dir: seed })
   const render = installed.body?.gates?.find((gate) => gate.gate === 'page-render')
@@ -3612,7 +3613,7 @@ async function checkCanvas(deadline) {
  * Read the one page on the widget origin of `slug`: its URL, origin, the note of the page fixture, and the notice.
  * A load gives the window a new renderer target, so the read finds the page by its origin.
  */
-async function readOrigin(slug, until) {
+async function readOrigin(slug, until, selector = '[data-brne=note]') {
   try {
     const prefix = `dsh-app://w-${slug}.widget/`
     const targets = (await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json())
@@ -3620,7 +3621,7 @@ async function readOrigin(slug, until) {
     if (targets.length !== 1) return { error: `${String(targets.length)} pages on ${prefix}` }
     const target = targets[0]
     return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({ url: location.href, origin: location.origin,
-  note: document.querySelector('[data-brne=note]')?.textContent ?? null, notice: document.querySelector('[data-brne=page-failed]')?.textContent ?? null,
+  note: document.querySelector(${JSON.stringify(selector)})?.textContent ?? null, notice: document.querySelector('[data-brne=page-failed]')?.textContent ?? null,
   catalog: window.__dw?.catalog ?? null, state: window.__dw?.state ?? null })`, Math.min(until, Date.now() + 3000))))
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'evaluate failed' }
@@ -3628,10 +3629,10 @@ async function readOrigin(slug, until) {
 }
 
 /** Poll the page on the widget origin of `slug` until `accept` takes its read. Gives the last read, and whether it was accepted. */
-async function pollOrigin(slug, until, accept) {
+async function pollOrigin(slug, until, accept, selector) {
   let last
   while (Date.now() < until) {
-    last = await readOrigin(slug, until)
+    last = await readOrigin(slug, until, selector)
     if (last.error === undefined && accept(last)) return { value: last, ok: true }
     await delay(250)
   }
@@ -4878,7 +4879,7 @@ async function checkMainSettings(target, deadline) {
   const mcpFile = JSON.parse(readFileSync(portFile, 'utf8'))
   if (read.problems.length > 0) return `main settings: the tab shows a problem: ${JSON.stringify(read.problems)}`
   const modes = read.modes.map((mode) => `${mode.mode}:${mode.always ? 'always' : String(mode.checked)}`)
-  if (JSON.stringify(modes) !== '["interact:always","create:true","library:true","window:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
+  if (JSON.stringify(modes) !== '["interact:always","create:true","window:true"]') return `main settings: the modes are ${JSON.stringify(modes)}`
   if (read.settingsFile !== settingsFile) return `main settings: the settings file is ${String(read.settingsFile)}, not ${settingsFile}`
   if (read.agents === null || !read.agents.includes('not built yet')) return `main settings: no note of the approved agents: ${String(read.agents)}`
   if (read.port !== String(mcpFile.port) || read.portFile !== portFile) return `main settings: the tab shows the port ${String(read.port)} at ${String(read.portFile)}, mcp.json has ${String(mcpFile.port)} at ${portFile}`
@@ -4944,13 +4945,13 @@ async function checkMainSettings(target, deadline) {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const template = await tool('widget_template', { slug: 'smoke-settings', title: 'Smoke Settings' })
+  const template = legacyTemplate('smoke-settings', 'Smoke Settings')
   const dir = join(temp, 'smoke-settings')
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })
     writeFileSync(join(dir, file.path), file.text)
   }
-  if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: widget_template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
+  if (!existsSync(join(dir, 'src', 'index.ts'))) return `main settings: the legacy template gave no src/index.ts: ${JSON.stringify(template.body).slice(0, 300)}`
   const turn = async (mode = 'create') => {
     const before = (await pollSettings(target, soon(), () => true)).value?.modesDone
     if (await clickMain(target, `[data-brne=mode-switch][data-mode=${mode}]`, deadline) !== true) return `no switch of ${mode}`

@@ -15,11 +15,11 @@
  *   it, and the action must write the host state. Tab in the open list must close it and move the focus to the next
  *   trigger. A widget_call write must show in Tone within 1 s. A choice in Mode must run its action. The list of Size,
  *   near the bottom of the window, must open above its trigger, inside the window.
- * - The widget uisdk-page has a page from library_template. Its library extends the shell library and adds Picker,
+ * - The widget uisdk-page has a page from widget_template. Its library extends the shell library and adds Picker,
  *   which imports @berberine/shell/ui/select.tsx. The install must pass the page gates with 0 warnings. A choice
  *   with the keys must write the host state, a widget_call write must show within 1 s, and a click must choose in
  *   Picker.
- * - The widgets uisdk-controls (shared shell) and uisdk-controls-page (a page from library_template, as it is) render the
+ * - The widgets uisdk-controls (shared shell) and uisdk-controls-page (a page from widget_template, as it is) render the
  *   Combobox, the Slider, the Dialog, and the Popover of the catalog. In each window: typed text must filter the options
  *   of the Tone Combobox, and Enter must choose the match and write the host state. ArrowRight and ArrowLeft must change
  *   the Slider, one run of the action for each key. A drag of the thumb over 5 steps must show the moving value and run
@@ -611,9 +611,9 @@ export async function checkUiSdkParts(h) {
       shellProblems.errors.length === 0 && shellProblems.programErrors.length === 0 && shellProblems.csp.length === 0, shellProblems)
     a.session.close()
 
-    // The widget with a page from library_template: the page gates, the catalog Select, and the part in Picker.
-    const template = await tool('library_template', { slug: PAGE_SLUG, brief: { summary: 'Tone picker', needs: ['Select a tone', 'Show the current selection in a custom Picker'] } })
-    expect('page: library_template gives the page files', !template.isError && (template.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: template.body?.error })
+    // The widget with a page from widget_template: the page gates, the catalog Select, and the part in Picker.
+    const template = await tool('widget_template', { slug: PAGE_SLUG, title: 'UI SDK page', brief: { summary: 'Tone picker', needs: ['Select a tone', 'Show the current selection in a custom Picker'] } })
+    expect('page: widget_template gives the page files', !template.isError && (template.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: template.body?.error })
     started = Date.now()
     const pageInstall = await install(writeSelectPage(join(work, PAGE_SLUG), PAGE_SLUG, template.body.files), 'page')
     const gates = (pageInstall.body?.gates ?? []).map((gate) => `${String(gate.gate)}:${String(gate.ok)}`)
@@ -665,14 +665,14 @@ export async function checkUiSdkParts(h) {
     await b.shot('final')
     b.session.close()
 
-    // The four controls of ui_sdk.controls, in the shared shell and on a page from library_template.
+    // The four controls of ui_sdk.controls, in the shared shell and on a page from widget_template.
     started = Date.now()
     const controlsInstall = await install(writeControlsShell(join(work, CONTROLS_SLUG), CONTROLS_SLUG), 'controls shell')
     expect('controls shell: widget_install passes with 0 warnings', !controlsInstall.isError && (controlsInstall.body?.warnings ?? ['no warnings field']).length === 0,
       { ms: Date.now() - started, error: controlsInstall.body?.error, warnings: controlsInstall.body?.warnings })
     await checkControls(CONTROLS_SLUG, 'shell', 'controls shell')
-    const controlsTemplate = await tool('library_template', { slug: CONTROLS_PAGE_SLUG, brief: { summary: 'Tone and level controls', needs: ['Adjust level with a slider', 'Filter sizes with a combobox', 'Show details in a dialog', 'Open more options in a popover'] } })
-    expect('controls page: library_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
+    const controlsTemplate = await tool('widget_template', { slug: CONTROLS_PAGE_SLUG, title: 'UI SDK controls page', brief: { summary: 'Tone and level controls', needs: ['Adjust level with a slider', 'Filter sizes with a combobox', 'Show details in a dialog', 'Open more options in a popover'] } })
+    expect('controls page: widget_template gives the page files', !controlsTemplate.isError && (controlsTemplate.body?.files ?? []).some((file) => file.path === 'page/library.tsx'), { error: controlsTemplate.body?.error })
     started = Date.now()
     const controlsPageInstall = await install(writeControlsPage(join(work, CONTROLS_PAGE_SLUG), CONTROLS_PAGE_SLUG, controlsTemplate.body.files), 'controls page')
     const controlsGates = (controlsPageInstall.body?.gates ?? []).map((gate) => `${String(gate.gate)}:${String(gate.ok)}`)

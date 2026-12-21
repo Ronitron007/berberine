@@ -1,6 +1,6 @@
 /**
  * The design rules of a widget (`agent_library.guide.design`): the field `design` of `widget_guide` with the mode
- * `create` or `library`. It comes from the skill `berberine-widget-ui` of the operator, for an agent that has no skill,
+ * `create`. It comes from the skill `berberine-widget-ui` of the operator, for an agent that has no skill,
  * no repository, and maybe no second model. It names no argument of the kit matching, so both versions of
  * `kit_matching` give the same text.
  * @module @berberine/mcp/design-guide

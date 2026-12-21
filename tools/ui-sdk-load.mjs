@@ -247,14 +247,15 @@ async function templateBuild() {
   return built
 }
 
-/** The page template with a CodeEditor in its Note (`kit_components.content`). `plain` is the build with no CodeEditor. */
+/** The page template with a CodeEditor in its Counter (`kit_components.content`). `plain` is the build with no CodeEditor. */
 async function codeBuild(plain) {
   const build = 'a page build with a CodeEditor'
   const { chunks, outDir, start } = await buildTemplate('code', (page) => {
     const library = join(page, 'library.tsx')
     const before = readFileSync(library, 'utf8')
-    const after = before.replace('      {props.text}\n', '      <CodeEditor label="Code" value={props.text} language="ts" />\n')
-    if (after === before) throw new Error('the Note of the page template changed')
+    const stat = `        <Stat label="Count" value={props.count?.toLocaleString() ?? '–'} note={refusal} />\n`
+    const after = before.replace(stat, `${stat}        <CodeEditor label="Code" value={String(props.count)} language="ts" />\n`)
+    if (after === before) throw new Error('the Counter of the page template changed')
     writeFileSync(library, `import { CodeEditor } from '@berberine/shell/ui/code-editor.tsx'\n${after}`)
   })
   const found = codeMirror(chunks)

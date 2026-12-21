@@ -8,6 +8,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 /** The folder of the screenshots of the dock of DSH_SMOKE_WM (dock.window). */
 export const WM_DOCK_SHOTS = join(tmpdir(), 'berberine-wm-dock')
@@ -109,7 +110,7 @@ export async function installWidget({ deadline, mcpClient, withWidgetWindows, te
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const template = await tool('widget_template', { slug, title })
+  const template = legacyTemplate(slug, title)
   const dir = join(temp, slug)
   for (const file of template.body?.files ?? []) {
     await mkdir(join(dir, file.path, '..'), { recursive: true })

@@ -5,7 +5,8 @@
  * `kit_components.frame`, `kit_components.facts_records`, and `kit_components.content`, as the page of an agent does.
  * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
  * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
- * 3. The example of the page guide for agents (berberine/mcp/src/library-guide.ts) passes each gate with no warning.
+ * 3. The example of the guide for agents (the mode create, berberine/mcp/src/create-guide.ts) and the example library of
+ *    the template (berberine/mcp/widget/template/page/) pass each gate with no warning.
  * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
  * Needs `corepack pnpm run build:artifacts` and `build:web` first. It starts no host and no app, and writes only in a
  * new folder in $TMPDIR, which it removes when each check passes.
@@ -215,11 +216,18 @@ try {
     const code = readdirSync(built, { recursive: true }).filter((file) => String(file).endsWith('.js')).map((file) => readFileSync(join(built, String(file)), 'utf8')).join('\n')
     check('the build holds the icon trash-2, and not the icon music', /["'`]trash-2["'`]/u.test(code) && !/["'`]music["'`]/u.test(code), `${String(code.length)} characters`)
   }
-  const guide = readFileSync(join(ROOT, 'berberine/mcp/src/library-guide.ts'), 'utf8')
-  const example = /## Define a component\n\n((?: {4}.*\n|\n)+)/u.exec(guide)?.[1]?.replaceAll(/^ {4}/gmu, '') ?? ''
+  const { createGuideText } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/create-guide.js')).href)
+  const guide = createGuideText(readFileSync(join(ROOT, 'berberine/mcp/widget/widget.d.ts'), 'utf8'), [], true)
+  const example = /## Example: page\/library.tsx\n\n```tsx\n([\s\S]*?)\n```/u.exec(guide)?.[1] ?? ''
   const child = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/child.tsx'), 'utf8').replaceAll('__SLUG__', 'kit-guide')
   const shown = await gates('kit-guide', { 'page/child.tsx': child, 'page/library.tsx': example })
-  check('the example of the page guide uses two parts of the kit, and passes the page gates with no warning', (example.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && shown.open.length === 0 && shown.outcome.build !== undefined, JSON.stringify(shown.open))
+  check('the example of the guide uses two parts of the kit, and passes the page gates with no warning', (example.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && shown.open.length === 0 && shown.outcome.build !== undefined, JSON.stringify(shown.open))
+  const template = await gates('kit-template', {
+    'page/child.tsx': child.replaceAll('kit-guide', 'kit-template'),
+    'page/library.tsx': readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8'),
+  })
+  const templateLibrary = readFileSync(join(ROOT, 'berberine/mcp/widget/template/page/library.tsx'), 'utf8')
+  check('the example library of the template uses two parts of the kit, and passes the page gates with no warning', (templateLibrary.match(/@berberine\/shell\/ui\//gu) ?? []).length >= 2 && template.open.length === 0 && template.outcome.build !== undefined, JSON.stringify(template.open))
 } catch (error) {
   check('the check ran to its end', false, error instanceof Error ? error.stack ?? error.message : String(error))
 }

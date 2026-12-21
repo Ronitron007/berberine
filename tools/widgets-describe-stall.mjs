@@ -33,6 +33,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -189,7 +190,7 @@ async function hostPart() {
     return { isError: answer.isError === true, body: body(answer) }
   }
 
-  const template = await call('widget_template', { slug: SLUG, title: 'Describe Stall Check' })
+  const template = legacyTemplate(SLUG, 'Describe Stall Check')
   const dir = join(work, 'agent', SLUG)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })

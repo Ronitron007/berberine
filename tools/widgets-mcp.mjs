@@ -5,10 +5,10 @@
  * widget_list names sample, widget_call add adds 1, widget_changes shows the change with `by` set
  * to the agent, a request with an Origin header gets 403, a request with no token gets 401, and a
  * bad token gets 401. It also checks the token file mode.
- * Modes (spec modes): the instructions line, berberine_modes with interact, create, and library, the settings file
+ * Modes (spec modes): the instructions line, berberine_modes with interact, create, and window, the settings file
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
- * The mode library (agent_library.guide): its setting modes.library and its tool library_template, the page guide
- * (tools/widgets-mcp-library-guide.mjs), and library_template returns mode-off when modes.library is false.
+ * One way to make a widget (agent_library.guide.one_way): the guide of the mode create has the host half and the page
+ * (tools/widgets-mcp-page-guide.mjs), widget_template gives six files, and the old key modes.library does nothing.
  * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
  * window_set of the layer changes the window frame, and the agent value is not in chosen. An agent change of a field
  * that the route set takes only that field out of chosen. x and y of a locked window give window-locked, also with locked
@@ -33,9 +33,10 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
-import { libraryGuidePart } from './widgets-mcp-library-guide.mjs'
+import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -306,26 +307,24 @@ async function main() {
     const interact = ['widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
     const window = ['window_get', 'window_set']
-    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, library_template, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, 'library_template', ...window].sort()), JSON.stringify(tools))
+    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
-    check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'Call berberine_modes first, then widget_guide for the mode you use. Listening to a widget is a loop: call widget_await, and on each timeout call it again at once with the returned cursor as since, until the task is done or the user tells you to stop. Do not poll or set external timers. A small helper agent can run the loop and bring you only real changes.', JSON.stringify(client.getInstructions()))
+    check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'When using Berberine, call berberine_modes first, then widget_guide for the mode you use. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value that a widget shares. Use only modes returned by berberine_modes. Listen only when the user must answer you through a widget. For linked values, see the interact guide. When listening, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with the returned cursor as since. Do not poll or set external timers. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
     const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
     check('berberine_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
     const settingsFile = join(home, 'berberine', 'settings.json')
     const modes = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     const byName = new Map((modes?.modes ?? []).map((mode) => [mode.name, mode]))
-    check('berberine_modes lists interact, create, library, and window, each on with no settings file, and the settings file path',
-      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'library', 'window']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
+    check('berberine_modes lists interact, create, and window, each on with no settings file, and the settings file path',
+      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
       JSON.stringify(modes))
     const interactMode = byName.get('interact')
     const createMode = byName.get('create')
-    const libraryMode = byName.get('library')
     const windowMode = byName.get('window')
     check('each mode gives its goal, setting, tools, and guide',
       typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
-        && typeof libraryMode?.goal === 'string' && libraryMode?.setting === 'modes.library' && JSON.stringify(libraryMode?.tools) === JSON.stringify(['library_template']) && libraryMode?.guide?.args?.mode === 'library'
         && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set']) && windowMode?.guide?.args?.mode === 'window',
       JSON.stringify(modes?.modes))
 
@@ -356,25 +355,24 @@ async function main() {
       JSON.stringify(off?.modes))
     const offTools = (await client.listTools()).tools.map((tool) => tool.name).sort()
     check('the create tools stay listed when create is off', JSON.stringify(offTools) === JSON.stringify(tools), JSON.stringify(offTools))
-    // agent_library.guide.mode: modes.library false turns library off, and library_template returns mode-off.
+    // agent_library.guide.one_way: an old key modes.library stays valid, and it does nothing.
     writeFileSync(settingsFile, JSON.stringify({ modes: { library: false } }))
-    const libraryOff = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
-    const libraryOffByName = new Map((libraryOff?.modes ?? []).map((mode) => [mode.name, mode]))
-    const offTemplate = await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } })
-    const offError = body(offTemplate)?.error
-    check('with modes.library false, berberine_modes shows library off and create on, and library_template returns mode-off naming the mode library and its setting',
-      libraryOffByName.get('library')?.on === false && libraryOffByName.get('create')?.on === true && offTemplate.isError === true && offError?.code === 'mode-off' && offError?.mode === 'library' && offError?.setting === 'modes.library' && offError?.settingsFile === settingsFile,
-      JSON.stringify([libraryOff?.modes, body(offTemplate)]))
+    const oldKey = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
+    check('an old key modes.library false is valid: each mode stays on, and berberine_modes has no mode library',
+      oldKey?.settingsError === undefined && oldKey?.modes?.every((mode) => mode.on === true) === true && !(oldKey?.modes ?? []).some((mode) => mode.name === 'library'), JSON.stringify(oldKey))
     rmSync(settingsFile)
-    const onTemplate = body(await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } }))
+    const onTemplate = body(await client.callTool({ name: 'widget_template', arguments: { slug: 'mcp-check', title: 'MCP check', brief: { summary: 'A counter', needs: ['a count'] } } }))
+    // The client of the SDK throws for a tool that the server does not list, and an older client gives isError.
+    const retiredTool = await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } }).catch((error) => ({ isError: true, thrown: String(error?.message ?? error) }))
+    check('the tool library_template is gone', retiredTool.isError === true, retiredTool.thrown ?? JSON.stringify(body(retiredTool)))
     // skins.agents: the comment of page/styles.css names each colour token of the base sheet, and the error text class.
     const sheet = onTemplate?.files?.find((file) => file.path === 'page/styles.css')?.text ?? ''
     const comment = /\/\* The skin tokens[\s\S]*?\*\//u.exec(sheet)?.[0] ?? ''
     const tokens = [...readFileSync(new URL('../berberine/shell/page.css', import.meta.url), 'utf8').matchAll(/^ {2}--color-([a-z0-9-]+):/gmu)].map(([, name]) => name)
     const missing = tokens.filter((name) => !new RegExp(`(^|\\s)${name}(\\s|$)`, 'u').test(comment))
-    check('library_template gives page/styles.css with a comment that names each colour token of the base sheet and the error text class',
+    check('widget_template gives page/styles.css with a comment that names each colour token of the base sheet and the error text class',
       tokens.length > 30 && missing.length === 0 && comment.includes('text-destructive-text'), `missing ${missing.join(', ') || 'none'}`)
-    check('with no settings file, library_template gives five page files', JSON.stringify(onTemplate?.files?.map((file) => file.path)) === JSON.stringify(['page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']),
+    check('with no settings file, widget_template gives six files, src/index.ts first, with catalog set', JSON.stringify(onTemplate?.files?.map((file) => file.path)) === JSON.stringify(['src/index.ts', 'page/index.html', 'page/main.tsx', 'page/styles.css', 'page/child.tsx', 'page/library.tsx']) && onTemplate.files[0].text.includes("catalog: 'mcp-check@1'"),
       JSON.stringify(onTemplate?.error ?? onTemplate?.files?.map((file) => file.path)))
 
     const interactGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'interact' } }))
@@ -389,7 +387,7 @@ async function main() {
       cText.includes('A mutation stores its state one time, when its handler ends.') && cText.includes('If the handler throws or runs past its limit, the call stores nothing.')
         && cText.includes('The state of this call: the stored state with the changes of this call.') && cText.includes('Write the state outside a call, for example from a timer.'),
       `create ${String(cText.length)} characters`)
-    await libraryGuidePart(client, body, check)
+    await pageGuidePart(client, body, check)
     const windowGuide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'window' } }))?.guide ?? ''
     check('widget_guide with mode window gives the window guide: the tools, chosen, minimised, and the size limits; the interact guide names the mode window',
       ['window_get', 'window_set', 'chosen', 'minimised true', 'resizable', '80 to 4096'].every((word) => windowGuide.includes(word)) && !windowGuide.includes('interface WidgetContext') && iText.includes('mode window'),
@@ -862,7 +860,7 @@ const AWAIT_INSTALLED = 'await-c'
 
 /** turn_delivery.acceptance: a reload and a Turn off of an installed widget during a held wait. */
 async function installedAwait(tool, base, holdWait, shape) {
-  const template = await tool('widget_template', { slug: AWAIT_INSTALLED, title: 'Await C' })
+  const template = legacyTemplate(AWAIT_INSTALLED, 'Await C')
   const dir = join(work, AWAIT_INSTALLED)
   for (const file of template.body?.files ?? []) {
     mkdirSync(dirname(join(dir, file.path)), { recursive: true })
@@ -971,11 +969,11 @@ async function minimisePart(tool, base, events) {
 const RESIZABLE_SLUG = 'mcp-window'
 
 /**
- * window_manager.tools on a resizable test widget, which widget_install installs from widget_template with
+ * window_manager.tools on a resizable test widget, which widget_install installs from the legacy template with
  * window { resizable: true }. A lock of the route does not stop a size of an agent (window_manager.provisional).
  */
 async function resizablePart(tool, base) {
-  const template = await tool('widget_template', { slug: RESIZABLE_SLUG, title: 'MCP window' })
+  const template = legacyTemplate(RESIZABLE_SLUG, 'MCP window')
   const dir = join(work, RESIZABLE_SLUG)
   for (const file of template.body?.files ?? []) {
     let text = file.text

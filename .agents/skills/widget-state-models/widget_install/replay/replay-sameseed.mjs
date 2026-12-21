@@ -4,6 +4,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, ROOT, writeWidget, program, short, checks } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-sameseed-'))
 const host = new Host(work)
@@ -17,7 +18,7 @@ function faultLine() {
 }
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const v1 = writeWidget(work, 'a-v1', tpl, program('SEED-P1'))
   const v2 = writeWidget(work, 'a-v2', tpl, program('SEED-P2'))
   const r1 = await host.call('widget_install', { dir: v1 })

@@ -3,13 +3,14 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { legacyTemplateText } from '../../../../../tools/fixtures/legacy-widget-template.mjs'
 import { Host, writeWidget, program, afterRegister, compose, short, checks } from './lib.mjs'
 const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-newseed-'))
 const host = new Host(work)
 const { check, done } = checks('replay newseed')
 try {
   await host.start()
-  const tpl = (await host.call('widget_template', { slug: 'a', title: 'A' })).body.files[0].text
+  const tpl = legacyTemplateText('a', 'A')
   const bad = writeWidget(work, 'a-bad', tpl, compose(program('SEED-P3'), afterRegister("if ('setProgram' in ctx.widgets) throw new Error('host only failure after register')")))
   const r1 = await host.call('widget_install', { dir: bad })
   check('a first install that throws in the host fails with install-failed', r1.isError && r1.body?.error?.code === 'install-failed', short(r1.body?.error ?? r1.body))

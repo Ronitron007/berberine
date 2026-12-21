@@ -175,6 +175,16 @@ try {
   check('a ctx.timeout callback that spins 1.5 s: the test gate refuses the widget with a stall during timers',
     stalledIn(timer.test, 'timers'), describe(timer))
 
+  // The slow work example of the guide (mode create): a synchronous ctx.timeout callback that ends its promise with .catch().
+  const { createGuideText } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/create-guide.js')).href)
+  const guideText = createGuideText('', [], true)
+  const example = /```ts\n(ctx\.timeout\(\(\) => \{\n[\s\S]*?\n\}, 0\))\n```/u.exec(guideText)?.[1]
+  const slowWork = (code) => insertAfter(source, 'export function apply(ctx: WidgetContext): void {\n', `  const SLUG = '${SLUG}'\n  type State = { count: number, note: string, result: number }\n  const work = async (): Promise<number> => 1\n  ${code}\n`)
+  const slow = await testRun(bundle('slow-work', slowWork(example ?? '')), undefined)
+  check('the slow work example of the guide passes the compile, lint, and test gates', example !== undefined && slow.gates.every((gate) => gate.ok), example === undefined ? 'the guide has no example' : describe(slow))
+  const asyncCallback = await testRun(bundle('slow-async', slowWork('ctx.timeout(async () => { await work() }, 0)')), undefined)
+  check('a direct async ctx.timeout callback fails the lint gate', asyncCallback.gates.some((gate) => gate.gate === 'lint' && !gate.ok), describe(asyncCallback))
+
   const commit = await testRun(bundle('commit-gate', commitGateSource('commit-gate')), undefined)
   const report = reportOf(commit.run)
   const outcome = (name) => report?.actions.find((entry) => entry.name === name)
