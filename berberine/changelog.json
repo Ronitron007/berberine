@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.12",
+    "date": "2026-12-22",
+    "notes": "Click a widget in the panel to open its details. The eye on each row still opens and minimises its window. Right-click a widget in the dock and choose Close to turn it off: its data stays, and you can turn it on again in the panel. The widget switcher now keeps the focus on the widget you pick, also when it is on another desktop. Agents get a new design guide that starts with an idea for your widget, not with a list of cards."
+  },
+  {
     "version": "0.3.11",
     "date": "2026-12-21",
     "notes": "Agents can now see which widgets accept live controls, what they share and how they are linked. Updated guidance helps agents reuse your widgets and listen when you need to reply. Widget authors now get the code and page together from widget_template. This replaces library_template and the separate library mode. With kit matching on, send a component brief with your template request."

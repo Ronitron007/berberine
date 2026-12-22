@@ -69,6 +69,12 @@ export interface ChatAppWriter {
   preview: (adapterPath: string) => string
   add: (adapterPath: string) => Promise<ConnectOutcome>
   remove: () => Promise<ConnectOutcome>
+  /**
+   * The program that `add` needs and that this computer does not have now, such as the CLI `codex`, else undefined. The
+   * page reads it before Connect, so a chat app whose bundle is found but whose CLI is missing never looks ready
+   * (first_run.connect.prereq). It changes nothing.
+   */
+  missing?: () => string | undefined
 }
 
 /** The name of the entry in each config (`connect.entry`). */
