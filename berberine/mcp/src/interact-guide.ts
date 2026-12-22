@@ -40,7 +40,7 @@ export function useHint(hasSlot: boolean): string {
 }
 
 /** Next step returned by `widget_await` on `reset` so agents refresh state before waiting again. */
-export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too old. Call widget_list and widget_describe to re-read current state, then call widget_await from the new cursor.'
+export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too old. Call widget_list, then widget_changes with each slug that you follow and no since, to re-read the state and get a new cursor. Then call widget_await from that cursor.'
 
 /** The guide of the mode `interact` (`modes.guide`): the rules that the server instructions held before the modes. */
 export const INTERACT_GUIDE = `# Using widgets
@@ -58,13 +58,14 @@ Agents often miss these steps. Do them in this order.
 ## Steps
 
 1. Call widget_list. It gives the live widgets and a cursor for widget_changes.
-2. Call widget_describe with a slug before you call an action of that widget. It gives the actions, their args JSON Schema, and the state.
-3. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
-4. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Each change names who made it in \`by\`. A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
-5. A tool error gives code, message, and nextStep. Do what nextStep says.
-6. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
-7. To read or change the window of a widget, use the mode window.
-8. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A minimised window gives its image too. When the user asks to see or open a minimised widget, call window_set with minimised false.
+2. Call widget_describe with a slug before you call an action of that widget. It gives the contract: the actions and their args JSON Schema. It gives no state.
+3. To read the state of a widget, call widget_changes with its slug and no since. It gives the state, its rev, and a cursor.
+4. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
+5. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Add slug to get only the changes of one widget. Each change names who made it in \`by\`. A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
+6. A tool error gives code, message, and nextStep. Do what nextStep says.
+7. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
+8. To read or change the window of a widget, use the mode window.
+9. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A minimised window gives its image too. When the user asks to see or open a minimised widget, call window_set with minimised false.
 
 ## Reuse and subscriptions
 
@@ -76,15 +77,15 @@ Agents often miss these steps. Do them in this order.
 
 widget_await holds the call until a change after the cursor matches, or until timeoutMs (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). Filter with slugs, kinds (added, removed, state, program, call), and actions. It gives status changed with each match, timeout, or reset, and a cursor.
 
-1. Get a cursor from widget_list or widget_changes.
-2. Read the widget with widget_describe. If its state already satisfies your task, act now.
+1. Call widget_changes with the slug and no since. It gives the state and a cursor in one answer. If the state already satisfies your task, act now.
+2. Keep that cursor.
 3. Call widget_await from the cursor.
-4. When result.status === "changed", read result.changes and result.cursor. Read the widget again and act on all pending input. Keep the new cursor.
+4. When result.status === "changed", read result.changes and result.cursor. Read the state again with widget_changes with the slug and no since, act on all pending input, and wait from the cursor of that answer. It is at or after result.cursor.
 5. On timeout, call widget_await again at once with since set to the cursor of the result. A timeout is normal. See Keep listening.
-6. On reset, call widget_list and read the widget again. Handle pending input before waiting from the new cursor.
+6. On reset, call widget_changes with the slug and no since again. Handle pending input before waiting from the new cursor.
 
-- Get the cursor before you read the widget. A change between the two steps is then in the next wait.
-- To wait for one action, set kinds to ["call"] and actions to the name of the action. Then read outcome. With ok, read the widget. With an error code, wait again.
+- The state and the cursor of one widget_changes answer belong together. A change after that answer is in the next wait.
+- To wait for one action, set kinds to ["call"] and actions to the name of the action. Then read outcome. With ok, read the widget with widget_changes. With an error code, wait again.
 - To get no result for a failed call, set kinds to ["state"] with the same actions. This filter does not match a call that stores nothing.
 - If you write and then wait on the same widget, set excludeSelf. Without it, you get your own write.
 - Each slug of slugs must name a live widget at the start of the call. Another slug gives unknown-widget. To wait for a widget that registers later, pass no slugs and set kinds to ["added"].

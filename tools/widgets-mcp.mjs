@@ -402,9 +402,13 @@ async function main() {
     const actions = new Map((described?.actions ?? []).map((action) => [action.name, action]))
     const addArgs = actions.get('add')?.args
     check('widget_describe sample lists get and add with the args schema of add',
-      actions.get('get')?.kind === 'query' && actions.get('add')?.kind === 'mutation' && addArgs?.type === 'object' && addArgs?.properties?.by?.type === 'number' && typeof described?.state?.count === 'number',
+      actions.get('get')?.kind === 'query' && actions.get('add')?.kind === 'mutation' && addArgs?.type === 'object' && addArgs?.properties?.by?.type === 'number',
       JSON.stringify(described?.actions))
     check('widget_describe gives no source for the built-in widget sample', described !== null && !Object.hasOwn(described, 'source'), JSON.stringify(described?.source))
+    check('widget_describe gives the contract and no state: no rev and no state (contract.describe)', described !== null && !Object.hasOwn(described, 'state') && !Object.hasOwn(described, 'rev'), JSON.stringify(Object.keys(described ?? {})))
+    const read = body(await client.callTool({ name: 'widget_changes', arguments: { slug: 'sample' } }))
+    check('widget_changes with slug and no since gives the state, the rev, and a cursor (contract.changes_tool)',
+      read?.slug === 'sample' && typeof read?.state?.count === 'number' && typeof read?.rev === 'number' && typeof read?.cursor === 'string' && !Object.hasOwn(read, 'changes'), JSON.stringify(read))
 
     const before = body(await client.callTool({ name: 'widget_call', arguments: { slug: 'sample', action: 'get' } }))
     const added = body(await client.callTool({ name: 'widget_call', arguments: { slug: 'sample', action: 'add', args: { by: 1 }, requestId: 'mcp-check-1' } }))
@@ -414,6 +418,15 @@ async function main() {
     const changes = body(await client.callTool({ name: 'widget_changes', arguments: { since: list.cursor } }))
     const change = changes?.changes?.find((item) => item.slug === 'sample' && item.kind === 'state' && item.action === 'add')
     check('widget_changes shows the change with by set to the agent', change !== undefined && change.by === agentId, JSON.stringify(changes?.changes))
+    const own = body(await client.callTool({ name: 'widget_changes', arguments: { since: list.cursor, slug: 'sample' } }))
+    const other = body(await client.callTool({ name: 'widget_changes', arguments: { since: list.cursor, slug: 'no-such-slug' } }))
+    check('widget_changes with since and slug gives only the changes of that slug', own?.changes?.length > 0 && own.changes.every((item) => item.slug === 'sample') && Array.isArray(other?.changes) && other.changes.length === 0, JSON.stringify([own?.changes?.map((item) => item.slug), other]))
+    const reread = body(await client.callTool({ name: 'widget_changes', arguments: { slug: 'sample' } }))
+    check('the state of widget_changes follows the call: rev and count after add', reread?.rev === added?.rev && reread?.state?.count === after?.result?.count, JSON.stringify([reread?.rev, added?.rev, reread?.state]))
+    const bare = body(await client.callTool({ name: 'widget_changes', arguments: {} }))
+    check('widget_changes with neither slug nor since gives only a cursor', typeof bare?.cursor === 'string' && !Object.hasOwn(bare, 'state') && Array.isArray(bare?.changes) && bare.changes.length === 0, JSON.stringify(bare))
+    const hidden = await client.callTool({ name: 'widget_changes', arguments: { slug: 'main' } })
+    check('widget_changes with slug main gives unknown-widget', hidden.isError === true && body(hidden)?.error?.code === 'unknown-widget', JSON.stringify(body(hidden)))
 
     const badArgs = await client.callTool({ name: 'widget_call', arguments: { slug: 'sample', action: 'add', args: [1] } })
     const badSlug = await client.callTool({ name: 'widget_describe', arguments: { slug: 5 } })

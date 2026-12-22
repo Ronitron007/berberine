@@ -135,8 +135,8 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'unknown-action': 'Call widget_describe with this slug and retry with an exact action name.',
   'invalid-args': 'Fix args to match the action args schema from widget_describe, then retry.',
   'handler-error': 'The action threw and stored nothing. Do not retry unchanged. Tell the user the message.',
-  'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_describe before you retry.',
-  'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_describe before you start a new operation.',
+  'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_changes with the slug before you retry.',
+  'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_changes with the slug before you start a new operation.',
   'busy': 'Other writes on this widget held the queue. This call did not run. Retry shortly.',
   'idempotency-conflict': 'This requestId was used for a different call. Use a new requestId for a new operation.',
   'conflict': 'The slug already has a live registration. Pick another slug.',
@@ -736,7 +736,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       args: z.record(z.string(), z.unknown()).optional(),
       requestId: z.string().min(1).max(100).optional(),
     })
-    const changesInput = z.object({ since: z.string().optional() })
+    const changesInput = z.object({ since: z.string().optional(), slug: z.string().optional() })
     const awaitInput = z.object({
       since: z.string().min(1),
       slugs: z.array(z.string()).optional(),
@@ -781,19 +781,21 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_describe', {
-      description: 'Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs) and its current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
+      description: 'Describe one widget: its contract, the actions (name, kind, args JSON Schema, timeoutMs). It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, tool(describeInput, async ({ slug }) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
-      const description = widgets.describe(slug)
+      // contract.describe: the rev belongs to the state, which widget_changes gives.
+      const { rev: _rev, ...description } = widgets.describe(slug)
       // modes.source: only an agent bundle has a source folder; a built-in widget such as sample has none.
       const source = await installer?.source(slug)
       const located = source === undefined ? { ...description } : { ...description, source }
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
-      return { ...located, rev: state.rev, state: state.data, hint: useHint(hasSlot(state.data)) }
+      // contract.describe: the contract only. The state is read through widget_changes.
+      return { ...located, hint: useHint(hasSlot(state.data)) }
     }))
 
     mcp.registerTool('widget_call', {
@@ -803,7 +805,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
       const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
-      if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_describe. Do not send this requestId again for a new operation.' }
+      if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
       if (action === 'draw' || action === 'edit') {
         const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
         return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
@@ -812,12 +814,21 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_changes', {
-      description: 'The changes after a cursor from widget_list or an earlier widget_changes. Each change names who made it in `by`. With no cursor, it gives a cursor for now.',
+      description: 'Read state and changes. With slug and no since: the full state of that widget, its rev, and a cursor. With since: the changes after that cursor, from widget_list or an earlier widget_changes, only of slug when you pass it. Each change names who made it in `by`. With neither: a cursor for now.',
       inputSchema: lenient(changesInput),
       annotations: { readOnlyHint: true },
-    }, tool(changesInput, ({ since }) => {
+    }, tool(changesInput, ({ since, slug }) => {
+      if (slug === MAIN_SLUG) throw unknownWidget(slug)
+      if (slug !== undefined && since === undefined) {
+        // contract.changes_tool: the cursor and the state are read in one synchronous block, so no write lands between them.
+        const description = widgets.describe(slug)
+        const { cursor } = widgets.changes(undefined)
+        if (description.off !== undefined) return { slug, off: description.off, cursor }
+        const state = widgets.get(slug)
+        return { slug, rev: state.rev, state: state.data, cursor }
+      }
       const all = widgets.changes(since)
-      const out = { ...all, changes: all.changes.filter((change) => change.slug !== MAIN_SLUG) }
+      const out = { ...all, changes: all.changes.filter((change) => change.slug !== MAIN_SLUG && (slug === undefined || change.slug === slug)) }
       if (out.reset === true) return { ...out, error: { code: 'stale-cursor', message: 'the cursor is from another host process or too old', nextStep: NEXT_STEP['stale-cursor'] } }
       return out
     }))
