@@ -124,14 +124,14 @@ export class Ports {
   }
 
   private release(ids: string[]): void {
-    const overlay = { ...this.overlay }
+    const ended = new Set<string>()
     for (const id of ids) {
       const left = (this.held.get(id) ?? 1) - 1
       if (left > 0) { this.held.set(id, left); continue }
       this.held.delete(id)
-      delete overlay[id]
+      ended.add(id)
     }
-    this.overlay = overlay
+    this.overlay = Object.fromEntries(Object.entries(this.overlay).filter(([id]) => !ended.has(id)))
     this.settle()
   }
 

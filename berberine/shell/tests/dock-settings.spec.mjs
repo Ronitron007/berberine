@@ -85,7 +85,7 @@ describe('dock.window.menu: Settings… opens the detail of the widget', () => {
     act(() => { node.querySelector('[data-brne=detail-back]').click() })
     expect(openSlugs(node)).toEqual([])
     ask('later')
-    act(() => { node.querySelector('[data-slug=sample] [data-brne=details]').click() })
+    act(() => { node.querySelector('[data-slug=sample] [data-brne=row-toggle]').click() })
     expect(openSlugs(node)).toEqual(['sample'])
     act(() => { node.querySelector('[data-brne=detail-back]').click() })
     draw(board([widget('sample'), widget('late'), widget('later')]))

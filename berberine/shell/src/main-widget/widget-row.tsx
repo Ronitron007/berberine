@@ -2,7 +2,7 @@
  * The controls and the fields of one widget (`main_widget.widgets`). The rows and the detail view of the Widgets tab
  * (`widget-board.tsx`, `list-row.tsx`) use them. The detail view reads the query `widget` of main. A row reads it when
  * the pointer enters it or its body gets focus, so the detail usually shows at once. On a change frame, only an open
- * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Open or Minimise for a widget with a window
+ * detail reads `widget` again (`main_widget.refresh.prefetch`). The controls are Open and Minimise for a widget with a window
  * (`main_widget.window_state`), Turn off or Turn on, Reload for a failed widget, and Remove for an agent widget. A widget
  * with a window also shows its layer, its lock, and its position, with a switch for the layer, a switch for the lock,
  * and Reset position (`window_manager.panel`).
@@ -111,9 +111,10 @@ export function useRowControl(slug: string, onChanged: () => void): RowControl {
 }
 
 /**
- * Open or Minimise for a widget with a window, Turn off or Turn on, Reload for a failed widget, a widget that safe mode
- * keeps off, or a stale page (`skins.old_pages`), and Remove for an agent widget. Remove asks first, or at once with
- * `confirmRemove`. A refusal shows below.
+ * Open for a widget with a window: it opens a minimised window, and brings a window on screen to the front. Minimise for
+ * a window on screen, Turn off or Turn on, Reload for a failed widget, a widget that safe mode keeps off, or a stale page
+ * (`skins.old_pages`), and Remove for an agent widget. Remove asks first, or at once with `confirmRemove`. A refusal
+ * shows below.
  */
 export function Controls({ widget, control, confirmRemove = false }: { widget: Widget, control: RowControl, confirmRemove?: boolean }) {
   const { busy, error } = control
@@ -145,8 +146,14 @@ export function Controls({ widget, control, confirmRemove = false }: { widget: W
       ) : (
         <span className="flex flex-wrap items-center gap-2">
           {eye === undefined ? null : (
-            <Button size="xs" onClick={() => { void run(eye) }} disabled={busy !== undefined} data-brne={eye}>
-              {eye === 'minimise' ? <EyeOff /> : <Eye />}{busy === eye ? BUSY_TEXT[eye] : eye === 'minimise' ? 'Minimise' : 'Open'}
+            <Button size="xs" onClick={() => { void control.run('open', eye === 'minimise' ? { front: true } : {}) }} disabled={busy !== undefined}
+              data-brne={eye === 'minimise' ? 'front' : 'open'}>
+              <Eye />{busy === 'open' ? BUSY_TEXT.open : 'Open'}
+            </Button>
+          )}
+          {eye !== 'minimise' ? null : (
+            <Button variant="outline" size="xs" onClick={() => { void run('minimise') }} disabled={busy !== undefined} data-brne="minimise">
+              <EyeOff />{busy === 'minimise' ? BUSY_TEXT.minimise : 'Minimise'}
             </Button>
           )}
           {off ? (

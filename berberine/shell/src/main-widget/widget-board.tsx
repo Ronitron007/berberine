@@ -6,7 +6,7 @@
  * the list. The rows read only the query `widgets`; the detail reads the query `widget` (`widget-row.tsx`).
  * @module @berberine/shell/main-widget/widget-board
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ChevronRight, Search } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
 import { Input } from '../ui/input.tsx'
@@ -72,10 +72,20 @@ function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onCha
   useEffect(() => {
     if (wasOpen.current === shown) return
     wasOpen.current = shown
-    node.current?.querySelector<HTMLElement>(shown ? '[data-brne=detail-back]' : '[data-brne=row-toggle], [data-brne=details]')?.focus()
+    node.current?.querySelector<HTMLElement>(shown ? '[data-brne=detail-back]' : '[data-brne=row-toggle]')?.focus()
   }, [shown])
+  // The first click of a double click on a row opens the detail, so the second click lands on a control of the detail.
+  // It must not press that control.
+  const runBeganOnRow = useRef(false)
+  function dropSecondClick(event: MouseEvent): void {
+    if (event.detail < 2) runBeganOnRow.current = !shown
+    else if (shown && runBeganOnRow.current) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }
   return (
-    <article ref={node} className="brnem-face" data-brne="widget-row" data-slug={widget.slug} data-open={shown ? 'true' : 'false'}
+    <article ref={node} className="brnem-face" onClickCapture={dropSecondClick} data-brne="widget-row" data-slug={widget.slug} data-open={shown ? 'true' : 'false'}
       data-group={group} data-place={place} hidden={!shown && !visible}>
       {open !== undefined
         ? <DetailView widget={widget} detail={detail} control={control} onBack={onBack} confirmRemove={open.intent === 'remove'}

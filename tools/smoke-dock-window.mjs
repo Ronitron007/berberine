@@ -20,8 +20,8 @@ export const WM_DOCK_SHOTS = join(tmpdir(), 'berberine-wm-dock')
  *   window checks read it as `read().chip`.
  * - `dockDom()` gives what the dock page shows: each item with its slug, its colour, its title, its value, and its
  *   rectangle in the page, the hover state, and the work area of the display (`screen.avail*` of the page).
- * - `clickItem(slug)` puts the hook point on the item, waits for the wide dock, and sends a press and a release at the
- *   middle of the item to the dock page. It gives a text when it can not.
+ * - `clickItem(slug, button)` puts the hook point on the item, waits for the wide dock, and sends a press and a release of
+ *   the button (the left one by default) at the middle of the item to the dock page. It gives a text when it can not.
  * - `captureDock()` gives the raw bitmap of the dock window.
  * - `chipWindows()` gives the titles of the windows of Electron main whose title ends with "chip".
  */
@@ -45,7 +45,7 @@ export const WM_DOCK_HELPERS = `
       if (window === undefined || window.webContents.isLoading()) return null
       return JSON.parse(await window.webContents.executeJavaScript('JSON.stringify({ hover: document.querySelector("[data-brnd=dock]")?.dataset.hover ?? null, area: { x: screen.availLeft, y: screen.availTop, width: screen.availWidth, height: screen.availHeight }, items: [...document.querySelectorAll("[data-brnd=item]")].map((item) => { const box = item.getBoundingClientRect(); const text = item.querySelector(".brnd-text"); return { slug: item.dataset.slug, color: item.querySelector("[data-brnd=icon]")?.dataset.color ?? null, background: getComputedStyle(item.querySelector("[data-brnd=icon]")).backgroundColor, title: item.querySelector("[data-brnd=title]")?.textContent ?? null, value: item.querySelector("[data-brnd=value]")?.textContent ?? "", textShown: text !== null && getComputedStyle(text).display !== "none", rect: { x: box.x, y: box.y, width: box.width, height: box.height } } }) })'))
     }
-    const clickItem = async (slug) => {
+    const clickItem = async (slug, button = 'left') => {
       const window = dockOf()
       if (window === undefined || !window.isVisible()) return 'the dock does not show'
       const bounds = window.getBounds()
@@ -60,8 +60,8 @@ export const WM_DOCK_HELPERS = `
       const point = { x: Math.round(item.rect.x + item.rect.width / 2), y: Math.round(item.rect.y + item.rect.height / 2) }
       const page = window.webContents
       page.sendInputEvent({ type: 'mouseMove', ...point })
-      page.sendInputEvent({ type: 'mouseDown', ...point, button: 'left', clickCount: 1 })
-      page.sendInputEvent({ type: 'mouseUp', ...point, button: 'left', clickCount: 1 })
+      page.sendInputEvent({ type: 'mouseDown', ...point, button, clickCount: 1 })
+      page.sendInputEvent({ type: 'mouseUp', ...point, button, clickCount: 1 })
       return { point, dom }
     }
     const captureDock = async () => {
@@ -234,8 +234,51 @@ async function dockOpen({ deadline, wmMain, hostWidgets, note }, before, problem
 }
 
 /**
- * dock.window: the steps of {@link dockFirst}, {@link dockTwo}, and {@link dockOpen}. At the end, a script in the page of
- * sample finds no dock element and no dock bridge.
+ * dock.window.menu: a right click on the item of the second widget opens the native menu with Close last. Close turns the
+ * widget off: its item and its window go, and the panel has it as turned off. Turn on brings it back minimised, in the
+ * dock. At the end, a click on the item opens its window.
+ */
+async function dockClose({ deadline, wmMain, hostWidgets, note }, problems) {
+  const closed = await wmMain(deadline, `
+    this.minimiseChosen(${JSON.stringify(SECOND)}, true)
+    const docked = await until((wm) => this.dock.items.length === 1 && dockOf()?.isVisible() === true && !this.pending.has(${JSON.stringify(SECOND)}), 5000)
+    if (!docked.ok) return { failed: 'Minimise did not put the second widget in the dock' }
+    const clicked = await clickItem(${JSON.stringify(SECOND)}, 'right')
+    if (typeof clicked === 'string') return { failed: clicked }
+    if (!(await until(() => this.dock.popup !== undefined, 3000)).ok) return { failed: 'a right click on the item did not open the menu' }
+    const menu = this.dock.popup
+    const labels = menu.items.map((item) => item.label || item.type)
+    // macOS shows the menu in a later task: a close before it shows does nothing. Close it until it is gone.
+    for (const end = Date.now() + 5000; this.dock.popup !== undefined && Date.now() < end; await sleep(250)) menu.closePopup(dockOf())
+    if (this.dock.popup !== undefined) return { failed: 'the menu of the item did not close' }
+    menu.items.at(-1).click()
+    const gone = await until(() => this.dock.items.length === 0 && !this.windows.has(${JSON.stringify(SECOND)}) && dockOf()?.isVisible() !== true, 10000)
+    return { labels, ok: gone.ok, slugs: this.dock.items.map((item) => item.slug) }`)
+  note(`wm dock close: ${JSON.stringify(closed)}`)
+  if (closed?.failed !== undefined) {
+    problems.push(String(closed.failed))
+    return
+  }
+  if (JSON.stringify(closed?.labels) !== JSON.stringify(['Open', 'Settings…', 'separator', 'Close'])) problems.push(`the menu of the item is not Open, Settings…, a separator, and Close: ${JSON.stringify(closed?.labels)}`)
+  if (closed?.ok !== true) problems.push(`Close did not remove the item and the window of the second widget: ${JSON.stringify(closed)}`)
+  const row = await hostWidgets(deadline, "async (widgets, slug) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === slug) ?? null", [SECOND])
+  if (row?.status?.kind !== 'turned-off') problems.push(`after Close, the panel does not have the second widget as turned off: ${JSON.stringify(row)}`)
+  const back = await wmMain(deadline, `
+    const answer = await fetch(new URL('/api/widgets/main/call', this.target.url), { method: 'POST', headers: { 'content-type': 'application/json', cookie: this.target.cookie }, body: ${JSON.stringify(JSON.stringify({ action: 'turnOn', args: { slug: SECOND } }))} })
+    const on = await answer.json()
+    const docked = await until(() => this.dock.items.length === 1 && dockOf()?.isVisible() === true, 10000)
+    const shown = this.windows.get(${JSON.stringify(SECOND)})?.window.isVisible() ?? null
+    const clicked = await clickItem(${JSON.stringify(SECOND)})
+    hover({ x: -100000, y: -100000 })
+    const empty = await until(() => this.dock.items.length === 0 && dockOf()?.isVisible() !== true, 5000)
+    return { on, docked: docked.ok, shown, clicked, empty: empty.ok }`)
+  note(`wm dock close, turn on: ${JSON.stringify(back)}`)
+  if (back?.on?.result?.ok !== true || back.docked !== true || back.shown !== false || back.empty !== true) problems.push(`Turn on after Close did not bring the second widget back in the dock: ${JSON.stringify(back)}`)
+}
+
+/**
+ * dock.window: the steps of {@link dockFirst}, {@link dockTwo}, {@link dockOpen}, and {@link dockClose}. At the end, a
+ * script in the page of sample finds no dock element and no dock bridge.
  * @param {DockHelpers} helpers
  */
 export async function checkWmDock(helpers) {
@@ -249,6 +292,7 @@ export async function checkWmDock(helpers) {
     if (second.loaded !== true) return `wm dock: the window of ${SECOND} did not show`
     await dockTwo(helpers, first.area, problems)
     await dockOpen(helpers, first.before, problems)
+    await dockClose(helpers, problems)
   } finally {
     await second.remove().catch(() => undefined) // ignore-error: the next run starts from a new profile
   }

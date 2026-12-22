@@ -221,7 +221,7 @@ On 2026-12-14 the operator asked for this menu ([Ronitron007/berberine#374](http
 
 - A right click on an item opens a native menu at the mouse point. A Control click also opens it, because macOS gives a Control click as a context menu event.
 
-- The menu has two items, "Open" and "Settings…".
+- The menu has "Open", "Settings…", a separator, and "Close", in this order.
 
 - "Open" does the same as a click on the item (`dock.window.items`).
 
@@ -241,7 +241,19 @@ On 2026-12-14 the operator asked for this menu ([Ronitron007/berberine#374](http
 
 - The page mounts the list only after the first show of the panel and the first query `widgets`. Thus Electron main sends the event again every 250 ms until the page shows the detail, for at most 10 s (`apps/desktop/src/berberine-panel-detail.ts`). A newer Settings… stops the older loop. The connect tab of the first start uses the same loop.
 
-- With no panel, for example on Windows and Linux, the menu has "Open" only.
+- With no panel, for example on Windows and Linux, the menu has no "Settings…".
+
+The operator asked for "Close" on 2026-12-22: "add close in the right click of widgets in dock". [Ronitron007/berberine#520](https://github.com/Ronitron007/berberine/pull/520) builds it.
+
+- "Close" turns the widget off. An item in the dock is already minimised, so the widget itself is the only thing left to close.
+
+- Electron main calls the action `turnOff` of `main` through `POST /api/widgets/main/call`, with the Host cookie (`apps/desktop/src/berberine-turn-off.ts`). Turn off of the panel calls the same action.
+
+- "Close" removes no widget and no data, and it adds no hidden state (`window_manager.one_state`). The panel shows the widget in the group Off. Turn on brings it back with its state, minimised in the dock.
+
+- "Close" shows no confirmation dialog, because Turn on undoes it.
+
+- The item leaves the dock when the Host says that the widget is off. When the call fails, Electron main writes one warning to the log, and the item stays in the dock.
 
 ### The end of the chip `dock.window.chip`
 

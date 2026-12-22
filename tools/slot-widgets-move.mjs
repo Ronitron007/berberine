@@ -5,7 +5,7 @@
  * them that must be exact:
  *
  * - `backup`: copies each folder to `<slug>.bak-YYYYMMDD`, and saves the `u_widgets_state` and `u_widgets_program`
- *   rows of each slug, read-only, to `$TMPDIR/deepwidgets-slot-widgets/`. Those rows are also the oracle of `compare`.
+ *   rows of each slug, read-only, to `$TMPDIR/berberine-slot-widgets/`. Those rows are also the oracle of `compare`.
  * - `compare <slug> <get.json>`: holds the answer of the action `get` (saved to a file) against the oracle: the same
  *   drawings in the same order, each with its name, its text (only `Toggle(` becomes `OnOff(`), its `before`, and
  *   `validated: true`, and the same `open`, `values` and `readings`. It also checks that the stored row is still flat.
@@ -27,7 +27,7 @@ const SLUGS = ['studio', 'darkroom', 'lab']
 const HOME = process.env.BERBERINE_HOME ?? join(homedir(), '.berberine')
 const WIDGETS = process.env.BERBERINE_WIDGETS ?? join(homedir(), 'berberine-widgets')
 const DB = join(HOME, 'storages', 'widgets.db')
-const OUT = join(tmpdir(), 'deepwidgets-slot-widgets')
+const OUT = join(tmpdir(), 'berberine-slot-widgets')
 
 function fail(message) {
   console.error(`slot-widgets-move: ${message}`)
