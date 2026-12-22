@@ -4,7 +4,7 @@
  * Electron main (`DesktopShortcuts.trigger`), and it sends the keys of the switcher page with
  * `webContents.sendInputEvent`. The spikes of `dock_spaces.results` checked the real keys.
  * - At the start, the next key and the back key are registered, and the switcher window waits hidden with its page loaded.
- * - Two widgets: sample and smoke-tile-7. The check sends the focus events of smoke-tile-7 and then of sample, because
+ * - Two widgets: sample and smoke-tile-7. The check puts smoke-tile-7 and then sample in the order of the focus, because
  *   another app can take a real focus at any time. A press opens the switcher with sample first and the selection on
  *   smoke-tile-7, and the page shows that selection. The global keys stop while the switcher has the keys. A release (the
  *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
@@ -17,6 +17,8 @@
  * - Escape changes nothing: no record changes, no choice waits, and the focus goes back to the widget that had it.
  * - With a second app in front (tools/fixtures/shortcut-holder.mjs), a press opens the switcher, and the front app does
  *   not change. Escape closes it, and the second app is still in front.
+ * - With the second app in full screen, sample on all desktops, and smoke-tile-7 on its one desktop, a pick of
+ *   smoke-tile-7 goes to that desktop. smoke-tile-7 has the focus, and sample does not take it (widget.restore_desktop).
  * - It saves switcher.png of the open switcher in $TMPDIR/berberine-switcher/.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -94,9 +96,10 @@ function switcherRun(h) {
     press: () => shortcuts("function () { this.trigger('next'); return true }"),
     keys: (events) => windows(keys(events)),
     suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
-    // Each window gets a focus event, in this order: the last one is the latest focus (switcher.list).
-    focusEvents: (slugs) => windows(`function () {
-      for (const slug of ${JSON.stringify(slugs)}) this.windows.get(slug)?.window.emit('focus')
+    // The order of the last focus (switcher.list): the last slug is the latest. An event of a window with no focus does
+    // not count, so the check writes the order.
+    focusOrder: (slugs) => windows(`function () {
+      for (const slug of ${JSON.stringify(slugs)}) this.switcher.order.focused(slug)
       return true
     }`),
   }
@@ -143,7 +146,7 @@ async function checkToggle(s, state) {
   state.installed.push(bundle.name)
   const shown = await s.until((r) => r.sample?.visible === true && r.tile?.visible === true, 30_000)
   if (!shown.ok) return `switcher: the windows of sample and ${TILE} do not show: ${JSON.stringify(shown.value)}`
-  await s.focusEvents([TILE, 'sample'])
+  await s.focusOrder([TILE, 'sample'])
   const opened = await open(s, 'toggle', (r) => r.selected === 1)
   if (opened.failed !== undefined) return opened.failed
   if (JSON.stringify(opened.read.items) !== JSON.stringify(['sample', TILE])) return `switcher: the list does not follow the last focus: ${JSON.stringify(opened.read.items)}`
@@ -187,7 +190,7 @@ async function checkDock(s) {
   await s.windows("function () { this.minimiseChosen('sample', true); return true }")
   const docked = await s.until((r) => r.sample?.host === true && r.sample.visible === false, 10_000)
   if (!docked.ok) return `switcher: sample did not go into the dock: ${JSON.stringify(docked.value)}`
-  await s.focusEvents([TILE])
+  await s.focusOrder([TILE])
   const opened = await open(s, 'dock', (r) => r.selected === 1)
   if (opened.failed !== undefined) return opened.failed
   if (JSON.stringify(opened.read.items) !== JSON.stringify([TILE, 'sample:docked'])) return `switcher: the list does not mark sample in the dock: ${JSON.stringify(opened.read.items)}`
@@ -254,6 +257,36 @@ async function checkFront(s, state) {
   return undefined
 }
 
+/** From the full-screen Space of another app, a pick goes to the desktop of the picked widget, which has the focus. */
+async function checkDesktop(s, state) {
+  await stopHolder(state.holder)
+  const layers = await s.windows(`function () {
+    if (this.data.get(${JSON.stringify(TILE)})?.layer === 'top') this.toggleLayer(${JSON.stringify(TILE)})
+    return { sample: this.data.get('sample')?.layer, tile: this.data.get(${JSON.stringify(TILE)})?.layer }
+  }`)
+  if (layers?.sample !== 'top' || layers.tile !== 'normal') return `switcher: desktop: sample is not on all desktops, or ${TILE} is not on one: ${JSON.stringify(layers)}`
+  await delay(1000)
+  const home = await macWindows([])
+  if (home.spaceType !== 0) return `switcher: desktop: the check does not start on a desktop: ${JSON.stringify(home)}`
+  await s.focusOrder([TILE, 'sample'])
+  state.holder = await startHolder(s.h.root, s.deadline, { x: 40, y: 80, width: 240, height: 160, fullScreen: true })
+  const holder = state.holder.ready
+  if (holder.ready !== true) return `switcher: the second app did not start in full screen: ${JSON.stringify(holder)}`
+  const away = await s.h.pollUntil(() => macWindows([]), (m) => m.spaceType === 4 && m.front === holder.pid, s.soon(), 200)
+  if (!away.ok) return `switcher: desktop: the second app is not in front in its full-screen Space: ${JSON.stringify(away.value)}`
+  const opened = await open(s, 'desktop', (r) => r.selected === 1 && r.items[1] === TILE)
+  if (opened.failed !== undefined) return opened.failed
+  await s.keys(RELEASE)
+  const back = await s.h.pollUntil(() => macWindows([]), (m) => m.space === home.space, s.soon(5000), 200)
+  // The animation of macOS can move the focus one more time.
+  await delay(1000)
+  const end = await s.read()
+  s.h.note(`switcher desktop home=${String(home.space)} from=${String(away.value.space)} to=${String(back.value?.space)} focused=${String(end.focused)}`)
+  if (!back.ok) return `switcher: the pick did not go to the desktop of ${TILE}: ${JSON.stringify({ home, back: back.value })}`
+  if (end.focused !== TILE) return `switcher: after the pick on another desktop, ${TILE} does not have the focus: ${JSON.stringify(end)}`
+  return undefined
+}
+
 /** Put back what the check changed: the switcher, the second app, sample out of the dock, and the test widget. */
 async function cleanUp(s, state) {
   const log = (step) => (error) => { s.h.note(`switcher clean-up ${step} failed: ${error instanceof Error ? error.message : String(error)}`) }
@@ -268,7 +301,7 @@ export async function checkSwitcher(h) {
   const s = switcherRun(h)
   const state = { installed: [], holder: undefined }
   try {
-    return await checkStart(s) ?? await checkToggle(s, state) ?? await checkSteady(s) ?? await checkDock(s) ?? await checkEscape(s) ?? await checkFront(s, state)
+    return await checkStart(s) ?? await checkToggle(s, state) ?? await checkSteady(s) ?? await checkDock(s) ?? await checkEscape(s) ?? await checkFront(s, state) ?? await checkDesktop(s, state)
   } finally {
     await cleanUp(s, state)
   }

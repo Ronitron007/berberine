@@ -16,7 +16,7 @@
  * @module berberine-windows
  */
 import { join } from 'node:path'
-import { app, BrowserWindow, screen, WebContentsView } from 'electron'
+import { BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { widgetRoute, widgetUrl, type WidgetPages } from './berberine-origin.ts'
 import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
@@ -34,6 +34,7 @@ import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
+import { activateFor } from './berberine-window-front.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
@@ -348,9 +349,11 @@ export class DesktopWidgetWindows {
     })
     // panel_close_takes_widget_focus: a focus of the window, also from code, gives the keys to the page, not to the
     // empty webContents of the window. Electron sends this event late, and the focus of a page also focuses its window.
-    // Thus a window that lost the focus since then does not take it back (focus_loop).
+    // Thus a window that lost the focus since then does not take it back (focus_loop). It also does not count in the
+    // order of the switcher: macOS gives such a focus during a pick, not the operator (activation_takes_pick_focus).
     window.on('focus', () => {
-      if (window.isFocused() && !contents.isDestroyed() && !contents.isFocused()) contents.focus()
+      if (!window.isFocused()) return
+      if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
       if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
     window.once('closed', () => {
@@ -750,7 +753,7 @@ export class DesktopWidgetWindows {
     this.minimiseChosen(slug, false)
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return
-    if (process.platform === 'darwin') app.focus({ steal: true })
+    activateFor(entry.window)
     entry.window.focus()
   }
 
