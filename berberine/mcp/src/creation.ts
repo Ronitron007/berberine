@@ -27,9 +27,10 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
+import { CONTRACT_GAP, gateNextStep, MISSING_LINE } from './gate-next-step.ts'
 import { endlessLoops } from './loop-check.ts'
-import { OUTPUT_NEXT_STEP, outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
-import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, pageNextStep, runPageGates } from './page-gate.ts'
+import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
+import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
 import type { TestRunReport, TestRunWidget } from './testrun-child.ts'
@@ -563,7 +564,14 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
     if (!compiled.ok) return { gates }
     const linted = relativize(await lintGate(staging, configs, inputs), staging)
     gates.push(linted)
-    if (!linted.ok) return { gates }
+    if (!linted.ok) {
+      // contract.existing: the type error of a missing author line gives a position, not the action. When the lint gate
+      // found nothing else, the test run names each gap.
+      const gap = linted.diagnostics.every((line) => MISSING_LINE.test(line))
+        ? (await testGate(staging)).report.diagnostics.find((line) => CONTRACT_GAP.test(line))
+        : undefined
+      return { gates: gap === undefined ? gates : [compiled, { ...linted, diagnostics: [gap, ...linted.diagnostics] }] }
+    }
     const code = await readFile(join(staging, 'out', 'index.js'), 'utf8')
     const t = tools()
     const { report: outputReport, types } = await outputGate(staging, configs.tsconfig, t.outputChild)
@@ -633,18 +641,6 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
   const meta: WidgetMeta = { slug: widget.slug, source, installedAt: new Date().toISOString() }
   await writeFile(join(folder, META_FILE), `${JSON.stringify(meta, null, 2)}\n`)
 }
-
-const isPageGate = (gate: GateName): gate is PageGateName => gate.startsWith('page-')
-
-/**
- * window_manager.defaults (gate_gap_misleads_agent): the next step when the test run refused the field `window` of the
- * definition. The limits are those of `window_manager.provisional`.
- */
-const WINDOW_NEXT_STEP = 'Fix the field window of the widget definition in src/index.ts. layer is "top" or "normal". width and height are whole numbers of points from 80 to 4096. resizable is true or false. chip is the name of one key of the state, a non-empty string. icon is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji. color is a hex colour "#RRGGBB", such as "#3A7BD5". window takes no other field. Then call widget_install again with the same folder. Nothing was installed.'
-
-/** The next step of a refusal of a gate that is not a page gate, or undefined for the default next step. */
-const hostNextStep = (gate: GateName, diagnostics: readonly string[]): string | undefined =>
-  gate === 'output' ? OUTPUT_NEXT_STEP : diagnostics.some((line) => /widgets: [a-z0-9-]+: window[ .]/.test(line)) ? WINDOW_NEXT_STEP : undefined
 
 /** The diagnostics of a plugin manager result. */
 function resultDiagnostics(result: ChangeResult): string[] {
@@ -1041,7 +1037,7 @@ export class WidgetInstaller {
   /**
    * Remove the bundle of `slug`. Its state stays in storage. With `operator`, the Remove of the main widget, it also ends
    * a Turn off of the slug (main_widget.widgets) and deletes the window data of its window (main_widget.window_state,
-   * window_manager.defaults). An agent `widget_remove` keeps both.
+   * window_manager.defaults) and its notes (contract.notes). An agent `widget_remove` keeps them.
    */
   remove(slug: string, options: { operator?: boolean } = {}): Promise<{ slug: string, application: ChangeResult['application'] }> {
     return this.serial(async () => {
@@ -1068,16 +1064,18 @@ export class WidgetInstaller {
       // main_widget.window_state (agent_remove_reinstall_unhides): the window data follows the same rule. Only the Remove
       // of the operator deletes it, and a later install then is a new widget: on screen, with its agent defaults. After an
       // agent `widget_remove`, it comes up with its old window data.
-      // window_read_breaks_core_paths: the two run apart, so a failure of one, such as a `busy` of the forget while the
-      // runtime stops, does not skip the other. The bundles are gone already, so the error tells what stays.
+      // window_read_breaks_core_paths: they run apart, so a failure of one, such as a `busy` of the forget while the
+      // runtime stops, does not skip the others. The bundles are gone already, so the error tells what stays.
       const operator = options.operator === true
-      const [turnOn, forget] = await Promise.allSettled([
+      const [turnOn, forget, forgetNotes] = await Promise.allSettled([
         operator ? this.writeTurnedOff(slug, false) : Promise.resolve(),
         operator ? this.services.records.forgetWindow(slug) : Promise.resolve(),
+        operator ? this.services.records.forgetNotes(slug) : Promise.resolve(),
       ])
       const kept = [
         ...(turnOn.status === 'rejected' ? [`its Turn off stays (${errorText(turnOn.reason)})`] : []),
         ...(forget.status === 'rejected' ? [`the window data of its window stays: the minimised state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
+        ...(forgetNotes.status === 'rejected' ? [`its notes stay (${errorText(forgetNotes.reason)})`] : []),
       ]
       if (kept.length > 0) {
         throw new CreationError('install-failed', `the bundles of ${slug} were removed, but ${kept.join(', and ')}`, {
@@ -1114,7 +1112,7 @@ export class WidgetInstaller {
     const failed = outcome.gates.find((gate) => !gate.ok)
     if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
-      const nextStep = isPageGate(gate) ? pageNextStep(gate, failed?.diagnostics ?? []) : hostNextStep(gate, failed?.diagnostics ?? [])
+      const nextStep = gateNextStep(gate, failed?.diagnostics ?? [])
       throw new CreationError('gate-failed', `the ${gate} gate refused the bundle; nothing was installed`, { gate, diagnostics: failed?.diagnostics ?? ['the test run found no widget'], ...(nextStep === undefined ? {} : { nextStep }) })
     }
     const { widget, code, returns } = outcome

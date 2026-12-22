@@ -111,6 +111,7 @@ function makeHarness(options?: {
       metrics,
       guideText: async (askFirst?: boolean) => `${createGuideText(WIDGET_TYPES, await partNames(), askFirst)}${OPENUI_MUTANT ? await shellFile('guide.md') : ''}`,
       windowGuide: '# window guide',
+      memoryGuide: '# memory guide',
     })
     return registered
   }

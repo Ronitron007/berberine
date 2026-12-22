@@ -7,6 +7,7 @@
   },
   "files": [
     "src/index.ts",
+    "src/json-answer.ts",
     "src/creation.ts",
     "src/design-guide.ts",
     "src/interact-guide.ts",
@@ -16,6 +17,7 @@
     "src/output-gate.ts",
     "src/output-schema.ts",
     "src/output-child.ts",
+    "src/memory-tool.ts",
     "src/testrun-child.ts",
     "src/icon-names.json",
     "src/page-gate.ts",
@@ -24,6 +26,7 @@
     "src/skin-setting.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
+    "src/gate-next-step.ts",
     "src/hold.ts",
     "src/watch-tracker.ts",
     "src/await-filter.ts",

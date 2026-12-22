@@ -14,7 +14,9 @@
  * - a bundle that calls fetch and console.log passes the gates;
  * - a bundle whose apply throws is refused by the test run gate;
  * - contract.returns: an action whose result holds unknown is refused by the output gate. widget_describe gives the output
- *   schema of an object, a Promise, a union, and the state type. A mutation whose result does not match stores nothing;
+ *   schema of an object, a Promise, a union, and the state type. A mutation whose result does not match works, with a warning;
+ * - a bundle with no about, with an empty about, or with an action with no description is refused, and the next step
+ *   names the field and the action (contract.text);
  * - widget_remove removes the widget, and a new install gets the old state back and sets its new seed program;
  * - a host restart loads the agent widget again.
  * Modes (spec modes): widget_describe gives source for an installed widget; with modes.create false in the settings
@@ -310,7 +312,7 @@ async function hostPart() {
     await modesPart(call, slugs, files, dir)
 
     // A second install of the slug: a new action and a new seed program. The state stays.
-    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('Stat("Count"', 'Stat("Count v2"')) })
+    const replaced = await call('widget_install', { dir: writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'double', kind: 'mutation', description: 'Double the count.', handler: (_args, w) => w.update((state) => ({ count: state.count * 2 })) }")(text).replace('Stat("Count"', 'Stat("Count v2"')) })
     const replacedDescribe = await call('widget_describe', { slug: SLUG })
     const replacedActions = replacedDescribe.body?.actions?.map((action) => action.name) ?? []
     const afterReplace = await call('widget_call', { slug: SLUG, action: 'get' })
@@ -319,14 +321,14 @@ async function hostPart() {
     check('the replace sets the new seed program', replaced.body?.programUpdated === true, JSON.stringify(replaced.body?.error ?? replaced.body?.programUpdated))
 
     // widget_reload reads the folder of the last install again.
-    writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'triple', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ count: state.count * 3 })) }")(text))
+    writeWidget(`${SLUG}-v2`, files, (text) => addAction("{ name: 'triple', kind: 'mutation', description: 'Triple the count.', handler: (_args, w) => w.update((state) => ({ count: state.count * 3 })) }")(text))
     const reloaded = await call('widget_reload', { slug: SLUG })
     const tripled = await call('widget_call', { slug: SLUG, action: 'triple', requestId: 'create-2' })
     check('widget_reload picks up the edited file', !reloaded.isError && tripled.body?.result?.count === 6, JSON.stringify([reloaded.body, tripled.body]))
 
     // A reinstall that passes the gates (the stand-in widgets service of the test run has no
     // setProgram) and throws in the host. The old bundle comes back with its actions and state.
-    const broken = await call('widget_install', { dir: writeWidget(`${SLUG}-broken`, files, (text) => addAction("{ name: 'broken', kind: 'query', handler: () => 0 }")(addToApply("if ('setProgram' in ctx.widgets) throw new Error('host only failure')")(text))) })
+    const broken = await call('widget_install', { dir: writeWidget(`${SLUG}-broken`, files, (text) => addAction("{ name: 'broken', kind: 'query', description: 'Give 0.', handler: () => 0 }")(addToApply("if ('setProgram' in ctx.widgets) throw new Error('host only failure')")(text))) })
     const rolledDescribe = await call('widget_describe', { slug: SLUG })
     const rolledActions = rolledDescribe.body?.actions?.map((action) => action.name) ?? []
     const rolledState = await call('widget_call', { slug: SLUG, action: 'get' })
@@ -337,10 +339,7 @@ async function hostPart() {
     const timerError = timer.body?.error
     check('a bundle with a raw setTimeout is refused by the lint gate', timer.isError && timerError?.code === 'gate-failed' && timerError?.gate === 'lint' && timerError?.diagnostics?.some((line) => line.includes('setTimeout')) && typeof timerError?.nextStep === 'string',
       JSON.stringify(timerError))
-    // A type error: tsgolint prints it with the real path of the staging folder.
-    const typed = await call('widget_install', { dir: writeWidget('create-type', files, (text) => addToApply("const wrong: number = 'text'\n  ctx.logger.info(wrong)")(text).replaceAll(`'${SLUG}'`, "'create-type'")) })
-    const typeLines = (typed.body?.error?.diagnostics ?? []).filter((line) => /^\S+:\d+:\d+: /.test(line))
-    check('the gate diagnostics name the files relative to the source folder', typed.body?.error?.gate === 'lint' && typeLines.some((line) => line.includes('TS2322')) && typeLines.every((line) => line.startsWith('src/')), JSON.stringify(typed.body))
+    await typesPart(call, slugs, files)
 
     const globalTimer = await call('widget_install', { dir: writeWidget('create-global-timer', files, (text) => addToApply("globalThis.setTimeout(() => { ctx.logger.info('tick') }, 10)\n  window.setInterval(() => { ctx.logger.info('tick') }, 10)\n  self.setTimeout(() => { ctx.logger.info('tick') }, 10)")(text).replaceAll(`'${SLUG}'`, "'create-global-timer'")) })
     const globalError = globalTimer.body?.error
@@ -348,7 +347,7 @@ async function hostPart() {
     check('a bundle with globalThis.setTimeout, window.setInterval, and self.setTimeout is refused by the lint gate', globalTimer.isError && globalError?.gate === 'lint' && banned.length === 3, JSON.stringify(globalError))
 
     // The web globals stay typed: fetch (a closed loopback port, so no network) and console.
-    const webDir = writeWidget('create-web', files, (text) => addAction("{ name: 'load', kind: 'query', handler: async () => { const answer = await fetch(new URL('http://127.0.0.1:9/')).catch(() => undefined); return answer?.status ?? 0 } }")(addToApply("console.log('create-web', new TextEncoder().encode('a').length)")(text)).replaceAll(`'${SLUG}'`, "'create-web'"))
+    const webDir = writeWidget('create-web', files, (text) => addAction("{ name: 'load', kind: 'query', description: 'Load a page of the web.', handler: async () => { const answer = await fetch(new URL('http://127.0.0.1:9/')).catch(() => undefined); return answer?.status ?? 0 } }")(addToApply("console.log('create-web', new TextEncoder().encode('a').length)")(text)).replaceAll(`'${SLUG}'`, "'create-web'"))
     const web = await call('widget_install', { dir: webDir })
     check('a bundle that calls fetch and console.log passes the gates', !web.isError && web.body?.application === 'applied', JSON.stringify(web.body?.error ?? web.body?.gates))
     if (!web.isError) await call('widget_remove', { slug: 'create-web' })
@@ -404,7 +403,7 @@ async function hostPart() {
     // An unhandled rejection in an agent widget ends the host. The test run gate skips the action: its args refuse {}.
     const crashSlug = 'create-crash'
     const crashDir = writeWidget(crashSlug, [{ path: 'src/index.ts', text: readFileSync(join(work, 'agent', SLUG, 'src', 'index.ts'), 'utf8') }], (text) =>
-      addAction("{ name: 'crash', kind: 'mutation', args: z.object({ now: z.literal(true) }), handler: () => { void Promise.reject(new Error('agent crash on purpose')); return 0 } }")(text).replaceAll(`'${SLUG}'`, `'${crashSlug}'`))
+      addAction("{ name: 'crash', kind: 'mutation', description: 'End the host.', args: z.object({ now: z.literal(true) }), handler: () => { void Promise.reject(new Error('agent crash on purpose')); return 0 } }")(text).replaceAll(`'${SLUG}'`, `'${crashSlug}'`))
     const crashInstall = await call('widget_install', { dir: crashDir })
     if (crashInstall.isError) throw new Error(`the install of ${crashSlug} failed: ${JSON.stringify(crashInstall.body)}`)
     const exited = new Promise((resolve) => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve) })
@@ -431,6 +430,28 @@ async function hostPart() {
 }
 
 const GATED = 'create-gated'
+
+/** An install refuses a gap of the author lines (contract.text) and a type error, and no such widget comes up. */
+async function typesPart(call, slugs, files) {
+  for (const [part, pattern, line, field] of [
+    ['no about', /^ {4}about: .*\n/m, '', 'about to the widget definition'],
+    ['an empty about', /^ {4}about: .*\n/m, "    about: '',\n", 'about to the widget definition'],
+    ['no description of reset', /(name: 'reset', kind: 'mutation',) description: '[^']*',/, '$1', 'description to the action reset'],
+  ]) {
+    const slug = `create-gap-${part.split(' ')[0]}-${field.split(' ')[0]}`
+    const gap = await call('widget_install', { dir: writeWidget(slug, files, (text) => {
+      if (!pattern.test(text)) throw new Error(`the template changed: no match for ${String(pattern)}`)
+      return text.replace(pattern, line).replaceAll(`'${SLUG}'`, `'${slug}'`)
+    }) })
+    check(`a bundle with ${part} is refused, and the next step names ${field}`,
+      gap.isError && gap.body?.error?.code === 'gate-failed' && gap.body.error.nextStep?.startsWith(`In src/index.ts, add ${field}. `) === true && !(await slugs()).includes(slug), JSON.stringify(gap.body))
+  }
+
+  // A type error: tsgolint prints it with the real path of the staging folder.
+  const typed = await call('widget_install', { dir: writeWidget('create-type', files, (text) => addToApply("const wrong: number = 'text'\n  ctx.logger.info(wrong)")(text).replaceAll(`'${SLUG}'`, "'create-type'")) })
+  const typeLines = (typed.body?.error?.diagnostics ?? []).filter((line) => /^\S+:\d+:\d+: /.test(line))
+  check('the gate diagnostics name the files relative to the source folder', typed.body?.error?.gate === 'lint' && typeLines.some((line) => line.includes('TS2322')) && typeLines.every((line) => line.startsWith('src/')), JSON.stringify(typed.body))
+}
 
 /**
  * The gate of the mode create (spec modes, modes.refusal). With `{ "modes": { "create": false } }`, widget_install,
@@ -760,7 +781,7 @@ async function libraryPart(call, slugs) {
   const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('berberine_modes')).body?.modes ?? []
   check('berberine_modes lists interact, create, and window, and no mode library',
-    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window']) && modes.every((mode) => mode.on === true),
+    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && modes.every((mode) => mode.on === true),
     JSON.stringify(modes))
 
   const answer = await call('widget_template', { slug: LIBRARY_SLUG, title: 'Library check', brief: BRIEF })

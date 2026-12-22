@@ -35,7 +35,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@berberine/kit'
-import type { WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
+import type { NoteErrorCode, WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -43,6 +43,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { adviseAuthor } from './output-gate.ts'
 import { hasSlot, shownAnswer } from './shown.ts'
 import { listRow } from './list-answer.ts'
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
@@ -69,6 +70,7 @@ import { createKitAdmitter, registerKitTools } from './kit-tools.ts'
 import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
+import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
 import { McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
 
@@ -127,10 +129,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 type ScreenshotErrorCode = 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
-
-/** contract.returns: the next step of the warning of a result that does not match the return type of its handler. */
-const WARNING_NEXT_STEP = 'The call worked, and its write is stored: do not send it again. For the author of the widget: the state can come from an older version of the code. In the source folder, fill the field where the handler reads the state, or make the field optional in its type. Then call widget_reload.'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | NoteErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -157,6 +156,8 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'not-installed': 'Call widget_list. Only a widget that widget_install installed can be reloaded or removed.',
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
+  'unknown-note': 'Call widget_describe with this slug and retry with an id from notes. Another agent can have removed the note.',
+  'notes-full': 'Nothing was added. Read the notes with widget_describe. Then call widget_memory with op edit to put your text in a note that exists, or with op remove for a note that no agent needs, and add again.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
   'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
   'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
@@ -678,7 +679,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   function failure(error: unknown): CallToolResult {
     if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
-    if (isWindowError(error)) return toolError(error.code, error.message)
+    if (isWindowError(error) || isNoteError(error)) return toolError(error.code, error.message)
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -784,7 +785,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_describe', {
-      description: 'Describe one widget: its contract, the actions (name, kind, timeoutMs, and the JSON Schemas args and returns: what the action takes and gives back). It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
+      description: 'Describe one widget: its contract: about says what the widget is for, and each action has its name, description, kind, timeoutMs, and the JSON Schemas args and returns: what it takes and gives back. gaps names each line that an older widget does not have. notes says what earlier agents learned about how to use it. It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, tool(describeInput, async ({ slug }) => {
@@ -793,7 +794,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       const { rev: _rev, ...description } = widgets.describe(slug)
       // modes.source: only an agent bundle has a source folder; a built-in widget such as sample has none.
       const source = await installer?.source(slug)
-      const located = source === undefined ? { ...description } : { ...description, source }
+      // contract.notes: what earlier agents learned about how to use this widget.
+      const notes = await records.notes(slug)
+      const located = { ...description, notes, ...(source === undefined ? {} : { source }) }
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
@@ -806,15 +809,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       inputSchema: lenient(callInput),
     }, tool(callInput, async ({ slug, action, args, requestId }, signal) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
-      const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
+      const outcome = adviseAuthor(await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) }))
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
-      const answer = outcome.warning === undefined ? outcome : { ...outcome, warning: { ...outcome.warning, nextStep: WARNING_NEXT_STEP } }
       if (action === 'draw' || action === 'edit') {
         const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
-        return { ...answer, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
+        return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
       }
-      return { ...answer }
+      return { ...outcome }
     }))
 
     mcp.registerTool('widget_changes', {
@@ -910,7 +912,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       }
     })
 
-    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE })
+    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE, memoryGuide: MEMORY_GUIDE })
 
     mcp.registerTool('widget_remove', {
       description: 'Remove the bundle of a widget that widget_install installed. Its window closes. The state stays, so a later install of the slug gets it back.',
@@ -936,6 +938,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       mode: 'window',
       invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. There is no field shown: minimised false opens the window, and minimised true puts it in the dock. Call widget_guide with mode "window" for the rules.',
     }))
+
+    mcp.registerTool('widget_memory', {
+      description: MEMORY_DESCRIPTION,
+      inputSchema: lenient(memoryInput),
+    }, tool(memoryInput, async (input) => {
+      if (input.slug === MAIN_SLUG) throw unknownWidget(input.slug)
+      return { slug: input.slug, op: input.op, note: await records.changeNotes(input.slug, noteChange(input), agentId) }
+    }, { mode: 'memory', invalidNextStep: MEMORY_INVALID_NEXT_STEP }))
     return mcp
   }
 

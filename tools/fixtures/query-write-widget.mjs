@@ -38,13 +38,13 @@ export function apply(ctx: WidgetContext): void {
   }
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'Query write',
+    title: 'Query write', about: 'A widget for a check of berberine.',
     program: 'root = Stack([])',
     initialState: { n: 0, later: 0 } as State,
     actions: [
       {
         name: 'writeCtx',
-        kind: 'query',
+        kind: 'query', description: 'Write with ctx.widgets.update in a query.',
         handler: async () => {
           await bump('n')
           return 'stored'
@@ -52,7 +52,7 @@ export function apply(ctx: WidgetContext): void {
       },
       {
         name: 'writeScope',
-        kind: 'query',
+        kind: 'query', description: 'Write with w.update in a query.',
         handler: async (_args, w) => {
           await w.update((state) => ({ ...state, n: state.n + 1 }))
           return 'stored'
@@ -60,7 +60,7 @@ export function apply(ctx: WidgetContext): void {
       },
       {
         name: 'writeLater',
-        kind: 'query',
+        kind: 'query', description: 'Write from a timer after the query.',
         handler: () => {
           ctx.timeout(() => { note('later', bump('later')) }, ${String(LATER_MS)})
           return 'scheduled'
@@ -68,7 +68,7 @@ export function apply(ctx: WidgetContext): void {
       },
       {
         name: 'readTwice',
-        kind: 'query',
+        kind: 'query', description: 'Read the state two times.',
         handler: async (_args, w) => {
           const before = w.state.later
           await new Promise<void>((resolve) => { ctx.timeout(resolve, ${String(READ_WAIT_MS)}) })
@@ -77,7 +77,7 @@ export function apply(ctx: WidgetContext): void {
       },
       {
         name: 'writeAfterTimeout',
-        kind: 'query',
+        kind: 'query', description: 'Write after the limit of the call.',
         timeoutMs: 500,
         handler: async () => {
           await new Promise<void>((resolve) => { ctx.timeout(resolve, ${String(LATE_MS)}) })
@@ -87,7 +87,7 @@ export function apply(ctx: WidgetContext): void {
       },
       {
         name: 'readCount',
-        kind: 'query',
+        kind: 'query', description: 'Give the count.',
         handler: (_args, w) => {
           ctx.timeout(() => {
             // A failure here rejects with no handler: an unhandled rejection, a fault of the report.

@@ -17,16 +17,18 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
     title: 'Returns',
+    about: 'A widget for a check of berberine.',
     program: 'root = Stack([])',
     initialState: { count: 0 } as State,
     actions: [
-      { name: 'object', kind: 'query', handler: (_args, w) => ({ twice: w.state.count * 2, tags: ['a'] }) },
-      { name: 'promise', kind: 'query', handler: async () => ({ at: 1 }) },
-      { name: 'union', kind: 'query', handler: (_args, w): { ok: true, id: string } | { ok: false, reason: 'empty' } => w.state.count > 0 ? { ok: true, id: 'a' } : { ok: false, reason: 'empty' } },
-      { name: 'state', kind: 'query', handler: (_args, w) => w.state },
-      { name: 'add', kind: 'mutation', handler: (_args, w) => w.update((state) => ({ ...state, count: state.count + 1 })) },
+      { name: 'object', kind: 'query', description: 'Check object.', handler: (_args, w) => ({ twice: w.state.count * 2, tags: ['a'] }) },
+      { name: 'promise', kind: 'query', description: 'Check promise.', handler: async () => ({ at: 1 }) },
+      { name: 'union', kind: 'query', description: 'Check union.', handler: (_args, w): { ok: true, id: string } | { ok: false, reason: 'empty' } => w.state.count > 0 ? { ok: true, id: 'a' } : { ok: false, reason: 'empty' } },
+      { name: 'state', kind: 'query', description: 'Check state.', handler: (_args, w) => w.state },
+      { name: 'add', kind: 'mutation', description: 'Check add.', handler: (_args, w) => w.update((state) => ({ ...state, count: state.count + 1 })) },
       {
         name: 'lie',
+        description: 'Check lie.',
         kind: 'mutation',
         handler: async (_args, w): Promise<{ count: number }> => {
           await w.update((state) => ({ ...state, count: 100 }))
@@ -41,7 +43,7 @@ export function apply(ctx: WidgetContext): void {
 }
 
 /** An action whose result holds unknown. The gate `output` refuses it. */
-export const UNKNOWN_ACTION = "{ name: 'raw', kind: 'query', handler: async () => { const row: unknown = JSON.parse('1'); return { rows: [row] } } },"
+export const UNKNOWN_ACTION = "{ name: 'raw', kind: 'query', description: 'Check raw.', handler: async () => { const row: unknown = JSON.parse('1'); return { rows: [row] } } },"
 
 const object = (properties, required) => ({ type: 'object', properties, required })
 const number = { type: 'number' }

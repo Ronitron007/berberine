@@ -18,14 +18,17 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
+import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
+import { WindowError } from './window-error.ts'
+import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
-import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
+import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -225,6 +228,8 @@ export interface WidgetScope<S> extends AttentionScope {
 /** One action of a widget. `args` is checked before the queue. */
 export interface WidgetAction<S, A = unknown> {
   name: string
+  /** What the action does, in one line of 1 to 300 characters (`contract.description`). The install gates require it. */
+  description?: string
   kind: 'query' | 'mutation'
   /** A shared query accepts {} and publishes its result to subscribing widgets. */
   shared?: boolean
@@ -314,35 +319,6 @@ export interface WindowData extends AttentionFields {
 }
 
 /**
- * The error codes of a change of the window data (`window_manager.errors`), each with its HTTP status. The route
- * `POST /api/widget-windows/<slug>` (`window_manager.route`) gives each code except `window-locked`: only an agent
- * change gives it (`window_manager.tools`).
- */
-export const WINDOW_ERROR_STATUS = {
-  'unknown-widget': 404,
-  'no-window': 404,
-  'not-resizable': 409,
-  'window-locked': 409,
-  'bad-request': 400,
-} as const
-
-/** One error code of the window route. */
-export type WindowErrorCode = keyof typeof WINDOW_ERROR_STATUS
-
-/** A refusal of a change of the window data (`window_manager.errors`). The route maps `status` to the HTTP status. */
-export class WindowError extends Error {
-  readonly code: WindowErrorCode
-  readonly status: number
-
-  constructor(code: WindowErrorCode, message: string) {
-    super(message)
-    this.name = 'WindowError'
-    this.code = code
-    this.status = WINDOW_ERROR_STATUS[code]
-  }
-}
-
-/**
  * One change of the window data by the operator or an agent ({@link WindowCaller}). `x` and `y` come together, and
  * `width` and `height` come together. `minimised` true puts the window in the dock, and false opens it
  * (`window_manager.one_state`). `reset` deletes the position and its choice.
@@ -369,6 +345,8 @@ export type WindowCaller = 'operator' | 'agent'
 export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]> {
   slug: string
   title: string
+  /** What the widget is for, in one line of 1 to 300 characters (`contract.about`). The install gates require it. */
+  about?: string
   /**
    * The seed OpenUI Lang text. A stored program wins over it until the seed changes: the seed hash in the program record
    * then differs (`widget_fv.install` for an agent row, `main_widget.seed` for a built-in row).
@@ -389,31 +367,7 @@ export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]>
   actions: { readonly [K in keyof T]: WidgetAction<S, T[K]> }
 }
 
-/** One action in `describe()`. */
-export interface WidgetActionDescription {
-  shared?: true
-  name: string
-  kind: 'query' | 'mutation'
-  /** The JSON Schema of `args` (from `z.toJSONSchema`), or null when the action takes no args schema. */
-  args: unknown
-  /**
-   * The JSON Schema of the result, from the return type of the handler (`contract.returns`). A `$ref` points into `$defs`
-   * of the answer. Null for a bundle from before `contract.returns`.
-   */
-  returns: Record<string, unknown> | null
-  /** The timeout that applies: the action value, else the widget value, else 5 s. */
-  timeoutMs: number
-}
-
-/** The answer of `describe()`. */
-export interface WidgetDescription extends WidgetSummary {
-  subscriptions?: Subscription[]
-  actions: WidgetActionDescription[]
-  /** The named types that `returns` of the actions refer to (`contract.returns`). Absent when there is none. */
-  $defs?: Record<string, Record<string, unknown>>
-  /** The component set of the program (`main_widget.catalog`). Only a live widget has it: a failed or off widget has no definition. */
-  catalog?: string
-}
+export type { WidgetActionDescription, WidgetDescription } from './description.ts'
 
 /** One item of `list()`. */
 export interface WidgetSummary {
@@ -530,6 +484,7 @@ export const widgetsDomain = defineDomain({
     program: domainTable(programSchema),
     requests: domainTable(requestSchema),
     windows: domainTable(storedWindowSchema),
+    notes: domainTable(notesSchema),
   },
 })
 
@@ -547,6 +502,7 @@ interface Registration {
   subscriptions: Subscription[]
   slug: string
   title: string
+  about: string | null
   program: string
   catalog: string
   /**
@@ -588,7 +544,7 @@ export interface RegisteredRows {
 }
 
 /** The internal side of the service, made by `apply`. */
-interface Runtime extends AttentionRuntime {
+interface Runtime extends AttentionRuntime, NotesRuntime {
   /**
    * @param bundle - the module name of the Loader row that registers, when the caller has one.
    * @param builtIn - whether the code of that row is a built-in bundle. Safe mode calls it.
@@ -716,7 +672,7 @@ function buildRegistration(def: WidgetDef<unknown>): Registration {
   }
   const subscriptions = checkSubscriptions(def.slug, def.actions, def.subscriptions)
   const window = windowDefaults(def.slug, def.window)
-  return { subscriptions, slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
+  return { subscriptions, slug: def.slug, title: def.title, about: contractLine(def.about), program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
 }
 
 const hashOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -1014,6 +970,21 @@ export class WidgetRecordsService extends Service {
    */
   forgetWindow(slug: string): Promise<void> {
     return guard(() => runtimeOf(this).forgetWindow(slug))
+  }
+
+  /** contract.notes: the notes of `slug`, the oldest first. An empty list for a slug with none. */
+  notes(slug: string): Promise<WidgetNote[]> {
+    return guard(() => runtimeOf(this).notes(slug))
+  }
+
+  /** contract.notes: change one note of `slug` for the agent `by` ({@link NotesRuntime.changeNotes}). */
+  changeNotes(slug: string, change: NoteChange, by: string): Promise<WidgetNote> {
+    return guard(() => runtimeOf(this).changeNotes(slug, change, by))
+  }
+
+  /** contract.notes: delete each note of `slug`. The Remove of the main widget calls it. An agent `widget_remove` does not. */
+  forgetNotes(slug: string): Promise<void> {
+    return guard(() => runtimeOf(this).forgetNotes(slug))
   }
 
   /**
@@ -2195,20 +2166,25 @@ export function apply(ctx: Context, config: Config): void {
     const refused = off.get(slug)
     if (refused !== undefined && !widgets.has(slug)) return { ...offSummary(slug, refused), actions: [] }
     const entry = liveEntry(slug)
-    const types = entry.registration.output?.types
+    const { about, actions, output } = entry.registration
+    // contract.existing: a definition from before the author lines keeps running, and the answer names each gap.
+    const gaps = contractGaps({ about, actions: [...actions.values()] })
     return {
       ...summary(entry),
+      about,
+      ...(gaps.length === 0 ? {} : { gaps }),
       catalog: entry.registration.catalog,
       ...(entry.registration.subscriptions.length ? { subscriptions: structuredClone(entry.registration.subscriptions) } : {}),
-      actions: [...entry.registration.actions.values()].map((action) => ({
+      actions: [...actions.values()].map((action) => ({
         ...(action.shared === true ? { shared: true as const } : {}),
         name: action.name,
+        description: contractLine(action.description),
         kind: action.kind,
         args: action.args === undefined ? null : z.toJSONSchema(action.args),
-        returns: types?.returns[action.name] ?? null,
+        returns: output?.types.returns[action.name] ?? null,
         timeoutMs: timeoutOf(entry, action),
       })),
-      ...(types === undefined || Object.keys(types.$defs).length === 0 ? {} : { $defs: types.$defs }),
+      ...(output === undefined || Object.keys(output.types.$defs).length === 0 ? {} : { $defs: output.types.$defs }),
     }
   }
 
@@ -2340,7 +2316,7 @@ export function apply(ctx: Context, config: Config): void {
   const isolation = createIsolation(ctx, {
     hold(slugs, row, reason, fiber) {
       const disposers = slugs.filter((slug) => !widgets.has(slug)).map((slug) => add({
-        slug, subscriptions: [], title: slug, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
+        slug, subscriptions: [], title: slug, about: null, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },
@@ -2357,6 +2333,8 @@ export function apply(ctx: Context, config: Config): void {
       ctx.logger.warn(`widgets: safe mode skipped ${String(rows.length)} agent rows; only built-in rows run: ${rows.map(({ row }) => rowId(row)).join(', ')}`)
     },
   })
+
+  const notes = createNotes(async () => (await ready).table('notes'), (slug) => windowed(slug) && (widgets.has(slug) || off.has(slug)))
 
   // The service methods report each failure as a WidgetError, so the caller sees one form.
   const runtime: Runtime = {
@@ -2398,6 +2376,9 @@ export function apply(ctx: Context, config: Config): void {
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
+    notes: (slug) => admit(() => notes.notes(slug)),
+    changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
+    forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
     changes,
     cursor,
     listen,
@@ -2408,3 +2389,5 @@ export function apply(ctx: Context, config: Config): void {
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
+export * from './notes.ts'
+export * from './window-error.ts'

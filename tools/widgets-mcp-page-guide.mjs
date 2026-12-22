@@ -40,5 +40,5 @@ export async function pageGuidePart(client, body, check) {
     asked?.guide === undefined && JSON.stringify(Object.keys(asked?.parts ?? {})) === JSON.stringify(['@berberine/shell/ui/stat.tsx', '@berberine/shell/ui/list.tsx']) && asked.parts['@berberine/shell/ui/stat.tsx'].includes('changeTone?: "default" | "success"') && asked.parts['@berberine/shell/ui/list.tsx'].includes('onPress?: () => void') && JSON.stringify(asked.unknown) === '["no-part"]' && kitFiles.every((file) => asked.nextStep.includes(file)),
     JSON.stringify(asked)?.slice(0, 400))
   const retired = await client.callTool({ name: 'widget_guide', arguments: { mode: 'library' } })
-  check('widget_guide with the old mode library gives invalid-args, and the next step names the modes', retired.isError === true && body(retired)?.error?.code === 'invalid-args' && /interact, create, or window/.test(body(retired)?.error?.nextStep ?? ''), JSON.stringify(body(retired)))
+  check('widget_guide with the old mode library gives invalid-args, and the next step names the modes', retired.isError === true && body(retired)?.error?.code === 'invalid-args' && /interact, create, window, or memory/.test(body(retired)?.error?.nextStep ?? ''), JSON.stringify(body(retired)))
 }

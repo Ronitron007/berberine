@@ -5,6 +5,7 @@
  */
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
+import type { CallOutcome } from '@berberine/widgets'
 import type { GateReport } from './creation.ts'
 import type { OutputTypes, WidgetReturns } from './output-schema.ts'
 
@@ -52,4 +53,12 @@ export function registeredReturns(types: OutputTypes, actions: readonly { slug: 
     if (schema !== undefined) returns[name] = schema
   }
   return { returns, $defs: types.$defs }
+}
+
+/** The next step of the warning of a result that does not match the return type of its handler. */
+const WARNING_NEXT_STEP = 'The call worked, and its write is stored: do not send it again. For the author of the widget: the state can come from an older version of the code. In the source folder, fill the field where the handler reads the state, or make the field optional in its type. Then call widget_reload.'
+
+/** The answer of a call for an agent: its warning has the next step. */
+export function adviseAuthor({ warning, ...outcome }: CallOutcome): Omit<CallOutcome, 'warning'> & { warning?: NonNullable<CallOutcome['warning']> & { nextStep: string } } {
+  return warning === undefined ? outcome : { ...outcome, warning: { ...warning, nextStep: WARNING_NEXT_STEP } }
 }

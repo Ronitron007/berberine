@@ -27,12 +27,14 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
     title: 'Commit gate',
+    about: 'A widget for a check of berberine.',
     program: 'root = Stack([])',
     initialState: { touched: false, n: 0 } as State,
     actions: [
       {
         name: 'writeThenThrow',
         kind: 'mutation',
+        description: 'Write, and then throw.',
         handler: async (_args, w) => {
           await w.update((state) => {
             state.touched = true
@@ -44,6 +46,7 @@ export function apply(ctx: WidgetContext): void {
       {
         name: 'seeWrite',
         kind: 'mutation',
+        description: 'Tell if the write of writeThenThrow is stored.',
         handler: (_args, w) => {
           if (w.state.touched) throw new Error('seeWrite sees the write of a call that threw')
           return 'clean'
@@ -52,6 +55,7 @@ export function apply(ctx: WidgetContext): void {
       {
         name: 'draft',
         kind: 'mutation',
+        description: 'Write two times and read the draft.',
         handler: async (_args, w) => {
           const next = await w.update((state) => ({ ...state, n: 1 }))
           if (next.n !== 1 || countOf(w.state) !== 1) throw new Error('w.state does not give the draft')

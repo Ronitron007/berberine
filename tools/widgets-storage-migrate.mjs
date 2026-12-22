@@ -6,6 +6,7 @@
  * 2. idempotent second run and lock release;
  * 3. corrupt JSON and invalid domain rows fail without creating/stamping widgets.db or renaming;
  * 4. 3-table legacy v1 fixture (no `windows` table) migrates cleanly;
+ *    A database with no table `notes` opens with the tables of widgetsDomain, keeps its rows, and stores a note (`contract.notes`);
  * 5. backup collision preserves both `widgets.json.migrated` and `widgets.json` original bytes;
  * 6. interruption before COMMIT rolls back and retries; after COMMIT keeps later SQLite writes;
  * 7. live holder refusal, same-process re-entry refusal, and 6-way simultaneous recovery after SIGKILL.
@@ -114,11 +115,15 @@ function dbPaths(home) {
   }
 }
 
-async function readUnit(dbPath) {
+async function readUnit(dbPath, tables = TABLES, then = async () => undefined) {
   const backend = new SqliteStorageBackend({ path: dbPath, journalMode: 'wal' })
   try {
-    const unit = await backend.kv.open({ name: 'widgets', version: 1, tables: TABLES, hasGlobal: false })
-    try { return await unit.loadAll() } finally { await unit.close() }
+    const unit = await backend.kv.open({ name: 'widgets', version: 1, tables, hasGlobal: false })
+    try {
+      const loaded = await unit.loadAll()
+      await then(unit)
+      return loaded
+    } finally { await unit.close() }
   } finally {
     await backend.close()
   }
@@ -231,6 +236,18 @@ async function testValidationAndLegacyThreeTable(full) {
   record('3-table legacy v1 profile (no windows): migrates cleanly',
     threeRes.status === 'migrated' && same(threeLoaded.tables, { ...threeTables, windows: {} }) && !existsSync(dbPaths(three).jsonPath) && existsSync(dbPaths(three).backupPath),
     JSON.stringify({ status: threeRes.status, tables: threeLoaded.tables }))
+  const hasNotes = () => {
+    const db = new DatabaseSync(dbPaths(three).dbPath, { readOnly: true })
+    try { return db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'u_widgets_notes'`).get() !== undefined } finally { db.close() }
+  }
+  const before = hasNotes()
+  const domainTables = Object.keys(bundled.widgetsDomain.tables)
+  const opened = await readUnit(dbPaths(three).dbPath, domainTables, async (unit) => { await unit.putRecord('notes', 'alpha', { notes: [{ id: 'n1', text: 'a note', by: 'agent', at: 1 }] }) })
+  const withNote = await readUnit(dbPaths(three).dbPath, domainTables)
+  record('a database with no table notes opens, keeps each row, and stores a note',
+    !before && hasNotes() && same(opened.tables, { ...threeTables, windows: {}, notes: {} }) && withNote.tables.notes?.alpha?.notes?.[0]?.text === 'a note'
+      && bundled.widgetsDomain.tables.notes.valueSchema.safeParse(withNote.tables.notes.alpha).success && same({ ...withNote.tables, notes: {} }, opened.tables),
+    JSON.stringify({ before, opened: opened.tables, notes: withNote.tables.notes }))
   record('3-table legacy v1 profile: backup preserves original bytes', (await readFile(dbPaths(three).backupPath, 'utf8')) === threeFile.text)
 }
 

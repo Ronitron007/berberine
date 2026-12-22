@@ -81,7 +81,7 @@ describe('kitMatching settings', () => {
   it('never lists the switches as MCP modes', async () => {
     await svc.setKitMatching({ askFirst: true, scanAtInstall: true })
     const { modes } = await svc.modes()
-    expect(modes.map((mode) => mode.name)).toEqual(['interact', 'create', 'window'])
+    expect(modes.map((mode) => mode.name)).toEqual(['interact', 'create', 'window', 'memory'])
     expect(JSON.stringify(modes)).not.toMatch(/askFirst|scanAtInstall|kitMatching/)
   })
 })

@@ -13,7 +13,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
-import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { checkContract, checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { jsonAnswer } from './json-answer.ts'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
 
 /** One widget that the bundle registered. */
@@ -71,8 +72,6 @@ const EMOJI_PART = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Emoji_Mod
 const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' })
 const ACTION_LIMIT_MS = 1_000
 const APPLY_LIMIT_MS = 1_000
-/** The largest query answer, as JSON text, that the report keeps for the render check. */
-const RESULT_LIMIT = 64 * 1024
 
 interface ZodLike {
   safeParse(value: unknown): { success: true, data: unknown } | { success: false, error: unknown }
@@ -98,17 +97,8 @@ interface WidgetDefLike {
   actions: (ActionDef & { shared?: boolean })[]
 }
 
-const textOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).slice(0, 300)
+const textOf = (error: unknown, limit = 300): string => (error instanceof Error ? error.message : String(error)).slice(0, limit)
 
-/** The answer as JSON data, or undefined when it is not JSON or is larger than {@link RESULT_LIMIT}. */
-function jsonAnswer(value: unknown): unknown {
-  try {
-    const text = JSON.stringify(value ?? null)
-    return text.length > RESULT_LIMIT ? undefined : JSON.parse(text) as unknown
-  } catch {
-    return undefined
-  }
-}
 const out = (line: string): void => { process.stdout.write(`${line}\n`) }
 
 /**
@@ -147,7 +137,7 @@ function lookIcon(icon: unknown): boolean {
   return graphemes >= 1 && graphemes <= 2 && GLYPH_TEXT.test(text) && !EMOJI_PART.test(text)
 }
 
-/** Check a definition as the runtime does. Throws `TypeError` with the runtime text. */
+/** Check a definition as the runtime does, and refuse a missing author line. Throws `TypeError` with the runtime text. */
 function checkDefinition(def: WidgetDefLike): void {
   if (typeof def.slug !== 'string' || !SLUG.test(def.slug)) throw new TypeError(`widgets: bad slug ${JSON.stringify(def.slug)}`)
   if (typeof def.title !== 'string' || def.title === '') throw new TypeError(`widgets: ${def.slug}: title is required`)
@@ -168,6 +158,7 @@ function checkDefinition(def: WidgetDefLike): void {
     names.add(action.name)
   }
   checkSubscriptions(def.slug, def.actions, def.subscriptions)
+  checkContract(def.slug, def)
 }
 
 /**
@@ -377,7 +368,7 @@ async function main(): Promise<void> {
       clearTimeout(timer)
     }
   } catch (error) {
-    report.applyError = textOf(error)
+    report.applyError = textOf(error, 2_000)
   }
   for (const def of widgets.defs) {
     report.widgets.push({ slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG })

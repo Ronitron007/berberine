@@ -51,8 +51,10 @@ Follow the rules of design in this answer for what the window shows. A page can 
 It exports name, inject = ['widgets', 'timer'], and apply(ctx). apply calls ctx.widgets.register once:
 
 \`\`\`ts
-ctx.widgets.register({ slug: SLUG, title: 'My widget', catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
+ctx.widgets.register({ slug: SLUG, title: 'My widget', about: ABOUT, catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
 \`\`\`
+
+The install refuses a widget without about, or an action without description.
 
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing.
 
