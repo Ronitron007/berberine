@@ -285,7 +285,7 @@ On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a par
 
 - The text is one constant in `berberine/mcp/src/design-guide.ts`, with at most 5,000 characters. It is a field of its own because the page guide has 7,999 of its 8,000 characters.
 
-- The text keeps each rule of the skill that an agent can follow in any MCP client: the layout, the words, the type, the colours, the states, and the screenshot score.
+- The text starts with the concept (`agent_library.guide.design.concept`). After that, it keeps the main rules of the skill that an agent can follow in any MCP client: the layout, the words, the type, the colours, the states, and the screenshot score.
 
 - These rules of the skill change, because an agent of a user does not have what they need:
 
@@ -296,10 +296,37 @@ On 2026-12-19 the operator decided that the skill `berberine-widget-ui` is a par
 | The five states of Spec Board, such as ten plans | The same five states for any widget. A state that the widget does not have lowers the total by 3. |
 | A model of another family must give the score | The same. An agent that cannot reach another model scores the images itself and tells the user that no other model checked the widget. |
 | A title of 18 px | The heading of an item has 18 px. The window header shows the title of the widget. |
+| The question "What waits right now?" | The question "What matters now?". A widget with a scene has no queue. |
 
 - The text names no component list and no component brief, so each version of `kit_matching` gives the same text.
 
 - No gate checks the design (`design.agents`).
+
+#### The concept comes first `agent_library.guide.design.concept`
+
+On 2026-12-22 the operator asked for a general form of the design language note in the guide. The note came from work on his own widgets. The guide before this change gave the order, the labels, and the states, but it did not tell an agent to find an idea. Thus agents made tidy lists of cards.
+
+- The section "First, the concept" is before the layout rules. It has nine steps, from one sentence about the life of the user to the place of the agent.
+
+- The section first says when it does not apply. A plain tool, such as a form, a review queue, or a table, needs no scene.
+
+- The text names no person and no widget of the operator. Its examples are a shelf of books and a railway line.
+
+- The limits stay the same: 5,000 characters for the rules of a widget, and 4,000 characters for the Slot. The new section takes the place of weaker rules.
+
+The note and the older rules disagree in these points:
+
+| Point | The note | The rule of the skill | In the guide |
+|---|---|---|---|
+| Colours | From the thing itself | Only the skin tokens | The drawn object has real colours, with a value for each skin. All else uses the skin tokens. |
+| The main action | A gesture on the object | One primary button | A gesture with a key in a scene. One primary button in a tool. |
+| Sizes | Very different sizes | 18, 14, and 12 px | The three sizes. Only the loud thing is far larger. |
+
+- On 2026-12-22, two fresh agents got the old text and two got the new text, with the same prompt for a water widget. [The picture](../assets/design-guide-concept/four-pages.png) shows the four pages. The old text gave a small glass or bottle beside numbers and buttons. The new text gave a water hole with an animal for each drink, and a glass with a loop in its straw for each drink.
+
+- The guide text of `create-guide.ts` still says to use only the skin tokens. The field `design` names the drawn object as the one exception.
+
+- The check: a test finds the section before the layout, finds the rule for plain tools before the first step, and refuses a name of the operator or of his widgets.
 
 - The check: a test calls `widget_guide` in each mode and in each version of `kit_matching`, and compares the field `design`. It fails when a creation mode does not give the field.
 

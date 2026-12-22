@@ -18,7 +18,7 @@ const SEEN_WRITE_MS = 60_000
 export const CHECK_AGENT = 'berberine-check'
 
 /** The file: each agent name to its time (`Date.now()`). */
-const seenFileSchema = z.record(z.string(), z.number().finite())
+const seenFileSchema = z.record(z.string(), z.number())
 
 /** Replace a file in one rename with a text. */
 type WriteFile = (path: string, text: string) => Promise<void>

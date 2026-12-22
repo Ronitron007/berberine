@@ -60,7 +60,7 @@ export interface WidgetChannel {
    * Send one call at the hide of the page, such as the close of its window. The request has `keepalive`, so it goes on
    * after the page ends. Nothing reads the answer.
    */
-  sendAtHide(name: string, args: Record<string, unknown>): void
+  readonly sendAtHide: (name: string, args: Record<string, unknown>) => void
 }
 
 /** POST one call to `url` with `keepalive`, so it goes on after the page ends. Nothing reads the answer. */

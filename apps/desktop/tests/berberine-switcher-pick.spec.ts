@@ -29,6 +29,8 @@ beforeEach(() => {
   fake.windows.length = 0
   fake.listeners.clear()
   fake.lateFocus = false
+  fake.app.active = true
+  fake.app.removeAllListeners()
   vi.spyOn(console, 'info').mockImplementation(() => {})
   vi.spyOn(console, 'warn').mockImplementation(() => {})
 })
@@ -49,8 +51,8 @@ describe('a pick through the windows of Electron main', () => {
     windows = undefined
   })
 
-  /** The Host lists `sample` on screen and `docked` in the dock, and stores each POST. */
-  async function start() {
+  /** The Host lists `sample` and each slug of `shown` on screen and `docked` in the dock, and stores each POST. */
+  async function start(shown: readonly string[] = []) {
     vi.stubGlobal('fetch', async (_url: URL, init: { method?: string; body?: string; signal: AbortSignal }) => {
       if (init.method === 'POST') {
         posts.push(JSON.parse(String(init.body)))
@@ -59,8 +61,11 @@ describe('a pick through the windows of Electron main', () => {
       const body = new ReadableStream<Uint8Array>({
         start(controller) {
           const hello = {
-            type: 'hello', slugs: ['sample', 'docked'],
-            windows: { sample: DATA, docked: { ...DATA, minimised: true, minimisedAt: 5 } },
+            type: 'hello', slugs: ['sample', 'docked', ...shown],
+            windows: {
+              ...Object.fromEntries(shown.map(slug => [slug, DATA])),
+              sample: DATA, docked: { ...DATA, minimised: true, minimisedAt: 5 },
+            },
             chips: { sample: { title: 'Sample', value: '7' } },
           }
           controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(hello)}\n\n`))
@@ -74,7 +79,7 @@ describe('a pick through the windows of Electron main', () => {
     windows = open
     open.setPages({ root: '/profile/berberine-widgets', pages: new Map() })
     open.hostReady('http://127.0.0.1:1', 'cookie')
-    await vi.waitFor(() => { expect(fake.windows.filter(window => window.visible)).toHaveLength(1) })
+    await vi.waitFor(() => { expect(fake.windows.filter(window => window.visible)).toHaveLength(1 + shown.length) })
     const byTitle = (title: string): FakeWindow => fake.windows.find(window => window.options.title === title)!
     open.switcher.prepare()
     const panel = byTitle('berberine switcher')
@@ -84,13 +89,13 @@ describe('a pick through the windows of Electron main', () => {
     const command = (value: unknown): void => {
       fake.listeners.get(WIDGET_SWITCHER_IPC.command)?.({ sender: panel.webContents, senderFrame: panel.webContents.mainFrame }, value)
     }
-    return { open, appFocus, sample: byTitle('berberine sample'), docked: byTitle('berberine docked'), sends, command }
+    return { open, appFocus, sample: byTitle('berberine sample'), docked: byTitle('berberine docked'), byTitle, sends, command }
   }
 
   it('lists the windows on screen and in the dock, and a release after one press picks the widget of the focus before', async () => {
     const { open, appFocus, sample, docked, sends, command } = await start()
     // The operator used `docked`, minimised it, and then used `sample`.
-    docked.emit('focus')
+    open.switcher.order.focused('docked')
     sample.focus()
     open.switcher.press(1)
     expect(sends.at(-1)?.items).toEqual([
@@ -106,11 +111,11 @@ describe('a pick through the windows of Electron main', () => {
   })
 
   it('a pick of a widget on screen brings it to the front with the focus and writes nothing', async () => {
-    const { open, appFocus, sample, docked, sends, command } = await start()
+    const { open, appFocus, sample, sends, command } = await start()
     // The operator used `sample`, then `docked`, and then another app took the focus.
     sample.focus()
     sample.blur()
-    docked.emit('focus')
+    open.switcher.order.focused('docked')
     open.switcher.press(1)
     expect(sends.at(-1)?.items.map(item => item.slug)).toEqual(['docked', 'sample'])
     sample.calls.length = 0
@@ -159,5 +164,65 @@ describe('a pick through the windows of Electron main', () => {
     expect(sample.focused).toBe(true)
     await new Promise((resolve) => { setTimeout(resolve, 30) })
     expect(posts).toEqual([])
+  })
+
+  // activation_takes_pick_focus: another app is in front, and the picked widget is on another desktop. The activation of
+  // berberine ends in a later turn, and macOS then gives the keys to a widget on the desktop that it leaves.
+  describe.runIf(process.platform === 'darwin')('with another app in front and a widget on the desktop in front', () => {
+    const settle = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 30) })
+
+    /** Another app is in front. An activation gives the keys to `here`, as macOS does. */
+    async function away() {
+      const started = await start(['here'])
+      const { open, byTitle } = started
+      const here = byTitle('berberine here')
+      for (const slug of ['here', 'docked', 'sample']) open.switcher.order.focused(slug)
+      fake.lateFocus = true
+      const leave = (): void => {
+        for (const window of fake.windows) window.blur()
+        fake.app.active = false
+      }
+      const activate = (): void => {
+        here.makeKey()
+        fake.app.active = true
+        fake.app.emit('did-become-active')
+      }
+      leave()
+      started.appFocus.mockImplementation(() => { if (!fake.app.active) setImmediate(activate) })
+      return { ...started, here, leave, activate }
+    }
+
+    it.each([{ slug: 'docked', path: 'the dock' }, { slug: 'sample', path: 'the screen' }])('a pick from $path keeps the focus', async ({ slug }) => {
+      const { open, byTitle, here, sends, command } = await away()
+      open.switcher.press(1)
+      command({ session: sends.at(-1)!.session, pick: slug })
+      await settle()
+      expect({ picked: byTitle(`berberine ${slug}`).focused, here: here.focused }).toEqual({ picked: true, here: false })
+    })
+
+    it('the next press goes back to the widget before, not to the widget that the activation focused', async () => {
+      const { open, sends, command } = await away()
+      open.switcher.press(1)
+      command({ session: sends.at(-1)!.session, pick: true })
+      await settle()
+      open.switcher.press(1)
+      expect(sends.at(-1)?.items.map(item => item.slug)).toEqual(['docked', 'sample', 'here'])
+    })
+
+    it('an activation long after the pick does not take the focus for the picked widget', async () => {
+      const { open, appFocus, docked, here, sends, command, leave, activate } = await away()
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      try {
+        appFocus.mockImplementation(() => {})
+        open.switcher.press(1)
+        command({ session: sends.at(-1)!.session, pick: true })
+        leave()
+        vi.advanceTimersByTime(1000)
+        activate()
+        expect({ docked: docked.focused, here: here.focused }).toEqual({ docked: false, here: true })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

@@ -57,7 +57,7 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 
 - `main` is not in the list. It has no floating window.
 
-- The order is the order of the last focus, with the latest first. The signal is the `focus` event of each widget window.
+- The order is the order of the last focus, with the latest first. The signal is the `focus` event of each widget window. An event of a window that lost the focus since then does not count.
 
 - After the widgets with a focus come the widgets with no focus since the start of Electron main. They keep the order in which their windows opened.
 
@@ -114,6 +114,8 @@ These points follow from the decisions and from the research (`dock_spaces.switc
 - A pick of a widget that is open on screen uses the path of its row of On screen in the panel. That path is `frontWindow` in `apps/desktop/src/berberine-window-front.ts`. The window comes to the front and gets the focus.
 
 - Each pick makes berberine the active app, as a dock click does. Thus the keys of the operator go to the widget.
+
+- When another app is in front, the activation of berberine ends after the pick. macOS can then give the keys to a widget on the desktop that it leaves. Thus the picked window takes the focus again when the activation ends (`results.pick_focus`). The wait for the activation ends after 1 s.
 
 - A widget of the layer `normal` on another desktop: macOS takes the operator to that desktop (`widget.restore_desktop`, `results.go_restore`).
 

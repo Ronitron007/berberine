@@ -90,22 +90,26 @@ body {
 .brnem-face[data-open='false'][data-place='last'] { z-index: 0; padding-bottom: 4px; border-radius: 0 0 12px 12px; box-shadow: 0 3px 3px -3px var(--bb-depth-shadow); }
 .brnem-face[data-open='false'][data-place='only'] { padding: 4px; border-radius: 12px; box-shadow: inset 0 1px 0 var(--bb-depth-hilite), 0 3px 3px -3px var(--bb-depth-shadow); }
 
-/* One row: the icon, the title, and the chip value. The tools show on hover, on keyboard focus, and while the menu is open. */
-.brnem-row { display: flex; flex-wrap: wrap; align-items: center; min-height: 40px; border-radius: 8px; }
+/* One row: the icon, the title, the chip value, and a chevron. The body is one button, and its ::after covers the row, so
+   a click between the parts opens the detail too. The tools and Reload sit above it. The tools show on hover, on keyboard
+   focus, and while the menu is open. */
+.brnem-row { position: relative; display: flex; flex-wrap: wrap; align-items: center; min-height: 40px; border-radius: 8px; }
 .brnem-row:hover, .brnem-row:focus-within, .brnem-row[data-menu='true'] { background: var(--accent); }
-.brnem-row-body { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: 8px; }
-button.brnem-row-body { cursor: pointer; }
-.brnem-row-body:focus-visible { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
+.brnem-row-body { all: unset; box-sizing: border-box; display: flex; flex: 1 1 0; align-items: center; gap: 10px; min-width: 0; height: 40px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+.brnem-row-body::after { content: ''; position: absolute; inset: 0 0 auto; height: 40px; border-radius: 8px; }
+.brnem-row-body:focus-visible::after { outline: 2px solid var(--bb-focus); outline-offset: -2px; }
 .brnem-row-icon { flex: none; width: 26px; height: 26px; }
 /* The title keeps its width up to 70% of the body; the value takes the rest and cuts first. */
 .brnem-row-title { flex: none; max-width: 70%; overflow: hidden; font-size: 14px; line-height: 18px; color: var(--foreground); text-overflow: ellipsis; white-space: nowrap; }
 .brnem-row-value { flex: 1 1 0; min-width: 0; margin-left: -4px; overflow: hidden; font-size: 12px; line-height: 16px; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
-.brnem-row-tools { display: flex; flex: none; align-items: center; gap: 2px; padding-right: 6px; opacity: 0; pointer-events: none; }
+.brnem-row-tools { position: relative; z-index: 1; display: flex; flex: none; align-items: center; gap: 2px; opacity: 0; pointer-events: none; }
 .brnem-row:hover .brnem-row-tools, .brnem-row:focus-within .brnem-row-tools, .brnem-row[data-menu='true'] .brnem-row-tools { opacity: 1; pointer-events: auto; }
-.brnem-row-reload { flex: none; margin-right: 8px; }
+.brnem-row-reload { position: relative; z-index: 1; flex: none; margin-left: 4px; }
+.brnem-row-chevron { flex: none; width: 14px; height: 14px; margin: 0 8px 0 6px; color: var(--muted-foreground); opacity: 0.55; }
+.brnem-row:hover .brnem-row-chevron, .brnem-row:focus-within .brnem-row-chevron, .brnem-row[data-menu='true'] .brnem-row-chevron { opacity: 1; }
 .brnem-row-error { flex: 1 0 100%; padding: 0 8px 8px 44px; overflow-wrap: anywhere; }
 .brnem-row-error:empty { display: none; }
-/* A flat tool of a row: Details, and Turn on in the group Off. */
+/* A flat tool of a row: Turn off, Reload of a stale page, and Turn on in the group Off. */
 .brnem-row-tool { appearance: none; display: grid; place-items: center; width: 28px; height: 28px; margin: 0; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; }
 .brnem-row-tool svg { width: 16px; height: 16px; }
 .brnem-row-tool:hover { background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); }
@@ -238,6 +242,8 @@ button.brnem-row-body { cursor: pointer; }
 }
 .brnem-link:hover { text-decoration: underline; }
 .brnem-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 2px; }
+/* Open, Minimise, Turn off, Reload, and Remove fit on one line of the panel only with no icons. */
+[data-brne=controls]:has([data-brne=minimise]):has([data-brne=reload]):has(.brnem-remove) svg { display: none; }
 .brnem-remove { margin-left: auto; color: var(--destructive-text); }
 .brnem-remove:hover { color: var(--destructive-text); background: color-mix(in srgb, var(--destructive-text) 10%, transparent); }
 

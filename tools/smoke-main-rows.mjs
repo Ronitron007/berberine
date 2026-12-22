@@ -1,9 +1,9 @@
 /**
  * The list of the Widgets tab of the panel (spec `main_widget`, part `main_widget.widgets.list`, unit main.rows), for
  * the check DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The row of sample moves from On screen to Minimised after a
- * Minimise, and to Off after Turn off. A click on the row of a minimised sample opens its window, and
- * a click on the row of a window on screen brings it to the front with focus. A row at rest shows no button; on hover
- * it shows the eye and Details. The icon of the detail opens the look popover, and a colour pick shows on the row. With
+ * Minimise, and to Off after Turn off. A click on the row of sample opens its detail in each of these groups, and calls
+ * no open. Open in the detail opens a minimised window, and Open in the menu of a row on screen brings its window to the
+ * front with focus. A row at rest shows no button; on hover it shows Turn off and the eye. The icon of the detail opens the look popover, and a colour pick shows on the row. With
  * 12 widgets, Minimise all and Open all of a group change each window, and the check saves `list-12.png`. A failed widget
  * is in Needs attention with its reason, and Reload brings it back. A widget with a stale page keeps its group and shows
  * Reload on hover (`tools/smoke-main-stale.mjs`, `skins.old_pages`), and the check saves `stale.png`. This module is not a check by itself: the smoke
@@ -24,7 +24,7 @@ export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-rows')
 const SAMPLE = '[data-brne=widget-row][data-slug="sample"]'
 const PICKED = { icon: 'lucide:bell', color: '#f5e663', foreground: 'rgb(10, 10, 11)' }
 
-/** Read the Widgets tab: each row with its group, job, value, eye, and look, each group line, and the problems. */
+/** Read the Widgets tab: each row with its group, value, eye, and look, each group line, and the problems. */
 export function rowsReadExpression() {
   return `JSON.stringify((() => {
   const row = (node) => {
@@ -33,11 +33,10 @@ export function rowsReadExpression() {
     const eye = node.querySelector('[data-brne=eye]')
     return {
       slug: node.dataset.slug, group: node.dataset.group, place: node.dataset.place, open: node.dataset.open, hidden: node.hidden,
-      job: node.querySelector('[data-brne=row-toggle]')?.dataset.job ?? null,
       value: node.querySelector('[data-brne=row-value]')?.textContent ?? null,
       eye: eye?.dataset.action ?? null, pressed: eye?.getAttribute('aria-pressed') ?? null,
       eyeLabel: eye?.getAttribute('aria-label') ?? null, eyeTitle: eye?.getAttribute('title') ?? null,
-      details: node.querySelector('[data-brne=details]') !== null, rowTurnOff: node.querySelector('[data-brne=row-turn-off]') !== null, turnOn: node.querySelector('[data-brne=turn-on]') !== null,
+      rowTurnOff: node.querySelector('[data-brne=row-turn-off]') !== null, turnOn: node.querySelector('[data-brne=turn-on]') !== null,
       reload: node.querySelector('[data-brne=reload]') !== null, busy: node.querySelector('[data-brne=row-busy]') !== null,
       tools: tools === null ? null : getComputedStyle(tools).opacity,
       icon: icon?.dataset.icon ?? null, color: icon?.dataset.color ?? null, text: icon?.textContent ?? null,
@@ -88,7 +87,7 @@ async function rest(h) {
 
 /** Open the menu of the row of `slug` with a real right click, and choose `item`. */
 async function rowMenu(h, slug, item) {
-  const clicked = await pointerClick(h, `[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-toggle], [data-brne=widget-row][data-slug="${slug}"] [data-brne=row-body]`, 'right')
+  const clicked = await pointerClick(h, `[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-toggle]`, 'right')
   if (clicked.failed !== undefined) return `a right click on the row of ${slug}: ${clicked.failed}`
   const menu = await h.pollPage(h.target, `JSON.stringify([...document.querySelectorAll('[data-brne=row-menu-item]')].map((node) => node.dataset.item))`, Math.min(h.deadline, Date.now() + 5000), (items) => items.includes(item))
   if (!menu.ok) return `the menu of the row of ${slug} has no ${item}: ${JSON.stringify(menu.value)}`
@@ -97,12 +96,12 @@ async function rowMenu(h, slug, item) {
 
 /**
  * The row of sample alone: On screen, with its count as the value. At rest it shows no button; on hover it shows Turn
- * off, the eye, and Details. Gives the failure text, or undefined.
+ * off and the eye. Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
 async function checkRest(h) {
   await rest(h)
-  const one = await pollRows(h, (value) => value.open === 'false' && shown(value).length === 1 && rowOf(value)?.group === 'on-screen' && rowOf(value).job === 'front' && rowOf(value).tools === '0')
+  const one = await pollRows(h, (value) => value.open === 'false' && shown(value).length === 1 && rowOf(value)?.group === 'on-screen' && rowOf(value).tools === '0')
   h.note(`main rows one=${JSON.stringify(one.value)}`)
   const sample = rowOf(one.value)
   if (!one.ok || !/^\d+$/u.test(sample.value ?? '') || one.value.filter || JSON.stringify(one.value.heads) !== '[{"group":"on-screen","text":"On screen · 1","expanded":null}]') {
@@ -111,16 +110,39 @@ async function checkRest(h) {
   const body = await h.evaluate(h.target.webSocketDebuggerUrl, `JSON.stringify(document.querySelector('${SAMPLE} [data-brne=row-toggle]').getBoundingClientRect())`, h.deadline)
   const box = JSON.parse(String(body))
   await moveTo(h, box.left + box.width / 2, box.top + box.height / 2)
-  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'minimise' && rowOf(value).details && rowOf(value).rowTurnOff)
+  const hover = await pollRows(h, (value) => rowOf(value)?.tools === '1' && rowOf(value).eye === 'minimise' && rowOf(value).rowTurnOff)
   h.note(`main rows hover=${JSON.stringify(rowOf(hover.value))}`)
-  if (!hover.ok) return `main rows: on hover, the row of sample does not show Turn off, the eye, and Details: ${JSON.stringify(rowOf(hover.value) ?? hover.value)}`
+  if (!hover.ok) return `main rows: on hover, the row of sample does not show Turn off and the eye: ${JSON.stringify(rowOf(hover.value) ?? hover.value)}`
   await rest(h)
   return undefined
 }
 
 /**
- * The groups of sample: Minimised after a Minimise of the header, with Open in its detail, and On screen after a
- * click on its row, which opens the window. Then Off after a click on Turn off of the row, and On screen after Turn on.
+ * A real click on the row of sample opens its detail, in the group that it is in, and calls no open. Gives the failure
+ * text, or undefined. The detail stays open.
+ * @param {RowHelpers} h
+ */
+async function clickOpensDetail(h, group) {
+  await h.evaluate(h.target.webSocketDebuggerUrl, h.countCallsSource(), h.deadline)
+  const clicked = await pointerClick(h, `${SAMPLE} [data-brne=row-toggle]`)
+  if (clicked.failed !== undefined) return `main rows: a click on the row of sample in ${group}: ${clicked.failed}`
+  const open = await pollRows(h, (value) => rowOf(value)?.open === 'true')
+  const calls = await h.countedCalls(h.target, h.deadline)
+  h.note(`main rows click ${group}=${JSON.stringify({ row: rowOf(open.value), calls })}`)
+  if (!open.ok || rowOf(open.value).group !== group || (calls?.open ?? 0) !== 0) return `main rows: a click on the row of sample in ${group} did not open its detail with no call of open: ${JSON.stringify({ row: rowOf(open.value) ?? open.value, calls })}`
+  return undefined
+}
+
+/** Back of the detail of sample. Gives the failure text, or undefined. */
+async function backToList(h) {
+  await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)
+  const closed = await pollRows(h, (value) => rowOf(value)?.open === 'false')
+  return closed.ok ? undefined : 'main rows: Back did not close the detail of sample'
+}
+
+/**
+ * The groups of sample: Minimised after a Minimise of the header, and On screen after Open in its detail. Then Off
+ * after a click on Turn off of the row, and On screen after Turn on. In each group, a click on the row opens the detail.
  * Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
@@ -129,49 +151,53 @@ async function checkGroups(h) {
     const posted = await post({ minimised: true })
     if (posted.status !== 200) return { failed: 'minimised true gave ' + String(posted.status) }
     return until((wm) => !wm.visible && wm.chip?.shown === true && wm.pending === null && wm.host?.minimised === true, 5000)`)
-  const docked = await pollRows(h, (value) => rowOf(value)?.group === 'minimised' && rowOf(value).job === 'open')
+  const docked = await pollRows(h, (value) => rowOf(value)?.group === 'minimised')
   h.note(`main rows minimised=${JSON.stringify({ chip: chipped?.ok, row: rowOf(docked.value) })}`)
   if (chipped?.ok !== true || !docked.ok) return `main rows: after Minimise, the row of sample is not in Minimised: ${JSON.stringify({ window: chipped?.failed ?? chipped?.value, row: rowOf(docked.value) ?? docked.value })}`
-  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=details]`, h.deadline) !== true) return 'main rows: no Details on the row of sample'
-  const open = await pollRows(h, (value) => rowOf(value)?.open === 'true')
+  const dockedClick = await clickOpensDetail(h, 'minimised')
+  if (dockedClick !== undefined) return dockedClick
   const detail = await h.pollMain(h.target, Math.min(h.deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === 'sample')?.window === 'minimised' && value.rows.find((row) => row.slug === 'sample').button === 'open')
-  if (!open.ok || !detail.ok) return `main rows: the detail of minimised sample does not say Minimised with Open: ${JSON.stringify(detail.value)}`
-  await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)
-  await pollRows(h, (value) => rowOf(value)?.open === 'false')
-  await h.evaluate(h.target.webSocketDebuggerUrl, h.countCallsSource(), h.deadline)
-  const clicked = await pointerClick(h, `${SAMPLE} [data-brne=row-toggle]`)
-  if (clicked.failed !== undefined) return `main rows: a click on the row of minimised sample: ${clicked.failed}`
+  if (!detail.ok) return `main rows: the detail of minimised sample does not say Minimised with Open: ${JSON.stringify(detail.value)}`
+  const clicked = await pointerClick(h, `${SAMPLE} [data-brne=controls] [data-brne=open]`)
+  if (clicked.failed !== undefined) return `main rows: a click on Open in the detail of minimised sample: ${clicked.failed}`
   const back = await pollRows(h, (value) => rowOf(value)?.group === 'on-screen')
   const calls = await h.countedCalls(h.target, h.deadline)
   const visible = await h.waitWindowShown('sample', true, Math.min(h.deadline, Date.now() + 10_000))
-  h.note(`main rows click minimised=${JSON.stringify({ row: rowOf(back.value), calls, visible })}`)
-  if (!back.ok || visible !== true || calls?.open !== 1) return `main rows: a click on the row of minimised sample did not open its window with one open: ${JSON.stringify({ row: rowOf(back.value) ?? back.value, calls, visible })}`
+  h.note(`main rows open from the detail=${JSON.stringify({ row: rowOf(back.value), calls, visible })}`)
+  if (!back.ok || visible !== true || calls?.open !== 1) return `main rows: Open in the detail of minimised sample did not open its window with one open: ${JSON.stringify({ row: rowOf(back.value) ?? back.value, calls, visible })}`
+  const shownBack = await backToList(h)
+  if (shownBack !== undefined) return shownBack
   const turnOff = await pointerClick(h, `${SAMPLE} [data-brne=row-turn-off]`)
   if (turnOff.failed !== undefined) return `main rows: a click on Turn off of the row of sample: ${turnOff.failed}`
   const off = await pollRows(h, (value) => rowOf(value)?.group === 'off' && rowOf(value).hidden && value.heads?.some((head) => head.group === 'off' && head.text === 'Off · 1' && head.expanded === 'false') === true)
   h.note(`main rows off=${JSON.stringify({ row: rowOf(off.value), heads: off.value?.heads })}`)
   if (!off.ok) return `main rows: after Turn off, the row of sample is not in a closed group Off: ${JSON.stringify(off.value)}`
   await h.clickMain(h.target, '[data-brne=group-head][data-group=off]', h.deadline)
-  const opened = await pollRows(h, (value) => rowOf(value)?.group === 'off' && !rowOf(value).hidden && rowOf(value).turnOn && rowOf(value).job === null)
-  if (!opened.ok || await h.clickMain(h.target, `${SAMPLE} [data-brne=turn-on]`, h.deadline) !== true) return `main rows: the open group Off does not show sample with Turn on: ${JSON.stringify(rowOf(opened.value) ?? opened.value)}`
+  const opened = await pollRows(h, (value) => rowOf(value)?.group === 'off' && !rowOf(value).hidden && rowOf(value).turnOn)
+  if (!opened.ok) return `main rows: the open group Off does not show sample with Turn on: ${JSON.stringify(rowOf(opened.value) ?? opened.value)}`
+  const offClick = await clickOpensDetail(h, 'off') ?? await backToList(h)
+  if (offClick !== undefined) return offClick
+  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=turn-on]`, h.deadline) !== true) return 'main rows: no Turn on on the row of sample in Off'
   const on = await pollRows(h, (value) => rowOf(value)?.group === 'on-screen' && !rowOf(value).busy)
   if (!on.ok || await h.waitWindowShown('sample', true, Math.min(h.deadline, Date.now() + 15_000)) !== true) return `main rows: Turn on did not bring sample back On screen with its window: ${JSON.stringify(rowOf(on.value) ?? on.value)}`
   return undefined
 }
 
 /**
- * A click on the row of sample on screen brings its window to the front with focus, and then the panel gets the focus
- * back for the later steps. Gives the failure text, or undefined.
+ * A click on the row of sample on screen opens its detail. Then Open in the menu of the row brings its window to the
+ * front with focus, and the panel gets the focus back for the later steps. Gives the failure text, or undefined.
  * @param {RowHelpers} h
  */
 async function checkFront(h) {
   await rest(h)
-  const clicked = await pointerClick(h, `${SAMPLE} [data-brne=row-toggle]`)
-  if (clicked.failed !== undefined) return `main rows: a click on the row of sample on screen: ${clicked.failed}`
+  const clicked = await clickOpensDetail(h, 'on-screen') ?? await backToList(h)
+  if (clicked !== undefined) return clicked
+  const menu = await rowMenu(h, 'sample', 'front')
+  if (menu !== undefined) return `main rows: ${menu}`
   const front = await h.wmMain(h.deadline, 'return until((wm) => wm.visible && window.isFocused(), 5000)')
   h.note(`main rows front=${JSON.stringify({ ok: front?.ok, error: front?.error })}`)
   await h.withMenuBar(h.deadline, 'function () { this.panel?.focus(); return true }')
-  if (front?.ok !== true) return `main rows: a click on the row of sample on screen did not bring its window to the front with focus: ${JSON.stringify(front?.error ?? front?.value?.visible ?? front)}`
+  if (front?.ok !== true) return `main rows: Open in the menu of the row of sample on screen did not bring its window to the front with focus: ${JSON.stringify(front?.error ?? front?.value?.visible ?? front)}`
   return undefined
 }
 
@@ -187,7 +213,7 @@ const typeInto = (selector, text) => `(() => {
 
 /** Open the detail of sample and its look popover with real clicks. Gives the failure text, or undefined. */
 async function openLook(h) {
-  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=details]`, h.deadline) !== true) return 'no Details on the row of sample'
+  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=row-toggle]`, h.deadline) !== true) return 'no row of sample to click'
   const trigger = `${SAMPLE} [data-brne=popover-trigger]`
   const ready = await h.pollPage(h.target, `JSON.stringify(document.querySelector('${trigger}') !== null)`, Math.min(h.deadline, Date.now() + 10_000), (there) => there)
   if (!ready.ok) return 'the detail of sample has no icon button'
@@ -349,7 +375,7 @@ export async function checkMainRows(h) {
   if (failing !== undefined) return failing
   const cleaned = await pollRows(h, (value) => value.rows?.length === 1 && rowOf(value)?.group === 'on-screen', 30_000)
   if (!cleaned.ok) return `main rows: after the removes, the list does not show only sample On screen: ${JSON.stringify(cleaned.value)}`
-  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=details]`, h.deadline) !== true) return 'main rows: no Details on the row of sample at the end'
+  if (await h.clickMain(h.target, `${SAMPLE} [data-brne=row-toggle]`, h.deadline) !== true) return 'main rows: no row of sample to click at the end'
   const reopened = await h.pollMain(h.target, Math.min(h.deadline, Date.now() + 15_000), (value) => value.rows?.find((item) => item.slug === 'sample')?.open === 'true')
   h.note(`main rows focus at the end=${await h.withMenuBar(h.deadline, 'function () { return JSON.stringify({ before: this.focusedBefore?.webContents?.getURL() ?? null, panelFocused: this.panel?.isFocused() }) }')}`)
   return reopened.ok ? undefined : `main rows: the detail of sample did not open at the end: ${JSON.stringify(reopened.value)}`
