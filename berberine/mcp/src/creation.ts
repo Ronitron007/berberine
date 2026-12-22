@@ -28,7 +28,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
 import { optionalLines, type GapRule } from './contract-gaps.ts'
-import { CONTRACT_GAP, gateNextStep, MISSING_LINE } from './gate-next-step.ts'
+import { CONTRACT_GAP, gateNextStep, TYPE_ERROR } from './gate-next-step.ts'
 import { endlessLoops } from './loop-check.ts'
 import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
@@ -472,9 +472,10 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
     const linted = relativize(await lintGate(staging, configs, inputs), staging)
     gates.push(linted)
     if (!linted.ok) {
-      // contract.existing: the type error of a missing author line gives a position, not the action. When the lint gate
-      // found nothing else, the test run names each gap.
-      const gap = linted.diagnostics.every((line) => MISSING_LINE.test(line))
+      // contract.existing: a type error does not name the action of a missing author line, and in a list its text ends
+      // before the field. When the types with optional author lines have no error, the test run names each gap.
+      const onlyGaps = gaps === 'refuse' && linted.diagnostics.some((line) => TYPE_ERROR.test(line)) && (await lintGate(staging, await writeConfigs(staging, 'warn'), inputs)).ok
+      const gap = onlyGaps
         ? (await testGate(staging, t.child)).report.diagnostics.find((line) => CONTRACT_GAP.test(line))
         : undefined
       return { gates: gap === undefined ? gates : [compiled, { ...linted, diagnostics: [gap, ...linted.diagnostics] }] }

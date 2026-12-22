@@ -6,8 +6,8 @@ import type { GateName } from './creation.ts'
 import { OUTPUT_NEXT_STEP } from './output-gate.ts'
 import { pageNextStep, type PageGateName } from './page-gate.ts'
 
-/** The type error of a definition with no `about` or an action with no `description` (`contract.existing`). */
-export const MISSING_LINE = /Property '(?:about|description)' is missing in type/
+/** A type error of the lint gate. */
+export const TYPE_ERROR = /\(TS\d+\)\]/
 
 /** The refusal of the test run for the gaps of the author lines: `about`, or `<action>.description` for each action. */
 export const CONTRACT_GAP = /widgets: [a-z0-9-]+: contract gap: (.+) must be one line/

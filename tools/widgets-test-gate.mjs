@@ -329,6 +329,11 @@ export function apply(ctx: WidgetContext): void {
     check(`contract.text: a widget with ${name} is refused, and the next step names exactly its gaps`,
       failed !== undefined && nextStep?.startsWith(`In src/index.ts, add ${parts.join(', and ')}. `) === true, `${describe(run)} nextStep=${String(nextStep)}`)
   }
+  // list_gap_unnamed: the type error of a spread list ends before the name of the missing field.
+  const slotGap = await testRun(bundle('gap-slot-list', slotGateSource('gap-slot-list').replace(/( *name: 'probe',[\s\S]*?) *description: '[^']*',\n?/, '$1')), undefined)
+  const slotLint = slotGap.gates.find((gate) => !gate.ok)
+  check('contract.text: an action with no description behind a spread list is refused, and the next step names the field and the action',
+    slotLint?.diagnostics.length === 2 && !slotLint.diagnostics[1].includes("'description' is missing") && testNextStep(slotLint.diagnostics)?.startsWith(`In src/index.ts, add ${toAction('probe')}. `) === true, `${describe(slotGap)} nextStep=${String(testNextStep(slotLint?.diagnostics ?? []))}`)
   const longest = await testRun(bundle('gap-longest', swap([ABOUT, "    about: 'x'.repeat(300),\n"], [GET, " description: 'x'.repeat(300),"])), undefined)
   check('contract.text: lines of 300 characters pass each gate', longest.gates.every((gate) => gate.ok), describe(longest))
 
