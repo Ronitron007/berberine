@@ -29,6 +29,7 @@ import {
 import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { followSkinFill } from './berberine-skin.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
+import { turnOffWidget } from './berberine-turn-off.ts'
 import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
@@ -89,7 +90,10 @@ export class DesktopWidgetWindows {
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
   /** What the dock asks of this module. Settings… of an item comes when the menu bar gives its panel (`dock.window.menu`). */
-  private readonly dockOwner: WidgetDockOwner = { open: (slug) => { this.openFromDock(slug) } }
+  private readonly dockOwner: WidgetDockOwner = {
+    open: (slug) => { this.openFromDock(slug) },
+    turnOff: (slug) => { void turnOffWidget(this.target, slug) },
+  }
   /** The dock of the minimised windows (`dock.window`). Its hover check reads the hover hook of the bars. */
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   /** The widget switcher (`switcher`). The windows give it their opens and focus events, and a pick opens a window. */
@@ -118,7 +122,7 @@ export class DesktopWidgetWindows {
 
   /**
    * Give Settings… of the menu of a dock item its path: the panel opens on the detail of the widget (`dock.window.menu`).
-   * With no call, as on a platform with no panel, the menu has Open only.
+   * With no call, as on a platform with no panel, the menu has no Settings… item.
    */
   setDockSettings(settings: (slug: string) => void): void {
     this.dockOwner.settings = settings

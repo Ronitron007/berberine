@@ -155,7 +155,8 @@
  * top. On hover the dock is 220 points wide and shows the title and the chip value, and the check saves dock.png in
  * $TMPDIR/berberine-wm-dock/. A state write of sample changes its value. A click on the item opens the window at its
  * last size and place with the focus, and the record has minimised false. With no item left, the dock does not show,
- * and Electron main has no chip window. A script in the page of sample finds no dock element. An action of a minimised
+ * and Electron main has no chip window. Close in the menu of an item turns the widget off, and Turn on brings it back
+ * in the dock (dock.window.menu). A script in the page of sample finds no dock element. An action of a minimised
  * test widget that calls w.attention() starts one jiggle animation of its item and shows the dot, and the check saves
  * attention.png in $TMPDIR/berberine-wm-dock/. A click on the item clears the dot. With reduced motion, the item shows
  * the dot with no animation (dock.attention, tools/smoke-dock-attention.mjs). A
