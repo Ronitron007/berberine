@@ -14,13 +14,14 @@ This spec is stage 2 of the build order. It gives the MCP server one frame for a
 
 On 2026-12-19 the mode `library` became a part of `create` (`agent_library.guide.one_way`).
 
-The full list of modes is `interact`, `create`, `kit`, `library`, and `plugin`. This spec builds only `interact` and `create`. A later stage adds `kit`, `library`, or `plugin` when it ships. Until then, the server does not show that mode. The unit `library.guide` added `library` (`agent_library.guide.mode`, PR #132). The unit `wm.tools` added `window` (`window_manager.tools`, PR #178).
+The full list of modes is `interact`, `create`, `kit`, `library`, and `plugin`. This spec builds only `interact` and `create`. A later stage adds `kit`, `library`, or `plugin` when it ships. Until then, the server does not show that mode. The unit `library.guide` added `library` (`agent_library.guide.mode`, PR #132). The unit `wm.tools` added `window` (`window_manager.tools`, PR #178). The unit `contract.memory` adds `memory` (`contract.notes`, PR #516).
 
 | Mode | Goal | Tools | Gated |
 |---|---|---|---|
 | `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input | `widget_describe`, `widget_call`, `widget_changes` | No |
 | `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription | `widget_template`, `widget_install`, `widget_reload`, `widget_remove` | Yes, by the setting `modes.create` |
 | `window` | Read and change the window of a widget, also a field with an operator choice (`window_manager.agent_choices`) | `window_get`, `window_set` | Yes, by the setting `modes.window` |
+| `memory` | Keep notes about how to use a widget, for the next agent (`contract.notes`) | `widget_memory` | Yes, by the setting `modes.memory` |
 
 `widget_list` and `widget_guide` are shared tools. They belong to no single mode, and they always answer.
 
@@ -78,7 +79,7 @@ The full list of modes is `interact`, `create`, `kit`, `library`, and `plugin`. 
 
 - The error names the mode, the setting, and the path of the settings file. Its next step tells the agent to ask the operator to turn the mode on.
 
-- In this spec, `widget_install`, `widget_reload`, and `widget_remove` refuse when `create` is off. `widget_template` and `widget_guide` still answer, because they only read. When `window` is off, `window_get` and `window_set` refuse.
+- In this spec, `widget_install`, `widget_reload`, and `widget_remove` refuse when `create` is off. `widget_template` and `widget_guide` still answer, because they only read. When `window` is off, `window_get` and `window_set` refuse. When `memory` is off, `widget_memory` refuses, and `widget_describe` still gives the notes.
 
 ## Tool names `modes.names`
 
