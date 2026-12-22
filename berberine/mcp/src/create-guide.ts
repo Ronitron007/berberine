@@ -51,14 +51,10 @@ Follow the rules of design in this answer for what the window shows. A page can 
 It exports name, inject = ['widgets', 'timer'], and apply(ctx). apply calls ctx.widgets.register once:
 
 \`\`\`ts
-ctx.widgets.register({ slug: SLUG, title: 'My widget', about: 'What the widget is for, and when to use it.', catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
+ctx.widgets.register({ slug: SLUG, title: 'My widget', about: ABOUT, catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
 \`\`\`
 
-An agent that never saw the widget reads about and the description of each action before it uses the widget. Write one line of 1 to 300 characters for each. about says what the widget is for and when to use it. description says what the action does. When two actions look alike, say what makes each one different. The install refuses a widget without them:
-
-\`\`\`ts
-{ name: 'add', kind: 'mutation', description: 'Add by to the count.', args, handler }
-\`\`\`
+The install refuses a widget without about, or an action without description.
 
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout. Use a synchronous callback that ends its promise with .catch(), and write the result with ctx.widgets.update:
 

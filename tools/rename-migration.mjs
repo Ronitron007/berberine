@@ -197,6 +197,10 @@ async function main() {
   check('the bundle list names the new packages', manifest.dsh.profile.bundles.includes('@berberine/widget-main') && manifest.dsh.profile.bundles.includes('berberine-agent-old-page'), JSON.stringify(manifest.dsh.profile.bundles))
   const kitVersion = join(newHome, 'berberine', 'kit', 'current')
   check('the kit names the new core', !readFileSync(join(kitVersion, 'package.json'), 'utf8').includes(OLD) && readFileSync(join(kitVersion, 'pnpm-lock.yaml'), 'utf8').includes('@berberine/shell'))
+  const addAuthorLines = (file) => {
+    const text = readFileSync(file, 'utf8')
+    writeFileSync(file, text.replace(/^( *)title: '.*',$/m, "$&\n$1about: 'A widget of the old app.',").replace(/kind: '(?:query|mutation)',/g, "$& description: 'An old action.',"))
+  }
   // The folder that each install named, from the record of its widget folder.
   const sourceOf = (slug) => JSON.parse(readFileSync(join(profile, 'berberine-widgets', slug, 'berberine-widget.json'), 'utf8')).source
   const pageSource = sourceOf('old-page')
@@ -222,6 +226,10 @@ async function main() {
     check('widget_list gives both old widgets', ['old-page', 'old-plain'].every((slug) => list?.widgets?.some((widget) => widget.slug === slug)), JSON.stringify(list))
     const got = await call('widget_call', { slug: 'old-plain', action: 'get' })
     check('old-plain keeps its count 3', got?.result?.count === 3, JSON.stringify(got))
+    // contract.existing: the old widgets have no author lines. They run with gaps, and their next install needs the lines.
+    const old = await call('widget_describe', { slug: 'old-page' })
+    check('widget_describe of old-page names each missing author line', old?.about === null && old.gaps?.includes('about') && old.gaps.length === old.actions.length + 1, JSON.stringify(old?.gaps ?? old))
+    for (const slug of ['old-page', 'old-plain.b']) addAuthorLines(join(sourceOf(slug), 'src', 'index.ts'))
     let reload
     for (let i = 0; i < 60; i += 1) {
       reload = await call('widget_reload', { slug: 'old-page' })
