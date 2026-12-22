@@ -48,7 +48,7 @@ export function resultCheck({ returns, $defs }: WidgetReturns): ResultCheck {
     if (schema === undefined) return undefined
     let type = built.get(action)
     if (type === undefined) {
-      type = z.fromJSONSchema({ ...schema, $defs } as Parameters<typeof z.fromJSONSchema>[0])
+      type = z.fromJSONSchema({ ...schema, $defs })
       built.set(action, type)
     }
     const value = result ?? null

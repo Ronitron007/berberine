@@ -13,6 +13,8 @@
  *   one with a break of a nested switch, in a .mts file) is refused by the lint gate;
  * - a bundle that calls fetch and console.log passes the gates;
  * - a bundle whose apply throws is refused by the test run gate;
+ * - contract.returns: an action whose result holds unknown is refused by the output gate. widget_describe gives the output
+ *   schema of an object, a Promise, a union, and the state type. A mutation whose result does not match stores nothing;
  * - widget_remove removes the widget, and a new install gets the old state back and sets its new seed program;
  * - a host restart loads the agent widget again.
  * Modes (spec modes): widget_describe gives source for an installed widget; with modes.create false in the settings
@@ -76,6 +78,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedFunction } from './in-host.mjs'
 import { CHILD, FRAME_CHILD, FRAME_HTML, LIBRARY, LOOPING_CHILD, NEXT_LIBRARY, LOST_STYLES, THROWING_LIBRARY, WARNING_STYLES, templateText, writePageWidget } from './fixtures/page-widget.mjs'
+import { returnsPart } from './widgets-mcp-returns.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -284,7 +287,7 @@ async function hostPart() {
     const dir = writeWidget(SLUG, files)
     const started = Date.now()
     const installed = await call('widget_install', { dir })
-    check('widget_install of the template passes the gates and applies', !installed.isError && installed.body?.slug === SLUG && installed.body?.application === 'applied' && installed.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test',
+    check('widget_install of the template passes the gates and applies', !installed.isError && installed.body?.slug === SLUG && installed.body?.application === 'applied' && installed.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test',
       `${String(Date.now() - started)} ms ${JSON.stringify(installed.body)}`)
     check('widget_list shows the installed widget', (await slugs()).includes(SLUG), JSON.stringify(await slugs()))
     const agentRows = await rowsOf(SLUG)
@@ -564,7 +567,7 @@ async function foreignPart(call) {
 }
 
 const PAGE = 'create-page'
-const PAGE_GATES = 'compile,lint,test,page-files,page-types,page-build,page-render'
+const PAGE_GATES = 'compile,lint,output,test,page-files,page-types,page-build,page-render'
 const BUILD = /^page-[0-9a-f]{16}$/
 
 /** The builds page-<hash> in the folder of a slug, and the leftovers of the gates: .tmp builds. */
@@ -710,7 +713,7 @@ async function pagePart(call, slugs) {
   writePageWidget(plain, PAGE)
   rmSync(join(plain, 'page'), { recursive: true })
   const noPage = await call('widget_install', { dir: plain })
-  check('a bundle with no page/ installs with the host gates only; the page link goes, and the builds stay', !noPage.isError && noPage.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test' && noPage.body?.page === undefined && linkTarget(pageDir) === null && pageEntries(slugDir).builds.length === 3,
+  check('a bundle with no page/ installs with the host gates only; the page link goes, and the builds stay', !noPage.isError && noPage.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test' && noPage.body?.page === undefined && linkTarget(pageDir) === null && pageEntries(slugDir).builds.length === 3,
     JSON.stringify(noPage.body?.error ?? { gates: noPage.body?.gates?.map((gate) => gate.gate), entries: pageEntries(slugDir) }))
   await call('widget_remove', { slug: PAGE })
 }
@@ -797,11 +800,12 @@ async function libraryPart(call, slugs) {
   const plainDir = writeWidget(`${LIBRARY_SLUG}-plain`, legacyTemplate(`${LIBRARY_SLUG}-plain`, 'Plain').body.files)
   const plain = await call('widget_install', { dir: plainDir })
   check('a bundle with no page/ still installs with the host gates only',
-    !plain.isError && plain.body?.application === 'applied' && plain.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,test',
+    !plain.isError && plain.body?.application === 'applied' && plain.body?.gates?.map((gate) => gate.gate).join() === 'compile,lint,output,test',
     JSON.stringify(plain.body?.error ?? plain.body?.gates?.map((gate) => gate.gate)))
   rmSync(settingsFile)
   check('the page widget is live', (await slugs()).includes(LIBRARY_SLUG), JSON.stringify(await slugs()))
   for (const slug of [LIBRARY_SLUG, `${LIBRARY_SLUG}-plain`]) await call('widget_remove', { slug })
+  await returnsPart({ tool: call, check, dir: join(work, 'agent', 'returns-check') })
 }
 
 /**

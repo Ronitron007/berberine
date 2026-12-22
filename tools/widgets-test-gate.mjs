@@ -27,6 +27,9 @@
  *   `ctx.slot.start` and a first drawing, and its actions with `ctx.slot.actions`. The report gives `ok` for `get`,
  *   `guide`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
  *   refusal. With a first drawing that names an unknown port, `apply` throws and the test gate fails.
+ * - The widget of tools/fixtures/returns-widget.mjs (unit contract.returns): the gate `output` gives the JSON Schema of
+ *   the result of each action: an object, a Promise of an object, a union, and the named state type. An action whose
+ *   result holds unknown is refused with the name of the action and the path of the field, and the test run does not start.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -36,10 +39,12 @@ import { syncBuiltinESMExports } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isDeepStrictEqual } from 'node:util'
 import { ATTENTION_THROW_TEXT, attentionSource } from './fixtures/attention-widget.mjs'
 import { commitGateSource, THROW_TEXT } from './fixtures/commit-gate-widget.mjs'
 import { pageSource } from './fixtures/page-widget.mjs'
 import { queryWriteSource } from './fixtures/query-write-widget.mjs'
+import { RETURNS, RETURNS_DEFS, returnsSource, UNKNOWN_ACTION } from './fixtures/returns-widget.mjs'
 import { BAD_FIRST, slotGateSource } from './fixtures/slot-gate-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
@@ -127,8 +132,8 @@ async function testRun(dir, plan) {
   stop = plan
   seen = undefined
   try {
-    const { gates } = await runGates(dir, pages)
-    return { gates, test: gates.find((gate) => gate.gate === 'test'), run: seen }
+    const { gates, returns } = await runGates(dir, pages)
+    return { gates, returns, test: gates.find((gate) => gate.gate === 'test'), run: seen }
   } finally {
     stop = undefined
   }
@@ -181,7 +186,7 @@ try {
   const example = /```ts\n(ctx\.timeout\(\(\) => \{\n[\s\S]*?\n\}, 0\))\n```/u.exec(guideText)?.[1]
   const slowWork = (code) => insertAfter(source, 'export function apply(ctx: WidgetContext): void {\n', `  const SLUG = '${SLUG}'\n  type State = { count: number, note: string, result: number }\n  const work = async (): Promise<number> => 1\n  ${code}\n`)
   const slow = await testRun(bundle('slow-work', slowWork(example ?? '')), undefined)
-  check('the slow work example of the guide passes the compile, lint, and test gates', example !== undefined && slow.gates.every((gate) => gate.ok), example === undefined ? 'the guide has no example' : describe(slow))
+  check('the slow work example of the guide passes the compile, lint, output, and test gates', example !== undefined && slow.gates.every((gate) => gate.ok), example === undefined ? 'the guide has no example' : describe(slow))
   const asyncCallback = await testRun(bundle('slow-async', slowWork('ctx.timeout(async () => { await work() }, 0)')), undefined)
   check('a direct async ctx.timeout callback fails the lint gate', asyncCallback.gates.some((gate) => gate.gate === 'lint' && !gate.ok), describe(asyncCallback))
 
@@ -284,6 +289,15 @@ export function apply(ctx: WidgetContext): void {
   check('slot.host: a first drawing with an unknown port makes apply throw in the test run, and the test gate fails',
     /there is no port "nowhere"/.test(badReport?.applyError ?? '') && badSlot.test?.ok === false,
     `${describe(badSlot)} applyError=${String(badReport?.applyError)}`)
+
+  // contract.returns: the output types come from the return types of the handlers.
+  const typed = await testRun(bundle('returns', returnsSource('returns-gate')), undefined)
+  check('contract.returns: the gate output gives the schema of an object, a Promise, a union, and the state type, and the named type one time',
+    typed.gates.map((gate) => gate.gate).join() === 'compile,lint,output,test' && isDeepStrictEqual(typed.returns, { returns: RETURNS, $defs: RETURNS_DEFS }), `${describe(typed)} ${JSON.stringify(typed.returns)} ${String(typed.gates.find((gate) => gate.gate === 'output')?.ms)} ms`)
+  const raw = await testRun(bundle('returns-unknown', returnsSource('returns-unknown', UNKNOWN_ACTION)), undefined)
+  const refusal = raw.gates.at(-1)
+  check('contract.returns: an action whose result holds unknown is refused with its name and the path of the field, before the test run',
+    refusal?.gate === 'output' && !refusal.ok && refusal.diagnostics.length === 1 && /^src\/index\.ts:\d+:\d+: action raw: result\.rows\[\] is unknown$/.test(refusal.diagnostics[0]) && raw.run === undefined, describe(raw))
 
   const failed = results.filter((ok) => !ok).length
   if (failed === 0 && results.length > 0) {

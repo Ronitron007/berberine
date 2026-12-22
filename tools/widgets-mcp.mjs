@@ -19,7 +19,7 @@
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
- * registers in the host, and a widget_call replay that gives one call record.
+ * registers in the host, and a widget_call replay that gives one call record. contract.returns: tools/widgets-mcp-returns.mjs.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -37,11 +37,12 @@ import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
+import { returnsPart } from './widgets-mcp-returns.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-// The SDK client is a devDependency of @berberine/mcp; resolve it from there.
+// The SDK client is a devDependency of @berberine/mcp.
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
@@ -823,7 +824,7 @@ async function awaitPart(client, base, token, agentId) {
       chainTruth.length === 40 && chainChanged > 1 && chainResets === 0 && JSON.stringify(chainSeqs) === JSON.stringify(chainTruth),
       JSON.stringify({ got: chainSeqs.length, truth: chainTruth.length, changed: chainChanged, resets: chainResets, missing: chainTruth.filter((seq) => !chainSeqs.includes(seq)).slice(0, 10), doubled: chainSeqs.filter((seq, index) => chainSeqs.indexOf(seq) !== index).slice(0, 10) }))
 
-    await installedAwait(tool, base, holdWait, shape)
+    await installedAwait(tool, base, holdWait, shape).then(() => returnsPart({ tool, check, dir: join(work, 'returns-check') }))
 
     // No change in the time limit.
     const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })

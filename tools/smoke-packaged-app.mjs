@@ -794,7 +794,7 @@ try {
   check('custom-page widget_install succeeded', !pageInstall.isError && pageInstall.parsed?.slug === 'pkg-page', pageInstall.text)
   const gateNames = (pageInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
   check(
-    'all 7 gates (compile, lint, test, page-files, page-types, page-build, page-render) passed',
+    'all 8 gates (compile, lint, output, test, page-files, page-types, page-build, page-render) passed',
     JSON.stringify(gateNames) === JSON.stringify([
       'compile:true',
       'lint:true',
