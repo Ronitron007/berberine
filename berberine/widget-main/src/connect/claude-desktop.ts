@@ -7,7 +7,7 @@ export function claudeDesktopWriter(env: ConnectEnv): ChatAppWriter {
   return jsonWriter({
     id: 'claude-desktop',
     name: 'Claude Desktop',
-    afterAdd: 'Quit Claude and start it again.',
+    afterAdd: 'Quit Claude and reopen it to finish connecting.',
     bundles: ['Claude.app'],
     clis: [],
     file: ({ home }) => join(home, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'),

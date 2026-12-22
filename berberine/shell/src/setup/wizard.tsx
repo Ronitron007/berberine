@@ -22,7 +22,7 @@ import { ConnectStep, DoneStep, PickStep, pickedName, TryStep, WelcomeStep, type
 export const STEPS = ['welcome', 'pick', 'connect', 'try', 'done'] as const
 export type StepName = typeof STEPS[number]
 
-const STEP_TITLES: Record<StepName, string> = { welcome: 'Welcome', pick: 'Pick your agent', connect: 'Connect', try: 'Try it', done: 'Done' }
+const STEP_TITLES: Record<StepName, string> = { welcome: 'Welcome', pick: 'Choose your chat app', connect: 'Connect', try: 'More ideas', done: 'Done' }
 
 const WidgetsSchema = z.object({ widgets: z.array(z.object({ slug: z.string(), title: z.string().optional() })) })
 
@@ -62,27 +62,17 @@ function StepDots({ step }: { step: StepName }) {
 }
 
 /**
- * The wizard. `changes` grows at each `data` frame of the stream of main. `sendAtHide` sends a call that outlives the
- * page, and `close` closes the window: `setup.tsx` gives the channel and `window.close`, a spec gives stubs.
+ * The record of the first run (`first_run.wizard.first_start`): `done` when the step Done shows, `skipped` at the hide
+ * of the page before the end. `skip` writes `skipped` at the step that shows, and closes the window. `refused` is the
+ * message of a write that main refused.
  */
-export function SetupWizard({ changes, sendAtHide, close }: { changes: number, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void }) {
+function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void) {
   const call = useCall()
-  const [step, setStep] = useState<StepName>('welcome')
-  const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
-  const [made, setMade] = useState<MadeWidget | undefined>(undefined)
   const [refused, setRefused] = useState<string | undefined>(undefined)
   /** True after a write of the record, so the hide of the page writes nothing more. */
   const ended = useRef(false)
   const shown = useRef(step)
   useEffect(() => { shown.current = step }, [step])
-
-  const connect = useMainQuery('connectApps', changes)
-  const widgets = useMainQuery('widgets', changes)
-  usePoll(step === 'pick' || step === 'connect', connect.refresh)
-  const now = useClock(1_000)
-  const data = connectData(connect.data)
-  const parsedWidgets = WidgetsSchema.safeParse(widgets.data)
-  const widgetList = parsedWidgets.success ? parsedWidgets.data.widgets.map((item) => ({ slug: item.slug, title: item.title ?? item.slug })) : undefined
 
   useEffect(() => {
     if (step !== 'done' || ended.current) return
@@ -110,19 +100,63 @@ export function SetupWizard({ changes, sendAtHide, close }: { changes: number, s
       setRefused(answer.message)
     }
   }
+  return { skip, refused }
+}
+
+/**
+ * first_run.wizard.first_request: the slugs before the hand-off to chat. The wizard takes them at the first answer of
+ * the query, and again at each pick (`mark`), before the operator copies a request. In the steps Connect and More ideas,
+ * the first widget that is not in that list goes to `onMade`. Thus a widget that the first call makes counts, also when
+ * it comes before a step mounts, and a widget that was there before does not count.
+ */
+function useNewWidget(step: StepName, widgetList: readonly MadeWidget[] | undefined, onMade: (widget: MadeWidget) => void): () => void {
+  const baseline = useRef<ReadonlySet<string> | undefined>(undefined)
+  if (baseline.current === undefined && widgetList !== undefined) baseline.current = new Set(widgetList.map((item) => item.slug))
+  useEffect(() => {
+    if (step !== 'connect' && step !== 'try') return
+    const fresh = widgetList?.find((item) => baseline.current?.has(item.slug) === false)
+    if (fresh !== undefined) onMade(fresh)
+  }, [step, widgetList, onMade])
+  return () => { if (widgetList !== undefined) baseline.current = new Set(widgetList.map((item) => item.slug)) }
+}
+
+/**
+ * The wizard. `changes` grows at each `data` frame of the stream of main. `sendAtHide` sends a call that outlives the
+ * page, and `close` closes the window: `setup.tsx` gives the channel and `window.close`, a spec gives stubs.
+ */
+export function SetupWizard({ changes, sendAtHide, close }: { changes: number, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void }) {
+  const [step, setStep] = useState<StepName>('welcome')
+  const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)
+  const [made, setMade] = useState<MadeWidget | undefined>(undefined)
+  const { skip, refused } = useFirstRunRecord(step, sendAtHide, close)
+
+  const connect = useMainQuery('connectApps', changes)
+  const widgets = useMainQuery('widgets', changes)
+  usePoll(step === 'pick' || step === 'connect' || step === 'try', connect.refresh)
+  const now = useClock(1_000)
+  const data = connectData(connect.data)
+  const parsedWidgets = WidgetsSchema.safeParse(widgets.data)
+  const widgetList = parsedWidgets.success ? parsedWidgets.data.widgets.map((item) => ({ slug: item.slug, title: item.title ?? item.slug })) : undefined
+
+  const onMade = useCallback((widget: MadeWidget) => { setMade(widget); setStep('done') }, [])
+  const markWidgets = useNewWidget(step, widgetList, onMade)
+  const pickAgent = (agent: PickedAgent): void => {
+    markWidgets()
+    setPicked(agent)
+    setStep('connect')
+  }
 
   const goTry = useCallback(() => { setStep('try') }, [])
-  const onMade = useCallback((widget: MadeWidget) => { setMade(widget); setStep('done') }, [])
   const goDone = useCallback(() => { setStep('done') }, [])
   const back = (): void => { setStep(STEPS[Math.max(0, STEPS.indexOf(step) - 1)] ?? 'welcome') }
 
   let body
   if (step === 'welcome') body = <WelcomeStep onNext={() => { setStep('pick') }} />
-  else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={(agent) => { setPicked(agent); setStep('connect') }} />
+  else if (step === 'pick' || picked === undefined) body = <PickStep apps={data.apps} custom={data.custom} onPick={pickAgent} refresh={connect.refresh} onLater={() => { void skip() }} />
   else if (step === 'connect') {
     body = <ConnectStep key={`${picked.kind}:${picked.id ?? ''}`} picked={picked} data={data} now={now} refresh={connect.refresh}
-      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onNext={goTry} onRepick={() => { setStep('pick') }} />
-  } else if (step === 'try') body = <TryStep agentName={pickedName(picked, data.apps, data.custom)} widgets={widgetList} onMade={onMade} onNext={goDone} />
+      onKept={(id) => { setPicked({ kind: 'custom', id }) }} onTry={goTry} onMade={goDone} onRepick={() => { setStep('pick') }} />
+  } else if (step === 'try') body = <TryStep agentName={pickedName(picked, data.apps, data.custom)} onNext={goDone} />
   else body = <DoneStep made={made} onFinish={close} />
 
   return (

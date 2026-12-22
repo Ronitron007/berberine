@@ -55,6 +55,8 @@ export function cliWriter(spec: CliWriterSpec, env: ConnectEnv): ChatAppWriter {
     name: spec.name,
     afterAdd: spec.afterAdd,
     detect: () => Promise.resolve(found(env, spec.bundles, [spec.cli])),
+    // first_run.connect.prereq: the add runs the CLI, so a missing CLI shows before Connect, not only as `cli-not-found`.
+    missing: () => findOnPath(spec.cli, env.path) === undefined ? spec.cli : undefined,
     // An entry that is off shows as not connected, so the page offers Connect, which turns it on.
     state: async () => {
       const read = await spec.entry()

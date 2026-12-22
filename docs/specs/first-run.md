@@ -209,17 +209,34 @@ The writers of this table follow the rules of `connect.writers`. Each entry has 
 
 ### The steps `first_run.wizard.steps`
 
-The wizard has five steps. A row of dots shows the step. Each step except Done has Back and Skip setup.
+The wizard has five steps. A row of dots shows the step. Each step except Done has Back and Skip setup. The page of the wizard takes the list of widgets at the first answer of the query `widgets`, and again at each pick of an agent, before the operator copies a request. In the steps Connect and More ideas, the first widget that is not in that list moves the wizard to Done. Thus a widget that the first call makes counts, also when it comes before a step shows (`first_run.wizard.first_request`).
 
-1. **Welcome.** The step tells what berberine is, in three short lines. An agent makes live widgets on your desktop. The widgets stay when the chat ends. You control them from the menu bar icon. The button is Get started.
+1. **Welcome.** The step tells what berberine does, in three short lines. Ask your chat app for a widget in plain words. The widget stays on your desktop when the chat ends. Find your widgets from the menu bar icon. The button is Get started.
 
-2. **Pick your agent.** The step shows the search field and the list of `first_run.agents.search`. Each agent that this computer has gets the mark Installed. A click on an agent picks it, and the wizard goes to the next step.
+2. **Choose your chat app.** The title is "Which chat app do you use on this Mac?" The step shows Claude Desktop and Codex as Claude and ChatGPT, the found one first (`first_run.wizard.plain`). Each choice has a mark in words: Connected, Needs repair (an entry that names another adapter, `first_run.connect.drift`, with the same words as the row of the step Connect), Needs setup (an entry that waits for its first call, or a missing CLI of `first_run.connect.prereq`), or Installed. With no found agent and no custom agent, a note tells what berberine needs, with Check again and Set up later. Set up later is Skip setup. Under Other apps, the step shows the search field and the list of `first_run.agents.search`, the custom agents, and Other MCP agent last. A search opens Other apps. A click on an agent picks it, and the wizard goes to the next step.
 
-3. **Connect.** The step shows the row of the picked agent, with its state and its exact entry or command. For a custom agent, it shows the name field and the two forms to copy. A click on Connect writes the entry. The step then shows the step that the agent needs after the add, and it waits for the first call. When the row is Connected, the wizard goes to the next step by itself. After 60 s with no first call, the step shows the hint and the check of `first_run.connect.check`. The step also has the button Pick another agent.
+3. **Connect.** Before the add, the step tells what Connect changes, how Disconnect removes it, and that widgets run with the permissions of the Mac user. For ChatGPT, it tells that ChatGPT and Codex share the entry. The row of the picked agent shows its state, and its exact entry or command under Technical details, which the operator can open before Connect. A missing CLI turns Connect off and shows "<app> needs one more setup step on this Mac.", the manual steps under a fold, and Check again (`first_run.connect.prereq`). For a custom agent, the step shows the name field and the two forms to copy. When the entry is saved, the title becomes "Send your first request in <app>", and the step shows the first request at once, with Copy (`first_run.wizard.first_request`). The step does not go on at the first call. The button Choose another app goes back to the pick. After the save, More ideas goes to the next step, and I made a widget goes to Done.
 
-4. **Try it.** The step shows example requests to give to the agent, each with a Copy button. The examples come from one list in the code of the page (`first_run.wizard.examples`). The step notes the widgets that exist when it starts. When a new widget is added, the wizard goes to Done by itself. The button I made a widget goes to Done too.
+4. **More ideas.** The step shows the example requests of `first_run.wizard.examples`, each with a Copy button. The button I made a widget goes to Done.
 
-5. **Done.** The step names the new widget, if one came. It tells the operator to find the widgets on the desktop, and to open the panel from the menu bar icon. The button Finish closes the window.
+5. **Done.** With a new widget, the title is "Your widget is ready", the step names the widget, and Open widget calls the action `open` of main with the slug and `front`. The step tells where to find the widgets again (the capsule icon in the menu bar, then Widgets), that the widget stays when the chat ends, and that a change is a request in the chat. The button Finish closes the window.
+
+### The first request `first_run.wizard.first_request`
+
+The step Connect shows the first request as soon as the entry of the picked agent is saved. It never waits for the first call before it shows the request that makes that call. The first request is the first item of `first_run.wizard.examples`. After the save, the state line and the request come first in the step, and the row of the agent folds under Connection details. Thus the request and Copy show in the setup window with no scroll, also for a custom agent with its long entry. The state line under the row has words, not only colour:
+
+| State | Line | Next action |
+|---|---|---|
+| Entry saved, wait under 60 s | "One more step." and the step that the agent needs after the add | Copy the request |
+| Entry saved, wait of 60 s or more | "We have not heard from <app> yet." and the same step | Copy the request, copy the test request "Can you list my berberine widgets?", Check the connection |
+| First call after the add | "Connected to <app>." | The request stays until a new widget comes |
+| New widget | The step Done | Open widget, Finish |
+
+A copied request is not a connection: only a call after the add makes the state Connected. Copy shows "Copied. Paste it into a new chat." A failed copy shows "Copy did not work. Select the request and press ⌘C.", and the text of the request can be selected. The page never sends a request for the operator.
+
+### The missing CLI `first_run.connect.prereq`
+
+A chat app whose writer runs a CLI, such as Codex and ChatGPT desktop with `codex`, can be found by its app bundle while the CLI is not on the `PATH`. The row of `connectApps` then has `missing`, the name of the CLI. The page reads it before Connect. With `missing` and no valid entry, the wizard marks the app Needs setup and turns Connect off. An entry that is there already still works without the CLI, so it is not blocked. The add still refuses with `cli-not-found` when the CLI is missing.
 
 ### The examples `first_run.wizard.examples`
 
@@ -241,7 +258,7 @@ The first list has these requests. Each one makes a widget with no account and n
 
 - `node tools/widgets-main.mjs` checks `checkAdapter` with a good fixed path, a missing one, and one that never answers.
 
-- `DSH_SMOKE_FIRST_RUN=1 node tools/smoke-desktop.mjs` checks the setup window at a first start. It checks the Dock icon, the steps with a stub agent, the record, and no window at the next start. It saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
+- `DSH_SMOKE_FIRST_RUN=1 node tools/smoke-desktop.mjs` checks the setup window at a first start. It checks the Dock icon, the steps with a stub agent, the first request in view with no scroll after the first call, the record, and no window at the next start. It saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
 
 ## Spikes `first_run.spikes`
 

@@ -101,6 +101,21 @@ const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: s
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
 
+/** The exact entry or command of a row, and for a row that needs repair the command of the entry now. */
+function TechText({ app, state }: { app: ConnectApp, state: ConnectState }) {
+  return (
+    <>
+      {state === 'needs-repair' ? (
+        <span className="flex min-w-0 flex-col gap-0.5 text-[11px] text-muted-foreground">
+          The entry starts another program. Repair writes the entry below.
+          <code className="brnem-preview" title={app.command} data-brne="connect-current-command">{app.command ?? 'The entry has no command.'}</code>
+        </span>
+      ) : null}
+      <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
+    </>
+  )
+}
+
 /**
  * The failed end of the last change: the error code, its text, and for `cli-not-found` the command to copy. A failure
  * that the config does not show any more is old, for example after the operator ran the command, so it does not show.
@@ -125,8 +140,13 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
 /**
  * One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer.
  * With `help` false, the row does not show the help of a wait: the step Connect of the wizard shows it under the row.
+ * With `blocked` true, the Connect button is off, because a prerequisite is missing (first_run.connect.prereq). With
+ * `details` true, the entry and the command show only under Technical details, which the operator can open before
+ * Connect (first_run.wizard.plain).
  */
-export function ConnectRow({ app, base, refresh, now, help = true }: { app: ConnectApp, base: unknown, refresh: () => void, now: number, help?: boolean }) {
+export function ConnectRow({ app, base, refresh, now, help = true, blocked = false, details = false }: {
+  app: ConnectApp, base: unknown, refresh: () => void, now: number, help?: boolean, blocked?: boolean, details?: boolean
+}) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<ConnectChange>(base)
   const [calling, setCalling] = useState(false)
@@ -162,20 +182,19 @@ export function ConnectRow({ app, base, refresh, now, help = true }: { app: Conn
             {view.text}
           </span>
           {button === undefined ? null : (
-            <Button variant="outline" size="xs" disabled={busy} aria-label={`${button.text} ${app.name}`}
+            <Button variant="outline" size="xs" disabled={busy || (blocked && button.action === 'connectApp')} aria-label={`${button.text} ${app.name}`}
               onClick={() => { void press(button.action) }} data-brne={button.dw} data-app={app.id}>
               <button.Icon />{busy ? busyText : button.text}
             </Button>
           )}
         </span>
       </div>
-      {state === 'needs-repair' ? (
-        <span className="flex min-w-0 flex-col gap-0.5 text-[11px] text-muted-foreground">
-          The entry starts another program. Repair writes the entry below.
-          <code className="brnem-preview" title={app.command} data-brne="connect-current-command">{app.command ?? 'The entry has no command.'}</code>
-        </span>
-      ) : null}
-      <code className="brnem-preview" title={app.preview} data-brne="connect-preview">{app.preview}</code>
+      {details ? (
+        <details className="brnem-tech" data-brne="connect-details">
+          <summary>Technical details</summary>
+          <TechText app={app} state={state} />
+        </details>
+      ) : <TechText app={app} state={state} />}
       {app.lastRequestAt === undefined ? null : <span className="text-[11px] text-muted-foreground" data-brne="connect-last-call">{lastCallText(app.lastRequestAt, now)}</span>}
       {state === 'waiting' && help ? <WaitingHelp appId={app.id} hint={app.afterAdd} since={addStart(app)} now={now} check={app.check} base={base} refresh={refresh} /> : null}
       <ChangeFailure app={app} change={change} />

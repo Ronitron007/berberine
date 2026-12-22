@@ -7,7 +7,8 @@
  * The first start must open the setup window of 640 by 560 on the setup page, not on top, with the Dock icon. The close
  * button at the step Pick your agent must hide the Dock icon, and the page must write `skipped` at that step. The menu
  * item "Setup Guide…" and the button Setup guide of the Connect tab must open one window. The check then walks the steps
- * with a stub custom agent, whose first call goes through the fixed path. Done must write `done`, and Finish must close
+ * with a stub custom agent, whose first call goes through the fixed path. After the first call, the first request and its
+ * Copy button must show in the scroll region with no scroll. Done must write `done`, and Finish must close
  * the window. A second start with the record must open no window. A third start with the marker and no record must open
  * no window and write `skipped`. The check saves `steps-<name>.png` for each step in `$TMPDIR/berberine-first-run/`.
  * @module tools/smoke-first-run
@@ -97,17 +98,32 @@ async function setupPage(h, until) {
 /** The step of the wizard, as `data-step` of the page gives it, or null. */
 const stepOf = (h, page) => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup]')?.dataset.step ?? null", soon(h, 5000))
 const waitStep = (h, page, step, ms = 30_000) => poll(() => stepOf(h, page), (value) => value === step, soon(h, ms))
-const click = (h, page, selector) => h.evaluate(page.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, soon(h, 5000))
+/** Give the error of a debugger call the name of its step, so a failed run tells which call stopped. */
+async function named(what, run) {
+  try {
+    return await run()
+  } catch (error) {
+    throw new Error(`first-run: ${what}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+const click = (h, page, selector) => named(`click ${selector}`, () => h.evaluate(page.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, soon(h, 5000)))
+
+/**
+ * The animations of the step that end: an endless one, such as the pulse of the wait for a widget, never ends, so the
+ * screenshot does not wait for it.
+ */
+const ENDING_ANIMATIONS = "document.getAnimations().filter((item) => item.playState === 'running' && item.effect?.getComputedTiming().endTime !== Infinity).length"
 
 /** Save `steps-<name>.png` of the setup window after the animations of the step end and the page paints again. */
 async function shoot(h, page, name) {
-  await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.getAnimations().filter((item) => item.playState === 'running').length", soon(h, 5000)), (count) => count === 0, soon(h, 5000), 100)
-  await h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true)
-  const data = await withSetup(h, `async function () {
+  await poll(() => h.evaluate(page.webSocketDebuggerUrl, ENDING_ANIMATIONS, soon(h, 5000)), (count) => count === 0, soon(h, 5000), 100)
+  await named(`the paint before the screenshot ${name}`, () => h.evaluate(page.webSocketDebuggerUrl, 'new Promise((done) => { requestAnimationFrame(() => { requestAnimationFrame(() => { done(true) }) }) })', soon(h, 5000), true))
+  const data = await named(`the capture of ${name}`, () => withSetup(h, `async function () {
     ${capturePageRetry.toString()}
     const image = await capturePageRetry(this.current.webContents)
     return image.isEmpty() ? null : image.toPNG().toString('base64')
-  }`)
+  }`))
   if (typeof data !== 'string') throw new Error(`first-run: the capture of ${name} is empty`)
   await mkdir(FIRST_RUN_SHOTS, { recursive: true })
   await writeFile(join(FIRST_RUN_SHOTS, `steps-${name}.png`), Buffer.from(data, 'base64'))
@@ -167,7 +183,7 @@ async function reopen(h) {
   return { page }
 }
 
-/** Walk Welcome, Pick your agent, Connect, Try it, and Done with the stub custom agent, then Finish. */
+/** Walk Welcome, Choose your chat app, Connect, More ideas, and Done with the stub custom agent, then Finish. */
 async function walkSteps(h) {
   const { page, failed } = await reopen(h)
   if (failed !== undefined) return failed
@@ -194,7 +210,23 @@ async function walkSteps(h) {
   const listed = await h.adapterToolsList(AGENT_ID, soon(h))
   h.note(`first-run tools/list of ${AGENT_ID}=${JSON.stringify(listed)}`)
   if (!listed.names.includes('widget_list')) return `first-run: the fixed path did not answer tools/list: ${JSON.stringify(listed)}`
-  if (!(await waitStep(h, page, 'try')).ok) return 'first-run: the first call did not move Connect to Try it'
+  // first_run.wizard.first_request: the first call shows Connected, the request stays, and the step stays on Connect.
+  const connected = await poll(() => h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-state]')?.dataset.state ?? null", soon(h, 5000)), (value) => value === 'connected', soon(h))
+  if (!connected.ok) return `first-run: the first call did not show Connected on the step Connect: ${JSON.stringify(connected.value)}`
+  if (await h.evaluate(page.webSocketDebuggerUrl, "document.querySelector('[data-brne=setup-request-text]') !== null", soon(h, 5000)) !== true) return 'first-run: the step Connect does not keep the first request after the first call'
+  // The request and its Copy button show in the scroll region of the window with no scroll.
+  const inView = await h.evaluate(page.webSocketDebuggerUrl, `(() => {
+    const box = document.querySelector('[data-brne=setup-scroll]')?.getBoundingClientRect()
+    const copy = document.querySelector('[data-brne=setup-request-copy]')?.getBoundingClientRect()
+    const text = document.querySelector('[data-brne=setup-request-text]')?.getBoundingClientRect()
+    if (box === undefined || copy === undefined || text === undefined) return { ok: false }
+    const inside = (r) => r.top >= box.top && r.bottom <= box.bottom
+    return { ok: inside(text) && inside(copy), box: [box.top, box.bottom], text: [text.top, text.bottom], copy: [copy.top, copy.bottom] }
+  })()`, soon(h, 5000))
+  if (inView?.ok !== true) return `first-run: the first request is not in view with no scroll: ${JSON.stringify(inView)}`
+  await shoot(h, page, 'connected')
+  await click(h, page, '[data-brne=setup-more]')
+  if (!(await waitStep(h, page, 'try')).ok) return 'first-run: More ideas did not show the step More ideas'
   await shoot(h, page, 'try')
   await click(h, page, '[data-brne=setup-made]')
   if (!(await waitStep(h, page, 'done')).ok) return 'first-run: I made a widget did not show Done'
