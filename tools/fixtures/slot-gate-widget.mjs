@@ -29,6 +29,7 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
     title: 'Slot gate',
+    about: 'A widget for a check of berberine.',
     program: 'root = Card([])',
     initialState: ctx.slot.start(PORTS, { first: { name: 'First', text: ${JSON.stringify(first)} } }),
     actions: [
@@ -36,6 +37,7 @@ export function apply(ctx: WidgetContext): void {
       {
         name: 'probe',
         kind: 'query',
+        description: 'Check a program with an unknown port.',
         handler: () => {
           const unknown = ctx.slot.check('root = Card([Knob("nope")])')
           if (unknown.ok || !unknown.errors.some((error) => error.includes('there is no port "nope"'))) {

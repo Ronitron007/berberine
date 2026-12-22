@@ -42,32 +42,37 @@ export const inject = ['widgets', 'timer']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'UI SDK ${slug}',${catalog === undefined ? '' : `\n    catalog: '${catalog}',`}
+    title: 'UI SDK ${slug}',
+    about: 'A widget for a check of the UI SDK controls.',${catalog === undefined ? '' : `\n    catalog: '${catalog}',`}
     program: PROGRAM,
     initialState: { tone: '${INITIAL_STATE.tone}', mode: '${INITIAL_STATE.mode}', level: ${String(INITIAL_STATE.level)}, bumps: ${String(INITIAL_STATE.bumps)}, changes: ${String(INITIAL_STATE.changes)} },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'setTone',
         kind: 'mutation',
+        description: 'Set the tone.',
         args: z.object({ tone: z.enum([${TONES.map(([value]) => `'${value}'`).join(', ')}]).default('${INITIAL_STATE.tone}') }),
         handler: ({ tone }, w) => w.update((state) => ({ ...state, tone, changes: state.changes + 1 })),
       },
       {
         name: 'setMode',
         kind: 'mutation',
+        description: 'Set the mode.',
         args: z.object({ mode: z.enum(['auto', 'manual', 'off']).default('${INITIAL_STATE.mode}') }),
         handler: ({ mode }, w) => w.update((state) => ({ ...state, mode, changes: state.changes + 1 })),
       },
       {
         name: 'setLevel',
         kind: 'mutation',
+        description: 'Set the level.',
         args: z.object({ level: z.number().int().min(0).max(10).default(${String(INITIAL_STATE.level)}) }),
         handler: ({ level }, w) => w.update((state) => ({ ...state, level, changes: state.changes + 1 })),
       },
       {
         name: 'bump',
         kind: 'mutation',
+        description: 'Add 1 to the count.',
         args: z.object({}),
         handler: (_args, w) => w.update((state) => ({ ...state, bumps: state.bumps + 1 })),
       },

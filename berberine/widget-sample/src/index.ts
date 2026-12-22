@@ -45,15 +45,17 @@ export function apply(ctx: Context, config: Config): void {
   ctx.widgets.register({
     slug: widgetSlugs[0],
     title: 'Sample',
+    about: 'A counter that shows one number. Use it to try berberine or to test a call: it has no other purpose.',
     program: PROGRAM,
     // window_manager.pill: the chip of the minimised window shows the count.
     window: { chip: 'count' },
     initialState: { count: 0 } satisfies SampleState,
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the count.', handler: (_args, w) => w.state },
       {
         name: 'add',
         kind: 'mutation',
+        description: 'Add the number by to the count. A negative number makes the count smaller.',
         args: z.object({ by: z.number() }),
         handler: ({ by }, w) => w.update((state) => ({ count: state.count + by })),
       },

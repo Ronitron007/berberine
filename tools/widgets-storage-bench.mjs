@@ -129,13 +129,15 @@ export function apply(ctx: WidgetContext) {
   ctx.widgets.register({
     slug: 'bench-big',
     title: 'Bench Big',
+    about: 'A widget for a check of berberine.',
     program: 'root = Card([])',
     initialState: { blob: '' },
     actions: [
-      { name: 'seed', kind: 'mutation', handler: (_a, w) => w.update(() => ({ blob: 'x'.repeat(5 * 1024 * 1024) })) },
+      { name: 'seed', kind: 'mutation', description: 'Write a state of 5 MB.', handler: (_a, w) => w.update(() => ({ blob: 'x'.repeat(5 * 1024 * 1024) })) },
       {
         name: 'benchWrites',
         kind: 'query',
+        description: 'Time the writes of sample.',
         timeoutMs: 30_000,
         args: z.object({ count: z.number().int().positive() }),
         handler: async (args) => {

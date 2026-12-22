@@ -27,6 +27,9 @@
  *   `ctx.slot.start` and a first drawing, and its actions with `ctx.slot.actions`. The report gives `ok` for `get`,
  *   `guide`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
  *   refusal. With a first drawing that names an unknown port, `apply` throws and the test gate fails.
+ * - Widgets with a contract gap (unit contract.text, spec contract.existing): a missing `about`, a missing `description`,
+ *   all of them missing, an empty `about`, and a `description` of 301 characters. Each is refused with a next step that
+ *   names the field and the action. Lines of 300 characters pass.
  * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
  * Needs `corepack pnpm run build:artifacts` first.
  */
@@ -63,6 +66,7 @@ childProcess.spawn = function wrappedSpawn(...args) {
 }
 syncBuiltinESMExports()
 const { runGates } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/creation.js')).href)
+const { testNextStep } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/gate-next-step.js')).href)
 
 const work = mkdtempSync(join(tmpdir(), 'widgets-test-gate-'))
 const pages = { slugDir: (slug) => join(work, 'slugs', slug), stagingRoot: join(work, 'page-staging') }
@@ -167,7 +171,7 @@ try {
   check('a 2 s stop after STEP timers: the test process prints its result and ends during the stop, and the test gate passes',
     ended.test?.ok === true && ended.run?.held >= 2_000 && /^RESULT /m.test(ended.run?.after ?? ''), describe(ended))
 
-  const action = await testRun(bundle('spin-action', insertAfter(source, 'actions: [\n', `      { name: 'spin', kind: 'query', handler: () => { ${SPIN} return 0 } },\n`)), undefined)
+  const action = await testRun(bundle('spin-action', insertAfter(source, 'actions: [\n', `      { name: 'spin', kind: 'query', description: 'Hold the process.', handler: () => { ${SPIN} return 0 } },\n`)), undefined)
   check('an action that spins 1.5 s: the test gate refuses the widget with a stall during that action',
     stalledIn(action.test, `action ${SLUG}.spin`), describe(action))
 
@@ -240,12 +244,14 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${readSlug}',
     title: 'Commit read',
+    about: 'A widget for a check of berberine.',
     program: 'root = Stack([])',
     initialState: { n: 0 } as State,
     actions: [
       {
         name: 'changeInPlace',
         kind: 'mutation',
+        description: 'Change w.state with no w.update.',
         handler: (_args, w) => {
           w.state.n = 5
           return 'changed'
@@ -254,6 +260,7 @@ export function apply(ctx: WidgetContext): void {
       {
         name: 'seeInPlace',
         kind: 'mutation',
+        description: 'Tell if the change of changeInPlace is stored.',
         handler: (_args, w) => {
           if (w.state.n !== 0) throw new Error('seeInPlace sees an in-place change with no w.update')
           return 'clean'
@@ -284,6 +291,33 @@ export function apply(ctx: WidgetContext): void {
   check('slot.host: a first drawing with an unknown port makes apply throw in the test run, and the test gate fails',
     /there is no port "nowhere"/.test(badReport?.applyError ?? '') && badSlot.test?.ok === false,
     `${describe(badSlot)} applyError=${String(badReport?.applyError)}`)
+
+  // contract.existing: the gates refuse each gap of the author lines, and the next step names the field and the action.
+  const ABOUT = "    about: 'A widget for a check of berberine.',\n"
+  const GET = " description: 'Give the state.',"
+  const ADD = "        description: 'Add to the count.',\n"
+  const swap = (...pairs) => pairs.reduce((text, [from, to]) => {
+    if (!text.includes(from)) throw new Error(`the fixture source has no ${JSON.stringify(from)}`)
+    return text.replace(from, to)
+  }, source)
+  const toWidget = 'about to the widget definition'
+  const toAction = (name) => `description to the action ${name}`
+  for (const [name, text, parts] of [
+    ['no about', swap([ABOUT, '']), [toWidget]],
+    ['no description of get', swap([GET, '']), [toAction('get')]],
+    ['no about and no description', swap([ABOUT, ''], [GET, ''], [ADD, '']), [toWidget, toAction('get'), toAction('add')]],
+    ['an empty about', swap([ABOUT, "    about: '',\n"]), [toWidget]],
+    ['a blank description of add', swap([ADD, "        description: ' ',\n"]), [toAction('add')]],
+    ['a description of get with 301 characters', swap([GET, " description: 'x'.repeat(301),"]), [toAction('get')]],
+  ]) {
+    const run = await testRun(bundle(`gap-${name.replaceAll(' ', '-')}`, text), undefined)
+    const failed = run.gates.find((gate) => !gate.ok)
+    const nextStep = testNextStep(failed?.diagnostics ?? [])
+    check(`contract.text: a widget with ${name} is refused, and the next step names exactly its gaps`,
+      failed !== undefined && nextStep?.startsWith(`In src/index.ts, add ${parts.join(', and ')}. `) === true, `${describe(run)} nextStep=${String(nextStep)}`)
+  }
+  const longest = await testRun(bundle('gap-longest', swap([ABOUT, "    about: 'x'.repeat(300),\n"], [GET, " description: 'x'.repeat(300),"])), undefined)
+  check('contract.text: lines of 300 characters pass each gate', longest.gates.every((gate) => gate.ok), describe(longest))
 
   const failed = results.filter((ok) => !ok).length
   if (failed === 0 && results.length > 0) {

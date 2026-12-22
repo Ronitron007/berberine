@@ -34,14 +34,16 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
     title: 'Page check',
+    about: 'A widget for a check of berberine.',
     catalog: '${PAGE_CATALOG}',
     program: PROGRAM,
     initialState: { count: 0, note: '${PAGE_NOTE}' },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'add',
         kind: 'mutation',
+        description: 'Add to the count.',
         args: z.object({ by: z.number().int().default(1) }),
         handler: ({ by }, w) => w.update((state) => ({ ...state, count: state.count + by })),
       },

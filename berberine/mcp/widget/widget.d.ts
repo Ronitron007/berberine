@@ -18,20 +18,21 @@ declare module 'berberine:widget' {
     /** Aborted at the timeout of the call. */
     readonly signal: AbortSignal
     /**
-     * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
-     * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
-     * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
-     * window opens. While the dot shows, a request within 10 s of the last one does nothing. A window on screen
-     * shows nothing. Ask for an event that the user must see, not for each state change.
+     * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The request is stored
+     * with the changes of the call. It acts only while the window is minimised: its item in the dock jiggles one time
+     * and keeps a dot until the window opens. While the dot shows, a request within 10 s of the last one does nothing.
+     * Ask for an event that the user must see, not for each state change.
      */
     attention(): void
   }
 
-  /** One action. A user click and an agent call run the same action. */
+  /** One action. */
   export interface WidgetAction<S, A = unknown> {
     /** Letters, digits, and `_`. It starts with a letter. */
     name: string
     kind: 'query' | 'mutation'
+    /** One line, 1 to 300 characters: what the action does, and what makes it different from one that looks alike. */
+    description: string
     /** Only for a query accepting {}. Other widgets can subscribe to its result. */
     shared?: boolean
     /** The zod schema of the args. The runtime checks the args before the call. */
@@ -48,7 +49,7 @@ declare module 'berberine:widget' {
    * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
    * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
    * header opens over the top-right corner of the page, 184 by 106 points. Its Minimise puts the window in the dock at
-   * the right edge of the screen: on hover, its item shows the title and the value of the state key that `chip` names.
+   * the right edge of the screen.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
@@ -74,8 +75,8 @@ declare module 'berberine:widget' {
     icon?: { lucide: string } | { glyph: string }
     /**
      * The colour of the square under the icon, a hex colour '#RRGGBB'. The icon is Ink or Flashbang, the one with the
-     * higher contrast. Default: a colour from a hash of the slug. A reinstall can change it. The choice of the operator
-     * wins over it.
+     * higher contrast. Default: a colour from a hash of the slug. A reinstall and the operator can change it, as
+     * for icon.
      */
     color?: string
   }
@@ -85,6 +86,8 @@ declare module 'berberine:widget' {
     /** Lowercase letters, digits, and `-`. At most 63 characters. */
     slug: string
     title: string
+    /** One line, 1 to 300 characters: what the widget is for, and when to use it. */
+    about: string
     /** The short text that puts the component of the page in the window. See "The program of the widget". */
     program: string
     /**
@@ -110,8 +113,7 @@ declare module 'berberine:widget' {
     update<S>(slug: string, fn: (state: S) => S, options?: { by?: string }): Promise<S>
     /**
      * Ask for the eye of the user outside a call, for example from a timer. It stores at once. In a handler, a request
-     * for the slug of the call is a part of the call, as w.attention() is. The limit of 10 s and the effect in the dock
-     * are those of w.attention().
+     * for the slug of the call is a part of the call. The effect is that of w.attention().
      */
     attention(slug: string): Promise<void>
   }

@@ -58,7 +58,7 @@ Agents often miss these steps. Do them in this order.
 ## Steps
 
 1. Call widget_list. It gives the live widgets and a cursor for widget_changes.
-2. Call widget_describe with a slug before you call an action of that widget. It gives the contract: the actions and their args JSON Schema. It gives no state.
+2. Call widget_describe with a slug before you call an action of that widget. It gives the contract: about says what the widget is for, and each action has a description and its args JSON Schema. gaps names each line that an older widget does not have. It gives no state.
 3. To read the state of a widget, call widget_changes with its slug and no since. It gives the state, its rev, and a cursor.
 4. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
 5. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Add slug to get only the changes of one widget. Each change names who made it in \`by\`. A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.

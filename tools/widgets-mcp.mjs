@@ -16,8 +16,7 @@
  * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
  * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
  * window_set refuses the old field shown, and a minimised sample gives its image (tools/widgets-mcp-window-state.mjs).
- * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
- * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
+ * widget_screenshot of main gives unknown-widget, and of sample screenshot-unavailable or no-window: a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
  * registers in the host, and a widget_call replay that gives one call record. The mode memory: tools/widgets-mcp-notes.mjs.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes. Run `corepack pnpm run build:artifacts` first.
@@ -38,6 +37,7 @@ import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mj
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
+import { describeChecks } from './widgets-definition-checks.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -405,7 +405,7 @@ async function main() {
       actions.get('get')?.kind === 'query' && actions.get('add')?.kind === 'mutation' && addArgs?.type === 'object' && addArgs?.properties?.by?.type === 'number',
       JSON.stringify(described?.actions))
     check('widget_describe gives no source for the built-in widget sample', described !== null && !Object.hasOwn(described, 'source'), JSON.stringify(described?.source))
-    check('widget_describe gives the contract and no state: no rev and no state (contract.describe)', described !== null && !Object.hasOwn(described, 'state') && !Object.hasOwn(described, 'rev'), JSON.stringify(Object.keys(described ?? {})))
+    describeChecks(described, check)
     const read = body(await client.callTool({ name: 'widget_changes', arguments: { slug: 'sample' } }))
     check('widget_changes with slug and no since gives the state, the rev, and a cursor (contract.changes_tool)',
       read?.slug === 'sample' && typeof read?.state?.count === 'number' && typeof read?.rev === 'number' && typeof read?.cursor === 'string' && !Object.hasOwn(read, 'changes'), JSON.stringify(read))
