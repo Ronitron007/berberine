@@ -42,7 +42,7 @@ import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-// The SDK client is a devDependency of @berberine/mcp.
+// The SDK client is a devDependency of @berberine/mcp; resolve it from there.
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
@@ -823,8 +823,8 @@ async function awaitPart(client, base, token, agentId) {
     check('a consumer chain that waits from the cursor of each result, also of a changed result, gets each record of the widget one time, in order, with no reset',
       chainTruth.length === 40 && chainChanged > 1 && chainResets === 0 && JSON.stringify(chainSeqs) === JSON.stringify(chainTruth),
       JSON.stringify({ got: chainSeqs.length, truth: chainTruth.length, changed: chainChanged, resets: chainResets, missing: chainTruth.filter((seq) => !chainSeqs.includes(seq)).slice(0, 10), doubled: chainSeqs.filter((seq, index) => chainSeqs.indexOf(seq) !== index).slice(0, 10) }))
-
-    await installedAwait(tool, base, holdWait, shape).then(() => returnsPart({ tool, check, dir: join(work, 'returns-check') }))
+    await installedAwait(tool, base, holdWait, shape)
+    await returnsPart({ tool, check, dir: join(work, 'returns-check') })
 
     // No change in the time limit.
     const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })
