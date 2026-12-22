@@ -289,7 +289,13 @@ The operator used the Mac during part of the first run. One run of `results.brin
 | `results.fast_tap` | Twelve presses of ⌃⌥Tab each showed the panel, and the page got the release each time. The release came 25 ms to 32 ms after the call. Two presses were 75 ms apart, and ten presses were about 200 ms apart. The tool did not allow more fast presses, because the panel held the keys at the next press. No press lost its release. A person holds keys longer than the tool, so this is a hard case (inferred). | 12 |
 | `results.not_run` | `spike.other_display` did not run, because the Mac had one display. The quit and start of `spike.new_window_space` and the full-screen part of `spike.bring_here` did not run. | 0 |
 
-The results change the document as follows:
+A later run took place on 2026-12-22, on macOS 27.0 with plain windows of Electron 44.7.0 and two displays. It did not use the berberine app or a real key press. Another app was in front, the picked window was on another Space, and a `top` window was on all Spaces.
+
+| Spike | Result | Runs |
+|---|---|---|
+| `results.pick_focus` | The pick changed the Space each time. The activation ended about 15 ms after the pick, and the `top` window got the focus. The picked window did not get it. With the order of `switcher.list`, the next presses then moved between the `top` window and one other window. They did not reach the window on the other Space. A second `focus()` at `did-become-active` gave the picked window the focus. | 8 that failed, 4 with the fix that passed |
+
+The results of 2026-12-14 change the document as follows:
 
 - `path.bring_here` now has the form that passed.
 
