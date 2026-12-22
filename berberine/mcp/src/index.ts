@@ -129,13 +129,15 @@ type ScreenshotErrorCode = 'window-loading' | 'capture-failed' | 'screenshot-una
 /** An error code of a tool answer: a runtime code, or a code of this package. */
 type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
 
+/** contract.returns: the next step of the warning of a result that does not match the return type of its handler. */
+const WARNING_NEXT_STEP = 'The call worked, and its write is stored: do not send it again. For the author of the widget: the state can come from an older version of the code. In the source folder, fill the field where the handler reads the state, or make the field optional in its type. Then call widget_reload.'
+
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
   'unknown-widget': 'Call widget_list and retry with an exact slug.',
   'unknown-action': 'Call widget_describe with this slug and retry with an exact action name.',
   'invalid-args': 'Fix args to match the action args schema from widget_describe, then retry.',
   'handler-error': 'The action threw and stored nothing. Do not retry unchanged. Tell the user the message.',
-  'bad-result': 'The action ran, but its result does not match its returns in widget_describe, so the call stored nothing. Do not retry unchanged. The handler, or a state from an older version of the widget, is wrong: fix the code in the source folder and call widget_reload, or tell the user the message.',
   'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_changes with the slug before you retry.',
   'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_changes with the slug before you start a new operation.',
   'busy': 'Other writes on this widget held the queue. This call did not run. Retry shortly.',
@@ -807,11 +809,12 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
+      const answer = outcome.warning === undefined ? outcome : { ...outcome, warning: { ...outcome.warning, nextStep: WARNING_NEXT_STEP } }
       if (action === 'draw' || action === 'edit') {
         const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
-        return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
+        return { ...answer, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
       }
-      return { ...outcome }
+      return { ...answer }
     }))
 
     mcp.registerTool('widget_changes', {

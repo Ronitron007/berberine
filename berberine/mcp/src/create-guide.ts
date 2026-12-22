@@ -56,7 +56,7 @@ ctx.widgets.register({ slug: SLUG, title: 'My widget', catalog: 'my-widget@1', p
 
 A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing.
 
-The return type of a handler is the contract of its action: agents see it in widget_describe, and a result that does not match fails the call and stores nothing. It can not hold unknown or any. State from an older version must match too: give a new field a default where you read it.
+The return type of a handler is the contract of its action: agents see it in widget_describe. It can not hold unknown or any. State from an older version can lack a new field, and then widget_call warns: give the field a default where you read it.
 
 For slow work, commit a status in the action. Then do the work in ctx.timeout. Use a synchronous callback that ends its promise with .catch(), and write the result with ctx.widgets.update:
 

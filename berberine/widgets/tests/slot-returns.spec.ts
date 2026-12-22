@@ -26,7 +26,7 @@ it('each slot action gives what widget.d.ts says', async () => {
   writeFileSync(join(dir, 'src/index.ts'), "import type { WidgetContext } from 'berberine:widget'\nexport const apply = (ctx: WidgetContext) => ctx.widgets.register({ slug: 's', title: 'S', program: '', initialState: ctx.slot.start([]), actions: ctx.slot.actions([], '') })\n")
   const types = outputTypes(join(dir, 'tsconfig.json'), join(dir, 'src'))
   expect(types.diagnostics).toEqual([])
-  const check = resultCheck(types)
+  const check = resultCheck(types, () => {})
 
   await host.boot()
   await host.widget('synth')

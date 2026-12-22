@@ -1,4 +1,4 @@
-/** contract.returns: the output types in `describe()`, and the check of each result before the commit. */
+/** contract.returns: the output types in `describe()`, and the warning for a result that does not match them. */
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { WidgetAction, WidgetDef } from '../src/index.ts'
-import { readReturns, resultCheck, type WidgetReturns } from '../src/returns.ts'
-import { ctx } from './runtime-fixture.ts'
+import { CHECK_LIMIT, readReturns, resultCheck, type WidgetReturns } from '../src/returns.ts'
+import { ctx, routes } from './runtime-fixture.ts'
 
 const number = { type: 'number' }
 const State = { type: 'object', properties: { n: number }, required: ['n'] }
@@ -61,28 +61,38 @@ describe('contract.returns in the runtime', () => {
 
   it('commits a mutation whose result matches', async () => {
     await install(TYPES, writes({ n: 2, more: true }))
-    expect(await call('put')).toMatchObject({ result: { n: 2, more: true } })
+    expect(await call('put')).toEqual({ result: { n: 2, more: true }, rev: 1 })
     expect(ctx.widgets.get('one').data).toEqual({ n: 2 })
     expect(await call('clear')).toMatchObject({ result: null })
   })
 
-  it('stores nothing for a mutation whose result does not match, and logs its call with the code', async () => {
+  it('stores the write and gives the result of a mutation that does not match, with a warning', async () => {
     const put = vi.fn(writes({ n: 'two' }))
     await install(TYPES, put)
     const { rev } = ctx.widgets.get('one')
     const { cursor } = ctx.widgets.changes(undefined)
-    const refusal: object = { code: 'bad-result', wrote: false, message: expect.stringMatching(/one\.put does not match.*expected number, received string[\s\S]*at n/) }
-    await expect(call('put', 'r1')).rejects.toMatchObject(refusal)
-    expect(ctx.widgets.get('one')).toMatchObject({ rev, data: { n: 1 } })
-    expect(ctx.widgets.changes(cursor).changes).toEqual([expect.objectContaining({ kind: 'call', action: 'put', outcome: 'bad-result', rev })])
-    // A call that stored nothing keeps no request record, so a retry runs the handler again.
-    await expect(call('put', 'r1')).rejects.toMatchObject(refusal)
-    expect(put).toHaveBeenCalledTimes(2)
+    const answer = { result: { n: 'two' }, rev: rev + 1, warning: { action: 'put', field: 'result.n', message: expect.stringContaining('expected number') } }
+    expect(await call('put', 'r1')).toEqual(answer)
+    expect(ctx.widgets.get('one')).toMatchObject({ rev: rev + 1, data: { n: 2 } })
+    expect(ctx.widgets.changes(cursor).changes.map(({ kind, outcome }) => [kind, outcome])).toEqual([['state', undefined], ['call', 'ok']])
+    // A retry gives the stored answer, with the same warning, and does not run the handler again.
+    expect(await call('put', 'r1')).toEqual({ ...answer, replayed: true })
+    expect(put).toHaveBeenCalledTimes(1)
   })
 
-  it('refuses a query whose result does not match', async () => {
+  it('warns for state from an older version that lacks a new required field, and the query and the mutation both work', async () => {
+    const newer = { type: 'object', properties: { n: number, unit: { type: 'string' } }, required: ['n', 'unit'] }
+    await install({ returns: { get: { $ref: '#/$defs/State' }, put: { $ref: '#/$defs/State' } }, $defs: { State: newer } }, (_args, w) => w.update(() => ({ n: 2 })))
+    expect(await call('get')).toMatchObject({ result: { n: 1 }, warning: { action: 'get', field: 'result.unit' } })
+    expect(await call('put')).toMatchObject({ result: { n: 2 }, warning: { action: 'put', field: 'result.unit' } })
+    expect(ctx.widgets.get('one').data).toEqual({ n: 2 })
+  })
+
+  it('gives the page the result with no warning', async () => {
     await install(TYPES, writes(null))
-    await expect(call('ask')).rejects.toMatchObject({ code: 'bad-result' })
+    const route = [...routes.values()].find(({ path }) => path === '/api/widgets/one/call')
+    const response = await route?.fetch(new Request('http://127.0.0.1/api/widgets/one/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ask', args: {} }) }))
+    expect(await response?.json()).toEqual({ ok: true, result: { n: 'no' }, rev: 0 })
   })
 
   it.each([['no file', undefined], ['a file of another shape', { returns: 1 }]])('runs a bundle with %s, gives returns null, and checks no result', async (_case, types) => {
@@ -95,15 +105,16 @@ describe('contract.returns in the runtime', () => {
 })
 
 describe('the result check', () => {
-  const check = (schema: Record<string, unknown>, value: unknown): string | undefined => resultCheck({ returns: { go: schema }, $defs: { State } })('go', value)
+  const log = vi.fn()
+  const check = (schema: Record<string, unknown>, value: unknown): string | undefined => resultCheck({ returns: { go: schema }, $defs: { State } }, log)('go', value)?.field
 
   it('compares the value as JSON has it', () => {
     expect(check({ type: 'null' }, undefined)).toBeUndefined()
     expect(check({ type: 'object', properties: { at: { type: 'string' } }, required: ['at'] }, { at: new Date(0) })).toBeUndefined()
     expect(check({ type: 'array', items: { anyOf: [{ type: 'null' }, number] } }, [1, undefined])).toBeUndefined()
     expect(check({ type: 'object', properties: { a: number } }, { a: undefined })).toBeUndefined()
-    expect(check(State, { n: NaN })).toContain('expected number')
-    expect(check(State, {})).toContain('at n')
+    expect(check(State, { n: NaN })).toBe('result.n')
+    expect(check(State, {})).toBe('result.n')
   })
 
   it('takes each form that the reader of the return types writes', () => {
@@ -112,11 +123,31 @@ describe('the result check', () => {
     expect(check({ type: 'array', prefixItems: [number, number], minItems: 1, maxItems: 2 }, [1])).toBeUndefined()
     expect(check({ type: ['object', 'array'] }, [{}])).toBeUndefined()
     expect(check({ type: 'object', additionalProperties: { $ref: '#/$defs/State' } }, { x: { n: 1 } })).toBeUndefined()
-    expect(check({ type: 'object', additionalProperties: { $ref: '#/$defs/State' } }, { x: 1 })).toContain('at x')
+    expect(check({ type: 'object', additionalProperties: { $ref: '#/$defs/State' } }, { x: 1 })).toBe('result.x')
   })
 
   it('checks nothing for an action that is not in the file', () => {
-    expect(resultCheck(TYPES)('later', 1)).toBeUndefined()
+    expect(resultCheck(TYPES, log)('later', 1)).toBeUndefined()
+  })
+
+  it('names the first wrong field, in a list with no item number, and in the member of a union that fits the furthest', () => {
+    const rows = { type: 'object', properties: { rows: { type: 'array', items: { anyOf: [{ type: 'null' }, { $ref: '#/$defs/State' }] } } }, required: ['rows'] }
+    expect(check(rows, { rows: [null, { n: 1 }, { n: 'x' }] })).toBe('result.rows[].n')
+    expect(check({ type: 'object', additionalProperties: number }, { 'a-b': 'x' })).toBe('result["a-b"]')
+  })
+
+  it('logs one line for each action and field', () => {
+    const lines = vi.fn()
+    const once = resultCheck({ returns: { a: { type: 'array', items: State }, b: State }, $defs: {} }, lines)
+    for (const [action, value] of [['a', [{}]], ['a', [{ n: 1 }, {}]], ['b', {}], ['b', {}], ['b', 1]] as const) expect(once(action, value)).toBeDefined()
+    expect(lines.mock.calls.map(([{ action, field }]) => `${String(action)} ${String(field)}`)).toEqual(['a result[].n', 'b result.n', 'b result'])
+  })
+
+  it('checks nothing above the size limit, and never throws', () => {
+    expect(check({ type: 'number' }, 'x'.repeat(CHECK_LIMIT))).toBeUndefined()
+    expect(check({ type: 'number' }, Array.from({ length: CHECK_LIMIT / 10 }, () => 1))).toBeUndefined()
+    expect(check({ type: 'number' }, 'x')).toBe('result')
+    expect(check({ type: 'number' }, 1n)).toBe('result')
   })
 
   it('reads the file of a built-in package from lib', () => {

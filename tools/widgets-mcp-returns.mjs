@@ -1,7 +1,7 @@
 /**
  * contract.returns over MCP, for tools/widgets-mcp.mjs and tools/widgets-create.mjs, on the widget of
  * tools/fixtures/returns-widget.mjs: the refusal of the gate `output`, the output schemas in `widget_describe`, and a
- * mutation whose result does not match its schema.
+ * warning of a mutation whose result does not match its schema.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -26,12 +26,10 @@ export async function returnsPart({ tool, check, dir }) {
     !installed.isError && isDeepStrictEqual(returns, RETURNS) && isDeepStrictEqual(contract?.$defs, RETURNS_DEFS), JSON.stringify(installed.body?.error ?? contract))
 
   const state = async () => (await tool('widget_changes', { slug })).body
-  const before = await state()
   const lie = await tool('widget_call', { slug, action: 'lie', requestId: 'returns-1' })
-  const after = await state()
-  check('contract.returns: a mutation that writes and then gives a result that does not match gives bad-result with a next step, and stores nothing',
-    lie.isError && lie.body?.error?.code === 'bad-result' && typeof lie.body.error.nextStep === 'string' && after?.rev === before?.rev && after?.state?.count === 0, JSON.stringify({ lie: lie.body, before, after }))
+  check('contract.returns: a mutation whose result does not match stores its write and gives its result, with a warning that names the action, the field, and a next step',
+    !lie.isError && lie.body?.result?.count === 'many' && lie.body.warning?.action === 'lie' && lie.body.warning.field === 'result.count' && typeof lie.body.warning.nextStep === 'string' && (await state())?.state?.count === 100, JSON.stringify(lie.body))
   const add = await tool('widget_call', { slug, action: 'add', requestId: 'returns-2' })
-  check('contract.returns: a mutation whose result matches stores its write', !add.isError && add.body?.result?.count === 1 && (await state())?.state?.count === 1, JSON.stringify(add.body))
+  check('contract.returns: a mutation whose result matches has no warning', !add.isError && add.body?.result?.count === 101 && add.body.warning === undefined, JSON.stringify(add.body))
   await tool('widget_remove', { slug })
 }
