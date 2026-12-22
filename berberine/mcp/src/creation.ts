@@ -1184,6 +1184,12 @@ export class WidgetInstaller {
     return (await this.meta(slug, names))?.source
   }
 
+  /** contract.returns: whether the installed bundle of `slug` has its output types. A bundle from before the contract has none. */
+  async hasReturns(slug: string): Promise<boolean> {
+    const [name] = await this.installedNames(slug)
+    return name !== undefined && existsSync(join(this.folderOfName(slug, name), RETURNS_FILE))
+  }
+
   /**
    * main_widget.widgets: the source folder of each agent widget of `slugs`, as {@link source} gives it, with one read of
    * the profile manifest for all of them. A slug with no agent bundle has no item.

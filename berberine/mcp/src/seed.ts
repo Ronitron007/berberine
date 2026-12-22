@@ -8,6 +8,9 @@
  * seed folder, when the source folder of the installed widget is a seed folder (`widget/seed/<slug>`). A widget that an
  * agent installed from another folder stays. A seed widget that the operator removed stays removed. A failed install
  * keeps the old page live, and the next host start tries again. The record keeps its form.
+ *
+ * contract.existing: a seed widget with no stored output types is from before the contract. It installs again with the same
+ * rules, one time: each install stores them.
  * @module @berberine/mcp/seed
  */
 import { randomBytes } from 'node:crypto'
@@ -30,6 +33,8 @@ export interface SeedDeps {
   source(slug: string): Promise<string | undefined>
   /** True when the installed widget `slug` has a stale page (`skins.old_pages`), as `stalePages` of the installer gives it. */
   stale(slug: string): Promise<boolean>
+  /** True when the installed bundle of `slug` has its output types (`contract.returns`), as `hasReturns` of the installer gives it. */
+  hasReturns(slug: string): Promise<boolean>
   profileDir: string
   seedRoot: string
   logger: { info(message: string): void, warn(message: string, error?: unknown): void }
@@ -39,7 +44,7 @@ export interface SeedOutcome {
   installed: string[]
   /** The slugs in the record: the app installed them before, and the operator may have removed them since. */
   recorded: string[]
-  /** The slugs in the record whose stale page the app installed again (`skins.old_pages`). */
+  /** The slugs in the record that the app installed again: a stale page (`skins.old_pages`), or no output types. */
   rebuilt: string[]
   failed: string[]
 }
@@ -89,14 +94,14 @@ export async function seedWidgets(deps: SeedDeps): Promise<SeedOutcome> {
       try {
         // skins.old_pages: a removed seed widget has no source, so it stays removed. A widget of another folder stays.
         const source = await deps.source(slug)
-        if (source !== undefined && isSeedFolder(source, slug) && await deps.stale(slug)) {
+        if (source !== undefined && isSeedFolder(source, slug) && (await deps.stale(slug) || !await deps.hasReturns(slug))) {
           const installed = await deps.install(join(deps.seedRoot, slug))
           if (installed.slug !== slug) throw new Error(`the folder ${slug} holds the widget ${installed.slug}; a seed folder must have the name of its slug`)
           outcome.rebuilt.push(slug)
         }
       } catch (error) {
         outcome.failed.push(slug)
-        deps.logger.warn(`mcp: seed: the install of the stale page of ${slug} failed; the old page stays, and the next host start tries again`, error)
+        deps.logger.warn(`mcp: seed: the new install of the old version of ${slug} failed; the old version stays, and the next host start tries again`, error)
       }
       continue
     }
