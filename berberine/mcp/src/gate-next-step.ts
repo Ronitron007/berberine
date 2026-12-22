@@ -3,7 +3,7 @@
  * @module @berberine/mcp/gate-next-step
  */
 import type { GateName } from './creation.ts'
-import { OUTPUT_NEXT_STEP } from './output-gate.ts'
+import { outputNextStep } from './output-gate.ts'
 import { pageNextStep, type PageGateName } from './page-gate.ts'
 
 /** A type error of the lint gate. */
@@ -36,5 +36,5 @@ const isPageGate = (gate: GateName): gate is PageGateName => gate.startsWith('pa
 /** The next step of a refusal of `gate`, or undefined for the default next step. */
 export function gateNextStep(gate: GateName, diagnostics: readonly string[]): string | undefined {
   if (isPageGate(gate)) return pageNextStep(gate, [...diagnostics])
-  return gate === 'output' ? OUTPUT_NEXT_STEP : testNextStep(diagnostics)
+  return gate === 'output' ? outputNextStep(diagnostics) : testNextStep(diagnostics)
 }
