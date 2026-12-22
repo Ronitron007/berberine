@@ -117,7 +117,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
   let writer: WidgetsWriter | undefined
   let backend: SqliteStorageBackend | undefined
   let unregister: (() => void) | undefined
-  let owned = false
+  let owned = false as boolean
   try {
     if (config.path !== ':memory:') {
       const home = resolveHome(config)

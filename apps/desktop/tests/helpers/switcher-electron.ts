@@ -9,7 +9,8 @@ import { EventEmitter } from 'node:events'
 
 const windows: FakeWindow[] = []
 const listeners = new Map<string, (event: unknown, value: unknown) => void>()
-const focusApp = (_options: unknown) => {}
+/** The app of the fakes. It is active, unless a spec says otherwise. */
+const app = Object.assign(new EventEmitter(), { active: true, isActive: () => app.active, focus: (_options: unknown): void => {} })
 class FakeView {
   owner: FakeWindow | undefined
   private active = false
@@ -119,7 +120,7 @@ class FakeWindow extends EventEmitter {
     this.blur()
   }
 }
-export const fake = { FakeWindow, FakeView, windows, listeners, app: { focus: focusApp }, lateFocus: false }
+export const fake = { FakeWindow, FakeView, windows, listeners, app, lateFocus: false }
 
 /** The module `electron` of the fakes. */
 export const electron = {

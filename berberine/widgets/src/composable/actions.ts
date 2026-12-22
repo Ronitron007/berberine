@@ -41,7 +41,7 @@ export interface SlotAction<A = unknown> {
   /** What the action does, in one line (`contract.description`). */
   readonly description: string
   readonly args?: z.ZodType<A>
-  handler(args: A, w: SlotScope): unknown
+  handler(this: void, args: A, w: SlotScope): unknown
 }
 
 /** The kind of each slot action: the action map outside a call, at `apply`. */
@@ -124,7 +124,7 @@ function kitOf(env: SlotEnv, ports: readonly Port[], slots: readonly string[]): 
         cache.clear()
         previous = key
       }
-      const views = Object.entries(now.slots).map(([id, view]) => [
+      const views = Object.entries(now.slots).map(([id, view]): [string, SlotView] => [
         id, { ...view, drawings: view.drawings.map(drawing => readDrawing(drawing, key)) },
       ])
       return { ...now, slots: Object.fromEntries(views) }

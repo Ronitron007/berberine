@@ -57,17 +57,6 @@ export function groupBatch(id: GroupId): 'open' | 'minimise' | undefined {
   return id === 'minimised' ? 'open' : undefined
 }
 
-/**
- * The main job of a click on the body of a row. Minimised: `open`, as Open does. On screen: `front`, the window
- * comes to the front with focus. Needs attention: `details`. Off: none.
- */
-export function rowJob(widget: GroupRow): 'open' | 'front' | 'details' | undefined {
-  const group = groupOf(widget)
-  if (group === 'off') return undefined
-  if (group === 'attention') return 'details'
-  return group === 'on-screen' ? 'front' : 'open'
-}
-
 /** The place of a row on the plate of its group: the plate rounds the first and the last row. */
 export type PlatePlace = 'only' | 'first' | 'middle' | 'last'
 

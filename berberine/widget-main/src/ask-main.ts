@@ -1,6 +1,6 @@
 /**
  * One request of the host to Electron main over the IPC channel of the host process, and its answer with the same
- * `callId`. The login item, the quit, the shortcuts, and the front of a row click (`main_widget.widgets.list`) of
+ * `callId`. The login item, the quit, the shortcuts, and Open of a window on screen (`main_widget.widgets.list`) of
  * `main` use it. A host with no IPC channel, such as a CLI host, has no Electron main.
  * @module ask-main
  */

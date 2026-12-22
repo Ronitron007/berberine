@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
-import { createParser, type LibraryJSONSchema, type Parser } from '@openuidev/lang-core'
+import { createParser, type Parser } from '@openuidev/lang-core'
 import { SlotRefusal } from './types.ts'
 
 /** A test hook: the path of the slot catalog in place of the file of the shell build. The runtime reads it when it starts. */
@@ -84,7 +84,7 @@ export function loadCatalog(file: () => string, loaded: string = LANG_CORE): Slo
   const ports = portTable(found.ports)
   if (ports === undefined) return { ok: false, reason: `${path} has no table of the port props of each slot part` }
   try {
-    return { ok: true, parser: createParser(found.schema as LibraryJSONSchema, found.root), ports, partsGuide: found.partsGuide }
+    return { ok: true, parser: createParser(found.schema, found.root), ports, partsGuide: found.partsGuide }
   } catch (error) {
     return { ok: false, reason: `the parser of ${path} did not compile (${error instanceof Error ? error.message : String(error)})` }
   }

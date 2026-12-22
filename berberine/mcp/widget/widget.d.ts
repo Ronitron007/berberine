@@ -1,7 +1,5 @@
 /**
  * The widget type file (`widget_phase2.creation.gates`): the API that a widget bundle sees.
- * A widget imports it with `import type { WidgetContext } from 'berberine:widget'`.
- * The types follow `@berberine/widgets` (the runtime) and the Cordis timer service.
  */
 declare module 'berberine:widget' {
   import type { z } from 'zod'
@@ -20,8 +18,7 @@ declare module 'berberine:widget' {
     /**
      * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The request is stored
      * with the changes of the call. It acts only while the window is minimised: its item in the dock jiggles one time
-     * and keeps a dot until the window opens.
-     * Ask for an event that the user must see, not for each state change.
+     * and keeps a dot until the window opens. Ask for an event that the user must see, not for each state change.
      */
     attention(): void
   }
@@ -44,10 +41,10 @@ declare module 'berberine:widget' {
 
   /**
    * The first window data of a new widget. The operator can change the layer, the lock, the place, and a size of a
-   * resizable window. A change here applies only to a slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
-   * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
-   * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 106 points.
+   * resizable window. A change here applies only to a slug that has no window yet. In the app, a header of 28 points
+   * with the title and the controls of the operator is on top of the window, and it never covers the page. `width` and
+   * `height` are the size of the page. The page does not show the title again. The menu of the header opens over the
+   * top-right corner of the page, 184 by 106 points.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */

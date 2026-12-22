@@ -113,7 +113,7 @@ import type { WidgetContext } from 'berberine:widget'
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-You can add more files in page/. For colours use only the skin tokens, such as bg-card and text-muted-foreground. page/styles.css lists them.
+You can add more files in page/. For text, controls, and surfaces use only the skin tokens, such as bg-card. page/styles.css lists them. Only the drawn object has real colours: see design.
 
 child.tsx exports two names:
 - Child: a React component with the props ChildProps of @berberine/widget-kit. It renders <Renderer.Root {...root} library={library}>{children}</Renderer.Root>. The core makes root and children. Keep both.

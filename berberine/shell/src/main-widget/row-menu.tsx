@@ -1,6 +1,6 @@
 /**
  * The menu of a row of the Widgets tab (`main_widget.widgets.list`): a right click on a row, Shift+F10, or the context
- * menu key opens it at the pointer or under the row. It has Open or Minimise, Details, Change look, Turn off or Turn on,
+ * menu key opens it at the pointer or under the row. It has Open, Minimise, Details, Change look, Turn off or Turn on,
  * and Remove. The items are flat until hover (`design.depth`). The arrow keys move the focus, Escape and a press outside
  * close it, and the focus goes back to the row.
  * The menu is not a part of UI SDK: the context trigger of UI SDK must wrap each row, so UI SDK would join the start

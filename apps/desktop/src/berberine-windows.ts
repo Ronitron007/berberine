@@ -16,7 +16,7 @@
  * @module berberine-windows
  */
 import { join } from 'node:path'
-import { app, BrowserWindow, screen, WebContentsView } from 'electron'
+import { BrowserWindow, screen, WebContentsView } from 'electron'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import { widgetRoute, widgetUrl, type WidgetPages } from './berberine-origin.ts'
 import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
@@ -29,10 +29,12 @@ import {
 import { WidgetWindowBars } from './berberine-window-bar.ts'
 import { followSkinFill } from './berberine-skin.ts'
 import { WidgetDock, type WidgetDockOwner } from './berberine-dock.ts'
+import { turnOffWidget } from './berberine-turn-off.ts'
 import { bringWidget, WidgetSwitcher } from './berberine-switcher.ts'
 import { NO_WINDOW_MARKS, type WindowMarks, type WindowState } from './berberine-startup.ts'
 import type { WidgetWindow } from './berberine-window-entry.ts'
 import { unlockChosen } from './berberine-window-lock.ts'
+import { activateFor } from './berberine-window-front.ts'
 import { pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT } from './berberine-window-header.ts'
 import type { WidgetLayer } from './berberine-window-bar-protocol.ts'
 import {
@@ -89,7 +91,10 @@ export class DesktopWidgetWindows {
     drag: (slug, point, done, start) => { this.dragged(slug, point, done, start) },
   })
   /** What the dock asks of this module. Settings… of an item comes when the menu bar gives its panel (`dock.window.menu`). */
-  private readonly dockOwner: WidgetDockOwner = { open: (slug) => { this.openFromDock(slug) } }
+  private readonly dockOwner: WidgetDockOwner = {
+    open: (slug) => { this.openFromDock(slug) },
+    turnOff: (slug) => { void turnOffWidget(this.target, slug) },
+  }
   /** The dock of the minimised windows (`dock.window`). Its hover check reads the hover hook of the bars. */
   readonly dock = new WidgetDock(this.dockOwner, () => this.bars.cursorPoint())
   /** The widget switcher (`switcher`). The windows give it their opens and focus events, and a pick opens a window. */
@@ -118,7 +123,7 @@ export class DesktopWidgetWindows {
 
   /**
    * Give Settings… of the menu of a dock item its path: the panel opens on the detail of the widget (`dock.window.menu`).
-   * With no call, as on a platform with no panel, the menu has Open only.
+   * With no call, as on a platform with no panel, the menu has no Settings… item.
    */
   setDockSettings(settings: (slug: string) => void): void {
     this.dockOwner.settings = settings
@@ -344,9 +349,11 @@ export class DesktopWidgetWindows {
     })
     // panel_close_takes_widget_focus: a focus of the window, also from code, gives the keys to the page, not to the
     // empty webContents of the window. Electron sends this event late, and the focus of a page also focuses its window.
-    // Thus a window that lost the focus since then does not take it back (focus_loop).
+    // Thus a window that lost the focus since then does not take it back (focus_loop). It also does not count in the
+    // order of the switcher: macOS gives such a focus during a pick, not the operator (activation_takes_pick_focus).
     window.on('focus', () => {
-      if (window.isFocused() && !contents.isDestroyed() && !contents.isFocused()) contents.focus()
+      if (!window.isFocused()) return
+      if (!contents.isDestroyed() && !contents.isFocused()) contents.focus()
       if (this.windows.get(slug) === entry) this.switcher.order.focused(slug)
     })
     window.once('closed', () => {
@@ -746,7 +753,7 @@ export class DesktopWidgetWindows {
     this.minimiseChosen(slug, false)
     const entry = this.windows.get(slug)
     if (entry === undefined || entry.window.isDestroyed() || !entry.window.isVisible()) return
-    if (process.platform === 'darwin') app.focus({ steal: true })
+    activateFor(entry.window)
     entry.window.focus()
   }
 
