@@ -15,6 +15,7 @@
   "files": [
     "cordis.patch.yml",
     "lib/index.js",
+    "lib/returns.json",
     "lib/types/**/*.d.ts"
   ],
   "peerDependencies": {

@@ -51,10 +51,16 @@ Follow the rules of design in this answer for what the window shows. A page can 
 It exports name, inject = ['widgets', 'timer'], and apply(ctx). apply calls ctx.widgets.register once:
 
 \`\`\`ts
-ctx.widgets.register({ slug: SLUG, title: 'My widget', catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
+ctx.widgets.register({ slug: SLUG, title: 'My widget', about: ABOUT, catalog: 'my-widget@1', program: PROGRAM, initialState, actions })
 \`\`\`
 
-A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing. For slow work, commit a status in the action. Then do the work in ctx.timeout. Use a synchronous callback that ends its promise with .catch(), and write the result with ctx.widgets.update:
+The install refuses a widget without about, or an action without description.
+
+A mutation stores its state one time, when its handler ends. In a mutation, w.update changes the state of the call, and w.state reads it. If the handler throws or runs past its limit, the call stores nothing.
+
+The return type of a handler is the contract of its action: agents see it in widget_describe. It can not hold unknown or any. State from an older version can lack a new field, and then widget_call warns: give the field a default where you read it.
+
+For slow work, commit a status in the action. Then do the work in ctx.timeout. Use a synchronous callback that ends its promise with .catch(), and write the result with ctx.widgets.update:
 
 \`\`\`ts
 ctx.timeout(() => {
@@ -86,8 +92,8 @@ The order of the keys in props of the component is the order of the arguments in
 - Await each promise, or end it with .catch(). An unhandled rejection ends the host.
 - No loop without an exit, such as while (true) with no break. A loop that blocks stops every widget.
 - apply must not throw. Each action is called once with {} (an action whose args schema refuses {} is not called), then timers run for 1.5 s. The heap limit is 256 MB.
-- From packages, only zod and the types of berberine:widget can be imported. Node built-in modules are not in the types. Files in src/ can import each other.
-- The web globals are typed and work: fetch, Request, Response, Headers, URL, AbortController, TextEncoder, TextDecoder, and console. The code runs in the Node host, so window, document, and self do not exist at run time.
+- From packages, only zod and the types of berberine:widget can be imported. Node built-in modules are not in the types.
+- The web globals work, such as fetch, URL, AbortController, and console. The code runs in the Node host, so window, document, and self do not exist at run time.
 
 ## The types
 
@@ -107,7 +113,7 @@ import type { WidgetContext } from 'berberine:widget'
 | page/child.tsx | Yours: the child and its catalog id. |
 | page/library.tsx | Yours: the component library. |
 
-You can add more files in page/. For colours use only the skin tokens, such as bg-card and text-muted-foreground. page/styles.css lists them.
+You can add more files in page/. For text, controls, and surfaces use only the skin tokens, such as bg-card. page/styles.css lists them. Only the drawn object has real colours: see design.
 
 child.tsx exports two names:
 - Child: a React component with the props ChildProps of @berberine/widget-kit. It renders <Renderer.Root {...root} library={library}>{children}</Renderer.Root>. The core makes root and children. Keep both.
@@ -161,7 +167,7 @@ export const library = widgetLibrary.extend({
 
 ## The page gates
 
-They run after the host gates. The first gate that fails stops the install, and the old bundle and its page stay. The answer has the gate, diagnostics, and nextStep.
+They run after the host gates. The first gate that fails stops the install, and the old bundle and its page stay.
 
 | Gate | Refuses | Warns |
 |---|---|---|
@@ -170,14 +176,14 @@ They run after the host gates. The first gate that fails stops the install, and 
 | page-build | a build error, a PostCSS or Tailwind config file, @plugin, @config | an import that is not on the list, a file outside page/ that the page reads |
 | page-render | the codes below | the codes below |
 
-In the desktop app, the render check loads the built page in a hidden window of 320 by 300 px, with the query answers of the test run. A CLI host skips it. Each diagnostic starts with its code:
+In the desktop app, the render check loads the built page in a hidden window of 320 by 300 px, with the query answers of the test run. Each diagnostic starts with its code:
 - render-error: a component threw. not-ready: the page did not reach ready in time.
 - lost-core-styles: a style overrides a brne-core style of a page state.
 - wrong-catalog: CATALOG_ID of page/child.tsx is not the catalog of the widget.
 - load-failed: the check did not run.
 Its warnings: the body has no height, the content is wider than the window, and the page reported program errors.
 
-When an installed page fails two times in 60 s, its window shows the shared page with a notice. Fix it and install again.
+When an installed page fails two times in 60 s, its window shows the shared page with a notice.
 `
 
 /**

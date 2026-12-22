@@ -9,7 +9,7 @@ const work = mkdtempSync(join(tmpdir(), 'widget-state-models-install-guard-'))
 const host = new Host(work)
 const { check, done } = checks('replay guard')
 const addAction = (action) => (text) => text.replace("      { name: 'reset',", `      ${action},\n      { name: 'reset',`)
-const probe = `{ name: 'probe', kind: 'mutation', args: z.object({ now: z.literal(true) }), handler: async () => {
+const probe = `{ name: 'probe', kind: 'mutation', description: 'Try the services that only the host can use.', args: z.object({ now: z.literal(true) }), handler: async () => {
         const onWidgets = ['programRecord', 'restoreProgram', 'adoptSeed', 'clearOff'].filter((key) => typeof (ctx.widgets as unknown as Record<string, unknown>)[key] === 'function')
         const records = (ctx as unknown as { get(name: string): { restoreProgram(slug: string, record: undefined): Promise<void> } | undefined }).get('widgetRecords')
         let viaGet = records === undefined ? 'absent' : 'ran'

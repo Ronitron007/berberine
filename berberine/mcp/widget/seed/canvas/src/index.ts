@@ -12,8 +12,8 @@ import { z } from 'zod'
 
 const SLUG = 'canvas'
 
-type Props = Record<string, unknown>
-interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: number, y?: number, rot?: number, z?: number, props?: Props, src?: string, w?: number, h?: number, [k: string]: unknown }
+type Props = Record<string, string | number | boolean | object | null | undefined>
+interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: number, y?: number, rot?: number, z?: number, props?: Props, src?: string, w?: number, h?: number, [k: string]: Props[string] }
 interface Board {
   records: Record<string, Rec>
   nextId: number
@@ -363,7 +363,7 @@ const ShapeRecord = z.looseObject({
   z: z.number().optional(),
   props: z.looseObject({ color: z.string().refine((value) => value in PALETTE, { message: `give one of ${Object.keys(PALETTE).join(', ')}` }).optional() }),
 }).superRefine((record, ctx) => {
-  const props: Props = record.props
+  const props: Record<string, unknown> = record.props
   const need = (key: string, kind: 'number' | 'string'): void => {
     if (typeof props[key] !== kind) ctx.addIssue({ code: 'custom', path: ['props', key], message: `a ${record.type} needs props.${key} as a ${kind}` })
   }
@@ -436,15 +436,15 @@ function mergeEdit(base: Rec, current: Rec, mine: Rec): Rec {
 
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
-    slug: SLUG,
-    title: 'Canvas',
+    slug: SLUG, title: 'Canvas',
+    about: 'A shared drawing board with shapes, text, arrows, and images. Use it to draw a diagram or a sketch that the user can see and change by hand.',
     catalog: 'canvas@1',
     window: { layer: 'normal', width: 960, height: 640, resizable: true },
     program: PROGRAM,
     initialState,
     actions: [
       {
-        name: 'add', kind: 'mutation', args: z.object({ elements: z.array(Input).min(1) }),
+        name: 'add', kind: 'mutation', description: 'Put new elements on the board. What is there stays. It gives the ids of the new elements.', args: z.object({ elements: z.array(Input).min(1) }),
         handler: async ({ elements }, w) => {
           const { records, ids, nextId } = buildAll(w.state.board, elements, w.state.board.records)
           const s = await w.update((st) => ({ ...st, board: { ...st.board, records, nextId, agentRev: st.board.agentRev + 1 } }))
@@ -452,7 +452,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'set', kind: 'mutation', args: z.object({ elements: z.array(z.looseObject({ type: z.string().optional(), id: z.string().optional(), typeName: z.string().optional() })) }),
+        name: 'set', kind: 'mutation', description: 'Replace the whole board with these elements. What was there goes. To keep it, use add or update.', args: z.object({ elements: z.array(z.looseObject({ type: z.string().optional(), id: z.string().optional(), typeName: z.string().optional() })) }),
         handler: async ({ elements }, w) => {
           const full = parseEach(RecordSchema, elements.filter((e) => e.typeName !== undefined), 'record') as Rec[]
           const base = Object.fromEntries(full.map((r) => [r.id, r]))
@@ -464,7 +464,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'update', kind: 'mutation', args: z.object({ changes: z.array(Change).min(1) }),
+        name: 'update', kind: 'mutation', description: 'Change elements that exist, by id. The arrows that are bound to a moved shape move with it.', args: z.object({ changes: z.array(Change).min(1) }),
         handler: async ({ changes }, w) => {
           const records = { ...w.state.board.records }
           const moved = new Set<string>()
@@ -479,7 +479,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'remove', kind: 'mutation', args: z.object({ ids: z.array(z.string()).min(1) }),
+        name: 'remove', kind: 'mutation', description: 'Delete the elements with these ids. The other elements stay. To empty the board, use clear.', args: z.object({ ids: z.array(z.string()).min(1) }),
         handler: async ({ ids }, w) => {
           const records = { ...w.state.board.records }
           const gone = ids.filter((id) => id in records)
@@ -489,7 +489,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'clear', kind: 'mutation',
+        name: 'clear', kind: 'mutation', description: 'Delete everything on the board.',
         handler: async (_args, w) => {
           const s = await w.update((st) => ({ ...st, board: { ...st.board, records: {}, agentRev: st.board.agentRev + 1 } }))
           return { rev: s.board.agentRev }
@@ -498,7 +498,7 @@ export function apply(ctx: WidgetContext): void {
       {
         // Called by the page only: the records that the operator changed, the ids that the operator removed, and for each
         // id the host version that the edit started from (null for a new record).
-        name: 'sync', kind: 'mutation',
+        name: 'sync', kind: 'mutation', description: 'Only for the page: store the edits that the user made on the board. An agent does not call it.',
         args: z.object({ put: z.array(z.unknown()), removed: z.array(z.string()), bases: z.record(z.string(), z.unknown()).optional() }),
         handler: async ({ put, removed, bases }, w) => {
           const records = { ...w.state.board.records }
@@ -529,7 +529,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'get', kind: 'query', args: z.object({ assets: z.boolean().optional() }),
+        name: 'get', kind: 'query', description: 'Give the full records of the board. For a short list, use tree. An image comes without its data, unless assets is true.', args: z.object({ assets: z.boolean().optional() }),
         handler: ({ assets }, w) => {
           const s = w.state.board
           const records = Object.values(s.records).map((r) => (r.typeName === 'asset' && assets !== true ? { ...r, src: `${String(r.src ?? '').slice(0, 40)}... (${String(String(r.src ?? '').length)} chars)` } : r))
@@ -537,7 +537,7 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'tree', kind: 'query',
+        name: 'tree', kind: 'query', description: 'Give one short line for each element of the board. It costs less than get: read it first.',
         handler: (_args, w) => {
           const s = w.state.board
           const assets = Object.values(s.records).filter((r) => r.typeName === 'asset')
@@ -545,13 +545,13 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        name: 'mode', kind: 'mutation', args: z.object({ mode: z.enum(['2d']) }),
+        name: 'mode', kind: 'mutation', description: 'Set the mode of the board. 2d is the only mode.', args: z.object({ mode: z.enum(['2d']) }),
         handler: async ({ mode }, w) => {
           const s = await w.update((st) => ({ ...st, mode }))
           return { mode: s.mode }
         },
       },
-      { name: 'guide', kind: 'query', handler: () => ({ guide: GUIDE, editable: EDITABLE }) },
+      { name: 'guide', kind: 'query', description: 'Give the text that tells how to write the elements for add, set, and update. Read it before the first drawing.', handler: () => ({ guide: GUIDE, editable: EDITABLE }) },
     ],
   })
 }

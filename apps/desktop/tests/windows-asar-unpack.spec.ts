@@ -302,14 +302,14 @@ it.each([false, true])('keeps the complete Office engine outside ASAR with exter
   await config.beforePack(input.context)
   await packageFixture(input)
   const archive = await readAsar(join(input.resources, 'app.asar'))
-  // berberine-trim: packaged_app.unpack. The berberine gate closure is unpacked too, and typescript stays packed.
+  // berberine-trim: packaged_app.unpack. The berberine gate closure is unpacked too. It has typescript,
+  // because the output gate reads its library type files (contract.returns).
   // expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
   // for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec']) {
   //   expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   // }
   expect(archive.getFile(join('dsh', 'node_modules', '@deepseek-ai', 'libreoffice-kit-wasm', 'package.json')).unpacked).not.toBe(true)
-  expect(archive.getFile(join('dsh', 'node_modules', 'typescript', 'cli.js')).unpacked).not.toBe(true)
-  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', '@berberine/mcp', '@berberine/widget-kit', '@berberine/shell', 'zod', 'react-is', '@quickdrawjs/core', '@quickdrawjs/react']) {
+  for (const name of ['@deepseek-ai/libreoffice-kit', 'office-codec', 'typescript', '@berberine/mcp', '@berberine/widget-kit', '@berberine/shell', 'zod', 'react-is', '@quickdrawjs/core', '@quickdrawjs/react']) {
     expect(archive.getFile(join('dsh', 'node_modules', name, 'cli.js')).unpacked).toBe(true)
   }
   for (const file of files) {

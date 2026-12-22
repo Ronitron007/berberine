@@ -22,13 +22,13 @@ export const name = 'widget-${slug}'
 export const inject = ['widgets', 'timer']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
-    slug: '${slug}', title: '${slug}',
+    slug: '${slug}', title: '${slug}', about: 'A widget for a check of berberine.',
     program: 'root = Card([Stat("Hue", s.hue)])\\ns = Query("get", {}, {hue: 0})',
     initialState: { hue: ${publish ? 34 : 0} },
     ${publish ? '' : `subscriptions: [{ source: '${source}', query: 'get', mutation: 'paint' }],`}
     actions: [
-      { name: 'get', kind: 'query', shared: ${publish}, handler: (_, w) => w.state },
-      { name: 'paint', kind: 'mutation', args: z.object({ value: z.object({ hue: z.number() }) }),
+      { name: 'get', kind: 'query', description: 'Give the hue.', shared: ${publish}, handler: (_, w) => w.state },
+      { name: 'paint', kind: 'mutation', description: 'Set the hue.', args: z.object({ value: z.object({ hue: z.number() }) }),
         handler: ({ value }, w) => w.update(() => value) },
     ],
   })

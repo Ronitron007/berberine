@@ -5,11 +5,11 @@
  * widget_install, and the check drives each window with the DevTools protocol: Input.dispatchKeyEvent,
  * Input.dispatchMouseEvent with the button down for 80 ms, and Runtime.evaluate for each read. It finds each part by
  * its data-brne names and its ARIA roles. A key needs focus in the window, so the check turns on the focus emulation of
- * DevTools before the first key. It reads the host state with widget_describe and writes it with widget_call.
+ * DevTools before the first key. It reads the host state with widget_changes and writes it with widget_call.
  * - The widget uisdk-shell renders in the shared shell with three Selects: Tone for host state, Mode for a $variable
  *   with an action, and Size for a filter of the page. Each bound value must show. The window must be 320 by 300.
  *   Tab must reach the Tone trigger. Enter must open the list with the focus on the selected item, ArrowDown must move
- *   one item, and Enter must choose it: the list closes, the focus goes back to the trigger, and widget_describe gives
+ *   one item, and Enter must choose it: the list closes, the focus goes back to the trigger, and widget_changes gives
  *   the new tone. A click must open the list at the top of the window inside the window. End must go to the last item,
  *   and Escape must close the list with the value kept and the focus on the trigger. A click on an item must choose
  *   it, and the action must write the host state. Tab in the open list must close it and move the focus to the next
@@ -179,7 +179,7 @@ export async function checkUiSdkParts(h) {
     const result = await call('tools/call', { name, arguments: args })
     return { isError: result?.isError === true, body: result?.structuredContent ?? JSON.parse(result?.content?.[0]?.text ?? 'null') }
   }
-  const describe = async (slug) => (await tool('widget_describe', { slug })).body?.state
+  const describe = async (slug) => (await tool('widget_changes', { slug })).body?.state
   /**
    * widget_install, one more time after a stall of the test gate (`widget.gate_stall`). While the kit of a new profile
    * starts, a page install gives kit-unavailable at once (`kit.gates`), so the install runs again for up to 60 s.

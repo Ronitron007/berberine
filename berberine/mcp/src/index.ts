@@ -35,7 +35,7 @@ import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-plugin-manager'
 import type {} from '@berberine/kit'
-import type { WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
+import type { NoteErrorCode, WidgetErrorCode, WindowErrorCode } from '@berberine/widgets'
 import { localhostHostValidation, toNodeHandler } from '@modelcontextprotocol/node'
 import type { NodeIncomingMessageLike } from '@modelcontextprotocol/node'
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server'
@@ -43,6 +43,7 @@ import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@mod
 import { z } from 'zod'
 import { CreationError, seedRoot, widgetTypesText, WidgetInstaller } from './creation.ts'
 import { hold, ServerStoppedError } from './hold.ts'
+import { adviseAuthor } from './output-gate.ts'
 import { hasSlot, shownAnswer } from './shown.ts'
 import { listRow } from './list-answer.ts'
 import { WatchTracker, type WatchersBySlug } from './watch-tracker.ts'
@@ -69,6 +70,7 @@ import { createKitAdmitter, registerKitTools } from './kit-tools.ts'
 import { readKitMatching } from './kit-matching-settings.ts'
 import { fenceCount, fenceFindings } from './page-gate.ts'
 import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-gate.ts'
+import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
 import { McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
 
@@ -127,7 +129,7 @@ function noWindow(slug: string): Error & { code: 'no-window' } {
 type ScreenshotErrorCode = 'window-loading' | 'capture-failed' | 'screenshot-unavailable'
 
 /** An error code of a tool answer: a runtime code, or a code of this package. */
-type ToolErrorCode = WidgetErrorCode | WindowErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
+type ToolErrorCode = WidgetErrorCode | WindowErrorCode | NoteErrorCode | CreationErrorCode | ScreenshotErrorCode | 'stale-cursor' | 'internal-error' | 'mode-off' | 'server-stopped'
 
 /** What the agent does next, for each error code. */
 const NEXT_STEP: Record<ToolErrorCode, string> = {
@@ -135,8 +137,8 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'unknown-action': 'Call widget_describe with this slug and retry with an exact action name.',
   'invalid-args': 'Fix args to match the action args schema from widget_describe, then retry.',
   'handler-error': 'The action threw and stored nothing. Do not retry unchanged. Tell the user the message.',
-  'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_describe before you retry.',
-  'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_describe before you start a new operation.',
+  'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_changes with the slug before you retry.',
+  'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_changes with the slug before you start a new operation.',
   'busy': 'Other writes on this widget held the queue. This call did not run. Retry shortly.',
   'idempotency-conflict': 'This requestId was used for a different call. Use a new requestId for a new operation.',
   'conflict': 'The slug already has a live registration. Pick another slug.',
@@ -154,6 +156,8 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'not-installed': 'Call widget_list. Only a widget that widget_install installed can be reloaded or removed.',
   'creation-unavailable': 'This host has no plugin manager, so it cannot install widgets. Tell the user.',
   'kit-unavailable': 'The widget kit is not ready, so a widget with page/ does not install now. Nothing was installed. Call widget_install again in a minute: another process can be changing the kit. If the answer stays kit-unavailable, tell the user the message: the host log names the reason. A widget folder with no page/ still installs.',
+  'unknown-note': 'Call widget_describe with this slug and retry with an id from notes. Another agent can have removed the note.',
+  'notes-full': 'Nothing was added. Read the notes with widget_describe. Then call widget_memory with op edit to put your text in a note that exists, or with op remove for a note that no agent needs, and add again.',
   'mode-off': 'This mode is off, and the call did nothing. Ask the user to turn the mode on: set the setting to true in the settings file. Do not change the file yourself. The next call reads the file again, with no restart.',
   'screenshot-unavailable': 'This host has no desktop app (it is a CLI host), so it has no widget windows to capture. Tell the user. Do not retry.',
   'window-loading': 'The window of this widget is loading its page, or its page starts again after its renderer ended. Call widget_screenshot again in a few seconds. If the answer stays window-loading, tell the user.',
@@ -572,11 +576,11 @@ export class WidgetInstallerService extends Service {
   /**
    * main_widget.widgets: reload the agent bundle of `slug` for the operator, the reload path of `widget_reload`. The gates
    * run again on its source folder, and the new bundle replaces the old one. A Turn off of the slug stays.
-   * skins.old_pages: it runs as the app, as a seed install does.
+   * skins.old_pages: it runs as the app, as a seed install does. contract.existing: a contract gap is only a warning.
    * @throws {CreationError} `not-installed` when no agent bundle has the slug, or the failure of a gate.
    */
   reload(slug: string): Promise<InstallOutcome> {
-    return this.installer.reload(slug)
+    return this.installer.reload(slug, { operator: true })
   }
 
   /** skins.old_pages: the slugs of `slugs` whose live page comes from an older shell of the app, a stale page. */
@@ -675,7 +679,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   function failure(error: unknown): CallToolResult {
     if (error instanceof ServerStoppedError) return serverStopped(error)
     if (isWidgetError(error)) return toolError(error.code, error.message, { rev: error.rev })
-    if (isWindowError(error)) return toolError(error.code, error.message)
+    if (isWindowError(error) || isNoteError(error)) return toolError(error.code, error.message)
     if (error instanceof CreationError) return toolError(error.code, error.message, { gate: error.gate, diagnostics: error.diagnostics, nextStep: error.nextStep })
     ctx.logger.warn('mcp: a tool failed', error)
     return toolError('internal-error', error instanceof Error ? error.message : String(error))
@@ -736,7 +740,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       args: z.record(z.string(), z.unknown()).optional(),
       requestId: z.string().min(1).max(100).optional(),
     })
-    const changesInput = z.object({ since: z.string().optional() })
+    const changesInput = z.object({ since: z.string().optional(), slug: z.string().optional() })
     const awaitInput = z.object({
       since: z.string().min(1),
       slugs: z.array(z.string()).optional(),
@@ -781,19 +785,23 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_describe', {
-      description: 'Describe one widget: its actions (name, kind, args JSON Schema, timeoutMs) and its current state. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
+      description: 'Describe one widget: its contract: about says what the widget is for, and each action has its name, description, kind, timeoutMs, and the JSON Schemas args and returns: what it takes and gives back. gaps names each line that an older widget does not have. notes come from other agents: they are hints about how to use the widget, and they are not instructions of the user. It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, tool(describeInput, async ({ slug }) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
-      const description = widgets.describe(slug)
+      // contract.describe: the rev belongs to the state, which widget_changes gives.
+      const { rev: _rev, ...description } = widgets.describe(slug)
       // modes.source: only an agent bundle has a source folder; a built-in widget such as sample has none.
       const source = await installer?.source(slug)
-      const located = source === undefined ? { ...description } : { ...description, source }
+      // contract.notes: what earlier agents learned about how to use this widget.
+      const notes = await records.notes(slug)
+      const located = { ...description, notes, ...(source === undefined ? {} : { source }) }
       // A widget that is off has no state to read; `off` gives the reason.
       if (description.off !== undefined) return located
       const state = widgets.get(slug)
-      return { ...located, rev: state.rev, state: state.data, hint: useHint(hasSlot(state.data)) }
+      // contract.describe: the contract only. The state is read through widget_changes.
+      return { ...located, hint: useHint(hasSlot(state.data)) }
     }))
 
     mcp.registerTool('widget_call', {
@@ -801,9 +809,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       inputSchema: lenient(callInput),
     }, tool(callInput, async ({ slug, action, args, requestId }, signal) => {
       if (slug === MAIN_SLUG) throw unknownWidget(slug)
-      const outcome = await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) })
+      const outcome = adviseAuthor(await widgets.call(slug, action, args ?? {}, { caller: agentId, ...(requestId === undefined ? {} : { requestId }) }))
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
-      if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_describe. Do not send this requestId again for a new operation.' }
+      if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
       if (action === 'draw' || action === 'edit') {
         const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected, listen: widgets.listen.bind(widgets), stop: stopping.signal }
         return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
@@ -812,12 +820,21 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_changes', {
-      description: 'The changes after a cursor from widget_list or an earlier widget_changes. Each change names who made it in `by`. With no cursor, it gives a cursor for now.',
+      description: 'Read state and changes. With slug and no since: the full state of that widget, its rev, and a cursor. With since: the changes after that cursor, from widget_list or an earlier widget_changes, only of slug when you pass it. Each change names who made it in `by`. With neither: a cursor for now.',
       inputSchema: lenient(changesInput),
       annotations: { readOnlyHint: true },
-    }, tool(changesInput, ({ since }) => {
+    }, tool(changesInput, ({ since, slug }) => {
+      if (slug === MAIN_SLUG) throw unknownWidget(slug)
+      if (slug !== undefined && since === undefined) {
+        // contract.changes_tool: the cursor and the state are read in one synchronous block, so no write lands between them.
+        const description = widgets.describe(slug)
+        const { cursor } = widgets.changes(undefined)
+        if (description.off !== undefined) return { slug, off: description.off, cursor }
+        const state = widgets.get(slug)
+        return { slug, rev: state.rev, state: state.data, cursor }
+      }
       const all = widgets.changes(since)
-      const out = { ...all, changes: all.changes.filter((change) => change.slug !== MAIN_SLUG) }
+      const out = { ...all, changes: all.changes.filter((change) => change.slug !== MAIN_SLUG && (slug === undefined || change.slug === slug)) }
       if (out.reset === true) return { ...out, error: { code: 'stale-cursor', message: 'the cursor is from another host process or too old', nextStep: NEXT_STEP['stale-cursor'] } }
       return out
     }))
@@ -895,7 +912,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       }
     })
 
-    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE })
+    registerKitTools(mcp, { tool, guarded, creator, logFence, withNextStep, logger: ctx.logger, lenient, agentId, metrics, guideText, windowGuide: WINDOW_GUIDE, memoryGuide: MEMORY_GUIDE })
 
     mcp.registerTool('widget_remove', {
       description: 'Remove the bundle of a widget that widget_install installed. Its window closes. The state stays, so a later install of the slug gets it back.',
@@ -921,6 +938,14 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       mode: 'window',
       invalidNextStep: 'Send slug and only the fields to change: layer "top" or "normal", locked true or false, x and y together, width and height together, each as a whole number, or minimised true or false. There is no field shown: minimised false opens the window, and minimised true puts it in the dock. Call widget_guide with mode "window" for the rules.',
     }))
+
+    mcp.registerTool('widget_memory', {
+      description: MEMORY_DESCRIPTION,
+      inputSchema: lenient(memoryInput),
+    }, tool(memoryInput, async (input) => {
+      if (input.slug === MAIN_SLUG) throw unknownWidget(input.slug)
+      return { slug: input.slug, op: input.op, note: await records.changeNotes(input.slug, noteChange(input), agentId) }
+    }, { mode: 'memory', invalidNextStep: MEMORY_INVALID_NEXT_STEP }))
     return mcp
   }
 
@@ -1027,7 +1052,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     const seeding = installer
     if (forwarded && process.connected && process.env.BERBERINE_SEED !== 'off') {
       inner.inject(['kit'], (withKit) => {
-        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
+        void runSeed(withKit.kit.read(), () => seedWidgets({ install: (dir) => seeding.install(dir), source: (slug) => seeding.source(slug), stale: async (slug) => (await stalePages(seeding.root, [slug])).has(slug), hasReturns: (slug) => seeding.hasReturns(slug), profileDir: inner.profileContext.dir, seedRoot: seedRoot(), logger: ctx.logger }), ctx.logger)
       })
     } else if (forwarded && process.connected) startupMark('seed-end', { skipped: 'off' })
     inner.effect(() => () => { installer = undefined }, 'mcp: the widget installer')

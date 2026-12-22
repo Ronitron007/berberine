@@ -399,14 +399,14 @@ export const inject = ['widgets']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'Packaged Counter',
+    title: 'Packaged Counter', about: 'A widget for a check of berberine.',
     program: 'root = Stack([CardHeader("Packaged Counter", s.label), TextContent(s.label)])\\ns = Query("get", {}, {count: 0, label: "count: 0"})\\n',
     initialState: { count: 0, label: 'count: 0' },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'bump',
-        kind: 'mutation',
+        kind: 'mutation', description: 'Add to the count.',
         args: z.object({ step: z.number().int().default(1) }),
         handler: ({ step }, w) => w.update((prev) => {
           const next = prev.count + step
@@ -435,15 +435,15 @@ export const inject = ['widgets', 'timer']
 export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: '${slug}',
-    title: 'Packaged Page',
+    title: 'Packaged Page', about: 'A widget for a check of berberine.',
     catalog: '${PAGE_CATALOG}',
     program: PROGRAM,
     initialState: { count: 0, note: '${PAGE_NOTE}' },
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state },
       {
         name: 'add',
-        kind: 'mutation',
+        kind: 'mutation', description: 'Add to the count.',
         args: z.object({ by: z.number().int().default(1) }),
         handler: ({ by }, w) => w.update((s) => ({ ...s, count: s.count + by })),
       },
@@ -794,7 +794,7 @@ try {
   check('custom-page widget_install succeeded', !pageInstall.isError && pageInstall.parsed?.slug === 'pkg-page', pageInstall.text)
   const gateNames = (pageInstall.parsed?.gates ?? []).map((g) => `${g.gate}:${String(g.ok)}`)
   check(
-    'all 7 gates (compile, lint, test, page-files, page-types, page-build, page-render) passed',
+    'all 8 gates (compile, lint, output, test, page-files, page-types, page-build, page-render) passed',
     JSON.stringify(gateNames) === JSON.stringify([
       'compile:true',
       'lint:true',

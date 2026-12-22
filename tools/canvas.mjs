@@ -134,6 +134,8 @@ async function main() {
   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
   check('widget_install installs the seed folder as canvas', !installed.isError && installed.body?.slug === SLUG, JSON.stringify(installed.body?.error ?? installed.body?.application))
   check('the page gates ran, and the page is built in the profile', typeof installed.body?.page === 'string' && existsSync(join(installed.body.page, 'index.html')), JSON.stringify(installed.body?.page))
+  // The seed install reads this file: a canvas without it is from before the contract, and installs again (contract.existing).
+  check('the bundle keeps the output types beside its code', existsSync(join(String(installed.body?.page), '..', 'returns.json')), JSON.stringify(installed.body?.page))
   check('the only warning is the skipped render check of a CLI host', warnings.length === 1 && warnings[0].includes('skipped'), JSON.stringify(warnings))
 
   const described = await tool('widget_describe', { slug: SLUG })
