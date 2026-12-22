@@ -1,5 +1,5 @@
 /**
- * The focus of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows). When Details of
+ * The focus of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows). When a click on
  * a row opens the detail, the focus goes to Back of the detail. When Back closes the detail, the focus goes to the body
  * of the row.
  * Run: corepack pnpm exec vitest run --root berberine/shell
@@ -46,9 +46,9 @@ describe('main_widget.widgets: the focus of the detail', () => {
     act(() => { root.render(h(CallProvider, { tools }, h(WidgetBoard, { widgets, onChanged: () => {} }))) })
     mounted = { root, node }
     const row = () => node.querySelector('[data-brne=widget-row][data-slug="second"]')
-    const details = row().querySelector('[data-brne=details]')
-    details.focus()
-    await click(details)
+    const body = row().querySelector('[data-brne=row-toggle]')
+    body.focus()
+    await click(body)
     expect(row().dataset.open).toBe('true')
     expect(document.activeElement).toBe(row().querySelector('[data-brne=detail-back]'))
     await click(row().querySelector('[data-brne=detail-back]'))
