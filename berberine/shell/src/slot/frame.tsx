@@ -149,7 +149,7 @@ export function SlotFrame({ data, id = 'main', hint = HINT, className }: SlotFra
           ))}
         </div>
       )}
-      {drawing !== undefined && drawing.validated !== true
+      {drawing !== undefined && !drawing.validated
         ? <Repair drawing={drawing} />
         : <Live drawing={drawing} rev={rev} seenRev={view?.seen.rev ?? rev} id={id} hint={hint} />}
     </section>
