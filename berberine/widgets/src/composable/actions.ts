@@ -38,6 +38,8 @@ export interface SlotScope {
 export interface SlotAction<A = unknown> {
   readonly name: string
   readonly kind: ActionKind
+  /** What the action does, in one line (`contract.description`). */
+  readonly description: string
   readonly args?: z.ZodType<A>
   handler(args: A, w: SlotScope): unknown
 }
@@ -177,9 +179,9 @@ const define = <A>(action: SlotAction<A>): SlotAction => action
  */
 function queries(env: SlotEnv, kit: Kit, about: string): SlotAction[] {
   return [
-    define({ name: 'get', kind: 'query', handler: (_args: unknown, w) => ({ ...kit.read(w.state), ports: [...kit.ports] }) }),
+    define({ name: 'get', kind: 'query', description: 'Give the ports, the value of each port, the readings, and each slot with its drawings and rev.', handler: (_args: unknown, w) => ({ ...kit.read(w.state), ports: [...kit.ports] }) }),
     define({
-      name: 'guide', kind: 'query',
+      name: 'guide', kind: 'query', description: 'Give the text that tells what the widget is, its ports, and the parts to draw with. Read it before draw.',
       handler: () => ({ guide: guideText(about, kit.ports, kit.slots, env.catalog.ok ? env.catalog.partsGuide : unavailableText(env.catalog.reason)) }),
     }),
   ]
@@ -197,16 +199,16 @@ function valueWrites(kit: Kit): SlotAction[] {
   }
   return [
     define({
-      name: 'set', kind: 'mutation',
+      name: 'set', kind: 'mutation', description: 'Set one or more ports to new values. The other ports keep their values. A number out of the range goes to the end of the range.',
       args: z.object({ values: z.record(z.string(), z.unknown()) }).describe('set one or more ports. A number out of the range goes to the end of the range. It answers all the values and valuesRev'),
       handler: ({ values }, w) => {
         const fitted = fitAll(kit.ports, values)
         return write(w, (now) => ({ ...now, ...fitted }))
       },
     }),
-    define({ name: 'reset', kind: 'mutation', handler: (_args: unknown, w) => write(w, () => startValues(kit.ports)) }),
+    define({ name: 'reset', kind: 'mutation', description: 'Set each port back to its start value. The drawings stay.', handler: (_args: unknown, w) => write(w, () => startValues(kit.ports)) }),
     define({
-      name: 'measured', kind: 'mutation',
+      name: 'measured', kind: 'mutation', description: 'Only for the page: store what the engine measures now. An agent does not call it.',
       args: z.object({ readings: z.record(z.string().max(40), z.string().max(80)) }).describe('only for the page: what the engine measures now'),
       handler: async ({ readings }, w) => {
         kit.current(w.state)
@@ -221,7 +223,7 @@ function valueWrites(kit: Kit): SlotAction[] {
 function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
   return [
     define({
-      name: 'draw', kind: 'mutation',
+      name: 'draw', kind: 'mutation', description: 'Show new controls in a slot from the whole program text, under a name. A draw of an old name replaces that drawing. To change a part, use edit.',
       args: z.object({ name: NAME.describe('a short title, for example "Dirty bass"'), screen: TEXT.describe('the OpenUI text of the controls, with a root statement'), slot: SLOT }).describe('draw controls in the slot. Call guide first'),
       handler: async ({ name, screen, slot }, w) => {
         readyCatalog(env.catalog)
@@ -237,7 +239,7 @@ function drawingWrites(env: SlotEnv, kit: Kit): SlotAction[] {
       },
     }),
     define({
-      name: 'edit', kind: 'mutation',
+      name: 'edit', kind: 'mutation', description: 'Change a part of the open drawing: send only the statements that change or are new. For a whole new drawing, use draw.',
       args: z.object({ change: TEXT.describe('only the statements that change or are new'), rev: z.number().int().optional().describe('the rev of your last draw or edit: the edit is refused when the slot changed since'), slot: SLOT }).describe('change a part of the open drawing'),
       handler: async ({ change, rev, slot }, w) => {
         const catalog = readyCatalog(env.catalog)
@@ -272,14 +274,14 @@ function slotWrites(kit: Kit): SlotAction[] {
   }
   return [
     define({
-      name: 'open', kind: 'mutation', args: z.object({ name: NAME, slot: SLOT }).describe('show an earlier drawing again'),
+      name: 'open', kind: 'mutation', description: 'Show an earlier drawing of the slot again, by its name.', args: z.object({ name: NAME, slot: SLOT }).describe('show an earlier drawing again'),
       handler: ({ name, slot }, w) => change(w, slot, (view) => {
         named(view, name)
         return { ...view, open: name, rev: view.rev + 1 }
       }),
     }),
     define({
-      name: 'drop', kind: 'mutation', args: z.object({ name: NAME, slot: SLOT }).describe('take a drawing away'),
+      name: 'drop', kind: 'mutation', description: 'Take a drawing out of the slot, by its name. When it was open, the newest other drawing opens.', args: z.object({ name: NAME, slot: SLOT }).describe('take a drawing away'),
       handler: ({ name, slot }, w) => change(w, slot, (view) => {
         named(view, name)
         const drawings = view.drawings.filter((one) => one.name !== name)
@@ -287,7 +289,7 @@ function slotWrites(kit: Kit): SlotAction[] {
       }),
     }),
     define({
-      name: 'seen', kind: 'mutation',
+      name: 'seen', kind: 'mutation', description: 'Only for the page: store what the page found when it drew the slot. An agent does not call it.',
       args: z.object({ rev: z.number().int(), errors: z.array(z.string().max(400)).max(20), slot: SLOT }).describe('only for the page: what the page found when it drew the slot. A rev that is not the rev of the slot changes nothing'),
       handler: async ({ rev, errors, slot }, w) => {
         const id = kit.slot(slot)

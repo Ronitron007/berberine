@@ -24,7 +24,7 @@ import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
-import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
+import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -224,6 +224,8 @@ export interface WidgetScope<S> extends AttentionScope {
 /** One action of a widget. `args` is checked before the queue. */
 export interface WidgetAction<S, A = unknown> {
   name: string
+  /** What the action does, in one line of 1 to 300 characters (`contract.description`). The install gates require it. */
+  description?: string
   kind: 'query' | 'mutation'
   /** A shared query accepts {} and publishes its result to subscribing widgets. */
   shared?: boolean
@@ -368,6 +370,8 @@ export type WindowCaller = 'operator' | 'agent'
 export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]> {
   slug: string
   title: string
+  /** What the widget is for, in one line of 1 to 300 characters (`contract.about`). The install gates require it. */
+  about?: string
   /**
    * The seed OpenUI Lang text. A stored program wins over it until the seed changes: the seed hash in the program record
    * then differs (`widget_fv.install` for an agent row, `main_widget.seed` for a built-in row).
@@ -392,6 +396,8 @@ export interface WidgetDef<S, T extends readonly unknown[] = readonly unknown[]>
 export interface WidgetActionDescription {
   shared?: true
   name: string
+  /** What the action does (`contract.description`), or null when the definition has no such line. */
+  description: string | null
   kind: 'query' | 'mutation'
   /** The JSON Schema of `args` (from `z.toJSONSchema`), or null when the action takes no args schema. */
   args: unknown
@@ -401,6 +407,10 @@ export interface WidgetActionDescription {
 
 /** The answer of `describe()`. */
 export interface WidgetDescription extends WidgetSummary {
+  /** What the widget is for (`contract.about`), or null when the definition has no such line. A widget that is off has none. */
+  about?: string | null
+  /** Each missing author line, `about` or `<action>.description` (`contract.existing`). Absent when none is missing. */
+  gaps?: string[]
   subscriptions?: Subscription[]
   actions: WidgetActionDescription[]
   /** The component set of the program (`main_widget.catalog`). Only a live widget has it: a failed or off widget has no definition. */
@@ -537,6 +547,7 @@ interface Registration {
   subscriptions: Subscription[]
   slug: string
   title: string
+  about: string | null
   program: string
   catalog: string
   /**
@@ -704,7 +715,7 @@ function buildRegistration(def: WidgetDef<unknown>): Registration {
   }
   const subscriptions = checkSubscriptions(def.slug, def.actions, def.subscriptions)
   const window = windowDefaults(def.slug, def.window)
-  return { subscriptions, slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
+  return { subscriptions, slug: def.slug, title: def.title, about: contractLine(def.about), program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, window, initialState: def.initialState, timeoutMs: def.timeoutMs, actions }
 }
 
 const hashOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -2173,13 +2184,19 @@ export function apply(ctx: Context, config: Config): void {
     const refused = off.get(slug)
     if (refused !== undefined && !widgets.has(slug)) return { ...offSummary(slug, refused), actions: [] }
     const entry = liveEntry(slug)
+    const { about, actions } = entry.registration
+    // contract.existing: a definition from before the author lines keeps running, and the answer names each gap.
+    const gaps = contractGaps({ about, actions: [...actions.values()] })
     return {
       ...summary(entry),
+      about,
+      ...(gaps.length === 0 ? {} : { gaps }),
       catalog: entry.registration.catalog,
       ...(entry.registration.subscriptions.length ? { subscriptions: structuredClone(entry.registration.subscriptions) } : {}),
-      actions: [...entry.registration.actions.values()].map((action) => ({
+      actions: [...actions.values()].map((action) => ({
         ...(action.shared === true ? { shared: true as const } : {}),
         name: action.name,
+        description: contractLine(action.description),
         kind: action.kind,
         args: action.args === undefined ? null : z.toJSONSchema(action.args),
         timeoutMs: timeoutOf(entry, action),
@@ -2315,7 +2332,7 @@ export function apply(ctx: Context, config: Config): void {
   const isolation = createIsolation(ctx, {
     hold(slugs, row, reason, fiber) {
       const disposers = slugs.filter((slug) => !widgets.has(slug)).map((slug) => add({
-        slug, subscriptions: [], title: slug, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
+        slug, subscriptions: [], title: slug, about: null, program: '', catalog: DEFAULT_CATALOG, window: WINDOW_DEFAULTS, initialState: null, timeoutMs: undefined, actions: new Map(), row, agent: isAgentRow(row),
       }, undefined, () => fiber !== undefined && isBuiltInRow(ctx, fiber), reason))
       return async () => { for (const dispose of disposers) await dispose() }
     },

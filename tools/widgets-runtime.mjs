@@ -19,6 +19,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { pinnedExpression } from './in-host.mjs'
 import { subscriptions } from './widget-subscriptions-check.mjs'
+import { definitionChecks } from './widgets-definition-checks.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const work = await mkdtemp(join(process.env.WIDGETS_RUNTIME_TMP ?? tmpdir(), 'widgets-runtime-'))
@@ -332,8 +333,7 @@ async function firstHost(host) {
     const outs = await Promise.all([1, 2, 3].map(() => wc.ctx.widgets.call('check', 'add', {}, { caller: 'check', requestId: 'same' })))
     return { before, after: wc.ctx.widgets.get('check').data.n, revs: outs.map((o) => o.rev), replayed: outs.filter((o) => o.replayed === true).length }`)
   check('3 parallel calls with one requestId run once; two are replayed', parallel.after === parallel.before + 1 && parallel.replayed === 2 && new Set(parallel.revs).size === 1, JSON.stringify(parallel))
-  const conflict = await host.inspector.run(`try { wc.ctx.widgets.register(wc.def); return null } catch (error) { return { code: error.code, status: error.status } }`)
-  check('conflict 409 on a second live register', conflict?.code === 'conflict' && conflict.status === 409, JSON.stringify(conflict))
+  await definitionChecks(host, check)
 
   // update() and setProgram() from a plugin, the change feed, and the program frame.
   const cursor = await host.inspector.run(`return wc.ctx.widgets.cursor()`)

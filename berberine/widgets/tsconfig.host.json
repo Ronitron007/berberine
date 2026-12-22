@@ -9,6 +9,7 @@
     "src/attention.ts",
     "src/composable/actions.ts",
     "src/composable/catalog.ts",
+    "src/composable/contract.ts",
     "src/composable/index.ts",
     "src/composable/normalize.ts",
     "src/composable/patch.ts",

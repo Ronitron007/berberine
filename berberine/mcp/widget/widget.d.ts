@@ -32,6 +32,11 @@ declare module 'berberine:widget' {
     /** Letters, digits, and `_`. It starts with a letter. */
     name: string
     kind: 'query' | 'mutation'
+    /**
+     * One line, 1 to 300 characters: what the action does. When two actions look alike, say what makes this one
+     * different. An agent reads it before it calls the action.
+     */
+    description: string
     /** Only for a query accepting {}. Other widgets can subscribe to its result. */
     shared?: boolean
     /** The zod schema of the args. The runtime checks the args before the call. */
@@ -85,6 +90,8 @@ declare module 'berberine:widget' {
     /** Lowercase letters, digits, and `-`. At most 63 characters. */
     slug: string
     title: string
+    /** One line, 1 to 300 characters: what the widget is for, and when to use it. An agent reads it before it uses the widget. */
+    about: string
     /** The short text that puts the component of the page in the window. See "The program of the widget". */
     program: string
     /**

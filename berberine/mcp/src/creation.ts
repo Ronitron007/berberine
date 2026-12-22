@@ -27,6 +27,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
+import { CONTRACT_GAP, testNextStep } from './gate-next-step.ts'
 import { endlessLoops } from './loop-check.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, pageNextStep, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
@@ -525,6 +526,9 @@ function relativize(report: GateReport, staging: string): GateReport {
   return { ...report, diagnostics: report.diagnostics.map(strip), warnings: report.warnings.map(strip) }
 }
 
+/** The type error of a definition with no `about` or an action with no `description` (`contract.existing`). */
+const MISSING_LINE = /Property '(?:about|description)' is missing in type/
+
 /** The outcome of the gates: the compiled bundle text and its widget, or the gate that refused it. */
 export interface GatesOutcome {
   gates: GateReport[]
@@ -558,7 +562,14 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
     if (!compiled.ok) return { gates }
     const linted = relativize(await lintGate(staging, configs, inputs), staging)
     gates.push(linted)
-    if (!linted.ok) return { gates }
+    if (!linted.ok) {
+      // contract.existing: the type error of a missing author line gives a position, not the action. When the lint gate
+      // found nothing else, the test run names each gap.
+      const gap = linted.diagnostics.every((line) => MISSING_LINE.test(line))
+        ? (await testGate(staging)).report.diagnostics.find((line) => CONTRACT_GAP.test(line))
+        : undefined
+      return { gates: gap === undefined ? gates : [compiled, { ...linted, diagnostics: [gap, ...linted.diagnostics] }] }
+    }
     const code = await readFile(join(staging, 'out', 'index.js'), 'utf8')
     const { report, widget, answers } = await testGate(staging)
     gates.push(relativize(report, staging))
@@ -625,16 +636,6 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
 }
 
 const isPageGate = (gate: GateName): gate is PageGateName => gate.startsWith('page-')
-
-/**
- * window_manager.defaults (gate_gap_misleads_agent): the next step when the test run refused the field `window` of the
- * definition. The limits are those of `window_manager.provisional`.
- */
-const WINDOW_NEXT_STEP = 'Fix the field window of the widget definition in src/index.ts. layer is "top" or "normal". width and height are whole numbers of points from 80 to 4096. resizable is true or false. chip is the name of one key of the state, a non-empty string. icon is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji. color is a hex colour "#RRGGBB", such as "#3A7BD5". window takes no other field. Then call widget_install again with the same folder. Nothing was installed.'
-
-/** The next step of a refusal of a gate that is not a page gate, or undefined for the default next step. */
-const testNextStep = (diagnostics: readonly string[]): string | undefined =>
-  diagnostics.some((line) => /widgets: [a-z0-9-]+: window[ .]/.test(line)) ? WINDOW_NEXT_STEP : undefined
 
 /** The diagnostics of a plugin manager result. */
 function resultDiagnostics(result: ChangeResult): string[] {

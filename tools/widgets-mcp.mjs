@@ -38,6 +38,7 @@ import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
+import { describeChecks } from './widgets-definition-checks.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -405,7 +406,7 @@ async function main() {
       actions.get('get')?.kind === 'query' && actions.get('add')?.kind === 'mutation' && addArgs?.type === 'object' && addArgs?.properties?.by?.type === 'number',
       JSON.stringify(described?.actions))
     check('widget_describe gives no source for the built-in widget sample', described !== null && !Object.hasOwn(described, 'source'), JSON.stringify(described?.source))
-    check('widget_describe gives the contract and no state: no rev and no state (contract.describe)', described !== null && !Object.hasOwn(described, 'state') && !Object.hasOwn(described, 'rev'), JSON.stringify(Object.keys(described ?? {})))
+    describeChecks(described, check)
     const read = body(await client.callTool({ name: 'widget_changes', arguments: { slug: 'sample' } }))
     check('widget_changes with slug and no since gives the state, the rev, and a cursor (contract.changes_tool)',
       read?.slug === 'sample' && typeof read?.state?.count === 'number' && typeof read?.rev === 'number' && typeof read?.cursor === 'string' && !Object.hasOwn(read, 'changes'), JSON.stringify(read))

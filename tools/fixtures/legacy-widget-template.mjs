@@ -47,17 +47,19 @@ export function apply(ctx: WidgetContext): void {
   ctx.widgets.register({
     slug: SLUG,
     title: '__TITLE__',
+    about: 'A widget for a check of berberine.',
     program: PROGRAM,
     initialState: { count: 0 } satisfies State as State,
     actions: [
-      { name: 'get', kind: 'query', handler: (_args, w) => w.state },
+      { name: 'get', kind: 'query', description: 'Give the count.', handler: (_args, w) => w.state },
       {
         name: 'add',
         kind: 'mutation',
+        description: 'Add by to the count.',
         args: z.object({ by: z.number().int().default(1) }),
         handler: ({ by }, w) => w.update((state) => ({ count: state.count + by })),
       },
-      { name: 'reset', kind: 'mutation', handler: (_args, w) => w.update(() => ({ count: 0 })) },
+      { name: 'reset', kind: 'mutation', description: 'Set the count back to 0.', handler: (_args, w) => w.update(() => ({ count: 0 })) },
     ],
   })
 }
