@@ -17,9 +17,9 @@
  * @module berberine-switcher
  */
 import { fileURLToPath } from 'node:url'
-import { app, BrowserWindow, ipcMain, screen, type IpcMainEvent } from 'electron'
+import { BrowserWindow, ipcMain, screen, type IpcMainEvent } from 'electron'
 import { parseSwitcherCommand, SWITCHER_PAGE_PATH, WIDGET_SWITCHER_IPC, type SwitcherItem, type SwitcherMessage } from './berberine-switcher-protocol.ts'
-import { frontWindow } from './berberine-window-front.ts'
+import { activateFor, frontWindow } from './berberine-window-front.ts'
 import type { ScreenPoint } from './berberine-window-place.ts'
 import {
   FocusOrder, openSelection, stepSelection, switcherLayout, switcherList, type SwitcherStep, type SwitcherWidget,
@@ -48,7 +48,7 @@ export function bringWidget(window: BrowserWindow | undefined, pick: boolean): v
     window.focus()
     return
   }
-  if (process.platform === 'darwin') app.focus({ steal: true })
+  activateFor(window)
   frontWindow(window)
 }
 
