@@ -163,6 +163,9 @@ export interface MainWidget {
   stalePage?: true
 }
 
+/** JSON data of another widget. Its type is not known here, and the result check of `main` does not look into it (`contract.returns`). */
+type JsonData = object | string | number | boolean | null
+
 /**
  * The detail view of one widget (`main_widget.refresh.tiles`): the answer of the query `widget`. A field that needs a
  * live widget is absent when it is not live.
@@ -172,11 +175,11 @@ export interface MainWidgetDetail {
   /** The component set of the program. Live widgets only. */
   catalog?: string
   /** The stored state and its rev. Absent when storage has no state for the slug. */
-  state?: { rev: number, data: unknown }
+  state?: { rev: number, data: JsonData }
   /** The stored program rev. The query `program` gives the text. Absent when storage has no program. */
   program?: { rev: number }
-  /** The actions with their kind, args JSON Schema, and timeout. Live widgets only. */
-  actions?: WidgetActionDescription[]
+  /** The actions with their kind, args JSON Schema, and timeout. Live widgets only. The tab does not show `returns`. */
+  actions?: (Omit<WidgetActionDescription, 'args' | 'returns'> & { args: JsonData })[]
   /** The folder that an agent widget was installed from (`modes.source`). */
   source?: string
   /** The plugin rows of the widget. An agent widget can have two during a replace (`widget_fv.replace`). */
@@ -574,9 +577,9 @@ export function apply(ctx: Context): void {
     return {
       slug,
       ...(live?.catalog === undefined ? {} : { catalog: live.catalog }),
-      ...(state === undefined ? {} : { state }),
+      ...(state === undefined ? {} : { state: { rev: state.rev, data: state.data as JsonData } }),
       ...(program === undefined ? {} : { program: { rev: program.rev } }),
-      ...(live === undefined ? {} : { actions: live.actions }),
+      ...(live === undefined ? {} : { actions: live.actions.map(({ returns: _returns, args, ...action }) => ({ ...action, args: args as JsonData })) }),
       ...(source === undefined ? {} : { source }),
       rows: rowsOfSlug(slug, rows).map(rowOf),
       look: host(() => records.windowData(slug)).look,

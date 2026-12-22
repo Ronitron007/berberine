@@ -2,9 +2,9 @@
  * Widget creation (`widget_phase2.creation`): the gates and the install through the plugin manager.
  *
  * `install(dir)` copies `dir/src` into a throwaway staging folder and runs the gates there:
- * compile (esbuild), lint with a type check (oxlint, type-aware, with the widget type file), and a
- * test run in a throwaway process. Code that fails a gate never reaches the host. A bundle that
- * passes is written into a folder that the profile owns, `<profile>/berberine-widgets/<slug>`,
+ * compile (esbuild), lint with a type check (oxlint, type-aware, with the widget type file), output (the return types of
+ * the handlers, `output-gate.ts`), and a test run in a throwaway process. Code that fails a gate never reaches the host. A
+ * bundle that passes is written into a folder that the profile owns, `<profile>/berberine-widgets/<slug>`,
  * and the plugin manager installs that folder; `hmr` applies it at once. A second install of one
  * slug installs the new bundle under the other agent package name of the slug, in its own folder
  * (`widget_fv.replace`). The new version waits as the standby of the old one. The old bundle goes
@@ -28,6 +28,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
 import { endlessLoops } from './loop-check.ts'
+import { OUTPUT_NEXT_STEP, outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, pageNextStep, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
@@ -89,7 +90,7 @@ export interface PageState {
 }
 
 /** One gate of `widget_phase2.creation.gates`, in order, then the page gates of `agent_library.build_gate.gates`. */
-export type GateName = 'compile' | 'lint' | 'test' | PageGateName
+export type GateName = 'compile' | 'lint' | 'output' | 'test' | PageGateName
 
 /** The report of one gate. */
 export interface GateReport {
@@ -209,6 +210,7 @@ interface Toolchain {
   tsgolint: string
   zod: string
   child: string
+  outputChild: string
   widgetTypes: string
   template: string
   /** The page folder of the template: the fixed files, and the example child and library. */
@@ -251,6 +253,8 @@ function tools(): Toolchain {
     tsgolint: physicalPath(tsgolintRequire.resolve(`@oxlint-tsgolint/${process.platform}-${process.arch}/${binary}`)),
     zod: physicalPath(dirname(require.resolve('zod/package.json'))),
     child: join(asarRoot, 'lib', 'testrun-child.js'),
+    // It runs from `app.asar.unpacked`, so TypeScript finds its library type files on the disk.
+    outputChild: join(unpackedRoot, 'lib', 'output-child.js'),
     widgetTypes: join(unpackedRoot, 'widget', 'widget.d.ts'),
     template: join(unpackedRoot, 'widget', 'template', 'src', 'index.ts'),
     pageTemplate: join(unpackedRoot, 'widget', 'template', 'page'),
@@ -430,7 +434,7 @@ function queryAnswers(report: TestRunReport, slug: string): Record<string, Rende
 }
 
 /** Run the compiled bundle in a throwaway process. Gives the report, the one registered widget, and its query answers. */
-async function testGate(staging: string): Promise<{ report: GateReport, widget: TestRunWidget | undefined, answers: Record<string, RenderAnswer> }> {
+async function testGate(staging: string): Promise<{ report: GateReport, run: TestRunReport | undefined, widget: TestRunWidget | undefined, answers: Record<string, RenderAnswer> }> {
   const started = performance.now()
   const t = tools()
   const child = spawn(process.execPath, [`--max-old-space-size=${String(TEST_HEAP_MB)}`, t.child, join(staging, 'out', 'index.js'), String(TEST_WINDOW_MS)], {
@@ -500,7 +504,7 @@ async function testGate(staging: string): Promise<{ report: GateReport, widget: 
   const ok = diagnostics.length === 0
   const widget = ok ? result?.widgets[0] : undefined
   const answers = result === undefined || widget === undefined ? {} : queryAnswers(result, widget.slug)
-  return { report: { gate: 'test', ok, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings }, widget, answers }
+  return { report: { gate: 'test', ok, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings }, run: result, widget, answers }
 }
 
 /**
@@ -530,6 +534,7 @@ export interface GatesOutcome {
   gates: GateReport[]
   code?: string
   widget?: TestRunWidget
+  returns?: WidgetReturns
   /** The build `page-<hash>` of a bundle with `page/`, in the folder of the slug. */
   page?: { name: string, reused: boolean }
 }
@@ -541,7 +546,7 @@ export interface PageRoots {
 }
 
 /**
- * Run the three gates on `dir/src/index.ts`, then the page gates when `dir` has `page/`. The first failed gate stops
+ * Run the four gates on `dir/src/index.ts`, then the page gates when `dir` has `page/`. The first failed gate stops
  * the run. `renderCheck` runs the render check of the page; without it, that check is skipped with a warning.
  * `kit` gives the packages of the page gates (`kit.gates`).
  * @throws {CreationError} `bad-source` when the folder has no `src/index.ts`, or `kit-unavailable` when `dir` has
@@ -560,17 +565,21 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
     gates.push(linted)
     if (!linted.ok) return { gates }
     const code = await readFile(join(staging, 'out', 'index.js'), 'utf8')
-    const { report, widget, answers } = await testGate(staging)
+    const t = tools()
+    const { report: outputReport, types } = await outputGate(staging, configs.tsconfig, t.outputChild)
+    gates.push(relativize(outputReport, staging))
+    if (!outputReport.ok || types === undefined) return { gates }
+    const { report, run, widget, answers } = await testGate(staging)
     gates.push(relativize(report, staging))
     if (widget === undefined) return { gates }
-    if (!await hasPage(dir)) return { gates, code, widget }
+    const returns = registeredReturns(types, run?.actions ?? [], widget.slug)
+    if (!await hasPage(dir)) return { gates, code, widget, returns }
     const packages = await pageKit(kit)
-    const t = tools()
     const page = await runPageGates(dir, { slug: widget.slug, program: widget.program, catalog: widget.catalog, answers }, { oxlint: t.oxlint, tsgolint: t.tsgolint }, renderCheck,
       { slugDir: pages.slugDir(widget.slug), stagingRoot: pages.stagingRoot }, packages)
     gates.push(...page.gates)
     if (page.build === undefined) return { gates }
-    return { gates, code, widget, page: page.build }
+    return { gates, code, widget, returns, page: page.build }
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
@@ -606,7 +615,7 @@ async function clearFolder(folder: string, keepPage: boolean): Promise<void> {
  * Write a complete bundle folder. With `keepPage`, the pages of the slug stay. With `disabled`, the row of the bundle
  * starts off (main_widget.widgets: the operator turned the slug off).
  */
-async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, source: string, keepPage: boolean, disabled: boolean): Promise<void> {
+async function writeBundle(folder: string, name: string, widget: TestRunWidget, code: string, returns: WidgetReturns, source: string, keepPage: boolean, disabled: boolean): Promise<void> {
   await clearFolder(folder, keepPage)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'package.json'), `${JSON.stringify({
@@ -619,6 +628,7 @@ async function writeBundle(folder: string, name: string, widget: TestRunWidget, 
     dsh: { bundle: { patch: './cordis.patch.yml' } },
   }, null, 2)}\n`)
   await writeFile(join(folder, 'index.js'), code)
+  await writeFile(join(folder, RETURNS_FILE), JSON.stringify(returns))
   await writeFile(join(folder, 'cordis.patch.yml'), patchText(name, disabled))
   const meta: WidgetMeta = { slug: widget.slug, source, installedAt: new Date().toISOString() }
   await writeFile(join(folder, META_FILE), `${JSON.stringify(meta, null, 2)}\n`)
@@ -633,8 +643,8 @@ const isPageGate = (gate: GateName): gate is PageGateName => gate.startsWith('pa
 const WINDOW_NEXT_STEP = 'Fix the field window of the widget definition in src/index.ts. layer is "top" or "normal". width and height are whole numbers of points from 80 to 4096. resizable is true or false. chip is the name of one key of the state, a non-empty string. icon is { lucide: "<name>" } with the name of a Lucide icon, such as "bell", or { glyph: "<text>" } with one or two characters of letters, digits, or marks, at most 8 code points in all, not an emoji. color is a hex colour "#RRGGBB", such as "#3A7BD5". window takes no other field. Then call widget_install again with the same folder. Nothing was installed.'
 
 /** The next step of a refusal of a gate that is not a page gate, or undefined for the default next step. */
-const testNextStep = (diagnostics: readonly string[]): string | undefined =>
-  diagnostics.some((line) => /widgets: [a-z0-9-]+: window[ .]/.test(line)) ? WINDOW_NEXT_STEP : undefined
+const hostNextStep = (gate: GateName, diagnostics: readonly string[]): string | undefined =>
+  gate === 'output' ? OUTPUT_NEXT_STEP : diagnostics.some((line) => /widgets: [a-z0-9-]+: window[ .]/.test(line)) ? WINDOW_NEXT_STEP : undefined
 
 /** The diagnostics of a plugin manager result. */
 function resultDiagnostics(result: ChangeResult): string[] {
@@ -1102,12 +1112,12 @@ export class WidgetInstaller {
 
   private async installGated(dir: string, expected: string | undefined, outcome: GatesOutcome): Promise<InstallOutcome> {
     const failed = outcome.gates.find((gate) => !gate.ok)
-    if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined) {
+    if (failed !== undefined || outcome.widget === undefined || outcome.code === undefined || outcome.returns === undefined) {
       const gate = failed?.gate ?? 'test'
-      const nextStep = isPageGate(gate) ? pageNextStep(gate, failed?.diagnostics ?? []) : testNextStep(failed?.diagnostics ?? [])
+      const nextStep = isPageGate(gate) ? pageNextStep(gate, failed?.diagnostics ?? []) : hostNextStep(gate, failed?.diagnostics ?? [])
       throw new CreationError('gate-failed', `the ${gate} gate refused the bundle; nothing was installed`, { gate, diagnostics: failed?.diagnostics ?? ['the test run found no widget'], ...(nextStep === undefined ? {} : { nextStep }) })
     }
-    const { widget, code } = outcome
+    const { widget, code, returns } = outcome
     const { slug } = widget
     if (expected !== undefined && slug !== expected) throw new CreationError('slug-changed', `the source now registers ${JSON.stringify(slug)}, not ${JSON.stringify(expected)}`)
     const warnings = outcome.gates.flatMap((gate) => gate.warnings)
@@ -1148,7 +1158,7 @@ export class WidgetInstaller {
     const folder = this.folderOfName(slug, name)
     // main_widget.widgets: the operator turned the slug off in the main widget. The new row starts off.
     const off = (await this.turnedOffSlugs()).has(slug)
-    await writeBundle(folder, name, widget, code, dir, folder === this.folderOf(slug), off)
+    await writeBundle(folder, name, widget, code, returns, dir, folder === this.folderOf(slug), off)
 
     // widget_fv.install: the program record before the load. A standby writes no seed, so only the load of a first
     // install, or a user edit through the live old version, can change it during the install.

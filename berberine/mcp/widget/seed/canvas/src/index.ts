@@ -12,8 +12,8 @@ import { z } from 'zod'
 
 const SLUG = 'canvas'
 
-type Props = Record<string, unknown>
-interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: number, y?: number, rot?: number, z?: number, props?: Props, src?: string, w?: number, h?: number, [k: string]: unknown }
+type Props = Record<string, string | number | boolean | object | null | undefined>
+interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: number, y?: number, rot?: number, z?: number, props?: Props, src?: string, w?: number, h?: number, [k: string]: Props[string] }
 interface Board {
   records: Record<string, Rec>
   nextId: number
@@ -363,7 +363,7 @@ const ShapeRecord = z.looseObject({
   z: z.number().optional(),
   props: z.looseObject({ color: z.string().refine((value) => value in PALETTE, { message: `give one of ${Object.keys(PALETTE).join(', ')}` }).optional() }),
 }).superRefine((record, ctx) => {
-  const props: Props = record.props
+  const props: Record<string, unknown> = record.props
   const need = (key: string, kind: 'number' | 'string'): void => {
     if (typeof props[key] !== kind) ctx.addIssue({ code: 'custom', path: ['props', key], message: `a ${record.type} needs props.${key} as a ${kind}` })
   }

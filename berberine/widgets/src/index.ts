@@ -18,6 +18,7 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
+import { readReturns, resultCheck, type ResultCheck, type WidgetReturns } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipOfState, windowDataOf } from './window-data.ts'
@@ -178,6 +179,8 @@ export const WIDGET_ERROR_STATUS = {
   'unknown-action': 404,
   'invalid-args': 422,
   'handler-error': 500,
+  // contract.returns: the result does not match the return type of the handler, so the call stored nothing.
+  'bad-result': 500,
   'timeout': 504,
   // widget_fv.action: the timeout fired after a write of the call landed. The error has the new rev.
   'timeout-after-write': 504,
@@ -395,6 +398,11 @@ export interface WidgetActionDescription {
   kind: 'query' | 'mutation'
   /** The JSON Schema of `args` (from `z.toJSONSchema`), or null when the action takes no args schema. */
   args: unknown
+  /**
+   * The JSON Schema of the result, from the return type of the handler (`contract.returns`). A `$ref` points into `$defs`
+   * of the answer. Null for a bundle from before `contract.returns`.
+   */
+  returns: Record<string, unknown> | null
   /** The timeout that applies: the action value, else the widget value, else 5 s. */
   timeoutMs: number
 }
@@ -403,6 +411,8 @@ export interface WidgetActionDescription {
 export interface WidgetDescription extends WidgetSummary {
   subscriptions?: Subscription[]
   actions: WidgetActionDescription[]
+  /** The named types that `returns` of the actions refer to (`contract.returns`). Absent when there is none. */
+  $defs?: Record<string, Record<string, unknown>>
   /** The component set of the program (`main_widget.catalog`). Only a live widget has it: a failed or off widget has no definition. */
   catalog?: string
 }
@@ -547,6 +557,8 @@ interface Registration {
   initialState: unknown
   timeoutMs: number | undefined
   actions: Map<string, WidgetAction<unknown>>
+  /** contract.returns: the output types of the bundle, and the check of a result against them. */
+  output?: { types: WidgetReturns, check: ResultCheck }
   /** The widget row that registered it; its code runs in the blame store of that row. */
   row?: string
   /** True when the row is the row of an agent bundle, `berberine-agent-<slug>` or its second name (widget_fv.replace). */
@@ -761,7 +773,10 @@ export class WidgetsService extends Service {
     if (row !== undefined) {
       registration.row = row
       registration.agent = agentRow(this.ctx.fiber)
-      runtime.track(row, callerRoot(), registration.slug)
+      const root = callerRoot()
+      const types = root === undefined ? undefined : readReturns(root)
+      if (types !== undefined) registration.output = { types, check: resultCheck(types) }
+      runtime.track(row, root, registration.slug)
     }
     // The Loader adds `entry` to the fiber of each row. A caller without a row is not built in.
     const fiber = this.ctx.fiber
@@ -1503,8 +1518,12 @@ export function apply(ctx: Context, config: Config): void {
    * commit_at_end.rules: the one commit of a mutation call, after its handler ended with success. It goes through
    * `writeNow`, so the commit point, the write mark, and `timeout-after-write` stay as widget_fv.action says.
    * A call with no `w.update` stores nothing, also when it read `w.state`.
+   * contract.returns: a `result` that does not match the return type of its handler is refused here, before the commit, so
+   * the call stores nothing. A query has no draft, and its result gets the same check.
    */
-  function commitDraft(entry: Entry, run: Run): Promise<unknown> {
+  function commitDraft(entry: Entry, run: Run, result: unknown): Promise<unknown> {
+    const mismatch = entry.registration.output?.check(String(run.action), result)
+    if (mismatch !== undefined) return Promise.reject(new WidgetError('bad-result', `the result of ${entry.slug}.${String(run.action)} does not match the return type of its handler, and nothing was stored: ${mismatch}`))
     const draft = run.draft
     const stored = draft?.changed !== true ? Promise.resolve(undefined) : store(entry, () => draft.data, run)
     return run.attention === true ? stored.then((value) => { attention.commit(entry.slug, run); return value }) : stored
@@ -1621,7 +1640,7 @@ export function apply(ctx: Context, config: Config): void {
         // commit_at_end.rules: the handler ended with success, so the draft goes to storage in one commit. A timeout
         // before its commit point refuses it (`timeout`), and a timeout after that point gives `timeout-after-write`.
         try {
-          await commitDraft(entry, run)
+          await commitDraft(entry, run, value)
         } catch (error) {
           if (aborted()) return timeout
           throw error
@@ -2173,6 +2192,7 @@ export function apply(ctx: Context, config: Config): void {
     const refused = off.get(slug)
     if (refused !== undefined && !widgets.has(slug)) return { ...offSummary(slug, refused), actions: [] }
     const entry = liveEntry(slug)
+    const types = entry.registration.output?.types
     return {
       ...summary(entry),
       catalog: entry.registration.catalog,
@@ -2182,8 +2202,10 @@ export function apply(ctx: Context, config: Config): void {
         name: action.name,
         kind: action.kind,
         args: action.args === undefined ? null : z.toJSONSchema(action.args),
+        returns: types?.returns[action.name] ?? null,
         timeoutMs: timeoutOf(entry, action),
       })),
+      ...(types === undefined || Object.keys(types.$defs).length === 0 ? {} : { $defs: types.$defs }),
     }
   }
 

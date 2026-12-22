@@ -23,6 +23,7 @@
     "src/isolation.ts",
     "src/look.ts",
     "src/records.ts",
+    "src/returns.ts",
     "src/storage-legacy.ts",
     "src/storage-migrate.ts",
     "src/storage-sqlite.ts",

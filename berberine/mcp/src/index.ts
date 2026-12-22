@@ -135,6 +135,7 @@ const NEXT_STEP: Record<ToolErrorCode, string> = {
   'unknown-action': 'Call widget_describe with this slug and retry with an exact action name.',
   'invalid-args': 'Fix args to match the action args schema from widget_describe, then retry.',
   'handler-error': 'The action threw and stored nothing. Do not retry unchanged. Tell the user the message.',
+  'bad-result': 'The action ran, but its result does not match its returns in widget_describe, so the call stored nothing. Do not retry unchanged. The handler, or a state from an older version of the widget, is wrong: fix the code in the source folder and call widget_reload, or tell the user the message.',
   'timeout': 'The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_changes with the slug before you retry.',
   'timeout-after-write': 'The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_changes with the slug before you start a new operation.',
   'busy': 'Other writes on this widget held the queue. This call did not run. Retry shortly.',
@@ -781,7 +782,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     }))
 
     mcp.registerTool('widget_describe', {
-      description: 'Describe one widget: its contract, the actions (name, kind, args JSON Schema, timeoutMs). It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
+      description: 'Describe one widget: its contract, the actions (name, kind, timeoutMs, and the JSON Schemas args and returns: what the action takes and gives back). It gives no state: read the state with widget_changes with the slug. For a widget that widget_install installed, `source` is the absolute folder of its files. Call it before widget_call on a widget you have not described.',
       inputSchema: lenient(describeInput),
       annotations: { readOnlyHint: true },
     }, tool(describeInput, async ({ slug }) => {

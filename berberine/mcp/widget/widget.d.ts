@@ -21,14 +21,13 @@ declare module 'berberine:widget' {
      * Ask for the eye of the user. Only a mutation can ask: in a query it throws, as a write does. The runtime stores the
      * request with the changes of the call when the handler ends with success. A throw or a timeout stores nothing. The
      * request acts only while the window is minimised: its item in the dock jiggles one time and keeps a dot until the
-     * window opens. While the dot shows, a request within 10 s of the last one does nothing. A window on screen
-     * shows nothing. Ask for an event that the user must see, not for each state change.
+     * window opens. Ask for an event that the user must see, not for each state change.
      */
     attention(): void
   }
 
-  /** One action. A user click and an agent call run the same action. */
-  export interface WidgetAction<S, A = unknown> {
+  /** One action. A user click and an agent call run the same action. R is what the handler gives back. */
+  export interface WidgetAction<S, A = unknown, R = unknown> {
     /** Letters, digits, and `_`. It starts with a letter. */
     name: string
     kind: 'query' | 'mutation'
@@ -38,17 +37,15 @@ declare module 'berberine:widget' {
     args?: z.ZodType<A>
     /** The call limit in ms. The default is 5000. */
     timeoutMs?: number
-    handler(args: A, w: WidgetScope<S>): unknown
+    handler(args: A, w: WidgetScope<S>): R
   }
 
   /**
    * The first window data of a new widget. The operator can change the layer, the lock, the place, and a size of a
-   * resizable window. A reinstall, a reload, or a Turn on keeps the window as it is: a change here applies only to a
-   * slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
+   * resizable window. A change here applies only to a slug that has no window yet. In the app, a header of 28 points with the title and the controls of the operator is
    * on top of the window. The page starts under the header, and the header never covers the page. `width` and `height`
    * are the size of the page. The header shows the title, so the page does not show the title again. The menu of the
-   * header opens over the top-right corner of the page, 184 by 106 points. Its Minimise puts the window in the dock at
-   * the right edge of the screen: on hover, its item shows the title and the value of the state key that `chip` names.
+   * header opens over the top-right corner of the page, 184 by 106 points.
    */
   export interface WidgetWindow {
     /** 'top': above each app window, on each desktop. 'normal': on one desktop, and app windows can cover it. Default 'top'. */
@@ -61,21 +58,19 @@ declare module 'berberine:widget' {
     resizable?: boolean
     /**
      * The name of one key of the state, for example 'count'. While the window is minimised, its item in the dock
-     * shows the live value of this key next to the title on hover. Without it, the item shows only the title. A
-     * reinstall can change it.
+     * shows the live value of this key next to the title on hover.
      */
     chip?: string
     /**
      * The icon of the widget on its tile and in the dock: `{ lucide: 'bell' }` with the name of a Lucide icon (see
      * lucide.dev/icons), or `{ glyph: 'Q' }` with one or two characters of letters, digits, or marks, at most 8 code
-     * points in all. An emoji is not a glyph. Default: a glyph of the first letter or digit of the title. A reinstall can
-     * change it. The choice of the operator in the Settings tab wins over it.
+     * points in all. An emoji is not a glyph. Default: a glyph of the first letter or digit of the title. The choice
+     * of the operator wins over it.
      */
     icon?: { lucide: string } | { glyph: string }
     /**
      * The colour of the square under the icon, a hex colour '#RRGGBB'. The icon is Ink or Flashbang, the one with the
-     * higher contrast. Default: a colour from a hash of the slug. A reinstall can change it. The choice of the operator
-     * wins over it.
+     * higher contrast. Default: a colour from a hash of the slug. The choice of the operator wins over it.
      */
     color?: string
   }
@@ -110,8 +105,7 @@ declare module 'berberine:widget' {
     update<S>(slug: string, fn: (state: S) => S, options?: { by?: string }): Promise<S>
     /**
      * Ask for the eye of the user outside a call, for example from a timer. It stores at once. In a handler, a request
-     * for the slug of the call is a part of the call, as w.attention() is. The limit of 10 s and the effect in the dock
-     * are those of w.attention().
+     * for the slug of the call is a part of the call, as w.attention() is.
      */
     attention(slug: string): Promise<void>
   }
@@ -175,6 +169,13 @@ declare module 'berberine:widget' {
     slots: Record<string, SlotView>
   }
 
+  type SlotAction<N extends string, R> = WidgetAction<SlotState, unknown, R> & { name: N }
+  export type SlotActions = [
+    SlotAction<'get', SlotState & { ports: Port[] }>, SlotAction<'guide', { guide: string }>,
+    SlotAction<'set' | 'reset', Promise<{ values: Values, valuesRev: number }>>, SlotAction<'measured' | 'seen', Promise<null>>,
+    SlotAction<'draw' | 'edit', Promise<{ rev: number, validated: boolean }>>, SlotAction<'open' | 'drop', Promise<{ rev: number }>>,
+  ]
+
   /**
    * The slot helpers: a widget with ports and a slot, where an agent draws controls for the ports. Set
    * `initialState: ctx.slot.start(PORTS)` and `actions: ctx.slot.actions(PORTS, ABOUT)`, and add your own actions.
@@ -183,10 +184,10 @@ declare module 'berberine:widget' {
     /** The start state. A first drawing is checked as a draw is: a bad one throws. */
     start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
     /**
-     * The actions get, guide (queries) and set, reset, measured, draw, edit, open, drop, seen (mutations). A refused
+     * get and guide are queries, and the other actions are mutations. A refused
      * call throws and changes nothing. edit takes the rev of the last draw or edit, and refuses when the slot changed since.
      */
-    actions(ports: readonly Port[], about: string): WidgetAction<SlotState, unknown>[]
+    actions(ports: readonly Port[], about: string): SlotActions
     /** Check a program as draw does, with no write, against the ports and the actions of the widget of the running call. */
     check(text: string): { ok: boolean, errors: string[] }
   }
