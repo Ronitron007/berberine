@@ -576,11 +576,11 @@ export class WidgetInstallerService extends Service {
   /**
    * main_widget.widgets: reload the agent bundle of `slug` for the operator, the reload path of `widget_reload`. The gates
    * run again on its source folder, and the new bundle replaces the old one. A Turn off of the slug stays.
-   * skins.old_pages: it runs as the app, as a seed install does.
+   * skins.old_pages: it runs as the app, as a seed install does. contract.existing: a contract gap is only a warning.
    * @throws {CreationError} `not-installed` when no agent bundle has the slug, or the failure of a gate.
    */
   reload(slug: string): Promise<InstallOutcome> {
-    return this.installer.reload(slug)
+    return this.installer.reload(slug, { operator: true })
   }
 
   /** skins.old_pages: the slugs of `slugs` whose live page comes from an older shell of the app, a stale page. */

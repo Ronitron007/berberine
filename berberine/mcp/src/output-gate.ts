@@ -6,6 +6,7 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import type { CallOutcome } from '@berberine/widgets'
+import type { GapRule } from './contract-gaps.ts'
 import type { GateReport } from './creation.ts'
 import type { OutputTypes, WidgetReturns } from './output-schema.ts'
 
@@ -24,8 +25,9 @@ export const OUTPUT_NEXT_STEP = 'The return type of a handler is the contract of
  * Read the output types of the sources in `<staging>/src`.
  * @param tsconfig - the tsconfig of the staging folder.
  * @param child - the file `output-child.js` on the disk.
+ * @param gaps - with `warn`, a refusal is a warning, and the refused actions have no output type (`contract.existing`).
  */
-export async function outputGate(staging: string, tsconfig: string, child: string): Promise<{ report: GateReport, types: OutputTypes | undefined }> {
+export async function outputGate(staging: string, tsconfig: string, child: string, gaps: GapRule = 'refuse'): Promise<{ report: GateReport, types: OutputTypes | undefined }> {
   const started = performance.now()
   const { stdout, reason } = await new Promise<{ stdout: string, reason: string }>((resolve) => {
     execFile(process.execPath, [child, tsconfig, join(staging, 'src')], {
@@ -39,17 +41,20 @@ export async function outputGate(staging: string, tsconfig: string, child: strin
   const line = stdout.split('\n').find((item) => item.startsWith('RESULT '))
   const types = line === undefined ? undefined : JSON.parse(line.slice(7)) as OutputTypes
   const diagnostics = types?.diagnostics ?? [`the process that reads the return types gave no result: ${reason.slice(-600)}`]
-  return { report: { gate: 'output', ok: diagnostics.length === 0, ms: Math.round(performance.now() - started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings: [] }, types }
+  const found = diagnostics.slice(0, MAX_DIAGNOSTICS)
+  const warn = gaps === 'warn'
+  return { report: { gate: 'output', ok: warn || found.length === 0, ms: Math.round(performance.now() - started), diagnostics: warn ? [] : found, warnings: warn ? found : [] }, types }
 }
 
 /**
  * The output types of the actions that the widget registered in the test run. An action whose name the types do not give
- * has the type of these actions, `rest`.
+ * has the type of these actions, `rest`. A refused action has none.
  */
-export function registeredReturns(types: OutputTypes, actions: readonly { slug: string, name: string }[], slug: string): WidgetReturns {
+export function registeredReturns(types: OutputTypes | undefined, actions: readonly { slug: string, name: string }[], slug: string): WidgetReturns {
+  if (types === undefined) return { returns: {}, $defs: {} }
   const returns: WidgetReturns['returns'] = {}
   for (const { name } of actions.filter((action) => action.slug === slug)) {
-    const schema = types.returns[name] ?? types.rest
+    const schema = types.refused.includes(name) ? undefined : types.returns[name] ?? types.rest
     if (schema !== undefined) returns[name] = schema
   }
   return { returns, $defs: types.$defs }

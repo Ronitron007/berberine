@@ -13,7 +13,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
-import { checkContract, checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { checkContract, checkSubscriptions, contractGaps, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import type { GapRule } from './contract-gaps.ts'
 import { jsonAnswer } from './json-answer.ts'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
 
@@ -43,6 +44,8 @@ export interface TestRunAction {
 /** The `RESULT` line. */
 export interface TestRunReport {
   applyError: string | null
+  /** contract.existing: the author lines that the widget does not have, for a run that does not refuse them. */
+  gaps: string[]
   widgets: TestRunWidget[]
   actions: TestRunAction[]
   /** Uncaught exceptions and unhandled rejections: each one would end the host. */
@@ -158,7 +161,6 @@ function checkDefinition(def: WidgetDefLike): void {
     names.add(action.name)
   }
   checkSubscriptions(def.slug, def.actions, def.subscriptions)
-  checkContract(def.slug, def)
 }
 
 /**
@@ -186,6 +188,8 @@ interface Call {
 /** The stand-in `widgets` service: it keeps the definitions and the state in memory. */
 class StandInWidgets extends Service {
   readonly defs: WidgetDefLike[] = []
+  /** contract.existing: whether a missing author line refuses the definition. */
+  gapRule: GapRule = 'refuse'
   readonly states = new Map<string, unknown>()
   /** dock.attention: the stored attentions, in order. */
   readonly attentions: { slug: string, by: string }[] = []
@@ -206,6 +210,7 @@ class StandInWidgets extends Service {
 
   register(def: WidgetDefLike): () => Promise<void> {
     checkDefinition(def)
+    if (this.gapRule === 'refuse') checkContract(def.slug, def)
     if (this.states.has(def.slug)) throw new Error(`widgets: the slug ${def.slug} already has a live registration`)
     this.defs.push(def)
     this.states.set(def.slug, def.initialState ?? null)
@@ -341,10 +346,10 @@ async function callAction(widgets: StandInWidgets, def: WidgetDefLike, action: A
 }
 
 async function main(): Promise<void> {
-  const [file, windowArg] = process.argv.slice(2)
-  if (file === undefined) throw new Error('usage: testrun-child.js <bundle.js> <windowMs>')
+  const [file, windowArg, gapRule] = process.argv.slice(2)
+  if (file === undefined) throw new Error('usage: testrun-child.js <bundle.js> <windowMs> [refuse | warn]')
   const windowMs = Number(windowArg ?? 1500)
-  const report: TestRunReport = { applyError: null, widgets: [], actions: [], faults: [], attention: [] }
+  const report: TestRunReport = { applyError: null, gaps: [], widgets: [], actions: [], faults: [], attention: [] }
   process.on('uncaughtException', (error) => { report.faults.push({ kind: 'uncaught-exception', message: textOf(error) }) })
   process.on('unhandledRejection', (error) => { report.faults.push({ kind: 'unhandled-rejection', message: textOf(error) }) })
   setInterval(() => { out('HB') }, 100).unref()
@@ -354,6 +359,7 @@ async function main(): Promise<void> {
   await root.plugin(StandInWidgets)
   const widgets = root.get('widgets') as StandInWidgets | undefined
   if (widgets === undefined) throw new Error('the stand-in widgets service did not start')
+  if (gapRule === 'warn') widgets.gapRule = gapRule
   out('STEP apply')
   try {
     const plugin = await import(pathToFileURL(file).href) as Record<string, unknown>
@@ -371,6 +377,7 @@ async function main(): Promise<void> {
     report.applyError = textOf(error, 2_000)
   }
   for (const def of widgets.defs) {
+    report.gaps.push(...contractGaps(def))
     report.widgets.push({ slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG })
     for (const action of def.actions) {
       out(`STEP action ${def.slug}.${action.name}`)

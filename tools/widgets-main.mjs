@@ -84,6 +84,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { pinnedFunction } from './in-host.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
+import { oldSourcePart } from './widgets-main-old-source.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
@@ -1187,7 +1188,7 @@ async function hostPart() {
     && !changes.isError && Array.isArray(changes.body?.changes) && !changes.body.changes.some((change) => change.slug === 'main'),
     JSON.stringify({ restarted, raw, tool: changes.body?.changes?.map((change) => change.slug) }))
 
-  await reloadQuitPart(call)
+  await reloadQuitPart(call).then(() => oldSourcePart({ call, route, check, dir: join(work, 'agent', 'main-old') }))
   await settingsPart(call, dir)
   await kitPart(call).then(() => import('./widgets-main-stale.mjs')).then(({ stalePagePart }) => stalePagePart({ call, route, listRows, waitRows, check, work }))
 

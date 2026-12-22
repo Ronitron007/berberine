@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { optionalLines } from '../src/contract-gaps.ts'
 import { registeredReturns } from '../src/output-gate.ts'
 import { outputTypes, type OutputTypes } from '../src/output-schema.ts'
 
@@ -108,6 +109,12 @@ describe('a refusal', () => {
     expect(one(handler).refused).toEqual([`action go: ${refusal}`])
   })
 
+  it('leaves out each action that gives a refused type, also when an earlier action reported the type', () => {
+    const { returns, refused, rest, diagnostics } = read("[{ name: 'a', kind: 'query', handler: (): Loose => ({ x: 1 }) }, { name: 'b', kind: 'query', handler: (): { y: Loose } => ({ y: { x: 1 } }) }, { name: 'c', kind: 'query', handler: () => ({ n: 0 }) }, ...[1].map((i) => ({ name: `s${i}` as string, kind: 'query' as const, handler: (): Loose => ({ x: 1 }) }))]", 'interface Loose { x: unknown }')
+    expect([Object.keys(returns), refused, rest, diagnostics.length]).toEqual([['c'], ['a', 'b'], undefined, 1])
+    expect(Object.keys(registeredReturns({ returns, refused, rest: { type: 'null' }, diagnostics, $defs: {} }, ['a', 'b', 'c', 's1'].map((name) => ({ slug: 'one', name })), 'one').returns)).toEqual(['c', 's1'])
+  })
+
   it('comes for sources with no register call', () => {
     const dir = join(work, 'none')
     mkdirSync(join(dir, 'src'), { recursive: true })
@@ -150,4 +157,13 @@ describe('an action that is not a literal in the list', () => {
     expect(read('make()', head('WidgetAction<State>')).diagnostics).toEqual([expect.stringContaining('an action of this list: result is unknown')])
     expect(read('make()', head('WidgetAction<State, unknown, { a: number }>')).diagnostics).toEqual([])
   })
+})
+
+it('contract.existing: the types for the Reload of the operator do not require the author lines', () => {
+  const types = readFileSync(join(import.meta.dirname, '../widget/widget.d.ts'), 'utf8')
+  const optional = optionalLines(types)
+  expect(optional).toContain('    about?: string\n')
+  expect(optional).toContain('    description?: string\n')
+  expect(optional.length).toBe(types.length + 2)
+  expect(() => optionalLines(optional)).toThrow('widget.d.ts does not have the line')
 })

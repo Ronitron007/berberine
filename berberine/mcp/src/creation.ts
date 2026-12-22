@@ -17,7 +17,7 @@
  * last builds of a slug stay across a replace (`PAGE_BUILDS_KEPT`).
  * @module @berberine/mcp/creation
  */
-import { execFile, spawn } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { cp, lstat, mkdir, mkdtemp, readdir, readFile, readlink, realpath, rename, rm, rmdir, stat, symlink, writeFile } from 'node:fs/promises'
@@ -27,32 +27,18 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import type { Context } from '@deepseek-ai/cordis'
 import type { BundleInfo, ChangeResult, PluginEntryId, PluginInfo } from '@deepseek-ai/dsh-plugin-manager/types'
 import type { ProgramRecord } from '@berberine/widgets'
+import { optionalLines, type GapRule } from './contract-gaps.ts'
 import { CONTRACT_GAP, gateNextStep, MISSING_LINE } from './gate-next-step.ts'
 import { endlessLoops } from './loop-check.ts'
 import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
-import type { PageGateName, PageKit, RenderAnswer, RenderCheck } from './page-gate.ts'
+import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
-import type { TestRunReport, TestRunWidget } from './testrun-child.ts'
+import { testGate } from './test-gate.ts'
+import type { TestRunWidget } from './testrun-child.ts'
 
 const require = createRequire(import.meta.url)
 
-/** The heap limit of the test run process in MB. */
-const TEST_HEAP_MB = 256
-/** How long timers run after `apply` and the action calls. */
-const TEST_WINDOW_MS = 1_500
-/** The test run fails when the child prints nothing for this long after its first line: a loop holds it. */
-const TEST_STALL_MS = 750
-/**
- * A tick of the stall timer that comes this long after the tick before it starts the stall gap again and gives no
- * verdict (`widget_phase2.creation.stall`). After a pause this long of the host event loop, lines of the child can wait
- * unread in the pipe, and the timer can run before the host reads them.
- */
-const TEST_LATE_TICK_MS = 250
-/** The child must print its first line within this time. A cold start of the executable is slow. */
-const TEST_START_MS = 10_000
-/** The hard limit of one test run, also when the child keeps printing. */
-const TEST_LIMIT_MS = 15_000
 const LINT_LIMIT_MS = 60_000
 const MAX_DIAGNOSTICS = 20
 /** The live registration shows in `ctx.widgets.list()` within this time after an applied install. */
@@ -324,9 +310,14 @@ async function stage(dir: string): Promise<string> {
   return staging
 }
 
-/** Write the tsconfig and the oxlint config of the staging folder. tsgolint reads the nearest tsconfig. */
-async function writeConfigs(staging: string): Promise<{ tsconfig: string, oxlintrc: string }> {
+/**
+ * Write the tsconfig and the oxlint config of the staging folder. tsgolint reads the nearest tsconfig. With `gaps`
+ * `warn`, the types do not require `about` and `description` (`contract.existing`).
+ */
+async function writeConfigs(staging: string, gaps: GapRule): Promise<{ tsconfig: string, oxlintrc: string }> {
   const t = tools()
+  const widgetTypes = gaps === 'warn' ? join(staging, 'widget.d.ts') : t.widgetTypes
+  if (gaps === 'warn') await writeFile(widgetTypes, optionalLines(await widgetTypesText()))
   const tsconfig = join(staging, 'tsconfig.json')
   await writeFile(tsconfig, JSON.stringify({
     compilerOptions: {
@@ -342,7 +333,7 @@ async function writeConfigs(staging: string): Promise<{ tsconfig: string, oxlint
       lib: ['es2024', 'dom'],
       paths: { zod: [t.zod] },
     },
-    files: [t.widgetTypes],
+    files: [widgetTypes],
     include: ['src/**/*'],
   }, null, 2))
   const oxlintrc = join(staging, 'oxlintrc.json')
@@ -423,91 +414,6 @@ async function lintGate(staging: string, configs: { tsconfig: string, oxlintrc: 
   return { gate: 'lint', ok: false, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings: [] }
 }
 
-/** The answer of each query action of `slug` in the test run, for the render check of the page. */
-function queryAnswers(report: TestRunReport, slug: string): Record<string, RenderAnswer> {
-  const answers: Record<string, RenderAnswer> = {}
-  for (const action of report.actions) {
-    if (action.slug !== slug || action.kind !== 'query') continue
-    if (action.outcome === 'ok') answers[action.name] = { ok: true, result: action.result ?? null }
-    else answers[action.name] = { ok: false, message: action.message ?? `the test run did not call ${action.name}` }
-  }
-  return answers
-}
-
-/** Run the compiled bundle in a throwaway process. Gives the report, the one registered widget, and its query answers. */
-async function testGate(staging: string): Promise<{ report: GateReport, run: TestRunReport | undefined, widget: TestRunWidget | undefined, answers: Record<string, RenderAnswer> }> {
-  const started = performance.now()
-  const t = tools()
-  const child = spawn(process.execPath, [`--max-old-space-size=${String(TEST_HEAP_MB)}`, t.child, join(staging, 'out', 'index.js'), String(TEST_WINDOW_MS)], {
-    cwd: staging,
-    env: { PATH: process.env.PATH ?? '', ELECTRON_RUN_AS_NODE: '1' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  // The stall clock starts at the first line, so the start of the child is not a stall.
-  let last: number | undefined
-  let step = 'load'
-  let result: TestRunReport | undefined
-  let stderr = ''
-  let buffer = ''
-  let killed: string | undefined
-  child.stdout.setEncoding('utf8')
-  child.stderr.setEncoding('utf8')
-  child.stdout.on('data', (chunk: string) => {
-    last = performance.now()
-    buffer += chunk
-    let end = buffer.indexOf('\n')
-    while (end !== -1) {
-      const line = buffer.slice(0, end)
-      buffer = buffer.slice(end + 1)
-      if (line.startsWith('STEP ')) step = line.slice(5)
-      else if (line.startsWith('RESULT ')) result = JSON.parse(line.slice(7)) as TestRunReport
-      end = buffer.indexOf('\n')
-    }
-  })
-  child.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-4_000) })
-  let ticked = performance.now()
-  const watch = setInterval(() => {
-    const now = performance.now()
-    const late = now - ticked > TEST_LATE_TICK_MS
-    ticked = now
-    if (late) {
-      if (last !== undefined) last = now
-      return
-    }
-    if (last === undefined) {
-      if (now - started > TEST_START_MS) killed = `the test process printed nothing in ${String(TEST_START_MS)} ms after its start`
-    } else if (now - last > TEST_STALL_MS) killed = `stall: the widget held the process for more than ${String(TEST_STALL_MS)} ms during ${step}. A loop or a long synchronous job blocks the host.`
-    else if (now - started > TEST_LIMIT_MS) killed = `the test run took longer than ${String(TEST_LIMIT_MS)} ms (during ${step})`
-    if (killed !== undefined) child.kill('SIGKILL')
-  }, 50)
-  const [code, signal] = await new Promise<[number | null, NodeJS.Signals | null]>((resolve) => {
-    child.once('close', (exit, sig) => { resolve([exit, sig]) })
-  })
-  clearInterval(watch)
-  const diagnostics: string[] = []
-  const warnings: string[] = []
-  if (killed !== undefined) diagnostics.push(killed)
-  else if (result === undefined) {
-    const memory = /heap|out of memory/i.test(stderr) ? ` (out of memory: the limit is ${String(TEST_HEAP_MB)} MB)` : ''
-    diagnostics.push(`the test process ended during ${step} with ${String(code ?? signal)}${memory}: ${stderr.trim().split('\n').slice(0, 3).join(' | ').slice(0, 400)}`)
-  }
-  if (result !== undefined) {
-    if (result.applyError !== null) diagnostics.push(`apply failed: ${result.applyError}`)
-    for (const fault of result.faults) diagnostics.push(`${fault.kind}: ${fault.message}. This ends the host. Catch it in the widget.`)
-    if (result.applyError === null && result.widgets.length !== 1) {
-      diagnostics.push(`the bundle registered ${String(result.widgets.length)} widgets; it must register exactly one with ctx.widgets.register`)
-    }
-    for (const action of result.actions) {
-      if (action.outcome === 'threw') warnings.push(`action ${action.name} threw: ${action.message ?? ''}`)
-      else if (action.outcome === 'skipped') warnings.push(`action ${action.name}: ${action.message ?? 'not called'}`)
-    }
-  }
-  const ok = diagnostics.length === 0
-  const widget = ok ? result?.widgets[0] : undefined
-  const answers = result === undefined || widget === undefined ? {} : queryAnswers(result, widget.slug)
-  return { report: { gate: 'test', ok, ms: elapsed(started), diagnostics: diagnostics.slice(0, MAX_DIAGNOSTICS), warnings }, run: result, widget, answers }
-}
-
 /**
  * kit.gates: the folders of the widget kit for the page gates.
  * @throws {CreationError} `kit-unavailable` when the host has no service `kit`, or when the kit is unavailable.
@@ -549,14 +455,15 @@ export interface PageRoots {
 /**
  * Run the four gates on `dir/src/index.ts`, then the page gates when `dir` has `page/`. The first failed gate stops
  * the run. `renderCheck` runs the render check of the page; without it, that check is skipped with a warning.
- * `kit` gives the packages of the page gates (`kit.gates`).
+ * `kit` gives the packages of the page gates (`kit.gates`). `gaps` is the rule for the author lines and the output types.
  * @throws {CreationError} `bad-source` when the folder has no `src/index.ts`, or `kit-unavailable` when `dir` has
  * `page/` and the widget kit is unavailable.
  */
-export async function runGates(dir: string, pages: PageRoots, renderCheck?: RenderCheck, kit?: () => PageKitSource | undefined): Promise<GatesOutcome> {
+export async function runGates(dir: string, pages: PageRoots, renderCheck?: RenderCheck, kit?: () => PageKitSource | undefined, gaps: GapRule = 'refuse'): Promise<GatesOutcome> {
   const staging = await stage(dir)
   try {
-    const configs = await writeConfigs(staging)
+    const configs = await writeConfigs(staging, gaps)
+    const t = tools()
     const gates: GateReport[] = []
     const { report: compileReport, inputs } = await compileGate(staging)
     const compiled = relativize(compileReport, staging)
@@ -568,16 +475,15 @@ export async function runGates(dir: string, pages: PageRoots, renderCheck?: Rend
       // contract.existing: the type error of a missing author line gives a position, not the action. When the lint gate
       // found nothing else, the test run names each gap.
       const gap = linted.diagnostics.every((line) => MISSING_LINE.test(line))
-        ? (await testGate(staging)).report.diagnostics.find((line) => CONTRACT_GAP.test(line))
+        ? (await testGate(staging, t.child)).report.diagnostics.find((line) => CONTRACT_GAP.test(line))
         : undefined
       return { gates: gap === undefined ? gates : [compiled, { ...linted, diagnostics: [gap, ...linted.diagnostics] }] }
     }
     const code = await readFile(join(staging, 'out', 'index.js'), 'utf8')
-    const t = tools()
-    const { report: outputReport, types } = await outputGate(staging, configs.tsconfig, t.outputChild)
+    const { report: outputReport, types } = await outputGate(staging, configs.tsconfig, t.outputChild, gaps)
     gates.push(relativize(outputReport, staging))
-    if (!outputReport.ok || types === undefined) return { gates }
-    const { report, run, widget, answers } = await testGate(staging)
+    if (!outputReport.ok) return { gates }
+    const { report, run, widget, answers } = await testGate(staging, t.child, gaps)
     gates.push(relativize(report, staging))
     if (widget === undefined) return { gates }
     const returns = registeredReturns(types, run?.actions ?? [], widget.slug)
@@ -1021,16 +927,19 @@ export class WidgetInstaller {
    * Run the gates and install `dir`. A bundle of the same slug is replaced.
    */
   install(dir: string): Promise<InstallOutcome> {
-    return this.serial(() => this.installNow(dir, undefined))
+    return this.serial(() => this.installNow(dir, undefined, 'refuse'))
   }
 
-  /** Run the gates on the source folder of the installed `slug` again and replace its bundle (`skins.old_pages`). */
-  reload(slug: string): Promise<InstallOutcome> {
+  /**
+   * Run the gates on the source folder of the installed `slug` again and replace its bundle (`skins.old_pages`). With
+   * `operator`, the Reload of the main widget, a contract gap is a warning (`contract.existing`): the operator can not fix it.
+   */
+  reload(slug: string, options: { operator?: boolean } = {}): Promise<InstallOutcome> {
     return this.serial(async () => {
       const names = await this.installedNames(slug)
       const meta = await this.meta(slug, names)
       if (meta === undefined || names.length === 0) throw new CreationError('not-installed', `no agent widget bundle has the slug ${JSON.stringify(slug)}`)
-      return this.installNow(meta.source, slug)
+      return this.installNow(meta.source, slug, options.operator === true ? 'warn' : 'refuse')
     })
   }
 
@@ -1096,9 +1005,9 @@ export class WidgetInstaller {
     if (this.folderOfName(slug, name) !== this.folderOfName(slug, keep)) await this.clearBundle(slug, name)
   }
 
-  private async installNow(dir: string, expected: string | undefined): Promise<InstallOutcome> {
+  private async installNow(dir: string, expected: string | undefined, gaps: GapRule): Promise<InstallOutcome> {
     const pages: PageRoots = { slugDir: (slug) => this.folderOf(slug), stagingRoot: join(this.root, PAGE_STAGING) }
-    const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit)
+    const outcome = await runGates(dir, pages, this.services.renderCheck, this.services.kit, gaps)
     try {
       return await this.installGated(dir, expected, outcome)
     } catch (error) {

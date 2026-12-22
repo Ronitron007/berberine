@@ -14,6 +14,8 @@
     "src/library-guide.ts",
     "src/create-guide.ts",
     "src/loop-check.ts",
+    "src/contract-gaps.ts",
+    "src/test-gate.ts",
     "src/output-gate.ts",
     "src/output-schema.ts",
     "src/output-child.ts",

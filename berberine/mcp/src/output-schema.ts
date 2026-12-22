@@ -32,6 +32,8 @@ export interface OutputTypes extends WidgetReturns {
    * that is not in `returns` is one of these.
    */
   rest: JsonSchema | undefined
+  /** The actions with no output type: their type is or holds a refused part. They are not in `returns`. */
+  refused: string[]
   /** `file:line:column: text` for each refusal. Empty when each action has a schema. */
   diagnostics: string[]
 }
@@ -46,6 +48,9 @@ class Converter {
   /** The named types, for the `$ref` of each schema. */
   readonly defs: Record<string, JsonSchema> = {}
   private refusals: string[] = []
+  /** The definitions that hold a refused part, and whether the type that is read now uses one. */
+  private readonly holed = new Set<string>()
+  private usesHoled = false
   /** The definition of each named type, and of each type that is open now. */
   private readonly refs = new Map<ts.Type, { name: string, used: boolean }>()
   private readonly names = new Set<string>()
@@ -56,10 +61,15 @@ class Converter {
     this.checker = checker
   }
 
-  /** The schema of `type`. `refusals` are the paths that have no schema, each with the reason. */
-  convert(type: ts.Type): { schema: JsonSchema, refusals: string[] } {
+  /**
+   * The schema of `type`. `refusals` are the paths that have no schema, each with the reason. `whole` is false also
+   * when the type uses a definition with such a path, which an earlier type reported.
+   */
+  convert(type: ts.Type): { schema: JsonSchema, refusals: string[], whole: boolean } {
     this.refusals = []
-    return { schema: this.visit(type, 'result', 0), refusals: this.refusals }
+    this.usesHoled = false
+    const schema = this.visit(type, 'result', 0)
+    return { schema, refusals: this.refusals, whole: this.refusals.length === 0 && !this.usesHoled }
   }
 
   /** Put `schema` in `$defs` under a free name. Gives its `$ref`. */
@@ -181,14 +191,17 @@ class Converter {
     const known = this.refs.get(type)
     if (known !== undefined) {
       known.used = true
+      if (this.holed.has(known.name)) this.usesHoled = true
       return { $ref: `#/$defs/${known.name}` }
     }
     const given = this.givenName(type)
     const name = this.freeName(given ?? 'Type')
     const ref = { name, used: given !== undefined }
     this.refs.set(type, ref)
+    const before = this.refusals.length
     const schema = make()
     if (ref.used) {
+      if (this.refusals.length > before || this.usesHoled) this.holed.add(name)
       this.defs[name] = schema
       return { $ref: `#/$defs/${name}` }
     }
@@ -336,6 +349,7 @@ export function outputTypes(tsconfig: string, sourceDir: string): OutputTypes {
   const reader = new ActionReader(checker)
   const converter = new Converter(checker)
   const found = new Map<string | undefined, JsonSchema[]>()
+  const refused = new Set<string | undefined>()
   const diagnostics = new Set<string>()
   const report = (node: ts.Node, text: string): void => {
     const file = node.getSourceFile()
@@ -345,10 +359,11 @@ export function outputTypes(tsconfig: string, sourceDir: string): OutputTypes {
   const read = ({ node, names, handler }: FoundAction): void => {
     const signature = handler?.getCallSignatures()[0]
     const type = signature === undefined ? undefined : checker.getReturnTypeOfSignature(signature)
-    const { schema, refusals } = type === undefined ? { schema: {}, refusals: ['result is unknown'] } : converter.convert(checker.getAwaitedType(type) ?? type)
+    const { schema, refusals, whole } = type === undefined ? { schema: {}, refusals: ['result is unknown'], whole: false } : converter.convert(checker.getAwaitedType(type) ?? type)
     const label = names.length === 0 ? 'an action of this list' : `action ${names.join(', ')}`
     for (const refusal of refusals) report(node, `${label}: ${refusal}`)
     for (const name of names.length === 0 ? [undefined] : names) {
+      if (!whole) refused.add(name)
       const schemas = found.get(name) ?? []
       if (!schemas.some((one) => JSON.stringify(one) === JSON.stringify(schema))) schemas.push(schema)
       found.set(name, schemas)
@@ -366,8 +381,9 @@ export function outputTypes(tsconfig: string, sourceDir: string): OutputTypes {
   if (calls === 0) diagnostics.add('no call of ctx.widgets.register in the sources, so no action has a return type')
   // Two actions can have one name in the types, for example when a filter takes one of them away at run time.
   const either = (schemas: JsonSchema[] | undefined): JsonSchema | undefined => schemas === undefined || schemas.length < 2 ? schemas?.[0] : { anyOf: schemas }
+  for (const name of refused) found.delete(name)
   const others = either(found.get(undefined))
   const rest = others === undefined || '$ref' in others ? others : converter.define('OtherResult', others)
   found.delete(undefined)
-  return { returns: Object.fromEntries([...found].map(([name, schemas]) => [name, either(schemas) ?? {}])) as Record<string, JsonSchema>, $defs: converter.defs, rest, diagnostics: [...diagnostics] }
+  return { returns: Object.fromEntries([...found].map(([name, schemas]) => [name, either(schemas) ?? {}])) as Record<string, JsonSchema>, $defs: converter.defs, rest, refused: [...refused].filter((name) => name !== undefined), diagnostics: [...diagnostics] }
 }
