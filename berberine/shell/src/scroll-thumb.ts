@@ -14,7 +14,7 @@ function indicator(axis: 'x' | 'y') {
     const vertical = axis === 'y'
     const view = vertical ? node.clientHeight : node.clientWidth
     const total = vertical ? node.scrollHeight : node.scrollWidth
-    if (view >= total || view < 12) return hide()
+    if (view >= total || view < 12) { hide(); return }
     const span = view - 8
     const size = Math.min(span, Math.max(20, span * view / total))
     const offset = vertical ? node.scrollTop : node.scrollLeft
