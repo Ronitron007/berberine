@@ -1,9 +1,9 @@
 /**
- * The eye and the row jobs of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows).
+ * The eye and the row click of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows).
  * The eye of a row on screen calls minimise, and the eye of a minimised row calls open. A row of the group Off has Turn on in
  * place of the eye. Each other row has Turn off before the eye. While its call waits, the eye keeps the focus and calls
- * nothing more (dock.eye.rules). A click on the body of a row does the job of its group: open for Minimised, open with
- * front for On screen, and nothing for Off. Open all opens each minimised widget, and Minimise all minimises each widget on
+ * nothing more (dock.eye.rules). A click on a row opens its detail in each group, and calls no action of a window. Open in
+ * the menu of a row and in the detail opens the window, or brings a window on screen to the front. Open all opens each minimised widget, and Minimise all minimises each widget on
  * screen. The check renders the board with a tool provider that records each call.
  * Run: corepack pnpm exec vitest run --root berberine/shell
  */
@@ -83,12 +83,11 @@ describe('main_widget.widgets.list: the eye of a row', () => {
     expect(calls).toEqual([{ name: 'minimise', args: { slug: 'shown' } }, { name: 'minimise', args: { slug: 'shown' } }])
   })
 
-  it('gives a row of the group Off Turn on in place of the eye, and no body job', async () => {
+  it('gives a row of the group Off Turn on in place of the eye', async () => {
     const { node, calls } = render()
     const row = node.querySelector('[data-brne=widget-row][data-slug="off"]')
     expect(row.dataset.group).toBe('off')
     expect(row.querySelector('[data-brne=eye]')).toBe(null)
-    expect(row.querySelector('[data-brne=row-toggle]')).toBe(null)
     await act(async () => {
       row.querySelector('[data-brne=turn-on]').click()
       await new Promise((done) => { setTimeout(done, 0) })
@@ -138,20 +137,63 @@ describe('main_widget.widgets.list: Turn off of a row', () => {
   })
 })
 
-/** Click the body of the row of `slug`, and let its call run. */
-async function clickBody(node, slug) {
+const failed = { slug: 'failed', title: 'Failed', status: { kind: 'failed', reason: 'it threw' }, agent: true, windowData }
+const face = (node, slug) => node.querySelector(`[data-brne=widget-row][data-slug="${slug}"]`)
+/** The calls that change a widget: the detail also reads the query `widget`. */
+const actions = (calls) => calls.filter(({ name }) => name !== 'widget')
+
+async function click(element, detail = 1) {
   await act(async () => {
-    node.querySelector(`[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-toggle]`).click()
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail }))
     await new Promise((done) => { setTimeout(done, 0) })
   })
 }
 
-describe('main_widget.widgets.list: the job of a row click', () => {
-  it('opens a minimised window, and brings a window on screen to the front', async () => {
+describe('main_widget.widgets.list: a click on a row', () => {
+  it.each([['shown', 'on-screen'], ['docked', 'minimised'], ['off', 'off'], ['failed', 'attention']])('opens the detail of %s in the group %s, and calls no action', async (slug, group) => {
+    const { node, calls } = render(undefined, [...widgets, failed])
+    if (group === 'off') await click(node.querySelector('[data-brne=group-head][data-group=off]'))
+    expect(face(node, slug).dataset.group).toBe(group)
+    const body = face(node, slug).querySelector('[data-brne=row-toggle]')
+    expect(body.tagName).toBe('BUTTON')
+    expect(body.getAttribute('aria-label')).toMatch(/^Details of /)
+    await click(body)
+    expect(face(node, slug).dataset.open).toBe('true')
+    expect(face(node, slug).querySelector('[data-brne=widget-details]')).not.toBe(null)
+    expect(actions(calls)).toEqual([])
+    await click(face(node, slug).querySelector('[data-brne=detail-back]'))
+    expect(document.activeElement).toBe(face(node, slug).querySelector('[data-brne=row-toggle]'))
+  })
+
+  it('does not press a control of the detail with the second click of a double click', async () => {
     const { node, calls } = render()
-    await clickBody(node, 'docked')
-    await clickBody(node, 'shown')
-    expect(calls).toEqual([{ name: 'open', args: { slug: 'docked' } }, { name: 'open', args: { slug: 'shown', front: true } }])
+    await click(face(node, 'shown').querySelector('[data-brne=row-toggle]'))
+    const turnOff = () => face(node, 'shown').querySelector('[data-brne=controls] [data-brne=turn-off]')
+    await click(turnOff(), 2)
+    expect(actions(calls)).toEqual([])
+    await click(turnOff())
+    expect(actions(calls)).toEqual([{ name: 'turnOff', args: { slug: 'shown' } }])
+  })
+})
+
+describe('main_widget.widgets.list: Open in the menu of a row and in the detail', () => {
+  const opens = [['docked', { slug: 'docked' }], ['shown', { slug: 'shown', front: true }]]
+
+  it.each(opens)('opens %s from the menu', async (slug, args) => {
+    const { node, calls } = render()
+    act(() => { face(node, slug).querySelector('[data-brne=row]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })) })
+    const first = document.querySelector('[data-brne=row-menu-item]')
+    expect(first.textContent).toBe('Open')
+    await click(first)
+    expect(actions(calls)).toEqual([{ name: 'open', args }])
+  })
+
+  it.each(opens)('opens %s from the detail', async (slug, args) => {
+    const { node, calls } = render()
+    await click(face(node, slug).querySelector('[data-brne=row-toggle]'))
+    const open = [...face(node, slug).querySelectorAll('[data-brne=controls] button')].find((button) => button.textContent === 'Open')
+    await click(open)
+    expect(actions(calls)).toEqual([{ name: 'open', args }])
   })
 })
 
