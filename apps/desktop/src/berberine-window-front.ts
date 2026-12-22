@@ -7,7 +7,37 @@
  * berberine-window-front-protocol.ts, which the Host loads with no `electron`.
  * @module berberine-window-front
  */
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
+
+/** How long a pick waits for macOS to make berberine the active app. After that, an activation is not of this pick. */
+const ACTIVATION_WAIT_MS = 1000
+
+let endWait = (): void => {}
+
+/**
+ * Make berberine the active app for a pick of `window` (`switcher.pick`). Call it before the pick shows and focuses
+ * `window`. The activation ends in a later turn. When `window` is on another desktop, macOS then gives the keys to a
+ * widget on the desktop that it leaves, such as a widget of the layer `top`. Thus `window` takes the focus again when
+ * the activation ends (activation_takes_pick_focus).
+ * @param window - the window of the picked widget.
+ */
+export function activateFor(window: Pick<BrowserWindow, 'isDestroyed' | 'isVisible' | 'focus'>): void {
+  if (process.platform !== 'darwin') return
+  endWait()
+  if (!app.isActive()) {
+    const active = (): void => {
+      endWait()
+      if (!window.isDestroyed() && window.isVisible()) window.focus()
+    }
+    const timer = setTimeout(() => { endWait() }, ACTIVATION_WAIT_MS)
+    endWait = () => {
+      clearTimeout(timer)
+      app.off('did-become-active', active)
+    }
+    app.on('did-become-active', active)
+  }
+  app.focus({ steal: true })
+}
 
 /**
  * Bring `window` to the front with focus, when it is visible. `show()` orders the window to the front and makes it key;

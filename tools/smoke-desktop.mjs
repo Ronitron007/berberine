@@ -155,7 +155,8 @@
  * top. On hover the dock is 220 points wide and shows the title and the chip value, and the check saves dock.png in
  * $TMPDIR/berberine-wm-dock/. A state write of sample changes its value. A click on the item opens the window at its
  * last size and place with the focus, and the record has minimised false. With no item left, the dock does not show,
- * and Electron main has no chip window. A script in the page of sample finds no dock element. An action of a minimised
+ * and Electron main has no chip window. Close in the menu of an item turns the widget off, and Turn on brings it back
+ * in the dock (dock.window.menu). A script in the page of sample finds no dock element. An action of a minimised
  * test widget that calls w.attention() starts one jiggle animation of its item and shows the dot, and the check saves
  * attention.png in $TMPDIR/berberine-wm-dock/. A click on the item clears the dot. With reduced motion, the item shows
  * the dot with no animation (dock.attention, tools/smoke-dock-attention.mjs). A
@@ -4186,8 +4187,8 @@ async function countedCalls(target, deadline) {
 
 /**
  * main_widget.refresh.prefetch: a pointer on the head of the row of `slug` reads the query widget before a click opens
- * the row. React makes onPointerEnter from a pointerover that comes from outside the row. Then a click on Details opens
- * the row, and the open row shows its state rev. Gives the failure text, or undefined.
+ * the row. React makes onPointerEnter from a pointerover that comes from outside the row. Then a click on the row opens
+ * its detail, and the open row shows its state rev. Gives the failure text, or undefined.
  */
 async function openRowWithPrefetch(target, slug, deadline) {
   const head = `[data-brne=widget-row][data-slug=${slug}] [data-brne=row-toggle]`
@@ -4208,7 +4209,7 @@ async function openRowWithPrefetch(target, slug, deadline) {
   note(`main prefetch ${slug} calls=${JSON.stringify(calls)} row=${JSON.stringify(closedRow)}`)
   if ((calls?.widget ?? 0) === 0) return `main: a pointer on the row of ${slug} did not read the query widget: ${JSON.stringify(calls)}`
   if (closedRow?.open !== 'false') return `main: the row of ${slug} opened before the click: ${JSON.stringify(closedRow)}`
-  if (await clickMain(target, `[data-brne=widget-row][data-slug=${slug}] [data-brne=details]`, deadline) !== true) return `main: no Details in the row of ${slug}`
+  if (await clickMain(target, head, deadline) !== true) return `main: no row of ${slug} to click`
   const opened = await pollMain(target, Math.min(deadline, Date.now() + 10_000), (value) => value.rows?.find((row) => row.slug === slug)?.open === 'true' && /^\d+$/u.test(value.rows.find((row) => row.slug === slug).rev ?? ''))
   if (!opened.ok) return `main: the open row of ${slug} shows no state rev: ${JSON.stringify(opened.value?.rows?.find((row) => row.slug === slug) ?? opened.value)}`
   return undefined
@@ -4335,7 +4336,7 @@ async function checkMainCatchUp(target, deadline) {
   }
   // The new page has the row closed: the open row reads the query widget, and shows the rev.
   if (ready.ok) {
-    if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=details]', deadline) !== true) return 'main catch-up: no Details in the row of sample'
+    if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=row-toggle]', deadline) !== true) return 'main catch-up: no row of sample to click'
     ready = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
   }
   const wrapped = await evaluate(target.webSocketDebuggerUrl, "typeof window.__dwSmokeStream?.cut === 'function'", deadline)

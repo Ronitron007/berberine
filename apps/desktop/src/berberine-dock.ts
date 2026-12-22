@@ -9,7 +9,7 @@
  * page shows the title and the chip value of each item. The page is a page of the shell build, loaded from its file.
  * It has the bar preload, which gives it the dock channel only. Electron main accepts a command only from the main
  * frame of the dock window, so no widget origin can reach the dock. A click on an item opens its window. A right click
- * on an item shows a native menu with Open and Settings… (`dock.window.menu`). An item whose
+ * on an item shows a native menu with Open, Settings…, and Close (`dock.window.menu`). An item whose
  * widget asked for attention carries `attentionAt` (`dock.attention`): the page shows the dot and jiggles the item one
  * time for a new value. Electron main counts nothing: the runtime applies the limit.
  * @module berberine-dock
@@ -39,9 +39,11 @@ export interface WidgetDockOwner {
   open(slug: string): void
   /**
    * Settings… in the menu of the item of `slug`: the panel opens on the detail of the widget (`dock.window.menu`).
-   * Undefined with no panel: the menu then has Open only.
+   * Undefined with no panel: the menu then has no Settings… item.
    */
   settings?: ((slug: string) => void) | undefined
+  /** Close in the menu of the item of `slug`: the widget turns off, as with Turn off of the panel (`dock.window.menu`). */
+  turnOff(slug: string): void
 }
 
 /** True when the point is in the rectangle. */
@@ -177,13 +179,16 @@ export class WidgetDock {
 
   /**
    * The menu of the item of `slug` at the mouse point (`dock.window.menu`). macOS closes it on a choice, a click outside,
-   * and Escape. Settings… leaves the window minimised and the item in the dock.
+   * and Escape. Settings… leaves the window minimised and the item in the dock. Close asks for no confirmation, because
+   * Turn on of the panel undoes it. The item goes when the Host says that the widget is off.
    */
   private showMenu(window: BrowserWindow, slug: string): void {
     const { settings } = this.owner
     const menu = Menu.buildFromTemplate([
       { label: 'Open', click: () => { this.owner.open(slug) } },
       ...settings === undefined ? [] : [{ label: 'Settings…', click: () => { settings(slug) } }],
+      { type: 'separator' },
+      { label: 'Close', click: () => { this.owner.turnOff(slug) } },
     ])
     this.popup = menu
     menu.popup({ window, callback: () => { if (this.popup === menu) this.popup = undefined } })

@@ -812,7 +812,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // widget_fv.action: a replay whose answer was lost says so, with the rev of its write.
       if (outcome.resultLost === true) return { ...outcome, nextStep: 'The call wrote before a host restart, and its answer was lost. Read the state with widget_changes with the slug. Do not send this requestId again for a new operation.' }
       if (action === 'draw' || action === 'edit') {
-        const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected === true, listen: widgets.listen.bind(widgets), stop: stopping.signal }
+        const deps = { state: (one: string) => widgets.get(one).data, minimised: (one: string) => records.windowData(one).minimised, hasWindows: process.connected, listen: widgets.listen.bind(widgets), stop: stopping.signal }
         return { ...outcome, result: await shownAnswer(deps, slug, args, outcome.result, signal) }
       }
       return { ...outcome }
