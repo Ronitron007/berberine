@@ -1031,7 +1031,7 @@ export class WidgetInstaller {
   /**
    * Remove the bundle of `slug`. Its state stays in storage. With `operator`, the Remove of the main widget, it also ends
    * a Turn off of the slug (main_widget.widgets) and deletes the window data of its window (main_widget.window_state,
-   * window_manager.defaults). An agent `widget_remove` keeps both.
+   * window_manager.defaults) and its notes (contract.notes). An agent `widget_remove` keeps them.
    */
   remove(slug: string, options: { operator?: boolean } = {}): Promise<{ slug: string, application: ChangeResult['application'] }> {
     return this.serial(async () => {
@@ -1058,16 +1058,18 @@ export class WidgetInstaller {
       // main_widget.window_state (agent_remove_reinstall_unhides): the window data follows the same rule. Only the Remove
       // of the operator deletes it, and a later install then is a new widget: on screen, with its agent defaults. After an
       // agent `widget_remove`, it comes up with its old window data.
-      // window_read_breaks_core_paths: the two run apart, so a failure of one, such as a `busy` of the forget while the
-      // runtime stops, does not skip the other. The bundles are gone already, so the error tells what stays.
+      // window_read_breaks_core_paths: they run apart, so a failure of one, such as a `busy` of the forget while the
+      // runtime stops, does not skip the others. The bundles are gone already, so the error tells what stays.
       const operator = options.operator === true
-      const [turnOn, forget] = await Promise.allSettled([
+      const [turnOn, forget, forgetNotes] = await Promise.allSettled([
         operator ? this.writeTurnedOff(slug, false) : Promise.resolve(),
         operator ? this.services.records.forgetWindow(slug) : Promise.resolve(),
+        operator ? this.services.records.forgetNotes(slug) : Promise.resolve(),
       ])
       const kept = [
         ...(turnOn.status === 'rejected' ? [`its Turn off stays (${errorText(turnOn.reason)})`] : []),
         ...(forget.status === 'rejected' ? [`the window data of its window stays: the minimised state, the layer, the lock, the position, and the size (${errorText(forget.reason)})`] : []),
+        ...(forgetNotes.status === 'rejected' ? [`its notes stay (${errorText(forgetNotes.reason)})`] : []),
       ]
       if (kept.length > 0) {
         throw new CreationError('install-failed', `the bundles of ${slug} were removed, but ${kept.join(', and ')}`, {

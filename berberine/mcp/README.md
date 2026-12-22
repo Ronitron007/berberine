@@ -86,8 +86,8 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 |---|---|---|
 | `berberine_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
 | `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. A row has `slot: true` for a widget with a Slot, `shared` with the names of its shared queries, and `links` with its subscriptions (`agent_answers.discover`). Each field is present only when it has a value. |
-| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, or `window`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. The field `design` gives the design rules of a widget (spec `agent_library.guide.design`). With `parts`, it gives only the props of those parts of the widget kit. |
-| `widget_describe` | `interact` | Gives the contract of one widget: its actions and the argument schemas. It gives no state (`contract.describe`). For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
+| `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, `window`, or `memory`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. The field `design` gives the design rules of a widget (spec `agent_library.guide.design`). With `parts`, it gives only the props of those parts of the widget kit. |
+| `widget_describe` | `interact` | Gives the contract of one widget: its actions and the argument schemas, and its `notes`: `id`, `text`, `by`, and `at` for each note (`contract.notes`). It gives no state (`contract.describe`). For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
 | `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
 | `widget_changes` | `interact` | With `slug` and no `since`, gives the state of that widget, its rev, and a cursor. With `since`, gives the changes after that cursor, only of `slug` when it is sent. With neither, gives a cursor (`contract.changes_tool`). |
 | `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. Each slug of `slugs` must name a live widget at the start of the call, else the call gives `unknown-widget`. To wait for a widget that registers later, give no `slugs` and set `kinds` to `["added"]`. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
@@ -97,12 +97,13 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
 | `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
+| `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`.
 
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 
-The main widget, with the slug `main`, is for the operator only (`main_widget.widget`). `widget_list` does not list it, and `widget_changes` and `widget_await` do not give its changes. `widget_await` gives `unknown-widget` for the slug `main`, as for each slug with no live widget. `widget_describe`, `widget_call`, `window_get`, and `window_set` give `unknown-widget` for it, as for a slug that does not exist. `widget_install` gives `slug-taken` for it, because it is a built-in widget.
+The main widget, with the slug `main`, is for the operator only (`main_widget.widget`). `widget_list` does not list it, and `widget_changes` and `widget_await` do not give its changes. `widget_await` gives `unknown-widget` for the slug `main`, as for each slug with no live widget. `widget_describe`, `widget_call`, `window_get`, `window_set`, and `widget_memory` give `unknown-widget` for it, as for a slug that does not exist. `widget_install` gives `slug-taken` for it, because it is a built-in widget.
 
 The row also provides the service `widgetInstaller` to the main widget. It gives the remove path of `widget_remove` and the source folder of an agent widget. The mode `create` does not gate it, because the operator calls it, not an agent.
 
@@ -115,11 +116,12 @@ A mode is one type of job that an agent does through this server. The spec is `d
 | `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input. | None. This mode is always on. |
 | `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription. | `modes.create` |
 | `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. | `modes.window` |
+| `memory` | Keep notes about how to use a widget, for the next agent: add, edit, and remove them. | `modes.memory` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
 ```json
-{ "modes": { "create": true, "window": true } }
+{ "modes": { "create": true, "window": true, "memory": true } }
 ```
 
 - The value `false` turns that mode off.
@@ -139,6 +141,10 @@ When a mode is off, its tools stay in the tool list. A call of `widget_install`,
 When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
 
 `chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. `minimised` true puts the window in the dock, and the widget still runs. `minimised` false opens the window with no focus. A call with `shown` gives `invalid-args`, because a window has one state off the screen (spec `window_manager.one_state`). `window_get` and `window_set` give `no-window` for a widget that is turned off, removed, or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
+
+When the mode `memory` is off, `widget_memory` gives `mode-off`, and `widget_describe` still gives the notes.
+
+A note tells the next agent how to use a widget (spec `contract.notes`). It has 1 to 300 characters, and `by` is the ID of the agent that wrote it last. A widget has at most 20 notes. At the limit, an `add` gives `notes-full`. An `id` with no note gives `unknown-note`. The notes stay through a reinstall, a Turn off, and `widget_remove`. Only the Remove of the main widget deletes them.
 
 ## Gates `mcp_readme.gates`
 

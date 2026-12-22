@@ -28,12 +28,13 @@ interface ModeSpec {
 /**
  * The modes, in the order of `modes.list`. `kit` and `plugin` join this list when their stage ships.
  * `widget_list` and `widget_guide` are shared and belong to no mode. The mode `window` holds the tools of the
- * window data (`window_manager.tools`).
+ * window data (`window_manager.tools`), and the mode `memory` the tool of the notes (`contract.notes`).
  */
 export const MODES = [
   { name: 'interact', goal: 'Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
   { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
+  { name: 'memory', goal: 'Keep notes about how to use a widget, for the next agent: add, edit, and remove them', setting: 'modes.memory', tools: ['widget_memory'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]
 type ModeName = Mode['name']
@@ -45,7 +46,7 @@ export const MODE_NAMES = MODES.map((mode) => mode.name) as [ModeName, ...ModeNa
 export const SETTING_OF = Object.fromEntries(MODES.filter((mode): mode is GatedSpec => mode.setting !== null).map((mode) => [mode.name, mode.setting])) as Record<GatedMode, string>
 
 /** The settings file (`modes.settings`). Other keys are for later stages; this stage ignores them. */
-const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), window: z.boolean().optional() }).optional() })
+const settingsSchema = z.object({ modes: z.object({ create: z.boolean().optional(), window: z.boolean().optional(), memory: z.boolean().optional() }).optional() })
 
 /** The settings at one tool call. `error` is set when the file exists and does not parse; then each mode is on. */
 interface Settings {
@@ -78,7 +79,7 @@ export async function loadSettingsFile(file: string): Promise<SettingsFile> {
     return { error: `the settings file is not JSON: ${error instanceof Error ? error.message : String(error)}` }
   }
   const checked = settingsSchema.safeParse(parsed)
-  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "window": true } }: ${z.prettifyError(checked.error)}` }
+  if (!checked.success) return { error: `the settings file does not match { "modes": { "create": true, "window": true, "memory": true } }: ${z.prettifyError(checked.error)}` }
   return { raw: parsed as Record<string, unknown>, settings: checked.data }
 }
 
@@ -116,11 +117,11 @@ async function loadRefuseBuilds(file: string): Promise<{ raw: Record<string, unk
  * also turns no mode off, so a broken file never locks the agent out; `berberine_modes` reports its error.
  */
 export async function readSettings(file: string): Promise<Settings> {
-  const allOn: Settings['on'] = { create: true, window: true }
+  const allOn: Settings['on'] = { create: true, window: true, memory: true }
   const loaded = await loadSettingsFile(file)
   if ('error' in loaded) return { on: allOn, error: loaded.error }
   const modes = loaded.settings.modes
-  return { on: { create: modes?.create ?? true, window: modes?.window ?? true } }
+  return { on: { create: modes?.create ?? true, window: modes?.window ?? true, memory: modes?.memory ?? true } }
 }
 
 /** The port file: the port of the host web server, the nonce of this host start, the host process id, and its start time. */

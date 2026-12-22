@@ -13,6 +13,7 @@
     "src/library-guide.ts",
     "src/create-guide.ts",
     "src/loop-check.ts",
+    "src/memory-tool.ts",
     "src/testrun-child.ts",
     "src/icon-names.json",
     "src/page-gate.ts",

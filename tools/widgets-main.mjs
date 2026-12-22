@@ -37,6 +37,8 @@
  *   window writes wins (window_writes_skip_queued_write). Minimise of sample gives the row the state, a `window` frame,
  *   and the state in the hello. It refuses main with unknown-widget and a slug with no window with no-window. The state
  *   stays through an agent widget_remove (agent_remove_reinstall_unhides) and a host start. The Remove of main ends it.
+ * - contract.notes: the Remove of main deletes the notes of a widget, and the switch of the mode memory writes
+ *   modes.memory (tools/widgets-main-notes.mjs).
  * - window_manager.panel: widget_call of setLayer, setLock, and resetPosition of main gives unknown-widget. Each one
  *   refuses main with unknown-widget and a slug with no window with no-window. setLayer and setLock of sample write the
  *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
@@ -1003,7 +1005,7 @@ async function settingsPart(call, dir) {
   const names = settings?.modes?.modes?.map((mode) => `${mode.name}:${String(mode.setting)}:${String(mode.on)}`)
   check('the query settings gives each mode from the settings file, with interact always on',
     read.body?.ok === true && settings?.modes?.ok === true && settings.modes.file === settingsFile && settings.modes.error === undefined
-      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","window:modes.window:true"]',
+      && JSON.stringify(names) === '["interact:null:true","create:modes.create:true","window:modes.window:true","memory:modes.memory:true"]',
     JSON.stringify(settings?.modes))
   check('the query settings gives the port and the path of mcp.json, and not its nonce',
     settings?.port?.ok === true && settings.port.port === mcpFile.port && settings.port.file === portFile && !JSON.stringify(settings).includes(mcpFile.nonce),
@@ -1145,7 +1147,7 @@ async function hostPart() {
   const offMain = await route('main', 'turnOff', { slug: 'main' })
   // main_widget.widgets: a refusal is the result of the action, with a code, not a handler-error with a code in its message.
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
-  await windowPart(call, dir)
+  await windowPart(call, dir).then(() => import('./widgets-main-notes.mjs')).then(({ notesPart }) => notesPart({ call, route, waitRows, check, slug: SLUG, dir, settingsFile: join(home, 'berberine', 'settings.json') }))
   await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
   // ---- Remove ----

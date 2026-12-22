@@ -22,6 +22,7 @@ import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
 import { chipOfState, windowDataOf } from './window-data.ts'
 import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
+import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
 import { checkSubscriptions, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
@@ -520,6 +521,7 @@ export const widgetsDomain = defineDomain({
     program: domainTable(programSchema),
     requests: domainTable(requestSchema),
     windows: domainTable(storedWindowSchema),
+    notes: domainTable(notesSchema),
   },
 })
 
@@ -576,7 +578,7 @@ export interface RegisteredRows {
 }
 
 /** The internal side of the service, made by `apply`. */
-interface Runtime extends AttentionRuntime {
+interface Runtime extends AttentionRuntime, NotesRuntime {
   /**
    * @param bundle - the module name of the Loader row that registers, when the caller has one.
    * @param builtIn - whether the code of that row is a built-in bundle. Safe mode calls it.
@@ -1000,6 +1002,21 @@ export class WidgetRecordsService extends Service {
    */
   forgetWindow(slug: string): Promise<void> {
     return guard(() => runtimeOf(this).forgetWindow(slug))
+  }
+
+  /** contract.notes: the notes of `slug`, the oldest first. An empty list for a slug with none. */
+  notes(slug: string): Promise<WidgetNote[]> {
+    return guard(() => runtimeOf(this).notes(slug))
+  }
+
+  /** contract.notes: change one note of `slug` for the agent `by` ({@link NotesRuntime.changeNotes}). */
+  changeNotes(slug: string, change: NoteChange, by: string): Promise<WidgetNote> {
+    return guard(() => runtimeOf(this).changeNotes(slug, change, by))
+  }
+
+  /** contract.notes: delete each note of `slug`. The Remove of the main widget calls it. An agent `widget_remove` does not. */
+  forgetNotes(slug: string): Promise<void> {
+    return guard(() => runtimeOf(this).forgetNotes(slug))
   }
 
   /**
@@ -2333,6 +2350,8 @@ export function apply(ctx: Context, config: Config): void {
     },
   })
 
+  const notes = createNotes(async () => (await ready).table('notes'), (slug) => windowed(slug) && (widgets.has(slug) || off.has(slug)))
+
   // The service methods report each failure as a WidgetError, so the caller sees one form.
   const runtime: Runtime = {
     add: (registration, bundle, builtIn) => add(registration, bundle, builtIn),
@@ -2373,6 +2392,9 @@ export function apply(ctx: Context, config: Config): void {
     setWindow: (slug, change, by) => admit(async () => setWindow(slug, parseWindowChange(change), by)),
     setLook: (slug, change) => admit(() => setLook(slug, change)),
     forgetWindow: (slug) => admit(() => forgetWindow(slug)),
+    notes: (slug) => admit(() => notes.notes(slug)),
+    changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
+    forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
     changes,
     cursor,
     listen,
@@ -2383,3 +2405,4 @@ export function apply(ctx: Context, config: Config): void {
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
+export * from './notes.ts'

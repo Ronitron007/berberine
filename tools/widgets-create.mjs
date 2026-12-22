@@ -757,7 +757,7 @@ async function libraryPart(call, slugs) {
   const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('berberine_modes')).body?.modes ?? []
   check('berberine_modes lists interact, create, and window, and no mode library',
-    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window']) && modes.every((mode) => mode.on === true),
+    JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && modes.every((mode) => mode.on === true),
     JSON.stringify(modes))
 
   const answer = await call('widget_template', { slug: LIBRARY_SLUG, title: 'Library check', brief: BRIEF })

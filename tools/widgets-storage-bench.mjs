@@ -9,6 +9,7 @@
  *    widget routes with 200, and leaves the first host able to write cleanly.
  * 4. Legacy `storages/widgets.json` upgrades automatically on host boot into `widgets.db` + `widgets.json.migrated`,
  *    preserving state and window records.
+ * 5. A `widgets.db` with no table `notes` opens on a host, and a note stays through a host start (`contract.notes`).
  * Prints `widgets-storage-bench: pass` and exits 0 only when every check passes.
  */
 import { spawn } from 'node:child_process'
@@ -286,6 +287,45 @@ async function testLegacyUpgradeOnBoot(sampleDefaultProgram) {
   const host2 = await startHost(home, { logName: 'legacy2.log' })
   try {
     await verifyMigratedHost(host2, requestId, editedProgram, 'legacy restart')
+  } finally {
+    await host2.close()
+  }
+  await testNoNotesTable(home, dbPath)
+}
+
+/** `widget_describe` of sample, after an optional `widget_memory` add. */
+async function sampleNotes(host, text) {
+  const mcp = await connectMcp(host.base)
+  try {
+    if (text !== undefined) await mcp.callTool({ name: 'widget_memory', arguments: { slug: 'sample', op: 'add', text } })
+    return (await mcp.callTool({ name: 'widget_describe', arguments: { slug: 'sample' } })).structuredContent?.notes
+  } finally {
+    await mcp.close()
+  }
+}
+
+/** contract.notes: a database from before the notes has no table `notes`. */
+async function testNoNotesTable(home, dbPath) {
+  const db = new DatabaseSync(dbPath)
+  db.exec('DROP TABLE u_widgets_notes')
+  db.close()
+  const host1 = await startHost(home, { logName: 'notes1.log' })
+  let first
+  let added
+  let state
+  try {
+    first = await sampleNotes(host1)
+    added = await sampleNotes(host1, 'a note of the bench')
+    state = await host1.post('/api/widgets/sample/call', { action: 'get', args: {} })
+  } finally {
+    await host1.close()
+  }
+  const host2 = await startHost(home, { logName: 'notes2.log' })
+  try {
+    const kept = await sampleNotes(host2)
+    check('a widgets.db with no table notes opens with its rows, and a note stays through a host start',
+      Array.isArray(first) && first.length === 0 && state.body?.result?.count === 42 && added?.length === 1 && added[0].text === 'a note of the bench' && JSON.stringify(kept) === JSON.stringify(added),
+      JSON.stringify({ first, added, kept, state: state.body }))
   } finally {
     await host2.close()
   }

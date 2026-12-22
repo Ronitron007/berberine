@@ -5,7 +5,7 @@
  * widget_list names sample, widget_call add adds 1, widget_changes shows the change with `by` set
  * to the agent, a request with an Origin header gets 403, a request with no token gets 401, and a
  * bad token gets 401. It also checks the token file mode.
- * Modes (spec modes): the instructions line, berberine_modes with interact, create, and window, the settings file
+ * Modes (spec modes): the instructions line, berberine_modes with interact, create, window, and memory, the settings file
  * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
  * One way to make a widget (agent_library.guide.one_way): the guide of the mode create has the host half and the page
  * (tools/widgets-mcp-page-guide.mjs), widget_template gives six files, and the old key modes.library does nothing.
@@ -19,9 +19,8 @@
  * The tool widget_screenshot (window_manager.tools) is in interact. On this CLI host, main gives unknown-widget, and
  * sample gives screenshot-unavailable or no-window, because a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
- * registers in the host, and a widget_call replay that gives one call record.
- * Prints `widgets-mcp: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
+ * registers in the host, and a widget_call replay that gives one call record. The mode memory: tools/widgets-mcp-notes.mjs.
+ * Prints `widgets-mcp: pass` and exits 0 only when every check passes. Run `corepack pnpm run build:artifacts` first.
  */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -36,6 +35,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
+import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 
@@ -307,7 +307,7 @@ async function main() {
     const interact = ['widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
     const window = ['window_get', 'window_set']
-    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window].sort()), JSON.stringify(tools))
+    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get and window_set, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'When using Berberine, call berberine_modes first, then widget_guide for the mode you use. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value that a widget shares. Use only modes returned by berberine_modes. Listen only when the user must answer you through a widget. For linked values, see the interact guide. When listening, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with the returned cursor as since. Do not poll or set external timers. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
@@ -316,8 +316,8 @@ async function main() {
     const settingsFile = join(home, 'berberine', 'settings.json')
     const modes = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     const byName = new Map((modes?.modes ?? []).map((mode) => [mode.name, mode]))
-    check('berberine_modes lists interact, create, and window, each on with no settings file, and the settings file path',
-      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
+    check('berberine_modes lists interact, create, window, and memory, each on with no settings file, and the settings file path',
+      JSON.stringify((modes?.modes ?? []).map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && [...byName.values()].every((mode) => mode.on === true) && modes?.settingsFile === settingsFile && modes?.settingsError === undefined,
       JSON.stringify(modes))
     const interactMode = byName.get('interact')
     const createMode = byName.get('create')
@@ -451,7 +451,7 @@ async function main() {
       sampleShot.isError === true && ['screenshot-unavailable', 'no-window'].includes(sampleShotError?.code) && typeof sampleShotError?.nextStep === 'string' && !sampleShot.content?.some((item) => item.type === 'image'),
       JSON.stringify(sampleShotError ?? sampleShot.content))
 
-    await windowPart(client, base, settingsFile)
+    await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile }))
     await awaitPart(client, base, token, agentId)
   } finally {
     await client.close()
@@ -1040,6 +1040,7 @@ async function resizablePart(tool, base) {
       && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 600
       && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
     JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
+  await notesKeptPart({ tool, check, slug: RESIZABLE_SLUG, dir, listed, main: (action, args) => mainRoute(base, action, args) })
 }
 
 let exitCode = 1
