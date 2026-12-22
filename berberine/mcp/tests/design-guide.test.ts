@@ -69,6 +69,23 @@ describe('design guide', () => {
   })
 })
 
+describe('design guide: the concept', () => {
+  const concept = DESIGN_GUIDE.indexOf('\n## First, the concept')
+  const layout = DESIGN_GUIDE.indexOf('\n## Layout')
+
+  it('comes before the layout, and says first which widgets do not need it', () => {
+    expect(concept).toBeGreaterThan(0)
+    expect(layout).toBeGreaterThan(concept)
+    const section = DESIGN_GUIDE.slice(concept, layout)
+    expect(section.indexOf('A plain tool')).toBeLessThan(section.indexOf('\n1. '))
+    expect(section).toMatch(/form.*review queue.*table.*needs no scene/)
+  })
+
+  it('names no person and no widget of the operator', () => {
+    expect(DESIGN_GUIDE).not.toMatch(/Rohan|Morning|\bSit\b|\blamps?\b|\bhis\b/)
+  })
+})
+
 describe('design guide: the Slot', () => {
   const slot = DESIGN_GUIDE.slice(DESIGN_GUIDE.indexOf(SLOT_HEADING))
 
