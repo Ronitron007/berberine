@@ -1,6 +1,6 @@
 [
   {
-    "version": "0.3.13",
+    "version": "0.3.14",
     "date": "2026-12-23",
     "notes": "Your agents now learn a widget before they use it. Each widget says what it is for, what each action does, and what it gives back. An agent can leave a note on a widget about how to use it, and the next agent reads it. You can turn these notes off in Settings, with the switch for memory. A new widget needs these descriptions before it installs. The widgets that you have keep working, and Reload in the panel still works for them. The setup guide is simpler: pick your chat app by name, see what is missing, and get your first request at once."
   },
