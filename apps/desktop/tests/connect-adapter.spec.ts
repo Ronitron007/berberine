@@ -384,6 +384,34 @@ describe('connect.adapter', () => {
     expect(await run.exit).toBe(0)
   })
 
+  it('gives one notice in all for a new host and then a new token of that same host (agent_fixes.app)', async () => {
+    let refuse = 0
+    const server = await fake((_req, body, res) => {
+      if (refuse > 0) { refuse -= 1; json(res, { error: 'unknown token' }, 401); return }
+      json(res, reply(body))
+    })
+    const dir = await home(server.port)
+    const run = start(dir)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'ping' })
+    await until(() => run.lines.length === 1)
+    // The second host: the same port, a new nonce, and no token of the first one.
+    server.nonce = 'next-nonce'
+    await writePort(dir, server.port, server.nonce)
+    refuse = 1
+    run.send({ jsonrpc: '2.0', id: 2, method: 'ping' })
+    await until(() => run.lines.length === 3)
+    refuse = 1
+    run.send({ jsonrpc: '2.0', id: 3, method: 'ping' })
+    await until(() => run.lines.some(line => (line as { id?: unknown }).id === 3))
+    expect(server.tokens).toBe(3)
+    expect(run.lines).toEqual([
+      { jsonrpc: '2.0', id: 1, result: { ok: true } }, LIST_CHANGED,
+      { jsonrpc: '2.0', id: 2, result: { ok: true } }, { jsonrpc: '2.0', id: 3, result: { ok: true } },
+    ])
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
   it('gives no notice when the first bind fails and a later one works, and one for the host after it (agent_fixes.app)', async () => {
     const dir = await home()
     const run = start(dir, ['--app', 'test-app'], 300)
