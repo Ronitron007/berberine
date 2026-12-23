@@ -11,7 +11,6 @@ beforeEach(() => {
 })
 afterEach(() => { rmSync(work, { recursive: true, force: true }) })
 
-/** One host start. `source` is the source folder of the installed canvas, or undefined when the operator removed it. */
 function start(state: { source: string | undefined, stale?: boolean, returns: boolean, fail?: boolean }) {
   writeFileSync(join(work, SEED_RECORD), JSON.stringify({ seeded: ['canvas'] }))
   const install = vi.fn<SeedDeps['install']>(() => {

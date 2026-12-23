@@ -1,36 +1,4 @@
 #!/usr/bin/env node
-/**
- * Replays of the `action_contract` model paths (spec widget_fv.action, unit widget.action_settle), with the one
- * commit of a mutation call (spec commit_at_end, unit commit.runtime). It boots the CLI host (web profile) on free
- * loopback ports, as tools/widgets-runtime.mjs does, and runs these replays:
- *
- * - `late`: the commit is on a slow disk when the timeout fires. The call waits for the commit and
- *   gives `timeout-after-write` with the rev, not `timeout`. A retry gives that answer again and
- *   does not run the handler.
- * - `natural`: 400 calls that write close to their timeout, with no slow disk. No call that
- *   gives `timeout` writes (rule NoLateWrite). Each `timeout-after-write` call wrote once.
- * - `overlap`: call A commits to a slow disk past its timeout. Call B reads, waits, and writes.
- *   No update is lost (rule OneAtATime).
- * - `crash`: SIGKILL after the commit and before the request record. The retry gives
- *   `replayed: true` and `resultLost: true`, and the state changed once (rule AtMostOnce).
- * - `precommit`: SIGKILL while the handler runs, before the commit. Nothing is stored, and the
- *   retry runs the handler. The state changes once (commit_at_end.request).
- * - `nested`: a handler writes, then a nested ctx.widgets.call of another slug gives
- *   `timeout-after-write`. The outer call gives `handler-error` and stores nothing, and a retry
- *   runs it again.
- * - `hang`: a handler writes, then hangs. The call gives `timeout` and stores nothing. The next
- *   mutation of the slug runs, the later write of the hung handler is refused, and a retry runs
- *   the handler again.
- *
- * - `lateCall`: the commit is on a slow disk when the timeout fires. The change log has the `state` record and then
- *   the `call` record with `outcome: timeout-after-write`, the code that the call gives (turn_delivery.call_record).
- * - `failCall`: the storage write of the commit fails. The change log has no `state` record and one `call` record
- *   with `outcome: handler-error`, the code that the call gives (turn_delivery.call_record).
- *
- * Set WIDGETS_ACTION_REPLAY to a comma list of replay names to run only those.
- * Prints `widgets-action-replay: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -47,7 +15,6 @@ const work = await mkdtemp(join(process.env.WIDGETS_RUNTIME_TMP ?? tmpdir(), 'wi
 const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
-/** The port of the operator's app. A replay never binds it. */
 const USER_APP_PORT = 47615
 
 function check(name, ok, detail = '') {
@@ -73,8 +40,6 @@ function portFree(port) {
     server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)))
   })
 }
-
-// ---- inspector: Loader lookup as in tools/smoke-desktop.mjs ----
 
 function cdpSession(url) {
   return new Promise((resolve, reject) => {
@@ -126,7 +91,6 @@ async function connectInspector(inspectPort) {
     functionDeclaration: 'function () { if (this.length !== 1) throw new Error("Loader instances " + this.length); globalThis.__widgetsCheck = { loader: this[0] } }',
   })
   return {
-    /** Evaluate an async function body in the host; `wc` is the check scratch object. */
     async run(body) {
       const reply = await session.send('Runtime.evaluate', {
         expression: pinnedExpression(`(async (wc) => { ${body} })(globalThis.__widgetsCheck)`),
@@ -139,9 +103,6 @@ async function connectInspector(inspectPort) {
   }
 }
 
-// ---- host process ----
-
-/** Start a host with its home in `home`. `kill` sends SIGKILL, so nothing drains. */
 async function startHost(home) {
   const port = await freePort()
   const inspectPort = await freePort()
@@ -172,7 +133,6 @@ async function startHost(home) {
   const cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
   if (cookie === '') throw new Error(`the login gave no cookie (${String(login.status)})`)
   const base = `http://127.0.0.1:${String(port)}`
-  /** A call that gets no answer in 15 s gives status 0, so a hung call fails a check and does not hang the replay. */
   const post = async (path, body) => {
     try {
       const r = await fetch(base + path, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
@@ -191,8 +151,6 @@ async function startHost(home) {
   const close = async () => { inspector.close(); await kill() }
   return { post, kill, close, inspector }
 }
-
-// ---- the replay widget and the slow disk ----
 
 const WIDGET = `
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -236,7 +194,6 @@ const WIDGET = `
   return wc.ctx.widgets.get('fv')
 `
 
-/** Test-only async barrier and failure hook around `KvUnit.putRecord` (`perf_storage.tests`). */
 const SLOW_DISK = `
   const unit = wc.ctx.storageDomain.get('widgets').unit
   if (!globalThis.__fvPut) {
@@ -253,7 +210,6 @@ const SLOW_DISK = `
   return 'patched'
 `
 
-/** Wait until both slugs have their seed records, so no seed write waits on the slow disk. */
 async function seeded(host) {
   for (const slug of ['fv', 'fv2']) {
     const r = await host.post(`/api/widgets/${slug}/call`, { action: 'get' })
@@ -272,9 +228,6 @@ async function waitFor(test, ms = 15_000) {
   return false
 }
 
-// ---- the replays ----
-
-/** NoLateWrite, slow disk: the write is on disk when the timeout fires. */
 async function late() {
   const host = await startHost(join(work, 'late'))
   try {
@@ -300,7 +253,6 @@ async function late() {
   }
 }
 
-/** NoLateWrite, no slow disk: many writes close to the timeout. */
 async function natural() {
   const host = await startHost(join(work, 'natural'))
   try {
@@ -314,7 +266,6 @@ async function natural() {
     for (let i = 0; i < calls; i += 1) {
       const before = (await state(host)).rev
       const r = await host.post('/api/widgets/fv/call', { action: 'nearEdge', args: { wait: 190 + (i % 12) } })
-      // A refused write settles at once. Wait past it before the rev is read.
       await sleep(60)
       const after = (await state(host)).rev
       const code = r.body?.error?.code
@@ -332,7 +283,6 @@ async function natural() {
   }
 }
 
-/** OneAtATime: B must not run while the write of A is on disk. */
 async function overlap() {
   const host = await startHost(join(work, 'overlap'))
   try {
@@ -355,7 +305,6 @@ async function overlap() {
   }
 }
 
-/** AtMostOnce: SIGKILL between the commit and the request record. */
 async function crash() {
   const home = join(work, 'crash')
   let host = await startHost(home)
@@ -363,7 +312,6 @@ async function crash() {
     await host.inspector.run(WIDGET)
     await seeded(host)
     await host.inspector.run(SLOW_DISK)
-    // Hold only the `requests` write after the `state` commit lands, so SIGKILL hits between them.
     await host.inspector.run(`globalThis.__fvSlowTable = 'requests'; globalThis.__fvSlow = 5000`)
     const pending = host.post('/api/widgets/fv/call', { action: 'writeOnce', requestId: 'r1' }).catch((error) => ({ error: error.message }))
     const landed = await waitFor(async () => (await state(host)).rev === 1)
@@ -389,14 +337,12 @@ async function crash() {
   }
 }
 
-/** commit_at_end.request: SIGKILL before the commit. Nothing is stored, so the retry runs the handler. */
 async function precommit() {
   const home = join(work, 'precommit')
   let host = await startHost(home)
   try {
     await host.inspector.run(WIDGET)
     const pending = host.post('/api/widgets/fv/call', { action: 'writeThenWait', requestId: 'p1' }).catch((error) => ({ error: error.message }))
-    // The handler waits 3 s after its w.update, so the kill lands before the commit.
     const waiting = await waitFor(async () => (await host.inspector.run('return wc.waiting === true')) === true)
     const before = await state(host)
     await host.kill()
@@ -421,7 +367,6 @@ async function precommit() {
   }
 }
 
-/** widget_fv.action, commit_at_end.rules: a handler that hangs after its w.update stores nothing and never holds the slot. */
 async function hang() {
   const host = await startHost(join(work, 'hang'))
   try {
@@ -447,14 +392,12 @@ async function hang() {
   }
 }
 
-/** widget_fv.action: the code and rev of a nested call do not pass through the outer call. */
 async function nested() {
   const host = await startHost(join(work, 'nested'))
   try {
     await host.inspector.run(WIDGET)
     await seeded(host)
     for (let i = 0; i < 3; i += 1) await host.post('/api/widgets/fv2/call', { action: 'bump' })
-    // The commit of the nested call waits on the disk past its 200 ms limit, so it gives timeout-after-write.
     await host.inspector.run(SLOW_DISK)
     await host.inspector.run(`globalThis.__fvSlowTable = 'state'; globalThis.__fvSlow = 600`)
     const outer = await host.post('/api/widgets/fv/call', { action: 'nestedAfterWrite', requestId: 'n1' })
@@ -473,7 +416,6 @@ async function nested() {
   }
 }
 
-/** turn_delivery.call_record: one call on the replay widget, with its answer and the records of `fv` that it logged. */
 const CALL_RECORDS = (action) => `
   const w = wc.ctx.widgets
   const from = w.cursor()
@@ -482,7 +424,6 @@ const CALL_RECORDS = (action) => `
   return { answer, changes: w.changes(from).changes.filter((c) => c.slug === 'fv').map(({ kind, action, outcome, rev }) => ({ kind, action, outcome, rev })), rev: w.get('fv').rev }
 `
 
-/** turn_delivery.call_record, slow disk: the call record of a commit that lands after the timeout. */
 async function lateCall() {
   const host = await startHost(join(work, 'lateCall'))
   try {
@@ -505,7 +446,6 @@ async function lateCall() {
   }
 }
 
-/** turn_delivery.call_record, failed storage write: the next `state` putRecord throws, as a full disk does. */
 async function failCall() {
   const host = await startHost(join(work, 'failCall'))
   try {
@@ -520,7 +460,6 @@ async function failCall() {
   } finally { await host.close() }
 }
 
-/** perf_storage.tests: a real synchronous SQLite statement crossing timeoutMs never gives timeout with a written state. */
 async function syncOverrun() {
   const host = await startHost(join(work, 'syncOverrun'))
   try {

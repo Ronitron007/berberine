@@ -1,12 +1,3 @@
-/**
- * The controls that an agent draws in a slot (composable slot, unit `slot.page`), moved from the prototype
- * `parts/slot/page/parts.tsx`. Each one names a port by its id, so it needs no action in the program: the engine hears
- * a move at once, and the host gets the value when the user lets go. A gesture ends with one commit at pointerup, at
- * pointercancel, at a lost pointer capture, and at an unmount in the middle of it (S5). Compare ends the same way (S6).
- * Each View is exported, so the fixed part of a page can use it too. `slotControls` binds a View to each part of
- * `parts.ts`, the one definition of its name, description, and props.
- * @module @berberine/shell/slot/controls
- */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { defineComponent } from '@openuidev/react-lang'
 import { Part } from './guard.tsx'
@@ -16,9 +7,7 @@ import { usePort, usePorts, useValues, type Value, type Values } from './ports.t
 type NumberPort = Extract<Port, { kind: 'number' }>
 interface Range { min: number, max: number, log: boolean }
 
-/** The values from before the open drawing, for Compare. */
 export const BeforeContext = createContext<Values>({})
-/** The ports of all Look buttons of the open drawing. A Look first takes back what another Look did. */
 export const LooksContext = createContext<Map<string, string[]>>(new Map())
 
 const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n))
@@ -31,14 +20,12 @@ const rangeOf = (port: NumberPort, min?: number, max?: number): Range => {
 }
 const stepped = (v: number, port: NumberPort): number => (port.step === undefined ? v : Number((Math.round(v / port.step) * port.step).toFixed(6)))
 
-/** The text of a number value, with its unit. */
 export function shown(v: number, port: NumberPort): string {
   const span = port.max - port.min
   const text = port.unit === '%' ? String(Math.round(v * 100)) : span > 100 ? String(Math.round(v)) : span > 10 ? v.toFixed(1).replace(/\.0$/, '') : v.toFixed(2)
   return port.unit === undefined ? text : `${text}${port.unit === '%' ? '' : ' '}${port.unit}`
 }
 
-/** A wrong port name shows in the slot, and goes back to the agent in `draw`, `edit`, or `get`. */
 export function Missing({ id, want }: { id: string, want: string }) {
   const ports = usePorts()
   const text = `"${id}" is not a ${want} port. ${want} ports: ${[...ports.list.values()].filter((p) => p.kind === want).map((p) => p.id).join(', ')}`
@@ -50,10 +37,6 @@ function useKind<K extends Port['kind']>(id: string, kind: K): Extract<Port, { k
   return port?.kind === kind ? port as Extract<Port, { kind: K }> : undefined
 }
 
-/**
- * One gesture on ports: `start` holds them, and `end` commits them once. A second `end`, such as the lost capture after
- * a pointerup, does nothing. An unmount in the middle of a gesture ends it, so its last live value is saved.
- */
 function useGesture() {
   const ports = usePorts()
   const held = useRef<{ pointer: number, ids: string[] } | undefined>(undefined)
@@ -77,10 +60,8 @@ function useGesture() {
   return { active, start, end }
 }
 
-/** The pointer handlers that end a gesture. */
 const ends = (end: (e: ReactPointerEvent<HTMLElement>) => void) => ({ onPointerUp: end, onPointerCancel: end, onLostPointerCapture: end })
 
-/** A drag, the keys, and the wheel of one control with a value from 0 to 1. */
 export function useDial(ids: string[], read: () => number, write: (t: number) => void, travel = 150) {
   const ports = usePorts()
   const gesture = useGesture()
@@ -106,7 +87,6 @@ export function useDial(ids: string[], read: () => number, write: (t: number) =>
 }
 
 const SWEEP = 270
-/** The ring of a knob at `t`, from 0 to 1. */
 export function Dial({ t, big = false }: { t: number, big?: boolean }) {
   const r = 42
   const length = 2 * Math.PI * r * (SWEEP / 360)
@@ -123,7 +103,6 @@ export function Dial({ t, big = false }: { t: number, big?: boolean }) {
 
 interface NumberProps { port: string, label?: string | undefined, min?: number | undefined, max?: number | undefined }
 
-/** The round knob of a number port. */
 export function KnobView({ port, label, min, max }: NumberProps) {
   const ports = usePorts()
   const value = usePort(port)
@@ -144,7 +123,6 @@ export function KnobView({ port, label, min, max }: NumberProps) {
   )
 }
 
-/** The wide slider of a number port. */
 export function FaderView({ port, label, min, max }: NumberProps) {
   const ports = usePorts()
   const value = usePort(port)
@@ -175,7 +153,6 @@ export function FaderView({ port, label, min, max }: NumberProps) {
   )
 }
 
-/** One pad for two number ports: left to right, and bottom to top. */
 export function PadView({ x, y, edges }: { x: string, y: string, edges: string[] }) {
   const ports = usePorts()
   const vx = usePort(x)
@@ -212,7 +189,6 @@ export function PadView({ x, y, edges }: { x: string, y: string, edges: string[]
   )
 }
 
-/** On and off, for a switch port. The `Toggle` of the prototype (plan delta D1). */
 export function OnOffView({ port, label }: { port: string, label?: string | undefined }) {
   const ports = usePorts()
   const on = usePort(port) === true
@@ -221,7 +197,6 @@ export function OnOffView({ port, label }: { port: string, label?: string | unde
   return <button type="button" className="sl-onoff" aria-pressed={on} onClick={() => { ports.set({ [port]: !on }) }}><i />{label ?? def.label}</button>
 }
 
-/** The options of a choice port, next to each other. */
 export function ChoiceView({ port, label }: { port: string, label?: string | undefined }) {
   const ports = usePorts()
   const value = usePort(port)
@@ -239,7 +214,6 @@ export function ChoiceView({ port, label }: { port: string, label?: string | und
 }
 
 interface Move { port: string, from: number, to: number }
-/** One big knob with a name that the agent invents. It moves many number ports together. */
 export function MacroView({ label, moves, hint }: { label: string, moves: Move[], hint?: string | undefined }) {
   const ports = usePorts()
   const values = useValues()
@@ -273,7 +247,6 @@ export function MacroView({ label, moves, hint }: { label: string, moves: Move[]
 }
 
 const same = (a: Value | undefined, b: unknown): boolean => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((v, i) => v === b[i]) : typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) < 1e-6 : a === b)
-/** A small picture of a steps value, so ideas for a tune do not look the same. */
 function Contour({ steps, min, max }: { steps: number[], min: number, max: number }) {
   return (
     <svg className="sl-contour" viewBox={`0 0 ${String(steps.length * 4)} 24`} preserveAspectRatio="none" aria-hidden="true">
@@ -282,7 +255,6 @@ function Contour({ steps, min, max }: { steps: number[], min: number, max: numbe
     </svg>
   )
 }
-/** A button that sets many ports at once: an idea to try. */
 export function LookView({ label, values, hint }: { label: string, values: Values, hint?: string | undefined }) {
   const ports = usePorts()
   const now = useValues()
@@ -309,7 +281,6 @@ export function LookView({ label, values, hint }: { label: string, values: Value
   )
 }
 
-/** The grid of a steps port. A port that goes below 0 uses its lowest value for "no note". */
 export function RollView({ port, label, playing }: { port: string, label?: string | undefined, playing?: number | undefined }) {
   const ports = usePorts()
   const value = usePort(port)
@@ -320,7 +291,6 @@ export function RollView({ port, label, playing }: { port: string, label?: strin
   const rows = useMemo(() => (def === undefined ? [] : Array.from({ length: def.max - Math.max(def.min < 0 ? 0 : 1, def.min) + 1 }, (_, i) => def.max - i)), [def])
   if (def === undefined) return <Missing id={port} want="steps" />
   const put = (column: number, next: number): void => { const now = ports.values[port]; if (Array.isArray(now)) ports.live({ [port]: now.map((v, i) => (i === column ? next : v)) }) }
-  // The cells give the pointer back at pointerdown, so a drag paints across them: the roll ends at up, leave, and cancel.
   return (
     <div className="sl-roll" onPointerUp={gesture.end} onPointerLeave={gesture.end} onPointerCancel={gesture.end}>
       <span className="sl-name">{label ?? def.label}</span>
@@ -336,7 +306,6 @@ export function RollView({ port, label, playing }: { port: string, label?: strin
   )
 }
 
-/** Hold this button to hear and see the values from before the drawing. Nothing is saved. */
 export function CompareView({ label }: { label: string }) {
   const ports = usePorts()
   const before = useContext(BeforeContext)
@@ -348,13 +317,11 @@ export function CompareView({ label }: { label: string }) {
   )
 }
 
-/** A task for the user. It gets a check mark when the reading has the value `is`. */
 export function GoalView({ label, reading, is }: { label: string, reading: string, is: string }) {
   const ports = usePorts()
   useValues()
   const known = reading in ports.readings
   useEffect(() => { if (!known && Object.keys(ports.readings).length > 0) ports.problem(`"${reading}" is not a reading. The readings are: ${Object.keys(ports.readings).join(', ')}`) }, [ports, known, reading])
-  // A goal that was met one time keeps its mark. A goal that is true at the start counts only after the user left it.
   const left = useRef(false)
   const [met, setMet] = useState(false)
   const now = ports.readings[reading] === is
@@ -362,7 +329,6 @@ export function GoalView({ label, reading, is }: { label: string, reading: strin
   return <span className="sl-goal" role="status" data-met={met ? '' : undefined}><i>{met ? '✓' : ''}</i>{label}</span>
 }
 
-/** The slot parts with their Views, by name. Each part has its own guard (S7a). */
 export const slotControls = {
   Knob: defineComponent({ ...slotParts.Knob, component: ({ props }) => <Part><KnobView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),
   Fader: defineComponent({ ...slotParts.Fader, component: ({ props }) => <Part><FaderView port={props.port} label={props.label} min={props.min} max={props.max} /></Part> }),

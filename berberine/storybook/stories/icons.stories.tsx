@@ -3,7 +3,6 @@ import { AlertTriangle, Archive, ArrowLeft, ArrowRight, Bell, Calendar, Check, C
 
 const icons = { AlertTriangle, Archive, ArrowLeft, ArrowRight, Bell, Calendar, Check, ChevronDown, Clock, Copy, Download, ExternalLink, Eye, File, Folder, Heart, Home, Image, Info, Link, List, Lock, MessageSquare, Mic, Minus, Moon, Music, Pause, Pencil, Pin, Play, Plus, RefreshCw, Search, Send, Settings, Star, Sun, Trash2, User, X, Zap }
 
-/** Some of the Lucide icons. Each one of the set has the same import path. */
 export default { title: 'Facts/Icons' } satisfies Meta
 type Story = StoryObj
 

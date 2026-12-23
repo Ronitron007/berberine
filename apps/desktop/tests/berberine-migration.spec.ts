@@ -1,7 +1,3 @@
-/**
- * rename.migration: a data home of the old app name becomes the berberine home. Each test builds the old layout in a
- * temporary folder, with the names and the absolute `link:` paths that the old app wrote.
- */
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -10,10 +6,6 @@ import { AGENTS_RECORD, MOVE_RECORD, migrateDataHome, type MigrationResult } fro
 import { migrateConnectEntries, RENAME_AGENTS_RECORD } from '../../../berberine/widget-main/src/connect/index.ts'
 import { runCommand } from '../../../berberine/widget-main/src/connect/cli.ts'
 
-/**
- * A stop of the process: each change of the disk by the migration counts down `left`, and the change at 0 throws in its
- * place. The throw ends the run as a death would, because no later step runs. `log` records each change while it is set.
- */
 const stop = vi.hoisted(() => ({ left: Number.POSITIVE_INFINITY, log: undefined as string[] | undefined }))
 vi.mock('node:fs', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs')>()
@@ -41,14 +33,12 @@ afterEach(() => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
-/** A new temporary folder for the operator, with its real path. */
 function userFolder(): string {
   const user = realpathSync(mkdtempSync(join(tmpdir(), 'brne-migration-')))
   folders.push(user)
   return user
 }
 
-/** Run the migration, and stop it at the change `at` (counted from 0) when `at` is set. */
 function migrate(user: string, env: Record<string, string>, home: string, at?: number): MigrationResult & { changes: string[] } {
   const changes: string[] = []
   stop.log = changes
@@ -66,7 +56,6 @@ function put(path: string, text: string): void {
   writeFileSync(path, text)
 }
 
-/** An old home at `home`, with one agent widget `a` whose sources are in `<user>/agent/a`. */
 function oldHome(user: string, home: string): { source: string } {
   const data = join(home, OLD)
   put(join(data, 'settings.json'), '{"modes":{"create":false}}\n')
@@ -101,12 +90,10 @@ function oldHome(user: string, home: string): { source: string } {
   put(join(source, 'page', 'main.tsx'), `import { mountWidget } from '@${OLD}/widget-kit'\n`)
   put(join(source, 'page', 'styles.css'), `@import "@${OLD}/shell/page.css";\n/* dw-core:begin */\n@layer dw-core { .dw-state { color: red } }\n/* dw-core:end */\n`)
   put(join(source, 'page', 'library.tsx'), '<p data-dw="note" className="dwm-row dw-notice" />\n')
-  // Text of the agent that only looks like the old prefix stays.
   put(join(source, 'page', 'other.css'), '.kdw-core, .a-dw-core, .dw-coreish, .dw-x, .dw-statement { --dw-gap: 1px } [data-dw-x] {}\n')
   return { source }
 }
 
-/** Each file, link, and folder under `root`, with the text of each file. `root` is written as `<user>`. */
 function tree(root: string): Record<string, string> {
   const out: Record<string, string> = {}
   const walk = (folder: string): void => {
@@ -298,7 +285,6 @@ describe('rename.migration: the entries of the chat apps', () => {
     const log = join(dir, 'cli.log')
     put(join(home, '.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { other: { command: 'x' }, [OLD]: { command: `/u/.${OLD}/bin/${OLD}-mcp`, args: ['--app', 'cursor'] } } }))
     put(join(home, '.claude.json'), JSON.stringify({ mcpServers: { [OLD]: { command: `/u/.${OLD}/bin/${OLD}-mcp`, args: ['--app', 'claude-code'] } } }))
-    // An entry of another home, such as a test home, stays.
     const other = { mcpServers: { [OLD]: { type: 'stdio', command: `/other/bin/${OLD}-mcp`, args: ['--app', 'vscode'] } } }
     put(join(home, '.copilot', 'mcp-config.json'), JSON.stringify(other))
     put(join(bin, 'claude'), `#!/bin/sh\n(for a in "$@"; do printf '%s ' "$a"; done; printf '\\n') >> '${log}'\n`)

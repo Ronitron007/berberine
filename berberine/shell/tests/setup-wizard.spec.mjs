@@ -1,15 +1,3 @@
-/**
- * The setup wizard (spec first_run, parts first_run.wizard.steps, first_run.wizard.examples, and the record writes of
- * first_run.wizard.first_start, unit first_run.wizard). The wizard renders in jsdom with a stub of main. It walks
- * Welcome, Choose your chat app, Connect, and Done. The write of Connect shows the first request at once
- * (first_run.wizard.first_request). A first call shows Connected and keeps the request, and only a stub new widget moves
- * the wizard to Done. Done writes `done`, and Skip setup and the
- * hide of the page before the end write `skipped` with the step that shows. An agent that called before the add stays
- * Waiting until a call after the add. Claude and ChatGPT show first, and a missing CLI turns Connect off
- * (first_run.wizard.plain, first_run.connect.prereq). A custom agent gets the hint and the check after 60 s, in the wizard and in
- * the Connect tab.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -38,7 +26,6 @@ afterEach(() => {
 const FIXED = '/Users/me/.berberine/bin/berberine-mcp'
 const app = (id, name, found) => ({ id, name, found, entry: false, adapterPath: FIXED, preview: `entry of ${id} with ${FIXED}`, afterAdd: `Restart ${name}.` })
 
-/** A stub of main: the queries and the actions that the wizard calls, with the state that a test changes. */
 function stubMain() {
   const state = {
     apps: [app('claude-desktop', 'Claude Desktop', false), app('cursor', 'Cursor', true), app('hermes', 'Hermes', true)],
@@ -76,7 +63,6 @@ function stubMain() {
 
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
 
-/** Render the wizard. `frame()` gives it a `data` frame of the stream, so it reads its queries again. */
 async function render(main) {
   const node = document.createElement('div')
   document.body.append(node)
@@ -281,7 +267,6 @@ describe('first_run.wizard.steps: a custom agent in the step Connect', () => {
     expect(node.querySelector('[data-brne=setup-request-text]')).not.toBeNull()
     expect(help()).toBeNull()
     expect(row().querySelector('[data-brne=connect-after-add]')).toBeNull()
-    // first_run.wizard.first_request: the request comes first, and the row folds under Connection details.
     const request = node.querySelector('[data-brne=setup-first-request]')
     const details = node.querySelector('[data-brne=setup-row-details]')
     expect(request.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

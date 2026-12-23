@@ -1,11 +1,3 @@
-/**
- * The check of the entries of programs (`kit_in_programs`, units `programs.facts` and `programs.controls` of docs/plans/kit-in-programs.md). Each
- * program renders with the real renderer of OpenUI and the library of the shared page. Each new entry draws with no program
- * error, and each new argument of an old entry shows. An Icon draws the shapes of its Lucide name, and a name that Lucide
- * does not have draws nothing and logs the name. A press on a ListRow from @Each runs the action of that row. A text in the
- * place of a Node is a program error. The icon data in git is what `scripts/icons.ts` writes from `lucide-react`.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,7 +14,6 @@ import icons from '../src/program/icon-data.js'
 const SHELL = join(import.meta.dirname, '..')
 
 beforeAll(() => {
-  // React runs act() only where the environment says that it supports act().
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 })
@@ -39,7 +30,6 @@ afterEach(async () => {
   vi.restoreAllMocks()
 })
 
-/** Renders a program, with the host calls of `toolProvider` if it is given. Gives the page and the program errors, which `errors` keeps up to date. */
 async function draw(text, toolProvider) {
   const page = document.body.appendChild(document.createElement('div'))
   const errors = []
@@ -50,10 +40,6 @@ async function draw(text, toolProvider) {
   return { page, errors }
 }
 
-/**
- * Waits until `find` gives an element, as a lazy chunk loads or a timer runs. Gives that element. The time passes in act(),
- * so React gets each late update there.
- */
 async function until(find, limit = 10_000) {
   for (const end = Date.now() + limit; Date.now() < end;) {
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10) }) })
@@ -65,7 +51,6 @@ async function until(find, limit = 10_000) {
 
 const press = async (button) => { await act(async () => { button.click() }) }
 const buttonNamed = (page, name) => [...page.querySelectorAll('button')].find((one) => one.textContent === name)
-/** The path data of an icon in the data of `lucide-react`. */
 const pathsOf = (svg) => [...svg.querySelectorAll('path')].map((path) => path.getAttribute('d'))
 
 describe('each new entry draws from a program with no program error', () => {
@@ -186,7 +171,6 @@ ${rows}`)
     expect(inbox.querySelector('[data-brne=list-row-trailing] [data-slot=badge]')?.textContent).toBe('3')
     expect(inbox.getAttribute('aria-current')).toBe('true')
     expect([sent.querySelector('[data-brne=list-row-trailing]')?.textContent, sent.getAttribute('aria-current'), sent.querySelector('button')]).toEqual(['12', null, null])
-    // A ListRow out of a List is a list of one row.
     expect([...alone.children].map((item) => item.textContent)).toEqual(['Alone'])
   })
 })
@@ -227,7 +211,6 @@ $made = "no"`)
   })
 })
 
-/** A host that keeps the arguments of each call, and refuses the tool `refuse`. A Query of the tool `state` gets `state`. */
 function host(state = {}) {
   const calls = []
   return {
@@ -239,7 +222,6 @@ function host(state = {}) {
   }
 }
 
-/** Types a text into a field the way a person does, so React sees the change. */
 async function type(field, text) {
   const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set
   await act(async () => {
@@ -263,7 +245,6 @@ describe('the controls of programs.controls', () => {
     await press(button)
     expect(button.textContent).toContain('Delete?')
     expect(page.textContent).not.toContain('Gone yes')
-    // A second press within half a second is part of a double-click, so the test waits past it.
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 600) }) })
     await press(button)
     expect(page.textContent).toContain('Gone yes')

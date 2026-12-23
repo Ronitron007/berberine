@@ -1,15 +1,9 @@
-/**
- * contract.existing for tools/widgets-main.mjs: the source folder of an installed widget is from before the contract. It
- * has no `about` and no `description`, and one action gives `unknown`. The Reload of the operator applies with warnings,
- * and the `widget_reload` of an agent is refused.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const RAW = "{ name: 'raw', kind: 'query', description: 'Give raw data.', handler: (): unknown => 1 },"
 
-/** `call` calls one MCP tool, and `route` one action over HTTP. `dir` is a new folder for the widget. */
 export async function oldSourcePart({ call, route, check, dir }) {
   const slug = 'main-old'
   const fresh = legacyTemplate(slug, 'Old source').body.files[0].text

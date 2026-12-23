@@ -8,7 +8,6 @@ import { List } from '@berberine/shell/ui/list.tsx'
 import { Message } from '@berberine/shell/ui/message.tsx'
 
 const reply = fn()
-/** An old moment, so the text of the time does not change from day to day. */
 const TIME = '2025-11-04T14:02:00Z'
 
 export default { title: 'Records/Message', component: Message, beforeEach: () => { reply.mockClear() }, args: { author: 'Ada Lovelace', time: TIME, children: 'The plan is good. I start with the window.' } } satisfies Meta<typeof Message>
@@ -17,7 +16,6 @@ type Story = StoryObj<typeof Message>
 export const Default: Story = { play: async ({ canvas }) => {
   const post = canvas.getByRole('article', { name: 'Ada Lovelace' })
   await expect(post.querySelector('time')).toHaveAttribute('datetime', '2025-11-04T14:02:00.000Z')
-  // The name stands beside the Avatar, so a screen reader hears it one time.
   await expect(within(post).queryByRole('img')).toBeNull()
   await expect(post.querySelector('[data-brne=message-quote], [data-brne=message-actions]')).toBeNull()
 } }
@@ -26,12 +24,10 @@ export const Everything: Story = { args: { author: 'Opus', avatar: { mark: <Bot 
   const quote = document.querySelector('blockquote')!
   await expect(quote).toHaveTextContent(/^Ada Lovelace: The plan is good/)
   await expect(quote.clientHeight).toBe(32)
-  // The line break shows.
   await expect(document.querySelector<HTMLElement>('[data-brne=message-text]')!.offsetHeight).toBe(40)
   await userEvent.click(canvas.getByRole('button', { name: 'Reply' }))
   await expect(reply).toHaveBeenCalledTimes(1)
 } }
-/** Messages with lines between them, as in a thread. */
 export const Thread: Story = { render: () => (
   <List label="Thread">
     <li className="py-2.5"><Message author="Ada Lovelace" time={TIME}>Is the third unit too large?</Message></li>

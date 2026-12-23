@@ -1,78 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the main widget (unit main.runtime, spec main_widget) and of its kit section (unit kit.pane, spec kit).
- * It boots the CLI host (web profile) on a free loopback port. An MCP SDK client does the token handshake with the
- * proof check of mcp.json, installs a test widget with widget_install, then checks:
- * - main_widget.widget: widget_list does not list main; widget_describe and widget_call on main give the error of a
- *   slug that does not exist; widget_changes gives no change of main; widget_install of the slug main gives slug-taken;
- *   the hello frame of GET /api/widgets/events does not name main;
- * - main_widget.catalog: GET program of sample gives the catalog shadcn-widgets@1, and of main berberine-main@1;
- * - main_widget.widgets: the query `widgets` of main lists sample and the test widget, and the query `widget` gives the
- *   other fields of the table, and no row for main; Turn off keeps the row with the status turned-off and the state; Turn on brings back the
- *   same state, for the built-in sample and for the test widget; Remove refuses sample; Remove removes the test
- *   widget, and its state stays in storage. A refusal of an action of main is its result, with a code.
- * - main_widget.widgets and widget_reload: a reload of a widget that the operator turned off keeps it off, with the
- *   warning turned-off, and keeps its state; Turn on brings it back, and a reload after it gives a live widget. A later
- *   reload of the widget while it is off starts no code (the change feed of the runtime has no `added`). A Turn off
- *   that refuses stores nothing. An agent widget_remove keeps a Turn off: a later widget_install comes up off.
- * - main_widget.refresh: the query `widgets` gives only the fields of the list (slug, title, status, agent, turnedOff,
- *   window, windowData, look, chip), and the query `widget` gives the fields of the detail view; it refuses main and a slug that the
- *   tab does not list with unknown-widget. The first query `widgets` after a plugin change reads the package metadata of
- *   at most the widget rows (a counter on metaOf of the service pluginPackages; listPlugins() of the plugin manager
- *   reads it for each of about 230 rows), calls listPlugins() and listBundles() of the plugin manager zero times, and
- *   calls sources() of the installer, so the answer is a new read. The bundles that the installer reads from the
- *   manifests are the same as the bundles of listBundles() for a legacy package with another name and a shipped
- *   dependency.
- * - main_widget.widgets and main_widget.panel: widget_call of reload and quit of main gives unknown-widget. reload of the
- *   second test widget runs the gates again and replaces its bundle: the row name changes, and the state stays. reload
- *   refuses main with unknown-widget and the built-in sample with not-installed, the code of the installer. quit refuses
- *   in a CLI host with no IPC channel (unavailable). With an IPC parent that never answers, quit sends the message
- *   berberine-quit to the parent and refuses with unavailable after its limit, not a timeout of the action.
- * - main_widget.settings: widget_call of settings, setMode, setLoginItem, and shortcut of main gives unknown-widget. The query settings gives
- *   the modes of the settings file, the port and the path of mcp.json (not the nonce), and no login item and no shortcuts in a CLI host, where
- *   setLoginItem and shortcut refuse. setMode of create writes the file and keeps each other key: widget_install gives mode-off. A file that
- *   does not parse shows its error, and setMode refuses with settings-unreadable. create on again: widget_install works. With an IPC parent
- *   that never answers, settings still gives the modes and the port, and the login item and setLoginItem give login-item-failed, not a timeout.
- * - main_widget.window_state: widget_call of open and minimise of main gives unknown-widget. The last of two queued
- *   window writes wins (window_writes_skip_queued_write). Minimise of sample gives the row the state, a `window` frame,
- *   and the state in the hello. It refuses main with unknown-widget and a slug with no window with no-window. The state
- *   stays through an agent widget_remove (agent_remove_reinstall_unhides) and a host start. The Remove of main ends it.
- * - contract.notes: the Remove of main deletes the notes of a widget, and the switch of the mode memory writes
- *   modes.memory (tools/widgets-main-notes.mjs).
- * - window_manager.panel: widget_call of setLayer, setLock, and resetPosition of main gives unknown-widget. Each one
- *   refuses main with unknown-widget and a slug with no window with no-window. setLayer and setLock of sample write the
- *   value and its `chosen` entry: the answer, the window frame, the row, and widgetRecords.windowData give them.
- *   With a position of POST /api/widget-windows/sample, setLayer and setLock keep it and its choice. resetPosition
- *   deletes it and its choice, and keeps the other choices.
- * - main_widget.widgets in safe mode: a second host start with BERBERINE_SAFE_MODE=1. An agent widget keeps the status
- *   safe-mode, and the field turnedOff follows Turn off and Turn on.
- * - connect.writers.actions: a host with a temporary HOME. connectApps gives the 10 named agents, and the
- *   preview of Cursor names the fixed path. connectApp of cursor writes ~/.cursor/mcp.json with the fixed path and
- *   --app cursor, and connectApps then shows the entry. disconnectApp removes it. An app outside the set is refused.
- * - connect.wizard.async: the PATH of the host has a stub claude that sleeps 3 s, and no codex. connectApp of
- *   claude-code answers in at most 1 s with the change that runs. A second connectApp gives connect-busy, and a mutation
- *   of main answers in at most 1 s. After the change ends, connectApps gives its result in change with the same
- *   startedAt, and the stub got the exact command. connectApp of codex ends with cli-not-found and the exact command in change.
- * - first_run.connect.drift and first_run.connect.check: the Repair of an entry of another home, and checkAdapter (tools/widgets-main-check-adapter.mjs).
- * - first_run.agents.custom and first_run.wizard: custom agents (tools/widgets-main-custom.mjs), and the record writes of the wizard (tools/widgets-main-first-run.mjs).
- * - kit.pane: widget_call of kitAdd, kitRemove, and setRefuseBuilds of main gives unknown-widget. The part kit of the
- *   query settings shows ready, the kit version, the 10 core packages, no extra, and an empty refuse list. kitAdd of
- *   date-fns@^4 answers started in at most 1 s. Then the status is changing, a second kitAdd and a kitRemove give
- *   kit-busy, and later the status is ready, with date-fns at an exact version and a last change with no error. A core
- *   package gives in-core at once, and a spec that is not a registry name (a path, a git URL, a file: spec) gives
- *   not-found at once. setRefuseBuilds of core-js keeps the key modes, and then kitAdd of core-js ends with a last
- *   change of install-failed that names core-js. kitRemove removes date-fns. A name that npm does not accept gives
- *   bad-name, and the old name JSONStream is written. A settings file that does not parse makes only the refuse list a
- *   refusal. With the row of the kit off, the part kit is the refusal unavailable, and the modes still
- *   show. These steps need the npm registry.
- * - kit.pane.service: a fourth host start, while another live process holds the kit lock. The query settings answers in
- *   at most 2 s, with the kit status starting and the modes, and kitAdd and kitRemove give kit-unavailable at once. A
- *   fifth host start with a link current that names no kit version: the status is unavailable, and kitAdd and kitRemove
- *   give kit-unavailable at once.
- * The calls of main go through POST /api/widgets/main/call with the host cookie, as the page of main calls them.
- * Prints `widgets-main: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. A run starts a host: take the machine lock of the smoke checks.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -92,7 +18,6 @@ const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
 const SLUG = 'main-check'
-/** The agent widget of the safe-mode part. */
 const SAFE_SLUG = 'main-safe'
 const work = await mkdtemp(join(process.env.WIDGETS_MAIN_TMP ?? tmpdir(), 'widgets-main-'))
 const home = join(work, 'home')
@@ -128,7 +53,6 @@ async function stopHost() {
   clearTimeout(timer)
 }
 
-/** Start the CLI host. With `ipc`, the host gets an IPC channel to this script, which never answers on it. */
 async function startHost(port, env = {}, { ipc = false } = {}) {
   mkdirSync(home, { recursive: true })
   const out = createWriteStream(logPath, { flags: 'a' })
@@ -153,7 +77,6 @@ async function startHost(port, env = {}, { ipc = false } = {}) {
   cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
 }
 
-/** Run `body` in the host with `loader` (the one Loader) and `arg` in scope, over the inspector, as tools/widgets-create.mjs does. */
 async function inHost(body, arg = null) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -193,7 +116,6 @@ async function inHost(body, arg = null) {
   }
 }
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
   const portFile = join(home, 'berberine', 'mcp.json')
   let answer
@@ -218,7 +140,6 @@ function body(result) {
   try { return JSON.parse(result.content?.[0]?.text ?? 'null') } catch { return null }
 }
 
-/** One action of the widget `slug` through its call route, as a page calls it. */
 async function route(slug, action, args = {}) {
   const answer = await fetch(`${base}/api/widgets/${slug}/call`, {
     method: 'POST',
@@ -228,13 +149,11 @@ async function route(slug, action, args = {}) {
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/** GET program of `slug`. */
 async function program(slug) {
   const answer = await fetch(`${base}/api/widgets/${slug}/program`, { headers: { cookie } })
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/** The first frame of GET /api/widgets/events. */
 async function eventsHello() {
   const controller = new AbortController()
   const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
@@ -253,7 +172,6 @@ async function eventsHello() {
   return line === undefined ? null : JSON.parse(line.slice(6))
 }
 
-/** Open GET /api/widgets/events and keep its frames. `next` waits for a frame that `test` takes. */
 async function openEvents() {
   const controller = new AbortController()
   const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
@@ -289,21 +207,18 @@ async function openEvents() {
   }
 }
 
-/** The rows of the query `widgets` of main, by slug: only the fields of the list (main_widget.refresh.tiles). */
 async function listRows() {
   const answer = await route('main', 'widgets')
   if (answer.body?.ok !== true) throw new Error(`the query widgets of main failed: ${JSON.stringify(answer)}`)
   return new Map(answer.body.result.widgets.map((row) => [row.slug, row]))
 }
 
-/** The answer of the query `widget` of main for `slug`: the fields of the detail view, or a refusal. */
 async function detailOf(slug) {
   const answer = await route('main', 'widget', { slug })
   if (answer.body?.ok !== true) throw new Error(`the query widget of main failed for ${slug}: ${JSON.stringify(answer)}`)
   return answer.body.result
 }
 
-/** Each row of the Widgets tab, by slug: the fields of the query `widgets` and of the query `widget` of its slug. */
 async function mainRows() {
   const rows = await listRows()
   for (const [slug, row] of rows) {
@@ -314,23 +229,11 @@ async function mainRows() {
   return rows
 }
 
-/** The fields of a row of the query `widgets` (main_widget.refresh.tiles). */
 const LIST_FIELDS = new Set(['slug', 'title', 'status', 'agent', 'turnedOff', 'windowData', 'look', 'chip', 'stalePage'])
-/** The fields of the answer of the query `widget`, besides `ok` and `slug`. */
 const DETAIL_FIELDS = new Set(['catalog', 'state', 'program', 'actions', 'source', 'rows', 'look'])
 
-/** The slug of the older agent bundle name in profileDependenciesMatch(). It has no widget and no row. */
 const LEGACY_SLUG = 'main-legacy'
 
-/**
- * main_widget.refresh.rows: the installer reads the bundles of the profile from the manifests, not with listBundles().
- * The check compares both answers for the fields that the installer reads, in this host, with two more dependencies in
- * the profile manifest: `berberine-widget-main-legacy`, a link to the agent folder of main-legacy with a bundle patch
- * and the widget record, a dependency of the installation that listBundles() lists (a shipped bundle), and one that it
- * does not list (a shipped package with no bundle patch), each with a link to the same folder. With the package name other-name, listBundles() gives the legacy dependency the source `<name>@link:<path>`,
- * so it is not an agent bundle. With the package name of the dependency, the source has no prefix, and it is an agent
- * bundle. The shipped dependency has no source. Then the manifest, the folder, and the link go back.
- */
 async function profileDependenciesMatch() {
   const result = await inHost(`
     const { mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } = process.getBuiltinModule('node:fs')
@@ -385,12 +288,6 @@ async function profileDependenciesMatch() {
     other?.agent === false && same?.agent === true, JSON.stringify({ other: other?.agent, same: same?.agent }))
 }
 
-/**
- * main_widget.refresh.rows: after a plugin change (Turn off of sample through main), count the reads of the first query
- * `widgets`. A counter wraps metaOf of the service pluginPackages, which readPluginInventory calls for each Loader entry
- * that listPlugins() lists, listPlugins() and listBundles() of the plugin manager, and sources() of the installer. Then
- * Turn on brings sample back.
- */
 async function refreshReads() {
   const wrap = await inHost(`
     const ctx = loader.ctx
@@ -436,7 +333,6 @@ async function refreshReads() {
   }
 }
 
-/** Wait until `test` holds for the rows of main, for at most 10 s. */
 async function waitRows(test) {
   let rows = await mainRows()
   for (let i = 0; i < 100 && !test(rows); i += 1) {
@@ -446,7 +342,6 @@ async function waitRows(test) {
   return rows
 }
 
-/** Whether `row` has each field of main_widget.widgets for a live widget. */
 function liveFields(row, { title, agent, rowId, packageName, source }) {
   const problems = []
   if (row === undefined) return ['no row']
@@ -464,7 +359,6 @@ function liveFields(row, { title, agent, rowId, packageName, source }) {
   return problems
 }
 
-/** Turn `slug` off and on through main, and check the row and its state at each step. */
 async function offAndOn(slug, rowId) {
   const before = (await mainRows()).get(slug)
   const off = await route('main', 'turnOff', { slug })
@@ -486,11 +380,6 @@ async function offAndOn(slug, rowId) {
     JSON.stringify({ on: on.body, row: onRow?.status, state: onRow?.state, before: before?.state }))
 }
 
-/**
- * main_widget.widgets: the operator turns the test widget off, and an agent reloads it. The new version stays off, and
- * the answer has the warning turned-off. Turn on brings it back. A reload after the Turn on gives a live widget, also
- * when the profile patch still has the Turn off of the row name that the reload uses again.
- */
 async function reloadKeepsTurnOff(call) {
   const kept = (await mainRows()).get(SLUG)?.state
   const turned = await route('main', 'turnOff', { slug: SLUG })
@@ -515,11 +404,6 @@ async function reloadKeepsTurnOff(call) {
     JSON.stringify({ again: again.body?.error ?? again.body?.application, status: againRow?.status, rows: againRow?.rows }))
 }
 
-/**
- * turned_off_row_runs_at_reload: reloadKeepsTurnOff turned the row `.b` on, and its last reload removed `.b`. The Turn on
- * of `.b` was an override in the profile patch. While the widget is off, a reload under the name `.b` again must not
- * start its code: the change feed of the runtime gets no `added` for the slug.
- */
 async function turnedOffReloadRunsNoCode(call) {
   const turned = await route('main', 'turnOff', { slug: SLUG })
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'turned-off')
@@ -533,7 +417,6 @@ async function turnedOffReloadRunsNoCode(call) {
     JSON.stringify({ feed, turnedOff: reloaded.body?.turnedOff, error: reloaded.body?.error, warnings: reloaded.body?.warnings, row: { status: row?.status, rows: row?.rows } }))
 }
 
-/** refused_turn_off_stored: a Turn off that refuses (no row of the slug) stores nothing in the Turn off record. */
 async function refusedTurnOffStoresNothing() {
   const refused = await route('main', 'turnOff', { slug: 'ghost-w' })
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
@@ -547,10 +430,6 @@ async function refusedTurnOffStoresNothing() {
     JSON.stringify({ refused: refused.body?.result, stored }))
 }
 
-/**
- * turn_off_undone_by_remove_install: the test widget is off. An agent `widget_remove` keeps the Turn off, so a later
- * `widget_install` of the same folder comes up off, with the warning turned-off and the state kept. Turn on brings it back.
- */
 async function agentRemoveKeepsTurnOff(call, dir) {
   const kept = (await mainRows()).get(SLUG)?.state
   const removed = await call('widget_remove', { slug: SLUG })
@@ -569,17 +448,11 @@ async function agentRemoveKeepsTurnOff(call, dir) {
     JSON.stringify({ on: on.body?.result, status: onRow?.status, state: onRow?.state }))
 }
 
-/**
- * main_widget.window_state: the actions open and minimise of main. The test widget is live when this part starts, and it is
- * live again at its end. Sample stays minimised, so the next host start checks that the host kept the choice.
- */
 async function windowPart(call, dir) {
   for (const action of ['open', 'minimise']) {
     const hidden = await call('widget_call', { slug: 'main', action, args: { slug: 'sample' } })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
   }
-  // window_writes_skip_queued_write: a Minimise and an Open sent together end open, because the last request wins. A
-  // Minimise in the queue and then a forget leave no record, so the window opens. Each case starts with no record.
   const race = await inHost(`
     const records = loader.ctx.get('widgetRecords')
     await records.forgetWindow('sample')
@@ -613,8 +486,6 @@ async function windowPart(call, dir) {
       && none.body?.ok === true && none.body.result?.ok === false && none.body.result.code === 'no-window',
     JSON.stringify({ main: main.body, none: none.body }))
 
-  // agent_remove_reinstall_unhides: an agent widget_remove keeps the Minimise of the operator, as it keeps a Turn off.
-  // The next widget_install comes up minimised, and its `added` frame says so.
   const downTest = await route('main', 'minimise', { slug: SLUG })
   const downRow = (await waitRows((rows) => rows.get(SLUG)?.windowData?.minimised === true)).get(SLUG)
   const removed = await call('widget_remove', { slug: SLUG })
@@ -630,7 +501,6 @@ async function windowPart(call, dir) {
       && added?.window?.minimised === true && back?.windowData?.minimised === true && backHello?.windows?.[SLUG]?.minimised === true,
     JSON.stringify({ down: downTest.body?.result, row: downRow?.windowData, removed: removed.body?.error ?? removed.body?.application, installed: installed.body?.error ?? installed.body?.application, added, back: back?.windowData, hello: backHello?.windows }))
 
-  // Only the Remove of the operator in main ends the Minimise: the next install is a new widget, so its window starts on screen.
   const operatorRemoved = await route('main', 'remove', { slug: SLUG })
   const reinstalled = await call('widget_install', { dir })
   const fresh = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')).get(SLUG)
@@ -640,7 +510,6 @@ async function windowPart(call, dir) {
     JSON.stringify({ removed: operatorRemoved.body?.result, installed: reinstalled.body?.error ?? reinstalled.body?.application, fresh: fresh?.windowData, hello: freshHello?.windows }))
 }
 
-/** One change of the window data through POST /api/widget-windows/<slug>, as the bar of Electron main sends it. */
 async function windowRoute(slug, change) {
   const answer = await fetch(`${base}/api/widget-windows/${slug}`, {
     method: 'POST',
@@ -650,15 +519,6 @@ async function windowRoute(slug, change) {
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/**
- * window_manager.panel: the actions setLayer, setLock, and resetPosition of main. The MCP tools do not show them. Each
- * one refuses main with unknown-widget and a slug with no window with no-window. Each one writes its value and its
- * `chosen` entry, as the window route does: the answer, the row of the query `widgets`, the `window` frame of the
- * events route, and the window data of the records service give it. With a position of the route, setLayer and setLock
- * keep the position and its choice. resetPosition deletes that position and its choice, and keeps the other choices.
- * Sample has only the operator choice `minimised` when this part starts. At the end, it is back on the layer top and not
- * locked, and still minimised, for the check of the next host start.
- */
 async function windowDataPart(call) {
   const actions = [['setLayer', { layer: 'normal' }], ['setLock', { locked: true }], ['resetPosition', {}]]
   for (const [action, args] of actions) {
@@ -705,14 +565,11 @@ async function windowDataPart(call) {
     placed.status === 200 && JSON.stringify(placed.body?.window?.chosen) === '["layer","locked","x","y","minimised"]' && placedRow?.windowData?.y === 160,
     JSON.stringify({ placed: placed.body, row: placedRow?.windowData }))
 
-  // layer_no_move_check_vacuous: with a stored position, a change of the layer or of the lock keeps the position and
-  // its choice. setLayer top and setLock false also put sample back on the layer top and not locked.
   const kept = (data) => data?.x === 240 && data.y === 160 && JSON.stringify(data.chosen) === '["layer","locked","x","y","minimised"]'
   for (const [action, args, test] of [
     ['setLayer', { layer: 'top' }, (data) => data?.layer === 'top'],
     ['setLock', { locked: false }, (data) => data?.locked === false],
   ]) {
-    // Only a frame after this change can be its frame: an older frame can have the same layer or lock.
     const before = stream.frames.length
     const changed = await route('main', action, { slug: 'sample', ...args })
     const frame = await stream.next((item, index) => index >= before && item.type === 'window' && item.slug === 'sample' && test(item.window))
@@ -724,7 +581,6 @@ async function windowDataPart(call) {
       JSON.stringify({ answer: changed.body, frame, row: row?.windowData, records: data }))
   }
 
-  // Only a frame after the frames of the layer and the lock can be the frame of the reset.
   const seen = stream.frames.length
   const reset = await route('main', 'resetPosition', { slug: 'sample' })
   const resetFrame = await stream.next((frame, index) => index >= seen && frame.type === 'window' && frame.slug === 'sample' && frame.window?.x === undefined && frame.window?.y === undefined)
@@ -739,18 +595,14 @@ async function windowDataPart(call) {
     JSON.stringify({ reset: reset.body, frame: resetFrame, row: resetRow?.windowData, records: resetData }))
 }
 
-/** The core of the kit (kit.terms), in the order of read(). */
 const KIT_CORE = ['react', 'react-dom', '@types/react', '@types/react-dom', '@openuidev/react-lang', 'zod', '@berberine/widget-kit', '@berberine/shell', '@quickdrawjs/core', '@quickdrawjs/react']
-/** The time that one change of the kit may take in this check. A change runs pnpm online. */
 const KIT_CHANGE_MS = 300_000
 
-/** The part kit of the query settings of main, or `{ queryError }` when the query failed. */
 async function kitSettings() {
   const answer = await route('main', 'settings').catch((error) => ({ status: 0, body: { error: String(error) } }))
   return answer.body?.ok === true ? answer.body.result?.kit : { queryError: answer.body ?? answer.status }
 }
 
-/** Poll the part kit until `test` holds, for at most `ms`. Gives the last part and each status that a poll saw, in order. */
 async function waitKit(test, ms) {
   const seen = []
   const note = (kit) => { if (typeof kit?.status === 'string' && seen.at(-1) !== kit.status) seen.push(kit.status) }
@@ -764,7 +616,6 @@ async function waitKit(test, ms) {
   return { kit, seen }
 }
 
-/** One action of main through its call route, with the time of the answer in ms. */
 async function timedRoute(action, args) {
   const started = performance.now()
   const answer = await route('main', action, args)
@@ -773,14 +624,8 @@ async function timedRoute(action, args) {
 
 const kitReady = (kit) => kit?.ok === true && kit.status === 'ready'
 const extraNames = (kit) => (kit?.extras ?? []).map((extra) => extra.name)
-/** The code of a refusal of main, or undefined for an answer that is not a refusal. */
 const refusedWith = (answer) => answer.body?.ok === true && answer.body.result?.ok === false ? answer.body.result.code : undefined
 
-/**
- * kit.pane.actions: the actions of the kit section, with the kit of this host and the npm registry. The part kit of the
- * query settings, kitAdd and kitRemove that answer at once while pnpm runs, the refusals in-core and kit-busy, and
- * setRefuseBuilds with the refuse list of the kit (kit.settings). The settings file has the key modes from settingsPart.
- */
 async function kitPart(call) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   for (const [action, args] of [['kitAdd', { spec: 'ms@^2' }], ['kitRemove', { name: 'ms' }], ['setRefuseBuilds', { names: [] }]]) {
@@ -788,7 +633,6 @@ async function kitPart(call) {
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
   }
 
-  // ---- the part kit: ready, the version, the core, no extra ----
   const first = (await waitKit(kitReady, 120_000)).kit
   check('the part kit of the query settings shows the status ready, the kit version, the 10 core packages with their versions, no extra, and an empty refuse list',
     kitReady(first) && Number.isInteger(first.version) && first.version >= 1 && first.available === true && first.change === undefined && first.last === undefined
@@ -797,7 +641,6 @@ async function kitPart(call) {
       && first.refuseBuilds?.ok === true && first.refuseBuilds.file === settingsFile && JSON.stringify(first.refuseBuilds.names) === '[]',
     JSON.stringify(first))
 
-  // ---- kitAdd answers at once; the status goes from changing to ready ----
   const added = await timedRoute('kitAdd', { spec: 'date-fns@^4' })
   const during = await kitSettings()
   const busyAdd = await route('main', 'kitAdd', { spec: 'ms@^2' })
@@ -817,10 +660,8 @@ async function kitPart(call) {
       && addedEnd.kit.last.version === first.version + 1 && typeof addedEnd.kit.last.endedAt === 'number',
     JSON.stringify({ seen: addedEnd.seen, kit: addedEnd.kit }))
 
-  // ---- refusals before a change starts ----
   const inCore = await timedRoute('kitAdd', { spec: 'react' })
   const removeCore = await timedRoute('kitRemove', { name: 'zod' })
-  // kit.pane.actions: a spec that is not a registry name with an optional version or range.
   const notRegistry = []
   for (const spec of ['Not A Spec', './local-package', 'file:../local-package', 'github:user/repo', 'git+https://github.com/user/repo.git']) {
     notRegistry.push({ spec, ...(await timedRoute('kitAdd', { spec })) })
@@ -834,7 +675,6 @@ async function kitPart(call) {
     notRegistry.every((item) => refusedWith(item) === 'not-found' && item.ms <= 1000) && kitReady(afterRefusals) && afterRefusals.version === addedEnd.kit.version,
     JSON.stringify(notRegistry.map((item) => ({ spec: item.spec, ms: item.ms, code: refusedWith(item) ?? item.body }))))
 
-  // ---- setRefuseBuilds keeps the key modes; a refused package ends with install-failed ----
   const beforeFile = JSON.parse(readFileSync(settingsFile, 'utf8'))
   const refuse = await route('main', 'setRefuseBuilds', { names: ['core-js', 'core-js'] })
   const writtenFile = JSON.parse(readFileSync(settingsFile, 'utf8'))
@@ -853,7 +693,6 @@ async function kitPart(call) {
       && coreJsEnd.kit.version === addedEnd.kit.version && !extraNames(coreJsEnd.kit).includes('core-js'),
     JSON.stringify({ ms: coreJs.ms, started: coreJs.body, seen: coreJsEnd.seen, last: coreJsLast, version: coreJsEnd.kit?.version }))
 
-  // ---- kitRemove removes the extra ----
   const removed = await timedRoute('kitRemove', { name: 'date-fns' })
   const removedEnd = await waitKit((kit) => kitReady(kit) && kit.last?.kind === 'remove', KIT_CHANGE_MS)
   check('kitRemove of date-fns answers started at once, and the change removes the extra',
@@ -862,12 +701,10 @@ async function kitPart(call) {
       && removedEnd.kit.version === addedEnd.kit.version + 1,
     JSON.stringify({ ms: removed.ms, removed: removed.body, seen: removedEnd.seen, kit: removedEnd.kit }))
 
-  // ---- bad-name, and a settings file that does not parse ----
   const kept = readFileSync(settingsFile, 'utf8')
   const bad = await route('main', 'setRefuseBuilds', { names: ['core-js', 'Bad Name!'] })
   check('setRefuseBuilds of a name that npm does not accept gives bad-name, and the file stays',
     refusedWith(bad) === 'bad-name' && bad.body.result.message.includes('Bad Name!') && readFileSync(settingsFile, 'utf8') === kept, JSON.stringify(bad.body))
-  // kit.pane.actions: an old package with capital letters can reach the kit as a dependency of an extra.
   const legacy = await route('main', 'setRefuseBuilds', { names: ['JSONStream'] })
   check('setRefuseBuilds of the old npm name JSONStream writes the name',
     legacy.body?.result?.ok === true && JSON.stringify(legacy.body.result.names) === '["JSONStream"]'
@@ -886,7 +723,6 @@ async function kitPart(call) {
   check('setRefuseBuilds of an empty list clears the list', cleared.body?.result?.ok === true && JSON.stringify(JSON.parse(readFileSync(settingsFile, 'utf8')).kit?.refuseBuilds) === '[]',
     JSON.stringify(cleared.body))
 
-  // ---- a host with no service kit: the part kit is a refusal, and the other sections still show ----
   const toggle = (enabled) => inHost(`
     const manager = loader.ctx.get('pluginManager')
     const hmr = loader.ctx.get('hmr')
@@ -907,11 +743,6 @@ async function kitPart(call) {
     on === 'applied' && kitReady(back) && back.last === undefined && back.version === removedEnd.kit.version, JSON.stringify({ on, kit: back }))
 }
 
-/**
- * kit.pane.service: another live process holds the lock of the kit at host start, so the kit start waits for it. The
- * query settings reads snapshot(), so it answers in at most 2 s, with the kit status starting and the modes. kitAdd
- * and kitRemove give kit-unavailable at once. When the holder ends, the start takes the lock over and the kit is ready.
- */
 async function kitLockPart(port) {
   await stopHost()
   const lockFile = join(home, 'berberine', 'kit', 'current.lock')
@@ -944,11 +775,6 @@ async function kitLockPart(port) {
   }
 }
 
-/**
- * kit.service.start: the link `current` of the kit names no kit version, so the start makes the kit unavailable. The
- * status is unavailable with the reason, and kitAdd and kitRemove answer kit-unavailable at once. A kit with no extra
- * installs offline also with no store, so this part breaks the link, not the store.
- */
 async function kitUnavailablePart(port) {
   await stopHost()
   const link = join(home, 'berberine', 'kit', 'current')
@@ -965,13 +791,11 @@ async function kitUnavailablePart(port) {
         && refusedWith(add) === 'kit-unavailable' && refusedWith(remove) === 'kit-unavailable' && add.ms <= 1000 && remove.ms <= 1000,
       JSON.stringify({ kit: { status: kit?.status, reason: kit?.reason }, add: add.body, remove: remove.body, ms: [add.ms, remove.ms] }))
   } finally {
-    // rmSync follows a link to a folder, so the link goes with unlink.
     if (lstatSync(link, { throwIfNoEntry: false }) !== undefined) unlinkSync(link)
     symlinkSync(target, link, 'dir')
   }
 }
 
-/** main_widget.window_state: after a host start, sample is still minimised. Open opens it, and the hello gives it. */
 async function windowKeptPart() {
   const kept = (await waitRows((rows) => rows.get('sample')?.status?.kind === 'live')).get('sample')
   const hello = await eventsHello()
@@ -983,20 +807,13 @@ async function windowKeptPart() {
     JSON.stringify({ open: open.body, row: row?.windowData, hello: after?.windows }))
 }
 
-/**
- * main_widget.settings: the host half of the Settings tab. The MCP tools do not show its actions. The query `settings`
- * gives the modes from the settings file, the port and the path of mcp.json, and no login item in a CLI host. A switch
- * of create writes the file in the shape of modes.settings and keeps each other key; then widget_install gives mode-off.
- * A file that does not parse shows its error, and a switch refuses with settings-unreadable and does not change it.
- * create on again: the install works.
- */
 async function settingsPart(call, dir) {
   const settingsFile = join(home, 'berberine', 'settings.json')
   const portFile = join(home, 'berberine', 'mcp.json')
   for (const [action, args] of Object.entries({ settings: {}, setMode: { mode: 'create', on: false }, setSkin: { mode: 'dark' }, setLoginItem: { open: true }, shortcut: { op: 'record', id: 'minimise' } })) {
     const hidden = await call('widget_call', { slug: 'main', action, args })
     check(`widget_call of the action ${action} of main gives unknown-widget`, hidden.isError && hidden.body?.error?.code === 'unknown-widget', JSON.stringify(hidden.body))
-    if (!/setLoginItem|shortcut/u.test(action)) continue // A CLI host has no Electron main: setLoginItem and shortcut refuse.
+    if (!/setLoginItem|shortcut/u.test(action)) continue
     const refused = await route('main', action, args)
     check(`${action} refuses in a CLI host with unavailable`, refusedWith(refused) === 'unavailable', JSON.stringify(refused.body))
   }
@@ -1015,7 +832,6 @@ async function settingsPart(call, dir) {
   const unknown = await route('main', 'setMode', { mode: 'interact', on: false })
   check('setMode refuses interact with unknown-mode', unknown.body?.ok === true && unknown.body.result?.ok === false && unknown.body.result.code === 'unknown-mode', JSON.stringify(unknown.body))
 
-  // The other keys of the file stay: a key at the top, and keys of other modes.
   mkdirSync(dirname(settingsFile), { recursive: true })
   writeFileSync(settingsFile, JSON.stringify({ note: 'kept', modes: { library: true, kit: false } }))
   const off = await route('main', 'setMode', { mode: 'create', on: false })
@@ -1056,7 +872,6 @@ async function hostPart() {
     return { isError: answer.isError === true, body: body(answer) }
   }
 
-  // ---- the test widget: the template, with its count at 3 ----
   const template = legacyTemplate(SLUG, 'Main Check')
   const files = template.body?.files ?? []
   const dir = join(work, 'agent', SLUG)
@@ -1069,14 +884,12 @@ async function hostPart() {
   const sampleAdded = await call('widget_call', { slug: 'sample', action: 'add', args: { by: 2 }, requestId: 'main-check-2' })
   check('widget_install installs the test widget, and add works', !installed.isError && installed.body?.application === 'applied' && added.body?.result?.count === 3 && sampleAdded.body?.result?.count === 2,
     JSON.stringify({ installed: installed.body?.error ?? installed.body?.application, added: added.body, sample: sampleAdded.body }))
-  // A second agent widget for the safe-mode part at the end.
   const safeDir = join(work, 'agent', SAFE_SLUG)
   mkdirSync(join(safeDir, 'src'), { recursive: true })
   writeFileSync(join(safeDir, 'src', 'index.ts'), files[0].text.replaceAll(`'${SLUG}'`, `'${SAFE_SLUG}'`))
   const safeInstalled = await call('widget_install', { dir: safeDir })
   check('widget_install installs the second test widget', !safeInstalled.isError && safeInstalled.body?.application === 'applied', JSON.stringify(safeInstalled.body?.error ?? safeInstalled.body?.application))
 
-  // ---- main_widget.widget: the MCP server does not show main ----
   const mainLive = await route('main', 'widgets')
   const listed = (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   check('the main widget is live in the host', mainLive.status === 200 && mainLive.body?.ok === true, JSON.stringify(mainLive).slice(0, 300))
@@ -1096,22 +909,18 @@ async function hostPart() {
   const hello = await eventsHello()
   check('the hello frame of the events route does not name main', Array.isArray(hello?.slugs) && hello.slugs.includes('sample') && !hello.slugs.includes('main'), JSON.stringify(hello))
 
-  // ---- main_widget.catalog ----
   const sampleProgram = await program('sample')
   const mainProgram = await program('main')
   check('GET program of sample gives the catalog shadcn-widgets@1', sampleProgram.status === 200 && sampleProgram.body?.catalog === 'shadcn-widgets@1', JSON.stringify(sampleProgram.body?.catalog))
   check('GET program of main gives the catalog berberine-main@1', mainProgram.status === 200 && mainProgram.body?.catalog === 'berberine-main@1', JSON.stringify(mainProgram.body?.catalog))
 
-  // ---- main_widget.widgets: the query ----
   const rows = await mainRows()
-  // widgets_query_cost: the time of the query widgets, for the PR. Five calls; the first one warms the caches.
   const times = []
   for (let i = 0; i < 5; i += 1) {
     const started = performance.now()
     await listRows()
     times.push(Math.round(performance.now() - started))
   }
-  // ---- main_widget.refresh.tiles ----
   const tiles = await listRows()
   const extra = [...tiles.values()].flatMap((row) => Object.keys(row).filter((key) => !LIST_FIELDS.has(key)).map((key) => `${row.slug}.${key}`))
   check('main_widget.refresh.tiles: the query widgets gives only the fields of the list, and no state', extra.length === 0 && [...tiles.values()].every((row) => row.state === undefined),
@@ -1136,7 +945,6 @@ async function hostPart() {
   check('the query program of main gives the program text of sample', text.body?.ok === true && text.body.result?.ok === true && typeof text.body.result.text === 'string' && text.body.result.text.includes('Card') && text.body.result.rev === rows.get('sample')?.program?.rev,
     JSON.stringify(text.body).slice(0, 300))
 
-  // ---- Turn off and Turn on ----
   await offAndOn('sample', 'berberine-widget-sample')
   await refreshReads()
   await profileDependenciesMatch()
@@ -1146,12 +954,10 @@ async function hostPart() {
   await refusedTurnOffStoresNothing()
   await agentRemoveKeepsTurnOff(call, dir)
   const offMain = await route('main', 'turnOff', { slug: 'main' })
-  // main_widget.widgets: a refusal is the result of the action, with a code, not a handler-error with a code in its message.
   check('Turn off refuses main with the code unknown-widget', offMain.body?.ok === true && offMain.body.result?.ok === false && offMain.body.result.code === 'unknown-widget', JSON.stringify(offMain.body))
   await windowPart(call, dir).then(() => import('./widgets-main-notes.mjs')).then(({ notesPart }) => notesPart({ call, route, waitRows, check, slug: SLUG, dir, settingsFile: join(home, 'berberine', 'settings.json') }))
   await windowDataPart(call).then(() => import('./widgets-main-eye.mjs')).then(({ openMinimisePart }) => openMinimisePart({ inHost, openEvents, route, waitRows, check })).then(() => import('./widgets-main-look.mjs')).then(({ lookPart }) => lookPart({ inHost, route, check }))
 
-  // ---- Remove ----
   const before = (await mainRows()).get(SLUG)?.state
   const refused = await route('main', 'remove', { slug: 'sample' })
   const sampleAfter = (await mainRows()).get('sample')
@@ -1168,7 +974,6 @@ async function hostPart() {
     JSON.stringify({ removed: removed.body, rows: [...afterRows.keys()], listed: listedAfter }))
   check('Remove keeps the state of the test widget in storage', stored !== undefined && JSON.stringify(stored) === JSON.stringify(before) && stored?.data?.count === 3, JSON.stringify({ stored, before }))
 
-  // ---- widget_changes: the row of main goes off and on, so the feed of the runtime has a removed and an added change of main ----
   const cursor = (await call('widget_list')).body?.cursor
   const restarted = await inHost(`
     const manager = loader.ctx.get('pluginManager')
@@ -1202,11 +1007,6 @@ async function hostPart() {
   await connectPart(port)
 }
 
-/**
- * main_widget.widgets: the action reload of main reinstalls an agent widget from its source folder, as widget_reload
- * does, and refuses main and a built-in widget. main_widget.panel: the action quit refuses in a host with no Electron
- * main. The MCP server hides both actions, as each action of main.
- */
 async function reloadQuitPart(call) {
   for (const action of ['reload', 'quit']) {
     const hidden = await call('widget_call', { slug: 'main', action, args: action === 'reload' ? { slug: SAFE_SLUG } : {} })
@@ -1231,7 +1031,6 @@ async function reloadQuitPart(call) {
     JSON.stringify(quit.body))
 }
 
-/** The row of `app` in the answer of connectApps, polled until `test` holds, for at most `ms`. */
 async function waitConnect(app, test, ms = 15_000) {
   let row
   for (const until = Date.now() + ms; Date.now() < until; await new Promise((resolve) => setTimeout(resolve, 100))) {
@@ -1244,11 +1043,6 @@ async function waitConnect(app, test, ms = 15_000) {
 
 const changeDone = (row) => row?.change?.state === 'done'
 
-/**
- * connect.writers.actions and connect.wizard.async: the actions connectApps, connectApp, and disconnectApp of main, with
- * a temporary HOME. The PATH of the host has only a stub claude and the system folders, so no real claude or codex of
- * this computer runs.
- */
 async function connectPart(port) {
   const osHome = join(work, 'os-home')
   const bin = join(work, 'connect-bin')
@@ -1316,11 +1110,6 @@ async function connectPart(port) {
   for (const [file, part] of [['custom', 'customAgentsPart'], ['first-run', 'firstRunPart']]) await (await import(`./widgets-main-${file}.mjs`))[part]({ route, check, home })
 }
 
-/**
- * login_limit_equals_action_limit: a host whose parent (Electron main) never answers the IPC message of the login item.
- * The query `settings` still gives the modes and the port, with the login item as login-item-failed, and setLoginItem
- * gives login-item-failed. Neither one gives the timeout of the whole action.
- */
 async function silentParentPart(port) {
   await stopHost()
   await startHost(port, {}, { ipc: true })
@@ -1343,7 +1132,6 @@ async function silentParentPart(port) {
   check('with a parent that never answers, setLoginItem gives login-item-failed, not a timeout of the action',
     set.status === 200 && set.body?.ok === true && set.body.result?.ok === false && set.body.result.code === 'login-item-failed' && setMs < 5_000,
     JSON.stringify({ status: set.status, ms: setMs, body: set.body }))
-  // main_widget.panel: quit asks the parent with the message berberine-quit. This parent never answers.
   const asked = []
   const listen = (message) => { if (message?.type === 'berberine-quit') asked.push(message) }
   child.on('message', listen)
@@ -1357,10 +1145,6 @@ async function silentParentPart(port) {
     JSON.stringify({ asked, ms: quitMs, body: quit.body }))
 }
 
-/**
- * main_widget.widgets in safe mode: the agent widget SAFE_SLUG keeps the status safe-mode, and the field turnedOff
- * follows Turn off and Turn on.
- */
 async function safeModePart(port) {
   await stopHost()
   await startHost(port, { BERBERINE_SAFE_MODE: '1' })

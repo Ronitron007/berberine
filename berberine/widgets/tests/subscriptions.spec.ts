@@ -1,4 +1,3 @@
-/** Two independent Cordis registrations in the real widget runtime. */
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { ctx } from './runtime-fixture.ts'

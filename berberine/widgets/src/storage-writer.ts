@@ -1,29 +1,14 @@
-/**
- * Single-writer lock for the widgets storage directory (`perf_storage.migrate`).
- *
- * Uses an OS-managed exclusive SQLite lock on `storages/widgets.writer` (`fcntl` on POSIX,
- * `LockFileEx` on Windows) so the kernel releases ownership immediately if a holder crashes or is
- * killed. The lock file stays in place across acquisitions so contenders always lock the same inode.
- * Because POSIX `fcntl` locks are per-process and dropped if any descriptor to the same inode closes,
- * an in-process map guards same-process re-entry before opening the file. A sibling `widgets.writer.owner`
- * file carries only the holder's pid for diagnostics.
- * @module @berberine/widgets/storage-writer
- */
 import { chmod, mkdir, open, readFile, realpath, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-/** Persistent OS-locked file in the storage directory. Never unlinked once created. */
 const LOCK_FILE = 'widgets.writer'
 
-/** Best-effort diagnostic file naming the holder's pid. Not the locking authority. */
 const OWNER_FILE = 'widgets.writer.owner'
 
-/** SQLite error codes reported when another process holds the exclusive OS lock. */
 const SQLITE_BUSY = 5
 const SQLITE_LOCKED = 6
 
-/** Failure codes callers can switch on. */
 export type WidgetsStorageCode =
   | 'invalid-json'
   | 'writer-held'
@@ -32,19 +17,9 @@ export type WidgetsStorageCode =
   | 'backup-exists'
   | 'legacy-conflict'
 
-/**
- * A refused migration or a refused writer lock.
- * `invalid-json` leaves `widgets.db` uncreated and `widgets.json` unrenamed.
- * `writer-held` means another live process owns the storage directory.
- */
 export class WidgetsStorageError extends Error {
   override readonly name = 'WidgetsStorageError'
 
-  /**
-   * @param code - Stable failure code.
-   * @param message - What failed and what was left on disk.
-   * @param options - Error options. `cause` is the underlying failure when there is one.
-   */
   constructor(
     readonly code: WidgetsStorageCode,
     message: string,
@@ -54,32 +29,16 @@ export class WidgetsStorageError extends Error {
   }
 }
 
-/** A held `storages/widgets.writer` OS lock. `release` closes the lock connection and drops ownership. */
 export interface WidgetsWriter {
-  /** Data home the lock covers. */
   readonly home: string
-  /** Pid of the holding process. */
   readonly pid: number
-  /** Release the OS exclusive lock. A second call does nothing. */
   release(): Promise<void>
 }
 
 type LockEntry = { state: 'acquiring' } | { state: 'held', writer: WidgetsWriter }
 
-/**
- * In-process state of canonical lock keys (`acquiring` before any lock-file I/O, `held` once owned).
- * Synchronous reservation prevents overlapping same-process opens/closes from dropping POSIX `fcntl` locks.
- */
 const lockStates = new Map<string, LockEntry>()
 
-/**
- * Take the exclusive OS-managed writer lock for `home`.
- * A live holder (or an in-progress acquisition) in this process or another process throws
- * {@link WidgetsStorageError} with code `writer-held`. If a previous holder crashed, the OS has already
- * released its lock and acquisition succeeds immediately without unlinking the shared lock file.
- * @param home - Data home. The lock covers `home/storages`.
- * @returns the held lock. Call `release` when leaving the host.
- */
 export async function acquireWidgetsWriter(home: string): Promise<WidgetsWriter> {
   const dir = join(home, 'storages')
   await mkdir(dir, { recursive: true, mode: 0o700 })
@@ -103,12 +62,6 @@ export async function acquireWidgetsWriter(home: string): Promise<WidgetsWriter>
   }
 }
 
-/**
- * Whether this process currently holds the writer lock for `home` (`held`, not merely `acquiring`).
- * Checked in memory so POSIX `fcntl` locks are never perturbed by extra opens or closes.
- * @param home - Data home.
- * @returns true when this process holds the lock for `home/storages`.
- */
 export async function thisProcessHoldsWriter(home: string): Promise<boolean> {
   const dir = join(home, 'storages')
   try {
@@ -119,12 +72,6 @@ export async function thisProcessHoldsWriter(home: string): Promise<boolean> {
   }
 }
 
-/**
- * Whether `writer` is the active, unreleased writer lock currently held for `home`.
- * @param writer - Writer handle passed explicitly by the caller.
- * @param home - Data home being migrated.
- * @returns true when `writer` currently holds the lock for `home/storages`.
- */
 export async function isHeldWidgetsWriter(writer: WidgetsWriter, home: string): Promise<boolean> {
   const dir = join(home, 'storages')
   try {
@@ -209,7 +156,6 @@ async function readOwnerPid(ownerPath: string): Promise<number | undefined> {
     const pid = Number(text)
     return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined
   } catch (error) {
-    // Missing or unreadable diagnostic owner file; lock authority is the OS kernel lock.
     void error
     return undefined
   }
@@ -245,13 +191,11 @@ function closeQuietly(db: DatabaseSync): void {
   try {
     if (db.isTransaction) db.exec('ROLLBACK')
   } catch (error) {
-    // Best-effort rollback before closing a failed acquisition handle.
     void error
   }
   try {
     db.close()
   } catch (error) {
-    // Best-effort close on failed acquisition; original acquisition error wins.
     void error
   }
 }

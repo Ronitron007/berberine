@@ -12,7 +12,6 @@ const work = realpathSync(mkdtempSync(join(tmpdir(), 'output-schema-')))
 afterAll(() => { rmSync(work, { recursive: true, force: true }) })
 
 let count = 0
-/** The output types of a widget with `actions`, in a project with the tsconfig of the gates. `head` goes in front of `apply`. */
 function read(actions: string, head = ''): OutputTypes {
   count += 1
   const dir = join(work, String(count))
@@ -36,7 +35,6 @@ export function apply(ctx: WidgetContext): void {
   return { ...types, diagnostics: types.diagnostics.map((line) => line.replace(`${dir}/`, '')) }
 }
 
-/** The output of one action with the handler `handler`. */
 function one(handler: string, head = ''): { schema: unknown, $defs: OutputTypes['$defs'], refused: string[] } {
   const { returns, $defs, diagnostics } = read(`[{ name: 'go', kind: 'query', handler: ${handler} }]`, head)
   return { schema: returns.go, $defs, refused: diagnostics.map((line) => line.replace(/^src\/index\.ts:\d+:\d+: /, '')) }

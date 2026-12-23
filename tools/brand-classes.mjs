@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-/**
- * The class check of the brand look (PR #244, finding `undefined_palette_classes`). Each class that a part of
- * `berberine/shell/src/ui` or a file of `berberine/shell/src/main-widget` writes must give at least one CSS rule.
- * A class that Tailwind can not resolve, such as `bg-hive` with no `--color-hive` in the theme, gives no rule and no
- * build error. Thus a part loses its look with no warning, and this check finds it.
- * - The classes: each string in a `className` attribute or property, and each string argument of `cva`, `clsx`, and
- *   `cn`, read with the TypeScript parser. A string that a call of another function takes, or that a comparison takes,
- *   is not a class.
- * - The rules: the CSS of two real builds, each with its real Vite config, as tools/ui-sdk-load.mjs builds them. The
- *   shell build (`src/styles.css`) must have each class of `src/ui` and of `src/main-widget`. A page build of the page
- *   template (`page.css`) must have each class of `src/ui`, because an agent page imports the parts.
- *   The values of `defaultVariants` of `cva` are variant names, not classes.
- * - `MARKERS` lists the classes that give no rule by design, each with its reason.
- * - The brand rules (docs/brand/README.md, spec `design.tokens`) for each part of `src/ui`: no shadow class (depth comes
- *   from the `brne-*` utilities of `src/glass.css`), no `ring-*` focus, no `rounded-full` outside `ROUND`. Each control in
- *   `FOCUSABLE` writes `outline-focus`, and each part in `PARTS` is in the scan.
- * - The skin scan (`skins.rule`, `skins.checks`): `scanSkins(files)` scans `SCAN_FOLDERS`, the sheets of the shell, and `MAIN_FILES` (brand-classes-main.mjs).
- * Prints `brand-classes: pass` and exits 0 only when each class has a rule and the skin scan has no finding. Needs
- * `build:artifacts` and the shell build (`build:web`) first, as `page.css` imports the token sheets of `dist/tokens`.
- * It starts no host and needs no network. It writes only in a new folder in $TMPDIR, and removes that folder at the end.
- */
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -33,62 +12,46 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SHELL = join(ROOT, 'berberine/shell')
 const TEMPLATE = join(ROOT, 'berberine/mcp/widget/template')
 const ts = createRequire(join(ROOT, 'package.json'))('typescript')
-// postcss is a dependency of vite, which the shell has. The scan uses it to read each sheet.
 const postcss = createRequire(createRequire(join(SHELL, 'package.json')).resolve('vite'))('postcss')
 
-/** The skin source (`skins.source`), of which the scan reads only the token names, and the sheet that it generates. */
 const [SKIN_SOURCE, TOKEN_SHEET] = [join(SHELL, 'src/skins.tokens.json'), join(SHELL, 'src/berberine-tokens.css')]
-const SCAN_FOLDERS = ['ui', 'components', 'program', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src') // skins.checks
-const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code']) // DSH properties with no colour, which no skin gives
-// The colour of a mask gives only alpha and paints nothing, such as `mask-image: linear-gradient(#000, transparent)`.
+const SCAN_FOLDERS = ['ui', 'components', 'program', 'main-widget', 'setup', 'dock'].map((name) => `berberine/shell/src/${name}`).concat('berberine/widget-kit/src')
+const NON_COLOUR = new Set(['--dsw-font-family', '--ds-font-family-code'])
 const MASK = /^(-webkit-)?mask(-image|-box-image)?$/
-/** The named colours of CSS Color 4. `transparent`, `currentcolor`, and the system colours, such as `CanvasText`, are not fixed colours. */
 const NAMED = new Set((
   'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon ' +
   'darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon ' +
   'lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen ' +
   'mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell ' +
   'sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '))
-/** A fixed colour value: a hex colour or a colour function. In a part, `HEX` alone fails only in a colour context. */
 const HEX = /(?:^|[^\w&-])#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])/
 const FUNC = /(?:^|[^\w&-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/
-/** The JSX attributes and the style keys whose value is a colour: there a named colour or a hex value is a finding. */
 const COLOUR_ATTRS = /^(fill|stroke|color|stopColor|floodColor|lightingColor)$/
 const COLOUR_KEYS = /^(color|background|backgroundColor|border\w*Color|outlineColor|fill|stroke|caretColor|accentColor|textDecorationColor|boxShadow|textShadow)$/
-/** The Tailwind utilities that take a colour. */
 const COLOUR_UTILITY = '(?:bg|text|border(?:-[xytrblse])?|outline|fill|stroke|ring|ring-offset|from|via|to|decoration|divide|placeholder|caret|accent|shadow|inset-shadow|inset-ring)'
-/** A colour of the Tailwind palette, such as `blue-50` or `white`, and an opacity suffix: `/50`, `/12.5`, `/[0.5]`, or `/(--a)`. */
 const TAILWIND_HUE = '(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe)-\\d+)'
 const OPACITY = '(?:/(?:[\\d.]+|\\[[^\\]]*\\]|\\([^)]*\\)))?'
-/** A Tailwind colour class, such as `bg-blue-50/[0.5]`, and a read of a Tailwind palette variable, such as `var(--color-red-500)`. */
 const TAILWIND_COLOUR = new RegExp(`^${COLOUR_UTILITY}-${TAILWIND_HUE}${OPACITY}$`)
 const TAILWIND_VAR = new RegExp(`^--color-${TAILWIND_HUE}$`)
-/** A `.dark` selector, and the attribute of the DSH dark theme. The skin map follows `prefers-color-scheme` (skins.surfaces). */
 const DARK_SELECTOR = /(?:^|[^\w-])\.dark(?![\w-])/
 const DARK_THEME = /data-ds-dark-theme|dsDarkTheme/
 const CORE_END = '/* brne-core:end */'
 
-/** Classes that give no CSS rule by design. */
 const MARKERS = new Map([
   ['peer', 'Tailwind marker for `peer-*` variants; it has no rule of its own.'],
   ['group', 'Tailwind marker for `group-*` variants; it has no rule of its own.'],
 ])
-/** The parts that must be in the scan of `src/ui`, so a renamed or moved part does not leave the check. */
 const PARTS = ['alert', 'badge', 'button', 'card', 'chart', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'progress',
   'select', 'slider', 'switch', 'tabs']
-/** The parts with a control that takes the keyboard focus. Each one must show the brand focus outline. */
 const FOCUSABLE = ['badge', 'button', 'checkbox', 'combobox', 'dialog', 'input', 'popover', 'select', 'slider', 'switch', 'tabs']
-/** The parts that may write `rounded-full`, with the reason. */
 const ROUND = new Map([
   ['switch', 'the track and the knob of the brand switch are round (storybook .sw).'],
   ['slider', 'the thumb of the brand slider is round (storybook .slider .thumb).'], ['status-dot', 'it is a dot of 8 points.'],
 ])
-/** Class names, after the variants, that break a brand rule, with the rule. */
 const FORBIDDEN = [
   [/^shadow-(?!none$)/, 'depth comes from a brne-* utility of src/glass.css'],
   [/^ring-/, 'the focus mark is outline-focus, not a ring'],
 ]
-/** Functions whose string arguments are classes. */
 const CLASS_CALLS = new Set(['cva', 'clsx', 'cn'])
 
 const results = []
@@ -107,13 +70,11 @@ function filesOf(dir, test) {
   return out
 }
 
-/** True when the string `node` is a class: no call of another function and no comparison sits between it and `root`. */
 function isClassString(node, root) {
   for (let child = node, parent = node.parent; child !== root && parent !== undefined; child = parent, parent = parent.parent) {
     if (ts.isCallExpression(parent) && parent.arguments.includes(child) && !CLASS_CALLS.has(parent.expression.getText())) return false
     if (ts.isBinaryExpression(parent) && ![ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(parent.operatorToken.kind)) return false
     if (ts.isPropertyAssignment(parent) && parent.name === child) return false
-    // The values of `defaultVariants` of `cva` name a variant, not a class.
     if (ts.isPropertyAssignment(parent) && parent.name.getText() === 'defaultVariants') return false
     if (ts.isElementAccessExpression(parent) && parent.argumentExpression === child) return false
     if (ts.isConditionalExpression(parent) && parent.condition === child) return false
@@ -121,7 +82,6 @@ function isClassString(node, root) {
   return true
 }
 
-/** Each class of the strings under `root`. Tokens next to a `${}` of a template are not whole classes, so they are left. */
 function classesUnder(root, add) {
   const visit = (node) => {
     if ((ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) && isClassString(node, root)) {
@@ -142,7 +102,6 @@ function classesUnder(root, add) {
   visit(root)
 }
 
-/** Map of each class to the files that write it. */
 function classesOf(files) {
   const found = new Map()
   for (const file of files) {
@@ -166,7 +125,6 @@ function classesOf(files) {
   return found
 }
 
-/** The class names of each selector of `css`, with each CSS escape undone. */
 function selectorClasses(css) {
   const names = new Set()
   for (const match of css.matchAll(/\.((?:\\[0-9a-fA-F]{1,6} ?|\\[^\n0-9a-fA-F]|[A-Za-z0-9_\-\u0080-￿])+)/g)) {
@@ -192,7 +150,6 @@ function folder(from, name) {
   return realpathSync(found)
 }
 
-/** The class name after its variants: `focus-visible:outline-focus` gives `outline-focus`. */
 function utilityOf(token) {
   let depth = 0
   let start = 0
@@ -204,7 +161,6 @@ function utilityOf(token) {
   return token.slice(start)
 }
 
-/** The brand rules of each part of `src/ui`. `byPart` maps the name of a part to its classes. */
 function checkBrandRules(byPart) {
   const missing = PARTS.filter((part) => !byPart.has(part) || byPart.get(part).size === 0)
   check('src/ui: each part of PARTS is in the scan', missing.length === 0, missing.join(', '))
@@ -221,7 +177,6 @@ function checkBrandRules(byPart) {
   check('src/ui: each focusable part shows the brand focus outline (outline-focus)', noFocus.length === 0, noFocus.join(', '))
 }
 
-/** The names that the skin source gives: the palette, the shared values, and the skin tokens that each skin has. */
 export function skinNames(source = SKIN_SOURCE) {
   const data = JSON.parse(readFileSync(source, 'utf8'))
   const keys = (group) => Object.keys(group ?? {}).filter((key) => !key.startsWith('$')).map((key) => `--${key}`)
@@ -230,7 +185,6 @@ export function skinNames(source = SKIN_SOURCE) {
   return { palette: new Set(keys(data.palette)), shared: new Set([...keys(data.shared?.root), ...keys(data.shared?.body)]), tokens }
 }
 
-/** The finding for each custom property that `text` reads with `var()` or the Tailwind `(--name)` form, if it is not a skin token. */
 function readFindings(text, names) {
   const out = []
   for (const match of text.matchAll(/\(\s*(--[\w-]+)/g)) {
@@ -244,23 +198,19 @@ function readFindings(text, names) {
   return out
 }
 
-/** True when the string `node` is the value of a colour attribute (`fill="white"`) or of a colour key of an object. */
 function colourContext(node) {
   const parent = ts.isJsxExpression(node.parent) ? node.parent.parent : node.parent
   if (ts.isJsxAttribute(parent)) return COLOUR_ATTRS.test(parent.name.getText())
   return ts.isPropertyAssignment(parent) && parent.initializer === node && COLOUR_KEYS.test(parent.name.getText().replace(/['"]/g, ''))
 }
 
-/** The findings of a string of a part. A colour class, a colour function, a colour in an arbitrary value, and a whole hex
- * string fail anywhere. A named colour or another hex value fails only in a colour context or in a `color-mix()`. */
 function stringFindings(text, names, context = false) {
   const out = []
   const colour = context || text.includes('color-mix(')
-  if (HEX.test(text) && /^#[0-9a-fA-F]+$/.test(text.trim()) && text.trim() !== '#00000000') out.push(`the fixed colour ${text.trim()}; read a skin token`) // a transparent view fill passes
+  if (HEX.test(text) && /^#[0-9a-fA-F]+$/.test(text.trim()) && text.trim() !== '#00000000') out.push(`the fixed colour ${text.trim()}; read a skin token`)
   for (const token of text.split(/\s+/)) {
     if (token === '') continue
     out.push(...classFindings(token, names))
-    // A variant selects; it paints nothing. `[stroke='#ccc']:stroke-border` matches the colour that recharts writes.
     const value = utilityOf(token)
     if (FUNC.test(value) || (HEX.test(value) && (colour || value.includes('[')))) out.push(`the fixed colour ${token}; read a skin token`)
     if (colour && NAMED.has(token.replace(/[,;]$/, '').toLowerCase())) out.push(`the named colour ${token} in a colour value; read a skin token`)
@@ -273,7 +223,6 @@ function stringFindings(text, names, context = false) {
   return out
 }
 
-/** The findings of one class of a part. */
 function classFindings(token, names) {
   const out = []
   const name = utilityOf(token).replace(/^!/, '').replace(/!$/, '')
@@ -286,11 +235,9 @@ function classFindings(token, names) {
   return out
 }
 
-/** The findings of one part: each string literal, and each template string with its string literals put in place
- * (`bg-${'blue'}-50` gives `bg-blue-50`). Another `${}` becomes a space, so it never makes a class. */
 function partFindings(file, names) {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
-  const out = [], main = MAIN_FILES.includes(relative(ROOT, file)) // a file of Electron main: each string is a colour context
+  const out = [], main = MAIN_FILES.includes(relative(ROOT, file))
   const visit = (node) => {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) out.push(...stringFindings(node.text, names, colourContext(node)), ...(main ? mainFindings(node, node.text, ts, NAMED) : []))
     else if (ts.isTemplateExpression(node)) {
@@ -303,8 +250,6 @@ function partFindings(file, names) {
   return out
 }
 
-/** The findings of one sheet, less the `brne-core` block between its markers, as `coreBlock` of page-gate.ts reads it:
- * each page keeps the block of the template (`page-files`). */
 function sheetFindings(file, names) {
   const text = readFileSync(file, 'utf8')
   const [begin, end] = [text.indexOf('/* brne-core:begin'), text.indexOf(CORE_END)]
@@ -329,11 +274,6 @@ function sheetFindings(file, names) {
   return out
 }
 
-/**
- * The skin scan (`skins.rule`, `skins.checks`). Takes a list of files: parts (`.ts`, `.tsx`) and sheets (`.css`).
- * Gives one finding for each break of the rule, as `{ file, finding }`. It skips the skin source and the generated
- * token sheet. It sets no exit code: the caller does.
- */
 export function scanSkins(files, names = skinNames()) {
   return files.filter((file) => file !== SKIN_SOURCE && file !== TOKEN_SHEET).flatMap((file) => {
     const own = file.endsWith('.css') ? sheetFindings(file, names) : /\.tsx?$/.test(file) ? partFindings(file, names) : []
@@ -341,7 +281,6 @@ export function scanSkins(files, names = skinNames()) {
   })
 }
 
-/** The files of the skin scan: each part and each sheet of `SCAN_FOLDERS`, each sheet of the shell, and `MAIN_FILES`. */
 export function skinScanFiles() {
   const parts = SCAN_FOLDERS.flatMap((folder) => filesOf(join(ROOT, folder), (name) => /\.(tsx?|css)$/.test(name)))
   const sheets = [join(SHELL, 'page.css'), ...filesOf(join(SHELL, 'src'), (name) => name.endsWith('.css'))]

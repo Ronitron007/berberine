@@ -1,47 +1,24 @@
-/**
- * The last request time of each agent name (`connect.host`, `first_run.connect.seen`). The times stay after a host
- * restart in the file `$DSH_HOME/berberine/agents-seen.json`.
- * @module @berberine/mcp/agents-seen
- */
 import { readFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 
-/** The most agent names whose last request time the server keeps (`connect.host`); the least recent name goes first. */
 const MAX_LAST_REQUEST_NAMES = 256
-/** The shortest time between two writes of the file (`first_run.connect.seen`). */
 const SEEN_WRITE_MS = 60_000
-/**
- * The agent name of the adapter check of the main widget (`first_run.connect.check`). Its requests get no time, so it
- * never shows in a list of agents and never makes a row Connected.
- */
 export const CHECK_AGENT = 'berberine-check'
 
-/** The file: each agent name to its time (`Date.now()`). */
 const seenFileSchema = z.record(z.string(), z.number())
 
-/** Replace a file in one rename with a text. */
 type WriteFile = (path: string, text: string) => Promise<void>
 
-/**
- * The last request times of the agents. Each {@link record} deletes then sets the name, so the first key of
- * {@link times} is the least recent one. The file gets the times at most one time in {@link SEEN_WRITE_MS}, and at
- * {@link stop}. The first change of a host start writes at once.
- */
 export class AgentsSeen {
-  /** The times, read only for the other parts of the server. */
   readonly times: ReadonlyMap<string, number>
   private readonly map: Map<string, number>
   private readonly file: string
   private readonly logger: Context['logger']
   private readonly write: WriteFile
-  /** The time of the last write, or 0 before the first write of this start. */
   private writtenAt = 0
-  /** The timer of the next write, while one waits. */
   private timer: ReturnType<typeof setTimeout> | undefined
-  /** The map has a change that the file does not have. */
   private dirty = false
-  /** One write at a time, so an older write never lands after a newer one. */
   private writes: Promise<void> = Promise.resolve()
 
   private constructor(file: string, logger: Context['logger'], write: WriteFile, map: Map<string, number>) {
@@ -52,11 +29,6 @@ export class AgentsSeen {
     this.times = map
   }
 
-  /**
-   * Read the file, the least recent name first, at most {@link MAX_LAST_REQUEST_NAMES} names. A missing file is empty.
-   * A file that does not parse is empty too, with one warning: the times only feed the Connect tab, so a bad file must
-   * not stop the server.
-   */
   static async load(file: string, logger: Context['logger'], write: WriteFile): Promise<AgentsSeen> {
     let text: string
     try {
@@ -80,7 +52,6 @@ export class AgentsSeen {
     return new AgentsSeen(file, logger, write, new Map(newest))
   }
 
-  /** Set the time of `agent` to now. {@link CHECK_AGENT} gets no time. */
   record(agent: string): void {
     if (agent === CHECK_AGENT) return
     this.map.delete(agent)
@@ -98,7 +69,6 @@ export class AgentsSeen {
     this.timer.unref()
   }
 
-  /** At the stop of the host: write the change that waits for its timer, and wait for the last write. */
   async stop(): Promise<void> {
     clearTimeout(this.timer)
     this.timer = undefined
@@ -106,7 +76,6 @@ export class AgentsSeen {
     else await this.writes
   }
 
-  /** Write the map in one rename. A failed write logs a warning, and the next change tries again. */
   private flush(): Promise<void> {
     this.dirty = false
     this.writtenAt = Date.now()

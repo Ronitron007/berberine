@@ -1,7 +1,3 @@
-/**
- * The skin of a widget follows macOS through `prefers-color-scheme`, with no class to set. The skin switch of Storybook
- * thus changes the media rules of the loaded sheets: a rule for dark applies always, or never.
- */
 export type Skin = 'system' | 'light' | 'dark'
 
 const DARK = '(prefers-color-scheme: dark)'

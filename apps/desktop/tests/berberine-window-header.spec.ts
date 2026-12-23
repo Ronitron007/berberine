@@ -1,7 +1,3 @@
-/**
- * The sizes of the header and of its menu, the window size (window_manager.header), and the parse of the bar protocol.
- * These are pure functions, so the spec needs no fake.
- */
 import { describe, expect, it } from 'vitest'
 import {
   barBounds, pageBounds, pageSize, windowSize, WIDGET_HEADER_HEIGHT,
@@ -16,7 +12,6 @@ describe('the window size', () => {
     expect(pageSize({ width: 320, height: 328 })).toEqual({ width: 320, height: 300 })
     expect(pageSize(windowSize({ width: 80, height: 80 }))).toEqual({ width: 80, height: 80 })
     expect(pageBounds({ width: 320, height: 328 })).toEqual({ x: 0, y: 28, width: 320, height: 300 })
-    // The header and the page do not overlap: the page starts where the header ends.
     const header = barBounds({ width: 320, height: 328 }, false)
     expect(header.y + header.height).toBe(pageBounds({ width: 320, height: 328 }).y)
   })
@@ -33,7 +28,6 @@ describe('the bar protocol', () => {
       'drag-start', 'drag-end', 'more', 'dismiss', 'layer', 'reset', 'minimise', 'header-double-click', 'unlock',
     ]
     expect(commands.map(parseBarCommand)).toEqual(commands)
-    // A window is on screen or minimised: no Close, and no Hide (window_manager.one_state).
     const unknown = [undefined, 'hide', 'close', 'hover', 'chip-press', 'lock', 1, { kind: 'layer' }]
     expect(unknown.map(parseBarCommand)).toEqual(unknown.map(() => undefined))
     const message = { layer: 'normal', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: true, menu: true, hover: true, focused: false }

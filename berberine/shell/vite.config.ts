@@ -1,9 +1,3 @@
-// The widget shell page (`widget_mvp.shell`). Electron main serves dist/ at dsh-app://app/,
-// so the URL path /widget/<file> maps to dist/widget/<file>.
-// The second entry, main.html, is the page of the main widget (`main_widget.widget`). The third entry, dock.html, is
-// the page of the dock window of Electron main (`dock.window`). The fourth entry, setup.html, is the page of the setup
-// window (`first_run.wizard.window`). The fifth entry, switcher.html, is the page of the widget switcher of Electron main
-// (`switcher.window`).
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'

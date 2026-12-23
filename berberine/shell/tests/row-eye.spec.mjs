@@ -1,12 +1,3 @@
-/**
- * The eye and the row click of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows).
- * The eye of a row on screen calls minimise, and the eye of a minimised row calls open. A row of the group Off has Turn on in
- * place of the eye. Each other row has Turn off before the eye. While its call waits, the eye keeps the focus and calls
- * nothing more (dock.eye.rules). A click on a row opens its detail in each group, and calls no action of a window. Open in
- * the menu of a row and in the detail opens the window, or brings a window on screen to the front. Open all opens each minimised widget, and Minimise all minimises each widget on
- * screen. The check renders the board with a tool provider that records each call.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -66,7 +57,6 @@ describe('main_widget.widgets.list: the eye of a row', () => {
     const { node, calls } = render(() => new Promise((done) => { release = () => { done({ content: [], structuredContent: { ok: true } }) } }))
     const eye = () => node.querySelector('[data-brne=widget-row][data-slug="shown"] [data-brne=eye]')
     eye().focus()
-    // Space and Enter on a focused button give a click.
     await clickEye(node, 'shown')
     expect(eye().disabled).toBe(false)
     expect(eye().getAttribute('aria-disabled')).toBe('true')
@@ -139,7 +129,6 @@ describe('main_widget.widgets.list: Turn off of a row', () => {
 
 const failed = { slug: 'failed', title: 'Failed', status: { kind: 'failed', reason: 'it threw' }, agent: true, windowData }
 const face = (node, slug) => node.querySelector(`[data-brne=widget-row][data-slug="${slug}"]`)
-/** The calls that change a widget: the detail also reads the query `widget`. */
 const actions = (calls) => calls.filter(({ name }) => name !== 'widget')
 
 async function click(element, detail = 1) {

@@ -1,10 +1,3 @@
-/**
- * The check of the entry Stage in a slot. A program gives the shapes as data, and the
- * Stage draws them as svg. The shapes can also come from a Query. The host checks a slot drawing with the schema of the
- * slot library, so a drawing with a Stage passes there. In the live slot, the Stage draws next to a Knob, and the error of a
- * shape with a missing field goes back to the host in `seen`, so the agent gets it from `draw`.
- * Run: corepack pnpm exec vitest run --root berberine/shell tests/stage-program.spec.mjs
- */
 import { CallProvider, ChangeProvider, changeCounter } from '@berberine/widget-kit'
 import { createParser } from '@openuidev/lang-core'
 import { Renderer } from '@openuidev/react-lang'
@@ -17,7 +10,6 @@ import { slotLibrary } from '../src/slot/library.ts'
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  // The Stage draws once it has a size. This observer gives one size at once.
   vi.stubGlobal('ResizeObserver', class {
     constructor(changed) { this.changed = changed }
     observe() { this.changed([{ contentRect: { width: 320, height: 180 }, devicePixelContentBoxSize: [{ inlineSize: 640, blockSize: 360 }] }]) }

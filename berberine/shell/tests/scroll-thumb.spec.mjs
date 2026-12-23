@@ -1,4 +1,3 @@
-/** Overlay geometry and inactivity are independent of the input device. */
 import { afterEach, expect, it, vi } from 'vitest'
 import '../src/scroll-thumb.ts'
 

@@ -1,4 +1,3 @@
-/** A Cordis host with in-memory storage and captured widget routes. */
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +7,6 @@ import { DomainFacility } from '@deepseek-ai/dsh-storage-domain'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { MemoryStorageBackend } from '../../../packages/storage/storage-domain/tests/helpers/memory-backend.ts'
 
-// The watchdog thread is a built file, and no case here stalls the event loop.
 vi.mock('node:worker_threads', async original => ({
   ...await original<typeof import('node:worker_threads')>(),
   Worker: class { unref(): void {} on(): void {} postMessage(): void {} terminate(): void {} },

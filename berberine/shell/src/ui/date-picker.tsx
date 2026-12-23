@@ -23,9 +23,6 @@ import { clsx } from "clsx";
 
 import { buttonVariants } from "./button.tsx";
 
-// berberine `kit_components.press_type`: one closed DatePicker on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), one
-// date or a range. The props are ours (`ui_sdk.surface`).
-
 export type DatePickerProps = {
   /** The label. It is also the accessible name. */
   label: string;
@@ -127,9 +124,6 @@ function DatePicker({ label, hideLabel = false, min, max, help, error, disabled 
   const invalid = error !== undefined && error !== "";
   const held = choice.value !== null;
   const [controller] = useState(createDatePickerController);
-  // UI SDK keeps one field of a range empty while the value is still a range: after the parent refuses the empty field, and
-  // after a person picks only the first day. `clear` drops that rest, so both fields show the value again. The change
-  // that it asks for has the reason "imperative", and goes no further.
   const [emptied, setEmptied] = useState(0);
   useEffect(() => {
     if (emptied > 0 && held) controller.clear();

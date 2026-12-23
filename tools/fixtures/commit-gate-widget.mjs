@@ -1,17 +1,5 @@
-/**
- * The fixture widget of the unit `commit.gate` (spec `commit_at_end.gate`), for tools/widgets-test-gate.mjs.
- * The test run gate calls its three actions in order:
- * - `writeThenThrow` changes its state in place with `w.update`, and then throws. The gate must store nothing.
- * - `seeWrite` throws when it sees that write.
- * - `draft` checks that `w.state` and the answer of `w.update` give the draft, and that a `ctx.widgets.update` of its
- *   own slug changes the draft. After the handler ended, a timer checks that a `w.update` of the call is refused, and
- *   that the commit stored the draft. A failure of the timer is an unhandled rejection, a fault of the report.
- */
-
-/** The text of the error that `writeThenThrow` throws. */
 export const THROW_TEXT = 'writeThenThrow throws on purpose after its write'
 
-/** The widget source. */
 export function commitGateSource(slug) {
   return `import type { WidgetContext } from 'berberine:widget'
 

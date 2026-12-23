@@ -1,8 +1,3 @@
-/**
- * A pick of the widget switcher through the windows of Electron main (`switcher.pick` in docs/specs/switcher.md), with
- * fakes of Electron and of the Host: the dock path writes `minimised` false, the path of `frontWindow` writes nothing,
- * and Escape gives the focus back. The last window that takes the focus keeps it, and its page has the keys.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fake } from './helpers/switcher-electron.ts'
 
@@ -17,7 +12,6 @@ vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
     cursorPoint() { return { x: 10, y: 10 } }
   },
 }))
-// The dock has its own spec (berberine-dock.spec.ts).
 vi.mock('../src/berberine-dock.ts', () => ({ WidgetDock: class { setItems() {} stop() {} } }))
 
 const { WIDGET_SWITCHER_IPC } = await import('../src/berberine-switcher-protocol.ts')
@@ -51,7 +45,6 @@ describe('a pick through the windows of Electron main', () => {
     windows = undefined
   })
 
-  /** The Host lists `sample` and each slug of `shown` on screen and `docked` in the dock, and stores each POST. */
   async function start(shown: readonly string[] = []) {
     vi.stubGlobal('fetch', async (_url: URL, init: { method?: string; body?: string; signal: AbortSignal }) => {
       if (init.method === 'POST') {
@@ -94,7 +87,6 @@ describe('a pick through the windows of Electron main', () => {
 
   it('lists the windows on screen and in the dock, and a release after one press picks the widget of the focus before', async () => {
     const { open, appFocus, sample, docked, sends, command } = await start()
-    // The operator used `docked`, minimised it, and then used `sample`.
     open.switcher.order.focused('docked')
     sample.focus()
     open.switcher.press(1)
@@ -112,7 +104,6 @@ describe('a pick through the windows of Electron main', () => {
 
   it('a pick of a widget on screen brings it to the front with the focus and writes nothing', async () => {
     const { open, appFocus, sample, sends, command } = await start()
-    // The operator used `sample`, then `docked`, and then another app took the focus.
     sample.focus()
     sample.blur()
     open.switcher.order.focused('docked')
@@ -127,8 +118,6 @@ describe('a pick through the windows of Electron main', () => {
     expect(posts).toEqual([])
   })
 
-  // A pick does this: the hide of the switcher gives the focus to the widget of before, and then the picked widget takes
-  // it. Both `focus` events come after that.
   it('two widgets that take the focus in one turn do not take it from each other again', async () => {
     const { sample, docked } = await start()
     docked.showInactive()
@@ -166,12 +155,9 @@ describe('a pick through the windows of Electron main', () => {
     expect(posts).toEqual([])
   })
 
-  // activation_takes_pick_focus: another app is in front, and the picked widget is on another desktop. The activation of
-  // berberine ends in a later turn, and macOS then gives the keys to a widget on the desktop that it leaves.
   describe.runIf(process.platform === 'darwin')('with another app in front and a widget on the desktop in front', () => {
     const settle = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 30) })
 
-    /** Another app is in front. An activation gives the keys to `here`, as macOS does. */
     async function away() {
       const started = await start(['here'])
       const { open, byTitle } = started

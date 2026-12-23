@@ -17,7 +17,6 @@ const Live: Story['render'] = function Render(args) {
 }
 const MOD_ENTER = navigator.platform.startsWith('Mac') ? '{Meta>}{Enter}{/Meta}' : '{Control>}{Enter}{/Control}'
 
-/** A send that waits until the test ends it. Each run of a story starts a new one. */
 let sent = Promise.withResolvers<ComposerAnswer>()
 const beforeEach = () => { sent = Promise.withResolvers() }
 const onSend = fn(() => sent.promise)
@@ -58,7 +57,6 @@ export const WhileItSends: Story = { render: Live, beforeEach, args: { value: 'A
   await expect(onSend).toHaveBeenCalledTimes(1)
   await expect(box).toHaveValue('A long answer')
 } }
-/** The Composer goes away before the answer, such as in a closed Popover. The answer must not empty the next draft. */
 export const GoesAwayDuringTheSend: Story = {
   beforeEach,
   args: { value: 'The first', onSend },
@@ -76,7 +74,6 @@ export const GoesAwayDuringTheSend: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Send' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Next thread' }))
     const box = canvas.getByRole('textbox', { name: 'Message' })
-    // The same text again: the old Composer can not tell it from the text that it sent.
     await expect(box).toHaveValue('The first')
     sent.resolve({ ok: true })
     await new Promise((done) => { setTimeout(done, 100) })
@@ -101,7 +98,6 @@ export const AnErrorKeepsTheText: Story = { render: Live, args: { value: 'Keep m
   await expect(await canvas.findByRole('alert')).toHaveTextContent('The host did not answer.')
   await expect(canvas.getByRole('textbox')).toHaveValue('Keep me')
 } }
-/** The parent changes the text during the send. Then the send does not empty the new text. */
 export const ANewTextDuringTheSend: Story = { beforeEach, args: { onSend }, render: function Render(args) {
   const [value, setValue] = useState('The first thread')
   return <><Composer {...args} value={value} onValueChange={setValue} /><Button size="sm" onClick={() => { setValue('The second thread') }}>Next thread</Button></>

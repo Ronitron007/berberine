@@ -12,7 +12,6 @@ afterEach(async () => {
   for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
 })
 
-/** A Host that sends berberine-skin dark right after it is ready, and writes the answer to `skin-answer.json`. */
 const SKIN_HOST = `
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,7 +26,6 @@ process.on('message', (message) => {
 process.send({ type: 'starting', runId: 'c254ab28-97c9-4382-95e6-2db9c66f98c8' })
 `
 
-/** A settings file with `text`, in a new folder. */
 function settings(text: string): string {
   const folder = mkdtempSync(join(tmpdir(), 'berberine-skin-'))
   folders.push(folder)

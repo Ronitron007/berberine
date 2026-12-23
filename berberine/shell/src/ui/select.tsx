@@ -11,11 +11,6 @@ import {
 
 import { clsx } from "clsx";
 
-// berberine `ui_sdk.select`: one closed Select on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). The props are ours,
-// and no UI SDK part, prop, or change detail goes out, so a beta change stays in this file (`ui_sdk.surface`). The
-// classes use the token map of page.css; the shell does not import @ui-sdk/core/web.css (`ui_sdk.theme`). The keys and
-// the focus are those of UI SDK: this file does not change them.
-
 /** One option of a Select. */
 export interface SelectOption {
   value: string;

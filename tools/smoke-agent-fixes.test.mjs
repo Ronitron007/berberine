@@ -1,7 +1,3 @@
-/**
- * Checks the rules and the helpers of DSH_SMOKE_AGENT_FIXES (tools/smoke-agent-fixes.mjs) with no app. Run it with
- * `node --test tools/smoke-agent-fixes.test.mjs`.
- */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -60,7 +56,6 @@ test('noticeRule: exactly one notice, between the answers', () => {
 test('startAdapter reads the messages in order, and stop ends the process', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'berberine-agent-fixes-'))
   const script = join(folder, 'adapter')
-  // A stand-in of the adapter: a notice before the answer of id 2, and no answer for the method `none`.
   writeFileSync(script, `#!${process.execPath}
 process.stdin.setEncoding('utf8').on('data', (text) => {
   for (const line of text.trim().split('\\n')) {
@@ -84,7 +79,6 @@ process.stdin.setEncoding('utf8').on('data', (text) => {
 })
 
 test('a wrong value of DSH_SMOKE_AGENT_FIXES fails the run at its start', () => {
-  // DSH_SMOKE_ROWS_SNAPSHOT ends the run before the start of the app, also when the check of the value is gone.
   const env = { ...process.env, DSH_SMOKE_AGENT_FIXES: 'displya', DSH_SMOKE_ROWS_SNAPSHOT: '/no/such/file' }
   const run = spawnSync(process.execPath, [join(import.meta.dirname, 'smoke-desktop.mjs')], { env, encoding: 'utf8', timeout: 20_000 })
   assert.equal(run.status, 1)

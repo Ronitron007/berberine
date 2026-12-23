@@ -1,18 +1,8 @@
-/**
- * The section Shortcuts of the Settings tab of `main` (`window_manager.shortcuts.change`). Electron main owns the keys
- * (`apps/desktop/src/berberine-shortcuts.ts`), so the host passes each request to it with the IPC message
- * `berberine-shortcuts` and parses the answer at this boundary.
- * @module shortcuts
- */
 import { z } from 'zod'
 import { askMain } from './ask-main.ts'
 
 const shortcutId = z.enum(['front', 'minimise', 'switcher'])
 
-/**
- * The argument of the action `shortcut`: one change of the section. It is the request of Electron main, with no
- * `get`, which the query `settings` sends.
- */
 export const shortcutOpInput = z.union([
   z.object({ op: z.literal('stop-record') }),
   z.object({ op: z.enum(['record', 'off', 'reset']), id: shortcutId }),
@@ -23,10 +13,8 @@ export const shortcutOpInput = z.union([
   }),
 ])
 
-/** One request of the section Shortcuts to Electron main. */
 export type ShortcutsOp = z.infer<typeof shortcutOpInput> | { op: 'get' }
 
-/** One row of the section. Same shape as `ShortcutRow` of `apps/desktop/src/berberine-shortcut-keys.ts`. */
 const shortcutRowSchema = z.object({
   id: shortcutId,
   name: z.string(),
@@ -36,7 +24,6 @@ const shortcutRowSchema = z.object({
   isDefault: z.boolean(),
 })
 
-/** The state of the shortcuts that Electron main gives. Same shape as `ShortcutsState` of `apps/desktop/src/berberine-shortcut-keys.ts`. */
 const shortcutsStateSchema = z.union([
   z.object({
     available: z.literal(true),
@@ -49,29 +36,19 @@ const shortcutsStateSchema = z.union([
 ])
 export type ShortcutsState = z.infer<typeof shortcutsStateSchema>
 
-/** The code of a refusal of Electron main for a shortcut (`window_manager.errors`, `switcher.errors`), or `unavailable` with no answer. */
 const SHORTCUT_REFUSALS = [
   'needs-modifier', 'needs-right-arrow', 'bad-key', 'same-key', 'refused', 'bad-file', 'platform', 'write-failed', 'unavailable',
 ] as const
 export type ShortcutRefusal = typeof SHORTCUT_REFUSALS[number]
 
-/** The answer of Electron main. A refusal carries the state that stays. */
 const shortcutsAnswerSchema = z.union([
   z.object({ ok: z.literal(true), state: shortcutsStateSchema }),
   z.object({ ok: z.literal(false), code: z.enum(SHORTCUT_REFUSALS), message: z.string(), state: shortcutsStateSchema.optional() }),
 ])
 export type ShortcutsAnswer = z.infer<typeof shortcutsAnswerSchema>
 
-/**
- * Electron main answers after at most one write of the shortcut file. The wait ends well before the time limit of the
- * action, as the wait of the login item does.
- */
 const SHORTCUTS_LIMIT_MS = 2_000
 
-/**
- * Ask Electron main for the shortcuts: read them, or change one and read them back.
- * @param next - the id counter of the shortcut requests.
- */
 export function askShortcuts(next: { id: number }, request: ShortcutsOp): Promise<ShortcutsAnswer> {
   const failed = (message: string): ShortcutsAnswer => ({ ok: false, code: 'unavailable', message })
   return askMain(next, { type: 'berberine-shortcuts', ...request }, SHORTCUTS_LIMIT_MS, {

@@ -1,8 +1,6 @@
-/** Overlay text that shows the host process id from `GET /api/probe`. */
 import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 
-/** @returns the probe text element. */
 export function Probe(): ReactElement {
   const [text, setText] = useState('probe pending')
   useEffect(() => {

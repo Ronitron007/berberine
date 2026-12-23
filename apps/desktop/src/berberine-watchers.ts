@@ -1,4 +1,3 @@
-/** Host snapshots contain display names and counts only. */
 import { z } from 'zod'
 
 export const watchersSchema = z.record(z.string(), z.array(z.object({
@@ -8,7 +7,6 @@ export const watchersSchema = z.record(z.string(), z.array(z.object({
 
 export type WatchersBySlug = z.infer<typeof watchersSchema>
 
-/** The bar shows one name at rest and every count in the hover label. */
 export function watcherState(rows: WatchersBySlug[string] | undefined) {
   const first = rows?.[0]
   if (!rows || !first) return { watching: false, watcherLabel: '', watcherTip: '' }

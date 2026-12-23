@@ -3,9 +3,6 @@ import { Textarea as TextareaControl } from "@ui-sdk/react/textarea";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: one closed Textarea on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), with its label,
-// its help text, and its error. The props are ours (`ui_sdk.surface`).
-
 export interface TextareaProps {
   /** The label. It is also the accessible name. */
   label: string;
@@ -48,7 +45,6 @@ function Textarea({ label, hideLabel = false, value, onValueChange, onSubmit, pl
         readOnly={readOnly}
         rows={rows}
         autoResize
-        // `autoResize` sizes the box by its text and ignores `rows`, so the first height is a minimum height.
         style={{ minHeight: `calc(${String(rows)}lh + 0.875rem)` }}
         className={clsx(
           "max-h-[calc(12lh+0.875rem)] w-full min-w-0 resize-none rounded-md border border-input brne-well px-2.5 py-1.5 text-sm transition-[border-color,opacity] placeholder:text-muted-foreground",

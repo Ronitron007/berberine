@@ -1,46 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the watchdog (unit widget.isolation_watchdog, spec widget_phase2.isolation.watchdog).
- * It boots the CLI host (web profile) on free loopback ports and installs two fixture bundles from
- * berberine/widgets/fixtures: the widget `berberine-widget-watchdog` and the host plugin `berberine-watchdoghost`.
- * - parse: a 150 MB JSON.parse in host code does not kill the host, and writes no record.
- * - suspend: SIGSTOP for 4 s, then SIGCONT, 10 times. The host lives each time. In every second cycle, the stop
- *   comes during CPU work in a widget action, so the watchdog thread runs before the heartbeat after the SIGCONT.
- * - stall: a 900 ms stall in a widget action writes the provisional record, which goes when the heartbeat comes back.
- * - spin: a loop in a widget action kills the host within 2.5 s. The crash record blames the widget, and the next
- *   host shows the widget as failed while `sample` stays live.
- * - idle (widget.crash_records, safe_host.watchdog): with no widget in the running slot, a 4 s stall in host code
- *   does not kill the host, and a longer stall kills it after about 10 s. The crash record blames no widget.
- * - native (safe_host.watchdog): a widget action loops after an `await`, so the running slot holds 0. With
- *   `@sentry/node-native-stacktrace`, which loads on this host, the host dies in about 2 s, and the record blames the
- *   widget with `native-stack`.
- * - native-off: the same loop on a host where a module hook refuses to load the module. The host dies after about
- *   10 s, and the record blames no widget.
- * - native-slow: each native stack read takes 1.5 s more (the test hook BERBERINE_WATCHDOG_TEST_READ_DELAY_MS).
- *   Host code holds the event loop with slot 0. The reads are not poll gaps, so the stall clock goes on, and the host
- *   dies after about 10 s with no blame. A read that counts as a suspend would keep the host alive.
- * - host-await: a widget awaits host work that holds the event loop for 3 s. That work has the store of the widget,
- *   but its frames are host code. The host lives, and no record blames the widget.
- * - as-host (host_work_counts_against_main_slot): an action of the built-in widget `main` runs host work through
- *   `widgetRecords.asHost`, and that host work holds the event loop for 3 s (the test hook
- *   BERBERINE_TEST_AS_HOST_STALL_MS). The host work is outside the running slot of `main`, so the host lives, the
- *   action answers, and no record blames or quarantines `main`.
- * - as-host-guard (as_host_guard_bypass): the watchdog widget, which is not built in, calls `widgetRecords.asHost`
- *   through each path: the service, a `runtime` property of the service `widgetRecords` or `widgets`, and the service
- *   through the context of the `main` row. Each path refuses it. Then, for each path, it gives a loop to that path, and
- *   runs the loop itself after the refusal: the host dies within 2.5 s, and the record blames the widget by its slot.
- * - main-loop (as_host_covers_main_handlers): the query `widgets` of `main` loops in its own code, outside its host
- *   calls (the test hook BERBERINE_TEST_MAIN_STALL_MS). The host dies within 2.5 s, and the record blames `main` by
- *   its slot (decision `widget.watchdog_rule`).
- * - oom: a stall, then fast allocation. The out-of-memory abort (provisional record) and the stall kill (crash record)
- *   both blame the widget. The case checks the result: the host died, a record blames the widget, and the next host
- *   has the widget quarantined.
- * Environment: WIDGETS_WATCHDOG_CASES (comma list, such as `oom`) runs only those cases after the install.
- * WIDGETS_WATCHDOG_OOM_HEAP_MB sets --max-old-space-size of the oom host (default 768). A large value, such as 6144,
- * forces the stall-kill path.
- * Prints `widgets-watchdog: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { cpSync, createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -61,19 +19,13 @@ const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
 const WIDGET = 'berberine-widget-watchdog'
-/** The spec bound: a loop in an action ends the host within this time. */
 const KILL_WITHIN_MS = 2_500
-/** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
-/** The cases to run. All cases when WIDGETS_WATCHDOG_CASES is not set. */
 const CASES = process.env.WIDGETS_WATCHDOG_CASES?.split(',').map((name) => name.trim()).filter((name) => name !== '')
 const runs = (name) => CASES === undefined || CASES.length === 0 || CASES.includes(name)
 const CASE_NAMES = ['parse', 'suspend', 'stall', 'spin', 'idle', 'native', 'native-off', 'native-slow', 'host-await', 'as-host', 'as-host-guard', 'main-loop', 'oom']
-/** native-slow: the reads add up to 6 s over the 10 s limit at most, so the kill comes in this window. */
 const SLOW_KILL_MAX_MS = 16_000
-/** safe_host.watchdog: a widget stall that the native stack finds kills the host in this time after the call. */
 const NATIVE_KILL_MAX_MS = 3_500
-/** safe_host.watchdog: a stall with no widget in the running slot kills the host after 10 s, in this window. */
 const IDLE_KILL_MIN_MS = 9_500
 const IDLE_KILL_MAX_MS = 12_500
 const unknownCases = (CASES ?? []).filter((name) => !CASE_NAMES.includes(name))
@@ -81,7 +33,6 @@ if (unknownCases.length > 0) {
   console.log(`widgets-watchdog: fail: unknown case in WIDGETS_WATCHDOG_CASES: ${unknownCases.join(', ')} (known: ${CASE_NAMES.join(', ')})`)
   process.exit(1)
 }
-/** The heap limit of the oom host, in MB. */
 const OOM_HEAP_MB = process.env.WIDGETS_WATCHDOG_OOM_HEAP_MB ?? '768'
 
 function check(name, ok, detail = '') {
@@ -89,7 +40,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
 }
 
-/** A free loopback port, from the allocator of the kernel. */
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer()
@@ -100,8 +50,6 @@ function freePort() {
     })
   })
 }
-
-// ---- host process ----
 
 async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   mkdirSync(home, { recursive: true })
@@ -132,7 +80,6 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   if (cookie === '') throw new Error(`the login gave no cookie (${String(login.status)})`)
   const base = `http://127.0.0.1:${String(port)}`
   const api = (path, init = {}) => fetch(base + path, { ...init, headers: { cookie, ...(init.body === undefined ? {} : { 'content-type': 'application/json' }), ...init.headers } })
-  // A dead host gives status 0, so each case reports its failure and the next case still runs.
   const getJson = async (path) => {
     try {
       const r = await api(path)
@@ -158,7 +105,6 @@ async function startHost(port, inspectPort, nodeArgs = [], env = {}) {
   return { child, exited, getJson, post, stop, inspectPort }
 }
 
-/** Install one local bundle over the host inspector with pluginManager.installBundle on the Loader. */
 async function installBundle(inspectPort, folder) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -167,7 +113,6 @@ async function installBundle(inspectPort, folder) {
   await new Promise((resolve, reject) => { socket.addEventListener('open', resolve); socket.addEventListener('error', () => reject(new Error('inspector connection failed'))) })
   let next = 0
   const waiting = new Map()
-  // A host that dies during the install closes the socket: each waiting call fails.
   socket.addEventListener('close', () => {
     for (const item of waiting.values()) item.reject(new Error('the inspector connection closed'))
     waiting.clear()
@@ -248,7 +193,6 @@ async function main() {
     await host.stop()
   }
 
-  // parse: one long synchronous step of healthy host code.
   if (runs('parse')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -267,7 +211,6 @@ async function main() {
     }
   }
 
-  // suspend: the whole process does not run, so no stall is proven. The watchdog must not kill.
   if (runs('suspend')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -276,7 +219,6 @@ async function main() {
       const pid = host.child.pid
       const probe = await host.post('/api/widgets/watchdog/call', { action: 'work', args: { n: 5_000_000 } })
       const perMs = 5_000_000 / Math.max(1, probe.body?.result?.ms ?? 1)
-      // About 1 s of work: 0.3 s before the stop, and about 0.7 s after the SIGCONT.
       const n = Math.round(perMs * 1_000)
       const cycles = []
       for (let cycle = 1; cycle <= 10 && alive(host); cycle += 1) {
@@ -301,7 +243,6 @@ async function main() {
     }
   }
 
-  // stall: shorter than the threshold. The provisional record comes, then goes.
   if (runs('stall')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -326,7 +267,6 @@ async function main() {
     }
   }
 
-  // spin: a loop in an action.
   if (runs('spin')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -359,7 +299,6 @@ async function main() {
     }
   }
 
-  // idle: host code holds the event loop with slot 0 (safe_host.watchdog).
   if (runs('idle')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -386,11 +325,9 @@ async function main() {
     }
   }
 
-  // native and native-off: a loop after an await, with the slot at 0 (safe_host.watchdog).
   for (const name of ['native', 'native-off']) {
     if (!runs(name)) continue
     clearState()
-    // A module hook of the host process refuses to load the native module, as on Electron with no build for Electron.
     const block = join(work, 'block-native.mjs')
     writeFileSync(block, [
       "import { registerHooks } from 'node:module'",
@@ -416,7 +353,6 @@ async function main() {
           && typeof record?.hash === 'string', detail)
       } else {
         check(`native-off: the host dies after ${String(IDLE_KILL_MIN_MS)} to ${String(IDLE_KILL_MAX_MS)} ms`, exit?.signal === 'SIGKILL' && ms !== null && ms >= IDLE_KILL_MIN_MS && ms <= IDLE_KILL_MAX_MS, detail)
-        // An empty stack: the watchdog thread had no native module to read the stack with.
         check('native-off: the crash record blames no widget, and the watchdog read no native stack', record?.row === null && record?.method === null && record?.pid === pid && record?.error?.stack === '', detail)
       }
     } finally {
@@ -424,7 +360,6 @@ async function main() {
     }
   }
 
-  // native-slow: safe_host.watchdog, the time of the stack read is not a poll gap.
   if (runs('native-slow')) {
     clearState()
     host = await startHost(port, inspectPort, [], { BERBERINE_WATCHDOG_TEST_READ_DELAY_MS: '1500' })
@@ -445,7 +380,6 @@ async function main() {
     }
   }
 
-  // host-await: host work that a widget awaits has the store of the widget. It must not blame the widget.
   if (runs('host-await')) {
     clearState()
     host = await startHost(port, inspectPort)
@@ -462,7 +396,6 @@ async function main() {
     }
   }
 
-  // as-host (host_work_counts_against_main_slot): host work that `main` starts with asHost has the limit of the host.
   if (runs('as-host')) {
     clearState()
     host = await startHost(port, inspectPort, [], { BERBERINE_TEST_AS_HOST_STALL_MS: '3000' })
@@ -485,7 +418,6 @@ async function main() {
     }
   }
 
-  // as-host-guard (as_host_guard_bypass): widget code that is not built in can not run host code through any path.
   if (runs('as-host-guard')) {
     const paths = ['service', 'recordsRuntime', 'widgetsRuntime', 'mainContext']
     clearState()
@@ -517,7 +449,6 @@ async function main() {
     }
   }
 
-  // main-loop (as_host_covers_main_handlers): the code of an action of main, outside its host calls, is in its call.
   if (runs('main-loop')) {
     clearState()
     host = await startHost(port, inspectPort, [], { BERBERINE_TEST_MAIN_STALL_MS: '60000' })
@@ -535,16 +466,9 @@ async function main() {
     }
   }
 
-  // oom: a stall, then fast allocation. Two paths end the host, and both are correct (spec widget_fv.watchdog_check):
-  // - the out-of-memory abort. It runs no JavaScript, so only the provisional record blames the widget.
-  // - the stall kill at the threshold, when the allocation is slow (a busy machine or a large heap). The crash record
-  //   blames the widget.
-  // The case checks the result: the host died, a record of the dead host blames the widget, and the next host has
-  // the widget quarantined.
   if (runs('oom')) {
     clearState()
     host = await startHost(port, inspectPort, [`--max-old-space-size=${OOM_HEAP_MB}`])
-    /** The file of the record that blames the widget, or undefined. */
     let blamed
     try {
       await live(host)
@@ -558,8 +482,6 @@ async function main() {
       blamed = crashBlames ? 'crash.json' : provisionalBlames ? 'provisional.json' : undefined
       const detail = JSON.stringify({
         exit: exit === null ? 'alive after 30 s' : exit.signal ?? exit.code,
-        // The path from the observed end: the stall kill gives SIGKILL and a crash record, the out-of-memory abort
-        // gives SIGABRT and a provisional record. Any other end is `unknown`.
         path: exit?.signal === 'SIGKILL' && crash !== undefined ? 'stall-kill'
           : exit?.signal === 'SIGABRT' && provisional !== undefined ? 'out-of-memory'
             : 'unknown',

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { trackedPaths } from './comment-lint/git.mjs'
+import { isChecked } from './comment-lint/scope.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLOP_CHECK = join(REPO_ROOT, 'tools', 'slop-check.mjs')
@@ -16,12 +18,14 @@ const roots = []
 function makeFixtureRepo() {
   const dir = mkdtempSync(join(tmpdir(), 'berberine-slop-test-'))
   roots.push(dir)
+  execFileSync('git', ['init', '-q'], { cwd: dir })
   mkdirSync(join(dir, 'berberine', 'demo', 'src'), { recursive: true })
   mkdirSync(join(dir, 'apps', 'desktop', 'src'), { recursive: true })
   mkdirSync(join(dir, 'apps', 'desktop', 'tests'), { recursive: true })
   mkdirSync(join(dir, 'tools'), { recursive: true })
   copyFileSync(SLOP_OXLINT, join(dir, 'tools', 'slop-oxlint.json'))
   copyFileSync(SLOP_CHECK, join(dir, 'tools', 'slop-check.mjs'))
+  cpSync(join(REPO_ROOT, 'tools', 'comment-lint'), join(dir, 'tools', 'comment-lint'), { recursive: true })
   writeFileSync(join(dir, 'CLAUDE.md'), '# berberine\n\nShort index.\n')
   writeFileSync(join(dir, 'berberine', 'demo', 'src', 'index.ts'), 'export function add(a: number, b: number): number { return a + b }\n')
   writeFileSync(join(dir, 'tools', 'sample.mjs'), 'export function ok(v) { return v === 1 }\n')
@@ -136,6 +140,58 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     assert.match(res.output, /R8 inline-html/)
   })
 
+  it('R9: rejects a comment in each file that the comment linter checks, and keeps the comments that a tool reads', () => {
+    const dir = makeFixtureRepo()
+    mkdirSync(join(dir, 'apps', 'desktop', 'renderer'), { recursive: true })
+    writeFileSync(join(dir, 'tools', 'sample.mjs'), 'export function ok(v) { return v === 1 }\n// note\n')
+    writeFileSync(join(dir, 'apps', 'desktop', 'renderer', 'berberine-bar.css'), '/* note */\na { color: red }\n')
+    const res = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(res.status, 1)
+    assert.match(res.output, /R9 comments: tools\/sample\.mjs \(lines: 2\) has 1 > limit 0/)
+    assert.match(res.output, /R9 comments: apps\/desktop\/renderer\/berberine-bar\.css \(lines: 1\)/)
+
+    writeFileSync(join(dir, 'tools', 'sample.mjs'), '// oxlint-disable-next-line no-console\nexport const ok = (v) => console.log(v)\n')
+    rmSync(join(dir, 'apps', 'desktop', 'renderer', 'berberine-bar.css'))
+    const kept = runCheck(dir, ['--skip-lint', '--skip-dup'])
+    assert.equal(kept.status, 0, kept.output)
+  })
+
+  it('R9: reads the staged content in a commit, and the worktree when nothing is staged', () => {
+    const dir = makeFixtureRepo()
+    const file = join(dir, 'tools', 'sample.mjs')
+    const clean = "export const ok = 'é'\n"
+    const check = () => runCheck(dir, ['--skip-lint', '--skip-dup'])
+    writeFileSync(file, `${clean}// note\n`)
+    assert.match(check().output, /R9 comments: tools\/sample\.mjs .*removes the comments\.$/m)
+
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    assert.match(check().output, /R9 comments: tools\/sample\.mjs .*Then stage the file again\.$/m)
+    writeFileSync(file, clean)
+    const onlyStaged = check()
+    assert.equal(onlyStaged.status, 1)
+    assert.match(onlyStaged.output, /tools\/sample\.mjs \(lines: 2\).*Only the staged file has them\. Stage it again: git add tools\/sample\.mjs/)
+
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    writeFileSync(file, `${clean}// later\n`)
+    const onlyWorktree = check()
+    assert.equal(onlyWorktree.status, 0, onlyWorktree.output)
+  })
+
+  it('R9: with no installed packages, passes staged docs, and stops staged code with the install command', () => {
+    const dir = makeFixtureRepo()
+    const git = (...args) => execFileSync('git', args, { cwd: dir })
+    const check = () => spawnSync(process.execPath, [join(dir, 'tools', 'slop-check.mjs'), '--root', dir, '--skip-lint', '--skip-dup'], { encoding: 'utf8' })
+    writeFileSync(join(dir, 'README.md'), 'text\n')
+    git('add', 'README.md')
+    const docs = check()
+    assert.equal(docs.status, 0, docs.stderr)
+
+    git('add', 'tools/sample.mjs')
+    const code = check()
+    assert.equal(code.status, 1)
+    assert.match(code.stderr, /these packages are missing: typescript, css-tree\. Run "corepack pnpm install --frozen-lockfile"/)
+  })
+
   it('--ratchet lowers baseline ceilings when debt decreases', () => {
     const dir = makeFixtureRepo()
     writeFileSync(join(dir, 'berberine', 'demo', 'src', 'state.ts'), 'let a = 1\nlet b = 2\nexport const sum = () => a + b\n')
@@ -161,6 +217,13 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     const deniedPr = runHook(dir, 'gh pr create --base main --title test')
     assert.equal(deniedPr?.hookSpecificOutput?.permissionDecision, 'deny')
     assert.match(deniedPr?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+  })
+
+  it('.githooks/pre-commit runs for each file that the comment linter checks', () => {
+    const [, tier1] = /grep -E '([^']+)'/u.exec(readFileSync(PRE_COMMIT_HOOK, 'utf8'))
+    const checked = trackedPaths(REPO_ROOT).filter(isChecked)
+    for (const folder of ['scripts', 'renderer']) assert.ok(checked.some((path) => path.startsWith(`apps/desktop/${folder}/berberine-`)))
+    assert.deepEqual(checked.filter((path) => !new RegExp(tier1, 'u').test(path)), [])
   })
 
   it('.githooks/pre-commit skips out-of-scope docs commits and blocks violating Tier-1 commits', () => {

@@ -4,9 +4,6 @@ import { clsx } from "clsx";
 
 import { clockText } from "./clock-text.ts";
 
-// berberine `kit_components.facts_records`: a time that keeps itself right. It is plain markup on `Intl`: UI SDK has no
-// control for it. A widget page has no `lang`, so the language is the one of the machine.
-
 export type TimeTextProps = {
   /**
    * The moment: a Date, the milliseconds since 1970 as `Date.now()` gives them, or a text such as "2026-12-17T09:30:00Z".

@@ -1,14 +1,3 @@
-/**
- * The commit check of the catalog entry Slider (spec ui_sdk, parts ui_sdk.value and ui_sdk.controls). The action runs
- * one time for each commit, at the release of a key or at the end of a drag, never at each move: each run is one
- * Mutation on the host. While the thumb moves, the Slider shows the moving value.
- * The check renders the entry with the real part ui/slider.tsx and UI SDK in jsdom. It replaces the state hooks of
- * OpenUI with stubs: the value is a Query field, and the stub of the action counts each run. Five key presses with the
- * key held down, then one release, are one commit. A gesture that ends on its start value commits nothing, and then a
- * host write must show (`slider_stuck_moving` of the review of #250): after ArrowRight and ArrowLeft with one release,
- * and after a drag away from the start and back. jsdom has no layout, so the check gives the track a box of 100 px.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -37,10 +26,6 @@ afterEach(async () => {
   mounted = null
 })
 
-/**
- * Mount the entry with the Query field 2 in a range of 0 to 10, and wait for the lazy chunk of the part. `render` gives
- * the entry a new Query field, as a host write does.
- */
 async function mount() {
   const container = document.createElement('div')
   document.body.append(container)
@@ -56,14 +41,12 @@ async function mount() {
   return { container, input, valueText, render }
 }
 
-/** A pointer event of the mouse at `x` px along the track. jsdom has no PointerEvent, so a MouseEvent carries the fields. */
 function pointer(type, x, buttons) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: 5, button: 0, buttons })
   Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, isPrimary: { value: true } })
   return event
 }
 
-/** The end of the work of this turn: the frame of a drag move, and the timers of the part. */
 const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20) }) })
 
 const press = async (input, key, repeat) => {
@@ -86,7 +69,6 @@ it('runs the action one time for five steps of one held key, and shows each step
   expect(runs).toEqual([])
   await release(input, 'ArrowRight')
   expect(runs).toEqual(['Level'])
-  // The hold shows the choice until the host answers.
   expect(valueText()).toBe('7')
 })
 
@@ -130,7 +112,6 @@ it('shows a host write after a drag away from the start and back, which commits 
   await act(async () => { thumb.dispatchEvent(pointer('pointerdown', 20, 1)) })
   await act(async () => { document.dispatchEvent(pointer('pointermove', 60, 1)) })
   await settle()
-  // The thumb shows the moving value.
   expect(valueText()).toBe('6')
   await act(async () => { document.dispatchEvent(pointer('pointermove', 20, 1)) })
   await settle()

@@ -1,7 +1,3 @@
-/**
- * Minimal AWS SigV4 S3/R2 HTTP client shared by release tools.
- * Error messages name the key and the status, never the endpoint or a credential.
- */
 import { createHash } from 'node:crypto'
 import http from 'node:http'
 import https from 'node:https'

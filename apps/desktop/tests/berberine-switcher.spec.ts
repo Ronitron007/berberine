@@ -1,8 +1,3 @@
-/**
- * The widget switcher (`switcher` in docs/specs/switcher.md): the order of the last focus, the list, the selection, the
- * place, the parse of its channel, its window with fakes of Electron, and the hold of the global keys. A pick through
- * the windows of Electron main is in berberine-switcher-pick.spec.ts.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SwitcherWidget, WidgetSwitcherOwner } from '../src/berberine-switcher.ts'
 import { fake } from './helpers/switcher-electron.ts'
@@ -112,7 +107,6 @@ describe('the channel of the switcher', () => {
   })
 })
 
-/** A fake owner of the widget windows, and a switcher on it. */
 function switcherSetup(widgets: SwitcherWidget[], focused?: string) {
   const owner = {
     widgets: () => widgets,
@@ -250,7 +244,6 @@ describe('the switcher window', () => {
   })
 })
 
-/** A stub of globalShortcut, as in berberine-shortcuts.spec.ts: a suspended registry refuses a register. */
 function registry() {
   const keys = new Map<string, () => void>()
   let suspended = false

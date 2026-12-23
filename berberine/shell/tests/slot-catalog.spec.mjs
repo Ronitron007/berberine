@@ -1,14 +1,4 @@
 // @vitest-environment node
-/**
- * The check of the slot catalog (composable slot, unit `slot.catalog`). `scripts/slot-catalog.ts` writes
- * `dist/slot-catalog.json`, and the widgets runtime checks each drawing of a slot with it. `dist/` is not in git, so this
- * spec runs the script into a temporary folder, as CI would build it.
- * - parity: `createParser` of lang-core on the schema of the file gives what the page gives, `createStreamingParser` of
- *   react-lang on `slotLibrary`, for the fixtures of the spike (U0).
- * - ports: each prop of a slot part that names a port has an entry in `ports`, and each entry names a real prop.
- * - version: the file names the lang-core that react-lang loads.
- * Run: corepack pnpm exec vitest run --root berberine/shell tests/slot-catalog.spec.mjs
- */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -25,10 +15,8 @@ const require = createRequire(import.meta.url)
 const folder = mkdtempSync(join(tmpdir(), 'berberine-slot-catalog-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
 
-/** The slot parts. `OnOff` is the `Toggle` of the prototype (plan delta D1). */
 const PARTS = ['Knob', 'Fader', 'Pad', 'OnOff', 'Choice', 'Macro', 'Look', 'Roll', 'Compare', 'Goal']
 
-/** The props that name ports, from the plan. `Goal` names a reading, and `Compare` names nothing. */
 const PORTS = {
   Knob: [{ kind: 'prop', key: 'port' }],
   Fader: [{ kind: 'prop', key: 'port' }],
@@ -42,7 +30,6 @@ const PORTS = {
   Goal: [],
 }
 
-/** The fixtures of the spike: three slot parts, the parser errors, and the cases that parse with no error. */
 const FIXTURES = {
   knob: 'root = Card([Knob("cutoff")])',
   nestedMacro: 'root = Card([Row([Macro("Dirt", [{port: "bassDrive", from: 0, to: 1}])])])',
@@ -57,7 +44,6 @@ const FIXTURES = {
   multiStatement: 'root = Card([a, b])\na = Knob("cutoff")\nb = Fader("bassDrive", "Drive")',
 }
 
-/** What both sides must agree on. */
 const outcome = (result) => ({
   root: result.root,
   errors: result.meta.errors.map((error) => `${error.code} ${error.severity ?? 'error'}`).sort(),
@@ -103,7 +89,6 @@ describe('the slot catalog', () => {
     expect(catalog.ports).toEqual(PORTS)
     for (const [part, entries] of Object.entries(catalog.ports)) {
       const props = catalog.schema.$defs[part].properties
-      // A prop called port, or an array of objects with a port, names a port. The table must list it.
       for (const [key, prop] of Object.entries(props)) {
         if (key === 'port') expect(entries, part).toContainEqual({ kind: 'prop', key })
         if (prop.items?.properties?.port !== undefined) expect(entries, part).toContainEqual({ kind: 'arrayField', key, field: 'port' })

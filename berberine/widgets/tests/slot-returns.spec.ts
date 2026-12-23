@@ -1,4 +1,3 @@
-/** contract.returns: the result types that `widget.d.ts` gives the slot actions are the types of their real results. */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -7,7 +6,6 @@ import { outputTypes } from '../../mcp/src/output-schema.ts'
 import { resultCheck } from '../src/returns.ts'
 import { slotRuntime } from './slot-harness.ts'
 
-// The watchdog thread is a built file, and no case here stalls the event loop.
 vi.mock('node:worker_threads', async original => ({
   ...await original<typeof import('node:worker_threads')>(),
   Worker: class { unref(): void {} on(): void {} postMessage(): void {} terminate(): void {} },

@@ -2,10 +2,6 @@ import { announce, bindDrag } from "@ui-sdk/core";
 import { type PointerEvent, type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-// berberine `kit_components.frame`: the drag of ClosableTabs. A page uses closable-tabs.tsx, not this file. The pointer
-// comes from the `bindDrag` of @ui-sdk/core 0.1.0-beta.20. Its `createReorder` scrolls the page below the bar when the
-// pointer leaves the bar, so the places, the mark, and the scroll are here.
-
 /** The tab that a person drags: its distance from its place, its new index, its width with the gap, and where it will land. */
 export interface Drag { value: string; by: number; to: number; room: number; slot: { left: number; width: number } }
 
@@ -74,7 +70,6 @@ function startDrag(list: HTMLElement, item: HTMLElement, value: string, press: g
   const start = press.clientX;
   const grab = start - item.getBoundingClientRect().left;
   let x = start;
-  // A press can start near an end. That end scrolls after the pointer went on toward it, or was away from it.
   const awake = { start: false, end: false };
   let now: Drag | null = null;
   let frame = 0;
@@ -87,7 +82,6 @@ function startDrag(list: HTMLElement, item: HTMLElement, value: string, press: g
   };
   const place = () => {
     if (now === null) return;
-    // The page closed the tab.
     if (!item.isConnected) { stop(); return; }
     now = measure(list, item, value, x - grab);
     show(now);
@@ -129,7 +123,6 @@ export function useTabDrag(list: RefObject<HTMLElement | null>, tabs: readonly {
   const [drag, setDrag] = useState<Drag | null>(null);
   const session = useRef<Session | null>(null);
   const moved = useRef<{ value: string; index: number } | null>(null);
-  // The end of a drag reads the tabs of that moment.
   const latest = useRef({ tabs, onOpen, onMove });
   useLayoutEffect(() => { latest.current = { tabs, onOpen, onMove }; });
 
@@ -143,7 +136,6 @@ export function useTabDrag(list: RefObject<HTMLElement | null>, tabs: readonly {
       if (item !== undefined) reveal(list.current, item);
       announce(`${now[index].label}, ${String(index + 1)} of ${String(now.length)}`);
     }
-    // The page can change the tabs during a drag.
     session.current?.place();
   }, [list, order]);
   const movable = onMove !== undefined;

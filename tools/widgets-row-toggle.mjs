@@ -1,18 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the turn-off and turn-on of an agent widget row (fix widget.row_toggle).
- * It boots the CLI host (web profile) on free loopback ports. An MCP SDK client installs the template widget with
- * widget_install, so the widget has the agent row berberine-agent-<slug>. Then, for two rounds:
- * - the check writes the state of the widget with widget_call;
- * - setPluginEnabled of the plugin manager turns the row off, over the host inspector. The widget leaves widget_list,
- *   and its routes /api/widgets/<slug>/program and /call stop. The Loader keeps the same entry with a disposed fiber;
- * - setPluginEnabled turns the row on again. The same Loader entry gets a running fiber, the widget is back in
- *   widget_list, its routes answer, it has the same state, and a call works.
- * Before the fix, the agent-row gate (berberine/widgets/src/gate.ts) dropped the load of an entry that kept a
- * disposed fiber, and the turn-on failed with "fiber state 4".
- * Prints `widgets-row-toggle: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. It needs the machine lock of the smoke checks.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -77,16 +63,11 @@ async function startHost(port) {
     })
     child.once('exit', (code) => { clearTimeout(timer); reject(new Error(`the host exited with ${String(code)}`)) })
   })
-  // The login cookie, for the routes of the runtime.
   const login = await fetch(url, { redirect: 'manual' })
   cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
   if (cookie === '') throw new Error(`the login gave no cookie (${String(login.status)})`)
 }
 
-/**
- * Run `body` in the host with `loader` (the one Loader) and `arg` in scope, over the inspector. Gives the value
- * that `body` returns.
- */
 async function inHost(body, arg = null) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -126,11 +107,6 @@ async function inHost(body, arg = null) {
   }
 }
 
-/**
- * Turn the agent row of the widget on or off with setPluginEnabled, outside the hmr transaction store of the
- * inspector call. Gives the result, and the Loader entry of the row before and after: its fiber uid and whether it
- * is the same entry object.
- */
 const toggleRow = (enabled) => inHost(`
   const manager = loader.ctx.get('pluginManager')
   const hmr = loader.ctx.get('hmr')
@@ -153,7 +129,6 @@ const toggleRow = (enabled) => inHost(`
     sameEntry: after === before && after === globalThis.__dwRowToggleEntry,
   }`, enabled)
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect() {
   const portFile = join(home, 'berberine', 'mcp.json')
   let answer
@@ -178,7 +153,6 @@ function body(result) {
   try { return JSON.parse(result.content?.[0]?.text ?? 'null') } catch { return null }
 }
 
-/** The status of the program route and of a `get` on the call route of the widget. */
 async function routes() {
   const program = await fetch(`${base}/api/widgets/${SLUG}/program`, { headers: { cookie } })
   const call = await fetch(`${base}/api/widgets/${SLUG}/call`, { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'get' }) })
@@ -196,7 +170,6 @@ async function hostPart() {
     const answer = await client.callTool({ name, arguments: args })
     return { isError: answer.isError === true, body: body(answer) }
   }
-  /** The widget_list item of the slug, or undefined. */
   const listed = async () => (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === SLUG)
 
   const template = legacyTemplate(SLUG, 'Row Toggle Check')

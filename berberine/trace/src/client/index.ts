@@ -1,8 +1,6 @@
-/** Client half of the trace: it sends the rows and services of one window to `POST api/trace`. */
 import type { Context, Fiber, FiberState } from '@deepseek-ai/cordis'
 import type { Entry } from '@deepseek-ai/cordis-plugin-loader'
 
-/** Fields of one new client message. */
 interface MessageFields {
   kind: string
   name: string
@@ -11,7 +9,6 @@ interface MessageFields {
   snapshot?: boolean
 }
 
-/** One client message. `addMessage` writes the fields in the order of this type. */
 interface ClientMessage {
   time: number
   process: string
@@ -25,13 +22,8 @@ interface ClientMessage {
 
 const STATES = ['pending', 'loading', 'active', 'failed', 'disposed', 'unloading']
 
-/** Services the trace needs. */
 export const inject = ['loader']
 
-/**
- * Trace the client rows and services of this window, and send them to the host.
- * @param ctx - client plugin context carrying the loader.
- */
 export function apply(ctx: Context): void {
   const windowName = new URLSearchParams(location.search).get('window') || 'main'
   const queue: ClientMessage[] = []
@@ -96,7 +88,6 @@ export function apply(ctx: Context): void {
       detail: pluginDetail(entry, fiber),
       snapshot: snapshot === true,
     })
-    // Cordis rc.11: `entry.fiber` is a wrapper over the fiber. Key the set by the fiber itself.
     seen.add(fiber.ctx.fiber)
   }
 

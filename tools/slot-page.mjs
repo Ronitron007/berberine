@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * The page check of `@berberine/shell/slot` (composable slot, unit slot.page, the row Gate). It runs the page gates of
- * @berberine/mcp with no host on one page that imports the slot as the page of an agent does: `useSlotPorts`,
- * `SlotFrame`, `PortsContext`, `usePort`, `KnobView`, and `isSlotData`, with the types `SlotData` and `Ports`.
- * 1. The page passes each gate with no warning: the files, the types, and the build. The import fence and the output
- *    fence find nothing, so `@berberine/shell/slot` is an allowed import (`ALLOWED` of `page-gate.ts`).
- * 2. The built stylesheet holds the classes of the slot (`slot.css`), so a page gets the look of the controls.
- * The render check only says yes: it needs Electron, and the unit `slot.widgets` runs it on the real widgets.
- * Needs `corepack pnpm run build:artifacts` first. It starts no host and no app, and writes only in a new folder in
- * $TMPDIR, which it removes when each check passes.
- */
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,7 +11,6 @@ const SLUG = 'slot-page'
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'berberine-slot-page-')))
 const results = []
 
-/** The library of the page: a fixed knob and the slot, both on the ports of `useSlotPorts`. */
 const LIBRARY = `import { defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
 import { widgetLibrary } from '@berberine/shell/library'
@@ -54,7 +42,6 @@ const Studio = defineComponent({
 export const pageLibrary = widgetLibrary.extend({ components: { add: [{ component: Studio, slots: ['Card.children'] }] } })
 `
 
-/** One finding of the check: its name, and the detail of a failure. */
 function report(name, passed, detail = '') {
   results.push(passed)
   console.log(passed ? `PASS ${name}` : `FAIL ${name}: ${String(detail).slice(0, 3000)}`)

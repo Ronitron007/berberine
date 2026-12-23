@@ -7,9 +7,6 @@ import { clsx } from "clsx";
 import { Button } from "./button.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.press_type`: one closed ConfirmButton on the Button of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`). The first press asks, and the second press confirms. The props are ours (`ui_sdk.surface`).
-
 export type ConfirmButtonProps = {
   /** What the button does, such as "Delete". */
   label: string;
@@ -66,10 +63,8 @@ function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant =
         }
       }}
       onKeyDown={(event) => {
-        // A held Enter key presses the button again and again. Other held keys, such as the arrows of a Toolbar, go on.
         if (event.repeat && (event.key === "Enter" || event.key === " ")) event.preventDefault();
         if (event.key !== "Escape" || !asking) return;
-        // The Dialog or the Popover around the button stays open.
         event.preventDefault();
         event.stopPropagation();
         setAsking(false);
@@ -80,7 +75,6 @@ function ConfirmButton({ label, confirmLabel = `${label}?`, onConfirm, variant =
     >
       {icon}
       {iconOnly ? null : (
-        // Both texts hold the width, so the button does not move away from the pointer.
         <span className="grid text-center *:col-start-1 *:row-start-1">
           {hideLabel ? null : <span className={clsx(asking && "invisible")}>{label}</span>}
           <span className={clsx(!asking && "invisible")}>{confirmLabel}</span>

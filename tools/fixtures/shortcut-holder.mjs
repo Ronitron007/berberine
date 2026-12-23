@@ -1,12 +1,3 @@
-/**
- * A second app for the smoke check DSH_SMOKE_KEYS (`window_manager.shortcuts`). It runs with the Electron of the
- * repository and shows one window at the place that the check gives, and it tries to take the front. Thus the check can
- * see that Bring all to front puts a widget window over the window of another app with no change of the front app. The
- * check gives the place, and the spike of wm.shortcuts also a key to hold, in BERBERINE_SMOKE_HOLDER as JSON:
- * `{ key?, x, y, width, height, fullScreen? }`. With `fullScreen`, the window makes a full-screen Space of its own. The
- * app writes one JSON line when it is ready, and it ends when the check ends it. The line gives `windowId`, the
- * CGWindowID of the window from getMediaSourceId(), which the check finds in the window list.
- */
 import { app, BrowserWindow, globalShortcut } from 'electron'
 
 const { key, x, y, width, height, fullScreen } = JSON.parse(process.env.BERBERINE_SMOKE_HOLDER ?? '{}')

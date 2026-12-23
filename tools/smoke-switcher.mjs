@@ -1,26 +1,3 @@
-/**
- * The window check of the unit `sw.panel` (spec `switcher`). tools/smoke-desktop.mjs runs it with DSH_SMOKE_SWITCHER=1
- * and gives it its helpers in `h`. A check can not press a global key, so it calls the handler of the next key in
- * Electron main (`DesktopShortcuts.trigger`), and it sends the keys of the switcher page with
- * `webContents.sendInputEvent`. The spikes of `dock_spaces.results` checked the real keys.
- * - At the start, the next key and the back key are registered, and the switcher window waits hidden with its page loaded.
- * - Two widgets: sample and smoke-tile-7. The check puts smoke-tile-7 and then sample in the order of the focus, because
- *   another app can take a real focus at any time. A press opens the switcher with sample first and the selection on
- *   smoke-tile-7, and the page shows that selection. The global keys stop while the switcher has the keys. A release (the
- *   key-up of Alt and then of Control) picks smoke-tile-7: the switcher hides, smoke-tile-7 has the focus, and the global
- *   keys work again.
- * - A second press and release go back to sample. Both windows had a real focus now, so the hide of the switcher gives the
- *   focus to smoke-tile-7 before sample takes it. After that, no widget window takes the focus again, and sample has it.
- * - sample goes into the dock. A press lists sample with the dock mark, and the selection is on it. → with ⌃⌥ moves the
- *   selection one time, and ← with ⌃⌥ moves it back. Tab moves nothing. A release picks sample: its record has minimised false, and its
- *   window shows.
- * - Escape changes nothing: no record changes, no choice waits, and the focus goes back to the widget that had it.
- * - With a second app in front (tools/fixtures/shortcut-holder.mjs), a press opens the switcher, and the front app does
- *   not change. Escape closes it, and the second app is still in front.
- * - With the second app in full screen, sample on all desktops, and smoke-tile-7 on its one desktop, a pick of
- *   smoke-tile-7 goes to that desktop. smoke-tile-7 has the focus, and sample does not take it (widget.restore_desktop).
- * - It saves switcher.png of the open switcher in $TMPDIR/berberine-switcher/.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,7 +9,6 @@ const TILE = `smoke-tile-${String(TILE_N)}`
 const NEXT = 'Control+Alt+Right'
 const BACK = 'Control+Alt+Left'
 
-/** The state of the switcher and of the two test windows in Electron main, read in DesktopWidgetWindows. */
 const READ = `function () {
   const switcher = this.switcher
   const panel = switcher.window
@@ -57,7 +33,6 @@ const READ = `function () {
   }
 }`
 
-/** The selection that the switcher page shows, and the dock marks of its items. */
 const PAGE_READ = `async function () {
   const panel = this.switcher.window
   if (panel === undefined || panel.isDestroyed()) return null
@@ -68,7 +43,6 @@ const PAGE_READ = `async function () {
   }))()\`)
 }`
 
-/** Send the key events `events` into the switcher page. */
 const keys = (events) => `function () {
   const panel = this.switcher.window
   if (panel === undefined || panel.isDestroyed()) return false
@@ -76,12 +50,10 @@ const keys = (events) => `function () {
   return true
 }`
 
-/** The release of the next key: the key-up of Alt while Control is held, then the key-up of Control. */
 const RELEASE = [{ type: 'keyUp', keyCode: 'Alt', modifiers: ['control'] }, { type: 'keyUp', keyCode: 'Control', modifiers: [] }]
 const PRESS = (keyCode) => ['keyDown', 'keyUp'].map((type) => ({ type, keyCode, modifiers: ['control', 'alt'] }))
 const ESCAPE = [{ type: 'keyDown', keyCode: 'Escape', modifiers: [] }, { type: 'keyUp', keyCode: 'Escape', modifiers: [] }]
 
-/** The helpers of one run, bound to its deadline. */
 function switcherRun(h) {
   const { deadline } = h
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
@@ -96,8 +68,6 @@ function switcherRun(h) {
     press: () => shortcuts("function () { this.trigger('next'); return true }"),
     keys: (events) => windows(keys(events)),
     suspended: () => shortcuts('function () { return this.shortcut.isSuspended() }'),
-    // The order of the last focus (switcher.list): the last slug is the latest. An event of a window with no focus does
-    // not count, so the check writes the order.
     focusOrder: (slugs) => windows(`function () {
       for (const slug of ${JSON.stringify(slugs)}) this.switcher.order.focused(slug)
       return true
@@ -105,7 +75,6 @@ function switcherRun(h) {
   }
 }
 
-/** The keys register at the start, and the switcher window waits hidden with its page loaded. */
 async function checkStart(s) {
   const start = await s.shortcuts(`function () {
     return { next: this.shortcut.isRegistered(${JSON.stringify(NEXT)}), back: this.shortcut.isRegistered(${JSON.stringify(BACK)}), suspended: this.shortcut.isSuspended() }
@@ -120,7 +89,6 @@ async function checkStart(s) {
   return undefined
 }
 
-/** Open the switcher with one press. Gives the read of the open switcher, or a failure text. */
 async function open(s, what, accept) {
   await s.press()
   const opened = await s.until((r) => r.open && r.panel?.visible === true && accept(r), 5000)
@@ -129,7 +97,6 @@ async function open(s, what, accept) {
   return { read: opened.value }
 }
 
-/** Save switcher.png of the open switcher. */
 async function shoot(s) {
   const data = await s.windows('async function () { return (await this.switcher.window.webContents.capturePage()).toPNG().toString("base64") }')
   const folder = join(process.env.TMPDIR ?? tmpdir(), 'berberine-switcher')
@@ -138,7 +105,6 @@ async function shoot(s) {
   s.h.note(`switcher screenshot=${join(folder, 'switcher.png')}`)
 }
 
-/** Two widgets: a press and a release pick the widget of the focus before. */
 async function checkToggle(s, state) {
   const bundle = await s.h.writeTileBundle(TILE_N)
   const installed = await s.h.installBundle(bundle.folder, s.deadline)
@@ -164,7 +130,6 @@ async function checkToggle(s, state) {
   return undefined
 }
 
-/** A pick between two windows that each had the focus: each window takes the focus one time, not again and again. */
 async function checkSteady(s) {
   const opened = await open(s, 'steady', (r) => r.selected === 1 && r.before === TILE)
   if (opened.failed !== undefined) return opened.failed
@@ -185,7 +150,6 @@ async function checkSteady(s) {
   return undefined
 }
 
-/** A pick of a minimised sample takes it out of the dock: its record has minimised false. */
 async function checkDock(s) {
   await s.windows("function () { this.minimiseChosen('sample', true); return true }")
   const docked = await s.until((r) => r.sample?.host === true && r.sample.visible === false, 10_000)
@@ -196,7 +160,6 @@ async function checkDock(s) {
   if (JSON.stringify(opened.read.items) !== JSON.stringify([TILE, 'sample:docked'])) return `switcher: the list does not mark sample in the dock: ${JSON.stringify(opened.read.items)}`
   const page = await s.pageUntil((p) => p?.selected === 'sample' && p.docked.includes('sample'), 5000)
   if (!page.ok) return `switcher: the page does not show sample selected with the dock mark: ${JSON.stringify(page.value)}`
-  // While the switcher has the keys, each press of an arrow key reaches the page one time (switcher.open).
   await s.keys(PRESS('Right'))
   const moved = await s.until((r) => r.selected === 0, 3000)
   await s.keys(PRESS('Left'))
@@ -214,7 +177,6 @@ async function checkDock(s) {
   return undefined
 }
 
-/** Escape changes nothing, and the focus goes back to the widget that had it. */
 async function checkEscape(s) {
   const before = await s.read()
   const opened = await open(s, 'escape', () => true)
@@ -231,7 +193,6 @@ async function checkEscape(s) {
   return undefined
 }
 
-/** With another app in front, the front app does not change when the switcher opens. */
 async function checkFront(s, state) {
   const read = await s.read()
   state.holder = await startHolder(s.h.root, s.deadline, { x: 40, y: 80, width: 240, height: 160 })
@@ -257,7 +218,6 @@ async function checkFront(s, state) {
   return undefined
 }
 
-/** From the full-screen Space of another app, a pick goes to the desktop of the picked widget, which has the focus. */
 async function checkDesktop(s, state) {
   await stopHolder(state.holder)
   const layers = await s.windows(`function () {
@@ -278,7 +238,6 @@ async function checkDesktop(s, state) {
   if (opened.failed !== undefined) return opened.failed
   await s.keys(RELEASE)
   const back = await s.h.pollUntil(() => macWindows([]), (m) => m.space === home.space, s.soon(5000), 200)
-  // The animation of macOS can move the focus one more time.
   await delay(1000)
   const end = await s.read()
   s.h.note(`switcher desktop home=${String(home.space)} from=${String(away.value.space)} to=${String(back.value?.space)} focused=${String(end.focused)}`)
@@ -287,7 +246,6 @@ async function checkDesktop(s, state) {
   return undefined
 }
 
-/** Put back what the check changed: the switcher, the second app, sample out of the dock, and the test widget. */
 async function cleanUp(s, state) {
   const log = (step) => (error) => { s.h.note(`switcher clean-up ${step} failed: ${error instanceof Error ? error.message : String(error)}`) }
   await s.windows('function () { this.switcher.close(); return true }').catch(log('switcher'))
@@ -296,7 +254,6 @@ async function cleanUp(s, state) {
   for (const name of state.installed) await s.h.removeBundle(name, s.deadline).catch(log(name))
 }
 
-/** The check of DSH_SMOKE_SWITCHER=1. Gives a failure text, or undefined when each step passes. */
 export async function checkSwitcher(h) {
   const s = switcherRun(h)
   const state = { installed: [], holder: undefined }

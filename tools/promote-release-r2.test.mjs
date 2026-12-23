@@ -116,7 +116,6 @@ test('promotes two releases in order, writes website + updater pointers + audit 
     log: line => logs.push(line),
   })
 
-  // Verify berberine-site LatestManifest compatibility + traceability fields.
   const latest1 = JSON.parse(r2.objects.get(r2Path('updates/latest.json')).body.toString('utf8'))
   assert.equal(latest1.version, '0.3.1')
   assert.equal(latest1.build, 1)
@@ -128,7 +127,6 @@ test('promotes two releases in order, writes website + updater pointers + audit 
   assert.equal(latest1.live, undefined)
   assert.equal(latest1.commit, receipt1.commit)
 
-  // Verify electron-updater stable-mac.yml and latest-mac.yml have absolute URLs and zip checksum.
   const stableYml = yaml.load(r2.objects.get(r2Path('updates/stable-mac.yml')).body.toString('utf8'))
   const latestYml = yaml.load(r2.objects.get(r2Path('updates/latest-mac.yml')).body.toString('utf8'))
   assert.deepEqual(stableYml, latestYml)
@@ -138,11 +136,9 @@ test('promotes two releases in order, writes website + updater pointers + audit 
   assert.equal(stableYml.files[0].size, receipt1.zip.size)
   assert.equal(stableYml.path, stableYml.files[0].url)
 
-  // Verify archived immutable copies exist under releases/0.3.1/b1/.
   assert.ok(r2.objects.has(r2Path('releases/0.3.1/b1/stable-mac.yml')))
   assert.ok(r2.objects.has(r2Path('releases/0.3.1/b1/latest.json')))
 
-  // Verify immutable audit event.
   const event1 = JSON.parse(r2.objects.get(r2Path(res1.event_key)).body.toString('utf8'))
   assert.equal(event1.action, 'promote')
   assert.equal(event1.from, null)
@@ -150,13 +146,11 @@ test('promotes two releases in order, writes website + updater pointers + audit 
   assert.equal(event1.actor, 'Ronitron007')
   assert.equal(event1.run_id, '1001')
 
-  // Verify generated GitHub Release notes contain changelog + hashes + event key.
   const releaseNotes = readFileSync(notesPath, 'utf8')
   assert.match(releaseNotes, /First signed release\./)
   assert.match(releaseNotes, new RegExp(receipt1.sha256))
   assert.match(releaseNotes, new RegExp(res1.event_key))
 
-  // Promote 0.3.2 build 1 (staged with live: false first, then live).
   const receipt2 = seedBinaries(r2.objects, '0.3.2', 1, 2)
   const receipt2Path = join(dir, 'receipt-2.json')
   writeFileSync(receipt2Path, JSON.stringify(receipt2))
@@ -186,7 +180,6 @@ test('promotes two releases in order, writes website + updater pointers + audit 
   assert.equal(event2.to.version, '0.3.2')
   assert.equal(event2.live, false)
 
-  // Roll back to 0.3.1 b1 and verify pointers + audit event.
   const rb = await rollbackRelease({
     version: '0.3.1',
     build: 1,
@@ -209,7 +202,6 @@ test('promotes two releases in order, writes website + updater pointers + audit 
   assert.equal(rbEvent.to.version, '0.3.1')
   assert.equal(rbEvent.reason, 'regression in 0.3.2')
 
-  // Verify no secret ever appears in logs.
   for (const line of logs) {
     assert.ok(!line.includes(ACCESS_KEY_ID) && !line.includes(SECRET_ACCESS_KEY))
   }

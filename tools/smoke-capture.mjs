@@ -1,16 +1,6 @@
-/**
- * The capture helpers of tools/smoke-desktop.mjs. The smoke sends the source text of {@link capturePageRetry} into
- * Electron main over the inspector, so that function uses no import and no name from outside its own body. The other
- * helpers run in the smoke: they read, compare, and save the images of the captures.
- */
 import { createRequire } from 'node:module'
 import { crc32, deflateSync } from 'node:zlib'
 
-/**
- * Give the image of `source.capturePage()`. A view that just showed can give UnknownVizError before its first
- * compositor frame, so a rejected capture tries again after `waitMs`, up to `attempts` tries in all. The error of the
- * last try goes to the caller.
- */
 export async function capturePageRetry(source, attempts = 10, waitMs = 200) {
   for (let attempt = 1; ; attempt += 1) {
     try {
@@ -22,7 +12,6 @@ export async function capturePageRetry(source, attempts = 10, waitMs = 200) {
   }
 }
 
-/** The pixels of one PNG in base64, with sharp of apps/desktop: the format, the size, and RGBA bytes. */
 export async function decodePng(data) {
   const sharp = createRequire(new URL('../apps/desktop/package.json', import.meta.url))('sharp')
   const bytes = Buffer.from(String(data), 'base64')
@@ -31,17 +20,12 @@ export async function decodePng(data) {
   return { format, width: info.width, height: info.height, pixels }
 }
 
-/** True when each pixel of a decoded image has the color of the first pixel. */
 export function oneColor(image) {
   const { pixels } = image
   for (let at = 4; at < pixels.length; at += 1) if (pixels[at] !== pixels[at % 4]) return false
   return true
 }
 
-/**
- * The part of the pixels in the top `rows` rows (all rows when undefined) that differ between two decoded images of one
- * width by more than 32 in a color channel.
- */
 export function pixelDiff(a, b, rows) {
   const end = Math.min(a.height, b.height, rows ?? a.height) * a.width
   let differ = 0
@@ -52,14 +36,6 @@ export function pixelDiff(a, b, rows) {
   return end === 0 ? 1 : differ / end
 }
 
-/**
- * Put the layers of a window capture together in one PNG: the page under the header, each at its bounds in the
- * window, as `saveWmShot` of tools/smoke-desktop.mjs saves it. The bitmaps are BGRA with premultiplied alpha, at the
- * scale of the display.
- * @param name - the file name, for the error of a bitmap with no matching size.
- * @param shot - the content size and the layers, from the bottom one up.
- * @returns the PNG bytes and their size in pixels.
- */
 export function composeShot(name, shot) {
   const decode = (raw) => {
     const data = Buffer.from(raw.data, 'base64')
@@ -71,8 +47,6 @@ export function composeShot(name, shot) {
     throw new Error(`wm: the capture of ${name} has no size that matches its bitmap: ${JSON.stringify({ bytes: data.length, dip: raw.dip, size: raw.size, scale: raw.scale })}`)
   }
   const images = shot.layers.map((layer) => decode(layer))
-  // capturePage gives a 1x image of the device pixels, so `scale` is 1 on a Retina display. The bounds are in points:
-  // the bitmap width of the bottom layer over its width in points gives the scale of the display.
   const bottom = shot.layers[0]
   const scale = bottom === undefined || bottom.bounds.width === 0 ? 1 : images[0].width / bottom.bounds.width
   const width = Math.round(shot.size.width * scale)
@@ -94,7 +68,6 @@ export function composeShot(name, shot) {
       }
     }
   }
-  // The PNG rows: RGBA with straight alpha, each row after one filter byte 0 (none).
   const stride = width * 4 + 1
   const rows = Buffer.alloc(stride * height)
   for (let y = 0; y < height; y += 1) {

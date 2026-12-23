@@ -1,12 +1,3 @@
-/**
- * The setup wizard (`first_run.wizard`): the page of the setup window. It shows one step at a time with a row of dots,
- * and Back and Skip setup under each step except Done (`first_run.wizard.steps`). It reads the queries `connectApps`
- * and `widgets` of main, and writes the record of the first run through `finishFirstRun` of main
- * (`first_run.wizard.first_start`): `done` when the step Done shows, `skipped` at Skip setup or at the hide of the page
- * before the end. main keeps a record that exists when the write is `skipped`, so a wizard that the operator opens
- * again changes the record only at Done.
- * @module @berberine/shell/setup/wizard
- */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { z } from 'zod'
@@ -18,7 +9,6 @@ import { ConnectAppSchema, CustomAgentsPartSchema } from '../main-widget/schema.
 import { CallError } from '../main-widget/settings.tsx'
 import { ConnectStep, DoneStep, PickStep, pickedName, TryStep, WelcomeStep, type ConnectData, type MadeWidget, type PickedAgent } from './steps.tsx'
 
-/** The steps in their order. They are `FIRST_RUN_STEPS` of `@berberine/widget-main`. */
 export const STEPS = ['welcome', 'pick', 'connect', 'try', 'done'] as const
 export type StepName = typeof STEPS[number]
 
@@ -26,10 +16,6 @@ const STEP_TITLES: Record<StepName, string> = { welcome: 'Welcome', pick: 'Choos
 
 const WidgetsSchema = z.object({ widgets: z.array(z.object({ slug: z.string(), title: z.string().optional() })) })
 
-/**
- * The answer of one query of main. It reads at the mount and again each time `changes` grows (a `data` frame of the
- * stream of main). `refresh` reads again now. An answer that arrives after a newer read started is dropped.
- */
 function useMainQuery(name: string, changes: number): { data: unknown, refresh: () => void } {
   const call = useCall()
   const [data, setData] = useState<unknown>(null)
@@ -43,7 +29,6 @@ function useMainQuery(name: string, changes: number): { data: unknown, refresh: 
   return { data, refresh }
 }
 
-/** The parts of the answer of `connectApps`. A part that does not parse is undefined, and its step shows it loading. */
 function connectData(answer: unknown): ConnectData {
   const { apps, custom } = (answer ?? {}) as { apps?: unknown, custom?: unknown }
   const parsedApps = z.array(ConnectAppSchema).safeParse(apps)
@@ -51,7 +36,6 @@ function connectData(answer: unknown): ConnectData {
   return { apps: parsedApps.success ? parsedApps.data : undefined, custom: parsedCustom.success ? parsedCustom.data : undefined, base: { apps, custom } }
 }
 
-/** The row of dots: one for each step. */
 function StepDots({ step }: { step: StepName }) {
   const index = STEPS.indexOf(step)
   return (
@@ -61,15 +45,9 @@ function StepDots({ step }: { step: StepName }) {
   )
 }
 
-/**
- * The record of the first run (`first_run.wizard.first_start`): `done` when the step Done shows, `skipped` at the hide
- * of the page before the end. `skip` writes `skipped` at the step that shows, and closes the window. `refused` is the
- * message of a write that main refused.
- */
 function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void) {
   const call = useCall()
   const [refused, setRefused] = useState<string | undefined>(undefined)
-  /** True after a write of the record, so the hide of the page writes nothing more. */
   const ended = useRef(false)
   const shown = useRef(step)
   useEffect(() => { shown.current = step }, [step])
@@ -103,12 +81,6 @@ function useFirstRunRecord(step: StepName, sendAtHide: (name: string, args: Reco
   return { skip, refused }
 }
 
-/**
- * first_run.wizard.first_request: the slugs before the hand-off to chat. The wizard takes them at the first answer of
- * the query, and again at each pick (`mark`), before the operator copies a request. In the steps Connect and More ideas,
- * the first widget that is not in that list goes to `onMade`. Thus a widget that the first call makes counts, also when
- * it comes before a step mounts, and a widget that was there before does not count.
- */
 function useNewWidget(step: StepName, widgetList: readonly MadeWidget[] | undefined, onMade: (widget: MadeWidget) => void): () => void {
   const baseline = useRef<ReadonlySet<string> | undefined>(undefined)
   if (baseline.current === undefined && widgetList !== undefined) baseline.current = new Set(widgetList.map((item) => item.slug))
@@ -120,10 +92,6 @@ function useNewWidget(step: StepName, widgetList: readonly MadeWidget[] | undefi
   return () => { if (widgetList !== undefined) baseline.current = new Set(widgetList.map((item) => item.slug)) }
 }
 
-/**
- * The wizard. `changes` grows at each `data` frame of the stream of main. `sendAtHide` sends a call that outlives the
- * page, and `close` closes the window: `setup.tsx` gives the channel and `window.close`, a spec gives stubs.
- */
 export function SetupWizard({ changes, sendAtHide, close }: { changes: number, sendAtHide: (name: string, args: Record<string, unknown>) => void, close: () => void }) {
   const [step, setStep] = useState<StepName>('welcome')
   const [picked, setPicked] = useState<PickedAgent | undefined>(undefined)

@@ -1,12 +1,3 @@
-/**
- * The widget `canvas` (`canvas.widget`), a widget made the way an agent makes one. Its 2D mode is a Quickdraw board.
- * Quickdraw keeps its document as a flat map of plain JSON records ({ id, typeName, type, x, y, rot, z, props }), so
- * this host half builds the records of each agent call itself, with zod only. A call is then complete here, also while
- * the window is minimised, covered, or on another Space (`canvas.any_window`). The page only shows the records, and it
- * sends the edits of the operator back with the page-only mutation `sync`.
- * Quickdraw 0.3.0 has no arrow binding. The host keeps `from` and `to` in the props of an arrow, and it routes the
- * arrow again when a bound shape moves, by an agent (`update`) or by the operator (`sync`).
- */
 import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
@@ -17,9 +8,7 @@ interface Rec { id: string, typeName: 'shape' | 'asset', type?: string, x?: numb
 interface Board {
   records: Record<string, Rec>
   nextId: number
-  /** Bumps on each agent write. */
   agentRev: number
-  /** The count of the writes that the page sent for the operator. */
   userWrites: number
 }
 interface State {
@@ -29,7 +18,6 @@ interface State {
 
 const initialState: State = { mode: '2d', board: { records: {}, nextId: 1, agentRev: 0, userWrites: 0 } }
 
-// The palette of @quickdrawjs/core 0.3.0 (src/palette.js, light theme): a record names a color id, not a hex value.
 const PALETTE: Record<string, [string, string]> = {
   'black': ['#1d1d1d', '#e8e8e8'], 'grey': ['#9fa8b2', '#eceef0'], 'light-violet': ['#e085f4', '#f9ebfc'],
   'violet': ['#ae3ec9', '#f0dcf5'], 'blue': ['#4263eb', '#dfe5fb'], 'light-blue': ['#4dabf7', '#e0f0fe'],
@@ -41,9 +29,7 @@ const FONT_SIZES: Record<string, number> = { s: 20, m: 26, l: 36, xl: 48 }
 const NOTE_W = 200
 const GEOS = ['rectangle', 'ellipse', 'diamond', 'triangle', 'hexagon', 'star', 'cloud'] as const
 const TYPES = [...GEOS, 'text', 'note', 'arrow', 'line', 'freedraw'] as const
-/** The record types whose `size` is a stroke width. For a text and a note, `size` is the font size. */
 const STROKED: readonly string[] = ['geo', 'arrow', 'line', 'draw', 'highlight']
-/** The shape types of Quickdraw 0.3.0 (`shapes.js`). It draws a record of another type as nothing, or throws. */
 const SHAPE_TYPES = ['geo', 'text', 'note', 'arrow', 'line', 'draw', 'highlight', 'image'] as const
 
 const rgb = (hex: string): [number, number, number] | null => {
@@ -63,7 +49,6 @@ const hsl = ([r, g, b]: [number, number, number]): [number, number, number] => {
   const h = max === R ? ((G - B) / d + 6) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4
   return [h * 60, s, l]
 }
-/** A color id, or the id nearest in hue to a hex value. A pale value (`which` 1, or lightness above 0.7) takes a light- id when one exists. */
 function colorId(value: string, which: 0 | 1): string {
   if (value in PALETTE) return value
   const c = rgb(value)
@@ -80,7 +65,6 @@ function colorId(value: string, which: 0 | 1): string {
 const nearestKey = (table: Record<string, number>, value: number): string =>
   Object.entries(table).reduce((a, b) => (Math.abs(b[1] - value) < Math.abs(a[1] - value) ? b : a))[0]
 
-/** Simple input: the same shape as the input of the Excalidraw board, so the two ports compare. */
 const Input = z.looseObject({
   type: z.enum(TYPES),
   id: z.string().min(1).optional(),
@@ -105,7 +89,6 @@ type InputT = z.infer<typeof Input>
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d)
 const labelText = (l: InputT['label']): string | undefined => (l === undefined ? undefined : typeof l === 'string' ? l : l.text)
 
-/** The page box of a record, for arrow routing. Text has no stored size, so its box is an estimate. */
 function box(r: Rec): { x: number, y: number, w: number, h: number } {
   const p = r.props ?? {}
   const x = num(r.x)
@@ -129,7 +112,6 @@ function box(r: Rec): { x: number, y: number, w: number, h: number } {
   }
 }
 
-/** Put an arrow between the boxes of `a` and `b`, clipped to their edges with a gap of 8. Gives x, y, dx, dy. */
 function route(a: Rec, b: Rec): { x: number, y: number, dx: number, dy: number } {
   const A = box(a)
   const B = box(b)
@@ -150,7 +132,6 @@ function route(a: Rec, b: Rec): { x: number, y: number, dx: number, dy: number }
 const maxZ = (records: Record<string, Rec>): number => Object.values(records).reduce((m, r) => Math.max(m, num(r.z)), 0)
 const labelId = (arrow: string): string => `${arrow}.label`
 
-/** Route each arrow that is bound to one of `moved` again, and move its label. Changes `records` in place. */
 function reroute(records: Record<string, Rec>, moved: Set<string>): string[] {
   const done: string[] = []
   for (const r of Object.values(records)) {
@@ -172,7 +153,6 @@ function reroute(records: Record<string, Rec>, moved: Set<string>): string[] {
   return done
 }
 
-/** Build the Quickdraw records of one simple input. An arrow with a label gives two records: the arrow and a text. */
 function build(input: InputT, id: string, z0: number, records: Record<string, Rec>): Rec[] {
   const shape = (type: string, x: number, y: number, props: Props): Rec => ({ id, typeName: 'shape', type, x, y, rot: num(input.angle), z: z0, props })
   const size = input.strokeWidth === undefined ? 'm' : nearestKey(SIZES, input.strokeWidth)
@@ -206,7 +186,6 @@ function build(input: InputT, id: string, z0: number, records: Record<string, Re
       pts: pts.flatMap(([px, py]) => [px - x0, py - y0, 0.5]), color: stroke ?? 'black', size, dash: input.strokeStyle ?? 'draw', done: true,
     })]
   }
-  // arrow or line
   const from = input.from === undefined ? undefined : records[input.from] ?? need(`from: an existing id (${input.from} is unknown)`)
   const to = input.to === undefined ? undefined : records[input.to] ?? need(`to: an existing id (${input.to} is unknown)`)
   let g: { x: number, y: number, dx: number, dy: number }
@@ -227,7 +206,6 @@ function build(input: InputT, id: string, z0: number, records: Record<string, Re
   return [arrow, text]
 }
 
-/** Build the records of a list of inputs, in order, so an arrow can bind to a shape of the same call. */
 function buildAll(s: Board, inputs: InputT[], base: Record<string, Rec>): { records: Record<string, Rec>, ids: string[], nextId: number } {
   const records = { ...base }
   let nextId = s.nextId
@@ -299,7 +277,6 @@ function applyChange(records: Record<string, Rec>, c: z.infer<typeof Change>): v
     if (records[v] === undefined) throw new Error(`update ${c.id}: ${end} ${v} is unknown`)
     p[end] = v
   }
-  // An agent that moves a bound arrow with x or y, and names no end, frees it, as a drag of the operator does.
   if ((r.type === 'arrow' || r.type === 'line') && (c.x !== undefined || c.y !== undefined) && c.from === undefined && c.to === undefined) {
     delete p.from
     delete p.to
@@ -349,10 +326,6 @@ const PROGRAM = `root = Card([Board(s)])
 s = Query("get", {assets: true}, {count: 0, records: [], agentRev: 0, userWrites: 0})
 `
 
-/**
- * A full Quickdraw record, as `set` and `sync` take it. Quickdraw 0.3.0 draws a shape with no guard (`drawShape` reads
- * `props` and `theme.colors[props.color]`), so a record that lacks these fields would blank the whole board.
- */
 const ShapeRecord = z.looseObject({
   id: z.string().min(1),
   typeName: z.literal('shape'),
@@ -377,7 +350,6 @@ const ShapeRecord = z.looseObject({
 const AssetRecord = z.looseObject({ id: z.string().min(1), typeName: z.literal('asset'), src: z.string(), w: z.number(), h: z.number() })
 const RecordSchema = z.union([ShapeRecord, AssetRecord])
 
-/** Parse each item of `list`, and name the item and its id in the error. */
 function parseEach<T>(schema: z.ZodType<T>, list: readonly unknown[], what: string): T[] {
   return list.map((item, index) => {
     const parsed = schema.safeParse(item)
@@ -387,7 +359,6 @@ function parseEach<T>(schema: z.ZodType<T>, list: readonly unknown[], what: stri
   })
 }
 
-/** Remove each asset that no image shape names. Quickdraw keeps an asset after its image is gone. */
 function dropUnusedAssets(records: Record<string, Rec>): string[] {
   const used = new Set(Object.values(records).filter((r) => r.type === 'image').map((r) => r.props?.assetId))
   const unused = Object.values(records).filter((r) => r.typeName === 'asset' && !used.has(r.id)).map((r) => r.id)
@@ -395,7 +366,6 @@ function dropUnusedAssets(records: Record<string, Rec>): string[] {
   return unused
 }
 
-/** Remove `ids` and the label of each removed arrow, and free each arrow that named a removed shape. Changes `records`. */
 function dropRecords(records: Record<string, Rec>, ids: readonly string[]): { unbound: string[] } {
   for (const id of ids) { delete records[id]; delete records[labelId(id)] }
   const unbound: string[] = []
@@ -411,10 +381,6 @@ function dropRecords(records: Record<string, Rec>, ids: readonly string[]): { un
   return { unbound }
 }
 
-/**
- * The edit of the operator on top of an agent change that came while the page held the record: each field (and each
- * prop) that the operator changed from `base` takes the value of `mine`, and each other field keeps `current`.
- */
 function mergeEdit(base: Rec, current: Rec, mine: Rec): Rec {
   const out: Rec = { ...current }
   for (const key of new Set([...Object.keys(base), ...Object.keys(mine)])) {
@@ -496,8 +462,6 @@ export function apply(ctx: WidgetContext): void {
         },
       },
       {
-        // Called by the page only: the records that the operator changed, the ids that the operator removed, and for each
-        // id the host version that the edit started from (null for a new record).
         name: 'sync', kind: 'mutation', description: 'Only for the page: store the edits that the user made on the board. An agent does not call it.',
         args: z.object({ put: z.array(z.unknown()), removed: z.array(z.string()), bases: z.record(z.string(), z.unknown()).optional() }),
         handler: async ({ put, removed, bases }, w) => {
@@ -513,7 +477,6 @@ export function apply(ctx: WidgetContext): void {
               next = mergeEdit(base, current, r)
               merged.push(r.id)
             }
-            // The operator moved or bent a bound arrow: it is no longer bound.
             const userMoved = geomOf(base ?? current) !== geomOf(r)
             if (userMoved && current !== undefined && (r.type === 'arrow' || r.type === 'line') && (next.props?.from !== undefined || next.props?.to !== undefined)) {
               const { from: _f, to: _t, ...rest } = next.props ?? {}

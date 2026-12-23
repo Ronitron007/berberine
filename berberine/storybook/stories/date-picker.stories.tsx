@@ -7,12 +7,10 @@ import { DatePicker, type DatePickerProps } from '@berberine/shell/ui/date-picke
 type One = Extract<DatePickerProps, { range?: false }>
 type Two = Extract<DatePickerProps, { range: true }>
 
-/** The parent of one date. With `refuse`, it keeps the old date. */
 function LiveOne({ refuse = false, ...args }: One & { refuse?: boolean }) {
   const [value, setValue] = useState(args.value)
   return <DatePicker {...args} value={value} onValueChange={(next) => { args.onValueChange(next); if (!refuse) setValue(next) }} />
 }
-/** The parent of a range. With `refuseEmpty`, it keeps the old range when a person empties it. */
 function LiveTwo({ refuseEmpty = false, ...args }: Two & { refuseEmpty?: boolean }) {
   const [value, setValue] = useState(args.value)
   return <DatePicker {...args} range value={value} onValueChange={(next) => { args.onValueChange(next); if (!refuseEmpty || next !== null) setValue(next) }} />
@@ -108,8 +106,6 @@ export const Range: Story = { args: { label: 'Days', range: true, value: ['2026-
   await userEvent.type(last, '11/02/2026{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-21', '2026-11-02'])
 } }
-/** A pick of only the first day is no range. After the calendar closes, both fields show the value again. */
-/** The value has no day then, so the other field goes empty too. The same range can come back. */
 export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value: ['2026-10-12', '2026-10-20'] }, play: async ({ canvas, args }) => {
   const first = canvas.getByRole('textbox', { name: 'Days first day' })
   const last = canvas.getByRole('textbox', { name: 'Days last day' })
@@ -122,7 +118,6 @@ export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value:
   await userEvent.type(last, '10/20/2026{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-12', '2026-10-20'])
   await expect(first).toHaveValue('10/12/2026')
-  // The first day is a typed text now, so it stays, and the last day alone makes the range again.
   await userEvent.clear(last)
   await userEvent.keyboard('{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(null)
@@ -130,7 +125,6 @@ export const EmptiesOneDay: Story = { args: { label: 'Days', range: true, value:
   await userEvent.type(last, '10/20/2026{Enter}')
   await expect(args.onValueChange).toHaveBeenLastCalledWith(['2026-10-12', '2026-10-20'])
 } }
-/** Between one date and a range, each with a value. */
 export const ChangesItsMode: Story = { render: function Render() {
   const [range, setRange] = useState(false)
   return (
@@ -145,7 +139,6 @@ export const ChangesItsMode: Story = { render: function Render() {
   await userEvent.click(canvas.getByRole('button', { name: 'Change' }))
   await expect(canvas.getByRole('textbox')).toHaveValue('10/16/2026')
 } }
-/** The parent changes the value by itself, also while one field is empty, the DatePicker is off, or a day is past the limit. */
 export const FollowsTheParent: Story = { render: function Render(args) {
   const [value, setValue] = useState<[string, string] | null>(['2026-10-12', '2026-10-20'])
   const [off, setOff] = useState(false)

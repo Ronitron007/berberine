@@ -1,6 +1,3 @@
-// Kit Matching on the real dist/parts.json of @berberine/shell (spec `kit_matching`, S1, S2, S5, S7): the match tags of the
-// parts in src/ui/ must give the search and the scan the results that the spec asks for. Build the file first:
-// corepack pnpm --filter @berberine/shell run build. Run: corepack pnpm exec vitest run --root berberine/mcp
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'

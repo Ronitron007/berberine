@@ -4,9 +4,6 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: one closed Collapsible on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), a heading
-// that opens and closes one panel. The props are ours (`ui_sdk.surface`).
-
 export interface CollapsibleProps {
   /** The heading. A press on it opens or closes the panel. */
   title: string;

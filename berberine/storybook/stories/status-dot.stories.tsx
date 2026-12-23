@@ -7,7 +7,6 @@ type Story = StoryObj<typeof StatusDot>
 
 const mark = () => document.querySelector<HTMLElement>('[data-brne=status-dot-mark]')!
 
-/** Only the dot shows. A screen reader hears the word, and the pointer finds it. */
 export const Default: Story = { play: async ({ canvas }) => {
   await expect(mark().getBoundingClientRect().width).toBe(8)
   const word = canvas.getByText('Running')
@@ -28,7 +27,6 @@ export const Tones: Story = { render: () => (
   const looks = [...document.querySelectorAll('[data-brne=status-dot-mark]')].map((dot) => getComputedStyle(dot).backgroundColor)
   await expect(new Set(looks).size).toBe(5)
 } }
-/** The pulse is gone with "Reduce motion", and the dot and its word stay. */
 export const Pulse: Story = { args: { pulse: true, showLabel: true }, play: async ({ canvas }) => {
   const pulse = getComputedStyle(document.querySelector('[data-brne=status-dot-pulse]')!)
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches

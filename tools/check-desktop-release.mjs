@@ -1,4 +1,3 @@
-/** Verify the identity inside a macOS disk image and optionally check it as a stable release candidate. */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createReadStream, existsSync, readFileSync } from 'node:fs'
@@ -32,7 +31,6 @@ function requireTag(version, commit, cwd) {
   }
 }
 
-/** Check that a stable candidate is clean, matches the release file at its commit, and owns its release tag. */
 export function verifyStableCandidate(candidate, cwd = root) {
   if (candidate.dirty !== false) throw new Error('release requires an explicitly clean packaged commit')
   const release = releaseAt(candidate.commit, cwd)
@@ -52,7 +50,6 @@ async function fingerprintFile(filePath) {
   return { size, sha256: sha256.digest('hex'), sha512: sha512.digest('base64') }
 }
 
-/** Parse and validate `berberine/changelog.json`, returning the entry for `version`. */
 export function parseChangelogEntries(raw, label = 'berberine/changelog.json') {
   const parsed = JSON.parse(raw)
   if (!Array.isArray(parsed)) throw new Error(`${label} must be a JSON array`)

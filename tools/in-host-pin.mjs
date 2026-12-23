@@ -1,19 +1,10 @@
 #!/usr/bin/env node
-/**
- * Host-free check of the pin wrappers in tools/in-host.mjs.
- * It starts a child `node --expose-gc --inspect`, sends a never-settling async call through
- * `pinnedExpression` and `pinnedFunction`, runs `gc()`, and fails if V8 answers "Promise was collected".
- * A raw call of the same source must get that answer, so the check proves that it can see the collection.
- * It also checks values, rejections, sync throws, `this`, arguments, and a trailing `//` comment.
- * Prints `in-host-pin: pass` and exits 0 only when every check passes.
- */
 import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { pinnedExpression, pinnedFunction } from './in-host.mjs'
 
 const NEVER = '(async () => { await new Promise(() => {}) })()'
 const NEVER_FUNCTION = 'async function () { await new Promise(() => {}) }'
-/** How long a never-settling call must stay pending after `gc()`, in milliseconds. */
 const PENDING_MS = 500
 
 const failures = []
@@ -56,7 +47,6 @@ try {
     waiting.set(next, resolve)
     socket.send(JSON.stringify({ id: next, method, params }))
   })
-  /** The answer of a call as one string: the protocol error, the exception text and description, or the value. */
   const answer = (message) => {
     if (message === 'pending') return 'pending'
     if (message.error !== undefined) return `error: ${String(message.error.message)}`
@@ -64,7 +54,6 @@ try {
     if (thrown !== undefined) return `threw: ${String(thrown.exception?.description ?? thrown.text).split("\n")[0]}`
     return `value: ${JSON.stringify(message.result?.result?.value)}`
   }
-  /** Send a never-settling call, run gc() twice, and give its answer within PENDING_MS. */
   const afterGc = async (send) => {
     const reply = send()
     await sleep(50)

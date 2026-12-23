@@ -13,7 +13,6 @@ export const Everything: Story = { args: { label: 'Weight', value: 72.4, unit: '
   await expect(part('-value')).toHaveTextContent(/^72.4$/)
   await expect(part('')).toHaveTextContent('Weight72.4kg-0.6 since Monday')
 } }
-/** The page picks the colour: less weight can be good, and fewer steps can not. */
 export const Changes: Story = { render: () => (
   <div className="grid grid-cols-2 gap-4">
     <Stat label="Steps" value="8,412" change="+340" changeTone="success" />
@@ -28,7 +27,6 @@ export const Changes: Story = { render: () => (
 } }
 export const Hero: Story = { args: { size: 'hero', label: 'Spent this month', value: '$1,284', change: '+12%', changeTone: 'warning', note: 'of a budget of $1,500' } }
 export const Large: Story = { args: { size: 'lg', label: 'Heart rate', value: 58, unit: 'bpm' } }
-/** A long value is cut off, and the unit stays. */
 export const LongValue: Story = { args: { size: 'hero', value: '1,234,567,890', unit: 'kr', label: 'A label that is far too long for the one line that it has', note: 'A long note wraps to the next line, so nothing of it is lost.' }, play: async () => {
   const unit = part('-unit')!.getBoundingClientRect()
   await expect(unit.width).toBeGreaterThan(10)

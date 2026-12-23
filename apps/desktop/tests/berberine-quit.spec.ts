@@ -1,9 +1,3 @@
-/**
- * The quit path of the Quit control of the main panel (main_widget.panel): the request of the Host, parsed at the IPC
- * boundary, and the round trip through DesktopHostProcess. The Host asks with `berberine-quit`, Electron main calls
- * its quit function, and the Host gets the answer with the same id. A Host of an Electron main with no quit function
- * gets a refusal.
- */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -14,7 +8,6 @@ import { parseQuitRequest, QUIT_MESSAGE, runQuit } from '../src/berberine-quit.t
 const roots: string[] = []
 const hosts: DesktopHostProcess[] = []
 
-/** A Host that asks to quit right after it is ready, and writes the answer to `quit-answer.json` in its profile folder. */
 const QUIT_HOST = `
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'

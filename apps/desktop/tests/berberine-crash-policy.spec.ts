@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HostCrashPolicy } from '../src/berberine-crash-policy.ts'
 
-/** A policy on a clock that the test moves. */
 function fixture() {
   let now = 1_000_000
   const policy = new HostCrashPolicy(() => now)
@@ -35,7 +34,6 @@ describe('HostCrashPolicy (widget_phase2.isolation.supervisor)', () => {
     advance(59_999)
     expect(policy.crash()).toMatchObject({ crashes: 2 })
     advance(1)
-    // The first crash is now 60 s old; the second is 1 ms old.
     expect(policy.crash()).toMatchObject({ crashes: 2, delayMs: 2_000 })
   })
 
@@ -52,10 +50,8 @@ describe('HostCrashPolicy (widget_phase2.isolation.supervisor)', () => {
       expect(policy.crash(blamed)).toEqual({ kind: 'restart', crashes: 0, delayMs: 500, safeMode: false, blamed })
       advance(1_000)
     }
-    // One unblamed crash after six blamed ones is the first counted crash: no safe mode yet.
     expect(policy.crash()).toEqual({ kind: 'restart', crashes: 1, delayMs: 500, safeMode: false, blamed: null })
     advance(1_000)
-    // A blamed crash after an unblamed one keeps the count, so safe mode does not start and the backoff stays short.
     expect(policy.crash(blamed)).toEqual({ kind: 'restart', crashes: 1, delayMs: 500, safeMode: false, blamed })
     advance(1_000)
     expect(policy.crash()).toMatchObject({ crashes: 2, safeMode: true, blamed: null })

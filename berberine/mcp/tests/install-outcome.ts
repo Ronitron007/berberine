@@ -1,6 +1,5 @@
 import type { InstallOutcome } from '../src/creation.ts'
 
-/** A successful install with every page gate enabled. */
 export function makeOutcome(slug: string): InstallOutcome {
   return {
     slug,

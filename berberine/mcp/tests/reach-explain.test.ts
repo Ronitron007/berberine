@@ -1,5 +1,3 @@
-// agent_fixes.errors: what an error about a slug says, from the status of the widget, its folder, and the settings file.
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/reach-explain.test.ts
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,7 +41,6 @@ describe('agent_fixes.errors: the next step of widget-failed', () => {
     for (const source of [join(dir, 'gone'), undefined]) {
       const error = await explainWith(source)('broken', missing('broken'))
       expect(error).toMatchObject({ code: 'widget-failed', detail: {} })
-      // With no next step of its own, the answer has the entry of the error code, which says to tell the user.
       expect(error).toHaveProperty('nextStep', undefined)
     }
   })

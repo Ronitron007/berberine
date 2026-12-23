@@ -2,9 +2,6 @@ import type { ReactNode } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.facts_records`: text or a heading in a few fixed sizes. It is plain markup: UI SDK has no
-// control for it. The TextContent of the catalog `shadcn-widgets@1` draws with it, so it loads no UI SDK (`ui_sdk.lazy`).
-
 export interface TextProps {
   /** The text. It can hold a Badge, a StatusDot, or a TimeText, and no block such as a Card. */
   children?: ReactNode;

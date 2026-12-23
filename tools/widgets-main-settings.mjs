@@ -1,13 +1,5 @@
-/**
- * Parts of the settings check of tools/widgets-main.mjs, with the route and the check of that tool: a settings file
- * that does not parse, and the skin setting (skins.switch).
- */
 import { readFileSync, writeFileSync } from 'node:fs'
 
-/**
- * skins.switch: setSkin of main writes skin.mode through mcpSettings and keeps each other key. It refuses a value that is
- * not a skin mode. A CLI host has no Electron main, so the answer has applied false.
- */
 export async function skinPart(settingsFile, route, check) {
   writeFileSync(settingsFile, JSON.stringify({ note: 'kept', modes: { create: true }, kit: { refuseBuilds: ['core-js'] } }))
   const none = (await route('main', 'settings')).body?.result?.skin
@@ -29,7 +21,6 @@ export async function skinPart(settingsFile, route, check) {
   writeFileSync(settingsFile, JSON.stringify({ modes: { create: true } }))
 }
 
-/** A settings file that does not parse: the tab shows its error, and a switch does not change it. */
 export async function brokenFilePart(settingsFile, route, check) {
   const broken = '{ "modes": { "create": false '
   writeFileSync(settingsFile, broken)

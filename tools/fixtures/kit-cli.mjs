@@ -1,9 +1,3 @@
-/**
- * A CLI host with a new DSH_HOME and the pnpm of the app (tools/fixtures/kit-host.mjs), for the checks that need a real
- * widget kit (spec `kit`): tools/kit-charts.mjs and tools/react-copies.mjs. `startKitHost(work)` starts the host in
- * `work` and gives `kit(method, ...args)`, one call of the service `kit` over the Node inspector, and `stop()`.
- * A run starts a host, so the caller takes the machine lock of the smoke checks. A kit change needs the npm registry.
- */
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -12,7 +6,6 @@ import { fileURLToPath } from 'node:url'
 import { pinnedFunction } from '../in-host.mjs'
 
 const HOST = fileURLToPath(new URL('./kit-host.mjs', import.meta.url))
-/** The time limit of one call of the service `kit`. A change runs pnpm online, and the kit stops pnpm after 600 s. */
 const CALL_LIMIT_MS = 300_000
 
 function freePort() {
@@ -26,7 +19,6 @@ function freePort() {
   })
 }
 
-/** Call `declaration` on the one Loader of the host over the inspector at `inspectPort`, with `arg`. */
 async function onLoader(inspectPort, declaration, arg) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -73,11 +65,6 @@ async function onLoader(inspectPort, declaration, arg) {
   }
 }
 
-/**
- * Start a CLI host with the new DSH_HOME `<work>/home`. Its output goes to `<work>/host.log`.
- * @returns `{ home, logPath, kit, stop }`. `kit(method, ...args)` gives `{ ok: true, value }`, or `{ ok: false, code,
- * message }` for a refusal of the kit and for a call that gives no answer in time.
- */
 export async function startKitHost(work) {
   const home = join(work, 'home')
   mkdirSync(home, { recursive: true })

@@ -1,5 +1,3 @@
-// listen_loop.hints: the hints that an agent meets in the answers of install, reload, and describe, and the loop text.
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/listen-hints.test.ts
 import { describe, expect, it } from 'vitest'
 import { AWAIT_DESCRIPTION, AWAIT_TIMEOUT_NEXT_STEP, INTERACT_GUIDE, LISTEN_HINT, SERVER_INSTRUCTIONS, SLOT_HINT, useHint } from '../src/interact-guide.ts'
 import { DESIGN_GUIDE } from '../src/design-guide.ts'

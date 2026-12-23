@@ -1,9 +1,3 @@
-/**
- * The time of the last call in a row of the Connect tab of main (spec first_run, part first_run.connect.seen, unit
- * first_run.seen). A row with a last request shows "Last call <time> ago". A call from before the start of an add does
- * not make the row Connected (stale_request_shows_connected), but the row still shows its time.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

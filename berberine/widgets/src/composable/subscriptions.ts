@@ -1,4 +1,3 @@
-/** Subscription declarations checked by both the installer and the widget runtime. */
 export interface Subscription {
   readonly source: string
   readonly query: string
@@ -11,7 +10,6 @@ interface Action {
   shared?: boolean
 }
 
-/** Validate the local half even when the source is offline. Copy links so the graph cannot change after validation. */
 export function checkSubscriptions(slug: string, actions: readonly Action[], links: readonly Subscription[] | undefined): Subscription[] {
   for (const action of actions) {
     if (action.shared !== undefined && (typeof action.shared !== 'boolean' || (action.shared && action.kind !== 'query'))) {

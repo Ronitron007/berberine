@@ -1,9 +1,3 @@
-/**
- * The kit-matching tools of the MCP server (spec `kit_matching`, Unit 4): `widget_guide`, `widget_template`,
- * `widget_install`, and `widget_reload`. `apply` passes the closures it already owns, and reads the switches once
- * per `/mcp` request into {@link bindKitMatching}. An absent key defaults to on (`true`).
- * @module @berberine/mcp/kit-tools
- */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CallToolResult, ServerContext, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
@@ -35,24 +29,15 @@ const INVALID_B = 'Pass mode: interact, create, window, or memory. berberine_mod
 const TEMPLATE_DESCRIPTION = 'Give the six files of a widget, with the slug and title filled in: src/index.ts first, then the files of page/. Write them into an empty folder, change them, then call widget_install with the absolute folder path. Call widget_guide with mode "create" first.'
 const BRIEF_SHAPE_NEXT = 'Call widget_template again with brief: { summary: "what the widget is", needs: ["one line for each component"] }. No files were returned.'
 
-/** Accompanying note returned alongside non-empty `kitHints` (`spec kit_matching`, S1). */
 export const KIT_HINTS_NOTE = 'Intentional custom controls may stay.'
 
 type GuideIn = { mode: (typeof MODE_NAMES)[number], parts?: string[] | undefined, needs?: string[] | undefined }
 type BriefIn = { summary?: string | undefined, needs?: string[] | undefined }
 
-/** Run `run` with the switches and metrics epoch captured for this `/mcp` request. */
 export function bindKitMatching<T>(setting: KitMatchingSetting, run: () => Promise<T>, metricsRun?: MetricsRun): Promise<T> {
   return kitStore.run({ setting, run: metricsRun }, run)
 }
 
-/**
- * Create a per-host request gate that serializes reading {@link KitMatchingSetting} and observing the metrics epoch
- * in admission order, then runs each `/mcp` handler independently with its captured setting and epoch.
- * @param read Reads the current kit-matching switches from disk.
- * @param metrics Tracker whose epoch updates only inside the serialized admission step.
- * @returns Wrapper that admits a `/mcp` request in order and dispatches `run` once the gate advances.
- */
 export function createKitAdmitter(
   read: () => Promise<KitMatchingSetting>,
   metrics: KitMetricsTracker,
@@ -69,13 +54,11 @@ export function createKitAdmitter(
   }
 }
 
-/** The tool text. Version B names no parts, brief, or needs. An absent key defaults to Ask first (`true`). */
 export function guideDescription(askFirst: boolean | undefined): string {
   if (askFirst === false) return GUIDE_B
   return `${GUIDE_LEGACY} With mode create, needs is one line for each component of a program.`
 }
 
-/** The next step of a bad `widget_guide` input. Version B does not name parts, a brief, or needs. */
 export function guideInvalidNextStep(askFirst: boolean | undefined): string {
   return askFirst === false ? INVALID_B : INVALID_LEGACY
 }
@@ -84,7 +67,6 @@ function templateDescription(askFirst: boolean | undefined): string {
   return askFirst === false ? TEMPLATE_DESCRIPTION : `${TEMPLATE_DESCRIPTION} Pass brief: { summary, needs } to get matched kit parts alongside the files. Without a brief, you get no files.`
 }
 
-/** Minimal MCP server surface required to register kit tools cleanly in both production and unit tests. */
 export interface ToolRegistry<Ctx = ServerContext> {
   registerTool(
     name: string,
@@ -108,7 +90,6 @@ interface KitToolDeps<Ctx = ServerContext> {
   memoryGuide: string
 }
 
-/** Register the four tools. The schemas follow the switches captured for this request. */
 export function registerKitTools<Ctx = ServerContext>(mcp: ToolRegistry<Ctx>, deps: KitToolDeps<Ctx>): void {
   registerGuide(mcp, deps)
   registerTemplate(mcp, deps)

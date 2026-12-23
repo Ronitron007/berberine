@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of the pre-startup widgets migrator (`perf_storage.migrate`). It does not start a host.
- * Run `corepack pnpm run build:artifacts` first. Checks:
- * 1. all four tables (valid widgetsDomain rows), marker, and no-overwrite backup publish;
- * 2. idempotent second run and lock release;
- * 3. corrupt JSON and invalid domain rows fail without creating/stamping widgets.db or renaming;
- * 4. 3-table legacy v1 fixture (no `windows` table) migrates cleanly;
- *    A database with no table `notes` opens with the tables of widgetsDomain, keeps its rows, and stores a note (`contract.notes`);
- * 5. backup collision preserves both `widgets.json.migrated` and `widgets.json` original bytes;
- * 6. interruption before COMMIT rolls back and retries; after COMMIT keeps later SQLite writes;
- * 7. live holder refusal, same-process re-entry refusal, and 6-way simultaneous recovery after SIGKILL.
- * Prints `widgets-storage-migrate: pass` and exits 0 only when every check passes.
- */
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'

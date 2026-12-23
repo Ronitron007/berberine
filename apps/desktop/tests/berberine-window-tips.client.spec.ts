@@ -1,19 +1,10 @@
 // @vitest-environment jsdom
-/**
- * The tooltip view of the header of a widget window (window_manager.header, the items Tooltips and Tooltip view, plan
- * row wm.mark_tips). The page is the real header page of berberine-window-bar.ts with the real bar preload, and the bars
- * are the real WidgetWindowBars of Electron main. Fakes of Electron join them: the state messages of Electron main reach
- * the preload, the commands of the preload reach Electron main, and executeJavaScript runs on the page. jsdom has no
- * layout, so the rects of the controls come from a small model of the header row of a window 320 points wide.
- */
 import { EventEmitter } from 'node:events'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const fake = vi.hoisted(() => ({
-  /** The listener of Electron main on each channel, and of the preload on each channel. */
   main: new Map<string, (event: unknown, value: unknown) => void>(),
   page: new Map<string, (event: unknown, value: unknown) => void>(),
-  /** The header view of the test, and its webContents: the only sender of the preload. */
   view: undefined as { bounds: { x: number; y: number; width: number; height: number } } | undefined,
   contents: undefined as (import('node:events').EventEmitter & { mainFrame: unknown, executeJavaScript: (code: string) => Promise<unknown> }) | undefined,
 }))
@@ -30,9 +21,7 @@ vi.mock('electron', async () => {
       loadURL: vi.fn(async () => {}),
       close: vi.fn(),
       setWindowOpenHandler: vi.fn(),
-      // Electron main sends each state message to the preload on the page.
       send: (channel: string, value: unknown) => { fake.page.get(channel)?.({}, value) },
-      // The page has no script: Electron main runs the script of the label on it.
       executeJavaScript: async (code: string): Promise<unknown> => runInThisContext(code),
     })
     constructor() {
@@ -48,7 +37,6 @@ vi.mock('electron', async () => {
     ipcMain: { on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.main.set(channel, listener) } },
     ipcRenderer: {
       on: (channel: string, listener: (event: unknown, value: unknown) => void) => { fake.page.set(channel, listener) },
-      // Each command of the preload reaches Electron main from the main frame of the header view.
       send: (channel: string, value: unknown) => {
         const sender = fake.contents
         fake.main.get(channel)?.({ sender, senderFrame: sender?.mainFrame }, value)
@@ -62,7 +50,6 @@ const { WidgetWindowBars, HOVER_POLL_MS, WIDGET_BAR_URL } = await import('../src
 const { WIDGET_HEADER_HEIGHT } = await import('../src/berberine-window-header.ts')
 const { TIP_DELAY_MS } = await import('../src/berberine-window-tips.ts')
 
-/** The texts of the spec (window_manager.header). */
 const TIPS = {
   'window-button': 'Click to minimise.',
   'lock-mark': 'Position locked. Click to unlock.',
@@ -71,7 +58,6 @@ const TIPS = {
 } as const
 type Control = keyof typeof TIPS
 
-/** The window: 320 points wide, with a page of 300 points under the header, at 100, 100 on the screen. */
 const WINDOW = { x: 100, y: 100, width: 320, height: 300 + WIDGET_HEADER_HEIGHT }
 type Rect = { x: number; y: number; width: number; height: number }
 
@@ -83,12 +69,6 @@ const at = (name: string): HTMLElement => {
 const tip = (): HTMLElement => at('tip')
 const shows = (element: Element): boolean => getComputedStyle(element).display !== 'none'
 
-/**
- * The rect of each control in the header row, as Chromium lays it out: the window button at the left while it shows,
- * and from the right edge the more button (which keeps its place at rest), the all-desktops mark, and the lock mark
- * while they show. The label: 5.5 points for each character, at most 240 and the width of the window less 8, 21 high,
- * at the left of its style, 2 points under the header.
- */
 function layout(element: Element): Rect {
   const name = element instanceof HTMLElement ? element.dataset.bar : undefined
   if (name === 'tip') {
@@ -122,7 +102,6 @@ beforeAll(async () => {
   window.dispatchEvent(new Event('DOMContentLoaded'))
 })
 
-/** The bars of the running test: each test stops them at its end, so one label shows at a time. */
 let live: InstanceType<typeof WidgetWindowBars> | undefined
 
 afterEach(() => {
@@ -131,7 +110,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-/** A header of a window with no focus, locked, with the layer top, and the mouse far away. */
 function make() {
   vi.useFakeTimers()
   const owner = {
@@ -157,12 +135,10 @@ function make() {
   if (view === undefined || contents === undefined) throw new Error('the bars made no header view')
   contents.emit('did-finish-load')
   bars.watch()
-  /** Put the mouse on a point of the window, in points of the window, and let one hover check read it. */
   const pointAt = async (point: { x: number; y: number }) => {
     cursor = { x: WINDOW.x + point.x, y: WINDOW.y + point.y }
     await vi.advanceTimersByTimeAsync(HOVER_POLL_MS)
   }
-  /** Put the mouse on the page, so the header shows its controls, and then on the middle of a control. */
   const onControl = async (name: Control) => {
     await pointAt({ x: 160, y: 200 })
     const { x, y, width, height } = at(name).getBoundingClientRect()
@@ -171,7 +147,6 @@ function make() {
   return { owner, bars, window, view, contents, pointAt, onControl, away: () => { cursor = { x: -1000, y: -1000 } } }
 }
 
-/** The label as it shows: its text and its rect, or null while it hides. */
 const label = (): { text: string; box: Rect } | null => tip().hidden ? null : { text: tip().textContent ?? '', box: tip().getBoundingClientRect() }
 
 describe('the tooltip view of the header (window_manager.header)', () => {
@@ -195,7 +170,6 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     await vi.advanceTimersByTimeAsync(1)
     const shown = label()
     expect(shown?.text).toBe(TIPS[name])
-    // The label is under the header, inside the window, and the header view grows down to hold it.
     expect(shown?.box.y).toBeGreaterThanOrEqual(WIDGET_HEADER_HEIGHT)
     expect(shown?.box.x).toBeGreaterThanOrEqual(4)
     expect((shown?.box.x ?? 0) + (shown?.box.width ?? 0)).toBeLessThanOrEqual(WINDOW.width - 4)
@@ -224,7 +198,6 @@ describe('the tooltip view of the header (window_manager.header)', () => {
     const mark = at('lock-mark').getBoundingClientRect()
     await f.pointAt({ x: mark.x + 2, y: mark.y + 2 })
     expect(label()?.text).toBe(TIPS['lock-mark'])
-    // The title is the drag area: no control, so the label hides, and no other label shows there.
     await f.pointAt({ x: 160, y: 14 })
     expect(label()).toBeNull()
     await vi.advanceTimersByTimeAsync(TIP_DELAY_MS * 2)
@@ -315,7 +288,6 @@ it('drops a presence label still being found when the listeners end', async () =
   const f = make()
   f.bars.setWatchers({ sample: [{ harness: 'Codex', count: 1 }] })
   await f.pointAt({ x: 163, y: 10 })
-  // Hold the answer of the first label script, as a slow renderer would, while its result is already decided.
   const { contents } = f
   const run = contents.executeJavaScript
   let release = () => {}

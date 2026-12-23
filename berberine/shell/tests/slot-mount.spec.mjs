@@ -1,11 +1,3 @@
-/**
- * The kit hooks of a slot, with no outer `Renderer.Root` (composable_slot S1, unit slot.kit). A component of a page reads
- * the tools of the page with `useToolProvider()` and the change count with `useChangeCount()`. Both come from the
- * providers around the page, `CallProvider` and `ChangeProvider`, not from a `Renderer.Root`. Thus a slot can mount its
- * own root anywhere in the page. The last case mounts the real core with a stub host: a probe beside the root of the
- * child must get the tools of that root, and a count that grows at each change frame.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { CallProvider, ChangeProvider, changeCounter, mountWidget, useChangeCount, useToolProvider } from '@berberine/widget-kit'
 import { createLibrary, defineComponent, Renderer } from '@openuidev/react-lang'
 import { act, createElement as h, Fragment } from 'react'
@@ -15,7 +7,6 @@ import { z } from 'zod'
 
 beforeAll(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = true })
 
-/** What the probe got at its last render. */
 let probe
 function Probe() {
   probe = { tools: useToolProvider(), changes: useChangeCount() }
@@ -61,9 +52,7 @@ describe('slot.kit: the providers alone', () => {
 })
 
 describe('slot.kit: a probe page that the core mounts', () => {
-  /** The stub EventSource of the page. */
   let source
-  /** The `toolProvider` that the core gave the child in `root`. */
   let rootTools
 
   const Words = defineComponent({
@@ -71,7 +60,6 @@ describe('slot.kit: a probe page that the core mounts', () => {
     component: ({ props }) => h('span', { 'data-brne': 'words' }, props.words),
   })
   const library = createLibrary({ root: 'Words', components: [Words] })
-  // The probe sits beside the Renderer.Root of the child, not inside it.
   const child = ({ root, children }) => {
     rootTools = root.toolProvider
     return h(Fragment, null, h(Probe), h(Renderer.Root, { ...root, library }, children))

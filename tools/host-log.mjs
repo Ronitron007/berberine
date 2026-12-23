@@ -1,15 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of the host log (unit host.log, spec safe_host.log).
- * Host part: it boots the CLI host (web profile) on a free loopback port with a new home. It makes the folder
- * $DSH_HOME/berberine read-only and asks for a token. @berberine/mcp can not write the token file, so it answers
- * 500 and logs one error line through ctx.logger. The check finds that line in the stdout of the host.
- * Window part: it runs tools/smoke-desktop.mjs with DSH_SMOKE_LOG=1, which does the same in the app and finds the
- * line in the output of `start:desktop`. Skip the window part with HOST_LOG_DESKTOP=0. It needs the machine lock of
- * the smoke checks.
- * Prints `host-log: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` (and the desktop build for the window part) first.
- */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { chmodSync, createWriteStream, mkdirSync } from 'node:fs'
@@ -21,7 +10,6 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-/** The error line of `issueToken` in berberine/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/smoke-desktop.mjs. */
 const TOKEN_LOG_LINE = /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
 
 const work = await mkdtemp(join(process.env.HOST_LOG_TMP ?? tmpdir(), 'host-log-'))
@@ -79,7 +67,6 @@ async function hostPart() {
   const port = await freePort()
   await startHost(port)
   const base = `http://127.0.0.1:${String(port)}`
-  // The bundles load after the URL prints; wait for the /mcp route.
   let first
   for (let i = 0; i < 60; i += 1) {
     first = await requestToken(base)

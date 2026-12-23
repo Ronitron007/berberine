@@ -1,8 +1,3 @@
-/**
- * Claude Code (`connect.writers`): the CLI `claude`, user scope. Claude Code rewrites `~/.claude.json` often, so the
- * writer never edits that file. It reads it only for the entry that is there now. `CLAUDE_CONFIG_DIR` moves the file, as
- * it does for Claude Code.
- */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cliWriter, entryOf, type EntryRead } from './cli-writer.ts'
@@ -26,7 +21,6 @@ export function claudeCodeWriter(env: ConnectEnv): ChatAppWriter {
       } catch (error) {
         return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'absent' } : { kind: 'unreadable' }
       }
-      // The file is plain JSON, and it can be large: JSON.parse is several times faster than a parser with comments.
       let config: unknown
       try {
         config = JSON.parse(text)

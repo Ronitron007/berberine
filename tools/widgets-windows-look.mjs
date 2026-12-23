@@ -1,41 +1,12 @@
-/**
- * The host part of `tools/widgets-windows.mjs` for the look of a widget (spec `dock`, part `dock.look`). A test widget
- * with `window.icon` and `window.color` gives them in its `added` frame, and `window_get` gives the look. A reinstall with
- * a new colour changes the frame. After `setLook` of main, the colour of the operator stays through a reinstall with
- * another colour, Turn off and Turn on, and a host start. `resetLook` gives the colour of the definition again, and the
- * Remove of main clears the choice. A bad Lucide name, a glyph of three characters, an emoji glyph, and a bad colour
- * each fail the test gate, with a next step that names the field.
- * This module is not a check by itself: `tools/widgets-windows.mjs` calls it with the helpers of its host.
- * @module tools/widgets-windows-look
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** The slug of the test widget of this part. */
 const LOOK_SLUG = 'windows-look'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/**
- * The helpers of the host of `tools/widgets-windows.mjs` that this part uses.
- * @typedef {object} HostHelpers
- * @property {(name: string, args?: object) => Promise<{ isError: boolean, body: any }>} call - one MCP tool call.
- * @property {(slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>} route - one action
- *   of a widget, as a page calls it.
- * @property {() => Promise<{ frames: any[], next: (test: (frame: any) => boolean, ms?: number) => Promise<any>, close: () => Promise<void> }>} openEvents
- * @property {(slug: string) => Promise<any>} helloWindow - the window data of `slug` in a new hello frame.
- * @property {(test: (rows: Map<string, any>) => boolean) => Promise<Map<string, any>>} waitRows - polls the query `widgets` of main.
- * @property {() => Promise<void>} restart - stops the host, starts it on the same port, and connects the MCP client again.
- * @property {(name: string, ok: boolean, detail?: string) => void} check
- * @property {string} templateText - `src/index.ts` of the widget template, with the slug `testSlug`.
- * @property {string} testSlug - the slug of the template text.
- * @property {string} work - the work folder of the check.
- */
-
-/** @param {HostHelpers} host */
 export async function lookPart(host) {
   const { call, route, openEvents, helloWindow, waitRows, check } = host
   const dir = join(host.work, 'agent', LOOK_SLUG)
-  /** Write the test widget with `window` as the text of its window field, and install it. */
   async function install(window, folder = dir, slug = LOOK_SLUG) {
     mkdirSync(join(folder, 'src'), { recursive: true })
     const text = host.templateText.replaceAll(`'${host.testSlug}'`, `'${slug}'`).replace('    program: PROGRAM,\n', `    program: PROGRAM,\n    window: ${window},\n`)
@@ -45,7 +16,6 @@ export async function lookPart(host) {
   const colorOf = async () => (await helloWindow(LOOK_SLUG))?.look?.color
   const live = () => waitRows((rows) => rows.get(LOOK_SLUG)?.status?.kind === 'live')
 
-  // ---- dock.look.definition: the look of the definition in the added frame and in window_get ----
   const stream = await openEvents()
   await stream.next((frame) => frame.type === 'hello')
   const first = await install("{ icon: { lucide: 'bell' }, color: '#3A7BD5' }")
@@ -63,7 +33,6 @@ export async function lookPart(host) {
     !second.isError && changed?.window?.look?.color === '#c0392b' && JSON.stringify(changed.window.look.icon) === '{"glyph":"Q"}',
     JSON.stringify({ installed: second.body?.error ?? second.body?.application, look: changed?.window?.look }))
 
-  // ---- dock.look.record: the operator choice wins and stays ----
   const set = await route('main', 'setLook', { slug: LOOK_SLUG, color: '#00FF00' })
   await install("{ color: '#123456' }")
   await live()
@@ -102,7 +71,6 @@ export async function lookPart(host) {
       && freshHello.chosen?.includes('color') === false && freshHello.chosen.includes('icon') === false,
     JSON.stringify({ removed: removed.body?.result, fresh: fresh.body?.error ?? fresh.body?.application, hello: freshHello }))
 
-  // ---- dock.look.definition: the test gate refuses a bad look, with a next step that names the field ----
   const badDir = join(host.work, 'agent', 'windows-look-bad')
   const gateCases = [
     { window: "{ icon: { lucide: 'not-an-icon' } }", field: 'icon' },
