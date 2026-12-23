@@ -10,7 +10,9 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { RegisteredRows, WidgetSummary } from './index.ts'
-import { isAgentRow, rowId, runningRow, slugOfRow } from './isolation.ts'
+import { runtimeEnding } from './host-stop.ts'
+import { hostCrashing, isAgentRow, rowId, runningRow, slugOfRow } from './isolation.ts'
+import { serviceObject } from './service-object.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -102,33 +104,26 @@ function statusOf(slug: string, summary: WidgetSummary | undefined, rows: readon
   return { kind: 'failed', reason: rows.filter((row) => row.enabled).map((row) => row.diagnostic ?? `the row ${row.id} is ${row.fiberPhase ?? 'not running'} and did not register ${slug}`).join('; ') }
 }
 
-/**
- * Host code only: the calls come from the MCP tools, and from `main` through `widgetRecords.asHost`. Widget code gets an
- * error, as from the install records.
- */
-export class WidgetRowsService extends Service {
-  // A private field (#) does not work: the caller context reads the service through a proxy.
-  private readonly source: WidgetRowsSource
-  private readonly host: Context
+/** The body of {@link WidgetRowsService}, with no guard. No property of the service gives it. */
+class Rows {
   /**
    * fanout_query_blocks_writes: the rows, cached, so a query after each state write does not read the Loader. A change of
    * the plugin manager or of a fiber state drops the cache, and so does a new set of live slugs.
    */
   private readonly cache: { entry?: { key: string, rows: Promise<WidgetPluginRow[]> } | undefined } = {}
 
-  constructor(ctx: Context, source: WidgetRowsSource) {
-    super(ctx, 'widgetRows')
-    this.host = ctx
-    this.source = source
+  constructor(private readonly host: Context, private readonly source: WidgetRowsSource) {
     const { cache } = this
     const forget = (): void => { cache.entry = undefined }
-    ctx.on('plugin-manager/changed', forget)
-    ctx.on('internal/status', forget)
+    host.on('plugin-manager/changed', forget)
+    host.on('internal/status', forget)
   }
 
-  /** Each widget of the profile, in the order of its slug, with no `main`. */
+  readable(): boolean {
+    return !hostCrashing() && !runtimeEnding(this.host.fiber) && this.host.get('pluginManager') !== undefined && this.host.get('loader') !== undefined
+  }
+
   async standings(): Promise<WidgetStanding[]> {
-    this.guard()
     const listed = new Map(this.source.list().map((summary) => [summary.slug, summary]))
     const rows = await this.cachedRows([...listed.keys()].sort().join('\n'))
     const slugs = new Set([...listed.keys(), ...rows.flatMap((row) => slugOfRow(row.id) ?? [])])
@@ -141,13 +136,7 @@ export class WidgetRowsService extends Service {
     })
   }
 
-  /**
-   * Set each row of `slug` that is not `enabled` to `enabled` with the plugin manager. Run it in the queue of the
-   * installer (`widgetInstaller.turn`), which also keeps the choice across Host starts: it reads the rows at its turn.
-   * @throws {WidgetRowsError} `no-row` when no row has the other state, `change-failed`, or `unavailable`.
-   */
   async setEnabled(slug: string, enabled: boolean): Promise<WidgetRowChange[]> {
-    this.guard()
     const manager = this.host.get('pluginManager')
     if (manager === undefined) throw new WidgetRowsError('unavailable', 'this host has no plugin manager')
     const targets = this.rowsOfSlug(slug, await this.readRows()).filter((row) => row.enabled !== enabled)
@@ -164,17 +153,10 @@ export class WidgetRowsService extends Service {
     return changed
   }
 
-  /** Why a Turn on of `standing`, a widget that is off, can not make it live: safe mode, or a quarantine of one of its rows. */
   startRefusal(standing: WidgetStanding): StartRefusal | undefined {
-    this.guard()
     if (this.source.safeMode && standing.agent) return { code: 'safe-mode', message: `safe mode: only built-in widgets run in this Host start, so ${standing.slug} can not start` }
     const reason = standing.rows.map((row) => this.source.held(row.entryId)).find((held) => held !== undefined)
     return reason === undefined ? undefined : { code: 'widget-failed', message: `${standing.slug} failed: ${reason}` }
-  }
-
-  private guard(): void {
-    const row = runningRow()
-    if (row !== undefined) throw new Error(`widgets: the widget row ${row} can not use the plugin rows of the widgets`)
   }
 
   /** The rows of `slug`: the rows that registered it, and the rows whose row id names it. */
@@ -217,5 +199,55 @@ export class WidgetRowsService extends Service {
       out.push({ entryId: entry.id as PluginEntryId, id: rowId(entry.id), moduleName: entry.options.name, enabled: !entry.disabled, fiberPhase, ...(diagnostic === undefined ? {} : { diagnostic }) })
     }
     return out
+  }
+}
+
+/** as_host_guard_bypass: the body of each service, by the service object. Only {@link rowsFor} reads it. */
+const bodies = new WeakMap<object, Rows>()
+
+/** The body of `service` for host code. @throws {Error} when widget code runs. */
+function rowsFor(service: WidgetRowsService): Rows {
+  const row = runningRow()
+  if (row !== undefined) throw new Error(`widgets: the widget row ${row} can not use the plugin rows of the widgets`)
+  const body = bodies.get(serviceObject(service))
+  if (body === undefined) throw new Error('widgets: the service has no plugin rows')
+  return body
+}
+
+/**
+ * Host code only: the calls come from the MCP tools, and from `main` through `widgetRecords.asHost`. Widget code gets an
+ * error, as from the install records.
+ */
+export class WidgetRowsService extends Service {
+  constructor(ctx: Context, source: WidgetRowsSource) {
+    super(ctx, 'widgetRows')
+    bodies.set(this, new Rows(ctx, source))
+  }
+
+  /**
+   * False while the host starts, stops, or ends after a crash. Then {@link standings} can miss widgets: a slug that it does
+   * not give can be installed.
+   */
+  readable(): boolean {
+    return rowsFor(this).readable()
+  }
+
+  /** Each widget of the profile, in the order of its slug, with no `main`. See {@link readable}. */
+  async standings(): Promise<WidgetStanding[]> {
+    return rowsFor(this).standings()
+  }
+
+  /**
+   * Set each row of `slug` that is not `enabled` to `enabled` with the plugin manager. Run it in the queue of the
+   * installer (`widgetInstaller.turn`), which also keeps the choice across Host starts: it reads the rows at its turn.
+   * @throws {WidgetRowsError} `no-row` when no row has the other state, `change-failed`, or `unavailable`.
+   */
+  async setEnabled(slug: string, enabled: boolean): Promise<WidgetRowChange[]> {
+    return rowsFor(this).setEnabled(slug, enabled)
+  }
+
+  /** Why a Turn on of `standing`, a widget that is off, can not make it live: safe mode, or a quarantine of one of its rows. */
+  startRefusal(standing: WidgetStanding): StartRefusal | undefined {
+    return rowsFor(this).startRefusal(standing)
   }
 }

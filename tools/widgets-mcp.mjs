@@ -19,7 +19,7 @@
  * widget_screenshot of main gives unknown-widget, and of sample screenshot-unavailable or no-window: a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
  * registers in the host, and a widget_call replay that gives one call record. The mode memory: tools/widgets-mcp-notes.mjs.
- * contract.returns: tools/widgets-mcp-returns.mjs. agent_fixes.answers: tools/widgets-mcp-answers.mjs.
+ * contract.returns: tools/widgets-mcp-returns.mjs. agent_fixes.answers: tools/widgets-mcp-answers.mjs. widget_turn_on of a widget that does not start: tools/widgets-mcp-reach.mjs.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes. Run `corepack pnpm run build:artifacts` first.
  */
 import { spawn } from 'node:child_process'
@@ -38,6 +38,7 @@ import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mj
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
 import { answersPart } from './widgets-mcp-answers.mjs'
+import { newClient, reachCrashPart, reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 import { describeChecks } from './widgets-definition-checks.mjs'
@@ -451,6 +452,8 @@ async function main() {
 
     await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile })).then(() => answersPart({ client, body, check, listed, work }))
     await awaitPart(client, base, token, agentId)
+    const inHost = await connectInspector(inspectPort)
+    await reachStartPart({ client, body, check, main: (action, args) => mainRoute(base, action, args), inspector: inHost, work: join(work, 'reach-start') }).finally(() => { inHost.close() })
   } finally {
     await client.close()
   }
@@ -504,6 +507,7 @@ async function main() {
     `first ${String(oldest.status)}, second ${String(keptOldest.status)}, last ${String(newest.status)}, rows ${String(rows)}`)
 
   await mcpOffPart(base)
+  await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') })
 }
 
 /**
@@ -910,10 +914,7 @@ async function mcpOffPart(base) {
       await fiber
       mc.offFiber = fiber`)
     const listening = () => inspector.run('return mc.offWidgets.listening()')
-    const answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Off Check', challenge: challenge() }) })
-    const { token } = await answer.json()
-    const offClient = new Client({ name: 'widgets-mcp-off', version: '0.0.0' })
-    await offClient.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } }))
+    const offClient = await newClient({ base, challenge, Client, StreamableHTTPClientTransport })
     const since = body(await offClient.callTool({ name: 'widget_changes', arguments: {} }))?.cursor
     const idle = await listening()
     let ended

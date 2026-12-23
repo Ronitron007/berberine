@@ -9,9 +9,8 @@
  * (`mcp_readme.handshake`), the current port of the port file, and the replay rule after a host restart.
  * @module @berberine/mcp/adapter
  */
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { realpathSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
 import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http'
 import { homedir as osHomedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -19,6 +18,7 @@ import { createInterface } from 'node:readline'
 import type { Readable, Writable } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 import { StreamableHTTPClientTransport, type JSONRPCMessage } from '@modelcontextprotocol/client'
+import { isObject, parseTokenAnswer, portFilePath, proofMatches, readPortFile, type Json } from './adapter-host.ts'
 
 /** The largest stdin line: 16 MiB. */
 export const LINE_LIMIT = 16 * 1024 * 1024
@@ -36,11 +36,9 @@ const ANSWER_HEADER = 'x-berberine-answer'
 /** Names the exchange of one send for the adapter `fetch`; it is removed before the request leaves. */
 const EXCHANGE_HEADER = 'x-berberine-adapter-exchange'
 const APP_ID = /^[\x20-\x7e]{1,64}$/
-const PROOF = /^[0-9a-f]{64}$/
 const USAGE = 'usage: berberine-mcp --app <id>\n  <id>: the chat app, 1 to 64 printable ASCII characters (for example claude-desktop)\n'
 
 export type JsonRpcId = string | number
-type Json = Record<string, unknown>
 
 /** The stable keys of `error.data.reason`, since the SDK uses the same code range. */
 export type ErrorReason = 'not-running' | 'proof-failed' | 'outcome-unknown' | 'bad-answer'
@@ -101,20 +99,6 @@ export function adapterHome(env: Readonly<Record<string, string | undefined>>, h
   return resolve(configured)
 }
 
-/** The port file of the home (`widget_phase2.mcp_port`). */
-export function portFilePath(home: string): string {
-  return join(home, 'berberine', 'mcp.json')
-}
-
-/** The proof check: `timingSafeEqual` of the lower case hex proof and HMAC-SHA256(key = nonce, challenge) in hex. */
-export function proofMatches(nonce: string, challenge: string, proof: string): boolean {
-  if (!PROOF.test(proof)) return false
-  const expected = Buffer.from(createHmac('sha256', nonce).update(challenge).digest('hex'), 'utf8')
-  const given = Buffer.from(proof, 'utf8')
-  return given.length === expected.length && timingSafeEqual(given, expected)
-}
-
-const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 const isId = (value: unknown): value is JsonRpcId => typeof value === 'string' || typeof value === 'number'
 /** A map key that keeps the string id "1" and the number id 1 apart. */
 const idKey = (id: JsonRpcId): string => JSON.stringify(id)
@@ -136,30 +120,11 @@ export class AdapterFailure extends Error {
   }
 }
 
-interface PortInfo { port: number; nonce: string; text: string }
-
-async function readPortFile(file: string): Promise<PortInfo | undefined> {
-  let text: string
-  try {
-    text = await readFile(file, 'utf8')
-  } catch {
-    return undefined
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    return undefined
-  }
-  if (!isObject(parsed)) return undefined
-  const { port, nonce } = parsed
-  if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return undefined
-  if (typeof nonce !== 'string' || nonce === '') return undefined
-  return { port, nonce, text }
-}
-
-/** The binding of all lines: one token on one port, with a generation so a stale failure does not drop a new one. */
-interface Binding { port: number; token: string; generation: number }
+/**
+ * The binding of all lines: one token on one port, with a generation so a stale failure does not drop a new one. `nonce`
+ * is the nonce that the host proved. Each host start makes a new one, so it names the host.
+ */
+interface Binding { port: number; token: string; generation: number; nonce: string }
 
 type HandshakeResult = Binding | { kind: 'retry'; waitMs: number; detail: string } | AdapterFailure
 
@@ -270,6 +235,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   // ---- the binding and the handshake ----
   let binding: Binding | undefined
   let generation = 0
+  /** The nonce of the last host that a handshake proved, or undefined before the first one. */
+  let host: string | undefined
   let recovery: Promise<HandshakeResult> | undefined
   const dropBinding = (failed: Binding): void => { if (binding?.generation === failed.generation) binding = undefined }
 
@@ -295,18 +262,11 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         return new AdapterFailure('bad-answer', `the token answer was cut or too large: ${error instanceof Error ? error.message : String(error)}`)
       }
       if (res.statusCode !== 200) return new AdapterFailure('bad-answer', `the token step answered ${String(res.statusCode)}`)
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(body.toString('utf8'))
-      } catch {
-        return new AdapterFailure('bad-answer', 'the token step answered a body that is not JSON')
-      }
-      const token = isObject(parsed) ? parsed.token : undefined
-      const proof = isObject(parsed) ? parsed.proof : undefined
-      if (typeof token !== 'string' || token === '' || /\s/.test(token)) return new AdapterFailure('bad-answer', 'the token step answered no usable token')
-      if (typeof proof === 'string' && proofMatches(info.nonce, challenge, proof)) {
+      const step = parseTokenAnswer(body.toString('utf8'))
+      if ('problem' in step) return new AdapterFailure('bad-answer', step.problem)
+      if (step.proof !== undefined && proofMatches(info.nonce, challenge, step.proof)) {
         generation += 1
-        return { port: info.port, token, generation }
+        return { port: info.port, token: step.token, generation, nonce: info.nonce }
       }
       // The host may have restarted between the read of the file and the token POST: one more try on the new file.
       const again = await readPortFile(portFile)
@@ -324,7 +284,12 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   function bind(deadline: number): Promise<HandshakeResult> {
     if (binding !== undefined) return Promise.resolve(binding)
     recovery ??= handshake(Date.now() + TOKEN_TIMEOUT_MS).then((result) => {
-      if ('token' in result) binding = result
+      if ('token' in result) {
+        // agent_fixes.app: a new host can have other tools, as after an app update. A new token of the same host is no change.
+        if (host !== undefined && host !== result.nonce && !stopped) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
+        host = result.nonce
+        binding = result
+      }
       return result
     }).finally(() => { recovery = undefined })
     let timer: NodeJS.Timeout | undefined

@@ -31,6 +31,8 @@
  * With DSH_SMOKE_STARTUP=1, $DSH_HOME/berberine/startup.jsonl must get one record with complete true and each mark of
  * startup_telemetry.timeline that a normal start gives, and the log file of the start must have a main, a host, and a
  * startup line (startup_telemetry.checks).
+ * With DSH_SMOKE_AGENT_FIXES=1, tools/smoke-agent-fixes.mjs checks agent_fixes.app: window_set raises a covered window,
+ * and an open adapter tells of new tools after a restart of the app. Another value fails the run at its start.
  * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
  * Selects in the shared shell, and a page from widget_template with a Select through the page gates. The keys, the
  * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
@@ -242,6 +244,7 @@ import { checkWmLockMark } from './smoke-wm-lock-mark.mjs'
 import { checkWmTips } from './smoke-wm-tips.mjs'
 import { checkPanelScroll } from './smoke-panel-scroll.mjs'
 import { checkFirstRun } from './smoke-first-run.mjs'
+import { checkAgentFixes } from './smoke-agent-fixes.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const root = join(import.meta.dirname, '..')
@@ -331,6 +334,11 @@ try:
 except Exception:
     traceback.print_exc()
 `
+
+if (!['', '1'].includes(process.env.DSH_SMOKE_AGENT_FIXES ?? '')) {
+  console.log('smoke-desktop: fail: DSH_SMOKE_AGENT_FIXES must be 1')
+  process.exit(1)
+}
 
 if ((process.env.DSH_SMOKE_ROWS_SNAPSHOT ?? '') !== '') {
   let reason
@@ -749,6 +757,9 @@ try {
           failed = await checkFirstRun({ deadline, note, withMainInstance, withMenuBar, evaluate, capture, adapterToolsList, restartApp, home, rendererPort, mainPageUrl: MAIN_PAGE_URL })
         }
         if (failed === undefined && process.env.DSH_SMOKE_UISDK === '1') failed = await checkUiSdkParts({ deadline, mcpClient, widgetUrl, rendererPort, cdpSession, note })
+        if (failed === undefined && process.env.DSH_SMOKE_AGENT_FIXES === '1') {
+          failed = await checkAgentFixes({ deadline, note, pollUntil, withWidgetWindows, mcpClient, mcpTool, quitApp, restartApp, root, home, temp })
+        }
       }
     }
   }
@@ -4591,7 +4602,7 @@ async function checkMain(deadline) {
  */
 async function checkMainQuit(target, deadline) {
   // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
-  const after = ['DSH_SMOKE_FIRST_RUN', 'DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP']
+  const after = ['DSH_SMOKE_FIRST_RUN', 'DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP', 'DSH_SMOKE_AGENT_FIXES']
   const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
   if (later.length > 0) {
     note(`main quit: skipped, the run also has ${later.join(', ')}`)

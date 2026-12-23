@@ -23,12 +23,13 @@ import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
-import { chipOfState, windowDataOf } from './window-data.ts'
-import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
+import { changedRecord, chipOfState, windowDataOf } from './window-data.ts'
+import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
 import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
+import { serviceObject } from './service-object.ts'
 import { WidgetRowsService } from './widget-rows.ts'
 import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
@@ -686,10 +687,8 @@ const errorText = (error: unknown): string => error instanceof Error ? error.mes
  * with `this` set to a proxy of Cordis for the caller context, so {@link runtimeOf} reads the service object behind it.
  */
 const runtimes = new WeakMap<object, Runtime>()
-/** The symbol under which a Cordis proxy of a service gives the service object (`symbols.original` of Cordis). */
-const ORIGINAL = Symbol.for('cordis.original')
 function runtimeOf(service: object): Runtime {
-  const runtime = runtimes.get((service as Record<symbol, object | undefined>)[ORIGINAL] ?? service)
+  const runtime = runtimes.get(serviceObject(service))
   if (runtime === undefined) throw new Error('widgets: the service has no runtime')
   return runtime
 }
@@ -2268,6 +2267,9 @@ export function apply(ctx: Context, config: Config): void {
    * window_manager.agent_choices: a value of an agent (`by` is `agent`) takes the place of an operator choice, so its
    * field leaves `chosen`. The change reads the lock at its turn on the write chain, so a lock that lands just before it
    * refuses a move. A lock does not stop a resize, a minimise, or an open (`window_manager.provisional`).
+   *
+   * agent_fixes.app: `minimised` false of an agent asks for the window, also when it is on screen and no value changes.
+   * Thus a `front` frame after the `window` frame tells Electron main to bring it above the other windows.
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
    *   `not-resizable` for a size of a slug whose window does not resize, `window-locked` for an agent position of a
@@ -2280,34 +2282,9 @@ export function apply(ctx: Context, config: Config): void {
     await changeWindow(slug, (current) => {
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       if (by === 'agent' && change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
-      const next: WindowRecord = { ...current, updatedAt: Date.now() }
-      if (change.layer !== undefined) next.layer = change.layer
-      if (change.locked !== undefined) next.locked = change.locked
-      if (change.minimised !== undefined) next.minimised = change.minimised
-      dockChange(next, change)
-      if (change.x !== undefined && change.y !== undefined) {
-        next.x = change.x
-        next.y = change.y
-      }
-      if (change.width !== undefined && change.height !== undefined) {
-        next.width = change.width
-        next.height = change.height
-      }
-      const chosen = new Set<WindowChoice>(current?.chosen ?? [])
-      // The parse sets only the fields that the change names, and it refuses `icon` and `color` (dock.look.record).
-      for (const field of WINDOW_CHOICES.filter((name) => name in change)) {
-        if (by === 'operator') chosen.add(field)
-        else chosen.delete(field)
-      }
-      if (change.reset === true) {
-        delete next.x
-        delete next.y
-        chosen.delete('x')
-        chosen.delete('y')
-      }
-      next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
-      return next
+      return changedRecord(current, change, by, WINDOW_CHOICES)
     })
+    if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
   /** dock.look.record: one change of the look by the operator, or `reset: true` for Reset. Each value is an operator choice. */

@@ -96,7 +96,7 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
-| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
+| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
 | `widget_turn_on` | `window` | Turns on a widget that is off, and gives its row of `widget_list` when it is live (`widget_reach.turn_on`). It is for a request of the user that needs the widget. No tool turns a widget off. |
 | `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
@@ -108,13 +108,19 @@ Each tool error gives `code`, `message`, and `nextStep`. A creation error also g
 
 - `invalid-args` of an action gives the JSON Schema of its arguments in `args`. A schema over 4,000 characters is left out, and the next step names `widget_describe`.
 
-- `widget-failed` gives `source`, the folder of the widget, when there is one.
+- `widget-failed` gives `source`, the folder of the widget, when it exists. The next step names `widget_reload` only when the mode `create` is on.
+
+- `timeout` from a tool that takes a slug means that the widget is installed and that its start did not end yet. The next step names `widget_list`.
 
 An answer has `ignored` when the tool or the action does not know a field that the agent sent (`agent_fixes.ignored`). It names each field of the action arguments by its path, for example `point.z` or `items[0].naem`, and each top-level field of the tool input. The call runs without them. An answer has no `ignored` when nothing was dropped, or when it can not be known.
 
 A tool that takes the slug of a live widget gives `widget-off` when the widget is installed and turned off (`widget_reach.errors`). The next step names `widget_turn_on`. When the mode `window` is off, it says that the panel can turn the widget on.
 
 `widget_turn_on` uses the path of Turn on in the panel, so the widget stays on after a restart. The window comes back as it was. The tool refuses a quarantined widget with `widget-failed`, and it gives `safe-mode` in safe mode. A refusal changes nothing.
+
+When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status. A second call during such a start gives `timeout` too.
+
+While the host starts, stops, or ends after a crash, it can not read the plugin rows. Then `widget_list`, `widget_turn_on`, and each tool that does not find its slug give `server-stopped`, never `unknown-widget`.
 
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 
@@ -206,6 +212,8 @@ The fences do not refuse the page (spec `agent_library.fence_warn`). Each findin
 - Before the first POST, the adapter does the handshake and checks the proof with the nonce of `mcp.json`. A wrong proof sends no MCP message to that port.
 
 - Replay: a send that did not run (no connection, or Electron main's 503) is sent again for up to 10 s. A 401 gets one new handshake and one resend. A send that may have run is never sent again.
+
+- When the adapter binds to a new host, as after an app update, it writes `notifications/tools/list_changed` before the answer (spec `agent_fixes.app`). Thus an open chat lists the tools again. The first host of a connection and a new handshake with the same host give no notice.
 
 - Errors, each with `error.data.reason`:
 

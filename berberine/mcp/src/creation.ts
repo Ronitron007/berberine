@@ -32,6 +32,7 @@ import { CONTRACT_GAP, gateNextStep, TYPE_ERROR } from './gate-next-step.ts'
 import { endlessLoops } from './loop-check.ts'
 import { outputGate, registeredReturns, RETURNS_FILE, type WidgetReturns } from './output-gate.ts'
 import type { StoredLines } from './list-answer.ts'
+import { rowsError } from './reach.ts'
 import { hasPage, PAGE_BUILD, PAGE_BUILD_TMP, runPageGates } from './page-gate.ts'
 import type { PageGateName, PageKit, RenderCheck } from './page-gate.ts'
 import { PAGE_RECORD, PAGE_RECORD_TMP, prunePageRecord } from './shell-hash.ts'
@@ -850,10 +851,10 @@ export class WidgetInstaller {
     return new Set(parsed)
   }
 
-  /** Store the Turn off (`off`) or the Turn on of `slug`. The file is replaced in one rename. */
-  private async writeTurnedOff(slug: string, off: boolean): Promise<void> {
+  /** Store the Turn off (`off`) or the Turn on of `slug`. The file is replaced in one rename. @returns false when it was stored already. */
+  private async writeTurnedOff(slug: string, off: boolean): Promise<boolean> {
     const slugs = await this.turnedOffSlugs()
-    if (slugs.has(slug) === off) return
+    if (slugs.has(slug) === off) return false
     if (off) slugs.add(slug)
     else slugs.delete(slug)
     await mkdir(this.root, { recursive: true })
@@ -861,19 +862,28 @@ export class WidgetInstaller {
     const temp = `${file}.${randomBytes(4).toString('hex')}.tmp`
     await writeFile(temp, `${JSON.stringify([...slugs].sort())}\n`)
     await rename(temp, file)
+    return true
   }
 
   /**
    * main_widget.widgets: Turn off (`off`) or Turn on `slug` for the operator. `change` turns the plugin rows of the slug
-   * off or on. It runs in the queue, so it never runs during an install, a replace, or a remove. The choice is stored
-   * only after `change` returns, and it lasts across host starts: while it is off, an install or a reload of the slug
-   * installs the new row off. When `change` throws, for example a refusal with no row to change, nothing is stored.
+   * off or on. It runs in the queue, so it never runs during an install, a replace, or a remove. The choice
+   * lasts across host starts: while it is off, an install or a reload of the slug installs the new row off. A Turn off is
+   * stored only after `change` returns. widget_reach.turn_on: a Turn on is stored before `change`, and it stays when the
+   * plugin manager could not start the widget (`change-failed`) and when its start does not end: the row is on in the
+   * profile, so a fixed reinstall must come up on. After a refusal, for example with no row to change, nothing is stored.
    */
   turn<T>(slug: string, off: boolean, change: () => Promise<T>): Promise<T> {
     return this.serial(async () => {
-      const result = await change()
-      await this.writeTurnedOff(slug, off)
-      return result
+      const cleared = !off && await this.writeTurnedOff(slug, false)
+      try {
+        const result = await change()
+        if (off) await this.writeTurnedOff(slug, true)
+        return result
+      } catch (error) {
+        if (cleared && rowsError(error)?.code !== 'change-failed') await this.writeTurnedOff(slug, true)
+        throw error
+      }
     })
   }
 

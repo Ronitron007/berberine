@@ -985,7 +985,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
    * window_manager.tools: refuse a slug with no widget window before a window tool reads or writes it. `main` is unknown,
    * as in widget_describe (`main_widget.widget`). A live or a failed widget has a window. A widget that safe mode keeps
    * off, or a slug that is turned off or removed, has no window (`no-window`, as the route gives it). Another slug is
-   * unknown. For a slug that is turned off, `reach.explain` then gives `widget-off`.
+   * unknown. For a slug that is turned off, `reach.explain` then gives `widget-off`, and for one that still starts, `timeout`.
    */
   function windowSlug(slug: string): void {
     if (slug === MAIN_SLUG) throw unknownWidget(slug)
