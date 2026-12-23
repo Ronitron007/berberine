@@ -1,6 +1,9 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { setImmediate as nextTurn } from 'node:timers/promises'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RecordedCalls } from '../src/recorded-calls.ts'
 
@@ -31,8 +34,8 @@ function startLine(id: string, { agent = 'Claude', tool = 'widget_call', widget,
   return `${JSON.stringify({ id, event: 'start', time: '2026-12-24T10:00:00.000Z', agent, agentId: 'a', tool, widget, action, version: HOST.version, host, numbers: { inputBytes: text.length }, contents: { input: { text, bytes: text.length } } })}\n`
 }
 
-function endLine(id: string, result = 'ok', text = 'done'): string {
-  return `${JSON.stringify({ id, event: 'end', result, numbers: { durationMs: 2, answerBytes: text.length }, contents: { answer: [{ type: 'text', text, bytes: text.length }] } })}\n`
+function endLine(id: string, result = 'ok', text = 'done', widget?: string): string {
+  return `${JSON.stringify({ id, event: 'end', result, widget, numbers: { durationMs: 2, answerBytes: text.length }, contents: { answer: [{ type: 'text', text, bytes: text.length }] } })}\n`
 }
 
 const write = (part: string, ...lines: string[]): void => { appendFileSync(join(folder, part), lines.join('')) }
@@ -68,8 +71,53 @@ describe('the list of the recorded calls', () => {
     expect((await calls.list({})).calls.map((call) => [call.id, call.state.kind, call.failed])).toEqual([['held', 'running', false], ['old-start', 'cut-off', true], ['cut', 'cut-off', true]])
   })
 
-  it('skips an end with no start, a broken line, and a line of another shape', async () => {
-    write(PART, endLine('orphan'), startLine('torn').replace(/\}\}\}\n$/u, '\n'), 'not json\n', '\n', '{"id":"x","event":"start"}\n', startLine('good'), endLine('good'))
+  it('shows a call of another live host as running, and as cut off after that host ended', async () => {
+    const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    try {
+      await once(other, 'spawn')
+      write(PART, startLine('held', { host: { pid: other.pid ?? 0, started: Date.now() } }))
+      expect((await calls.list({})).calls.map((call) => [call.state.kind, call.failed])).toEqual([['running', false]])
+    } finally {
+      const ended = once(other, 'exit')
+      other.kill('SIGKILL')
+      await ended
+    }
+    expect((await calls.list({})).calls.map((call) => [call.state.kind, call.failed])).toEqual([['cut-off', true]])
+  })
+
+  it('shows a call as cut off when another process now has the number of its host', async () => {
+    const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
+    try {
+      await once(other, 'spawn')
+      write(PART, startLine('old', { host: { pid: other.pid ?? 0, started: Date.now() - 60 * 60 * 1000 } }))
+      expect((await calls.list({})).calls[0]?.state).toEqual({ kind: 'cut-off' })
+    } finally {
+      other.kill('SIGKILL')
+    }
+  })
+
+  it('names the widget that only the answer names', async () => {
+    write(PART, startLine('made', { tool: 'widget_install' }), endLine('made', 'ok', 'done', 'notes'))
+    expect((await calls.list({ widget: 'notes' })).calls[0]).toMatchObject({ id: 'made', widget: 'notes' })
+  })
+
+  it.each([['a longer', ['three', 'four', 'five']], ['a shorter', ['three']]])('reads %s file that took the name of a part', async (_name, later) => {
+    write(PART, startLine('one'), startLine('two'))
+    expect(await ids()).toEqual(['two', 'one'])
+    rmSync(join(folder, PART))
+    write(PART, ...later.map((id) => startLine(id)))
+    expect(await ids()).toEqual([...later].reverse())
+  })
+
+  it('reads no file through a link', async () => {
+    const elsewhere = join(work, 'elsewhere.jsonl')
+    writeFileSync(elsewhere, startLine('foreign'))
+    symlinkSync(elsewhere, join(folder, PART))
+    await expect(calls.list({})).rejects.toThrow('ELOOP')
+  })
+
+  it('skips an end with no start, a second start, a broken line, and a line of another shape', async () => {
+    write(PART, endLine('orphan'), startLine('torn').replace(/\}\}\}\n$/u, '\n'), 'not json\n', '\n', '{"id":"x","event":"start"}\n', startLine('good'), startLine('good'), endLine('good'))
     expect(await ids()).toEqual(['good'])
   })
 
@@ -99,16 +147,31 @@ describe('the list of the recorded calls', () => {
     expect(await calls.contents('old')).toBeUndefined()
   })
 
-  it('reads again after the index was forgotten', async () => {
+  it('keeps nothing in memory after a time with no read', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
     try {
       write(PART, startLine('one'), endLine('one'))
       expect(await ids()).toEqual(['one'])
+      writeFileSync(join(folder, PART), startLine('two') + endLine('two'))
       await vi.advanceTimersByTimeAsync(120_000)
-      expect(await ids()).toEqual(['one'])
+      expect(await ids()).toEqual(['two'])
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('lets the host do other work while it reads a long history', async () => {
+    write(PART, ...Array.from({ length: 40_000 }, (_, index) => startLine(`n${String(index)}`) + endLine(`n${String(index)}`)))
+    const started = performance.now()
+    let reads = true
+    const list = calls.list({}).finally(() => { reads = false })
+    let longestWait = 0
+    for (let before = started; reads; before = performance.now()) {
+      await nextTurn()
+      longestWait = Math.max(longestWait, performance.now() - before)
+    }
+    expect((await list).recorded).toBe(40_000)
+    expect(longestWait).toBeLessThan((performance.now() - started) / 2)
   })
 })
 
@@ -116,6 +179,13 @@ describe('the contents of one call', () => {
   it('gives what was sent and what came back', async () => {
     write(PART, startLine('one', { text: JSON.stringify({ note: PRIVATE }) }), endLine('one', 'ok', 'saved'))
     expect(await calls.contents('one')).toMatchObject({ call: { id: 'one' }, version: '1.2.3', sent: { text: JSON.stringify({ note: PRIVATE }) }, received: [{ type: 'text', text: 'saved' }] })
+  })
+
+  it('is right for a call that came after an earlier read', async () => {
+    write(PART, startLine('one', { text: 'first' }), endLine('one', 'ok', 'first answer'))
+    await calls.list({})
+    write(PART, startLine('two', { text: 'second' }), endLine('two', 'ok', 'second answer'))
+    expect(await calls.contents('two')).toMatchObject({ sent: { text: 'second' }, received: [{ text: 'second answer' }] })
   })
 
   it('gives no answer for a call that still runs or whose answer was not recorded', async () => {
