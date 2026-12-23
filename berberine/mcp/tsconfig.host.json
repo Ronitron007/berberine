@@ -42,7 +42,8 @@
     "src/kit-metrics.ts",
     "src/kit-tools.ts",
     "src/shown.ts",
-    "src/list-answer.ts"
+    "src/list-answer.ts",
+    "src/reach.ts"
   ],
   "references": [
     {

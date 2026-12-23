@@ -34,6 +34,8 @@
     "src/subscriptions.ts",
     "src/watchdog.ts",
     "src/watchdog-worker.ts",
+    "src/service-object.ts",
+    "src/widget-rows.ts",
     "src/window-data.ts",
     "src/window-error.ts",
     "src/window-legacy.ts"
@@ -56,6 +58,9 @@
     },
     {
       "path": "../../packages/storage/storage-sqlite"
+    },
+    {
+      "path": "../../packages/boot/plugin-manager"
     },
     {
       "path": "../../packages/client/connection/tsconfig.host.json"

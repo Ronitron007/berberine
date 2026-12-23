@@ -38,15 +38,15 @@ export async function awaitSlugCases({ tool, timed, cursor, listening, inspector
 
 /**
  * turn_delivery.acceptance: after the installed widget went away during a held wait with no kinds list, and the operator
- * turned it off, the slug gives unknown-widget. Then the widget turns on and is removed, and its slug gives
+ * turned it off, the slug gives widget-off. Then the widget turns on and is removed, and its slug gives
  * unknown-widget. Then a wait with no slugs list and kinds ["added"] gives the added record of a new install.
  * @param {object} t tool, holdWait, cursor, kinds, check, slug, dir (the source folder), offCursor (the cursor of the
  *   held wait), and turnOn (the Turn on of main)
  */
 export async function installedSlugCases({ tool, holdWait, cursor, kinds, check, slug, dir, offCursor, turnOn }) {
   const offNext = await tool('widget_await', { since: offCursor, slugs: [slug], timeoutMs: 2000 })
-  check('after a widget goes away during a held wait with no kinds list, the next call with that slug, of a widget that the operator turned off, gives unknown-widget',
-    offNext.isError && offNext.body?.error?.code === 'unknown-widget', JSON.stringify(offNext.body))
+  check('after a widget goes away during a held wait with no kinds list, the next call with that slug, of a widget that the operator turned off, gives widget-off',
+    offNext.isError && offNext.body?.error?.code === 'widget-off', JSON.stringify(offNext.body))
   const on = await turnOn()
   const removed = await tool('widget_remove', { slug })
   check('the installed await test widget turns on and is removed', on.body?.result?.ok === true && !removed.isError, JSON.stringify({ on: on.body, removed: removed.body?.error ?? 'removed' }))

@@ -1,25 +1,41 @@
 /**
- * One row of `widget_list` (`agent_answers.discover`). An agent picks a widget from this list, so the list shows what
- * an agent can miss when it does not describe each widget: a Slot to draw in, the queries that it shares, and the links
- * that it already has.
+ * One row of `widget_list` (`widget_reach.list`, `agent_answers.discover`). An agent picks a widget from this list, so
+ * the list shows each widget of the user with its status, and what an agent can miss when it does not describe each
+ * widget: what the widget is for, a Slot to draw in, the queries that it shares, and the links that it already has.
  * @module @berberine/mcp/list-answer
  */
+import type { WidgetStanding } from '@berberine/widgets'
 import { hasSlot } from './shown.ts'
 
-/** The parts of a `widget_list` row that the runtime gives. */
+/** The title and the `about` line that the installer stored at the last install of a widget. */
+export interface StoredLines {
+  title?: string
+  about?: string
+}
+
+/** What a row needs of the runtime for a widget that is on. */
+export interface ListDeps {
+  describe(slug: string): { about?: string | null, actions: readonly { name: string, shared?: true }[], subscriptions?: readonly { source: string, query: string, mutation: string }[] }
+  state(slug: string): unknown
+  minimised(slug: string): boolean
+}
+
+/** One row of `widget_list`. */
 export interface ListRow {
   slug: string
-  off?: unknown
-}
-
-/** What the row needs of the runtime. */
-export interface ListDeps {
-  describe(slug: string): { actions: readonly { name: string, shared?: true }[], subscriptions?: readonly { source: string, query: string, mutation: string }[] }
-  state(slug: string): unknown
-}
-
-/** The fields that the row adds. Each one is present only when it has a value. */
-export interface ListExtra {
+  title: string
+  status: 'on' | 'off' | 'failed' | 'safe-mode'
+  /** What the widget is for. Absent when no line is known. */
+  about?: string
+  /** Absent for a widget that is off, and for a row that did not register. */
+  rev?: number
+  programRev?: number
+  /** For the status `failed`: the reason. */
+  failed?: string
+  /** For the status `safe-mode`: the message. */
+  off?: { reason: 'safe-mode', message: string }
+  /** True when the window of a widget that is on is in the dock. */
+  minimised?: true
   /** True when the widget has a Slot: an agent can draw controls in it at run time. */
   slot?: true
   /** The names of its queries that other widgets can subscribe to. */
@@ -28,21 +44,39 @@ export interface ListExtra {
   links?: { source: string, query: string }[]
 }
 
-/** The row of `widget_list` for one widget. A widget that is off, or that fails to describe, keeps its row as it is. */
-export function listRow<R extends ListRow>(row: R, deps: ListDeps): R & ListExtra {
-  if (row.off !== undefined) return row
+/** The fields that only the live definition and the state give. */
+function liveFields(slug: string, deps: ListDeps): Partial<ListRow> {
   try {
-    const description = deps.describe(row.slug)
-    const shared = description.actions.filter((action) => action.shared === true).map((action) => action.name)
-    const links = (description.subscriptions ?? []).map(({ source, query }) => ({ source, query }))
+    const { about, actions, subscriptions = [] } = deps.describe(slug)
+    const shared = actions.filter((action) => action.shared === true).map((action) => action.name)
+    const links = subscriptions.map(({ source, query }) => ({ source, query }))
     return {
-      ...row,
-      ...(hasSlot(deps.state(row.slug)) ? { slot: true as const } : {}),
+      ...(about == null ? {} : { about }),
+      ...(deps.minimised(slug) ? { minimised: true as const } : {}),
+      ...(hasSlot(deps.state(slug)) ? { slot: true as const } : {}),
       ...(shared.length > 0 ? { shared } : {}),
       ...(links.length > 0 ? { links } : {}),
     }
   } catch (_error) {
-    // A widget that went away between list and describe keeps the row of the runtime.
-    return row
+    // A widget that went away between the list and the description keeps the fields of the runtime.
+    return {}
   }
+}
+
+/** The row of `widget_list` for one widget. `stored` gives the lines of a widget that has no live definition. */
+export function listRow({ slug, status, summary }: WidgetStanding, stored: StoredLines | undefined, deps: ListDeps): ListRow {
+  if (status.kind === 'live') return { slug, title: slug, ...summary, status: 'on', ...liveFields(slug, deps) }
+  return {
+    ...summary,
+    slug,
+    title: stored?.title ?? summary?.title ?? slug,
+    status: status.kind === 'turned-off' ? 'off' : status.kind,
+    ...(stored?.about === undefined ? {} : { about: stored.about }),
+    ...(status.kind === 'failed' ? { failed: status.reason } : {}),
+  }
+}
+
+/** The rows of `widget_list`: the widgets that are on come first, so an agent meets a running widget before one that is off. */
+export function onFirst(rows: readonly ListRow[]): ListRow[] {
+  return [...rows.filter((row) => row.status === 'on'), ...rows.filter((row) => row.status !== 'on')]
 }

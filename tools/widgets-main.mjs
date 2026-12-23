@@ -497,9 +497,9 @@ async function reloadKeepsTurnOff(call) {
   await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'turned-off')
   const reloaded = await call('widget_reload', { slug: SLUG })
   const row = (await mainRows()).get(SLUG)
-  const listed = (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
+  const listed = (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === SLUG)?.status
   check('a reload keeps a widget that the operator turned off off', turned.body?.result?.ok === true && !reloaded.isError && reloaded.body?.application === 'applied'
-    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `berberine-agent-${SLUG}.b` && row.rows[0].enabled === false && !listed.includes(SLUG),
+    && row?.status?.kind === 'turned-off' && row.rows?.length === 1 && row.rows[0].id === `berberine-agent-${SLUG}.b` && row.rows[0].enabled === false && listed === 'off',
     JSON.stringify({ turned: turned.body?.result, reloaded: reloaded.body?.error ?? reloaded.body?.application, row: { status: row?.status, rows: row?.rows }, listed }))
   check('the reload answer has the warning turned-off, and its next step asks for a Turn on in the main window',
     reloaded.body?.turnedOff?.code === 'turned-off' && /turn it on in the main window/.test(reloaded.body?.nextStep ?? ''), JSON.stringify({ turnedOff: reloaded.body?.turnedOff, nextStep: reloaded.body?.nextStep }))
@@ -558,10 +558,10 @@ async function agentRemoveKeepsTurnOff(call, dir) {
   const installed = await call('widget_install', { dir })
   const feed = await inHost("return loader.ctx.get('widgets').changes(arg.cursor).changes.filter((change) => change.slug === arg.slug).map((change) => change.kind)", { cursor, slug: SLUG })
   const row = (await mainRows()).get(SLUG)
-  const listed = (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
+  const listed = (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === SLUG)?.status
   check('after an agent widget_remove, widget_install of a widget that the operator turned off installs it off', !removed.isError && removed.body?.application === 'applied'
     && !installed.isError && installed.body?.turnedOff?.code === 'turned-off' && Array.isArray(feed) && !feed.includes('added')
-    && row?.status?.kind === 'turned-off' && JSON.stringify(row.state) === JSON.stringify(kept) && !listed.includes(SLUG),
+    && row?.status?.kind === 'turned-off' && JSON.stringify(row.state) === JSON.stringify(kept) && listed === 'off',
     JSON.stringify({ removed: removed.body?.error ?? removed.body?.application, installed: installed.body?.error ?? installed.body?.turnedOff, feed, status: row?.status, state: row?.state, kept, listed }))
   const on = await route('main', 'turnOn', { slug: SLUG })
   const onRow = (await waitRows((rows) => rows.get(SLUG)?.status?.kind === 'live')).get(SLUG)
@@ -1194,7 +1194,7 @@ async function hostPart() {
 
   const log = readFileSync(logPath, 'utf8')
   check('the host log has no refusal of the install records', !log.includes('can not use the install records') && !log.includes('can not run host code'), '')
-  await client.close().catch(() => undefined)
+  await client.close().catch(() => undefined).then(() => import('./widgets-main-reach.mjs')).then(({ reachPart }) => reachPart({ connect, restart: (env) => stopHost().then(() => startHost(port, env)), inHost, route, waitRows, body, check, home, work }))
   await safeModePart(port)
   await silentParentPart(port).then(() => import('./widgets-main-rows.mjs')).then(({ frontAskPart }) => frontAskPart({ child, route, check }))
   await kitLockPart(port)

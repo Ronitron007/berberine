@@ -46,10 +46,10 @@
  * @module @berberine/widget-main
  */
 import type { Context } from '@deepseek-ai/cordis'
-import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
+import type { ChangeResult } from '@deepseek-ai/dsh-plugin-manager'
 import type { KitChange, KitChangeTarget, KitErrorCode, KitState } from '@berberine/kit'
 import type { CreationErrorCode, KitMatchingSetting, ModeSettings, PortSetting, RefuseBuildsSetting, SetModeRefusal, SetRefuseBuildsRefusal } from '@berberine/mcp'
-import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetSummary, WindowChange, WindowData } from '@berberine/widgets'
+import type { WidgetActionDescription, WidgetDescription, WidgetLook, WidgetPluginRow, WidgetRowChange, WidgetRowsError, WidgetStanding, WidgetStatus, WindowChange, WindowData } from '@berberine/widgets'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -61,7 +61,7 @@ import { CUSTOM_AGENTS_RECORD, CUSTOM_NAME_MAX, type CustomAgentRefusal } from '
 import { FIRST_RUN_RECORD, firstRunActions, firstRunInput, type FirstRunRefusal } from './first-run.ts'
 
 export const name = 'berberine-widget-main'
-export const inject = ['widgets', 'widgetRecords']
+export const inject = ['widgets', 'widgetRecords', 'widgetRows']
 
 /**
  * The slugs that this built-in bundle registers. The widget runtime reads them to reserve them, also while the row
@@ -105,19 +105,6 @@ c = Query("connectApps", {}, {apps: null, custom: null})
 /** The time limit of an action that changes a plugin row. A remove runs pnpm in the profile. */
 const CHANGE_TIMEOUT_MS = 60_000
 
-/** The Loader row ids of widget code, with the slug (`widget_phase2.creation.rows`): agent rows and built-in rows. */
-const WIDGET_ROW = /^berberine-(?:agent|widget)-([a-z0-9][a-z0-9-]*?)(?:\.b)?$/
-const AGENT_ROW = /^berberine-agent-/
-
-/** The status of one widget in the Widgets tab. */
-export type MainWidgetStatus =
-  | { kind: 'live' }
-  /** Quarantined after a crash (`widget_phase2.isolation.blame`), or its row did not register the widget. */
-  | { kind: 'failed', reason: string }
-  | { kind: 'safe-mode', message: string }
-  /** The operator turned each plugin row of the widget off. */
-  | { kind: 'turned-off' }
-
 /** One plugin row of a widget. */
 export interface MainWidgetRow {
   /** The row id, without the ids of its groups. */
@@ -137,7 +124,7 @@ export interface MainWidget {
   slug: string
   /** Absent for a widget that is turned off: only the live definition has the title. */
   title?: string
-  status: MainWidgetStatus
+  status: WidgetStatus
   /** True for a widget that `widget_install` installed. Only an agent widget can be removed. */
   agent: boolean
   /**
@@ -187,23 +174,6 @@ export interface MainWidgetDetail {
   /** dock.look.record: the icon and the colour, as in the query `widgets`. */
   look: WidgetLook
 }
-
-/**
- * One Loader entry of widget code, read from the Loader with no package metadata (`main_widget.refresh.rows`). It has
- * the fields of `PluginInfo` of the plugin manager that the Widgets tab uses.
- */
-interface WidgetPluginRow {
-  entryId: PluginEntryId
-  moduleName: string
-  enabled: boolean
-  /** The phase of the fiber, or null when the entry has no fiber: it is off, or it waits for a service. */
-  fiberPhase: 'pending' | 'loading' | 'active' | 'failed' | 'unloading' | null
-  /** The error of a failed fiber. */
-  diagnostic?: string
-}
-
-/** The phase of each Cordis fiber state, as `readPluginInventory` of DSH names it. A disposed fiber has none. */
-const FIBER_PHASES: readonly WidgetPluginRow['fiberPhase'][] = ['pending', 'loading', 'active', 'failed', null, 'unloading']
 
 const slugInput = z.object({ slug: z.string() })
 const layerInput = z.object({ slug: z.string(), layer: z.enum(['top', 'normal']) })
@@ -401,13 +371,8 @@ async function changeLook(slug: string, change: Record<string, unknown>, store: 
 /** A change of the kit for people: `add date-fns@^4` or `remove date-fns`. */
 const changeText = (target: KitChangeTarget): string => target.kind === 'add' ? `add ${target.spec}` : `remove ${target.name}`
 
-/** The slug that the row id of the entry `entryId` names, or undefined for a row that is not widget code. */
-function slugOfEntry(entryId: string): string | undefined {
-  return WIDGET_ROW.exec(entryId.slice(entryId.lastIndexOf(':') + 1))?.[1]
-}
-
 function rowOf(info: WidgetPluginRow): MainWidgetRow {
-  return { id: info.entryId.slice(info.entryId.lastIndexOf(':') + 1), entryId: info.entryId, name: info.moduleName, enabled: info.enabled }
+  return { id: info.id, entryId: info.entryId, name: info.moduleName, enabled: info.enabled }
 }
 
 /** A test hook of `tools/widgets-watchdog.mjs` (the case `main-loop`): the query `widgets` holds the event loop this long in its own code. */
@@ -449,38 +414,6 @@ export function apply(ctx: Context): void {
     }
   }
 
-  /**
-   * main_widget.refresh.rows: the plugin rows of widget code, or none when the host has no plugin manager. It reads the
-   * Loader entries as `readPluginInventory` of DSH does, but only the entries of widget rows, and no package metadata:
-   * `listPlugins()` reads the metadata of each of about 230 rows, and the tab shows none of it.
-   */
-  async function widgetRows(): Promise<WidgetPluginRow[]> {
-    const loader = ctx.get('loader')
-    if (ctx.get('pluginManager') === undefined || loader === undefined) return []
-    const out: WidgetPluginRow[] = []
-    for (const entry of host(() => [...loader.entries()])) {
-      if (entry.options.group || slugOfEntry(entry.id) === undefined) continue
-      const fiber = entry.fiber
-      const fiberPhase = fiber === undefined ? null : FIBER_PHASES[fiber.state] ?? null
-      let diagnostic: string | undefined
-      if (fiber !== undefined && fiberPhase === 'failed') {
-        try {
-          await host(() => fiber.await())
-        } catch (error) {
-          diagnostic = error instanceof Error ? error.message : String(error)
-        }
-      }
-      out.push({ entryId: entry.id as PluginEntryId, moduleName: entry.options.name, enabled: !entry.disabled, fiberPhase, ...(diagnostic === undefined ? {} : { diagnostic }) })
-    }
-    return out
-  }
-
-  /** The rows of `slug`: the rows that registered it, and the rows whose row id names it. */
-  function rowsOfSlug(slug: string, rows: WidgetPluginRow[]): WidgetPluginRow[] {
-    const registered = new Set(Object.values(host(() => records.rowsOf(slug))))
-    return rows.filter((info) => registered.has(info.entryId) || slugOfEntry(info.entryId) === slug)
-  }
-
   /** The description of the live widget `slug`, or undefined when it ended after `list()`. */
   function describeLive(slug: string): WidgetDescription | undefined {
     try {
@@ -492,68 +425,46 @@ export function apply(ctx: Context): void {
   }
 
   /**
-   * fanout_query_blocks_writes: the plugin rows and the source folders of the widgets, cached, so the queries `widgets`
-   * and `widget`, which run after each change of a widget, do not read the Loader and the profile each time. A change of the plugin manager or of a fiber state drops the cache, and so does a new set of
-   * listed slugs. A state write changes none of these.
+   * fanout_query_blocks_writes: the source folders of the widgets, cached, so the queries `widgets` and `widget`, which
+   * run after each change of a widget, do not read the profile each time. A change of the plugin manager or of a fiber
+   * state drops the cache, and so does a new set of slugs. A state write changes none of these.
    */
-  let plugins: { key: string, value: Promise<{ rows: WidgetPluginRow[], sources: Map<string, string> }> } | undefined
-  const forget = (): void => { plugins = undefined }
+  let folders: { key: string, value: Promise<Map<string, string>> } | undefined
+  const forget = (): void => { folders = undefined }
   ctx.on('plugin-manager/changed', forget)
   ctx.on('internal/status', forget)
 
-  function pluginSnapshot(listed: readonly string[]): Promise<{ rows: WidgetPluginRow[], sources: Map<string, string> }> {
-    const key = [...listed].sort().join('\n')
-    if (plugins?.key === key) return plugins.value
-    const value = (async () => {
-      const rows = await widgetRows()
-      const slugs = new Set([...listed, ...rows.flatMap((info) => slugOfEntry(info.entryId) ?? [])])
-      const installer = ctx.get('widgetInstaller')
-      // widgets_query_cost: one read of the profile manifest for each snapshot, not one for each slug.
-      const sources = installer === undefined ? new Map<string, string>() : await host(() => installer.sources([...slugs]))
-      return { rows, sources }
-    })()
-    const entry = { key, value }
-    plugins = entry
+  function sourcesOf(slugs: readonly string[]): Promise<Map<string, string>> {
+    const key = slugs.join('\n')
+    if (folders?.key === key) return folders.value
+    const installer = ctx.get('widgetInstaller')
+    // widgets_query_cost: one read of the profile manifest for each snapshot, not one for each slug.
+    const entry = { key, value: installer === undefined ? Promise.resolve(new Map<string, string>()) : host(() => installer.sources(slugs)) }
+    folders = entry
     // A failed read is not kept: the next query reads again.
-    value.catch(() => { if (plugins === entry) plugins = undefined })
-    return value
+    entry.value.catch(() => { if (folders === entry) folders = undefined })
+    return entry.value
   }
 
-  /** The widgets of the tab: the listed slugs and the slugs of the widget rows, with no `main`. */
-  async function tabWidgets(): Promise<{ listed: Map<string, WidgetSummary>, rows: WidgetPluginRow[], sources: Map<string, string>, slugs: string[] }> {
-    const listed = new Map(ctx.widgets.list().map((summary) => [summary.slug, summary]))
-    const { rows, sources } = await pluginSnapshot([...listed.keys()])
-    const slugs = new Set([...listed.keys(), ...rows.flatMap((info) => slugOfEntry(info.entryId) ?? [])])
-    slugs.delete(widgetSlugs[0])
-    return { listed, rows, sources, slugs: [...slugs].sort() }
+  /** The widgets of the tab, with the status that `widget_list` also gives (`widget_reach.list`), and their source folders. */
+  async function tabWidgets(): Promise<{ standings: WidgetStanding[], sources: Map<string, string> }> {
+    const standings = await host(() => ctx.widgetRows.standings())
+    return { standings, sources: await sourcesOf(standings.map((standing) => standing.slug)) }
   }
 
   /** main_widget.refresh.tiles: the fields of the list. They need no storage read and no description of the widget. */
   async function describeAll(): Promise<MainWidget[]> {
-    const { listed, rows, sources, slugs } = await tabWidgets()
+    const { standings, sources } = await tabWidgets()
     // skins.old_pages: the page link and the record of each agent widget, read at each query, so a reload shows at once.
     // They are two small files of the slug folder: no package metadata, no plugin list, and no bundle list.
     const installer = ctx.get('widgetInstaller')
     const stale = installer === undefined ? new Set<string>() : await host(() => installer.stalePages([...sources.keys()]))
-    return slugs.map((slug): MainWidget => {
-      const summary = listed.get(slug)
-      const own = rowsOfSlug(slug, rows)
-      const turnedOff = own.length > 0 && own.every((info) => !info.enabled)
-      let status: MainWidgetStatus
-      if (summary?.off !== undefined) status = { kind: 'safe-mode', message: summary.off.message }
-      else if (summary?.failed !== undefined) status = { kind: 'failed', reason: summary.failed }
-      else if (summary !== undefined) status = { kind: 'live' }
-      else if (turnedOff) status = { kind: 'turned-off' }
-      else {
-        // A row that is on and has no entry: its plugin body failed, or it waits for a service.
-        const on = own.filter((info) => info.enabled)
-        status = { kind: 'failed', reason: on.map((info) => info.diagnostic ?? `the row ${rowOf(info).id} is ${info.fiberPhase ?? 'not running'} and did not register ${slug}`).join('; ') }
-      }
+    return standings.map(({ slug, status, summary, agent, turnedOff }): MainWidget => {
       return {
         slug,
         ...(summary === undefined ? {} : { title: summary.title }),
         status,
-        agent: sources.has(slug) || own.some((info) => AGENT_ROW.test(rowOf(info).id)),
+        agent: agent || sources.has(slug),
         ...(turnedOff ? { turnedOff: true as const } : {}),
         // The events route lists each entry of the runtime, also a failed one, so Electron main has its window. The runtime
         // reads the window data from memory at each query, so no cache can keep an old value.
@@ -568,10 +479,10 @@ export function apply(ctx: Context): void {
    * list with `unknown-widget`.
    */
   async function describeOne(slug: string): Promise<MainWidgetDetail> {
-    const { listed, rows, sources, slugs } = await tabWidgets()
-    if (!slugs.includes(slug)) return refuse('unknown-widget', `the Widgets tab lists no widget ${JSON.stringify(slug)}`)
-    const summary = listed.get(slug)
-    const live = summary !== undefined && summary.off === undefined && summary.failed === undefined ? describeLive(slug) : undefined
+    const { standings, sources } = await tabWidgets()
+    const standing = standings.find((item) => item.slug === slug)
+    if (standing === undefined) return refuse('unknown-widget', `the Widgets tab lists no widget ${JSON.stringify(slug)}`)
+    const live = standing.status.kind === 'live' ? describeLive(slug) : undefined
     const source = sources.get(slug)
     const [state, program] = await host(() => Promise.all([records.stateRecord(slug), records.programRecord(slug)]))
     return {
@@ -581,40 +492,27 @@ export function apply(ctx: Context): void {
       ...(program === undefined ? {} : { program: { rev: program.rev } }),
       ...(live === undefined ? {} : { actions: live.actions.map(({ returns: _returns, args, ...action }) => ({ ...action, args: args as JsonData })) }),
       ...(source === undefined ? {} : { source }),
-      rows: rowsOfSlug(slug, rows).map(rowOf),
+      rows: standing.rows.map(rowOf),
       look: host(() => records.windowData(slug)).look,
     }
   }
 
   /**
-   * Set each row of `slug` that is not `enabled` to `enabled` with the plugin manager. With the installer, the change runs
-   * in its queue, and the installer keeps the choice: a later install or reload of the slug keeps a Turn off.
+   * Turn `slug` on or off with `setEnabled` of the service `widgetRows`, which `widget_turn_on` also uses. With the
+   * installer, the change runs in its queue, and the installer keeps the choice: a later install or reload of the slug
+   * keeps a Turn off.
    */
-  async function setEnabled(slug: string, enabled: boolean): Promise<{ slug: string, rows: { id: string, application: ChangeResult['application'] }[] }> {
+  async function setEnabled(slug: string, enabled: boolean): Promise<{ slug: string, rows: WidgetRowChange[] }> {
     if (slug === widgetSlugs[0]) refuse('unknown-widget', 'the main widget can not turn itself off or on')
-    const manager = ctx.get('pluginManager')
-    if (manager === undefined) return refuse('unavailable', 'this host has no plugin manager')
-    // The rows are read in the queue, after each install or replace before this change.
-    const change = async (): Promise<{ id: string, application: ChangeResult['application'] }[]> => {
-      const targets = rowsOfSlug(slug, await widgetRows()).filter((info) => info.enabled !== enabled)
-      // A refusal inside the change: the installer stores nothing for it.
-      if (targets.length === 0) refuse('no-row', `no plugin row of ${slug} is ${enabled ? 'off' : 'on'}`)
-      const changed: { id: string, application: ChangeResult['application'] }[] = []
-      for (const info of targets) {
-        const result = await host(() => manager.setPluginEnabled(info.entryId, enabled))
-        if (result.application !== 'applied') {
-          const done = changed.length === 0 ? '' : `; ${changed.map((item) => item.id).join(', ')} changed`
-          refuse('change-failed', `the plugin manager did not turn ${rowOf(info).id} ${enabled ? 'on' : 'off'}: ${result.application}${done}`, {
-            diagnostics: result.error === undefined ? [] : [JSON.stringify(result.error)],
-          })
-        }
-        changed.push({ id: rowOf(info).id, application: result.application })
-      }
-      return changed
-    }
+    const change = (): Promise<WidgetRowChange[]> => ctx.widgetRows.setEnabled(slug, enabled)
     const installer = ctx.get('widgetInstaller')
-    const changed = installer === undefined ? await change() : await host(() => installer.turn(slug, !enabled, change))
-    return { slug, rows: changed }
+    try {
+      return { slug, rows: await host(() => installer === undefined ? change() : installer.turn(slug, !enabled, change)) }
+    } catch (error) {
+      if (!(error instanceof Error) || error.name !== 'WidgetRowsError') throw error
+      const { code, message, diagnostics } = error as WidgetRowsError
+      return refuse(code, message, { diagnostics })
+    }
   }
 
   async function remove(slug: string): Promise<{ slug: string, application: ChangeResult['application'] }> {

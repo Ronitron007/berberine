@@ -28,6 +28,8 @@ import { WindowError } from './window-error.ts'
 import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
+import { serviceObject } from './service-object.ts'
+import { WidgetRowsService } from './widget-rows.ts'
 import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
@@ -683,10 +685,8 @@ const errorText = (error: unknown): string => error instanceof Error ? error.mes
  * with `this` set to a proxy of Cordis for the caller context, so {@link runtimeOf} reads the service object behind it.
  */
 const runtimes = new WeakMap<object, Runtime>()
-/** The symbol under which a Cordis proxy of a service gives the service object (`symbols.original` of Cordis). */
-const ORIGINAL = Symbol.for('cordis.original')
 function runtimeOf(service: object): Runtime {
-  const runtime = runtimes.get((service as Record<symbol, object | undefined>)[ORIGINAL] ?? service)
+  const runtime = runtimes.get(serviceObject(service))
   if (runtime === undefined) throw new Error('widgets: the service has no runtime')
   return runtime
 }
@@ -1206,9 +1206,8 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * Wrap a route handler in the admission gate. A request that arrives after the runtime began
-   * to stop gets 503 `busy`, never a storage error. An admitted request runs to its answer before
-   * the domain closes.
+   * Wrap a route handler in the admission gate. A request that arrives after the runtime began to stop gets 503 `busy`,
+   * never a storage error. An admitted request runs to its answer before the domain closes.
    */
   function guarded(handler: (request: Request) => Promise<Response>): (request: Request) => Promise<Response> {
     return (request) => admit(() => handler(request)).catch(failure)
@@ -2364,8 +2363,10 @@ export function apply(ctx: Context, config: Config): void {
   }
   new WidgetsService(ctx, runtime, slotHelpers)
   new WidgetRecordsService(ctx, runtime)
+  new WidgetRowsService(ctx, { list, rowsOf, safeMode, held: (row) => isolation.held(row) })
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
 export * from './notes.ts'
 export * from './window-error.ts'
+export * from './widget-rows.ts'
