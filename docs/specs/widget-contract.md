@@ -60,6 +60,8 @@ The author writes one line for the widget and one line for each action. The code
 
 - It no longer gives `rev` or `state`.
 
+- Since 2026-12-23, an action that is only for the page has no `args` and no `returns` (`agent_fixes.describe`).
+
 ### Changes gives the state `contract.changes_tool`
 
 - `widget_changes` keeps its name and its log of changes. It gets an optional `slug`.

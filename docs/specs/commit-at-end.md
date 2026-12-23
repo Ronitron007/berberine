@@ -227,7 +227,7 @@ The same unit changes these next steps in `NEXT_STEP` of `deepwidgets/mcp/src/in
 
 | Code | New next step |
 |---|---|
-| `handler-error` | The action threw and stored nothing. Do not retry unchanged. Tell the user the message. |
+| `handler-error` | Replaced on 2026-12-23 by `agent_fixes.errors`. |
 | `timeout` | The action ran past its limit and stored nothing. A retry with the same requestId runs the action again. Read the state with widget_describe before you retry. |
 | `timeout-after-write` | The action ended, and its write was on the disk at its limit. The write landed at the rev in the error. A retry with the same requestId gives this answer again. Read the state with widget_describe before you start a new operation. |
 

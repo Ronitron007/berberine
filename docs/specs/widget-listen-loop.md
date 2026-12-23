@@ -37,7 +37,7 @@ The operator: a user should never know what `widget_await` is. When a widget tak
 
 Two short hints in `berberine/mcp/src/interact-guide.ts`, not recipes:
 
-- `LISTEN_HINT`: the rule of `listen_loop.ask`.
+- `LISTEN_HINT`: the rule of `listen_loop.ask`. Since 2026-12-23 it starts with the condition of `agent_fixes.listen`.
 - `SLOT_HINT`: if the agent must answer through the widget with controls or elements that it does not have, it draws them in the Slot. A widget with no Slot may need one, added with the mode `create`.
 
 They go in the `nextStep` of a successful `widget_install` and `widget_reload`. `widget_describe` gives `hint`: one line for a widget with a Slot ("draw there") or with none ("it may need one"), and `LISTEN_HINT`.
