@@ -46,7 +46,7 @@
  *   logs a line too;
  * - a bundle with no page/ installs with the host gates only. The page link goes, and the builds stay.
  * One way to make a widget (agent_library.guide.one_way), in the CLI host:
- * - berberine_modes lists interact, create, and window. widget_template gives six files, src/index.ts first: the fixed
+ * - berberine_modes lists interact, create, window, and memory. widget_template gives six files, src/index.ts first: the fixed
  *   files of the template, an example child with the catalog <slug>@1, an example library that extends the shell
  *   library, and catalog set in src/index.ts;
  * - a bundle from widget_template, with no change, passes each gate;
@@ -770,8 +770,8 @@ async function templateBundle(call, slug, dir, { catalog = true } = {}) {
 }
 
 /**
- * One way to make a widget (agent_library.guide.one_way) in the CLI host. berberine_modes lists interact, create, and
- * window. widget_template gives six files with catalog set, and the bundle passes each page gate. An old key
+ * One way to make a widget (agent_library.guide.one_way) in the CLI host. berberine_modes lists interact, create,
+ * window, and memory. widget_template gives six files with catalog set, and the bundle passes each page gate. An old key
  * modes.library false does nothing: the page installs and reloads, and a bundle with no page/ installs with the host
  * gates only.
  */
@@ -780,7 +780,7 @@ async function libraryPart(call, slugs) {
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
   const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('berberine_modes')).body?.modes ?? []
-  check('berberine_modes lists interact, create, and window, and no mode library',
+  check('berberine_modes lists interact, create, window, and memory, and no mode library',
     JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && modes.every((mode) => mode.on === true),
     JSON.stringify(modes))
 
