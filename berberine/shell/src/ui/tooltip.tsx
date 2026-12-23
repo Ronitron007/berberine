@@ -1,9 +1,6 @@
 import { Tooltip as TooltipRoot, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 
-// berberine `kit_components.base`: one closed Tooltip on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). It takes the
-// place of the native `title`, which a keyboard can not open. The props are ours (`ui_sdk.surface`).
-
 export interface TooltipProps {
   /** A few plain words. The text names a control with only an icon, and describes any other control. */
   text: string;

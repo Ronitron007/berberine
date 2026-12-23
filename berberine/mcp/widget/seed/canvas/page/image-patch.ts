@@ -1,11 +1,5 @@
-/**
- * Image import under the page policy (`canvas.page`). Quickdraw 0.3.0 reads a pasted or dropped image with
- * `img.src = URL.createObjectURL(blob)` (its `readImage`), and the policy `img-src 'self' data:` blocks `blob:`.
- * This replaces `Editor.prototype.importImageBlobs` with the same steps on a `FileReader` data URL.
- */
 import { Editor, newId } from '@quickdrawjs/react'
 
-/** The longest side of an imported image, in pixels. A larger image is scaled down before it goes into the record. */
 const MAX_SIDE = 2048
 
 async function readImage(blob: Blob): Promise<{ src: string, w: number, h: number }> {

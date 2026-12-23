@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createNotes, NOTES_MAX, type NotesTable, type WidgetNote } from '../src/notes.ts'
 
-/** A table with a write that takes a turn of the event loop, as the storage does. */
 function fakeTable(): NotesTable {
   const records = new Map<string, { notes: WidgetNote[] }>()
   const later = (work: () => void): Promise<void> => new Promise((resolve) => { setImmediate(() => { work(); resolve() }) })

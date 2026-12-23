@@ -1,9 +1,7 @@
-/** One-way connections between live widget registrations. */
 import { isDeepStrictEqual } from 'node:util'
 import type { Subscription } from './composable/subscriptions.ts'
 import type { WidgetChange } from './index.ts'
 
-/** Include both live and standby definitions so promotion cannot complete a cycle. */
 export function checkCycles(target: string, links: readonly Subscription[], dependencies: (slug: string) => readonly Subscription[]): void {
   const pending = links.map((link) => link.source)
   const seen = new Set<string>()
@@ -22,7 +20,6 @@ interface Host {
   warn(message: string, error: unknown): void
 }
 
-/** One read and delivery at a time per link. Writes only schedule work, never wait for their subscribers. */
 export function subscribe(host: Host, target: string, { source, query, mutation }: Subscription): () => void {
   let stopped = false
   let dirty = false

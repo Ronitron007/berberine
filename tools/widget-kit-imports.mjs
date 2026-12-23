@@ -1,13 +1,4 @@
 #!/usr/bin/env node
-/**
- * The import boundary of the widget page (`agent_library.main_split`, `agent_library.rules`).
- * Exit 0 only when:
- * - each import of the core (berberine/widget-kit/src) is a file inside the core, or one of CORE_PACKAGES.
- *   Thus the core imports no component library, no shell file, and no `library.tsx`.
- * - the shell (berberine/shell/src and scripts) reaches the core only through the bare name `@berberine/widget-kit`.
- * - the shell entry imports `@berberine/widget-kit`.
- * Before it reads the files, the check runs itself on two bad files and exits 1 if it does not find them.
- */
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import ts from 'typescript'
@@ -18,17 +9,14 @@ const SHELL = [join(ROOT, 'berberine', 'shell', 'src'), join(ROOT, 'berberine', 
 const SHELL_ENTRY = join(ROOT, 'berberine', 'shell', 'src', 'main.tsx')
 const KIT = '@berberine/widget-kit'
 
-/** The packages that the core may import. None of them is a component library. */
 const CORE_PACKAGES = new Set(['react', 'react/jsx-runtime', 'react-dom/client', '@openuidev/react-lang'])
 
 const inside = (dir, file) => file === dir || file.startsWith(dir + sep)
 
-/** The import specifiers of one source text: static, dynamic, `export ... from`, and side-effect imports. */
 function specifiers(text) {
   return ts.preProcessFile(text, true, true).importedFiles.map((file) => file.fileName)
 }
 
-/** The problems of one core file. */
 function coreProblems(file, text) {
   return specifiers(text).flatMap((spec) => {
     if (spec.startsWith('.')) {
@@ -39,7 +27,6 @@ function coreProblems(file, text) {
   })
 }
 
-/** The problems of one shell file. */
 function shellProblems(file, text) {
   return specifiers(text).flatMap((spec) => {
     if (spec.startsWith('.')) {
@@ -57,7 +44,6 @@ function files(dir) {
     .map((entry) => join(entry.parentPath, entry.name))
 }
 
-// The self-test: a core file that imports the default library, and a shell file that imports the core by path.
 const selfTest = [
   coreProblems(join(CORE, 'index.tsx'), "import { widgetLibrary } from '../../shell/src/library.tsx'"),
   coreProblems(join(CORE, 'index.tsx'), "import { Button } from '@radix-ui/react-slot'"),

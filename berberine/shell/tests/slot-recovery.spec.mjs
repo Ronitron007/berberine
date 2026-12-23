@@ -1,13 +1,3 @@
-/**
- * The recovery of a slot page (composable slot, unit slot.page, S8). The check mounts the real core of the widget kit
- * with a stub host, on the harness of `reread-fade.spec.mjs`: the real stream and the real program fetch, with no new
- * mount API. The program of the page reads `get`, and its component gives the answer to `useSlotPorts` and `SlotFrame`.
- * The page starts on a saved drawing with a Knob. Then the host fails as a quarantined widget does: the stream sends
- * `hello` with `programRev: -1`, and `/program` and `/call` answer 503. Then a healthy `hello` comes with the same
- * drawing `rev` and no `draw` of an agent. The stored controls must show again and work: a drag of the Knob sends one
- * `set` to the host. The second case runs the same while the page of an `openGate` widget is hidden, and then shows it.
- * Run: corepack pnpm exec vitest run --root berberine/shell tests/slot-recovery.spec.mjs
- */
 import { act, createElement as h } from 'react'
 import { defineComponent, Renderer } from '@openuidev/react-lang'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -31,9 +21,7 @@ const Rack = defineComponent({
 const library = widgetLibrary.extend({ components: { add: [{ component: Rack, slots: ['Card.children'] }] } })
 const child = ({ root, children }) => h(Renderer.Root, { ...root, library }, children)
 
-/** The stored state of the host: one saved drawing at slot rev 7. */
 let host
-/** The stream of the page. */
 let stream
 
 beforeEach(() => {
@@ -85,7 +73,6 @@ function pointer(type, y) {
   Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, isPrimary: { value: true } })
   return event
 }
-/** Drag the knob from 20 to 50, and let go. */
 async function drag() {
   const target = knob()
   for (const [type, y] of [['pointerdown', 500], ['pointermove', 455], ['pointerup', 455], ['lostpointercapture', 455]]) {
@@ -101,14 +88,12 @@ async function start(openGate) {
   await frame({ type: 'hello', rev: 3, programRev: 1 })
   await vi.waitFor(() => { expect(knob()).not.toBeNull() })
 }
-/** The host fails as a quarantined widget does. The core tries the program 4 times over about 4 s, and shows the error. */
 async function fail() {
   host.healthy = false
   await frame({ type: 'hello', rev: 3, programRev: -1 })
   await vi.waitFor(() => { expect(document.querySelector('[data-brne=state-error]')).not.toBeNull() }, { timeout: 8000, interval: 100 })
   expect(knob()).toBeNull()
 }
-/** The stored controls show again with the same drawing rev, and a drag sends one set. */
 async function works() {
   await vi.waitFor(() => { expect(knob()).not.toBeNull() })
   expect(host.state.slots.main.rev).toBe(7)

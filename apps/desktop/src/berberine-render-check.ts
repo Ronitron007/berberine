@@ -1,64 +1,36 @@
-/**
- * berberine render check (`agent_library.build_gate.render` in `docs/specs/agent-library.md`).
- * The Host asks for it over its IPC channel after it built the page of a widget bundle. Electron main loads the
- * built page in a hidden window of the widget size, 320 by 300, at a route that serves only the check:
- * `dsh-app://widget-check/widget/<slug>/`. The same origin answers the page channel from the test run of the Host
- * gates: the program with the catalog of the widget, and the answer of each query. The page never reaches the live
- * Host.
- * The check fails when a component throws, when the page does not reach `ready` in time, when a page-state box
- * lost a `brne-core` style, or when the page has another catalog than the widget (`agent_library.guide.catalog`).
- * A body with no height and content wider than the window are warnings.
- * @module berberine-render-check
- */
 import { isAbsolute } from 'node:path'
 import type { BrowserWindow } from 'electron'
 import { isCheckBuild, servePageFile } from './berberine-page-path.ts'
 
-/** The host name of the check route. A live widget page has the widget origin of its slug (`berberine-origin.ts`). */
 export const RENDER_CHECK_HOST = 'widget-check'
 
 const WIDTH = 320
 const HEIGHT = 300
-/** The page must reach `ready` in this time after its load. */
 const READY_LIMIT_MS = 10_000
-/** The limit of one whole check: the load, `ready`, the settle time, and the probe. The Host waits 45 s. */
 const CHECK_LIMIT_MS = 15_000
-/** The wait after `ready`, so the query answers render and a component that throws on its data has thrown. */
 const SETTLE_MS = 400
 const POLL_MS = 100
 const MAX_LINES = 5
 
-/** The slug pattern of the Host runtime (`berberine/widgets/src/index.ts`). */
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/u
 
-/** One query answer of the test run. */
 export type RenderAnswer = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly message: string }
 
-/** The check that the Host asks for (`RenderCheckRequest` of `berberine/mcp/src/page-gate.ts`). */
 export interface RenderCheckJob {
   readonly slug: string
-  /** The absolute folder of the built page while the gates run: `<profile>/berberine-widgets/<slug>/page-<hash>.tmp`. */
   readonly pageDir: string
   readonly program: string
-  /** The catalog of the widget definition. The core of the page refuses the program when its own catalog differs. */
   readonly catalog: string
   readonly answers: Readonly<Record<string, RenderAnswer>>
-  /** The `brne-core` block of the template. */
   readonly coreCss: string
 }
 
-/** The answer to the Host. Each diagnostic starts with its code. */
 export interface RenderCheckResult {
   readonly ok: boolean
   readonly diagnostics: readonly string[]
   readonly warnings: readonly string[]
 }
 
-/**
- * Parse a check from the Host IPC channel at the boundary.
- * @param value - the `check` field of the IPC message.
- * @returns the check, or undefined when the shape is wrong.
- */
 export function parseRenderCheckJob(value: unknown): RenderCheckJob | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const job = value as Record<string, unknown>
@@ -77,14 +49,12 @@ export function parseRenderCheckJob(value: unknown): RenderCheckJob | undefined 
   return { slug, pageDir, program, catalog, answers: parsed, coreCss }
 }
 
-/** The diagnostics of the core in the page (`window.__dw` of `@berberine/widget-kit`). */
 interface PageDiagnostics {
   readonly catalog?: unknown
   readonly state?: unknown
   readonly errors?: unknown
 }
 
-/** What the probe script gives. */
 interface ProbeResult {
   readonly dw: PageDiagnostics | null
   readonly height: number
@@ -93,12 +63,6 @@ interface ProbeResult {
   readonly lost: readonly string[]
 }
 
-/**
- * The probe: the page-state boxes of the core, once in the page and once in a shadow root with only the `brne-core`
- * block. Each box compares the computed values of the properties that `brne-core` sets on it. These values do not
- * depend on the layout, so a style of the agent that only moves a box does not fail the check.
- * @param coreCss - the `brne-core` block of the template.
- */
 function probeScript(coreCss: string): string {
   const boxes = [
     { probe: 'brne-surface', props: ['background-color', 'border-top-left-radius', 'padding-top', 'padding-left', 'box-sizing'] },
@@ -146,18 +110,12 @@ function probeScript(coreCss: string): string {
 const delay = (ms: number): Promise<void> => new Promise((done) => { setTimeout(done, ms) })
 const json = (status: number, body: unknown): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 
-/** Runs one render check at a time, and serves the check route of the running check. */
 export class DesktopRenderCheck {
   private job: RenderCheckJob | undefined
   private queue: Promise<unknown> = Promise.resolve()
   private stopped = false
   private window: BrowserWindow | undefined
 
-  /**
-   * Run one check after the checks before it.
-   * @param job - the check from the Host.
-   * @returns the result for the Host. It never rejects.
-   */
   run(job: RenderCheckJob): Promise<RenderCheckResult> {
     const next = this.queue.then(() => this.check(job)).catch((error: unknown): RenderCheckResult => ({
       ok: false, diagnostics: [`load-failed: ${error instanceof Error ? error.message : String(error)}`], warnings: [],
@@ -166,16 +124,11 @@ export class DesktopRenderCheck {
     return next
   }
 
-  /** Stop at app quit: the running check ends with its window. */
   stop(): void {
     this.stopped = true
     if (this.window !== undefined && !this.window.isDestroyed()) this.window.destroy()
   }
 
-  /**
-   * Answer one request of the check route. Only the page and the page channel of the running check answer.
-   * @param request - a request to `dsh-app://widget-check/`.
-   */
   async handle(request: Request): Promise<Response> {
     const job = this.job
     if (job === undefined) return new Response(null, { status: 404 })
@@ -186,16 +139,13 @@ export class DesktopRenderCheck {
     if (!url.pathname.startsWith(base) || !['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 })
     let path: string
     try { path = decodeURIComponent(url.pathname.slice(base.length)) } catch { return new Response(null, { status: 400 }) }
-    // Each link resolves, and a file outside the folder of the slug is refused.
     return servePageFile(request, job.pageDir, path, true)
   }
 
-  /** The page channel from the test run: the program, the query answers, and a stream that says only `hello`. */
   private async api(job: RenderCheckJob, route: string, request: Request): Promise<Response> {
     if (route === 'program' && request.method === 'GET') return json(200, { rev: 0, text: job.program, catalog: job.catalog })
     if (route === 'stream' && request.method === 'GET') {
       const hello = new TextEncoder().encode(`data: ${JSON.stringify({ type: 'hello', rev: 0, programRev: 0 })}\n\n`)
-      // The stream stays open, so the page does not open it again. It ends with the window.
       const stream = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(hello) } })
       return new Response(stream, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } })
     }
@@ -213,7 +163,6 @@ export class DesktopRenderCheck {
   private async check(job: RenderCheckJob): Promise<RenderCheckResult> {
     if (this.stopped) return { ok: false, diagnostics: ['load-failed: the app is quitting'], warnings: [] }
     this.job = job
-    // Lazy-import `electron` so plain-Node packaging scripts (`smoke-runtime.ts`) can import `host-process.ts` (`parseRenderCheckJob`).
     const { BrowserWindow } = await import('electron')
     const window = new BrowserWindow({
       width: WIDTH,
@@ -233,9 +182,6 @@ export class DesktopRenderCheck {
     window.webContents.on('render-process-gone', (_event, details) => { gone = details.reason })
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
     window.webContents.on('will-navigate', (event) => { event.preventDefault() })
-    // One deadline holds the load and the judge. A page that never yields (a loop at the top level) holds its
-    // renderer, so `loadURL` and `executeJavaScript` never settle. At the deadline the window and its renderer end,
-    // and the next check of the queue can run.
     let timer: ReturnType<typeof setTimeout> | undefined
     const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CHECK_LIMIT_MS) })
     const work = (async (): Promise<RenderCheckResult> => {
@@ -245,7 +191,6 @@ export class DesktopRenderCheck {
     try {
       const outcome = await Promise.race([work, late])
       if (outcome !== 'late') return outcome
-      // The work stays pending or rejects when its window goes; its result is not used.
       work.catch(() => undefined)
       const detail = [...new Set(errors)].slice(0, MAX_LINES).join(' | ')
       return { ok: false, diagnostics: [`not-ready: the page did not load and reach ready in ${String(CHECK_LIMIT_MS)} ms. A loop or a long synchronous job holds the page${detail === '' ? '' : `: ${detail}`}`], warnings: [] }
@@ -280,7 +225,6 @@ export class DesktopRenderCheck {
     const pageErrors = Array.isArray(probe.dw?.errors) ? probe.dw.errors.filter((item): item is string => typeof item === 'string') : []
     const thrown = uncaught()
     const diagnostics: string[] = []
-    // React and the page log one error more than once.
     const detail = [...new Set(errors)].slice(0, MAX_LINES).join(' | ')
     const pageCatalog = probe.dw?.catalog
     if (typeof pageCatalog === 'string' && pageCatalog !== job.catalog) {

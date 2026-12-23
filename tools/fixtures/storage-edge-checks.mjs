@@ -1,13 +1,3 @@
-/**
- * Regression checks for PR #387 storage edge cases (invoked by `tools/widgets-storage-migrate.mjs`):
- * 1. Paused first-use `open('wx')` same-process lock race (POSIX fcntl drop guard).
- * 2. Duplicate backend registration failure cleanup + same-process remount + external lock probe.
- * 3. Overlapping legacy `JsonStorageBackend` writes before and after staging rename (`legacy-conflict`).
- * 4. Malformed leftover `widgets.json` beside an already-marked DB (`skipped-marked`).
- * 5. A known divergence at `widgets.json` refuses each restart until it is moved aside.
- * 6. A cutover that stops after the staging rename: matching, divergent, and uncommitted stages.
- * 7. Corrupt `widgets.db` startup readiness failure, lock release, and recovery after repair.
- */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
@@ -58,7 +48,6 @@ async function withFsHook(method, wrap, work) {
   }
 }
 
-/** Publish `sample` at rev 1 through the real legacy backend. Gives the call that publishes a later rev. */
 async function publishRev1(old) {
   const unit = await old.kv.open({ name: 'widgets', version: 1, tables: ['state', 'program', 'requests', 'windows'], hasGlobal: false, layout: 'single' })
   const put = (n) => unit.putRecord('state', 'sample', { rev: n, data: { count: n } })
@@ -236,7 +225,6 @@ async function migrateOutcome(home) {
   }
 }
 
-/** Publish rev 1, then stop the first migration in `method` with a thrown error, as a killed host would. */
 async function interruptedCutover(ctx, name, method, stop) {
   const home = await ctx.homeOf(name)
   const dir = join(home, 'storages')
@@ -311,7 +299,6 @@ async function testAbandonedDivergentStage(ctx) {
 async function testAbandonedUncommittedStage(ctx) {
   const lost = await interruptedCutover(ctx, 'stage-uncommitted', 'rename', stopAfterStaging(false))
   for (const suffix of ['', '-wal', '-shm']) await fs.rm(lost.dbPath + suffix, { force: true })
-  // A put-back that stopped after its link leaves the same bytes at both names.
   for (const name of await stagesIn(lost.dir)) await fs.link(join(lost.dir, name), lost.jsonPath)
   const halfway = await migrateOutcome(lost.home)
   await fs.rename(lost.backupPath, join(lost.dir, 'widgets.json.migrating-1-lost'))

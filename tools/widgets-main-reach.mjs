@@ -1,10 +1,3 @@
-/**
- * The reach part of `tools/widgets-main.mjs` (`widget_reach.checks`): `widget_list` gives each widget with its status,
- * each tool gives `widget-off` for a widget that the user turned off, and `widget_turn_on` turns it on for good. It
- * starts the host again in the normal way, with a quarantine, and in safe mode, and it ends with a host in safe mode.
- * This module is not a check by itself.
- * @module tools/widgets-main-reach
- */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
@@ -13,14 +6,12 @@ const ONE = 'reach-one'
 const TWO = 'reach-two'
 const GHOST = 'reach-ghost'
 const ABOUT = 'A widget for a check of berberine.'
-/** The widgets of the timing step, with ONE, TWO, sample, and the second widget of the main check. */
 const LISTED = 20
 const LIST_LIMIT_MS = 50
 
 const codeOf = (answer) => answer.isError ? answer.body?.error?.code : 'ok'
 const stepOf = (answer) => answer.body?.error?.nextStep ?? ''
 
-/** Each tool of `widget_reach.errors`, called for `slug`. */
 async function eachTool(call, slug) {
   const since = (await call('widget_changes')).body?.cursor
   const inputs = {
@@ -37,7 +28,6 @@ async function eachTool(call, slug) {
   return answers
 }
 
-/** widget_reach.checks: the list, the errors, and the Turn on, in one host start. TWO is off at the end. */
 async function turnOnPart({ call, route, waitRows, check, install, settingsFile, turnedOff }) {
   const rowOf = async (slug) => (await call('widget_list')).body?.widgets?.find((widget) => widget.slug === slug)
   await call('widget_call', { slug: ONE, action: 'add', args: { by: 4 }, requestId: 'reach-1' })
@@ -76,7 +66,6 @@ async function turnOnPart({ call, route, waitRows, check, install, settingsFile,
     codeOf(refused) === 'mode-off' && codeOf(panel) === 'widget-off' && !stepOf(panel).includes('widget_turn_on') && stepOf(panel).includes('panel') && turnedOff().includes(ONE),
     JSON.stringify({ refused: refused.body, panel: panel.body, turnedOff: turnedOff() }))
 
-  // Two calls at the same time: the second one finds no row to turn on in the queue, and gives the row too.
   const [on, twin] = await Promise.all([call('widget_turn_on', { slug: ONE }), call('widget_turn_on', { slug: ONE })])
   const read = await call('widget_call', { slug: ONE, action: 'get' })
   const after = (await call('widget_changes', { slug: ONE })).body
@@ -101,7 +90,6 @@ async function turnOnPart({ call, route, waitRows, check, install, settingsFile,
     && /widget_turn_on/.test(reinstalled.body.nextStep ?? '') && (await rowOf(TWO))?.status === 'off', JSON.stringify(reinstalled.body?.error ?? reinstalled.body?.nextStep))
 }
 
-/** widget_reach.checks: widget_list with 20 widgets, one half of the added ones off, answers in at most 50 ms at the median. */
 async function listTimePart({ call, route, check, install }) {
   const count = (await call('widget_list')).body.widgets.length
   const added = Array.from({ length: Math.max(0, LISTED - count) }, (_, index) => `reach-list-${String(index)}`)
@@ -121,10 +109,6 @@ async function listTimePart({ call, route, check, install }) {
   for (const slug of added) await route('main', 'remove', { slug })
 }
 
-/**
- * @param {object} t route, waitRows, body, and check of the main check; connect gives an MCP client; restart starts the
- *   host again with more environment keys; inHost runs code in the host; home and work are its folders.
- */
 export async function reachPart({ connect, restart, inHost, route, waitRows, body, check, home, work }) {
   let client
   const call = async (name, args = {}) => {
@@ -153,14 +137,12 @@ export async function reachPart({ connect, restart, inHost, route, waitRows, bod
   await turnOnPart({ call, route, waitRows, check, install, settingsFile: join(home, 'berberine', 'settings.json'), turnedOff })
   await listTimePart({ call, route, check, install })
 
-  // A host start: the Turn on stays, and so does the Turn off.
   await start({})
   const rows = await waitRows((items) => items.get(ONE)?.status?.kind === 'live')
   const kept = (await call('widget_list')).body?.widgets ?? []
   check('after a host start, the widget that widget_turn_on turned on is on, and the other one is off',
     kept.find((widget) => widget.slug === ONE)?.status === 'on' && kept.find((widget) => widget.slug === TWO)?.status === 'off', JSON.stringify(kept))
 
-  // A quarantine of both widgets, as a crash record writes it: with no hash, it holds each version of the files.
   const quarantineFile = join(home, 'berberine', 'quarantine.json')
   const ids = await Promise.all([ONE, TWO].map(async (slug) => (await route('main', 'widget', { slug })).body?.result?.rows?.[0]?.entryId))
   writeFileSync(quarantineFile, JSON.stringify([ONE, TWO].map((slug, index) => ({ row: ids[index], slugs: [slug], reason: 'the check stopped it', at: Date.now(), root: null, hash: null }))))

@@ -1,17 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of SQLite routing and pre-startup migration on a real Electron 44.7.0 host (`perf_storage.route`).
- * Exercises only public HTTP and MCP contracts (no inspector backdoors).
- * Run `corepack pnpm run build:artifacts` first. Verifies:
- * 1. Fresh Electron host creates `storages/widgets.db` (WAL) and no `storages/widgets.json`.
- * 2. 1,000 sequential small widget writes alongside a 5 MB sibling complete with median < 1 ms and 0 drops.
- * 3. A second Electron host started on the same `$BERBERINE_HOME` logs `writer-held`, does not serve
- *    widget routes with 200, and leaves the first host able to write cleanly.
- * 4. Legacy `storages/widgets.json` upgrades automatically on host boot into `widgets.db` + `widgets.json.migrated`,
- *    preserving state and window records.
- * 5. A `widgets.db` with no table `notes` opens on a host, and a note stays through a host start (`contract.notes`).
- * Prints `widgets-storage-bench: pass` and exits 0 only when every check passes.
- */
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync } from 'node:fs'
@@ -295,7 +282,6 @@ async function testLegacyUpgradeOnBoot(sampleDefaultProgram) {
   await testNoNotesTable(home, dbPath)
 }
 
-/** `widget_describe` of sample, after an optional `widget_memory` add. */
 async function sampleNotes(host, text) {
   const mcp = await connectMcp(host.base)
   try {
@@ -306,7 +292,6 @@ async function sampleNotes(host, text) {
   }
 }
 
-/** contract.notes: a database from before the notes has no table `notes`. */
 async function testNoNotesTable(home, dbPath) {
   const db = new DatabaseSync(dbPath)
   db.exec('DROP TABLE u_widgets_notes')

@@ -1,11 +1,3 @@
-/**
- * Settings… of a dock item (spec dock, part dock.window.menu). Electron main dispatches the DOM event
- * `berberine-panel-detail` with the slug in the page of main. The Panel then shows its first tab, the Widgets tab, and
- * the Widgets tab opens the detail of the slug. The filter clears, so it can not hide the detail. A slug that is not in
- * the list yet opens when it comes, and a Back of the operator ends that wait. Electron main sends the event again until
- * its script finds the detail, because the board mounts after the first show of the panel (`berberine-panel-detail.ts`).
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -32,7 +24,6 @@ afterEach(() => {
   mounted = undefined
 })
 
-/** A tool provider that never answers: the detail shows its loading state, which is enough here. */
 const tools = { callTool: () => new Promise(() => {}) }
 const widget = (slug) => ({ slug, title: `Widget ${slug}`, status: { kind: 'live' }, agent: false })
 
@@ -67,11 +58,9 @@ describe('dock.window.menu: Settings… opens the detail of the widget', () => {
     expect(openSlugs(node)).toEqual(['w5'])
     expect(node.querySelector('[data-slug=w5]').hidden).toBe(false)
     expect(node.querySelector('[data-brne=detail-back]')).not.toBeNull()
-    // After Back, the row of the widget shows in the list: the filter is empty.
     act(() => { node.querySelector('[data-brne=detail-back]').click() })
     expect(node.querySelector('[data-slug=w5]').hidden).toBe(false)
     ask('w5')
-    // A second ask moves the detail to the other widget.
     ask('w7')
     expect(openSlugs(node)).toEqual(['w7'])
   })

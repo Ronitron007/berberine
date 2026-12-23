@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the widget runtime (unit widget.runtime_core).
- * It boots the CLI host (web profile) on free loopback ports, checks each line of
- * widget_mvp.runtime.contract and widget_mvp.runtime.routes, restarts the host once,
- * and checks that a replayed requestId runs once.
- * Prints `widgets-runtime: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- * In-host calls (register, setProgram, update, the conflict) go over the host inspector,
- * with the Loader lookup of tools/smoke-desktop.mjs.
- */
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -51,8 +41,6 @@ function portFree(port) {
     server.listen(port, '127.0.0.1', () => server.close(() => resolve(true)))
   })
 }
-
-// ---- host process ----
 
 async function startHost(port, inspectPort) {
   for (const p of [port, inspectPort]) if (!(await portFree(p))) throw new Error(`port ${String(p)} is taken`)
@@ -97,7 +85,6 @@ async function startHost(port, inspectPort) {
   return { base, cookie, api, getJson, post, stop, inspector }
 }
 
-// ---- inspector: Loader lookup as in tools/smoke-desktop.mjs ----
 function cdpSession(url) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url)
@@ -148,7 +135,6 @@ async function connectInspector(inspectPort) {
     functionDeclaration: 'function () { if (this.length !== 1) throw new Error("Loader instances " + this.length); globalThis.__widgetsCheck = { loader: this[0] } }',
   })
   return {
-    /** Evaluate an async function body in the host; `wc` is the check scratch object. */
     async run(body) {
       const reply = await session.send('Runtime.evaluate', {
         expression: pinnedExpression(`(async (wc) => { ${body} })(globalThis.__widgetsCheck)`),
@@ -160,8 +146,6 @@ async function connectInspector(inspectPort) {
     close() { session.close() },
   }
 }
-
-// ---- server-sent events ----
 
 function openStream(host, path) {
   const frames = []
@@ -213,9 +197,6 @@ async function waitFor(test, ms = 10_000) {
   return false
 }
 
-// ---- the checks ----
-
-/** The in-host check widget: actions that probe the queue, the timeout, and the errors. */
 const CHECK_WIDGET = `
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   wc.def = {
@@ -258,7 +239,6 @@ async function firstHost(host) {
   const hello = await stream.next((f) => f.type === 'hello')
   check('slug stream: first frame hello { rev, programRev }', stream.frames[0]?.type === 'hello' && hello.rev === 0 && hello.programRev === 1, JSON.stringify(hello))
 
-  // 10 parallel add calls give +10.
   const adds = await Promise.all(Array.from({ length: 10 }, () => host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 } })))
   const got = await host.post('/api/widgets/sample/call', { action: 'get' })
   check('sample: 10 parallel add calls give +10', adds.every((a) => a.status === 200 && a.body.ok) && got.body.result.count === 10 && got.body.rev === 10, `count=${String(got.body?.result?.count)} rev=${String(got.body?.rev)}`)
@@ -282,12 +262,10 @@ async function firstHost(host) {
   const checkStream = openStream(host, '/api/widgets/check/stream')
   await checkStream.next((f) => f.type === 'hello')
 
-  // The queue: read-wait-write handlers lose updates without it.
   await Promise.all(Array.from({ length: 10 }, () => host.post('/api/widgets/check/call', { action: 'add' })))
   const n = (await host.post('/api/widgets/check/call', { action: 'get' })).body.result.n
   check('queue: 10 parallel read-wait-write add calls give +10', n === 10, `n=${String(n)}`)
 
-  // The timeout: 504, w.signal aborted, and the later write refused.
   const late = await host.post('/api/widgets/check/call', { action: 'late' })
   await sleep(700)
   const afterLate = (await host.post('/api/widgets/check/call', { action: 'get' })).body.result.n
@@ -295,14 +273,12 @@ async function firstHost(host) {
   check('timeout: 504 timeout', late.status === 504 && late.body.error?.code === 'timeout', JSON.stringify(late.body))
   check('timeout: w.signal aborted and the later write is refused', lateFacts.aborted === true && lateFacts.late === 'timeout' && afterLate === 10, `late=${String(lateFacts.late)} aborted=${String(lateFacts.aborted)} n=${String(afterLate)}`)
 
-  // The timeout also refuses a later ctx.widgets.update of that call (not only w.update).
   const leak = await host.post('/api/widgets/check/call', { action: 'leak' })
   await sleep(700)
   const afterLeak = (await host.post('/api/widgets/check/call', { action: 'get' })).body.result.n
   const leakFact = await host.inspector.run('return wc.leak')
   check('timeout: a later ctx.widgets.update of the call is refused', leak.status === 504 && leakFact === 'timeout' && afterLeak === 10, `status=${String(leak.status)} leak=${String(leakFact)} n=${String(afterLeak)}`)
 
-  // busy: a job that waits longer than its timeout fails and does not run.
   const slow = host.post('/api/widgets/check/call', { action: 'slow' })
   await sleep(50)
   const quick = await host.post('/api/widgets/check/call', { action: 'quick' })
@@ -310,7 +286,6 @@ async function firstHost(host) {
   const afterBusy = (await host.post('/api/widgets/check/call', { action: 'get' })).body.result
   check('busy: 503 busy and the job did not run', quick.status === 503 && quick.body.error?.code === 'busy' && afterBusy.slow === true && afterBusy.quick === undefined, `${String(quick.status)} ${JSON.stringify(afterBusy)}`)
 
-  // Error codes and their statuses.
   const boom = await host.post('/api/widgets/check/call', { action: 'boom' })
   check('handler-error 500', boom.status === 500 && boom.body.error?.code === 'handler-error', JSON.stringify(boom.body))
   const unknownAction = await host.post('/api/widgets/sample/call', { action: 'nope' })
@@ -335,7 +310,6 @@ async function firstHost(host) {
   check('3 parallel calls with one requestId run once; two are replayed', parallel.after === parallel.before + 1 && parallel.replayed === 2 && new Set(parallel.revs).size === 1, JSON.stringify(parallel))
   await definitionChecks(host, check)
 
-  // update() and setProgram() from a plugin, the change feed, and the program frame.
   const cursor = await host.inspector.run(`return wc.ctx.widgets.cursor()`)
   const updated = await host.inspector.run(`return wc.ctx.widgets.update('sample', (s) => ({ count: s.count + 100 }), { by: 'check-timer' })`)
   const changes = await host.inspector.run(`return wc.ctx.widgets.changes(${JSON.stringify(cursor)})`)
@@ -346,7 +320,6 @@ async function firstHost(host) {
   const programAfter = await host.getJson('/api/widgets/sample/program')
   check('slug stream: program { rev }', setProgram?.rev === 2 && programFrame?.rev === 2 && programAfter.body.text === 'root = Card([])', JSON.stringify(programFrame))
 
-  // removed: the owner fiber ends.
   await host.inspector.run('await wc.fiber.dispose()')
   const removed = await checkStream.next((f) => f.type === 'removed')
   const ended = await Promise.race([checkStream.done, sleep(2_000).then(() => 'still open')])
@@ -355,7 +328,6 @@ async function firstHost(host) {
   check('slug stream: removed, then the stream ends and the routes go', removed !== null && ended === 'ended' && goneRoute.status === 404, `stream=${ended} route=${String(goneRoute.status)}`)
   check('events stream: removed', removedEvent !== null)
 
-  // The sample timer: tickMs > 0 adds 1 at that interval.
   const tickStart = (await host.post('/api/widgets/sample/call', { action: 'get' })).body.result.count
   await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widget-sample'); await entry.fiber.update({ tickMs: 100 }, true)`)
   await sleep(700)
@@ -363,8 +335,6 @@ async function firstHost(host) {
   check('sample timer: tickMs 100 adds 1 at that interval', ticked - tickStart >= 3, `count ${String(tickStart)} -> ${String(ticked)}`)
   await host.inspector.run(`const entry = [...wc.loader.entries()].find((e) => e.options.id === 'berberine-widget-sample'); await entry.fiber.update({ tickMs: 0 }, true)`)
 
-  // Drain: a call that runs when the runtime row restarts ends with its write, before the domain closes.
-  // The same restart sets requestTtlMs 300 for the TTL check below.
   const drain = await host.inspector.run(`
     wc.fiber = wc.loader.ctx.plugin({ name: 'widgets-check-drain', inject: ['widgets'], apply(ctx) { wc.ctx = ctx; ctx.widgets.register(wc.def) } })
     await wc.fiber
@@ -377,7 +347,6 @@ async function firstHost(host) {
     return { before, outcome: await running }`)
   check('drain: a running call ends with its write when the runtime stops', drain?.outcome?.ok === true && drain.outcome.rev === drain.before + 1, JSON.stringify(drain))
 
-  // Drain over HTTP: a call route in flight while the runtime restarts finishes or gets a clean error.
   await waitFor(async () => (await host.getJson('/api/widgets')).body?.widgets?.some((w) => w.slug === 'check'))
   const httpBefore = (await host.post('/api/widgets/check/call', { action: 'get' })).body?.result
   const httpCall = host.post('/api/widgets/check/call', { action: 'slow' })
@@ -389,7 +358,6 @@ async function firstHost(host) {
     || (httpOutcome.status === 404)
   check('drain over HTTP: a call in flight during a runtime restart finishes or gets a clean error', clean && httpBefore !== undefined, `${String(httpOutcome.status)} ${JSON.stringify(httpOutcome.body)}`)
 
-  // The requests TTL: a record older than requestTtlMs is void.
   const back = await waitFor(async () => (await host.getJson('/api/widgets')).body?.widgets?.some((w) => w.slug === 'sample'))
   const ttlFirst = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 }, requestId: 'ttl-1' })
   const ttlSoon = await host.post('/api/widgets/sample/call', { action: 'add', args: { by: 1 }, requestId: 'ttl-1' })
@@ -402,10 +370,6 @@ async function firstHost(host) {
   stream.close()
 }
 
-/**
- * commit_at_end.acceptance: the test widgets of the cases with a host and no disk patch. A handler that must stop in
- * the middle sets `wc.at` to a step name and waits for `wc.release`, so the check waits on that real signal.
- */
 const ATOM_WIDGETS = `
   wc.hold = (step) => new Promise((resolve) => { wc.at = step; wc.release = resolve })
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -472,7 +436,6 @@ const ATOM_WIDGETS = `
   return wc.ctx2.widgets.list().map((w) => w.slug)
 `
 
-/** commit_at_end.acceptance: each case of a mutation call that needs a host and no disk patch. */
 async function commitAtEnd(host) {
   const slugs = await host.inspector.run(ATOM_WIDGETS)
   check('commit_at_end: the test widgets register', Array.isArray(slugs) && slugs.includes('atom') && slugs.includes('atom-other'), JSON.stringify(slugs))
@@ -485,7 +448,6 @@ async function commitAtEnd(host) {
   const until = (expression, ms = 10_000) => waitFor(async () => (await host.inspector.run(`return ${expression}`)) === true, ms)
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-  // Two writes with a slow step between them: no reader sees the first write alone.
   {
     const before = await stored()
     const framesBefore = frames().length
@@ -516,7 +478,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, after, feed, frames: frames().slice(framesBefore) }))
   }
 
-  // A write and then a throw: handler-error, and nothing stored.
   {
     const before = await stored()
     const from = await cursor()
@@ -527,7 +488,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, before, after }))
   }
 
-  // A write and then a hang past the limit: timeout, nothing stored, and the later w.update gets timeout.
   {
     const before = await stored()
     const from = await cursor()
@@ -541,7 +501,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, before, after, hangLate }))
   }
 
-  // A mutation that does not call w.update: no rev step and no state record.
   {
     const before = await stored()
     const from = await cursor()
@@ -551,7 +510,6 @@ async function commitAtEnd(host) {
       out.ok && out.rev === before.rev && after.rev === before.rev && (await own(from)).length === 0, JSON.stringify({ out, before, after }))
   }
 
-  // A transform that changes its input in place, and then a throw: the stored state does not change.
   {
     const before = await stored()
     const out = await host.inspector.run('return wc.call("inPlace")')
@@ -560,7 +518,6 @@ async function commitAtEnd(host) {
       !out.ok && out.code === 'handler-error' && after.rev === before.rev && same(after.data, before.data), JSON.stringify({ out, before, after }))
   }
 
-  // A keyed mutation that throws keeps no request record: the retry runs the handler again.
   {
     const runs = await host.inspector.run('return wc.runs.writeThrow ?? 0')
     const first = await host.post('/api/widgets/atom/call', { action: 'writeThrow', requestId: 'commit-throw' })
@@ -571,7 +528,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ first: first.body, retry: retry.body, runs, after }))
   }
 
-  // A w.update after the handler returned: handler-error, and the call commits only its own write.
   {
     const before = await stored()
     const out = await host.inspector.run('wc.stray = undefined; return wc.call("stray")')
@@ -582,7 +538,6 @@ async function commitAtEnd(host) {
       out.ok && ended && stray === 'handler-error' && after.rev === before.rev + 1 && after.data.s === 1, JSON.stringify({ out, stray, after }))
   }
 
-  // A ctx.widgets.update of the slug of the call, inside the handler: part of the commit.
   {
     const before = await stored()
     const from = await cursor()
@@ -595,8 +550,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, via, before, after, feed }))
   }
 
-  // commit_at_end.author: the pattern for slow work. The action commits a status, and a timer that the handler started
-  // writes the result with ctx.widgets.update after the handler returned. That write is a write outside a call.
   {
     const before = await stored()
     const from = await cursor()
@@ -611,7 +564,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, slowWork, before: before.rev, after, feed }))
   }
 
-  // The draft starts at the first read of w.state, so a part of w.state that a transform returns is not the live object.
   {
     const before = await stored()
     const out = await host.inspector.run('return wc.call("alias")')
@@ -620,7 +572,6 @@ async function commitAtEnd(host) {
       !out.ok && out.code === 'handler-error' && after.rev === before.rev && same(after.data, before.data), JSON.stringify({ out, before, after }))
   }
 
-  // A ctx.widgets.update of another slug, and then a throw: the write to the other slug stays.
   {
     const before = await stored()
     const otherBefore = await stored('atom-other')
@@ -632,7 +583,6 @@ async function commitAtEnd(host) {
       JSON.stringify({ out, before: before.rev, after: after.rev, otherBefore, otherAfter }))
   }
 
-  // A timer write commits at once, with one state record.
   {
     const before = await stored()
     const from = await cursor()
@@ -648,10 +598,6 @@ async function commitAtEnd(host) {
   await host.inspector.run('await wc.atomFiber.dispose()')
 }
 
-/**
- * turn_delivery.call_record: the test widget of the call records, a listener that reads the log in a microtask when it
- * gets a state record, and a listener that throws.
- */
 const CALL_WIDGET = `
   const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
   wc.turn = {
@@ -691,7 +637,6 @@ const CALL_WIDGET = `
   return { before: wc.listeningBefore, after: w.listening() }
 `
 
-/** turn_delivery.call_record: one call record when a mutation call ends, and the listeners of the service. */
 async function callRecord(host) {
   const counts = await host.inspector.run(CALL_WIDGET)
   check('call record: listen adds two listeners, and listening() counts them', counts?.after === counts?.before + 2, JSON.stringify(counts))
@@ -699,7 +644,6 @@ async function callRecord(host) {
   const kinds = (changes) => (changes ?? []).map((c) => c.kind).join(',')
   const text = (value) => JSON.stringify(value)
 
-  // Seed the records of the slug, so no case waits on the seed write.
   await run('get')
 
   const twice = await run('twice')
@@ -753,7 +697,6 @@ async function callRecord(host) {
     return wc.turnOwn(from)`)
   check('call record: a timer write gives a state record and no call record', kinds(timer) === 'state' && timer[0].by === 'turn-timer', text(timer))
 
-  // A listener runs outside the async context of the writer (listener_runs_in_call_context).
   const outside = await host.inspector.run(`
     const w = wc.ctx3.widgets
     const from = w.cursor()
@@ -781,7 +724,6 @@ async function callRecord(host) {
   check('call record: a listener that writes the same widget at the state record of a write outside a call gets its own write with its own by',
     outside?.got?.[1] === 'wrote' && text(outside.recs.filter((r) => r.startsWith('turn:state:'))) === text(['turn:state:turn-outside', 'turn:state:turn-listener']), text(outside))
 
-  // A listener of a plugin leaves when the fiber of the plugin ends (listener_outlives_plugin).
   const leak = await host.inspector.run(`
     const w = wc.ctx3.widgets
     let got = 0
@@ -806,7 +748,6 @@ async function callRecord(host) {
     leak?.during === leak?.before + 1 && leak.afterDispose === leak.before && leak.calledAfter === 0 && leak.twice === leak.before
       && leak.added === leak.before + 1 && leak.after === leak.before, text(leak))
 
-  // An async listener that rejects (async_listener_kills_host). Last, because without the fix it ends the host.
   const rejects = await host.inspector.run(`
     const w = wc.ctx3.widgets
     const off = w.listen(async () => { throw new Error('an async listener rejects on purpose') })
@@ -830,7 +771,6 @@ async function main() {
   let host = await startHost(port, inspectPort)
   let replay
   try {
-    // commit_at_end runs first, while requestTtlMs has its default, so a request record can not expire during a case.
     await commitAtEnd(host)
     await callRecord(host)
     await subscriptions(host, check)

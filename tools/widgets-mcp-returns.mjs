@@ -1,14 +1,8 @@
-/**
- * contract.returns over MCP, for tools/widgets-mcp.mjs and tools/widgets-create.mjs, on the widget of
- * tools/fixtures/returns-widget.mjs: the refusal of the gate `output`, the output schemas in `widget_describe`, and a
- * warning of a mutation whose result does not match its schema.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { RETURNS, RETURNS_DEFS, returnsSource, UNKNOWN_ACTION } from './fixtures/returns-widget.mjs'
 
-/** `tool` calls one MCP tool and gives `{ isError, body }`. `dir` is a new folder for the widget. */
 export async function returnsPart({ tool, check, dir }) {
   const slug = 'returns-check'
   const source = (text) => { mkdirSync(join(dir, 'src'), { recursive: true }); writeFileSync(join(dir, 'src', 'index.ts'), text) }

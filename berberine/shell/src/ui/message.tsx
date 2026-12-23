@@ -6,9 +6,6 @@ import { Avatar, type AvatarProps } from "./avatar.tsx";
 import { nothing } from "./slot.ts";
 import { TimeText, type TimeTextProps } from "./time-text.tsx";
 
-// berberine `kit_components.facts_records`: one post of a person or a model. It is plain markup around our Avatar and our
-// TimeText: UI SDK has no control for it.
-
 export interface MessageProps {
   /** The name of the author. It gives the initials and the colour of the Avatar. */
   author: string;

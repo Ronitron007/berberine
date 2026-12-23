@@ -1,20 +1,7 @@
-/**
- * The check of a slot drawing (composable slot, unit `slot.host`, spec S4). It reads only the diagnostics of the parser of
- * lang-core, the parser that the page renders with, and adds the rules that the parser does not know: the ports of the
- * widget and the kind of each action. A drawing passes only when each of these holds:
- * - it has a `root` statement. The `no-root` warning of a fallback root counts as an error.
- * - the text is complete, and each name that it uses is defined.
- * - the parser gives no error. Other warnings pass.
- * - each port that a slot part names, from `root` down, is a port of the widget, written as text in quotes.
- * - each `Query` names a query of the widget, and each `Mutation` a mutation. The page sends only the name of a tool, so a
- *   `Query` of a mutation would run that mutation each time that the drawing shows.
- * @module @berberine/widgets/composable/validate
- */
 import { walkAST, type ASTNode, type ElementNode, type ParseResult } from '@openuidev/lang-core'
 import type { PortRef, ReadyCatalog } from './catalog.ts'
 import type { ActionKind, ActionKinds, Check } from './types.ts'
 
-/** What a drawing may name: the port ids and the actions of its widget. */
 export interface Rules {
   readonly ports: readonly string[]
   readonly actions: ActionKinds
@@ -27,14 +14,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 const isElement = (value: unknown): value is ElementNode => isRecord(value) && value.type === 'element' && typeof value.typeName === 'string'
 const isAst = (value: unknown): value is ASTNode => isRecord(value) && typeof value.k === 'string' && AST_KINDS.includes(value.k)
 
-/** Check `text` against the catalog and the rules of its widget. */
 export function validate(catalog: ReadyCatalog, text: string, rules: Rules): Check {
   const result = catalog.parser.parse(text)
   const errors = [...parserErrors(result), ...portErrors(catalog, result, rules.ports), ...toolErrors(result, rules.actions)]
   return { ok: errors.length === 0, errors }
 }
 
-/** The diagnostics of the parser that refuse a drawing. */
 function parserErrors(result: ParseResult): string[] {
   const errors: string[] = []
   for (const error of result.meta.errors) {
@@ -47,7 +32,6 @@ function parserErrors(result: ParseResult): string[] {
   return errors
 }
 
-/** The port errors of each slot part from the root down, also of a slot part inside an expression. */
 function portErrors(catalog: ReadyCatalog, result: ParseResult, ports: readonly string[]): string[] {
   const known = new Set(ports)
   const errors: string[] = []
@@ -69,7 +53,6 @@ function portErrors(catalog: ReadyCatalog, result: ParseResult, ports: readonly 
   return errors
 }
 
-/** Check one port prop of a slot part. */
 function refErrors(node: ElementNode, ref: PortRef, dynamic: boolean, id: (value: unknown, where: string) => void, errors: string[]): void {
   const value = node.props[ref.key]
   const where = `${node.typeName} ${ref.key}`
@@ -96,10 +79,6 @@ function refErrors(node: ElementNode, ref: PortRef, dynamic: boolean, id: (value
   for (const key of Object.keys(value)) id(key, where)
 }
 
-/**
- * Visit each element under `value`. An element with dynamic props can hold expressions: they go to `expression`, and an
- * element never holds an expression when its props are all literals.
- */
 function walk(value: unknown, dynamic: boolean, element: (node: ElementNode, dynamic: boolean) => void, expression: (ast: ASTNode) => void): void {
   if (Array.isArray(value)) {
     for (const item of value) walk(item, dynamic, element, expression)
@@ -114,7 +93,6 @@ function walk(value: unknown, dynamic: boolean, element: (node: ElementNode, dyn
   }
 }
 
-/** The errors of each `Query` and `Mutation`: a plain name of an action of the widget, of the matching kind. */
 function toolErrors(result: ParseResult, actions: ActionKinds): string[] {
   const one = (call: 'Query' | 'Mutation', want: ActionKind, tool: ASTNode | null, statement: string): string[] => {
     if (tool?.k !== 'Str') return [`${statement}: the action name of ${call} must be plain text in quotes`]

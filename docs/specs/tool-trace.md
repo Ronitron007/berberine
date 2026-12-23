@@ -32,11 +32,15 @@ The operator asked for a trace that shows which tool calls happened on the berbe
 
 ## Where the records are `tool_trace.files`
 
-- The folder is `$BERBERINE_HOME/berberine/calls/`, with one JSON Lines file for each UTC day. Only the user of the computer can read it.
+- The folder is `$BERBERINE_HOME/berberine/calls/`, with JSON Lines files. Each UTC day has parts of 10 MiB, with names such as `2026-12-24.0001.jsonl`. Only the user of the computer can read them.
 
-- A file older than 7 days goes away. The folder has at most 100 MiB, and the oldest file goes first.
+- A file older than 7 days goes away. The folder has at most 100 MiB, and the oldest part goes first. The part that is open never goes away.
 
-- A write never delays an answer. When a write fails, the host logs one warning, and the trace stays off until the next start.
+- The start line is on disk before the tool runs, so that a call that ends the host still shows. This costs about 0.2 ms for each call. The end line never delays the answer.
+
+- When a write fails, the host logs one warning, and the trace stays off until the next start.
+
+- An end line can be in a later part than its start line. When the part with the start line went away, a reader skips the end line.
 
 - Nothing leaves the computer.
 
@@ -61,3 +65,5 @@ The operator asked for a trace that shows which tool calls happened on the berbe
 - The time of the prompt and the thoughts of the agent. berberine does not see them.
 
 - A request that failed because berberine did not run. The adapter answers it, and the host never gets it.
+
+- A request whose `arguments` is not an object. The MCP library refuses it before a tool runs.

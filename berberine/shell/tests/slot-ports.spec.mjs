@@ -1,15 +1,3 @@
-/**
- * The ports of a slot page (composable slot, unit slot.page, S5 and S6). The checks mount the real controls of
- * `@berberine/shell/slot` in jsdom with a stub host, and read three things after each step: the engine (a listener of
- * the ports, as Studio's), the UI (the value of the knob), and `Ports.values`.
- * - S5: a held port keeps the value of the user over a stale sync. The release of a drag, a lost capture, and an unmount
- *   in the middle of a drag each send exactly one `set` and release the hold.
- * - S5 ordering (a)-(g): the snapshot of the host is replaced whole by a pair with a higher `valuesRev`, and the overlay
- *   of a held port goes at the last release. A refusal and a rejected call release the hold and read `get` once.
- * - S6: Compare shows the values of before with no `set`, and stops at pointerup, cancel, lost capture, and unmount.
- * jsdom has no PointerEvent and no pointer capture: a MouseEvent carries the pointer fields, and the capture is a stub.
- * Run: corepack pnpm exec vitest run --root berberine/shell tests/slot-ports.spec.mjs
- */
 import { CallProvider } from '@berberine/widget-kit'
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -39,20 +27,17 @@ const render = (tree) => {
 }
 const flush = () => act(async () => { await new Promise((done) => { setTimeout(done, 0) }) })
 
-/** A pointer event at (0, y). `id` tells two pointers apart. */
 function pointer(type, y, id = 1) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 0, clientY: y, button: 0, buttons: 1 })
   Object.defineProperties(event, { pointerId: { value: id }, pointerType: { value: 'mouse' }, isPrimary: { value: id === 1 } })
   return event
 }
 const fire = (element, type, y = 0, id = 1) => { act(() => { element.dispatchEvent(pointer(type, y, id)) }) }
-/** A drag of a knob (0 to 100, 150 px for the whole range) from its value now to `to`, still held at the end. */
 function dragTo(knob, from, to, id = 1) {
   fire(knob, 'pointerdown', 500, id)
   fire(knob, 'pointermove', 500 - ((to - from) / 100) * 150, id)
 }
 
-/** A host whose calls wait until the check answers them. */
 function waitingHost() {
   const calls = []
   const call = (name, args) => new Promise((resolve, reject) => { calls.push({ name, args, resolve, reject }) })
@@ -61,7 +46,6 @@ function waitingHost() {
   return { calls, call, answer, fail, names: () => calls.map((one) => one.name) }
 }
 
-/** Ports with the snapshot `start`, the two knobs on screen, and an engine that hears each change. */
 function mountPorts(call, start) {
   const ports = new Ports(call)
   ports.sync(start, PORTS)
@@ -77,7 +61,6 @@ function mountPorts(call, start) {
 const ok = (values, valuesRev) => ({ ok: true, result: { values, valuesRev } })
 
 describe('S5: a gesture on the page', () => {
-  /** Stub tools in the MCP shape of the channel. `set` commits the whole values with a new valuesRev. */
   function pageHost(values) {
     const state = { values: { ...values }, valuesRev: 1 }
     const calls = []
@@ -89,7 +72,6 @@ describe('S5: a gesture on the page', () => {
         return { content: [], structuredContent: name === 'set' || name === 'get' ? { ...state, values: { ...state.values } } : null }
       },
     }
-    /** Another writer, such as an agent: it changes the values on the host, and the page gets them as a refresh. */
     const write = (changed) => {
       state.values = { ...state.values, ...changed }
       state.valuesRev++
@@ -126,7 +108,6 @@ describe('S5: a gesture on the page', () => {
     page(host, data(20, 1))
     dragTo(knob(), 20, 60)
     expect(shown()).toBe(60)
-    // A get that left before the drag, and a newer write of another port that still has the old value of a.
     page(host, data(20, 1))
     page(host, host.write({ b: 5 }))
     expect(shown()).toBe(60)
@@ -143,7 +124,6 @@ describe('S5: a gesture on the page', () => {
     const host = pageHost({ a: 20, b: 0 })
     page(host, data(20, 1))
     dragTo(knob(), 20, 70)
-    // A lost capture brings no pointerup to the knob.
     fire(knob(), 'lostpointercapture', 0)
     await flush()
     expect(host.sets()).toEqual([{ name: 'set', args: { values: { a: 70 } } }])

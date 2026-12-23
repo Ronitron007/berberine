@@ -1,6 +1,3 @@
-// The kitMatching switches of the settings file (spec `kit_matching`, S10, `one_turn`): the read, the first write of
-// both keys, the shared write queue of McpSettingsService, and a file that does not parse.
-// Run: corepack pnpm exec vitest run --root berberine/mcp (after build:artifacts, for @deepseek-ai/cordis).
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

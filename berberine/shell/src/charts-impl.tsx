@@ -1,13 +1,7 @@
-/**
- * The lazy chunk of the charts: the bar and line renderers of the OpenUI shadcn example (recharts).
- * Only a program that renders a chart loads this chunk.
- * @module @berberine/shell/charts-impl
- */
 import { Bar, CartesianGrid, Line, BarChart as RechartsBarChart, LineChart as RechartsLineChart, XAxis, YAxis } from 'recharts'
 import { buildChartData } from './components/helpers.ts'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from './ui/chart.tsx'
 
-/** The props of `BarChart` and `LineChart`. */
 export interface ChartProps {
   labels: string[]
   series: { category: string, values: number[] }[]
@@ -22,7 +16,6 @@ function buildConfig(keys: string[]): ChartConfig {
   return config
 }
 
-// buildChartData reads element nodes (Series(...) calls). A plain { category, values } object is wrapped as one.
 const chartData = (props: ChartProps): Record<string, string | number>[] =>
   buildChartData(props.labels, props.series.map((series) => ('type' in series ? series : { type: 'element', props: series })))
 

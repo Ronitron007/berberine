@@ -1,23 +1,14 @@
-/* Widget shell stylesheet (ported from the overnight shell spike). Tailwind v4 compiles the classes that the shadcn components use.
-   Theming option `theme.tailwind_map` (recommended): DSH owns the values (--dsw-*),
-   the shell maps shadcn's variable names onto --dsw-alias-* once, here.
-   ui_sdk.theme: UI SDK adds its run-time CSS in the layer `ui-sdk`. The layer comes first, so the shell styles win over
-   it, as the UI SDK docs tell. */
 @layer ui-sdk, theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/preflight.css" layer(base);
 @import "tailwindcss/utilities.css" layer(utilities);
 
-/* DSH token sheets, read-only (ui-theme exports ./src/*). */
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/base.css" layer(theme);
 @import "@deepseek-ai/dsh-client-ui-theme/src/styles/design-platform.css" layer(theme);
 
-/* Berberine rebrand: custom theme tokens and branding */
 @import "./berberine-tokens.css" layer(theme);
-/* The shared Tailwind definitions of the look (design.tokens): palette colours, variants, and depth utilities. */
 @import "./glass.css";
 
-/* Bricolage Grotesque font for Berberine logo (OFL license in fonts/) */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('./fonts/BricolageGrotesque[opsz,wdth,wght].ttf') format('truetype');
@@ -26,11 +17,8 @@
 }
 
 @source "./";
-/* Tailwind also reads the folder of the Vite root. The saved HTML of the old programs must not put its classes in the sheet. */
 @source not "../tests/fixtures";
-/* The icon data holds Lucide names, such as "table" and "underline", which are also Tailwind classes. */
 @source not "./program/icon-data.json";
-/* The core's state views use the utility classes `text-xs underline` (agent_library.main_split). */
 @source "../../widget-kit/src";
 
 @theme inline {
@@ -73,7 +61,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  /* DSH radius scale (docs/ui-radius.md): button/input R12, card R20. */
   --radius-xs: var(--dsw-radius-xs);
   --radius-sm: var(--dsw-radius-sm);
   --radius-md: var(--dsw-radius-md);
@@ -82,8 +69,6 @@
   --radius-2xl: var(--dsw-radius-panel);
 }
 
-/* The one mapping table. Declared on body, where berberine-tokens.css declares the skin maps, so the dark skin map
-   under prefers-color-scheme flips every value without a second table. */
 body {
   --background: var(--dsw-alias-bg-base);
   --foreground: var(--dsw-alias-label-primary);
@@ -93,7 +78,6 @@ body {
   --popover-foreground: var(--dsw-alias-label-primary);
   --primary: var(--dsw-alias-button-primary-fill);
   --primary-foreground: var(--dsw-alias-button-primary-text);
-  /* The border of the accent fill, its pressed fill, and the border of a thumb on it (skins.tokens). */
   --primary-border: var(--dsw-alias-button-primary-border);
   --primary-pressed: var(--bb-accent-pressed);
   --thumb-border: var(--bb-thumb-border);
@@ -105,10 +89,7 @@ body {
   --accent-foreground: var(--dsw-alias-label-primary);
   --destructive: var(--bb-error-fill);
   --destructive-foreground: var(--bb-on-berry);
-  /* The error text on a page or a card (skins.tokens): --destructive is the error fill. The brne-core block of each
-     page reads --dsw-alias-state-error-primary, so that token is the error text. */
   --destructive-text: var(--dsw-alias-state-error-primary);
-  /* The states of an Alert (skins.tokens): the text, the fill, and the border of info, success, and warning. */
   --info: var(--bb-info-text);
   --info-fill: var(--bb-info-fill);
   --info-border: var(--bb-info-border);
@@ -120,10 +101,8 @@ body {
   --warning-border: var(--bb-warning-border);
   --border: var(--dsw-alias-border-l2);
   --input: var(--dsw-alias-border-l2);
-  /* The fill of a field (Input, Select trigger, Switch off): the well of the brand, not the line colour of --input. */
   --well: var(--dsw-alias-bg-skeleton);
   --ring: var(--bb-focus);
-  /* The backdrop of a Dialog. */
   --backdrop: var(--bb-backdrop);
   --chart-1: var(--bb-chart-1);
   --chart-2: var(--bb-chart-2);
@@ -139,8 +118,6 @@ body {
   body { color: var(--foreground); font-family: var(--dsw-font-family); font-size: 13px; line-height: 18px; }
 }
 
-/* Shell chrome: loading/error/empty. Plain CSS, no Tailwind needed. */
-/* min-height: the native window is opaque white under the transparent body, so the card fills the window. */
 .brne-surface { background: var(--card); border-radius: var(--dsw-radius-xl); padding: 12px; box-sizing: border-box; width: 100%; min-height: 100vh; }
 .brne-state { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 12px; color: var(--muted-foreground); }
 .brne-state strong { color: var(--foreground); font-weight: 500; }

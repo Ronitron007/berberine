@@ -1,7 +1,3 @@
-/**
- * The dock (dock.window): its place and size, the order of its items, the parse of its channel, and its window with fakes
- * of Electron. The place is a pure function of the work area, the count of items, and the hover state.
- */
 import { EventEmitter } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -125,7 +121,6 @@ describe('the dock channel', () => {
     expect(parseDockMessage({ items: [{ ...item, look: 'x' }], hover: false })).toEqual({ items: [{ ...item, look: undefined }], hover: false })
     expect(parseDockMessage({ items: [{ ...item, value: 7 }], hover: false })).toBeUndefined()
     expect(parseDockMessage({ items: [], hover: 'yes' })).toBeUndefined()
-    // dock.attention: an item keeps a whole attentionAt, and a bad one gives no dot.
     expect(parseDockMessage({ items: [{ ...item, attentionAt: 1800 }], hover: false })?.items[0]?.attentionAt).toBe(1800)
     for (const bad of [1.5, '1800', null]) expect(parseDockMessage({ items: [{ ...item, attentionAt: bad }], hover: false })?.items[0]?.attentionAt).toBeUndefined()
     expect(parseDockCommand({ open: 'sample' })).toEqual({ open: 'sample' })
@@ -240,7 +235,6 @@ describe('the dock window', () => {
     const sender = window.webContents
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const labels = (menu: (typeof fake.menus)[number] | undefined) => menu?.template.map(item => item.label ?? item.type)
-    // With no panel, the menu has no Settings….
     receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'sample' })
     expect(fake.menus.map(labels)).toEqual([['Open', 'separator', 'Close']])
     owner.settings = settings
@@ -248,7 +242,6 @@ describe('the dock window', () => {
     const menu = fake.menus.at(-1)
     expect(labels(menu)).toEqual(['Open', 'Settings…', 'separator', 'Close'])
     expect(menu?.popup?.window).toBe(window)
-    // The dock stays wide while the menu shows, also with the mouse on the menu outside the dock.
     vi.advanceTimersByTime(100)
     expect(window.bounds).toEqual(dockLayout(fake.area, 2, true).bounds)
     menu?.template[1]?.click?.()
@@ -263,7 +256,6 @@ describe('the dock window', () => {
     menu?.popup?.callback()
     vi.advanceTimersByTime(100)
     expect(window.bounds).toEqual(dockLayout(fake.area, 2, false).bounds)
-    // A command from another frame, from another sender, or for a slug with no item shows no menu.
     receive?.({ sender, senderFrame: { name: 'child' } }, { menu: 'sample' })
     receive?.({ sender: new EventEmitter(), senderFrame: undefined }, { menu: 'sample' })
     receive?.({ sender, senderFrame: sender.mainFrame }, { menu: 'other' })

@@ -1,9 +1,3 @@
-/**
- * The keys of the switcher page (spec switcher, part switcher.flow, unit sw.panel). → moves the selection forward and ←
- * moves it back, with ⌃⌥ held or not. Tab does nothing. The key-up of the last held modifier picks the selection, also
- * for a next key that the operator changed (switcher.settings).
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act } from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 

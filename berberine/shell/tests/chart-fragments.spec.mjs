@@ -1,10 +1,3 @@
-/**
- * The chart check of the unit react19.move (spec react19). The recharts of the shell draws a bar chart whose children
- * are React 19 fragments. A fragment holds the two series, and a fragment in the first series holds its Cell children.
- * recharts finds the Cell children with `isFragment` of the package react-is. A react-is older than 19 does not know
- * the elements of React 19, so the Cells give no fill, and the check fails.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h, Fragment, version } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Bar, BarChart, Cell, XAxis } from 'recharts'
@@ -15,7 +8,6 @@ const CELL_FILLS = ['#111111', '#222222']
 const OTHER_FILL = '#999999'
 
 beforeAll(() => {
-  // React runs act() only where the environment says that it supports act().
   globalThis.IS_REACT_ACT_ENVIRONMENT = true
 })
 

@@ -1,16 +1,8 @@
-/**
- * The parts of `tools/widgets-mcp.mjs` for the notes of a widget (`contract.notes`): `widget_memory` and `notes` of
- * `widget_describe`. An add, an edit, and a remove each show in the next `widget_describe`. The 21st note and a text of 301
- * characters are refused. The notes stay through a reinstall, Turn off and Turn on, and an agent `widget_remove`. With
- * `"memory": false`, `widget_memory` gives `mode-off`. This module is not a check by itself.
- * @module tools/widgets-mcp-notes
- */
 import { rmSync, writeFileSync } from 'node:fs'
 
 const notesOf = async (tool, slug) => (await tool('widget_describe', { slug })).body?.notes
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-/** The tool on sample: each op shows in the next widget_describe, each refusal changes nothing, and the mode gates the tool. */
 export async function notesPart({ client, body, check, agentId, settingsFile }) {
   const tool = async (name, args) => {
     const answer = await client.callTool({ name, arguments: args })
@@ -60,7 +52,6 @@ export async function notesPart({ client, body, check, agentId, settingsFile }) 
   }
   check('widget_memory takes a text of 300 characters, and no refused call changed the notes', !longest.isError && same(await notesOf(tool, slug), [longest.body?.note]), JSON.stringify(longest.body))
 
-  // 24 adds at the same time on 1 note: the limit holds also for calls that run together.
   const many = await Promise.all(Array.from({ length: 24 }, (_, i) => memory({ op: 'add', text: `note ${String(i)}` })))
   const full = await notesOf(tool, slug)
   const over = await memory({ op: 'add', text: 'one more' })
@@ -84,12 +75,6 @@ export async function notesPart({ client, body, check, agentId, settingsFile }) 
   check('after a remove of each note, widget_describe gives an empty list', same(await notesOf(tool, slug), []))
 }
 
-/**
- * The notes of an agent widget stay through a reinstall, Turn off and Turn on, and an agent widget_remove. The widget is
- * not installed when this part starts and when it ends.
- * @param listed - waits until widget_list has the slug, or has it no more.
- * @param main - calls one action of main.
- */
 export async function notesKeptPart({ tool, check, slug, dir, listed, main }) {
   const turn = async (on) => (await main(on ? 'turnOn' : 'turnOff', { slug })).body?.result?.ok === true && await listed(on)
   const first = await tool('widget_install', { dir })

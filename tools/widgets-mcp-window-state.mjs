@@ -1,13 +1,5 @@
-/**
- * The parts of `tools/widgets-mcp.mjs` for the one state off the screen (`window_manager.one_state`): `window_set`
- * refuses `shown` with a next step that names `minimised`, and `widget_screenshot` gives the image of a minimised widget.
- */
 import { randomBytes } from 'node:crypto'
 
-/**
- * window_set with the old field `shown`, as an agent with an old tool list sends it: the call changes nothing, also not
- * the other field of the call, and its next step names the two values of `minimised`.
- */
 export async function oldShownPart({ tool, check }) {
   const before = (await tool('window_get', { slug: 'sample' })).body?.window
   const refused = await tool('window_set', { slug: 'sample', shown: true, layer: 'normal' })
@@ -19,7 +11,6 @@ export async function oldShownPart({ tool, check }) {
     JSON.stringify({ refused: refused.body, before, after }))
 }
 
-/** In the host: a stand-in of Electron main. It keeps the forward secret and answers each screenshot with a small image. */
 const STAND_IN = `
   process.env.BERBERINE_MCP_FORWARDED = '1'
   process.env.BERBERINE_SEED = 'off'
@@ -32,13 +23,6 @@ const STAND_IN = `
     return true
   }`
 
-/**
- * widget_screenshot of a minimised sample. A CLI host has no Electron main, so the MCP row starts again with a stand-in.
- * The tool gives the image, and the window stays minimised.
- * It is the last part: the host keeps the stand-in.
- * @param toggle - turns the MCP row of the host on or off.
- * @param body - parses the JSON body of one tool answer.
- */
 export async function minimisedShotPart({ inspector, toggle, base, Client, StreamableHTTPClientTransport, body, route, check }) {
   await toggle(false)
   await inspector.run(STAND_IN)

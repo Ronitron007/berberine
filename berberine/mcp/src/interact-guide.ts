@@ -1,49 +1,27 @@
-/**
- * The server `instructions`, the guide of the mode `interact` (`modes.guide`), and the guidance strings of
- * `widget_await` (`turn_delivery.tool`). Keeping them here keeps `index.ts` focused on request handling.
- * @module @berberine/mcp/interact-guide
- */
-
-/** turn_delivery.tool: the time limit of `widget_await` with no `timeoutMs`, below the 60 s tool limit of Codex. */
 export const AWAIT_DEFAULT_MS = 25_000
 
-/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
 export const AWAIT_MAX_MS = 45_000
 
-/** listen_loop.helper: the client must deliver a matching change to the agent that acts on it. */
 const LISTEN_HANDOFF = 'Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.'
 
-/** agent_fixes.by: what `by` of a change means. */
 export const BY_RULE = 'page is the window of the widget, most often the user. subscription:<slug> is a linked widget. The actions seen and measured are reports of the page, not input of the user.'
 
-/** agent_fixes.app: `minimised` false on a window that is on screen. */
 export const FRONT_RULE = 'When the user asks to see, open, or show a widget, call window_set with minimised false: it also brings a widget that is on screen in front of the other windows, without the focus.'
 
-/**
- * Server `instructions` sent at MCP `initialize` (`modes.instructions`). Clients read this once on connect, so it
- * holds only timeless protocol guidance and no mutable mode or settings state.
- */
 export const SERVER_INSTRUCTIONS = `To use Berberine, call berberine_modes, widget_guide with mode interact, and widget_list together. If your client loads tools on demand, load those you need in one request. Before another mode, call berberine_modes first, then its guide. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value it shares. Listen only when the user must answer you through a widget: call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again at once with since set to the returned cursor. ${LISTEN_HANDOFF}`
 
-/** Tool description of `widget_await` (`turn_delivery.tool`). */
 export const AWAIT_DESCRIPTION = `Wait for a change after a cursor from widget_list, widget_changes, or an earlier widget_await. Holds the call until a matching change arrives or timeoutMs elapses (default ${String(AWAIT_DEFAULT_MS)}, at most ${String(AWAIT_MAX_MS)}). To listen, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with since set to the returned cursor. Do not poll or set external timers. ${LISTEN_HANDOFF} To wait for one action, set kinds to ["call"] and actions to its name, then read outcome of the call change. With excludeSelf true, your own changes do not match. Each slug of slugs must name a live widget at the start of the call, else the call gives unknown-widget, or widget-off for a widget that is turned off; to wait for a widget that registers later, pass no slugs and set kinds to ["added"]. With slugs and only call or state in kinds, actions must name a mutation of one of them, else the call gives unknown-action when no change after since matches. Branch on result.status. For "changed", read result.changes and result.cursor. For "timeout" or "reset", follow result.nextStep with the returned cursor.`
 
-/** Next step returned by `widget_await` on `timeout` so agents chain the returned cursor without external timers. */
 export const AWAIT_TIMEOUT_NEXT_STEP = 'No matching change arrived before timeoutMs. This is normal. Call widget_await again now with since set to this cursor. Stop only when the task is done or the user tells you to stop: a local update does not mean the AI received the input.'
 
-/** listen_loop.hints, agent_fixes.listen: when an agent listens, and how. It goes in the answers of install, reload, and describe. */
 export const LISTEN_HINT = 'Listen only when the user must answer you through this widget. Then tell the user in plain words that you are starting to listen and that they can ask you to stop, and call widget_await in a loop. Never name widget_await to the user. First read the part "Keep listening" of widget_guide with mode "interact".'
 
-/** agent_fixes.stale_page: the hint of `widget_describe` for a page from an older build. */
 export const STALE_PAGE_HINT = 'The page of this widget is from an older build: when it looks old or wrong, call widget_reload first.'
 
-/** agent_fixes.await: the next step when no widget in `slugs` has a mutation in `actions`. */
 export const AWAIT_ACTION_NEXT_STEP = 'Such a wait can not end. Call widget_await again with the exact name of a mutation of the message, or with no actions to get each change. A query gives no change.'
 
-/** listen_loop.hints: when to draw in a Slot, or to add one. */
 export const SLOT_HINT = 'If you must answer through the widget with controls or elements that it does not have, draw them in its Slot. A widget with no Slot may need one: add it with the mode create.'
 
-/** listen_loop.hints: the hint of widget_describe, for a widget with a Slot or with none. */
 export function useHint(hasSlot: boolean): string {
   const slot = hasSlot
     ? 'This widget has a Slot: when you must answer through it with controls or elements that it does not have, draw them there.'
@@ -51,10 +29,8 @@ export function useHint(hasSlot: boolean): string {
   return `${slot} ${LISTEN_HINT}`
 }
 
-/** Next step returned by `widget_await` on `reset` so agents refresh state before waiting again. */
 export const AWAIT_RESET_NEXT_STEP = 'The change log reset or this cursor is too old. Call widget_list, then widget_changes with each slug that you follow and no since, to re-read the state and get a new cursor. Then call widget_await from that cursor.'
 
-/** The guide of the mode `interact` (`modes.guide`): the rules that the server instructions held before the modes. */
 export const INTERACT_GUIDE = `# Using widgets
 
 ## Before you answer

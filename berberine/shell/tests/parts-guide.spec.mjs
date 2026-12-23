@@ -1,9 +1,4 @@
 // @vitest-environment node
-/**
- * The check of the list of the parts for agents (`kit_components.guide`). `scripts/parts.ts` makes it from `src/ui/`, and
- * the MCP tool `widget_guide` serves it. This spec runs the script on the parts, and on a folder with a part that says
- * nothing about itself, or that does not say how a program uses it (`kit_in_programs.check`).
- */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -21,7 +16,6 @@ const TSX = createRequire(import.meta.url).resolve('tsx/cli')
 const folder = mkdtempSync(join(tmpdir(), 'berberine-parts-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
 
-/** Runs the script. Gives its exit status, its output, and the list. */
 function run(...args) {
   const file = join(folder, 'parts.json')
   rmSync(file, { force: true })
@@ -46,7 +40,6 @@ describe('the list of the parts', () => {
     for (const [name, types] of Object.entries(list.parts)) expect(types.match(/@program /gu), name).toHaveLength(1)
     expect(list.parts['stat']).toMatch(/how it changed\.\s+(?:\* )?@program Stat/u)
     expect(list.index).not.toContain('@program')
-    // Kit Matching (`kit_matching`): each part has match data, and the types that agents read have no tag of it.
     expect(JSON.stringify(list.parts)).not.toContain('@match-')
     expect(Object.keys(list.meta)).toEqual(files)
     for (const one of Object.values(list.meta)) {

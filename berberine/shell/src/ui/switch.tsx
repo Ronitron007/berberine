@@ -3,8 +3,6 @@ import * as React from "react";
 
 import { clsx } from "clsx";
 
-// The shadcn switch (new-york v4) on @radix-ui/react-switch. berberine: clsx in place of cn, as in the other pieces.
-
 /**
  * A switch for a setting that acts at once. It has no label of its own: give it an `aria-label`, or a `<label>` with its `id`.
  * @match-words switch, on off switch, setting switch, toggle switch

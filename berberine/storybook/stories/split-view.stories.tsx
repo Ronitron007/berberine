@@ -10,7 +10,6 @@ import { Textarea } from '@berberine/shell/ui/textarea.tsx'
 const change = fn()
 const scenes = ['The solar system', 'A bridge', 'The inside of a watch', 'A cell']
 
-/** The side of the stories: a field, and one button for each scene. */
 function Scenes({ onPick }: { onPick?: (scene: string) => void }) {
   const [note, setNote] = useState('')
   return (
@@ -21,7 +20,6 @@ function Scenes({ onPick }: { onPick?: (scene: string) => void }) {
   )
 }
 
-/** The window of the page. A test changes its width, as a person does. */
 const Frame = ({ width, children }: { width: number, children: ReactNode }) => <div className="overflow-x-auto"><div data-testid="window" style={{ width, height: 260 }}>{children}</div></div>
 const main = <div className="flex flex-col items-start gap-2 text-sm"><Button size="sm">Play</Button>The scene</div>
 
@@ -41,7 +39,6 @@ const closed = async () => {
   await expect(side().getBoundingClientRect().left).toBeGreaterThanOrEqual(edge())
 }
 
-/** It fills the window. Make the window wider, and the side shows beside the main area. */
 export const InAPage: Story = { parameters: { docs: { story: { inline: false, iframeHeight: 300 } } }, render: (args) => <Page flush top={<h1 className="m-0 text-sm font-semibold">Scenes</h1>}><SplitView {...args} /></Page> }
 
 export const Narrow: Story = { render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
@@ -53,14 +50,12 @@ export const Narrow: Story = { render: (args) => <Frame width={288}><SplitView {
   await waitFor(open)
   await expect(opener()).toHaveAttribute('aria-expanded', 'true')
   await expect(canvas.getByRole('button', { name: 'Close History' })).toHaveFocus()
-  // The side lies over the main area, so the main area keeps its size. Nobody can reach it there.
   await expect(canvas.getByText('The scene').getBoundingClientRect().width).toBe(before)
   await expect(canvas.getByRole('button', { name: 'Play' }).closest('[inert]')).not.toBeNull()
   await userEvent.type(canvas.getByRole('textbox', { name: 'Note' }), 'Keep')
   await userEvent.keyboard('{Escape}')
   await waitFor(closed)
   await waitFor(() => expect(opener()).toHaveFocus())
-  // The side kept its text.
   await userEvent.click(opener()!)
   await waitFor(open)
   await expect(canvas.getByRole('textbox', { name: 'Note' })).toHaveValue('Keep')
@@ -69,7 +64,6 @@ export const Narrow: Story = { render: (args) => <Frame width={288}><SplitView {
   await expect(change.mock.calls).toEqual([[true], [false], [true], [false]])
 } }
 export const NarrowAndOpen: Story = { args: { defaultOpen: true }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => { await waitFor(open) } }
-/** A press on the main area closes the side, and does nothing else. */
 export const PressOutside: Story = { args: { defaultOpen: true, flush: true, children: <button type="button" className="h-60 w-full text-start text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus" onClick={change}>The scene</button> }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => {
   await waitFor(open)
   const box = document.querySelector('[data-brne=split-view]')!.getBoundingClientRect()
@@ -78,7 +72,6 @@ export const PressOutside: Story = { args: { defaultOpen: true, flush: true, chi
   await expect(change.mock.calls).toEqual([[false]])
 } }
 
-/** A popup of the side belongs to the side: a press in it and its Escape leave the side open. */
 export const PopupInTheSide: Story = {
   args: { defaultOpen: true },
   render: function Render(args) {
@@ -119,7 +112,6 @@ export const Wide: Story = { parameters: { wide: true }, render: (args) => <Fram
   await waitFor(() => expect(Math.round(side().getBoundingClientRect().width)).toBe(383))
 } }
 
-/** The window gets narrow and wide again. The side keeps its width and its text, and the focus stays in the part. */
 export const WindowChanges: Story = { parameters: { wide: true }, render: (args) => <Frame width={640}><SplitView {...args} /></Frame>, play: async ({ canvas }) => {
   canvas.getByRole('separator').focus()
   await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}')
@@ -135,13 +127,11 @@ export const WindowChanges: Story = { parameters: { wide: true }, render: (args)
   await expect(side().getBoundingClientRect().width).toBe(width)
   await expect(canvas.getByRole('textbox', { name: 'Note' })).toHaveValue('Keep')
   await expect(side()).toHaveFocus()
-  // It is closed again in a narrow window.
   resize(288)
   await waitFor(closed)
   await expect(change.mock.calls).toEqual([[true], [false]])
 } }
 
-/** The page closes the side after a choice. */
 export const PageOwnsTheState: Story = {
   render: function Render(args) {
     const [shown, setShown] = useState(false)
@@ -156,7 +146,6 @@ export const PageOwnsTheState: Story = {
     await waitFor(() => expect(opener()).toHaveFocus())
   },
 }
-/** The page refuses each change, so the side stays closed. */
 export const RefusesAChange: Story = { args: { open: false }, render: (args) => <Frame width={288}><SplitView {...args} /></Frame>, play: async () => {
   await userEvent.click(opener()!)
   await expect(change.mock.calls).toEqual([[true]])

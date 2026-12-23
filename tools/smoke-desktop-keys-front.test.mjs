@@ -1,7 +1,3 @@
-/**
- * Checks the pass rule of the front step of DSH_SMOKE_KEYS (tools/smoke-desktop-keys-front.mjs) with no app. Run it
- * with `node --test tools/smoke-desktop-keys-front.test.mjs`.
- */
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { test } from 'node:test'
@@ -13,7 +9,6 @@ const HOLDER = 900
 const EDITOR = 700
 const SPACE = 4
 
-/** One read: the front app, the Space, the places of the cover window and of sample, and the focus events of sample. */
 const read = (front, cover, sample, space = SPACE, focus = 0) => ({ front, space, cover, sample, focus })
 
 test('before Bring all to front, the window of the second app over sample passes with the second app in front', () => {

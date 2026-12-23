@@ -1,17 +1,9 @@
-/**
- * `ctx.slot` in the real widget runtime (composable slot, unit `slot.host`): the slot actions of a widget that registers
- * with `ctx.slot.start` and `ctx.slot.actions`, on the harness of `slot-harness.ts`. A case can start from the flat state
- * of the prototype: the real stored state of Lab. Each refusal must throw, so the storage rev and the stored record stay as
- * they were.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 import { SLOT_CATALOG_ENV } from '../src/composable/index.ts'
 import type { FlatState } from '../src/composable/index.ts'
 import { CUSTOM, LAB, LAB_PORTS, LAB_REV, OPEN_TEXT, slotRuntime, START, TTL_MS } from './slot-harness.ts'
 
-// The watchdog thread is a built file, and no case here stalls the event loop.
 vi.mock('node:worker_threads', async original => ({
   ...await original<typeof import('node:worker_threads')>(),
   Worker: class { unref(): void {} on(): void {} postMessage(): void {} terminate(): void {} },
@@ -20,7 +12,6 @@ vi.mock('node:worker_threads', async original => ({
 const host = slotRuntime()
 const { call, answer, data, record, storageRev, refused } = host
 const hashOf = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex')
-/** A widget with the slot actions, one custom mutation, and one custom query. */
 const synth = async (): Promise<void> => {
   await host.boot()
   await host.widget('synth', { extra: CUSTOM })

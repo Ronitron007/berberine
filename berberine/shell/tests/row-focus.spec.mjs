@@ -1,9 +1,3 @@
-/**
- * The focus of the Widgets tab of main (spec main_widget, part main_widget.widgets.list, unit main.rows). When a click on
- * a row opens the detail, the focus goes to Back of the detail. When Back closes the detail, the focus goes to the body
- * of the row.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

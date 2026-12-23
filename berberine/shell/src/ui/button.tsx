@@ -72,7 +72,6 @@ function Button({
   };
 
   if (ToolbarItem === null) return <Comp {...button} />;
-  // A Button that is off keeps its place for the arrow keys: the Toolbar sets `aria-disabled` and ignores the press.
   const { disabled, ...item } = button;
   return <ToolbarItem disabled={disabled === true} render={<Comp {...item} />} />;
 }

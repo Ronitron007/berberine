@@ -1,4 +1,3 @@
-/** Desktop build facts shared by the native About panel and early crash recovery. */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -20,13 +19,11 @@ function metadata(path: string): Record<string, unknown> {
     const value: unknown = JSON.parse(readFileSync(path, 'utf8'))
     return isManifest(value) ? value : {}
   } catch (error) {
-    // Fatal recovery can run with damaged or missing metadata.
     if (error instanceof SyntaxError || (error instanceof Error && 'code' in error)) return {}
     throw error
   }
 }
 
-/** Read the installed manifest even when startup failed before the widget host was ready. */
 export function readDesktopBuildIdentity(root: string, packaged: boolean, fallbackVersion: string): DesktopBuildIdentity {
   const manifest = metadata(join(root, 'package.json'))
   const release = packaged ? manifest : metadata(join(root, '../../berberine/release.json'))

@@ -1,4 +1,3 @@
-/** Claude Desktop (`connect.writers`): the file `claude_desktop_config.json`, key `mcpServers`. */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
 import type { ChatAppWriter, ConnectEnv } from './model.ts'

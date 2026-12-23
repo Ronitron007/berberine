@@ -1,8 +1,3 @@
-/**
- * The entries that a person presses, types in, or chooses with. `value`, `action`, and `choice` have one meaning in all of
- * them, which the group of the guide tells one time (`kit_in_programs.guide`, entries.ts).
- * @module @berberine/shell/program/controls
- */
 import { action, defineComponent, isReactiveAssign, reactive, useGetFieldValue, useStateField, useTriggerAction, type ActionPlan } from '@openuidev/react-lang'
 import { Suspense, lazy, useId } from 'react'
 import { z } from 'zod'
@@ -12,8 +7,6 @@ import { Input as UiInput } from '../ui/input.tsx'
 import { IconByName } from './icon.tsx'
 import { SelectOptionSchema, toOptions, useChoice, type TriggerPlan } from './value.ts'
 
-// A Button that asks first, or that copies, is the same entry with one more argument: one entry for each button
-// (operator, 2026-12-20). Each kind loads its part from a lazy chunk, because both parts use UI SDK (`ui_sdk.lazy`).
 const LazyConfirmButton = lazy(() => import('../ui/confirm-button.tsx').then((module) => ({ default: module.ConfirmButton })))
 const LazyCopyButton = lazy(() => import('../ui/copy-button.tsx').then((module) => ({ default: module.CopyButton })))
 
@@ -33,7 +26,6 @@ export const Button = defineComponent({
     const trigger = useTriggerAction()
     const run = () => { void trigger(props.label, undefined, props.action as TriggerPlan) }
     const icon = props.icon == null ? null : <IconByName name={props.icon} />
-    // The two kinds have only the quiet looks of a button: they stand beside a text or in a row.
     const quiet = props.variant === 'ghost' ? 'ghost' : 'outline'
     if (props.copy != null) {
       return <Suspense fallback={null}><LazyCopyButton text={props.copy} label={props.label} variant={quiet} /></Suspense>
@@ -78,7 +70,6 @@ export const Checkbox = defineComponent({
   },
 })
 
-/** The label and an empty box of the height of the control, while the chunk of a control part loads. */
 const controlFallback = (label: string) => (
   <div className="flex min-w-0 flex-col gap-1" aria-busy="true">
     <span className="text-xs text-muted-foreground">{label}</span>
@@ -86,8 +77,6 @@ const controlFallback = (label: string) => (
   </div>
 )
 
-// ui_sdk.lazy: each control part, with UI SDK, renders from its own lazy chunk, as the charts do, so a page with no control
-// does not load UI SDK at the start.
 const LazySelect = lazy(() => import('../ui/select.tsx').then((module) => ({ default: module.Select })))
 export const Select = defineComponent({
   name: 'Select',
@@ -180,12 +169,7 @@ export const ChipGroup = defineComponent({
   },
 })
 
-/**
- * The plan of a Composer: the action of the program, and then a step that empties the `$variable` of the text. A refused
- * Mutation stops the plan before that step, so the text stays (`kit_in_programs.rules.action`).
- */
 function sendPlan(plan: unknown, target: string): ActionPlan {
-  // The parser of OpenUI gives each Action([...]) of a program as `{steps}`. The type of `action()` does not say so.
   const steps = typeof plan === 'object' && plan !== null && 'steps' in plan && Array.isArray(plan.steps) ? (plan.steps as ActionPlan['steps']) : []
   return { steps: [...steps, { type: 'set', target, valueAST: { k: 'Str', v: '' } }] }
 }
@@ -212,7 +196,6 @@ export const Composer = defineComponent({
     const send = async () => {
       if (target === undefined) return { ok: false as const, message: 'The Composer has no $variable, so it can not send.' }
       await trigger(props.label, undefined, sendPlan(props.action, target))
-      // The last step of the plan empties the text. A text that is still there was not sent.
       return read(undefined, target) === '' ? { ok: true as const } : { ok: false as const, message: '' }
     }
     return (

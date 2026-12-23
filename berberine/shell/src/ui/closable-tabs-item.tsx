@@ -8,8 +8,6 @@ import { clsx } from "clsx";
 import { reveal } from "./closable-tabs-drag.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.frame`: one tab of ClosableTabs. A page uses closable-tabs.tsx, not this file.
-
 interface ItemProps {
   tab: { value: string; label: string; hint?: string };
   index: number;
@@ -37,12 +35,10 @@ function Item({ tab, index, active, disabled, drag, move, renaming, shortcuts, o
   useLayoutEffect(() => { if (name.current !== null) setCut(name.current.scrollWidth > name.current.clientWidth); }, [tab.label, renaming]);
   useLayoutEffect(() => { if (active && item.current?.parentElement) reveal(item.current.parentElement, item.current); }, [active]);
 
-  // The neighbour gets the focus when this item goes away with it.
   const [part] = useState(() => ({ key: tab.value, props: { index } }));
   useLayoutEffect(() => { part.props = { index }; });
   useLayoutEffect(() => (item.current === null ? undefined : recovery.bind(item.current, part)), [recovery, part]);
 
-  // The tab gets the focus after its rename. A press outside the field puts the focus somewhere else.
   const refocus = useRef(false);
   useLayoutEffect(() => {
     if (!renaming && refocus.current) item.current?.querySelector<HTMLElement>("[role=tab]")?.focus();
@@ -92,7 +88,6 @@ function Close({ disabled, onClose }: Pick<ItemProps, "disabled" | "onClose">) {
       tabIndex={-1}
       aria-hidden="true"
       disabled={disabled}
-      // The focus stays where it is, such as in the editor.
       onMouseDown={(event) => { event.preventDefault(); }}
       onClick={onClose}
       className="absolute inset-y-0 end-1 my-auto flex size-4.5 items-center justify-center rounded-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-45"
@@ -140,7 +135,6 @@ function useLeave(field: RefObject<HTMLElement | null>, end: () => void) {
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
-      // The page closed the tab in that time, and the name goes with it.
       waits.current = false;
     };
   }, [field]);
@@ -158,7 +152,6 @@ function Name({ label, onEnd }: NameProps) {
   useLayoutEffect(() => {
     const dot = first.lastIndexOf(".");
     field.current?.focus();
-    // The ending of a file name, such as ".md", stays.
     field.current?.setSelectionRange(0, dot > 0 ? dot : first.length);
   }, [first]);
   const end = (left: boolean) => {
@@ -173,19 +166,16 @@ function Name({ label, onEnd }: NameProps) {
       value={text}
       onChange={(event) => {
         setText(event.target.value);
-        // The field grows with the name, so the bar follows its end.
         const item = event.target.closest<HTMLElement>("[data-brne=closable-tab]");
         if (item?.parentElement) reveal(item.parentElement, item);
       }}
       spellCheck={false}
       onBlur={(event) => {
-        // The window lost the focus, and the field has it again when the window comes back.
         if (document.activeElement !== event.currentTarget) leave();
       }}
       onKeyDown={(event) => {
         if (isComposing(event.nativeEvent) || (event.key !== "Enter" && event.key !== "Escape")) return;
         event.preventDefault();
-        // The Dialog or the Popover around the bar stays open.
         event.stopPropagation();
         if (event.key === "Escape") onEnd(null, false);
         else end(false);

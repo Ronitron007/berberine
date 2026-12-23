@@ -1,14 +1,7 @@
-/**
- * berberine trace: the start-up steps of Electron main for `POST /api/trace`.
- * The spec is `floating_widget.sources` in `docs/specs/floating-widget.md`.
- * @module berberine-trace
- */
 import { BrowserWindow, screen } from 'electron'
 
-/** Names of the start-up steps that Electron main sends. */
 export type DesktopTraceStepName = 'app-ready' | 'host-started' | 'host-ready' | 'main-window-open' | 'trace-window-open'
 
-/** One `step` message of `floating_widget.message`, before the Host sets its `seq`. */
 interface DesktopTraceStep {
   readonly time: number
   readonly process: 'main'
@@ -17,17 +10,11 @@ interface DesktopTraceStep {
   readonly state: 'done'
 }
 
-/** The ready Host that receives the steps. */
 interface DesktopTraceTarget {
   readonly url: string
   readonly cookie: string
 }
 
-/**
- * Post one batch to `POST /api/trace` of the Host. A failure writes one warning and never rejects.
- * @param target - Host URL and Host cookie.
- * @param batch - steps in record order.
- */
 async function sendSteps(target: DesktopTraceTarget, batch: readonly DesktopTraceStep[]): Promise<void> {
   try {
     const response = await fetch(new URL('/api/trace', target.url), {
@@ -43,30 +30,17 @@ async function sendSteps(target: DesktopTraceTarget, batch: readonly DesktopTrac
   }
 }
 
-/**
- * Keep each start-up step, and post the steps to the ready Host in record order.
- * Each Host that becomes ready gets all kept steps, so a restarted Host also gets them.
- */
 export class DesktopTraceSteps {
   private readonly steps: DesktopTraceStep[] = []
   private target: DesktopTraceTarget | undefined
   private queue: Promise<void> = Promise.resolve()
 
-  /**
-   * Record one step. Post it at once when a Host is ready.
-   * @param name - step name.
-   */
   step(name: DesktopTraceStepName): void {
     const step: DesktopTraceStep = { time: Date.now(), process: 'main', kind: 'step', name, state: 'done' }
     this.steps.push(step)
     if (this.target !== undefined) this.post(this.target, [step])
   }
 
-  /**
-   * Record `host-ready`, then post every kept step to this Host.
-   * @param url - Host URL from the ready event.
-   * @param cookie - Host cookie from `ready.authenticationCookie` of the ready event.
-   */
   hostReady(url: string, cookie: string): void {
     this.target = undefined
     this.step('host-ready')
@@ -74,7 +48,6 @@ export class DesktopTraceSteps {
     this.post(this.target, [...this.steps])
   }
 
-  /** Stop posting until the next Host is ready. */
   hostGone(): void {
     this.target = undefined
   }
@@ -84,16 +57,9 @@ export class DesktopTraceSteps {
   }
 }
 
-/** Page of the trace window (`floating_widget.window`). */
 const TRACE_WINDOW_URL = 'dsh-app://app/trace'
-/** Debug mode: `BERBERINE_DEBUG=1` in the environment of Electron main, read once at load. Off by default. */
 const debugMode = process.env.BERBERINE_DEBUG === '1'
 let traceWindow: BrowserWindow | undefined
-/**
- * Open the trace window once, only in debug mode: no frame, always on top, on all Spaces, and shown without focus.
- * A page that fails or does not answer 200 writes one warning and destroys the window.
- * @param onOpen - called after the page loads and the window shows.
- */
 export function openTraceWindow(onOpen: () => void): void {
   if (!debugMode) return
   if (traceWindow !== undefined && !traceWindow.isDestroyed()) return

@@ -1,226 +1,3 @@
-/**
- * Boot the unpackaged desktop app and check that the main renderer and host answer.
- * With DSH_SMOKE_PROBE=1, also check that the renderer shows the host process id.
- * With DSH_SMOKE_TRACE=1, also read /api/trace from the main window and check the trace test. The run sets
- * BERBERINE_DEBUG=1, because the trace window opens only in debug mode.
- * With DSH_SMOKE_HELLO=1, also check that the main window shows hello and that no welcome window opened.
- * With DSH_SMOKE_ROWS set to a folder, also compare the loaded rows with the row lists in that folder.
- * With DSH_SMOKE_ROWS_SAVE set to a path, also write the host row snapshot to that file.
- * With DSH_SMOKE_ROWS_SNAPSHOT set to a path, compare that host snapshot with rows.host.txt and do not start the app.
- * With DSH_SMOKE_INSTALL set to a local bundle path, also call pluginManager.installBundle over the host Loader.
- * With DSH_SMOKE_WIDGET set to a widget slug, the check finds the widget window at the widget origin of the slug,
- * dsh-app://w-<slug>.widget/widget/?slug=<slug> (agent_library.serving).
- * It finds the count in that page. With the theme source dark and then light, the card of the page, the header, and the
- * fill of the page view must have the card colour of that skin in skins.json (skins.main_pages). It saves the window with
- * its header in each skin in $TMPDIR/berberine-widget-skin/. Then it posts add from the main window, and finds the new
- * count in the page. Then it writes a new program with ctx.widgets.setProgram over the host Loader and finds its text in the page.
- * Then it registers a second widget over the Loader, loads its page (with a bar chart of two bars), ends the
- * registration, and checks that the page shows the removed state and does not open its stream again.
- * With DSH_SMOKE_CREATE set to a widget source folder (src/index.ts), an MCP client does the token
- * handshake with the proof of mcp.json, installs the folder with widget_install, finds the window of
- * its slug, removes it with widget_remove, and finds the window closed (widget.creation).
- * When the folder has page/, the install answer must have the render check gate (page-render) with no skipped warning,
- * and the built page in the profile (agent_library.build_gate). With DSH_SMOKE_CREATE_CASES set to a JSON file of
- * render cases [{ dir, refuse?: <code>, nextStep?: <text>, warnings?: [<text>], shows?: <text>, selector?: <css> }], each case installs
- * first, in order: a case with `refuse` must fail in the gate page-render with a diagnostic that starts with that code,
- * and with `nextStep` in its next step. A case with `warnings` must install with each text in its warnings. A case
- * with `shows` must install, and its window must show the page with that text in its `[data-brne=note]` element, or in the element of `selector`
- * (agent_library.guide). The check then removes an installed case.
- * With DSH_SMOKE_LOG=1, the check makes the folder $DSH_HOME/berberine read-only and asks the MCP port for a token.
- * The answer must be 500, and the output of the app must have the ctx.logger line of @berberine/mcp (safe_host.log).
- * With DSH_SMOKE_STARTUP=1, $DSH_HOME/berberine/startup.jsonl must get one record with complete true and each mark of
- * startup_telemetry.timeline that a normal start gives, and the log file of the start must have a main, a host, and a
- * startup line (startup_telemetry.checks).
- * With DSH_SMOKE_AGENT_FIXES=1, tools/smoke-agent-fixes.mjs checks agent_fixes.app: window_set raises a covered window,
- * and an open adapter tells of new tools after a restart of the app. Another value fails the run at its start.
- * With DSH_SMOKE_UISDK=1, tools/ui-sdk-parts.mjs checks the Select of UI SDK in widget windows (ui_sdk.select): three
- * Selects in the shared shell, and a page from widget_template with a Select through the page gates. The keys, the
- * clicks, the focus, the place of each list in the window, the host writes, and the errors of each page must pass.
- * The check saves results.json and the screenshots in $TMPDIR/berberine-ui-sdk-parts/.
- * With DSH_SMOKE_MAIN=1, the check reads the menu bar of Electron main (main_widget.menu_bar, main_widget.panel). The
- * Dock has no icon: lsappinfo lists Electron main as a UIElement app, and app.dock.isVisible() is false, at the start and
- * after the panel opened. The menu bar icon exists, and its menu has "Open berberine", "About berberine" and "Quit berberine". A
- * programmatic click on the icon opens the panel of 420 by 600 under the icon, on all Spaces, with focus, on the page
- * dsh-app://w-main.widget/widget/main.html?slug=main (main_widget.widget). In that page, the page checks of main.page
- * run: a row for sample, and no row for main. A row is the row of a widget in the list and its detail view (main.rows). A pointer on the row of sample reads the query widget before a
- * click on Details opens the row (main_widget.refresh.prefetch), and the open row shows the state rev. A state write of sample over
- * the host Loader must change the rev in that open row: the stream of main carries each change of another widget
- * (main_widget.widgets), and the open row reads widget again. The row of sample shows its state viewer, Turn off, and
- * no Remove. Turn off and Turn on in the page change its status.
- * Minimise in the row minimises the window of sample, and the row shows Minimised. Open opens the window again (main_widget.window_state).
- * After each click of the layer switch of the row, the menu of the header shows the new check mark, and the mark of the
- * header follows. Minimise in the more menu of the header of sample makes the row show Minimised, and a click on its
- * dock item opens the window (window_manager.header).
- * The open row of sample shows the layer top, no lock, and the default position (window_manager.panel). The layer switch in
- * the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, with no move, and a second click
- * makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the lock
- * switch is on, the header shows the lock mark, its menu has no Lock Position, and a drag on the header does not move
- * the window. After a drag on the header, the row
- * shows the position, and two clicks of the layer switch keep the window there and keep the position and its choice in
- * the record. Then Reset position moves the window to the default position: the Host frame and the query
- * widgets have no position. The check saves
- * $TMPDIR/berberine-wm-panel/row.png.
- * Then a second click closes the panel, another app comes in front (lsappinfo front), and the window of sample still
- * shows. The page of the hidden panel has document.visibilityState hidden. Ten state writes of sample, 300 ms apart,
- * give the page no query call (main_widget.refresh.open): a wrapper of fetch counts each call. "Open berberine" opens it,
- * and the open row of sample shows the rev of the last write, a new window that takes the focus closes it, and a
- * second launch of the dev app (its launcher HarnessDev) exits by itself and opens it. The check saves screenshots with
- * webContents.capturePage(): $TMPDIR/berberine-main-page/main-page.png, main-page-state.png with the state of sample
- * open, and $TMPDIR/berberine-app-menu-bar/panel.png.
- * With the page open, 100 writes of sample in a row take at most 3 times the time with no page of main (the panel shows
- * about:blank for that baseline), a burst of 100 parallel writes gives no failure, and the page refreshes at most once
- * for each 250 ms of writes (fanout_query_blocks_writes). A switch to Settings and back keeps the row of sample open.
- * Then the page loads again with a wrapper of EventSource: the check cuts the stream of main, writes sample while it is
- * down, and opens it again. The open row must show the new rev from the `data` frame after the `hello` of main.
- * Then the Settings tab (main_widget.settings) shows the MCP modes with interact always on, the note of the approved
- * agents, the port and the path of mcp.json with copy buttons, and the launch-at-login switch off and disabled with its
- * note. A set of the login item through main refuses with dev-run, Electron main calls no setLoginItemSettings, and
- * macOS has no login item for the dev app. The switch of create turns create off: widget_install gives mode-off, and
- * settings.json has "create": false. On again, the install works. The check saves
- * $TMPDIR/berberine-main-settings/settings.png. Another live process holds the lock of the kit when the app starts.
- * While the kit start waits for it, the section "Widget kit" (kit.pane.view) shows the status starting, and its controls
- * are off. Then the holder ends, and the page must show ready within 5 s after the start ends, with 10 core rows and a
- * lock mark on each. An add of date-fns@^4 through the page shows the change, then the row of date-fns. While an add
- * runs, the controls are off, also the Remove button of date-fns. Remove takes the row of date-fns away. These changes
- * run pnpm online. The check saves settings-kit.png in the same folder.
- * Before the second launch, the hidden panel shows the Settings tab, and the second launch must open it on the Widgets
- * tab.
- * The Settings tab has the sections in the order of main_widget.settings, with no section for the looks, and with the kit
- * and the agents under a closed Advanced. Then checkMainRows checks the list of the Widgets tab (unit main.rows,
- * tools/smoke-main-rows.mjs): the groups of sample, a click on its row, the row at rest and on hover, real pointer clicks
- * on the eye (dock.eye.rules, tools/smoke-main-eye.mjs), the front with focus, the look popover of the detail
- * (dock.look.panel), 12 widgets with Minimise all and Open all of a group, and a failed widget whose Reload reinstalls it.
- * The check saves list-12.png, look.png, and failed.png in $TMPDIR/berberine-main-rows/. At the end, Quit in the tab bar must end the app through before-quit,
- * unless a later check of the run needs the app (main_widget.panel).
- * During these page checks the panel does not hide on a loss of focus, so another app on the Mac can not close it.
- * With DSH_SMOKE_CONNECT=1, the run checks the Connect tab of main (connect.wizard). The app starts with a temporary HOME
- * that holds .cursor/ and an empty Applications/Cursor.app, and with stub claude and codex CLIs first on its PATH. The
- * stub claude sleeps 10 s. The check opens the panel on the Connect tab. Each run sets BERBERINE_FIRST_RUN=off, except
- * DSH_SMOKE_FIRST_RUN=1 (tools/smoke-first-run.mjs), so no setup window opens (first_run.wizard.first_start). The Cursor row shows Not connected. Connect
- * writes the entry to ~/.cursor/mcp.json, and the row shows Waiting for the first call. The check runs the fixed path
- * with --app cursor and sends tools/list, and the row shows Connected. Disconnect removes the entry, and the row shows
- * Not connected. A second round in the same host run must show Waiting for the first call again after Connect, before
- * the next tools/list (stale_request_shows_connected). Then Connect on the Claude Code row starts a change of the stub: while it runs, the button is off, and
- * the query widgets of main answers in at most 2 s. The check saves $TMPDIR/berberine-connect-tab/connect.png.
- * With DSH_SMOKE_OLD_PROFILE=1, the run starts with the desktop profile of the web template before main.runtime, which
- * has no @berberine/widget-main. The boot must add it in its template place and log the change. Run it with
- * DSH_SMOKE_MAIN=1, so the panel must also show the main widget.
- * With DSH_SMOKE_FIRST_RUN=1, tools/smoke-first-run.mjs checks the setup window at the first start, the steps, the
- * record first-run.json, and two later starts with no setup window (first_run.wizard). It restarts the app two times.
- * With DSH_SMOKE_KEYS=1, tools/smoke-desktop-keys.mjs checks the global keys of the widget windows (window_manager.shortcuts).
- * With DSH_SMOKE_SWITCHER=1, tools/smoke-switcher.mjs checks the widget switcher (switcher): it calls the handler of the
- * next key, sends the keys of the switcher page, and checks the list, the pick, Escape, and the front app.
- * With DSH_SMOKE_WINDOWS=1, the check finds one window at dsh-app://w-sample.widget/widget/?slug=sample, and no
- * floating window for main. The action minimise of main minimises sample (main_widget.window_state). The check
- * kills the host, and after the hello of the new host sample is still minimised. Turn off and Turn on give sample a
- * new window, and it stays minimised. The action open opens it again.
- * It turns the sample row off through the host plugin manager and finds that window closed.
- * With DSH_SMOKE_WM=1, the check reads the header of the window of sample (window_manager.bar, window_manager.header,
- * window_manager.move). The window has a header view over its top 28 points and a page view under it, each in its own
- * renderer, and does not resize. The window is 28 points higher than the size in the record, and the page starts 28
- * points below the top of the window. The hover hook of the check replaces the mouse reader of the bars in Electron
- * main. At rest, the header shows the title Sample and no control, and the all-desktops mark of the layer top. With the
- * hook point in the window, the window button and the more button show too. Each control and each mark has its
- * tooltip. A click of the more button opens the menu under the header, at the right edge: the view grows down, the full
- * width of the window. The menu has Show on All Desktops, Reset Position, and Minimise, and no Close and no Lock Position.
- * The hook point outside the window closes the menu. A right click on the header opens the same menu. The check saves
- * rest.png, hover.png, and menu.png of the window in $TMPDIR/berberine-wm-header/: the page with the header view over
- * it. With another app in front, the hook point rests on the all-desktops mark, and the header draws its label
- * (tools/smoke-wm-tips.mjs, $TMPDIR/berberine-wm-tips/tips.png). Escape, a press in the clear part of the grown view,
- * and a press on the page each close the menu and change no window data.
- * After window_set of an agent changes the layer and the lock, the open menu shows the new check mark, the all-desktops
- * mark follows, and the header shows the lock mark while the window is locked. At a page of 80 by 80 and 200 by 100,
- * the more button opens a native menu with the same items, and each item works through its click function (a script
- * can not drive the mouse in a native menu). The check
- * saves small-80.png. One click of the window button makes the chip at once, and the record has minimised
- * true. A double click on the drag area of the header makes the chip. Clicks in the header view (mouse events of
- * webContents.sendInputEvent) work the more button and the items: Show on All Desktops makes isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces() false, then true again, and it does not move the window, also with the lock on. Each item
- * closes the menu. The header has no lock control: while the lock of the panel (the action setLock of main) is on, the
- * header shows the lock mark and the menu no Lock Position. A click on the all-desktops mark makes isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces() false, and hides the mark. The Host gets each choice: the next frame has it (wm.store). A
- * drag on the header (mouse down and up in the header view, with the hook point moved between them) moves the window by
- * the move of the hook point, and the Host stores the position. With the lock of the panel on, the same drag does not
- * move it. A drag
- * to the top edge of the display stores the position that getPosition() gives, not the asked point. After a reset of the
- * position through the route, a press and a release on the header with no move store no position. With the mark of a
- * `will-move` set, a move of the window is stored once: a later window.moveTo of the page stores nothing. A
- * window.moveTo of the page 50 ms after a drag step, inside the settle time of the move, stores nothing. A move after a
- * change of the displays (the check of Electron main that the screen events call) stores nothing. A position and the
- * layer normal from the header, and the lock of the route, stay through Turn off and Turn on: the new window of sample has them. The check
- * kills the host and clicks Show on All Desktops in the gap: the choice waits in Electron main, reaches the next host,
- * and the hello of that host does not undo it. Minimise in the menu makes the chip. After Turn off and Turn on, the new
- * window stays minimised. The action open of main opens it again.
- * Minimise in the menu puts the window of sample in the dock (dock.window, tools/smoke-dock-window.mjs): the window
- * hides, the record of the host has minimised true, and the dock shows 8 points from the right edge of the work area,
- * in the middle, with one item in the colour of sample. A second minimised widget gives two items, the older one at the
- * top. On hover the dock is 220 points wide and shows the title and the chip value, and the check saves dock.png in
- * $TMPDIR/berberine-wm-dock/. A state write of sample changes its value. A click on the item opens the window at its
- * last size and place with the focus, and the record has minimised false. With no item left, the dock does not show,
- * and Electron main has no chip window. Close in the menu of an item turns the widget off, and Turn on brings it back
- * in the dock (dock.window.menu). A script in the page of sample finds no dock element. An action of a minimised
- * test widget that calls w.attention() starts one jiggle animation of its item and shows the dot, and the check saves
- * attention.png in $TMPDIR/berberine-wm-dock/. A click on the item clears the dot. With reduced motion, the item shows
- * the dot with no animation (dock.attention, tools/smoke-dock-attention.mjs). A
- * script in the page of sample finds no header element and no window button, and its call of
- * /api/widget-windows/sample gets 404.
- * Then widget_screenshot of sample over MCP (window_manager.tools) must give an MCP image of type image/png, of the size
- * of the page in device pixels, with pixels of more than one color. The page is the window less the header. Its text
- * item must give the size of the PNG. With the controls of the header shown, the image must be the same as with them
- * hidden. Under a window that covers it, the window of sample must give the same image.
- * After the Minimise of main, the tool must give the image of the page with the new count, the window must stay
- * minimised, and main must give unknown-widget.
- * After an add of sample, the next image must differ from the image before it. A second widget from the template must
- * give its own image, not the image of sample.
- * A window of 2400 by 1500 points must give an image with a longest side of 1600 pixels, and its text item must give
- * the size of the page in scaledFrom.
- * With the renderer of the page of sample ended, the tool must give window-loading with a next step to call again, and
- * after a reload of the page it must give an image again.
- * With DSH_SMOKE_HOST_RESTART=1, the check kills the host once. The sample widget page must be live again
- * (count readable, an add shows, its stream did not close), and the main window must load again for the new host.
- * Then it kills the host again and quits the app while the restart waits; the app must exit with no kill.
- * With DSH_SMOKE_HOST_RESTART=give-up, the check installs a widget bundle that is not built in, then kills the host 4 times.
- * The second restart must be in safe mode: sample stays live, the installed widget is off with reason safe-mode,
- * and a plugin-manager enable does not turn it on. Then it installs a bundle with the package name of the sample;
- * after the third restart (safe mode), that bundle's widget must be off with reason safe-mode.
- * The fourth crash must open the fatal dialog, with no restart.
- * With DSH_SMOKE_HOST_RESTART=boot, the check kills the host as soon as it is first ready, while the main window boots.
- * The host must restart, and the main window must show the probe pid of the new host.
- * Each run sets BERBERINE_LOGS_DIR, so the crash reports of the app stay in the temp folder of the run.
- * With DSH_SMOKE_HOST_RESTART=blame, the check installs the fixture berberine/widgets/fixtures/blame-timer, whose
- * timer throws 1 s after it loads. The host must restart, the blame-timer window must show failed with the reason,
- * and the sample page must stay live, with no safe mode and no second crash. Then the check changes a file of the
- * installed fixture and kills the host: blame-timer must come back (`widget.isolation_blame`).
- * With DSH_SMOKE_HOST_RESTART=mcp-port, the check uses the MCP port of Electron main (`safe_host.port`). mcp.json has mode 0600. It names
- * the port of Electron main (BERBERINE_MCP_PORT when it is not 0) and the pid of Electron main, not the host. A bridge
- * (the handshake of berberine/mcp/README.md, which reads mcp.json again at each handshake) lists the tools through
- * Electron main. A request with Origin, with Sec-Fetch-Site, or with a Host that is not loopback gets 403 from Electron
- * main, and a request straight to the host port gets 403 from the host. Then the check kills the host. In the gap, each
- * request gets 503 with Retry-After: 1 from Electron main, then 200. A 502 may come only for a request that started
- * before Electron main saw the host exit: its connect reached the dying host, so it may have run. After the restart, mcp.json has the same port and
- * pid and a new nonce, and the bridge reconnects with a new handshake.
- * With DSH_SMOKE_HOST_RESTART=watchdog, the check installs the fixtures berberine/widgets/fixtures/watchdog-host and
- * watchdog-widget. A 150 MB JSON.parse in host code must not end the host. Then the watchdog widget loops in an
- * action: the host must die within 2.5 s and come back, the watchdog window must show failed with the reason, and the
- * sample page must stay live, with no safe mode and no second crash (`widget.isolation_watchdog`).
- * With DSH_SMOKE_CANVAS=1, the run starts with the npm registry blocked and the mode create off. The app
- * must install the canvas by itself at its first start (canvas.ship): its window must show, the profile must have its
- * built page, the seed record must name it, and widget_install of an agent must give mode-off. Then the modes go on, and
- * the check installs the seed folder berberine/mcp/widget/seed/canvas over MCP (canvas.board).
- * The render check must pass, and the window of canvas must show. With canvas minimised by the Minimise of main, six
- * agent calls must each answer in at most 500 ms, and get must hold their records. After the Show, the board must hold
- * the same shapes in at most 2 s, with no input. A drag by input events must come back through get, and widget_changes
- * must name the page only for that edit. An image dropped on the board must show with no policy error, and the board
- * must have no watermark. At the end, the Remove of main removes the canvas, and after a kill of the host the new host
- * must not install it again. Before the install over MCP, the check makes the page of canvas a stale page: the record
- * page-builds.json names another shell hash for the live build (skins.old_pages). After a kill of the host, the new
- * host must install the canvas again with the modes still off, and the record must give the live build the shell hash
- * of the app. Each other run sets BERBERINE_SEED=off, so the app installs no seed widget.
- * The trace test also needs the start-up steps of Electron main and a message for each client row.
- * Then it reads the rows of the trace window page dsh-app://app/trace.
- * Uses only Node built-in modules. Prints one result line.
- */
-
 import { spawn, execFile } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { appendFileSync, chmodSync, cpSync, existsSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from 'node:fs'
@@ -250,7 +27,6 @@ import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
 const root = join(import.meta.dirname, '..')
 const timeoutMs = positiveInteger(process.env.DSH_SMOKE_TIMEOUT_MS, 240_000)
-/** The error line of `issueToken` in berberine/mcp/src/index.ts, as the console exporter prints it. Same pattern as tools/host-log.mjs. */
 const TOKEN_LOG_LINE = /\[E\] .*mcp: the token file \S+mcp-tokens\.json was not written; no token was issued/u
 const groupWatcherSource = `
 import ctypes, ctypes.util, os, select, sys, traceback
@@ -358,70 +134,42 @@ const home = join(temp, 'home')
 const userData = join(temp, 'user-data')
 const logPath = join(temp, 'desktop.log')
 const appLogs = join(temp, 'app-logs')
-/** The slug and the Loader module name of the safe mode test widget (berberine/widgets/fixtures/safe-mode-widget). */
 const TEST_WIDGET = 'safe-mode-test'
 const TEST_WIDGET_MODULE = 'berberine-widget-safe-mode-test'
-/** The slug of the widget of berberine/widgets/fixtures/built-in-name-widget, a bundle named @berberine/widget-sample. */
 const NAME_WIDGET = 'built-in-name-test'
-/** The panel URL of the main widget (main_widget.widget): the second shell entry on the widget origin of main. */
 const MAIN_PAGE_URL = 'dsh-app://w-main.widget/widget/main.html?slug=main'
-/** The folder of the screenshots of DSH_SMOKE_MAIN. */
 const MAIN_SHOTS = join(tmpdir(), 'berberine-main-page')
-/** The folder of the screenshot of the open panel of DSH_SMOKE_MAIN (main_widget.panel). */
 const PANEL_SHOTS = join(tmpdir(), 'berberine-app-menu-bar')
-/** The folder of the screenshot of the Settings tab of DSH_SMOKE_MAIN (main_widget.settings). */
 const SETTINGS_SHOTS = join(tmpdir(), 'berberine-main-settings')
-/** The index of the Settings tab in the tab bar of main: Widgets, Activity, Connect, Settings (main_widget.widget). */
 const SETTINGS_TAB = 3
-/** The folder of the screenshot of the window controls in the row of sample of DSH_SMOKE_MAIN (window_manager.panel). */
 const WM_PANEL_SHOTS = join(tmpdir(), 'berberine-wm-panel')
-/**
- * The folder of the screenshots of the window of sample of DSH_SMOKE_WM, at rest, on hover, with the menu, and at a page
- * of 80 by 80 (window_manager.header).
- */
 const WM_HEADER_SHOTS = join(tmpdir(), 'berberine-wm-header')
-/** The height of the header of a widget window, over its page (window_manager.header, berberine-window-bar.ts). */
 const WM_HEADER_HEIGHT = 28
 
-/** The items of the native menu of a small window (window_manager.header): label or type, checked, enabled, visible. */
 const WM_NATIVE_MENU_ITEMS = JSON.stringify([
   ['Show on All Desktops', true, true, true], ['separator', false, true, true], ['Reset Position', false, true, true], ['separator', false, true, true],
   ['Minimise', false, true, true],
 ])
-/** The folder of the screenshot of the Connect tab of DSH_SMOKE_CONNECT (connect.wizard). */
 const CONNECT_SHOTS = join(tmpdir(), 'berberine-connect-tab')
-/** The folder of the screenshots of `checkWidget`: the window of the slug with its header, in each skin. */
 const WIDGET_SKIN_SHOTS = join(tmpdir(), 'berberine-widget-skin')
-/** The HOME of the app in DSH_SMOKE_CONNECT, the folder of its stub CLIs, and the record of their arguments. */
 const connectHome = join(temp, 'os-home')
 const connectBin = join(temp, 'connect-bin')
 const connectCliLog = join(temp, 'connect-cli.log')
 await mkdir(home)
 await mkdir(userData)
 openSync(logPath, 'a')
-/** The web template before main.runtime: a desktop profile of that time has no @berberine/widget-main. */
 const OLD_PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@berberine/probe', '@berberine/trace', '@berberine/widgets', '@berberine/widget-sample', '@berberine/mcp', '@berberine/trim']
-/** The web template of today, in its order (packages/util/official-bundles/src/bundles.ts). */
 const PROFILE_BUNDLES = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', '@berberine/probe', '@berberine/trace', '@berberine/widgets', '@berberine/widget-sample', '@berberine/widget-main', '@berberine/kit', '@berberine/mcp', '@berberine/trim']
 const desktopProfile = join(home, 'profiles', 'desktop')
 if (process.env.DSH_SMOKE_OLD_PROFILE === '1') {
-  // The manifest that createPluginProfile wrote for a profile made before main.runtime.
   await mkdir(desktopProfile, { recursive: true })
   writeFileSync(join(desktopProfile, 'package.json'), `${JSON.stringify({ name: 'dsh-profile-desktop', private: true, dependencies: {}, dsh: { profile: { bundles: OLD_PROFILE_BUNDLES } } }, undefined, 2)}\n`)
 }
 
-/**
- * kit.pane.actions: with DSH_SMOKE_MAIN=1, another live process holds the lock of the kit when the app starts. The kit
- * start of the host waits for it, so the panel page opens while the kit status is starting. checkMainKit ends the
- * holder, and the page must then read the end of the start by itself.
- */
 if (process.env.DSH_SMOKE_CANVAS === '1') {
-  // canvas.ship: the seed install runs while the mode create is off, because the app does it, not an agent.
   await mkdir(join(home, 'berberine'), { recursive: true })
   writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ modes: { create: false } })}\n`)
 }
-// skins.switch: DSH_SMOKE_SKIN_MODE=<system|light|dark> starts the app with that skin.mode, so each check and its
-// screenshots run in that skin. A check that writes settings.json later replaces the file.
 if ((process.env.DSH_SMOKE_SKIN_MODE ?? '') !== '') {
   await mkdir(join(home, 'berberine'), { recursive: true })
   writeFileSync(join(home, 'berberine', 'settings.json'), `${JSON.stringify({ skin: { mode: process.env.DSH_SMOKE_SKIN_MODE } })}\n`)
@@ -429,7 +177,6 @@ if ((process.env.DSH_SMOKE_SKIN_MODE ?? '') !== '') {
 if (process.env.DSH_SMOKE_CONNECT === '1') {
   await mkdir(join(connectHome, '.cursor'), { recursive: true })
   await mkdir(join(connectHome, 'Applications', 'Cursor.app'), { recursive: true })
-  // With no startup file in HOME, an interactive zsh runs zsh-newuser-install in the login-shell read of Electron main.
   writeFileSync(join(connectHome, '.zshrc'), '')
   await mkdir(connectBin)
   writeFileSync(join(connectBin, 'claude'), `#!/bin/sh\nprintf 'claude %s\\n' "$*" >> ${JSON.stringify(connectCliLog)}\nsleep 10\n`, { mode: 0o755 })
@@ -653,7 +400,6 @@ try {
 if (groupWatcher === undefined) finish(false, 'group watcher did not start')
 
 const logFd = openSync(logPath, 'a')
-/** The environment of the app, also of the second launch of DSH_SMOKE_MAIN. */
 const appEnv = {
   ...process.env,
   COREPACK_ENABLE_DOWNLOAD_PROMPT: '0',
@@ -663,33 +409,24 @@ const appEnv = {
   DSH_DESKTOP_RENDERER_DEBUG_PORT: String(rendererPort),
   DSH_DESKTOP_HOST_INSPECT_PORT: String(hostInspectPort),
   DSH_DESKTOP_OPEN_DEVTOOLS: '0',
-  // The fixed MCP port of a live app must not collide with the smoke run: let the OS pick one.
   BERBERINE_MCP_PORT: process.env.BERBERINE_MCP_PORT ?? '0',
-  // Crash reports and crash dumps of the app go into the temp folder, not ~/Library/Logs.
   BERBERINE_LOGS_DIR: appLogs,
-  // The trace window opens only in debug mode, and the trace test reads its page. Other runs never get it.
   BERBERINE_DEBUG: process.env.DSH_SMOKE_TRACE === '1' ? '1' : '0',
-  // canvas.ship: the app installs its seed widgets at a start. Only the canvas run wants them, so each other run keeps
-  // its widget list. The canvas run also blocks the npm registry: the seed install must need no network.
   BERBERINE_SEED: process.env.DSH_SMOKE_CANVAS === '1' ? 'on' : 'off',
-  // first_run.wizard.first_start: only the first-run check wants the setup window at the first start.
   BERBERINE_FIRST_RUN: process.env.DSH_SMOKE_FIRST_RUN === '1' ? 'on' : 'off',
   ...(process.env.DSH_SMOKE_CANVAS === '1' ? { npm_config_registry: 'http://127.0.0.1:9/' } : {}),
   ...(process.env.DSH_SMOKE_CONNECT === '1' ? {
     HOME: connectHome,
-    // corepack keeps pnpm under the home folder: the run keeps the cache of this Mac, so it downloads nothing.
     COREPACK_HOME: process.env.COREPACK_HOME ?? join(process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache'), 'node', 'corepack'),
     PATH: `${connectBin}:${process.env.PATH ?? ''}`,
   } : {}),
 }
 if (process.env.DSH_SMOKE_CONNECT === '1') {
-  // The writers read these folders in place of the HOME of the run.
   delete appEnv.CLAUDE_CONFIG_DIR
   delete appEnv.CODEX_HOME
 }
 const child = startApp()
 
-/** The process group of the app; restartApp sets the group of the new app, so descendantPids finds its host. */
 let groupId = child.pid
 if (groupId === undefined) finish(false, 'desktop process did not start')
 const knownGroups = new Set()
@@ -698,16 +435,10 @@ if (groupWatcher !== undefined) groupWatcher.stdin.write(`${String(groupId)}\n`)
 child.once('error', (error) => { note(`spawn error=${error.message}`) })
 note(`group=${String(groupId)} renderer=${String(rendererPort)} hostInspect=${String(hostInspectPort)} mainInspect=${String(mainInspectPort)}`)
 child.unref()
-/**
- * smoke_main_needs_focus: in DSH_SMOKE_CONNECT, the check opens the panel early, and another app on this shared Mac can
- * take the focus in that time. The run holds the panel open from its start, and gives the
- * option of the app, so checkConnect can set it back.
- */
 const connectHold = process.env.DSH_SMOKE_CONNECT === '1' ? holdPanelOpen(Date.now() + timeoutMs) : undefined
 connectHold?.catch(() => undefined)
 
 let hostPid
-/** The port of the host web server, as waitForHost found it. */
 let hostHttpPort
 let failed
 try {
@@ -740,7 +471,6 @@ try {
         if (failed === undefined && process.env.DSH_SMOKE_SWITCHER === '1') {
           failed = await checkSwitcher({ deadline, note, pollUntil, withMainInstance, withWidgetWindows, writeTileBundle, installBundle, removeBundle, root })
         }
-        // Before the windows check: that check ends with the sample row off, and this one needs the sample window.
         if (failed === undefined && process.env.DSH_SMOKE_MAIN === '1') failed = await checkMain(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_CONNECT === '1') failed = await checkConnect(deadline)
         if (failed === undefined && process.env.DSH_SMOKE_WINDOWS === '1') failed = await checkWindows(deadline)
@@ -774,12 +504,10 @@ if (stopped.leftover.length > 0 || !stopped.hostGone) {
 }
 finish(failed === undefined, failed ?? 'unknown')
 
-/** Start the app in its own process group, with the environment of the run. */
 function startApp() {
   return spawn('corepack', ['pnpm', 'run', 'start:desktop'], { cwd: root, detached: true, stdio: ['ignore', logFd, logFd], env: appEnv })
 }
 
-/** Stop the app and start it again on the same home (first_run.wizard.first_start). Gives the failure text, or undefined. */
 async function restartApp(deadline) {
   const stopped = await stopGroup(hostPid)
   if (stopped.leftover.length > 0 || !stopped.hostGone) return `processes still alive: ${stopped.leftover.join(',') || hostPid}`
@@ -943,8 +671,6 @@ async function checkProbe(page, deadline) {
   return `probe text: ${shown}`
 }
 
-/** Read the widget page: the shown count, and the shell diagnostics `window.__dw`. */
-/** With `frameId`, read the page in that iframe of the evaluated page instead. */
 function widgetReadExpression(frameId) {
   if (frameId !== undefined) {
     return `((frame) => {
@@ -957,7 +683,6 @@ function widgetReadExpression(frameId) {
   text: document.body.innerText, chart: document.querySelectorAll('[data-chart] .recharts-bar-rectangle').length })`
 }
 
-/** Run `declaration(widgets, ...args)` in the host, with the service ctx.widgets of the Loader. */
 async function hostWidgets(deadline, declaration, args) {
   return withHostLoader(deadline, async (session, loaderId) => {
     const call = await cdpCall(session, 'Runtime.callFunctionOn', {
@@ -979,7 +704,6 @@ async function hostWidgets(deadline, declaration, args) {
   })
 }
 
-/** The sample program with a new header title. */
 function widgetProgram(title) {
   return `root = Card([CardHeader("${title}", "A counter"), Stat("Count", s.count), Button("Add 1", Action([@Run(add), @Run(s)]))])
 s = Query("get", {}, {count: 0})
@@ -987,10 +711,6 @@ add = Mutation("add", {by: 1})
 `
 }
 
-/**
- * The window URL of a slug on its widget origin (`agent_library.serving`, `apps/desktop/src/berberine-origin.ts`):
- * `shell` for the shared shell, `page` for the built page of the slug, `failed` for the shell with the notice.
- */
 function widgetUrl(slug, mode = 'shell') {
   const origin = `dsh-app://w-${slug}.widget`
   const query = `?slug=${encodeURIComponent(slug)}`
@@ -1011,7 +731,6 @@ async function findWidgetPage(slug, deadline, mode = 'shell') {
   return undefined
 }
 
-/** Poll the widget page until `accept` takes the read value. Gives the last value, and whether it was accepted. */
 async function pollWidget(widget, until, accept, frameId) {
   let last
   while (Date.now() < until) {
@@ -1026,7 +745,6 @@ async function pollWidget(widget, until, accept, frameId) {
   return { value: last, ok: false }
 }
 
-/** Count the renderer pages at one URL. Gives undefined while the debugger list is not ready. */
 async function countPages(url) {
   try {
     const targets = await (await fetch(`http://127.0.0.1:${String(rendererPort)}/json/list`, { signal: AbortSignal.timeout(2000) })).json()
@@ -1036,7 +754,6 @@ async function countPages(url) {
   }
 }
 
-/** Turn one host plugin row on or off through pluginManager.setPluginEnabled on the host Loader. */
 async function setHostPlugin(moduleName, enabled, deadline) {
   return withHostLoader(deadline, async (session, loaderId) => {
     const call = await cdpCall(session, 'Runtime.callFunctionOn', {
@@ -1064,26 +781,14 @@ async function setHostPlugin(moduleName, enabled, deadline) {
   })
 }
 
-/**
- * Run `declaration` with `this` set to the one DesktopWidgetWindows instance of Electron main, over the main inspector.
- * The check uses the public hostGone and hostReady to cut and reopen the events stream, and counts `hello` frames.
- */
 async function withWidgetWindows(deadline, declaration) {
   return withMainInstance('DesktopWidgetWindows', 'hostReady', deadline, declaration)
 }
 
-/**
- * Run `declaration` with `this` set to the one DesktopMenuBar instance of Electron main (main_widget.menu_bar):
- * its `tray`, `contextMenu`, `panel`, and `open()`.
- */
 async function withMenuBar(deadline, declaration) {
   return withMainInstance('DesktopMenuBar', 'open', deadline, declaration)
 }
 
-/**
- * Run `declaration` with `this` set to the one instance of the class `className` of Electron main, over the main
- * inspector. The class must have the prototype method `method`.
- */
 async function withMainInstance(className, method, deadline, declaration) {
   const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
   if (!Array.isArray(targets) || typeof targets[0]?.webSocketDebuggerUrl !== 'string') throw new Error('main /json/list: no target')
@@ -1111,7 +816,6 @@ async function withMainInstance(className, method, deadline, declaration) {
   }
 }
 
-/** Count `hello` frames from now on: wrap the instance method sync, which only `hello` calls. Gives the count. */
 function countHellos() {
   return `function () {
   if (this.__smokeHellos === undefined) {
@@ -1122,16 +826,13 @@ function countHellos() {
   return this.__smokeHellos
 }`
 }
-/** Cut the events stream of main with its public hostGone, and keep the target. */
 function pauseStream() {
   return 'function () { this.__smokeTarget = this.target; this.hostGone(); return this.__smokeTarget !== undefined }'
 }
-/** Open the events stream of main again with its public hostReady. */
 function resumeStream() {
   return 'function () { this.hostReady(this.__smokeTarget.url, this.__smokeTarget.cookie); return true }'
 }
 
-/** Poll until the page count at `url` is `want`. Gives the failure text, or undefined. */
 async function waitPages(url, want, until, what) {
   let count
   while (Date.now() < until) {
@@ -1142,7 +843,6 @@ async function waitPages(url, want, until, what) {
   return `windows: ${what}: want ${String(want)} window(s) at ${url}, got ${String(count)}`
 }
 
-/** Poll until main has counted more `hello` frames than `before`. */
 async function waitHello(before, until) {
   let count
   while (Date.now() < until) {
@@ -1159,27 +859,18 @@ async function setSample(enabled, deadline) {
   return result?.application === 'applied' ? undefined : `windows: the sample row did not turn ${enabled ? 'on' : 'off'}: ${JSON.stringify(result)}`
 }
 
-/** Call the action open or minimise of main for `slug` in the host, as the row control of the page does. Gives the result. */
 async function mainWindowAction(action, slug, deadline) {
   const out = await hostWidgets(deadline, `async (widgets, action, slug) => widgets.call('main', action, { slug }, { caller: 'smoke-windows' })`, [action, slug])
   note(`windows main ${action} ${slug}=${JSON.stringify(out?.result)}`)
   return out?.result
 }
 
-/**
- * The lock switch of the panel for sample: the action setLock of main, an operator choice (window_manager.panel). The
- * header has no lock control (window_manager.header). Gives true when main took the lock.
- */
 async function panelLock(locked, deadline) {
   const out = await hostWidgets(deadline, "async (widgets, locked) => widgets.call('main', 'setLock', { slug: 'sample', locked }, { caller: 'smoke-wm' })", [locked])
   note(`wm panel lock ${String(locked)}=${JSON.stringify(out?.result)}`)
   return out?.result?.ok === true
 }
 
-/**
- * main_widget.window_state: the action minimise of main minimises sample. After a kill of the host, the hello of
- * the new host keeps it minimised: the host stored the choice. The action open brings it back.
- */
 async function checkWindowState(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const down = await mainWindowAction('minimise', 'sample', deadline)
@@ -1192,14 +883,11 @@ async function checkWindowState(deadline) {
   if (!await waitForNewHost(kill.pid, until)) return 'windows: no new host after the kill'
   const failed = await waitHello(hellos, until)
   if (failed !== undefined) return failed
-  // The hello of the new host gave the minimised state. A host that did not store it says open, and the window shows.
   shown = await windowShown('sample', deadline)
   await delay(1000)
   const later = await windowShown('sample', deadline)
   note(`windows after the host restart: new host=${String(hostPid)} sample shown=${String(shown)} 1 s later=${String(later)}`)
   if (shown !== false || later !== false) return `windows: after a host restart, the window of sample is not minimised: it shows (${String(shown)}, then ${String(later)})`
-  // checks_miss_new_hidden_window: Turn off and Turn on give sample a new window. Its `added` frame says minimised, so the
-  // new window loads and does not show.
   for (const enabled of [false, true]) {
     const turned = await setSample(enabled, deadline)
     if (turned !== undefined) return turned
@@ -1221,37 +909,31 @@ async function checkWindows(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   let failed = await waitPages(url, 1, deadline, 'first open')
   if (failed !== undefined) return failed
-  // main_widget.widget: Electron main opens no floating window for main. The panel is its only window, at main.html.
   const mainWindow = await withWidgetWindows(deadline, "function () { return this.windows.has('main') }")
   const mainPages = [await countPages(widgetUrl('main')), await countPages(widgetUrl('main', 'page'))]
   note(`windows main: window=${String(mainWindow)} pages=${JSON.stringify(mainPages)}`)
   if (mainWindow !== false || mainPages[0] !== 0 || mainPages[1] !== 0) return `windows: Electron main opened a floating window for main: ${JSON.stringify({ mainWindow, mainPages })}`
   failed = await checkWindowState(deadline)
   if (failed !== undefined) return failed
-  // Turn the row off and on again quickly, twice. One window must stay.
   for (const enabled of [false, true, false, true]) {
     failed = await setSample(enabled, deadline)
     if (failed !== undefined) return failed
   }
   failed = await waitPages(url, 1, soon(), 'after off and on twice')
   if (failed !== undefined) return failed
-  // A resync while the sample window is open: `hello` lists sample again, and open must not add a second window.
   let hellos = await withWidgetWindows(deadline, countHellos())
   await withWidgetWindows(deadline, pauseStream())
   await withWidgetWindows(deadline, resumeStream())
   failed = await waitHello(hellos, soon())
   if (failed !== undefined) return failed
-  // `removed` closes the window. A second window from the resync would stay open here.
   failed = await setSample(false, deadline)
   if (failed !== undefined) return failed
   failed = await waitPages(url, 0, soon(), 'after removed')
   if (failed !== undefined) return failed
-  // `added` opens it again.
   failed = await setSample(true, deadline)
   if (failed !== undefined) return failed
   failed = await waitPages(url, 1, soon(), 'after added')
   if (failed !== undefined) return failed
-  // The row goes off while main has no stream, so main misses `removed`. The next `hello` must close the extra window.
   hellos = await withWidgetWindows(deadline, countHellos())
   await withWidgetWindows(deadline, pauseStream())
   failed = await setSample(false, deadline)
@@ -1264,30 +946,6 @@ async function checkWindows(deadline) {
   return waitPages(url, 0, soon(), 'after hello without sample')
 }
 
-/**
- * Run `body` in Electron main for the window of sample (window_manager.bar, window_manager.header), in one inspector
- * call: each call finds the instance with Runtime.queryObjects, which is slow. The window has two views: the page of
- * sample (`entry.page`, its webContents `pageContents`) under the header (`bar.view`, its webContents `contents`). The
- * body gets these helpers:
- * `read()` gives the window, its page view, and its header; `home` is the default position for the row of the window,
- * for both layers (window_manager.provisional), and `dragging` is true while a drag on the header lasts. `hover` is true
- * while the header shows its controls, `title` is the title that Electron main gave the header, and `pageBounds` are
- * the bounds of the page view. `host` is the window data of sample in the last frame of the Host, with `position: null`
- * for none, and `pending` the choices that wait for the Host.
- * `until(test, ms)` polls `read()` every 50 ms. `hover(point)` is the hover hook: the mouse reader of the bars gives
- * `point`. `input(events)` sends mouse events to the header view with webContents.sendInputEvent. `rect(name)` gives the
- * client rectangle of one element of the header page, from a script in the header view. `header()` gives the title,
- * and for each control and each mark whether it shows inside the view and its tooltip. `click(name)` puts the hook
- * point in the window, waits for the controls, and sends a mouse down and up at the center of the control or the
- * mark. For an item of the more menu (`layer`, `reset`, `minimise`), it opens the menu with the more
- * button first and waits for the menu. `clicks(name, count, gap)` sends `count` clicks to one control, `gap` ms apart,
- * with the click count of a double click for the second. `drag(delta)` puts the hook point on the drag area of the
- * header, sends a mouse down, moves the hook point by `delta`, and sends a mouse up. `post(change)` sends one change to
- * POST /api/widget-windows/sample with the Host cookie of Electron main, as the header does. `capture()` gives the raw
- * bitmaps of the page view and of the header view with their bounds in the window, for {@link saveWmShot}.
- * `read().chip` is the dock while sample is one of its items, or null. The dock helpers of `tools/smoke-dock-window.mjs`
- * give `dockDom()`, `clickItem(slug)`, `captureDock()`, and `chipWindows()`. `setPage(width, height)` makes the page of the window that size: the window is the header higher.
- */
 function wmMain(deadline, body) {
   return withWidgetWindows(deadline, `async function () {
     const entry = this.windows.get('sample')
@@ -1486,12 +1144,10 @@ function wmMain(deadline, body) {
   }`)
 }
 
-/** Put the real mouse reader of the bars back. */
 function wmUnhover() {
   return 'function () { if (this.__smokeCursor !== undefined) this.bars.cursorPoint = this.__smokeCursor; delete this.__smokeCursor; return true }'
 }
 
-/** The checks of DSH_SMOKE_WM (window_manager.bar, window_manager.header, window_manager.move). */
 async function checkWm(deadline) {
   try {
     return await checkWmSteps(deadline)
@@ -1501,14 +1157,12 @@ async function checkWm(deadline) {
 }
 
 async function checkWmSteps(deadline) {
-  // The window of sample opens after the hello frame of the host, which can come after the host is ready.
   let ready
   for (const until = Math.min(deadline, Date.now() + 60_000); Date.now() < until; await delay(500)) {
     ready = await wmMain(deadline, 'return until((wm) => wm.visible && wm.loaded && wm.barLoaded, 10000)')
     if (ready?.ok === true) break
   }
   if (ready?.ok !== true) return `wm: the window of sample with its header did not load: ${JSON.stringify(ready)}`
-  // The hook point outside each window: the header shows no control. The real mouse can be anywhere.
   const start = await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); await sleep(500); return read()')
   note(`wm start: ${JSON.stringify(start)}`)
   if (start?.barView !== true || start.pageView !== true) return `wm: the window of sample has no header view over its page view: ${JSON.stringify(start)}`
@@ -1520,8 +1174,6 @@ async function checkWmSteps(deadline) {
   if (!start.movable || !start.top) return `wm: a new window must be movable and on top: ${JSON.stringify(start)}`
   if (start.bounds.x !== start.home.x || start.bounds.y !== start.home.y) return `wm: the window of sample is not at the default position: ${JSON.stringify(start)}`
   if (!start.allSpaces) return `wm: a new window of the layer top is not on all Spaces: ${JSON.stringify(start)}`
-  // window_manager.header: the size in the record is the size of the page, and the window is the header higher. The
-  // header is the top 28 points of the window, and the page is under it.
   if (start.host?.width !== start.bounds.width || start.host.height + WM_HEADER_HEIGHT !== start.bounds.height) {
     return `wm: the window of sample is not ${String(WM_HEADER_HEIGHT)} points higher than the size in its record: ${JSON.stringify({ bounds: start.bounds, host: start.host })}`
   }
@@ -1548,9 +1200,6 @@ async function checkWmSteps(deadline) {
     ?? await checkWmDock({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, findWidgetPage, evaluate, saveWmShot, temp, note })
     ?? await checkWmAttention({ deadline, wmMain, withWidgetWindows, hostWidgets, mcpClient, saveWmShot, temp, note })
   if (failed !== undefined) return failed
-  // The page of sample is agent code. It must not reach the header: the header is in another view. It must not reach the
-  // window route of the operator either (window_manager.route): its widget origin gives 404. The page starts under the
-  // header: it has the width of the window and the height of the window less the header.
   const page = await findWidgetPage('sample', Math.min(deadline, Date.now() + 15_000))
   if (page === undefined) return 'wm: no renderer page for the window of sample'
   const reach = JSON.parse(String(await evaluate(page.webSocketDebuggerUrl, "JSON.stringify({ bar: document.querySelector('[data-berberine-bar], [data-bar]') !== null, frames: window.frames.length, width: innerWidth, height: innerHeight })", deadline)))
@@ -1566,18 +1215,9 @@ async function checkWmSteps(deadline) {
   const afterPage = await wmMain(deadline, 'await sleep(500); return read()')
   note(`wm page route: ${JSON.stringify({ fromPage, host: afterPage?.host })}`)
   if (fromPage.status !== 404 || afterPage?.host?.layer !== 'top') return `wm: a call of /api/widget-windows/sample from the page of sample did not get 404: ${JSON.stringify({ fromPage, host: afterPage?.host })}`
-  // The tips step can start a second app, whose start and end change the displays for a moment: it runs after the races.
   return await checkWmTips({ root, deadline, wmMain: (body) => wmMain(deadline, body), saveWmShot, note }) ?? checkWmScreenshot(deadline)
 }
 
-/**
- * window_manager.tools: widget_screenshot of sample over MCP. The answer is an MCP image of type image/png. Its size is
- * the size of the page in device pixels (innerWidth and innerHeight times devicePixelRatio of the page), and its pixels
- * are not all one color. The page is the window less the header (window_manager.header). With the controls of the
- * header shown, the image is the same as with them hidden: the image holds only the page. A window that another window
- * covers gives the image of the page too. With sample minimised, the tool gives the image of the page with its newest
- * state, and the window stays minimised (window_manager.one_state.rules). main gives unknown-widget.
- */
 async function checkWmScreenshot(deadline) {
   const call = await mcpClient(deadline)
   const shoot = async (slug) => {
@@ -1601,12 +1241,9 @@ async function checkWmScreenshot(deadline) {
   if (clean.format !== 'png') return `wm screenshot: the data of the image is not a PNG: ${String(clean.format)}`
   if (view.width !== bounds.width || view.height !== bounds.height - WM_HEADER_HEIGHT) return `wm screenshot: the page of sample is not the size of its window less the header: ${JSON.stringify({ view, bounds })}`
   if (clean.width !== want.width || clean.height !== want.height) return `wm screenshot: the image is ${String(clean.width)} by ${String(clean.height)} pixels, and the page is ${String(want.width)} by ${String(want.height)} device pixels`
-  // text_size_may_be_points_at_scale_2: the text item gives the size of the PNG, not the size of the page in points.
   const told = JSON.parse(String(plain.text ?? 'null'))
   if (told?.slug !== 'sample' || told.width !== clean.width || told.height !== clean.height) return `wm screenshot: the text item ${String(plain.text)} does not give the size of the PNG, ${String(clean.width)} by ${String(clean.height)}`
   if (oneColor(clean)) return 'wm screenshot: the pixels of the image of sample are all one color'
-  // The header is a view over the top of the window, outside the page. The image of the page webContents must not
-  // change when the header shows its controls.
   const shown = await wmMain(deadline, 'const hovered = await hoverWindow(); await sleep(300); return { ok: hovered.ok }')
   if (shown?.ok !== true) return `wm screenshot: the header does not show its controls with the hook point in the window: ${JSON.stringify(shown)}`
   const withBar = await shoot('sample')
@@ -1630,11 +1267,6 @@ async function checkWmScreenshot(deadline) {
     ?? checkWmScreenshotCrash(deadline, shoot)
 }
 
-/**
- * window_manager.one_state.rules: widget_screenshot of minimised sample. A state write while sample is minimised must
- * show in the image: it has the size of `clean`, the image with sample on screen, and other pixels. The window must stay
- * minimised through the capture. Then the action open of main opens it again.
- */
 async function checkWmScreenshotMinimised(deadline, call, shoot, clean) {
   const down = await mainWindowAction('minimise', 'sample', deadline)
   if (down?.ok !== true || await waitWindowShown('sample', false, Math.min(deadline, Date.now() + 15_000)) !== false) return `wm screenshot: the action minimise of main did not minimise sample: ${JSON.stringify(down)}`
@@ -1654,11 +1286,6 @@ async function checkWmScreenshotMinimised(deadline, call, shoot, clean) {
   return undefined
 }
 
-/**
- * check_misses_wrong_slug_and_stale_image: an `add` of sample changes its count, and the next image must differ from
- * the image before it. A second widget, installed from the template with another title, must give its own image: not
- * the image of sample. The check removes the second widget at its end.
- */
 async function checkWmScreenshotFresh(deadline, call, shoot) {
   const tool = async (name, args) => {
     const result = await call('tools/call', { name, arguments: args })
@@ -1711,12 +1338,6 @@ async function checkWmScreenshotFresh(deadline, call, shoot) {
   }
 }
 
-/**
- * screenshot_has_no_size_cap: the window of sample grows to 2400 by 1500 points, so its page is 2400 by 1472 points
- * under the header. The image must have a longest side of 1600 pixels with the aspect ratio of the page, pixels of more
- * than one color, and a text item that gives the size of the page in device pixels in `scaledFrom`. Then the window
- * gets its size back.
- */
 async function checkWmScreenshotLarge(deadline, shoot, scale) {
   try {
     const grown = await wmMain(deadline, `
@@ -1745,11 +1366,6 @@ async function checkWmScreenshotLarge(deadline, shoot, scale) {
   }
 }
 
-/**
- * reload_capture_says_host_failed: the renderer of the page of sample ends. widget_screenshot gives window-loading with
- * a next step to call again, not internal-error. After a reload of the page, it gives an image again. This step comes
- * last, because the page gets a new renderer.
- */
 async function checkWmScreenshotCrash(deadline, shoot) {
   const crashed = await wmMain(deadline, 'pageContents.forcefullyCrashRenderer(); return until(() => pageContents.isCrashed(), 5000)')
   const gone = await shoot('sample')
@@ -1772,16 +1388,6 @@ async function checkWmScreenshotCrash(deadline, shoot) {
   return undefined
 }
 
-/**
- * window_manager.header: at rest, the header shows the title Sample and no control. A new window has the layer top, so
- * the all-desktops mark shows. The window is not locked, so the lock mark hides. Each control and each mark have a
- * tooltip that says what a click does. On hover, the window button and the more button show, and the header stays the top 28 points of
- * the window. A click of the more button opens the menu under the header, at the right edge: the view grows down,
- * the full width of the window. The menu has Show on All Desktops with a check mark, Reset Position, and Minimise,
- * and no Close and no Lock Position. The hook point outside the window closes the menu and hides the controls. A right
- * click on the drag area of the header opens the same menu, and starts no drag. The check saves rest.png, hover.png,
- * and menu.png of the window of sample.
- */
 async function checkWmHeader(deadline) {
   const rest = await wmMain(deadline, 'hover({ x: -100000, y: -100000 }); const resting = await until((wm) => !wm.hover, 3000); await sleep(300); return { value: resting.value, header: await header(), shot: await capture() }')
   note(`wm rest: ${JSON.stringify({ hover: rest?.value?.hover, title: rest?.value?.title, header: rest?.header })}`)
@@ -1830,7 +1436,6 @@ async function checkWmHeader(deadline) {
   if (items !== want) return `wm: the menu of the header does not show only Show on All Desktops, Reset Position, and Minimise: ${items}`
   if (menu.closed !== true || !sameRect(menu.after, headerRect)) return `wm: the menu did not close when the hook point left the window: ${JSON.stringify(menu.after)}`
   await saveWmShot('menu.png', menu.shot)
-  // A right click on the drag area opens the same menu, as the more button does, and starts no drag.
   const right = await wmMain(deadline, `
     const area = await onHeader()
     if (typeof area === 'string') return { failed: area }
@@ -1851,11 +1456,6 @@ async function checkWmHeader(deadline) {
   return await checkWmMenuCloses(deadline) ?? await checkWmAgentMarks(deadline)
 }
 
-/**
- * window_manager.pill (escape_and_view_press_not_checked), kept for the header: the menu closes on Escape (a key event
- * of webContents.sendInputEvent to the header view), on a press in the clear part of the grown view left of the menu,
- * and on a press on the page (a mouse event to the page view). No choice reaches the Host.
- */
 async function checkWmMenuCloses(deadline) {
   const closes = await wmMain(deadline, `
     const before = read().host
@@ -1886,14 +1486,6 @@ async function checkWmMenuCloses(deadline) {
   return undefined
 }
 
-/**
- * window_manager.header (check_marks_not_checked_after_change): the check mark of the menu and the all-desktops mark
- * follow a change of an agent. window_set over MCP sets the layer normal and the lock, and then the menu shows Show on
- * All Desktops with no check mark, and the all-desktops mark hides. The header has no lock control, so the menu has no
- * Lock Position. The lock mark shows while the window is locked, also with the layer normal (window_manager.header). A
- * second window_set puts back the layer top and no lock, and the marks follow. The values of an agent are not
- * operator choices, so chosen stays empty for the next steps.
- */
 async function checkWmAgentMarks(deadline) {
   const call = await mcpClient(deadline)
   const tool = async (args) => {
@@ -1924,28 +1516,14 @@ async function checkWmAgentMarks(deadline) {
   return undefined
 }
 
-/** True for a rect of a control: an object with x, y, width, and height. */
 function isRect(value) {
   return typeof value === 'object' && value !== null
 }
 
-/** True when two rects of a control are the same, to half a point. */
 function sameRect(a, b) {
   return isRect(a) && isRect(b) && ['x', 'y', 'width', 'height'].every((key) => Math.abs(a[key] - b[key]) < 0.5)
 }
 
-/**
- * window_manager.header (small window): a window too small for the menu in the window opens the same items as a
- * native menu, which macOS draws outside the window. The check makes the page of sample 80 by 80, then 200 by 100: the
- * window is the header higher. At each size, the hook point goes on the more button, as the mouse of the operator
- * before a click. A click of the more button then opens the native menu with Show on All Desktops (a check mark), Reset
- * Position, and Minimise, each enabled, and no Close and no Lock Position. The view stays the header. A script can not drive
- * the mouse in a native menu, so the check closes it with closePopup and runs each item with its click function, as a
- * choice does: Show on All Desktops makes isAlwaysOnTop() false, then true again. Reset Position moves the window from a stored position to the default position, and
- * the record has no position. Minimise makes the window a chip, and a click on the chip opens the window again.
- * At 80 by 80, the check saves small-80.png: the window with the header. capturePage holds no native menu, and this Mac gives a
- * script no screen capture. Then the page gets its size of 320 by 300 back.
- */
 async function checkWmSmallWindow(deadline) {
   for (const size of [{ width: 80, height: 80 }, { width: 200, height: 100 }]) {
     const tall = size.height + WM_HEADER_HEIGHT
@@ -2028,15 +1606,6 @@ async function checkWmSmallWindow(deadline) {
   return undefined
 }
 
-/**
- * window_manager.header (window button, double click on the header).
- * - A click of the window button makes the chip, and the record has minimised true. A click on the chip opens the
- *   window again.
- * - A double click of the window button (two clicks 120 ms apart) makes the chip too, and the second click does not
- *   open the window again.
- * - A double click on the drag area of the header makes the chip, and the record has minimised true. A click on the
- *   chip opens the window again.
- */
 async function checkWmWindowButton(deadline) {
   const recordOf = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-wm' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   const unchip = () => wmMain(deadline, `
@@ -2084,13 +1653,6 @@ async function checkWmWindowButton(deadline) {
   return undefined
 }
 
-/**
- * window_manager.header (state mark): the header has no lock control. While the lock of the panel (the action setLock of
- * main) is on, the window can not move, the header shows the lock mark, and the menu has no Lock Position. After the
- * unlock of the panel, the lock mark is gone. A click on the all-desktops mark makes isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces() false and hides the mark, and Show on All Desktops in the menu makes both true and shows the
- * mark again. The Host gets each choice, and no mark click moves the window.
- */
 async function checkWmMarks(deadline) {
   if (!(await panelLock(true, deadline))) return 'wm: the action setLock of main did not lock the window of sample'
   const locked = await wmMain(deadline, `
@@ -2148,10 +1710,6 @@ async function checkWmMarks(deadline) {
   return undefined
 }
 
-/**
- * window_manager.header (lock mark): the check of tools/smoke-wm-lock-mark.mjs, with the helpers of this file. It runs
- * before checkWmButtons, the first lock of the operator, so chosen does not name locked before the click on the mark.
- */
 async function checkWmLockMarkSteps(deadline) {
   const call = await mcpClient(deadline)
   const main = (action, args) => hostWidgets(deadline, "async (widgets, action, args) => widgets.call('main', action, args, { caller: 'smoke-wm' })", [action, args])
@@ -2172,11 +1730,6 @@ async function checkWmLockMarkSteps(deadline) {
   })
 }
 
-/**
- * window_manager.one_state: Minimise in the menu of the header puts sample in the dock, and the record of the host has
- * minimised true. After Turn off and Turn on, the new window of sample stays minimised. Then the action open of main
- * opens it. The check gathers each finding, so a failed run names each one.
- */
 async function checkWmMinimiseKept(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const down = await wmMain(deadline, `
@@ -2198,7 +1751,6 @@ async function checkWmMinimiseKept(deadline) {
   const later = await wmMain(deadline, 'const { visible, chip, host } = read(); return { visible, chip, minimised: host?.minimised }')
   note(`wm after Minimise, Turn off, and Turn on: sample shown=${String(fresh)} 3 s later=${JSON.stringify(later)}`)
   if (fresh !== false || later?.visible !== false || later.chip?.shown !== true || later.minimised !== true) problems.push(`after Turn off and Turn on, the new window of sample is not minimised: ${JSON.stringify({ fresh, later })}`)
-  // capture_never_shown: this window was never on screen, as each minimised window after an app start.
   const shot = await (await mcpClient(deadline))('tools/call', { name: 'widget_screenshot', arguments: { slug: 'sample' } })
   const data = shot?.content?.find((item) => item?.type === 'image')?.data
   const image = data === undefined ? undefined : await decodePng(data)
@@ -2211,15 +1763,6 @@ async function checkWmMinimiseKept(deadline) {
   return problems.length === 0 ? undefined : `wm: Minimise in the menu of the header: ${problems.join('; ')}`
 }
 
-/**
- * Save one PNG of the window of sample for the operator (window_manager.header): the page view under the header view,
- * each at its bounds in the window. capturePage gives each view apart, so the check puts them together here. The
- * bitmaps are BGRA with premultiplied alpha, at the scale of the display.
- * @param name - the file name in `folder`.
- * @param shot - the result of `capture()` or `captureDock()` of {@link wmMain}: the content size and the layers, from
- *   the bottom one up.
- * @param folder - the folder of the file, {@link WM_HEADER_SHOTS} by default.
- */
 async function saveWmShot(name, shot, folder = WM_HEADER_SHOTS) {
   const { png, width, height } = composeShot(name, shot)
   await mkdir(folder, { recursive: true })
@@ -2229,11 +1772,6 @@ async function saveWmShot(name, shot, folder = WM_HEADER_SHOTS) {
   return path
 }
 
-/**
- * window_manager.open, a capture of a window behind other windows: a window of the level screen-saver covers the window
- * of sample, and widget_screenshot must give the image of the page, the same as with no cover. The note gives the
- * visibility state of the page under the cover, which tells whether Chromium took the window as covered.
- */
 async function checkWmScreenshotBehind(deadline, shoot, clean, viewOf) {
   try {
     const cover = await wmMain(deadline, `
@@ -2261,18 +1799,6 @@ async function checkWmScreenshotBehind(deadline, shoot, clean, viewOf) {
   }
 }
 
-/**
- * agent_write_drops_operator_drag: an agent write during a drag of the operator does not lose the drop. It runs first, so
- * no field of sample has an operator choice yet.
- * - A move with a drag area of the page: the check sets the mark of a `will-move`. A `window_set` of x and y over MCP
- *   then must not move the window. The drop of the operator (setPosition, which macOS reports with `moved`) is stored as
- *   an operator choice.
- * - A drag on the header: a `window_set` of the lock over MCP comes during the drag. The window still follows the
- *   drag, and the drop is stored.
- * - stale_move_mark_blocks_frames: a `will-move` with no `moved` does not hold a frame. An agent position moves the
- *   window, and after a second such `will-move`, a reset of the route puts the window home.
- * At the end, the agent unlocks the window and a reset of the route puts it home, so chosen is empty again.
- */
 async function checkWmAgentRaces(deadline) {
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
@@ -2350,7 +1876,6 @@ async function checkWmAgentRaces(deadline) {
   const clean = (await tool('window_get', { slug: 'sample' })).body?.window
   if (unlocked.isError || home?.ok !== true || JSON.stringify(clean?.chosen) !== '[]') return `wm agent race: the check could not unlock sample and put it home with no choice: ${JSON.stringify({ unlocked: unlocked.body, home, clean })}`
 
-  // stale_move_mark_blocks_frames: the real will-move listener sets the mark, and no moved comes.
   const stale = await wmMain(deadline, `
     window.emit('will-move', { preventDefault() {} }, window.getBounds())
     return { mark: entry.nativeMove, moving: entry.nativeMoving, home: read().bounds }`)
@@ -2370,13 +1895,6 @@ async function checkWmAgentRaces(deadline) {
   return undefined
 }
 
-/**
- * The items of the more menu (window_manager.header, window_manager.move). Each click goes to the header view as mouse
- * events: first the more button, then the item. Show on All Desktops sets isAlwaysOnTop() and
- * isVisibleOnAllWorkspaces(): the layer normal stays on its one Space. A layer click does not move the window, also when
- * it is locked, and the Host gets the layer. The menu has no lock item, so the check locks the window through the route
- * POST /api/widget-windows/sample, as an operator choice. Each item closes the menu.
- */
 async function checkWmButtons(deadline) {
   const buttons = await wmMain(deadline, `
     const steps = []
@@ -2415,11 +1933,6 @@ async function checkWmButtons(deadline) {
   return undefined
 }
 
-/**
- * A drag on the header moves the window by the move of the hook point, and the Host stores the position that the window
- * has. The header has no lock control: after the lock of the panel (the action setLock of main), the same drag does not
- * move the window (window_manager.header).
- */
 async function checkWmDrags(deadline) {
   const drags = await wmMain(deadline, `
     const free = await drag({ x: 60, y: 45 })
@@ -2447,12 +1960,6 @@ async function checkWmDrags(deadline) {
   return undefined
 }
 
-/**
- * window_manager.move: a drag to the top edge of the display asks for a point above the work area. macOS puts the window
- * at another place, and the Host must store that place, the value of getPosition() (stored_position_not_window_position).
- * Then a reset deletes the position, and a press and a release on the header with no move store no position
- * (handle_click_stores_position).
- */
 async function checkWmStoredPlace(deadline) {
   const edge = await wmMain(deadline, `
     const before = read()
@@ -2484,12 +1991,6 @@ async function checkWmStoredPlace(deadline) {
   return undefined
 }
 
-/**
- * window_manager.move (page_move_becomes_operator_choice): only the move that a `will-move` starts is an operator choice.
- * The check sets the mark of a `will-move`, as the review probe did, and moves the window with setPosition, which macOS
- * reports with `moved`. The Host stores that position. Then a script in the page of sample runs window.moveTo: the Host
- * keeps the position of the operator. After a reset, a second page move stores no position and no choice of x and y.
- */
 async function checkWmPageMove(deadline) {
   const operator = await wmMain(deadline, `
     const reset = await post({ reset: true })
@@ -2532,13 +2033,6 @@ async function checkWmPageMove(deadline) {
   return undefined
 }
 
-/**
- * window_manager.move (page_move_in_settle_window): a page move inside the settle time of a native move is not an operator
- * choice. The check sets the mark of a `will-move`, makes one drag step with setPosition, and 50 ms later the page of
- * sample runs window.moveTo. The Host must store no position and no choice of x and y. The page is in a view under the
- * header, so the window may not take the point of the page (window_manager.header): the note gives where it is. Then
- * the window goes home again.
- */
 async function checkWmPageMoveSettle(deadline) {
   const settle = await wmMain(deadline, `
     const reset = await post({ reset: true })
@@ -2564,12 +2058,6 @@ async function checkWmPageMoveSettle(deadline) {
   return undefined
 }
 
-/**
- * window_manager.move (native_move_fix_unchecked): a move that macOS makes at a change of the displays is not an operator
- * choice. The check sets the mark of a `will-move`, runs the display check of Electron main (`displaysChanged`, which
- * the screen events call), and moves the window with setPosition, which macOS reports with `moved`. The Host must store
- * no position. Then the window goes home again.
- */
 async function checkWmDisplayMove(deadline) {
   const moved = await wmMain(deadline, `
     const before = read()
@@ -2590,10 +2078,6 @@ async function checkWmDisplayMove(deadline) {
   return undefined
 }
 
-/**
- * window_manager.data: a position and the layer normal from the header, and the lock of the route, stay in the Host.
- * After Turn off and Turn on, the new window of sample has them. Then the check puts back the layer top, no lock, and no position.
- */
 async function checkWmTurnOn(deadline) {
   const set = await wmMain(deadline, `
     const moved = await drag({ x: 40, y: 30 })
@@ -2636,15 +2120,8 @@ async function checkWmTurnOn(deadline) {
   return undefined
 }
 
-/**
- * window_manager.route: a layer click while the Host is down waits in Electron main. It goes to the route when the next
- * Host is ready, and the hello of that Host does not undo it: from that hello on, the window never shows the layer top
- * until the Host has the layer normal. Then the check puts back the layer top.
- */
 async function checkWmHostDown(deadline) {
   const hellos = await withWidgetWindows(deadline, countHellos())
-  // hello_undo_check_misses_short_flip: a flip back to `top` lasts one round trip to the host, shorter than a poll. So
-  // the check records each layer that Electron main sets on the window from the next hello on.
   await withWidgetWindows(deadline, `function () {
     const original = Object.getPrototypeOf(this).setLayer
     this.__smokeLayers = []
@@ -2688,7 +2165,6 @@ async function checkWmHostDown(deadline) {
   return undefined
 }
 
-/** The `berberine-supervisor {json}` lines of Electron main in the app log, from the time `since` on. */
 function supervisorEvents(since) {
   let text = ''
   try { text = readFileSync(logPath, 'utf8') } catch { return [] }
@@ -2702,7 +2178,6 @@ function supervisorEvents(since) {
   return events
 }
 
-/** Wait for a supervisor event that `test` takes. Gives undefined at the deadline. */
 async function waitForSupervisor(since, test, until) {
   while (Date.now() < until) {
     const found = supervisorEvents(since).find(test)
@@ -2712,7 +2187,6 @@ async function waitForSupervisor(since, test, until) {
   return undefined
 }
 
-/** Kill the host with SIGKILL. Gives the kill time. */
 async function killHost(label) {
   const pid = hostPid
   if (pid === undefined) throw new Error(`${label}: no host pid`)
@@ -2722,7 +2196,6 @@ async function killHost(label) {
   return { pid, at }
 }
 
-/** Wait for a host web server in a new host process. Sets hostPid. */
 async function waitForNewHost(oldPid, until) {
   while (Date.now() < until) {
     if (await waitForHost(Math.min(until, Date.now() + 5000)) && hostPid !== oldPid) return true
@@ -2731,7 +2204,6 @@ async function waitForNewHost(oldPid, until) {
   return false
 }
 
-/** Read the main window: a mark set before the restart, the probe text, and readyState. */
 async function readMainWindow(until) {
   const main = await waitForRenderer(until)
   if (main === undefined) return undefined
@@ -2743,7 +2215,6 @@ async function readMainWindow(until) {
   }
 }
 
-/** Quit Electron main through its inspector: app.quit() runs the normal quit path. */
 async function quitApp(until) {
   const targets = await (await fetch(`http://127.0.0.1:${String(mainInspectPort)}/json/list`, { signal: AbortSignal.timeout(3000) })).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -2775,7 +2246,6 @@ async function checkHostRestart(page, deadline) {
   if (!await waitForNewHost(kill.pid, until)) return 'restart: no new host'
   note(`restart new host=${String(hostPid)} after ${String(Date.now() - kill.at)} ms`)
 
-  // The same window, so the same renderer target: the window stayed open across the restart.
   const back = await pollWidget(widget, until, (value) => value.count !== null && value.dw?.stream === 'open' && value.dw.streamOpens > opensBefore)
   note(`restart widget back=${JSON.stringify(back.value)} after ${String(Date.now() - kill.at)} ms`)
   if (!back.ok) return `restart: the widget page did not come back: ${JSON.stringify(back.value)}`
@@ -2799,13 +2269,11 @@ async function checkHostRestart(page, deadline) {
   const shown = await pollWidget(widget, Math.min(until, Date.now() + 10_000), (value) => value.count === String(expected))
   note(`restart after-add=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `restart: the page did not show count ${String(expected)}: ${JSON.stringify(shown.value)}`
-  // A 503 in the gap closes the EventSource; a network error keeps it retrying (widget.shell_url).
   const gapEvents = shown.value.dw.events.slice(eventsBefore)
   if (gapEvents.includes('closed')) return `restart: the page stream closed in the gap: ${gapEvents.join(',')}`
   const windows = await countPages(url)
   if (windows !== 1) return `restart: want one sample window, got ${String(windows)}`
 
-  // Quit while a restart waits: the app must exit by itself.
   const second = await killHost('quit')
   const waiting = await waitForSupervisor(second.at, (event) => event.event === 'host-failed', until)
   if (waiting === undefined) return 'restart: no host-failed before the quit'
@@ -2851,13 +2319,11 @@ async function checkHostGiveUp(deadline) {
     if (crash === 2) {
       const reason = await checkSafeMode(widget, url, until)
       if (reason !== undefined) return `give-up: safe mode: ${reason}`
-      // The plugin manager applies a bundle that replaces a workspace package at the next Host start (package-moved).
       const named = await installBundle(join(root, 'berberine', 'widgets', 'fixtures', 'built-in-name-widget'), deadline)
       note(`give-up built-in name install=${JSON.stringify(named)}`)
       if (named?.application !== 'restart-required') return `give-up: the built-in name bundle did not install: ${JSON.stringify(named)}`
     }
     if (crash === 3) {
-      // Safe mode decides built-in by the module file of the row, not by its name.
       const main = await waitForRenderer(until)
       if (main === undefined) return 'give-up: crash 3: no main window'
       const named = await pollList(main, Math.min(until, Date.now() + 30_000), (list) => list.some((item) => item.slug === NAME_WIDGET && item.off?.reason === 'safe-mode'))
@@ -2869,12 +2335,10 @@ async function checkHostGiveUp(deadline) {
   const gaveUp = await waitForSupervisor(last.at, (event) => event.event === 'give-up', until)
   note(`give-up event=${JSON.stringify(gaveUp)} ${String(last.at - start)} ms after the first kill`)
   if (gaveUp?.crashes !== 4) return `give-up: no give-up after 4 crashes: ${JSON.stringify(gaveUp)}`
-  // No restart follows the give-up; the DSH fatal dialog owns the next step. 10 s is longer than the longest backoff.
   await delay(10_000)
   const after = supervisorEvents(last.at).map((event) => event.event)
   note(`give-up events after the fourth kill=${after.join(',')}`)
   if (after.includes('restart') || after.includes('ready')) return `give-up: the host restarted after the give-up: ${after.join(',')}`
-  // DesktopFatalRecovery writes the crash report, then shows the dialog. Its show() logs `berberine-fatal-dialog`.
   const text = readFileSync(logPath, 'utf8')
   const dialog = /berberine-fatal-dialog (\{.*\})/u.exec(text.slice(text.indexOf('berberine-supervisor {"at":' + String(gaveUp.at))))
   note(`give-up dialog=${dialog?.[1] ?? 'none'}`)
@@ -2886,7 +2350,6 @@ async function checkHostGiveUp(deadline) {
   return undefined
 }
 
-/** Install a local bundle through pluginManager.installBundle on the host Loader. */
 async function installBundle(folder, deadline) {
   return withHostLoader(deadline, async (session, loaderId) => {
     const call = await cdpCall(session, 'Runtime.callFunctionOn', {
@@ -2908,10 +2371,6 @@ async function installBundle(folder, deadline) {
   })
 }
 
-/**
- * GET /api/widgets until `accept` takes the list. The request goes from the main window: a widget page has the origin
- * of its slug, and that origin answers only the API of its slug (agent_library.serving.routes).
- */
 async function pollList(_widget, until, accept) {
   let last
   while (Date.now() < until) {
@@ -2930,10 +2389,6 @@ async function pollList(_widget, until, accept) {
   return { value: last, ok: false }
 }
 
-/**
- * Safe mode: sample (built in) stays live in its window, the test widget is off with reason safe-mode,
- * and turning its row off and on through the plugin manager does not bring it back.
- */
 async function checkSafeMode(widget, url, until) {
   const offIn = (list) => list.find((item) => item.slug === TEST_WIDGET)?.off?.reason === 'safe-mode'
   const sampleLive = (list) => list.some((item) => item.slug === 'sample' && item.off === undefined)
@@ -2948,7 +2403,6 @@ async function checkSafeMode(widget, url, until) {
   const onResult = await setHostPlugin(TEST_WIDGET_MODULE, true, until)
   note(`give-up safe mode toggle off=${JSON.stringify(offResult)} on=${JSON.stringify(onResult)}`)
   const after = await pollList(widget, until, (list) => offIn(list))
-  // From the main window: the sample page may not read the program of another slug (agent_library.serving.routes).
   const main = await waitForRenderer(until)
   if (main === undefined) return 'no main window'
   const program = JSON.parse(String(await evaluate(main.webSocketDebuggerUrl,
@@ -2959,7 +2413,6 @@ async function checkSafeMode(widget, url, until) {
   return undefined
 }
 
-/** Kill the host as soon as it is first ready, while the main window boots. The main window must come back. */
 async function checkHostBootKill(deadline) {
   let pid
   let ready
@@ -2994,7 +2447,6 @@ async function checkHostBootKill(deadline) {
   return undefined
 }
 
-/** Gives the failure text when a supervisor event after `since` is a crash, else undefined. */
 function noCrashSince(since, what) {
   const crashes = supervisorEvents(since).filter((event) => event.event === 'host-failed' || event.event === 'give-up')
   return crashes.length === 0 ? undefined : `blame: ${what}: another crash: ${JSON.stringify(crashes)}`
@@ -3008,11 +2460,9 @@ async function checkHostBlame(deadline) {
   if (!first.ok) return `blame: no count in the sample page: ${JSON.stringify(first.value)}`
   const until = Math.min(deadline, Date.now() + 120_000)
 
-  // The fixture is a copy, so the change below does not touch the repository.
   const fixture = join(temp, 'blame-timer')
   cpSync(join(root, 'berberine/widgets/fixtures/blame-timer'), fixture, { recursive: true })
   const start = Date.now()
-  // The timer throws 1 s after the plugin loads; the install answer can be lost with the host.
   const install = await installBundle(fixture, until).catch((error) => ({ error: error instanceof Error ? error.message : 'install failed' }))
   note(`blame install=${JSON.stringify({ application: install?.application, error: install?.error })}`)
   const crash = await waitForSupervisor(start, (event) => event.event === 'host-failed', until)
@@ -3023,7 +2473,6 @@ async function checkHostBlame(deadline) {
   const ready = await waitForSupervisor(crash.at, (event) => event.event === 'ready', until)
   note(`blame ready=${JSON.stringify(ready)}`)
 
-  // The blamed widget shows failed with its reason; sample stays live.
   const blamed = await findWidgetPage('blame-timer', until)
   if (blamed === undefined) return 'blame: no blame-timer widget page'
   const shown = await pollWidget(blamed, until, (value) => value.state === 'state-error' && value.text.includes('the timer threw'))
@@ -3032,7 +2481,6 @@ async function checkHostBlame(deadline) {
   const live = await pollWidget(sample, until, (value) => value.count !== null && value.dw?.stream === 'open' && value.dw.streamOpens > first.value.dw.streamOpens)
   note(`blame sample=${JSON.stringify(live.value)}`)
   if (!live.ok) return `blame: the sample page is not live after the restart: ${JSON.stringify(live.value)}`
-  // A blamed widget that ran again would throw within 1 s of the start.
   await delay(5_000)
   let failed = noCrashSince(crash.at + 1, 'after the restart')
   if (failed !== undefined) return failed
@@ -3040,7 +2488,6 @@ async function checkHostBlame(deadline) {
   if (ready?.safeMode !== false) return `blame: the restart is in safe mode: ${JSON.stringify(ready)}`
   if (!(crash.blamed === row || String(crash.blamed).endsWith(`:${row}`)) || crash.crashes !== 0) return `blame: the supervisor did not see a blamed crash: ${JSON.stringify(crash)}`
 
-  // A changed file of the widget lifts the quarantine at the next start. THROW false keeps the widget alive.
   let quarantine
   try { quarantine = JSON.parse(readFileSync(join(home, 'berberine', 'quarantine.json'), 'utf8')) } catch { quarantine = undefined }
   const item = Array.isArray(quarantine) ? quarantine.find((entry) => (entry.row === row || String(entry.row).endsWith(`:${row}`))) : undefined
@@ -3049,7 +2496,6 @@ async function checkHostBlame(deadline) {
   const file = join(item.root, 'index.js')
   const text = readFileSync(file, 'utf8')
   if (!text.includes('const THROW = true')) return 'blame: the installed fixture has no THROW line'
-  // A rename, so a hard link into a package store stays unchanged.
   writeFileSync(`${file}.tmp`, text.replace('const THROW = true', 'const THROW = false'))
   renameSync(`${file}.tmp`, file)
   const kill = await killHost('blame lift')
@@ -3068,11 +2514,6 @@ async function checkHostBlame(deadline) {
   return undefined
 }
 
-/**
- * A minimal MCP client over plain fetch: the token handshake of mcp_readme.handshake, then JSON-RPC
- * requests to the stateless /mcp route. Gives `call(method, params)` with the JSON-RPC result.
- */
-/** POST JSON from a renderer page to the host. Gives the status and the body. */
 async function postFrom(page, path, body, until) {
   return JSON.parse(String(await evaluate(page.webSocketDebuggerUrl,
     `fetch(${JSON.stringify(path)}, { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} })
@@ -3098,10 +2539,8 @@ async function checkHostWatchdog(deadline) {
   const ready = await pollWidget(widget, until, (value) => value.state === null && value.text.includes('Watchdog') && value.dw?.stream === 'open')
   if (!ready.ok) return `watchdog: the watchdog page is not live: ${JSON.stringify(ready.value)}`
 
-  // parse: a long synchronous step of healthy host code. The host must live.
   const parseFrom = Date.now()
   const pid = hostPid
-  // The host routes of the fixture are not widget routes, so the main window (origin app) posts them (agent_library.serving.routes).
   const main = await waitForRenderer(until)
   if (main === undefined) return 'watchdog: no main window'
   const prepared = await postFrom(main, '/api/watchdoghost/prepare', { mb: 150 }, until)
@@ -3113,7 +2552,6 @@ async function checkHostWatchdog(deadline) {
   if (failed !== undefined) return `watchdog: ${failed}`
   if (!await waitForHost(Math.min(until, Date.now() + 5_000)) || hostPid !== pid) return 'watchdog: the host changed during the parse'
 
-  // spin: a loop in an action. The host must die within 2.5 s and come back.
   const sent = Date.now()
   void evaluate(widget.webSocketDebuggerUrl,
     `void fetch('/api/widgets/watchdog/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'spin' }) }).catch(() => {}); 'sent'`, until).catch(() => undefined)
@@ -3180,7 +2618,6 @@ async function mcpClient(deadline) {
   throw new Error('create: no MCP token before the deadline')
 }
 
-/** One HTTP request with any headers (fetch cannot set Host) on a new connection. Gives status, headers, and text. */
 function rawRequest(port, path, { method = 'POST', headers = {}, body } = {}) {
   return new Promise((resolve, reject) => {
     const req = httpRequest({ host: '127.0.0.1', port, path, method, agent: false, timeout: 10_000, headers: { connection: 'close', ...headers } }, (res) => {
@@ -3199,10 +2636,6 @@ function tokenBody(agent) {
   return JSON.stringify({ agent, challenge: randomBytes(16).toString('base64url') })
 }
 
-/**
- * A stdio bridge as an agent runs it: each handshake reads mcp.json again and checks the nonce proof. After a 401
- * or a connection error it does a new handshake and one retry. After a 503 it waits for Retry-After and retries.
- */
 function mcpBridge(portFile, until) {
   let session
   let id = 0
@@ -3415,7 +2848,6 @@ async function checkCreate(deadline) {
   return failed === undefined ? undefined : `create: ${failed}`
 }
 
-/** An MCP tool call of a new client: it gives `isError` and the structured body of the answer. */
 async function mcpTool(deadline) {
   const call = await mcpClient(deadline)
   return async (name, args) => {
@@ -3424,11 +2856,6 @@ async function mcpTool(deadline) {
   }
 }
 
-/**
- * skins.old_pages: one start with a stale page of canvas. The record names another shell hash for the live build, as
- * after an app update with a new shell. The next host start installs the canvas again from its seed folder, with the
- * mode create still off, and the record then gives the live build the shell hash of the app.
- */
 async function checkCanvasStale(slug, profile, seedLines, soon) {
   const slugDir = join(profile, 'berberine-widgets', slug)
   const pageRecord = join(slugDir, 'page-builds.json')
@@ -3450,10 +2877,6 @@ async function checkCanvasStale(slug, profile, seedLines, soon) {
   return undefined
 }
 
-/**
- * canvas.board: install the seed folder of the canvas over MCP, and check each call while the window is minimised, the
- * view after the Show, an edit of the operator by input events, an image drop, and the watermark.
- */
 async function checkCanvas(deadline) {
   const hiddenCalls = [
     ['add', { elements: [{ type: 'rectangle', id: 'a', x: 80, y: 80, width: 160, height: 80, label: 'Start', fill: '#4263eb' }] }],
@@ -3472,10 +2895,7 @@ async function checkCanvas(deadline) {
   const seedLines = () => { try { return readFileSync(logPath, 'utf8').split('\n').filter((line) => line.includes('mcp: seed: installed')) } catch { return [] } }
   const recorded = () => { try { return JSON.parse(readFileSync(recordFile, 'utf8')).seeded ?? [] } catch { return [] } }
 
-  // canvas.ship: the app installs the canvas at its first start, with no install call, no npm registry, and the mode
-  // create off.
   if (await waitWindowShown(slug, true, soon(120_000)) !== true) return `canvas: seed: the window of canvas did not show at the first start: ${JSON.stringify(seedLines())}`
-  // The seed writes its log line after the install applies, so a moment after the window shows.
   for (const until = soon(30_000); Date.now() < until && !seedLines().some((line) => line.includes('installed canvas')); await delay(250));
   note(`canvas seed lines=${JSON.stringify(seedLines())} record=${JSON.stringify(recorded())}`)
   if (!existsSync(join(profile, 'berberine-widgets', slug, 'page', 'index.html'))) return 'canvas: seed: the profile has no built page of canvas'
@@ -3493,7 +2913,6 @@ async function checkCanvas(deadline) {
   note(`canvas install=${JSON.stringify({ isError: installed.isError, application: installed.body?.application, render, warnings: installed.body?.warnings, error: installed.body?.error })}`)
   if (installed.isError || installed.body?.slug !== slug) return `canvas: widget_install failed: ${JSON.stringify(installed.body)}`
   if (render?.ok !== true) return `canvas: no passed render check: ${JSON.stringify(installed.body?.gates)}`
-  // The test gate notes each action whose args schema refuses {}; each other warning fails the check.
   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
   if (warnings.length > 0) return `canvas: the install gave warnings: ${JSON.stringify(warnings)}`
   if (await waitWindowShown(slug, true, soon()) !== true) return 'canvas: the window of canvas does not show after the install'
@@ -3539,7 +2958,6 @@ async function checkCanvas(deadline) {
   const shown = await waitShapes(hidden.length, Math.min(deadline, Date.now() + 2_000))
   note(`canvas after open shapes=${String(shown)} records=${String(hidden.length)}`)
   if (shown !== hidden.length) return `canvas: the board shows ${String(shown)} shapes 2 s after the Open, not ${String(hidden.length)}`
-  // The store can hold the records while a bad record stops each frame, so the pixels must change too.
   await delay(500)
   const shownShot = await shootPage()
   let changed = 0
@@ -3591,7 +3009,6 @@ async function checkCanvas(deadline) {
     return JSON.stringify({ target: target?.tagName ?? null, violations, watermark: document.querySelector('.qd-watermark') !== null })
   })()`, soon(), true)))
   note(`canvas drop=${JSON.stringify(dropped)}`)
-  // zod probes eval at its start (allowsEval); that refusal is not of the board.
   const refused = dropped.violations.filter((item) => item.uri !== 'eval')
   if (refused.length > 0) return `canvas: the image drop gave policy errors: ${JSON.stringify(refused)}`
   if (dropped.watermark) return 'canvas: the board shows the watermark of Quickdraw'
@@ -3603,7 +3020,6 @@ async function checkCanvas(deadline) {
   }
   if (image === undefined) return 'canvas: the dropped image did not reach the host as a data: asset and an image shape'
 
-  // canvas.ship: after the Remove of the operator in main, a new host start does not install the canvas again.
   const removed = await hostWidgets(deadline, `async (widgets, slug) => widgets.call('main', 'remove', { slug }, { caller: 'smoke-canvas' })`, [slug])
   note(`canvas main remove=${JSON.stringify(removed)}`)
   const gone = await waitPages(widgetUrl(slug, 'page'), 0, soon(), 'after the Remove of main')
@@ -3622,10 +3038,6 @@ async function checkCanvas(deadline) {
   return undefined
 }
 
-/**
- * Read the one page on the widget origin of `slug`: its URL, origin, the note of the page fixture, and the notice.
- * A load gives the window a new renderer target, so the read finds the page by its origin.
- */
 async function readOrigin(slug, until, selector = '[data-brne=note]') {
   try {
     const prefix = `dsh-app://w-${slug}.widget/`
@@ -3641,7 +3053,6 @@ async function readOrigin(slug, until, selector = '[data-brne=note]') {
   }
 }
 
-/** Poll the page on the widget origin of `slug` until `accept` takes its read. Gives the last read, and whether it was accepted. */
 async function pollOrigin(slug, until, accept, selector) {
   let last
   while (Date.now() < until) {
@@ -3652,22 +3063,6 @@ async function pollOrigin(slug, until, accept, selector) {
   return { value: last, ok: false }
 }
 
-/**
- * agent_library.serving: the window of a bundle with a page, after its install. DSH_SMOKE_CREATE_NEXT is the same
- * bundle with new page sources (its Note starts with `next: `), and DSH_SMOKE_CREATE_PLAIN is the same bundle with no
- * page/. Each step reads the one page on the widget origin of the slug.
- * - The page shows its component at the widget origin of the slug.
- * - From the page, its own program gives 200, and the program of sample gives 403.
- * - An install with new page sources shows the new page; an install with no page/ shows the shared shell.
- * - A renderer that ends two times in 60 s leaves the shared shell with the notice. A new page link ends it.
- * The window ends on the page of `dir`.
- */
-/**
- * agent_library.serving: each response of a widget origin, and of the /widget/ route of the origin app, has the CSP
- * header with `frame-ancestors 'none'`: the page document, a page file, the shell document, a shell file, and the
- * emitted `frame.html` of the page fixture (DSH_SMOKE_CREATE has `page/frame.html`). Then a hidden window loads that
- * `frame.html`, which has no `<meta>` CSP and frames the page of sample: the frame must be refused.
- */
 async function checkCsp(slug, ws, deadline) {
   const read = (expression, url = ws) => evaluate(url, expression, deadline, true).then((text) => JSON.parse(String(text)))
   const heads = await read(`(async () => {
@@ -3725,8 +3120,6 @@ async function checkServing(slug, dir, tool, deadline) {
   if (target === undefined) return `no window at ${pageUrl}`
   const onPage = (prefix) => (value) => value.url === pageUrl && value.origin === origin && typeof value.note === 'string'
     && (prefix === undefined ? !value.note.startsWith('next: ') : value.note.startsWith(prefix)) && value.notice === null
-  // A replace ends the old entry and promotes the new one, so the runtime sends removed and added, and Electron main
-  // opens a new window (widget_fv.replace). The note logs the BrowserWindow id of each step.
   const windowId = `function () { return this.windows.get(${JSON.stringify(slug)})?.window?.id ?? null }`
   const step = async (label, accept) => {
     const read = await pollOrigin(slug, soon(), accept)
@@ -3762,7 +3155,6 @@ async function checkServing(slug, dir, tool, deadline) {
   const crash = `function () { const entry = this.windows.get(${JSON.stringify(slug)}); entry.page.webContents.forcefullyCrashRenderer(); return true }`
   const failures = `function () { return this.windows.get(${JSON.stringify(slug)})?.failures?.length ?? -1 }`
   await withWidgetWindows(deadline, crash)
-  // The count comes first: once it is 1, the dead renderer is gone and the window loads the page one more time.
   let count
   const counted = soon()
   while (Date.now() < counted && (count = await withWidgetWindows(deadline, failures)) !== 1) await delay(100)
@@ -3775,8 +3167,6 @@ async function checkServing(slug, dir, tool, deadline) {
   failed = await step('after two crashes', (value) => value.url === failedUrl && value.origin === origin && value.catalog === 'shadcn-widgets@1'
     && typeof value.notice === 'string' && value.notice.includes('failed'))
   if (failed !== undefined) return failed
-  // The window keeps the notice until the page state changes. A new stamp of the slug, with no replace, must load the
-  // page again in the same window. Main gets the stamp the way the IPC message gives it, with only the stamp changed.
   const before = await withWidgetWindows(deadline, windowId)
   await withWidgetWindows(deadline, `function () {
     const pages = new Map(this.pages.pages)
@@ -3788,16 +3178,12 @@ async function checkServing(slug, dir, tool, deadline) {
   if (failed !== undefined) return failed
   const after = await withWidgetWindows(deadline, windowId)
   if (typeof before !== 'number' || after !== before) return `the page change after the notice used window ${String(after)}, not the window ${String(before)} that showed the notice`
-  // A new link from an install (a replace opens a new window) also shows the page.
   failed = await install('next after the notice', next) ?? await step('next page after the notice', onPage('next: '))
   if (failed !== undefined) return failed
   return await install('page at the end', dir) ?? await step('page at the end', onPage())
 }
 
-/** startup_telemetry.checks: the startup record and the log file of this start. */
 async function checkStartup(deadline) {
-  // The marks that a normal start gives. stream-fail, stream-retry, load-fail, and window-held need a fault or a slow
-  // load. A smoke run sets BERBERINE_SEED=off, so the seed install gives seed-end with no seed-start.
   const STARTUP_MARKS = ['app-ready', 'host-spawn', 'host-ready', 'stream-open', 'hello', 'window-created', 'load-start', 'load-end',
     'window-show', 'widgets-ready', 'widget-start', 'widget-ready', 'kit-start', 'kit-end', 'seed-end', 'sample']
   const file = join(home, 'berberine', 'startup.jsonl')
@@ -3859,11 +3245,6 @@ async function checkLog(deadline) {
 }
 
 
-/**
- * skins.main_pages: one step on the window of `slug` in Electron main. `watch` records each fill that Electron main sets
- * on the page view, `unwatch` stops it, `read` gives the background colour of the header and the last recorded fill, and
- * `capture` gives the page view and the header view as layers for {@link saveWmShot}.
- */
 async function widgetSkinFrame(slug, deadline, step) {
   return withWidgetWindows(deadline, `async function () {
     const entry = this.windows.get(${JSON.stringify(slug)})
@@ -3910,7 +3291,6 @@ async function checkWidget(page, deadline) {
   if (!first.ok) return `widget: no count in the page: ${JSON.stringify(first.value)}`
   const skinFailed = await checkWidgetSkins(widget, slug, deadline)
   if (skinFailed !== undefined) return skinFailed
-  // The main window posts add, so the widget page learns of it only from its stream.
   const posted = await evaluate(page.webSocketDebuggerUrl, `fetch('/api/widgets/${encodeURIComponent(slug)}/call', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'add', args: { by: 1 } }),
   }).then(async (response) => JSON.stringify({ status: response.status, body: await response.json() }))`, deadline, true)
@@ -3921,7 +3301,6 @@ async function checkWidget(page, deadline) {
   const shown = await pollWidget(widget, Math.min(deadline, Date.now() + 10_000), (value) => value.count === String(expected))
   note(`widget after-add=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `widget: the page did not show count ${String(expected)}: ${JSON.stringify(shown.value)}`
-  // A new program: the page must load it again on the `program` frame.
   const title = `smoke program ${Date.now().toString(36)}`
   const written = await hostWidgets(deadline, '(widgets, slug, text) => widgets.setProgram(slug, text, { by: "smoke" })', [slug, widgetProgram(title)])
   note(`widget setProgram=${JSON.stringify(written)}`)
@@ -3931,14 +3310,7 @@ async function checkWidget(page, deadline) {
   return checkWidgetRemoved(page, deadline)
 }
 
-/**
- * skins.switch: in the window of `slug`, the card, the header, and the fill of the page view follow setSkin of main
- * through each skin, with no reload. Gives the failure, or undefined.
- */
 async function checkWidgetSkins(widget, slug, deadline) {
-  // skins.switch: the action setSkin of main writes skin.mode, and the host tells Electron main, which sets the theme
-  // source. The card of the page must have the card colour of each skin in src/skins.json, with no reload. The skin goes
-  // back to system, the value with no key, also when a step fails.
   const skins = JSON.parse(readFileSync(join(root, 'berberine', 'shell', 'src', 'skins.json'), 'utf8'))
   const rgb = (hex) => `rgb(${[1, 3, 5].map((at) => String(parseInt(hex.slice(at, at + 2), 16))).join(', ')})`
   const themeSource = async () => {
@@ -3956,7 +3328,6 @@ async function checkWidgetSkins(widget, slug, deadline) {
     }
   }
   const setSkin = async (mode) => {
-    // The same call as the section Appearance of the panel: the action setSkin of main, in the host.
     const out = await hostWidgets(deadline, "async (widgets, mode) => widgets.call('main', 'setSkin', { mode }, { caller: 'smoke-skin' })", [mode])
     if (out?.result?.mode !== mode || out.result.applied !== true) throw new Error(`setSkin ${mode}: ${JSON.stringify(out)}`)
     const source = await themeSource()
@@ -3965,13 +3336,9 @@ async function checkWidgetSkins(widget, slug, deadline) {
   const pageLoads = () => evaluate(widget.webSocketDebuggerUrl, 'performance.timeOrigin', deadline)
   const loadedAt = await pageLoads()
   const cardColour = () => evaluate(widget.webSocketDebuggerUrl, `(() => { const card = document.querySelector('.brne-surface'); return card === null ? null : getComputedStyle(card).backgroundColor })()`, deadline)
-  // skins.main_pages: the header and the fill of the page view follow the skin too. A View of Electron gives no
-  // getter for its fill, so the check records each fill that Electron main sets on the page view of the slug.
   const watched = await widgetSkinFrame(slug, deadline, 'watch')
   if (watched?.error !== undefined) return `widget: ${watched.error}`
   try {
-    // With the theme source system on a dark Mac, dark changes nothing and Electron main sets no fill. Light first
-    // makes each step below a real change.
     await setSkin('light')
     for (const skin of ['dark', 'light']) {
       const hex = skins[skin]['dsw-alias-bg-layer-1']
@@ -4004,13 +3371,6 @@ async function checkWidgetSkins(widget, slug, deadline) {
   return undefined
 }
 
-/**
- * Register a second widget, find the window that Electron main opens for it (with a bar chart of two bars),
- * end the registration, and check the removed state. Electron main closes the widget window on `removed`, so the
- * check cuts the events stream of main first: the window stays, and its page gets `removed` from its own stream.
- * (The page can not be read in an iframe of the main window: the widget routes answer with `frame-ancestors 'none'`.)
- * Then the stream of main opens again, and its `hello` closes the window.
- */
 async function checkWidgetRemoved(_main, deadline) {
   const slug = `smoke-removed-${Date.now().toString(36)}`
   const title = `removable ${slug}`
@@ -4030,7 +3390,6 @@ async function checkWidgetRemoved(_main, deadline) {
     await hostWidgets(deadline, 'async () => { await globalThis.__berberineSmokeRemove(); delete globalThis.__berberineSmokeRemove; return true }', [])
     const removed = await pollWidget(page, Math.min(deadline, Date.now() + 10_000), (value) => value.state === 'state-removed')
     if (!removed.ok) return `widget removed: no removed state: ${JSON.stringify(removed.value?.dw ?? removed.value)}`
-    // A page that opens the stream again would log connect and closed after removed within this wait (backoff 250 ms).
     await delay(3000)
     const after = await pollWidget(page, Math.min(deadline, Date.now() + 5000), () => true)
     const events = after.value?.dw?.events ?? []
@@ -4047,11 +3406,6 @@ async function checkWidgetRemoved(_main, deadline) {
   return closed ?? checkSlugOrigins(deadline)
 }
 
-/**
- * agent_library.serving.origins: a slug that starts with `xn--`, a slug that ends with `-`, and a slug of 63 characters
- * each get a window that loads at the widget origin of the slug. The check registers each widget over the Loader,
- * finds its window, reads its program and its stream, and ends the registration.
- */
 async function checkSlugOrigins(deadline) {
   for (const slug of ['xn--abc', 'a-', 'o'.repeat(63)]) {
     const title = `origin ${slug.slice(0, 12)}`
@@ -4074,7 +3428,6 @@ async function checkSlugOrigins(deadline) {
   return undefined
 }
 
-/** Read the page of main: the core diagnostics, the problems that it shows, and each widget row. */
 function mainReadExpression() {
   return `JSON.stringify({
   dw: window.__dw === undefined ? null : { catalog: window.__dw.catalog, state: window.__dw.state, stream: window.__dw.stream, streamOpens: window.__dw.streamOpens, refreshes: window.__dw.refreshes, errors: window.__dw.errors },
@@ -4103,12 +3456,6 @@ function mainReadExpression() {
 })`
 }
 
-/**
- * main_widget.smoke_main_flaky: the state of the panel page for the failure text of a step that waits on the row of
- * sample. The page drops each change frame while it is hidden (main_widget.refresh.open), and gets no frame while its
- * stream is down. Gives the visibility of the page, the state of its stream, its last 20 events, and the shown state of
- * the panel window.
- */
 async function mainPanelState(target, deadline) {
   const page = await evaluate(target.webSocketDebuggerUrl, `JSON.stringify({
     visibility: document.visibilityState,
@@ -4121,7 +3468,6 @@ async function mainPanelState(target, deadline) {
   return { ...page, panel }
 }
 
-/** Whether the floating window of `slug` shows in Electron main, or null when it has no window. */
 function windowShown(slug, deadline) {
   return withWidgetWindows(deadline, `function () {
     const entry = this.windows.get(${JSON.stringify(slug)})
@@ -4129,7 +3475,6 @@ function windowShown(slug, deadline) {
   }`)
 }
 
-/** Poll until the floating window of `slug` shows (`want` true) or is hidden (false). Gives the last value. */
 async function waitWindowShown(slug, want, until) {
   let shown
   while (Date.now() < until) {
@@ -4140,7 +3485,6 @@ async function waitWindowShown(slug, want, until) {
   return shown
 }
 
-/** Call `read` until `accept` takes its value or `until` passes. A read that throws gives `{ error }` and goes on. */
 async function pollUntil(read, accept, until, gap) {
   let value
   while (Date.now() < until) {
@@ -4155,25 +3499,18 @@ async function pollUntil(read, accept, until, gap) {
   return { value, ok: false }
 }
 
-/** Poll the page at `target` with `expression`, which gives JSON, until `accept` takes the read value. */
 function pollPage(target, expression, until, accept, gap = 250) {
   return pollUntil(async () => JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, expression, until))), accept, until, gap)
 }
 
-/** Poll the page of main until `accept` takes the read value. */
 function pollMain(target, until, accept) {
   return pollPage(target, mainReadExpression(), until, accept)
 }
 
-/** Click the first element at `selector` in the page of main. Gives false when there is none. */
 async function clickMain(target, selector, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => { const node = document.querySelector(${JSON.stringify(selector)}); if (node === null) return false; node.click(); return true })()`, deadline)
 }
 
-/**
- * main_widget.refresh: a wrapper of fetch in the page of main that counts each call of an action of main by its name, in
- * window.__dwSmokeCalls. A second run of it keeps the wrapper and sets the counts to zero.
- */
 function countCallsSource() {
   return `(() => {
   if (window.__dwSmokeCalls === undefined) {
@@ -4192,16 +3529,10 @@ function countCallsSource() {
 })()`
 }
 
-/** The counts of countCallsSource() in the page of main. */
 async function countedCalls(target, deadline) {
   return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, 'JSON.stringify(window.__dwSmokeCalls ?? null)', deadline)))
 }
 
-/**
- * main_widget.refresh.prefetch: a pointer on the head of the row of `slug` reads the query widget before a click opens
- * the row. React makes onPointerEnter from a pointerover that comes from outside the row. Then a click on the row opens
- * its detail, and the open row shows its state rev. Gives the failure text, or undefined.
- */
 async function openRowWithPrefetch(target, slug, deadline) {
   const head = `[data-brne=widget-row][data-slug=${slug}] [data-brne=row-toggle]`
   await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
@@ -4227,10 +3558,6 @@ async function openRowWithPrefetch(target, slug, deadline) {
   return undefined
 }
 
-/**
- * main_widget.refresh.open: with the panel closed, ten state writes of sample, 300 ms apart so that each one gets its own
- * frame, give the page of main no query call. Gives the failure text and the rev of the last write.
- */
 async function checkClosedPanelReads(target, deadline) {
   await delay(500)
   await evaluate(target.webSocketDebuggerUrl, countCallsSource(), deadline)
@@ -4253,7 +3580,6 @@ async function checkClosedPanelReads(target, deadline) {
   return { written }
 }
 
-/** Save a PNG of the open panel with webContents.capturePage(), through capturePageRetry. Gives the path. */
 async function shootMain(name, deadline, folder = MAIN_SHOTS) {
   const data = await withMenuBar(deadline, `async function () {
     ${capturePageRetry.toString()}
@@ -4268,10 +3594,6 @@ async function shootMain(name, deadline, folder = MAIN_SHOTS) {
   return path
 }
 
-/**
- * fanout_query_blocks_writes: 100 state writes of sample in a row, then a burst of 100 parallel writes, timed in the host.
- * Gives the time of the writes in a row, the failures of the burst, and the first failure text.
- */
 function sampleWrites(deadline) {
   return hostWidgets(deadline, `async (widgets) => {
     const add = (by) => widgets.update('sample', (state) => ({ count: state.count + 1 }), { by })
@@ -4284,11 +3606,6 @@ function sampleWrites(deadline) {
   }`, [])
 }
 
-/**
- * With the page of main open, the writes must stay fast: the writes in a row take at most 3 times the time with the page
- * closed (a floor of 200 ms keeps a tiny baseline from failing on noise), and the burst gives no failure. The frames to
- * main are merged (one in 250 ms), so the page refreshes at most once for each 250 ms of writes, plus the trailing frame.
- */
 async function checkMainWrites(target, closed, deadline) {
   const refreshes = async () => JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, mainReadExpression(), deadline))).dw?.refreshes ?? 0
   const before = await refreshes()
@@ -4305,10 +3622,6 @@ async function checkMainWrites(target, closed, deadline) {
   return undefined
 }
 
-/**
- * A wrapper of EventSource for the page of main: `cut()` closes each stream as a drop of the connection does, and
- * `blocked` sends each new stream to a path that has no stream, so it fails and the page backs off and retries.
- */
 function streamCutSource() {
   return `(() => {
   const Native = window.EventSource
@@ -4326,12 +3639,6 @@ function streamCutSource() {
 })()`
 }
 
-/**
- * hello_catchup_unchecked: the page of main loads again with streamCutSource(). The check cuts the stream of main and
- * keeps it down, writes sample, and checks that the row keeps the old rev: the frame of that write reached no stream.
- * Then the stream opens again. Its `hello` names only the rev of main, so only the `data` frame after the `hello` can
- * bring the new rev of sample into the row.
- */
 async function checkMainCatchUp(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 20_000)
   const sampleRow = (value) => value.rows?.find((row) => row.slug === 'sample')
@@ -4341,12 +3648,10 @@ async function checkMainCatchUp(target, deadline) {
     await cdpCall(session, 'Page.enable', {})
     await cdpCall(session, 'Page.addScriptToEvaluateOnNewDocument', { source: streamCutSource() })
     await cdpCall(session, 'Page.reload', {})
-    // The session stays open until the new document runs the script.
     ready = await pollMain(target, soon(), (value) => value.dw?.stream === 'open' && sampleRow(value) !== undefined)
   } finally {
     session.close()
   }
-  // The new page has the row closed: the open row reads the query widget, and shows the rev.
   if (ready.ok) {
     if (await clickMain(target, '[data-brne=widget-row][data-slug=sample] [data-brne=row-toggle]', deadline) !== true) return 'main catch-up: no row of sample to click'
     ready = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && /^\d+$/u.test(sampleRow(value)?.rev ?? ''))
@@ -4362,7 +3667,6 @@ async function checkMainCatchUp(target, deadline) {
     await widgets.update('sample', (state) => ({ count: state.count + 1 }), { by: 'smoke-main-catch-up' })
     return widgets.get('sample').rev
   }`, [])
-  // The frame to main trails a change by 250 ms. With the stream down, it reaches no page.
   await delay(1000)
   const down = await pollMain(target, soon(), () => true)
   note(`main catch-up down=${JSON.stringify({ row: sampleRow(down.value), stream: down.value?.dw?.stream, written })}`)
@@ -4375,7 +3679,6 @@ async function checkMainCatchUp(target, deadline) {
   return undefined
 }
 
-/** Read the menu bar of Electron main: its pid, the Dock state, the icon, the menu, and the panel. */
 function menuBarReadDeclaration() {
   return `function () {
     const panel = this.panel
@@ -4394,7 +3697,6 @@ function menuBarReadDeclaration() {
   }`
 }
 
-/** Poll the menu bar until `accept` takes the read value. */
 async function pollMenuBar(until, accept) {
   let last
   while (Date.now() < until) {
@@ -4409,10 +3711,6 @@ async function pollMenuBar(until, accept) {
   return { value: last, ok: false }
 }
 
-/**
- * The Dock has no icon: macOS lists Electron main as a UIElement app (`lsappinfo`), and app.dock.isVisible() is false.
- * Gives the failure text, or undefined.
- */
 async function checkNoDock(state, when) {
   const info = await capture('lsappinfo', ['info', String(state.pid)])
   const type = /type="(\w+)"/u.exec(info.stdout)?.[1]
@@ -4421,22 +3719,16 @@ async function checkNoDock(state, when) {
   return undefined
 }
 
-/** The pid of the app in front, from `lsappinfo front`, or undefined. */
 async function frontPid() {
   const asn = (await capture('lsappinfo', ['front'])).stdout.trim()
   if (asn === '') return undefined
   return /pid = (\d+)/u.exec((await capture('lsappinfo', ['info', '-only', 'pid', asn])).stdout)?.[1]
 }
 
-/** A programmatic click on the menu bar icon: the click event of the Tray, with the bounds of the icon. */
 function clickIconDeclaration() {
   return "function () { this.tray.emit('click', { altKey: false, shiftKey: false, ctrlKey: false, metaKey: false, triggeredByAccessibility: false }, this.tray.getBounds()); return true }"
 }
 
-/**
- * Launch the app a second time with the launcher of the dev app, next to the executable of Electron main. The second
- * process finds the single-instance lock taken and quits; the first one gets `second-instance`.
- */
 async function launchAgain(execPath, until) {
   const launcher = join(execPath, '..', 'HarnessDev')
   if (!existsSync(launcher)) return { error: `no launcher at ${launcher}` }
@@ -4454,21 +3746,12 @@ async function launchAgain(execPath, until) {
   return exit
 }
 
-/**
- * The menu bar app and its panel (main_widget.menu_bar, main_widget.panel): no Dock icon, one icon, a click opens the
- * panel with the page of main, a click closes it, the menu opens it, a loss of focus closes it, and a second launch
- * opens it. The page checks of main.page run in the open panel.
- */
 async function checkMain(deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   if (await findWidgetPage('sample', deadline) === undefined) return 'main: no window of sample'
-  // smoke_main_menu_bar_race: getURL() gives the URL of a load that did not end, and the swap to about:blank below stops
-  // a load that did not end. Thus the check waits for the end of the first load (main_widget.menu_bar.start).
   const start = await pollMenuBar(soon(), (value) => value.panel?.url === MAIN_PAGE_URL && value.panel.loading === false)
   note(`main menu bar start=${JSON.stringify(start.value)}`)
   if (!start.ok) return `main: no loaded panel at ${MAIN_PAGE_URL}: ${JSON.stringify(start.value)}`
-  // start_poll_proxy_not_ready: a first load that failed also ends at the URL of the panel, with an error page. The
-  // error page has the opaque origin "null", and the page of main has the widget origin of main.
   if (start.value.panel.origin !== 'dsh-app://w-main.widget') {
     return `main: the first load of the panel ended, but the panel has the origin ${JSON.stringify(start.value.panel.origin)}, so the first load failed: ${JSON.stringify(start.value.panel)}`
   }
@@ -4479,19 +3762,16 @@ async function checkMain(deadline) {
   if (JSON.stringify(atStart.items) !== '["Open berberine","Setup Guide…","About berberine","Quit berberine"]') return `main: the menu of the icon is ${JSON.stringify(atStart.items)}`
   if (atStart.panel.visible) return 'main: the panel shows before a click'
 
-  // The baseline of the writes, with no page of main: the hidden panel shows about:blank for the time of the measure.
   await withMenuBar(deadline, "async function () { await this.panel.webContents.loadURL('about:blank'); return true }")
   const closed = await sampleWrites(deadline)
   await withMenuBar(deadline, `async function () { await this.panel.webContents.loadURL(${JSON.stringify(MAIN_PAGE_URL)}); return true }`)
 
-  // A click on the icon opens the panel under the icon, with key focus.
   await withMenuBar(deadline, clickIconDeclaration())
   const opened = await pollMenuBar(soon(), (value) => value.panel?.visible === true)
   note(`main panel after click=${JSON.stringify(opened.value?.panel)}`)
   if (!opened.ok) return `main: a click on the icon did not open the panel: ${JSON.stringify(opened.value)}`
   const { panel, tray } = opened.value
   if (panel.bounds.width !== 420 || panel.bounds.height !== 600 || panel.resizable) return `main: the panel is not 420 by 600 and fixed: ${JSON.stringify(panel)}`
-  // The panel top is the top of the work area, at the bottom of the menu bar; the icon button can be a few pixels taller.
   const iconCenter = tray.bounds.x + tray.bounds.width / 2
   if (Math.abs(panel.bounds.y - (tray.bounds.y + tray.bounds.height)) > 8 || iconCenter < panel.bounds.x || iconCenter > panel.bounds.x + panel.bounds.width) {
     return `main: the panel is not under the icon: panel ${JSON.stringify(panel.bounds)}, icon ${JSON.stringify(tray.bounds)}`
@@ -4507,9 +3787,6 @@ async function checkMain(deadline) {
     if (target === undefined) await delay(250)
   }
   if (target === undefined) return `main: no page at ${MAIN_PAGE_URL}`
-  // smoke_main_needs_focus: another app on this shared Mac can take the focus during the page checks, so the panel
-  // keeps showing until they end. The check then sets the option back to the value of the app, so the mutant with no
-  // hide on a loss of focus still fails at the focus step.
   const hideOnBlur = await withMenuBar(deadline, "function () { const value = this.menubar.getOption('hideOnBlur'); this.menubar.setOption('hideOnBlur', false); return value ?? null }")
   let page
   try {
@@ -4522,12 +3799,10 @@ async function checkMain(deadline) {
   }
   if (page !== undefined) return page
 
-  // A click when the panel is open closes it.
   await withMenuBar(deadline, clickIconDeclaration())
   const toggled = await pollMenuBar(soon(), (value) => value.panel?.visible === false)
   note(`main panel after second click=${JSON.stringify(toggled.value?.panel)}`)
   if (!toggled.ok) return `main: a click on the icon did not close the open panel: ${JSON.stringify(toggled.value)}`
-  // panel_close_keeps_focus: the keys go back to another app, and the floating window of sample still shows.
   let front
   for (const until = Math.min(deadline, Date.now() + 5000); Date.now() < until; await delay(200)) {
     front = await frontPid()
@@ -4540,18 +3815,15 @@ async function checkMain(deadline) {
   const closedReads = await checkClosedPanelReads(target, deadline)
   if (closedReads.failed !== undefined) return closedReads.failed
 
-  // "Open berberine" in the menu of the icon opens the panel.
   await withMenuBar(deadline, "function () { this.contextMenu.items.find((item) => item.label === 'Open berberine').click(); return true }")
   const menuOpened = await pollMenuBar(soon(), (value) => value.panel?.visible === true && value.panel.focused === true)
   note(`main panel after Open berberine=${JSON.stringify(menuOpened.value?.panel)}`)
   if (!menuOpened.ok) return `main: Open berberine did not open the panel with focus: ${JSON.stringify(menuOpened.value)}`
-  // main_widget.refresh.open: the open reads the queries one time, and the open row of sample shows the last write.
   const caughtUp = await pollMain(target, soon(), (value) => value.rows?.find((row) => row.slug === 'sample')?.rev === String(closedReads.written))
   const openCalls = await countedCalls(target, deadline)
   note(`main after the open=${JSON.stringify({ row: caughtUp.value?.rows?.find((row) => row.slug === 'sample'), calls: openCalls })}`)
   if (!caughtUp.ok) return `main: after the panel opened, the row of sample does not show rev ${String(closedReads.written)}: ${JSON.stringify(caughtUp.value?.rows?.find((row) => row.slug === 'sample') ?? caughtUp.value)}`
 
-  // A loss of focus closes it: another window takes the focus.
   try {
     const other = await withMenuBar(deadline, `async function () {
       const other = new (this.panel.constructor)({ width: 240, height: 120, show: false, title: 'berberine smoke focus' })
@@ -4568,8 +3840,6 @@ async function checkMain(deadline) {
     await withMenuBar(deadline, 'function () { globalThis.__berberineSmokeFocus?.destroy(); delete globalThis.__berberineSmokeFocus; return true }').catch(() => undefined)
   }
 
-  // A second launch opens the panel (widget.relaunch), on the Widgets tab (main_widget.provisional,
-  // second_launch_keeps_tab). The hidden panel shows the Settings tab before it.
   await pressMainTab(target, SETTINGS_TAB, deadline)
   const tabBefore = await activeMainTab(target, deadline)
   if (tabBefore !== 'Settings') return `main: the hidden panel did not switch to Settings before the second launch: ${String(tabBefore)}`
@@ -4594,15 +3864,7 @@ async function checkMain(deadline) {
   return await checkMainQuit(target, deadline)
 }
 
-/**
- * main_widget.panel: Quit at the end of the tab bar ends the dev app. The page calls the action quit of main, the host
- * sends berberine-quit to Electron main, and Electron main calls the quit function of the menu item, app.quit(). A
- * listener of before-quit in Electron main writes one line to the output of the app, so the check knows that the quit
- * went through before-quit. Each process of the app must end within 30 s. The step ends the app, so it runs last, and
- * only when no later check of the run needs the app.
- */
 async function checkMainQuit(target, deadline) {
-  // The smoke flags whose checks run after DSH_SMOKE_MAIN in the same run, and need the app.
   const after = ['DSH_SMOKE_FIRST_RUN', 'DSH_SMOKE_CONNECT', 'DSH_SMOKE_WINDOWS', 'DSH_SMOKE_HOST_RESTART', 'DSH_SMOKE_CREATE', 'DSH_SMOKE_CANVAS', 'DSH_SMOKE_LOG', 'DSH_SMOKE_UISDK', 'DSH_SMOKE_STARTUP', 'DSH_SMOKE_AGENT_FIXES']
   const later = after.filter((flag) => (process.env[flag] ?? '') !== '')
   if (later.length > 0) {
@@ -4611,7 +3873,6 @@ async function checkMainQuit(target, deadline) {
   }
   const mark = `berberine-smoke before-quit ${String(Date.now())}`
   await withMenuBar(deadline, `function () { this.menubar.app.once('before-quit', () => { console.log(${JSON.stringify(mark)}) }); return true }`)
-  // With no task, quit shows no box (box=none). When a box shows, the check logs it and answers Quit for the operator.
   const box = `berberine-smoke quit-confirmation ${String(Date.now())}`
   await withMainInstance('DesktopQuitConfirmation', 'confirm', deadline, `function () { this.options.show = async (options) => { console.log(${JSON.stringify(box)} + ' ' + JSON.stringify(options.detail ?? '')); return { response: 0, checkboxChecked: false } }; return true }`)
   await withMenuBar(deadline, clickIconDeclaration())
@@ -4632,7 +3893,6 @@ async function checkMainQuit(target, deadline) {
   return undefined
 }
 
-/** Read the Connect tab of the page of main (connect.wizard): the active tab, and each row with its state and button. */
 function connectReadExpression() {
   return `JSON.stringify({
   active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
@@ -4650,17 +3910,14 @@ function connectReadExpression() {
 })`
 }
 
-/** Poll the Connect tab until `accept` takes the read value. */
 function pollConnect(target, until, accept) {
   return pollPage(target, connectReadExpression(), until, accept, 200)
 }
 
-/** The row of `app` in a read of the Connect tab. */
 function connectRow(value, app) {
   return value?.rows?.find((row) => row.app === app)
 }
 
-/** The entry berberine of ~/.cursor/mcp.json in the HOME of the run, or the reason that it could not be read. */
 function cursorEntry() {
   try {
     return JSON.parse(readFileSync(join(connectHome, '.cursor', 'mcp.json'), 'utf8')).mcpServers?.berberine ?? null
@@ -4669,10 +3926,6 @@ function cursorEntry() {
   }
 }
 
-/**
- * Run the fixed path with `--app <app>`, as a chat app that the Finder starts, and send tools/list. Gives the names of
- * the tools in the answer, the output, and the exit code.
- */
 async function adapterToolsList(app, until) {
   const script = join(home, 'bin', 'berberine-mcp')
   const adapter = spawn(script, ['--app', app], { stdio: ['pipe', 'pipe', 'pipe'], env: { HOME: connectHome, PATH: '/usr/bin:/bin' } })
@@ -4691,11 +3944,6 @@ async function adapterToolsList(app, until) {
   return { names: (answer?.result?.tools ?? []).map((tool) => tool.name), out: out.slice(0, 300), err: err.slice(-300), code }
 }
 
-/**
- * One round of Cursor in the Connect tab: Connect writes the entry, and the row shows Waiting for the first call. After
- * tools/list through the fixed path, the row shows Connected. Disconnect removes the entry, and the row shows Not
- * connected. Gives the failure text, or undefined.
- */
 async function cursorRound(target, round, fixedPath, deadline, soon) {
   if (!await clickMain(target, '[data-brne=connect][data-app=cursor]', deadline)) return `connect (${round} round): no Connect button on the Cursor row`
   const waiting = await pollConnect(target, soon(), (value) => connectRow(value, 'cursor')?.state === 'waiting' && connectRow(value, 'cursor').busy === 'false')
@@ -4723,12 +3971,6 @@ async function cursorRound(target, round, fixedPath, deadline, soon) {
   return undefined
 }
 
-/**
- * The Connect tab of main (connect.wizard) with the temporary HOME of DSH_SMOKE_CONNECT. The check opens the panel on the
- * Connect tab. Then Cursor goes from Not connected to Waiting for the first call, to
- * Connected after the first call of the fixed path, and back to Not connected, two times in one host run. Then a change
- * of the stub claude runs while the query widgets of main answers.
- */
 async function checkConnect(deadline) {
   const soon = (ms = 15_000) => Math.min(deadline, Date.now() + ms)
   const hideOnBlur = await connectHold
@@ -4739,7 +3981,6 @@ async function checkConnect(deadline) {
   }
 }
 
-/** Set hideOnBlur of the panel to false as soon as Electron main has its menu bar. Gives the value of the app. */
 async function holdPanelOpen(until) {
   let last
   while (Date.now() < until) {
@@ -4785,7 +4026,6 @@ async function checkConnectPanel(deadline, soon) {
     if (failed !== undefined) return failed
   }
 
-  // The stub claude must be the claude that the host finds, so no real claude of this Mac runs.
   const claude = await hostWidgets(deadline, `() => {
     const { existsSync } = process.getBuiltinModule('node:fs')
     return (process.env.PATH ?? '').split(':').find((dir) => dir.startsWith('/') && existsSync(dir + '/claude')) ?? null
@@ -4812,7 +4052,6 @@ async function checkConnectPanel(deadline, soon) {
   return undefined
 }
 
-/** Press the tab `index` of the page of main. Radix activates a tab on mousedown. */
 function pressMainTab(target, index, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
     document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
@@ -4820,12 +4059,10 @@ function pressMainTab(target, index, deadline) {
   })()`, deadline)
 }
 
-/** The title of the active tab of the page of main. */
 function activeMainTab(target, deadline) {
   return evaluate(target.webSocketDebuggerUrl, "document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null", deadline)
 }
 
-/** Read the Settings tab of the page of main (main_widget.settings). */
 function settingsReadExpression() {
   return `JSON.stringify({
   active: document.querySelector('[data-brne=tab][data-state=active]')?.textContent ?? null,
@@ -4848,17 +4085,14 @@ function settingsReadExpression() {
 })`
 }
 
-/** Poll the Settings tab until `accept` takes the read value. */
 function pollSettings(target, until, accept) {
   return pollPage(target, settingsReadExpression(), until, accept)
 }
 
-/** Run `declaration` with `this` set to the one DesktopLoginItem instance of Electron main. Its `app` is the Electron app. */
 function withLoginItem(deadline, declaration) {
   return withMainInstance('DesktopLoginItem', 'answer', deadline, declaration)
 }
 
-/** The settings file of the run, parsed, or the reason that it could not be read. */
 function settingsFileValue() {
   try {
     return JSON.parse(readFileSync(join(home, 'berberine', 'settings.json'), 'utf8'))
@@ -4867,16 +4101,6 @@ function settingsFileValue() {
   }
 }
 
-/**
- * The Settings tab of main in the open panel (main_widget.settings). It shows the MCP modes with interact always on, the
- * note of the approved agents, the port and the path of mcp.json with copy buttons, and, in this dev run, the
- * launch-at-login switch off and disabled with its note. A set of the login item through main refuses with dev-run,
- * Electron main calls no setLoginItemSettings (a recorder stands in for it during the check), and macOS has no login
- * item for the dev app. The switch of create turns create off: widget_install gives mode-off, and the settings file has
- * "create": false. The switch turns create on again, and the install works. The switch of window turns window off
- * (window_manager.tools): window_set gives mode-off, and the settings file has "window": false. The switch turns window
- * on again, and window_set changes the layer of the installed widget.
- */
 async function checkMainSettings(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const settingsFile = join(home, 'berberine', 'settings.json')
@@ -4901,7 +4125,6 @@ async function checkMainSettings(target, deadline) {
     return `main settings: in a dev run, the launch-at-login switch must be off and disabled with its note: ${JSON.stringify({ login: read.login, note: read.loginNote })}`
   }
 
-  // A dev run never registers a login item: a set through main refuses, and Electron main calls no setLoginItemSettings.
   await withLoginItem(deadline, `function () {
     const app = this.app
     globalThis.__berberineSmokeLogin = { calls: [], own: Object.getOwnPropertyDescriptor(app, 'setLoginItemSettings') }
@@ -4934,8 +4157,6 @@ async function checkMainSettings(target, deadline) {
   if (login.calls !== 0) return `main settings: Electron main called setLoginItemSettings ${String(login.calls)} times in a dev run`
   if (login.openAtLogin !== false || login.status === 'enabled' || login.status === 'requires-approval') return `main settings: macOS has a login item for the dev app: ${JSON.stringify(login)}`
   if (read.loginStatus !== login.status) return `main settings: the tab shows the status ${String(read.loginStatus)}, macOS gives ${String(login.status)}`
-  // main_widget.settings: the order of the sections. Appearance is first (skins.switch). Widget kit and Approved agents sit under the closed line Advanced,
-  // and Quit is the last row.
   const order = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
     const names = ['settings-skin', 'settings-modes', 'settings-looks', 'settings-login', 'settings-shortcuts', 'settings-port', 'settings-advanced', 'settings-kit', 'settings-agents', 'settings-quit']
     const nodes = [...document.querySelectorAll(names.map((name) => '[data-brne=' + name + ']').join(', '))]
@@ -4949,10 +4170,8 @@ async function checkMainSettings(target, deadline) {
     return `main settings: the sections are not in the order of main_widget.settings, with the kit and the agents under a closed Advanced and Quit last: ${JSON.stringify(order)}`
   }
   await shootMain('settings.png', deadline, SETTINGS_SHOTS)
-  // The kit checks below read and press the controls of the kit section, so Advanced opens.
   await evaluate(target.webSocketDebuggerUrl, "(() => { const node = document.querySelector('[data-brne=settings-advanced]'); if (node !== null) node.open = true; return true })()", deadline)
 
-  // The switch of create writes the settings file, and the next widget_install reads it.
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
     const result = await call('tools/call', { name, arguments: args })
@@ -4991,7 +4210,6 @@ async function checkMainSettings(target, deadline) {
   if (fileOn?.modes?.create !== true) return `main settings: with create on, the settings file is ${JSON.stringify(fileOn)}`
   if (installed.isError || installed.body?.application !== 'applied') return `main settings: with create on again, widget_install failed: ${JSON.stringify(installed.body?.error ?? installed.body)}`
 
-  // window_manager.tools: the switch of window writes the settings file, and the next window_set reads it.
   const windowOff = await turn('window')
   if (windowOff !== undefined) return `main settings: window off: ${windowOff}`
   const refusedSet = await tool('window_set', { slug: 'smoke-settings', layer: 'normal' })
@@ -5021,7 +4239,6 @@ async function checkMainSettings(target, deadline) {
   return undefined
 }
 
-/** Read the section "Widget kit" of the Settings tab (kit.pane.view), or null when the page has no such section. */
 function kitReadExpression() {
   return `JSON.stringify((() => {
   const section = document.querySelector('[data-brne=settings-kit]')
@@ -5047,12 +4264,10 @@ function kitReadExpression() {
 })())`
 }
 
-/** Poll the section "Widget kit" until `accept` takes the read value. */
 function pollKit(target, until, accept) {
   return pollPage(target, kitReadExpression(), until, accept)
 }
 
-/** Type `text` into the field at `selector` of the kit section, as a key press does: React reads the input event. */
 function typeKitField(target, selector, text, deadline) {
   return evaluate(target.webSocketDebuggerUrl, `(() => {
     const input = document.querySelector(${JSON.stringify(selector)})
@@ -5063,7 +4278,6 @@ function typeKitField(target, selector, text, deadline) {
   })()`, deadline)
 }
 
-/** Call the action `action` of main from its page, as a control does. Gives the HTTP status and the body. */
 async function callMain(target, action, args, deadline) {
   return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `(async () => {
     const answer = await fetch('/api/widgets/main/call', { method: 'POST', headers: { 'content-type': 'application/json' }, body: ${JSON.stringify(JSON.stringify({ action, args }))} })
@@ -5071,10 +4285,6 @@ async function callMain(target, action, args, deadline) {
   })()`, deadline, true)))
 }
 
-/**
- * kit.pane.view: put text into the Add field and the refuse field, then read the section. A control that does nothing
- * keeps its button off also with text in its field.
- */
 async function readKitControls(target, deadline) {
   await typeKitField(target, '[data-brne=kit-add-field]', 'ms@^2', deadline)
   await typeKitField(target, '[data-brne=kit-refuse-add-field]', 'core-js', deadline)
@@ -5082,24 +4292,13 @@ async function readKitControls(target, deadline) {
   return JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, kitReadExpression(), deadline)))
 }
 
-/**
- * True when each control of the kit section is off, with text in both fields: Add, each Remove, and the refuse list. A
- * function declaration, because the checks run before the module reaches a const of this part.
- */
 function kitControlsOff(kit) {
   return kit?.fields?.add === 'ms@^2' && kit.fields.refuse === 'core-js' && kit.addOff === true && kit.refuseAddOff === true
     && kit.removeOff.every(Boolean) && kit.refuseRemoveOff.every(Boolean)
 }
 
-/**
- * kit.pane.actions: the panel page opened while the kit start waits for the lock of kitLockHolder. The section shows
- * the status starting, and its controls do nothing, also the Remove button of a name in the refuse list. Then the
- * holder ends, and the page must show ready within 5 s after the start ends. No event tells the page about the end of
- * the start, so only its read of the query settings each second can show it.
- */
 async function checkMainKitStart(target, deadline) {
   if (kitLockHolder === undefined) return 'main kit: no process holds the kit lock'
-  // The action writes the refuse list also during the start. Only the controls of the page do nothing.
   const listed = await callMain(target, 'setRefuseBuilds', { names: ['left-pad'] }, deadline)
   if (listed.body?.result?.ok !== true) return `main kit: setRefuseBuilds during the kit start failed: ${JSON.stringify(listed)}`
   const starting = await pollKit(target, Math.min(deadline, Date.now() + 15_000), (kit) => kit?.status === 'starting' && kit.refuse.includes('left-pad'))
@@ -5109,7 +4308,6 @@ async function checkMainKitStart(target, deadline) {
   if (controls.status !== 'starting' || !kitControlsOff(controls) || controls.refuseRemoveOff.length === 0) return `main kit: while the kit starts, a control of the section is on: ${JSON.stringify(controls)}`
   const logFrom = readFileSync(logPath, 'utf8').length
   kitLockHolder.kill('SIGKILL')
-  // The start takes the lock over and makes kit version 1. Its log line in the output of the app marks the end of the start.
   let endedAt
   for (const until = Math.min(deadline, Date.now() + 60_000); endedAt === undefined && Date.now() < until; await delay(100)) {
     if (/kit: (?:made kit version 1|kit version \d+ is ready)/u.test(readFileSync(logPath, 'utf8').slice(logFrom))) endedAt = Date.now()
@@ -5121,14 +4319,6 @@ async function checkMainKitStart(target, deadline) {
   return undefined
 }
 
-/**
- * The section "Widget kit" of the Settings tab (kit.pane.view). After the start (checkMainKitStart), the section shows
- * the status ready, and 10 core rows, each with a lock mark. An add of date-fns@^4 through the page shows the status
- * changing, then its row. While a change runs, each control of the section is off: an add of ms@^2 runs while date-fns
- * has its Remove button. Remove in the row of date-fns takes it away, and the remove button of left-pad empties the
- * refuse list. Each change runs pnpm online. The check saves $TMPDIR/berberine-main-settings/settings-kit.png with
- * the row of date-fns.
- */
 async function checkMainKit(target, deadline) {
   const start = await checkMainKitStart(target, deadline)
   if (start !== undefined) return start
@@ -5140,7 +4330,6 @@ async function checkMainKit(target, deadline) {
   if (first.value.extras.length > 0 || first.value.problems.length > 0) return `main kit: the section starts with an extra or a problem: ${JSON.stringify(first.value)}`
   if (first.value.refuseNote === null || !first.value.refuseNote.includes('whole package')) return `main kit: no note of the refuse list: ${String(first.value.refuseNote)}`
 
-  // An add through the page. While it runs, the controls are off.
   const add = async (spec) => {
     if (await typeKitField(target, '[data-brne=kit-add-field]', spec, deadline) !== true) return { problem: 'no Add field' }
     await delay(200)
@@ -5157,14 +4346,12 @@ async function checkMainKit(target, deadline) {
   if (dateFns.controls.status !== 'changing' || !kitControlsOff(dateFns.controls)) return `main kit: while the add of date-fns runs, a control of the section is on: ${JSON.stringify(dateFns.controls)}`
   if (!dateFns.added.ok) return `main kit: after Add, the row of date-fns does not show with the status ready: ${JSON.stringify(dateFns.added.value)}`
   if (dateFns.added.value.last?.kind !== 'add' || dateFns.added.value.last.ok !== 'true' || dateFns.added.value.problems.length > 0) return `main kit: the last change of the add is not clean: ${JSON.stringify(dateFns.added.value)}`
-  // The screenshot shows the fields empty, not the text of the control reads.
   await typeKitField(target, '[data-brne=kit-add-field]', '', deadline)
   await typeKitField(target, '[data-brne=kit-refuse-add-field]', '', deadline)
   await evaluate(target.webSocketDebuggerUrl, "(() => { document.querySelector('[data-brne=kit-extra][data-name=\"date-fns\"]')?.scrollIntoView({ block: 'center' }); return true })()", deadline)
   await delay(300)
   await shootMain('settings-kit.png', deadline, SETTINGS_SHOTS)
 
-  // While a second add runs, the Remove button of date-fns is off too.
   const ms = await add('ms@^2')
   if (ms.problem !== undefined) return `main kit: ${ms.problem}`
   if (ms.controls.status !== 'changing' || !kitControlsOff(ms.controls) || ms.controls.removeOff.length === 0) return `main kit: while the add of ms runs, a control of the section is on: ${JSON.stringify(ms.controls)}`
@@ -5185,10 +4372,6 @@ async function checkMainKit(target, deadline) {
   return undefined
 }
 
-/**
- * The boot added @berberine/widget-main to the profile of DSH_SMOKE_OLD_PROFILE, in its template place, and Electron
- * main logged the change. With DSH_SMOKE_MAIN=1, the panel then shows the main widget.
- */
 function checkOldProfile() {
   const bundles = JSON.parse(readFileSync(join(desktopProfile, 'package.json'), 'utf8')).dsh?.profile?.bundles
   const added = PROFILE_BUNDLES.filter((bundle) => !OLD_PROFILE_BUNDLES.includes(bundle))
@@ -5198,7 +4381,6 @@ function checkOldProfile() {
   return logged ? undefined : 'old profile: Electron main did not log the added bundle'
 }
 
-/** The page checks of main.page, in the open panel. `closed` is the baseline of the writes with no page of main. */
 async function checkMainPage(target, closed, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const sampleRow = (value) => value.rows?.find((row) => row.slug === 'sample')
@@ -5215,7 +4397,6 @@ async function checkMainPage(target, closed, deadline) {
   const prefetch = await openRowWithPrefetch(target, 'sample', deadline)
   if (prefetch !== undefined) return prefetch
 
-  // A state write of sample that does not come from the page: only the stream of main can tell the page.
   const before = Number(sampleRow((await pollMain(target, soon(), () => true)).value).rev)
   const written = await hostWidgets(deadline, `async (widgets) => {
     await widgets.update('sample', (state) => ({ count: state.count + 1 }), { by: 'smoke-main' })
@@ -5227,13 +4408,10 @@ async function checkMainPage(target, closed, deadline) {
   note(`main after-write=${JSON.stringify(shown.value)}`)
   if (!shown.ok) return `main: the row of sample did not show rev ${String(written)}: ${JSON.stringify(sampleRow(shown.value) ?? shown.value)}`
 
-  // The state viewer of sample, and its controls: a built-in widget has Turn off and no Remove.
   const opened = await pollMain(target, soon(), (value) => sampleRow(value)?.open === 'true' && sampleRow(value)?.viewer === true)
   note(`main opened=${JSON.stringify(sampleRow(opened.value))}`)
   if (!opened.ok) return `main: the state of sample did not open: ${JSON.stringify(sampleRow(opened.value) ?? opened.value)}`
   if (!sampleRow(opened.value).turnOff || sampleRow(opened.value).remove) return `main: the controls of sample are wrong: ${JSON.stringify(sampleRow(opened.value))}`
-  // control_state_lost_on_close: a switch to Settings and back keeps the row open (the tab panels stay mounted).
-  // Radix activates a tab on mousedown.
   const pressTab = (index) => evaluate(target.webSocketDebuggerUrl, `(() => {
     document.querySelectorAll('[data-brne=tab]')[${String(index)}]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
     return true
@@ -5250,7 +4428,6 @@ async function checkMainPage(target, closed, deadline) {
   if (!kept.ok) return `main: a switch of the tab closed the row of sample: ${JSON.stringify(sampleRow(kept.value))}`
   await shootMain('main-page-state.png', deadline)
 
-  // Turn off and Turn on from the page: the status of the row follows, and the row stays open.
   for (const [button, status] of [['turn-off', 'turned-off'], ['turn-on', 'live']]) {
     if (await clickMain(target, `[data-brne=widget-row][data-slug=sample] [data-brne=${button}]`, deadline) !== true) {
       const now = await pollMain(target, Date.now() + 1000, () => true)
@@ -5262,8 +4439,6 @@ async function checkMainPage(target, closed, deadline) {
     if (!changed.ok) return `main: after ${button}, the status of sample is not ${status}: ${JSON.stringify(changed.value)}`
   }
 
-  // main_widget.window_state: Minimise in the row of sample minimises its window, and the row shows Minimised with Open.
-  // Open opens the window again, and the row shows On screen with Minimise.
   for (const [button, window, text, visible] of [['minimise', 'minimised', 'Minimised', false], ['open', 'on-screen', 'On screen', true]]) {
     if (await clickMain(target, `[data-brne=widget-row][data-slug=sample] [data-brne=${button}]`, deadline) !== true) {
       return `main: no ${button} in the row of sample: ${JSON.stringify(sampleRow((await pollMain(target, Date.now() + 1000, () => true)).value))}`
@@ -5279,8 +4454,6 @@ async function checkMainPage(target, closed, deadline) {
       if (chip?.ok !== true) return `main: after Minimise in the row, the dock does not show the item of sample: ${JSON.stringify(chip?.value?.chip ?? chip)}`
     }
   }
-  // panel_row_silent_on_chip: Minimise in the menu of the header makes the row show Minimised with Open, and a click on
-  // the dock item of sample makes the row show On screen again (dock.window).
   const headerMinimised = await wmMain(deadline, `
     const failed = await click('minimise')
     if (failed !== undefined) return { failed }
@@ -5308,10 +4481,6 @@ async function checkMainPage(target, closed, deadline) {
   return await checkMainWindowControls(target, deadline) ?? await checkMainWrites(target, closed, deadline) ?? await checkMainCatchUp(target, deadline)
 }
 
-/**
- * A widget bundle for the list checks: the slug `smoke-tile-<n>` in the row `berberine-widget-smoke-tile-<n>`, with
- * one query. It installs through the plugin manager with no gates, as the fixture of the blame check. Gives its folder.
- */
 function writeTileBundle(n) {
   const name = `berberine-widget-smoke-tile-${String(n)}`
   const folder = join(temp, 'tiles', `tile-${String(n)}`)
@@ -5334,7 +4503,6 @@ export function apply(ctx) {
   })
 }
 
-/** Remove the bundle `name` through the plugin manager of the host. */
 async function removeBundle(name, deadline) {
   return withHostLoader(deadline, async (session, loaderId) => {
     const call = await cdpCall(session, 'Runtime.callFunctionOn', {
@@ -5355,7 +4523,6 @@ async function removeBundle(name, deadline) {
   })
 }
 
-/** The checks of the window controls in the row of sample (window_manager.panel). The hover hook goes back at the end. */
 async function checkMainWindowControls(target, deadline) {
   try {
     return await checkMainWindowSteps(target, deadline)
@@ -5364,15 +4531,6 @@ async function checkMainWindowControls(target, deadline) {
   }
 }
 
-/**
- * window_manager.panel: the open row of sample shows the layer top, no lock, and the default position. The layer switch
- * in the row makes isAlwaysOnTop() and isVisibleOnAllWorkspaces() of the window false, and does not move it. A second
- * click makes them true. The lock switch makes isMovable() false, then true. The header has no lock control: while the
- * lock switch is on, the header shows the lock mark, the menu has no Lock Position, and a drag on the header does not move
- * the window. After a drag on the header, the row shows the position. Two clicks of the layer switch then keep the window at that position, and the record keeps the
- * position and its choice. Reset position in the row moves the window to the default position: the frame of the Host
- * and the query `widgets` of main have no position. The check saves $TMPDIR/berberine-wm-panel/row.png while the row shows a stored position.
- */
 async function checkMainWindowSteps(target, deadline) {
   const soon = () => Math.min(deadline, Date.now() + 15_000)
   const sampleRow = (value) => value.rows?.find((row) => row.slug === 'sample')
@@ -5384,7 +4542,6 @@ async function checkMainWindowSteps(target, deadline) {
   const start = await wmMain(deadline, 'return until((wm) => wm.visible && wm.loaded && wm.barLoaded && wm.top && wm.allSpaces && wm.movable && wm.bounds.x === wm.home.x && wm.bounds.y === wm.home.y, 10000)')
   if (start?.ok !== true) return `main: the window of sample is not on top, movable, and at the default position before the row controls: ${JSON.stringify(start)}`
 
-  // The layer switch of the row: the layer changes on the window, and the window does not move.
   for (const [layer, top] of [['normal', false], ['top', true]]) {
     const before = start.value.bounds
     if (await clickMain(target, inRow('layer-switch'), deadline) !== true) return 'main: no layer switch in the row of sample'
@@ -5393,7 +4550,6 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main layer ${layer}=${JSON.stringify({ row: sampleRow(row.value), problems: row.value?.problems, window: window?.value === undefined ? window : { top: window.value.top, allSpaces: window.value.allSpaces, host: window.value.host?.layer, bounds: window.value.bounds } })}`)
     if (!row.ok) return `main: after a click of the layer switch, the row of sample does not show the layer ${layer}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the layer switch, isAlwaysOnTop() or isVisibleOnAllWorkspaces() of the window of sample is not ${String(top)}: ${JSON.stringify(window)}`
-    // check_marks_not_checked_after_change: the menu and the all-desktops mark of the header show the layer of the panel.
     const shownMarks = await wmMain(deadline, 'return marks()')
     note(`main layer ${layer} marks=${JSON.stringify(shownMarks)}`)
     if (shownMarks?.layer !== String(top) || shownMarks.layerMark !== top || shownMarks.closed !== true) return `main: after a click of the layer switch, the header does not show Show on All Desktops ${top ? 'with' : 'without'} a check mark and its mark: ${JSON.stringify(shownMarks)}`
@@ -5401,7 +4557,6 @@ async function checkMainWindowSteps(target, deadline) {
     if (after.x !== before.x || after.y !== before.y) return `main: a click of the layer switch moved the window of sample: ${JSON.stringify({ before, after })}`
   }
 
-  // The lock switch of the row: the window can not move, then it can again.
   for (const locked of [true, false]) {
     if (await clickMain(target, inRow('lock-switch'), deadline) !== true) return 'main: no lock switch in the row of sample'
     const row = await pollMain(target, soon(), (value) => sampleRow(value)?.locked === String(locked) && sampleRow(value).lockSwitch === String(locked) && sampleRow(value).busy === false)
@@ -5409,8 +4564,6 @@ async function checkMainWindowSteps(target, deadline) {
     note(`main lock ${String(locked)}=${JSON.stringify({ row: sampleRow(row.value), movable: window?.value?.movable, host: window?.value?.host?.locked })}`)
     if (!row.ok) return `main: after a click of the lock switch, the row of sample does not show ${locked ? 'Locked' : 'Not locked'}: ${JSON.stringify(sampleRow(row.value) ?? row.value)}`
     if (window?.ok !== true) return `main: after a click of the lock switch, isMovable() of the window of sample is not ${String(!locked)}: ${JSON.stringify(window)}`
-    // window_manager.header: the header has no lock control. While the lock switch is on, the header shows the lock
-    // mark, the menu has no Lock Position, and a drag on the header does not move the window.
     const shown = await wmMain(deadline, `
       const menu = await marks()
       const held = ${String(locked)} ? await drag({ x: 60, y: 45 }) : null
@@ -5425,7 +4578,6 @@ async function checkMainWindowSteps(target, deadline) {
     }
   }
 
-  // A drag on the header stores a position, and the row shows it. Reset position in the row deletes it.
   const dragged = await wmMain(deadline, `
     const moved = await drag({ x: 60, y: 45 })
     if (typeof moved === 'string') return { failed: moved }
@@ -5442,8 +4594,6 @@ async function checkMainWindowSteps(target, deadline) {
   note(`main position=${JSON.stringify(sampleRow(placed.value))}`)
   if (!placed.ok) return `main: after a drag, the row of sample does not show the position ${position}: ${JSON.stringify(sampleRow(placed.value) ?? placed.value)}`
 
-  // layer_no_move_check_vacuous: with a stored position, the layer switch keeps the window in place, and the record
-  // keeps the position and its choice.
   const sampleWindowData = () => hostWidgets(deadline, "async (widgets) => (await widgets.call('main', 'widgets', {}, { caller: 'smoke-main' })).result?.widgets?.find((row) => row.slug === 'sample')?.windowData ?? null", [])
   for (const [layer, top] of [['normal', false], ['top', true]]) {
     if (await clickMain(target, inRow('layer-switch'), deadline) !== true) return 'main: no layer switch in the row of sample'

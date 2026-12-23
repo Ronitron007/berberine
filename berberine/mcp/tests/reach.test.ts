@@ -17,7 +17,6 @@ let installer: WidgetInstaller
 
 const off = (slug: string): WidgetStanding => ({ slug, status: { kind: 'turned-off' }, rows: [], agent: true, turnedOff: true })
 const failed = (slug: string, diagnostic: string): WidgetStanding => ({ slug, status: { kind: 'failed', reason: diagnostic }, agent: true, turnedOff: false, rows: [{ entryId: slug as never, id: slug, moduleName: slug, enabled: true, fiberPhase: 'failed', diagnostic }] })
-/** An error of the service `widgetRows`, by its shape. */
 const rowsError = (code: string, message: string): Error => Object.assign(new Error(message), { name: 'WidgetRowsError', code, diagnostics: ['the detail'] })
 
 const turnedOffFile = (): string => join(work, 'berberine-widgets', '.turned-off.json')

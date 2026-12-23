@@ -13,7 +13,6 @@ type Story = StoryObj<typeof KeyValue>
 
 const texts = (role: 'term' | 'definition') => [...document.querySelectorAll(role === 'term' ? 'dl dt' : 'dl dd')].map((part) => part.textContent)
 
-/** The number 0 is a value. */
 export const Default: Story = { play: async () => {
   await expect(texts('term')).toEqual(['Owner', 'Status', 'Open points', 'Due'])
   await expect(texts('definition')).toEqual(['Ada Lovelace', 'Waits for you', '0', 'Friday 18 December'])
@@ -27,7 +26,6 @@ export const LongValues: Story = { args: { items: [
   await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth)
   for (const value of document.querySelectorAll('dd')) await expect(value.getBoundingClientRect().width).toBeGreaterThan(list.clientWidth / 2)
 } }
-/** A pair with no value is left out, so a page can write `value: due && …`. */
 export const LeavesOut: Story = { args: { items: [{ label: 'Owner', value: undefined }, { label: 'Due', value: null }, { label: 'Done', value: false }, { label: 'Branch', value: 'main' }] }, play: async () => {
   await expect(texts('term')).toEqual(['Branch'])
 } }

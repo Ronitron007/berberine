@@ -26,14 +26,11 @@ export const Col = defineComponent({
   component: () => null,
 });
 
-// A cell is a value, or a Node such as a Badge (`kit_in_programs.entries.old`). A union of plain values and the Node takes
-// each value, so a cell of an old program, such as an object, still gives no program error.
 const TableSchema = z.object({
   columns: z.array(Col.ref),
   get rows() { return z.array(z.array(z.union([z.string(), z.number(), z.boolean(), node()]))); },
 });
 
-/** True for a component in a cell. */
 const isElement = (cell: unknown) => typeof cell === "object" && cell !== null && (cell as { type?: unknown }).type === "element";
 
 export const Table = defineComponent({
@@ -41,7 +38,6 @@ export const Table = defineComponent({
   props: TableSchema,
   description: "Data table. rows: one array of cells for each row, in the order of the columns. A cell is a value or a Node, such as a Badge.",
   component: ({ props, renderNode }) => {
-    // Each column is a Col element node; its props hold header and type.
     const columns = (props.columns as unknown[]).map((c) => {
       const colProps = (c as { props?: { header?: unknown; type?: unknown } } | null)?.props;
       return { header: cellText(colProps?.header), type: colProps?.type === "number" ? "number" : "string" };

@@ -1,4 +1,3 @@
-/** One non-interactive overlay per axis for the most recently scrolled surface. */
 import './scroll-thumb.css'
 
 function indicator(axis: 'x' | 'y') {
@@ -35,7 +34,6 @@ function indicator(axis: 'x' | 'y') {
 const horizontal = indicator('x')
 const vertical = indicator('y')
 
-// Capture also sees nested scrollers. Leave wheel, touch, key events and scroll positions to Chromium.
 document.addEventListener('scroll', (event) => {
   const node = event.target === document ? document.scrollingElement : event.target
   if (!(node instanceof Element)) return

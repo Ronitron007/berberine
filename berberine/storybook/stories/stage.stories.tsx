@@ -15,7 +15,6 @@ import { Tooltip } from '@berberine/shell/ui/tooltip.tsx'
 const press = fn()
 const log = fn()
 
-/** A sun and three planets, with the colours of the skin. */
 function planets(context: CanvasRenderingContext2D, { width, height }: StageSize) {
   const disc = (x: number, radius: number) => { context.beginPath(); context.arc(x, height / 2, radius, 0, Math.PI * 2) }
   context.strokeStyle = 'currentColor'
@@ -51,7 +50,6 @@ export const Default: Story = { args: { topLeft: <Badge>Today</Badge>, topRight:
   await expect(size(canvasOf())).toEqual([288, 240])
 } }
 
-/** It fills the middle of a Page. */
 export const InAPage: Story = {
   parameters: { docs: { story: { inline: false, iframeHeight: 300 } } },
   args: { topRight: zoom, bottomLeft: 'Drag to turn', className: '' },
@@ -64,7 +62,6 @@ export const InAPage: Story = {
   },
 }
 
-/** One unit of the drawing is one point, and the canvas has each pixel of the screen. It starts in the text colour. A new size draws again. */
 export const Sharp: Story = { args: { draw: (context, { width, height }) => {
   context.fillRect(0, 0, 10, 10)
   context.fillStyle = 'currentColor'
@@ -85,7 +82,6 @@ export const Sharp: Story = { args: { draw: (context, { width, height }) => {
   await check(200, 100)
 } }
 
-/** An animation stops before the next one starts, and when the Stage goes away. */
 export const Animation: Story = { render: function Render() {
   const [shown, setShown] = useState(true)
   const [draw] = useState(() => (context: CanvasRenderingContext2D, { width, height }: StageSize) => {
@@ -111,7 +107,6 @@ export const Animation: Story = { render: function Render() {
   await expect(log.mock.calls).toEqual([['start', 288], ['stop', 288], ['start', 200], ['stop', 200]])
 } }
 
-/** An svg fills the Stage, and keeps what it has in it for a screen reader. */
 export const Svg: Story = { render: () => (
   <Stage label="Steps of a week" className="h-40">
     <svg viewBox="0 0 70 40">{[12, 30, 22, 38, 8, 26, 33].map((height, day) => <rect key={day} x={day * 10 + 1} y={40 - height} width="8" height={height} className="fill-primary stroke-primary-border" strokeWidth="0.5"><title>{`Day ${String(day + 1)}`}</title></rect>)}</svg>
@@ -122,7 +117,6 @@ export const Svg: Story = { render: () => (
   await expect(size(layer().querySelector('svg')!)).toEqual([288, 160])
 } }
 
-/** A scene of its own gets each size, never a size of 0, and it does not start again for a new size. */
 function Scene({ width, height, ratio }: StageSize) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => { log('mount'); return () => { log('end') } }, [])
@@ -147,7 +141,6 @@ export const OwnCanvas: Story = { render: function Render() {
   await expect(log.mock.calls).toEqual([['mount'], [288, 160, devicePixelRatio], [288, 120, devicePixelRatio]])
 } }
 
-/** The pointer reaches a button. It goes through a hint, and through the space between the slots. */
 export const PointerThrough: Story = { args: { topLeft: <Text size="xs" muted>Turn it</Text>, topRight: zoom, bottomLeft: <Badge>Paused</Badge>, bottomRight: <Button size="icon-sm" variant="outline" aria-label="Full size" onClick={press}><Maximize /></Button> }, play: async ({ canvas }) => {
   await drawn()
   for (const [x, y] of [[144, 20], [20, 16], [20, 222], [144, 222], [144, 120]] as const) await expect(at(x, y), `${String(x)} ${String(y)}`).toBe(canvasOf())
@@ -157,7 +150,6 @@ export const PointerThrough: Story = { args: { topLeft: <Text size="xs" muted>Tu
   await expect(press).toHaveBeenCalledTimes(2)
 } }
 
-/** The popup of a control in a slot takes the pointer too, and not the drawing under it. */
 export const PopupInASlot: Story = { render: function Render(args) {
   const [turn, setTurn] = useState('slow')
   return <Stage {...args} topLeft={<Select label="Turn" options={[{ value: 'slow', label: 'Slow' }, { value: 'fast', label: 'Fast' }]} value={turn} onValueChange={(next) => { log(next); setTurn(next) }} />} topRight={<Popover label="Help">Drag to turn the planets.</Popover>} />
@@ -174,7 +166,6 @@ export const PopupInASlot: Story = { render: function Render(args) {
   await waitFor(() => expect(hits(help)).toBe(true))
 } }
 
-/** A long hint wraps beside the tools, and a slot with nothing in it takes no room. */
 export const LongSlots: Story = { args: { topLeft: 'A long hint that does not fit beside the tools of the other corner, so it wraps', topRight: zoom, bottomLeft: false, bottomRight: 'Averylongwordwithnospaceinitthatgoesonandonandonandon and more' }, play: async () => {
   await drawn()
   await expect([...stage().children].slice(1).map((row) => row.childElementCount)).toEqual([2, 1])
@@ -185,7 +176,6 @@ export const LongSlots: Story = { args: { topLeft: 'A long hint that does not fi
   }
 } }
 
-/** In a parent with no height it takes its height from its width. */
 export const NoHeight: Story = { args: { className: '' }, render: (args) => <div className="flex flex-col"><Stage {...args} /></div>, play: async () => {
   await drawn()
   await expect(size(stage())).toEqual([288, 162])

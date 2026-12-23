@@ -1,9 +1,7 @@
-/** Declarative SVG drawings for the widget and slot libraries. */
 import { defineComponent } from '@openuidev/react-lang'
 import { z } from 'zod'
 import { Stage as UiStage } from '../ui/stage.tsx'
 
-// SVG paint also accepts resource URLs. Only allow colors, none and simple skin tokens.
 const color = z.string().regex(/^(?:[a-z]+|#[a-f0-9]{3,8}|var\(--[a-z0-9_-]+\)|(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb)\([0-9.,% +\-\/]+\))$/i, 'Use a color or var(--token)').optional()
 const size = z.number().nonnegative().optional()
 const paint = { color, fill: color, size }
@@ -19,7 +17,6 @@ const ShapeSchema = z.discriminatedUnion('kind', [
 ])
 type Shape = z.infer<typeof ShapeSchema>
 
-/** One shape as svg. `size` is the width of the line, or the size of a text. */
 function shape(one: Shape, key: number) {
   if (one.kind === 'text') return <text key={key} x={one.x} y={one.y} fontSize={one.size ?? 12} style={{ fill: one.color ?? 'currentColor' }}>{one.text}</text>
   if (one.kind === 'image') return <image key={key} x={one.x} y={one.y} width={one.width} height={one.height} href={one.src} />
@@ -42,7 +39,6 @@ export const Stage = defineComponent({
   description: 'A drawing scaled from width by height units (default 160 by 90). Give shapes in paint order or use a Query. Each has kind: rect or ellipse (x, y, width, height), line (points: at least two [x, y] pairs), path (d), text (x, y, text), or image (x, y, width, height, src: base64 data URL for PNG, JPEG, GIF, WebP or AVIF). color sets stroke or text, fill sets the interior. Use colors or var(--primary). size sets stroke width or font size.',
   props: StageProps,
   component: ({ props }) => {
-    // OpenUI skips nested fields and numeric bounds. Report invalid drawings through the renderer before mounting SVG.
     const { label, shapes, width, height } = StageProps.parse(props)
     return (
       <UiStage label={label}>

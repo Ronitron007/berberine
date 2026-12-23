@@ -1,4 +1,3 @@
-/** The global keys of the widget windows (window_manager.shortcuts), with stubs of globalShortcut, the file, and the windows. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -6,10 +5,6 @@ const {
   parseShortcutFile, parseShortcutsRequest,
 } = await import('../src/berberine-shortcuts.ts')
 
-/**
- * A stub of globalShortcut: macOS refuses each key of `refused`, and a suspended registry refuses a register. A key that
- * another app also uses registers on macOS (`window_manager.shortcuts.keys`), so the stub has no such case.
- */
 function registry(refused: string[] = []) {
   const keys = new Map<string, () => void>()
   const held = new Set(refused)
@@ -266,7 +261,6 @@ describe('DesktopShortcuts', () => {
     expect(after.ok && after.state.available && after.state.recording).toBe(null)
 
     await shortcuts.answer({ op: 'record', id: 'minimise' })
-    // A suspended registry refuses a register, so the new key ends the recording first.
     expect(await shortcuts.answer({ op: 'set', id: 'minimise', key: hyper('KeyK') })).toMatchObject({ ok: true })
     expect(shortcut.isSuspended()).toBe(false)
     expect(shortcut.isRegistered('Control+Alt+Command+K')).toBe(true)
@@ -285,7 +279,6 @@ describe('DesktopShortcuts', () => {
   })
 })
 
-/** A fake widget window: the calls that the two shortcuts can make. */
 function fakeWindow(visible: boolean) {
   return {
     isDestroyed: () => false,
@@ -297,7 +290,6 @@ function fakeWindow(visible: boolean) {
   }
 }
 
-/** Three windows: sample on screen, chip minimised, and loading, which is not minimised and has a page that did not load yet. */
 function widgetWindows() {
   const shown = fakeWindow(true)
   const chip = fakeWindow(false)

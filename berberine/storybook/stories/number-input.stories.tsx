@@ -42,7 +42,6 @@ export const TypedOverTheLimit: Story = { render: Live, args: { value: 5, min: 1
   const field = canvas.getByRole('textbox', { name: 'Sleep' })
   await userEvent.clear(field)
   await userEvent.type(field, '40')
-  // 4 is inside the limits, and 40 is not.
   await expect(args.onValueChange).toHaveBeenLastCalledWith(4)
   await userEvent.tab()
   await expect(args.onValueChange).toHaveBeenLastCalledWith(12)
@@ -58,7 +57,6 @@ export const Decimals: Story = { render: Live, args: { value: 98.6, step: 0.1, u
   await expect(args.onValueChange).toHaveBeenLastCalledWith(99.5)
   await expect(field).toHaveValue('99.5')
 } }
-/** The parent keeps the old number. */
 export const Refused: Story = { play: async ({ canvas, args }) => {
   const field = canvas.getByRole('textbox', { name: 'Weight' })
   await userEvent.click(canvas.getByRole('button', { name: 'Increase Weight' }))
@@ -72,7 +70,6 @@ export const Invalid: Story = { args: { error: 'This is more than last week by 2
   await expect(canvas.getByRole('textbox')).toBeInvalid()
   await expect(canvas.getByText('This is more than last week by 20 kg.')).toBeVisible()
 } }
-/** Two in one row of a small window, with a long unit. */
 export const Narrow: Story = { render: (args) => (
   <div className="grid grid-cols-2 gap-2">
     <NumberInput {...args} value={120} unit="mmHg" label="Systolic" />

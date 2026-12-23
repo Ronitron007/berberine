@@ -1,20 +1,6 @@
-/**
- * The fixture widget of the unit `dock.attention` (spec `dock`, part `dock.attention`), for tools/widgets-test-gate.mjs,
- * tools/widgets-dock-attention.mjs, and tools/smoke-dock-attention.mjs. The test run gate calls its actions in order:
- * - `ask` is a mutation that calls `w.attention()`. The commit of the call stores the attention.
- * - `askThenThrow` is a mutation that calls `w.attention()` and then throws. The call stores no attention.
- * - `askInQuery` is a query that calls `w.attention()`. It throws the refusal of a write.
- * - `askLater` is a mutation that starts a timer. After {@link ASK_LATER_MS}, the timer calls `ctx.widgets.attention`
- *   of its own slug, which stores at once.
- * Thus the test run gate stores two attentions: one of `ask`, and one of the timer of `askLater`.
- */
-
-/** The text that `askThenThrow` throws. */
 export const ATTENTION_THROW_TEXT = 'askThenThrow throws after w.attention()'
-/** The milliseconds after which the timer of `askLater` asks. */
 export const ASK_LATER_MS = 200
 
-/** The widget source. */
 export function attentionSource(slug) {
   return `import type { WidgetContext } from 'berberine:widget'
 

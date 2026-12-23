@@ -1,37 +1,14 @@
-/**
- * `ctx.slot` (composable slot, unit `slot.host`): the slot helpers that the widget runtime shares with each widget. A
- * widget sets `initialState: ctx.slot.start(PORTS)` and `actions: ctx.slot.actions(PORTS, ABOUT)`, and `ctx.slot.check`
- * checks a program with no write. Each helper is pure: none of them sets state. The runtime gives one helper object to
- * each widget through `ctx.mixin('widgets', ['slot'])`, so each widget uses the one parser and the one catalog of the
- * runtime. The test run gate of `@berberine/mcp` builds the same object from this module.
- * @module @berberine/widgets/composable
- */
 import { unavailableText } from './catalog.ts'
 import { kindsOf, runningPorts, slotActions, startState, type SlotAction, type SlotEnv, type SlotHost } from './actions.ts'
 import type { Check, Port, SlotState } from './types.ts'
 import { validate } from './validate.ts'
 
-/** The slot helpers of `ctx.slot`. */
 export interface Slot {
-  /**
-   * The start state of a slot widget: each port at its start value, `valuesRev` 0, and the slot `main` at rev 1. A
-   * `first` drawing is checked as a `draw` is, and opens.
-   * @throws {SlotRefusal} for a `first` drawing that does not pass the check, or while the slot catalog is unavailable.
-   */
   start(ports: readonly Port[], options?: { first?: { name: string, text: string } }): SlotState
-  /**
-   * The slot actions: `get`, `guide`, `set`, `reset`, `measured`, and the actions of one slot, `draw`, `edit`, `open`,
-   * `drop`, and `seen`. `about` tells an agent what the widget is. `slots` are the ids of the slots, `['main']`.
-   */
   actions(ports: readonly Port[], about: string, options?: { slots?: readonly string[] }): SlotAction[]
-  /**
-   * Check a program as `draw` does, with no write: against the ports of the slot actions of the widget whose call runs
-   * now, and its actions. Outside a call, no port is known. While the slot catalog is unavailable, it does not pass.
-   */
   check(text: string): Check
 }
 
-/** Make the slot helpers of one runtime. The object is frozen: each widget of the runtime shares it. */
 export function createSlot(env: SlotEnv): Slot {
   const host: SlotHost = { catalog: env.catalog, running: env.running, owned: new WeakMap() }
   const slot: Slot = {
