@@ -1,8 +1,3 @@
-/**
- * Codex and ChatGPT desktop (`connect.writers`): the CLI `codex`. Both read `~/.codex/config.toml`, and Codex edits it
- * with the comments kept, so the writer never edits that file. It reads it only for the entry that is there now.
- * `CODEX_HOME` moves the file, as it does for Codex.
- */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'smol-toml'

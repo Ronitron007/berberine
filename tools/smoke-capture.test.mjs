@@ -17,7 +17,6 @@ function stub(failures) {
   return { source, image }
 }
 
-/** Rebuild the helper from its source text, as tools/smoke-desktop.mjs injects it into Electron main. */
 function rebuilt() {
   return new Function(`${capturePageRetry.toString()}\nreturn capturePageRetry`)()
 }
@@ -69,7 +68,6 @@ test('with the defaults, a capture that always rejects is tried 10 times, 200 ms
   assert.equal(source.calls, 10)
 })
 
-/** One layer of a capture: a BGRA bitmap of one color, as capturePage gives it on a 2x display (`scale` 1). */
 function layer(bounds, bgra) {
   const width = bounds.width * 2
   const height = bounds.height * 2

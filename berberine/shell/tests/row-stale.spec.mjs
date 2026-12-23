@@ -1,10 +1,3 @@
-/**
- * The row of a widget with a stale page (spec skins, part skins.old_pages, unit skins.stale_pages). The row keeps its
- * group. Its tools show Reload before Turn off and the eye, and Reload calls the action reload of main. A row with no
- * stale page has no such Reload. The detail view shows one line that says that the page comes from an older build of
- * the app, and Reload. The check renders the board with a tool provider that records each call.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

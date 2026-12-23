@@ -27,7 +27,6 @@ export const Alert = defineComponent({
     const v = props.variant ?? "default";
     const Icon = iconMap[v];
 
-    // Each variant is a variant of the Alert of ui/alert.tsx, which reads the skin tokens of its state.
     return (
       <ShadcnAlert variant={v}>
         {Icon && <Icon className="size-4" />}

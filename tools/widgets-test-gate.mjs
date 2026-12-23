@@ -1,41 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host-free check of the stall rule of the test run gate (unit widget.gate_stall, spec widget_phase2.creation.stall).
- * It runs the real gates, `runGates` of berberine/mcp/lib/types/creation.js, on the widget source of
- * tools/fixtures/page-widget.mjs with no page/. A wrapper of child_process.spawn sees the stdout of the test process.
- * - With no stop, the test gate passes.
- * - Right after the test process prints `STEP timers`, a busy wait stops the event loop of this process for 1 s: in a
- *   process.nextTick callback of the stdout data, in a setImmediate callback, and in a setTimeout callback. Heartbeats
- *   wait unread in the pipe, and the test gate passes.
- * - A stop of 2 s right after `STEP timers`: the test process prints its result and ends during the stop, and the test
- *   gate passes.
- * - An action that spins 1.5 s, and a ctx.timeout callback that spins 1.5 s: the test gate refuses each widget with a
- *   stall that names the action or `timers`.
- * - The widget of tools/fixtures/commit-gate-widget.mjs (unit commit.gate, spec commit_at_end.gate): the stand-in commits
- *   a mutation call at its end. The report gives `threw` for `writeThenThrow`, and `ok` for `seeWrite` and `draft`.
- * - The widget of tools/fixtures/query-write-widget.mjs (unit gate.query_write, spec commit_at_end.gate): the stand-in
- *   refuses a write of a query to its own slug, as the host does. The report gives `threw` with the refusal text for
- *   `writeCtx` and `writeScope`, `threw` for `writeAfterTimeout`, and `ok` for `writeLater`, `readTwice`, and
- *   `readCount`. No write of a refused query is stored. The write of a `writeLater` timer is stored, the late write of
- *   `writeAfterTimeout` is refused, and the report has no fault. `readTwice` reads the stored state at each read, so its
- *   second read shows the write of the `writeLater` timer.
- * - The widget of tools/fixtures/attention-widget.mjs (unit dock.attention, spec dock.attention): the stand-in takes
- *   `w.attention()` and `ctx.widgets.attention` with the rules of the host. `askInQuery` gives `threw` with the refusal
- *   text of a write, and `askThenThrow` gives `threw` and stores no attention. The report names two stored attentions:
- *   the commit of `ask`, and the timer of `askLater` outside a call. The gate passes with no fault.
- * - The widget of tools/fixtures/slot-gate-widget.mjs (unit slot.host, composable slot): `apply` builds its state with
- *   `ctx.slot.start` and a first drawing, and its actions with `ctx.slot.actions`. The report gives `ok` for `get`,
- *   `guide`, `reset`, and `probe`, which calls `ctx.slot.check` from the built bundle and gets the unknown-port
- *   refusal. With a first drawing that names an unknown port, `apply` throws and the test gate fails.
- * - The widget of tools/fixtures/returns-widget.mjs (unit contract.returns): the gate `output` gives the JSON Schema of
- *   the result of each action: an object, a Promise of an object, a union, and the named state type. An action whose
- *   result holds unknown is refused with the name of the action and the path of the field, and the test run does not start.
- * - Widgets with a contract gap (unit contract.text, spec contract.existing): a missing `about`, a missing `description`,
- *   all of them missing, an empty `about`, and a `description` of 301 characters. Each is refused with a next step that
- *   names the field and the action. Lines of 300 characters pass.
- * Prints `widgets-test-gate: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- */
 import childProcess from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { syncBuiltinESMExports } from 'node:module'
@@ -52,15 +15,9 @@ import { BAD_FIRST, slotGateSource } from './fixtures/slot-gate-widget.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLUG = 'gate-stall'
-/** A loop that holds its thread for 1.5 s, twice the stall limit of the test run gate. */
 const SPIN = 'const end = Date.now() + 1_500; while (Date.now() < end) { /* spin */ }'
 
-/** The stop of the current test run: the phase of the callback and the milliseconds. Undefined for no stop. */
 let stop
-/**
- * What the wrapper saw of the current test run: how long the stop held, the first stdout chunk after it, and all the
- * stdout text.
- */
 let seen
 
 const spawn = childProcess.spawn
@@ -82,14 +39,12 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
 }
 
-/** Busy-wait for `ms` milliseconds. Gives the milliseconds that passed. */
 function hold(ms) {
   const start = performance.now()
-  while (performance.now() - start < ms) { /* the stop */ }
+  while (performance.now() - start < ms) {}
   return Math.round(performance.now() - start)
 }
 
-/** Watch the stdout of the test process. At `STEP timers`, start the stop of the run in its phase. */
 function observe(child) {
   const run = { held: 0, after: undefined, out: '' }
   seen = run
@@ -117,7 +72,6 @@ function observe(child) {
   })
 }
 
-/** Write a bundle folder with `source` as src/index.ts and no page/. */
 function bundle(name, source) {
   const dir = join(work, name)
   mkdirSync(join(dir, 'src'), { recursive: true })
@@ -125,13 +79,11 @@ function bundle(name, source) {
   return dir
 }
 
-/** The fixture source with `addition` after `anchor`. */
 function insertAfter(source, anchor, addition) {
   if (!source.includes(anchor)) throw new Error(`the fixture source has no ${JSON.stringify(anchor)}`)
   return source.replace(anchor, `${anchor}${addition}`)
 }
 
-/** Run the gates on `dir` with the stop `plan`. Gives the gate reports, the test gate report, and what the wrapper saw. */
 async function testRun(dir, plan) {
   stop = plan
   seen = undefined
@@ -150,7 +102,6 @@ function describe({ gates, test, run }) {
   return `test=${String(test?.ok)} ms=${String(test?.ms)} held=${String(run?.held)} waited=${String(lineCount(run?.after))} lines${failed.length === 0 ? '' : ` failed: ${failed.join(' || ')}`}`
 }
 
-/** The `RESULT` report of the test process, or undefined. */
 function reportOf(run) {
   const line = (run?.out ?? '').split('\n').find((entry) => entry.startsWith('RESULT '))
   return line === undefined ? undefined : JSON.parse(line.slice(7))
@@ -184,7 +135,6 @@ try {
   check('a ctx.timeout callback that spins 1.5 s: the test gate refuses the widget with a stall during timers',
     stalledIn(timer.test, 'timers'), describe(timer))
 
-  // The slow work example of the guide (mode create): a synchronous ctx.timeout callback that ends its promise with .catch().
   const { createGuideText } = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/types/create-guide.js')).href)
   const guideText = createGuideText('', [], true)
   const example = /```ts\n(ctx\.timeout\(\(\) => \{\n[\s\S]*?\n\}, 0\))\n```/u.exec(guideText)?.[1]
@@ -222,7 +172,6 @@ try {
   check('gate.query_write: a timer of a query that answered writes its own slug, and the gate passes with no fault',
     query('writeLater')?.outcome === 'ok' && queryReport?.faults.length === 0 && queries.test?.ok === true, queryDetail)
 
-  // dock.attention: the attention of a call is a part of its draft, and a query can not ask.
   const asks = await testRun(bundle('attention', attentionSource('attention-gate')), undefined)
   const askReport = reportOf(asks.run)
   const ask = (name) => askReport?.actions.find((entry) => entry.name === name)
@@ -235,8 +184,6 @@ try {
     ask('ask')?.outcome === 'ok' && ask('askLater')?.outcome === 'ok' && asks.test?.ok === true && askReport?.faults.length === 0
       && JSON.stringify(askReport?.attention) === JSON.stringify([{ slug: 'attention-gate', by: 'ask' }, { slug: 'attention-gate', by: 'outside' }]), askDetail)
 
-  // commit.runtime: the draft starts at the first w.state read, and only a draft that w.update changed is stored, as in
-  // the host. An in-place change of w.state with no w.update stores nothing.
   const readSlug = 'commit-read'
   const readSource = `import type { WidgetContext } from 'berberine:widget'
 
@@ -282,7 +229,6 @@ export function apply(ctx: WidgetContext): void {
     readOutcome('changeInPlace')?.outcome === 'ok' && readOutcome('seeInPlace')?.outcome === 'ok' && read.test?.ok === true,
     `${describe(read)} actions=${JSON.stringify(readReport?.actions)} faults=${JSON.stringify(readReport?.faults)}`)
 
-  // slot.host (composable slot): the stand-in gives ctx.slot, the shared slot helpers of the runtime, with the real check.
   const slotRun = await testRun(bundle('slot-gate', slotGateSource('slot-gate')), undefined)
   const slotReport = reportOf(slotRun.run)
   const slotAction = (name) => slotReport?.actions.find((entry) => entry.name === name)
@@ -297,7 +243,6 @@ export function apply(ctx: WidgetContext): void {
     /there is no port "nowhere"/.test(badReport?.applyError ?? '') && badSlot.test?.ok === false,
     `${describe(badSlot)} applyError=${String(badReport?.applyError)}`)
 
-  // contract.returns: the output types come from the return types of the handlers.
   const typed = await testRun(bundle('returns', returnsSource('returns-gate')), undefined)
   check('contract.returns: the gate output gives the schema of an object, a Promise, a union, and the state type, and the named type one time',
     typed.gates.map((gate) => gate.gate).join() === 'compile,lint,output,test' && isDeepStrictEqual(typed.returns, { returns: RETURNS, $defs: RETURNS_DEFS }), `${describe(typed)} ${JSON.stringify(typed.returns)} ${String(typed.gates.find((gate) => gate.gate === 'output')?.ms)} ms`)
@@ -305,7 +250,6 @@ export function apply(ctx: WidgetContext): void {
   const refusal = raw.gates.at(-1)
   check('contract.returns: an action whose result holds unknown is refused with its name and the path of the field, before the test run',
     refusal?.gate === 'output' && !refusal.ok && refusal.diagnostics.length === 1 && /^src\/index\.ts:\d+:\d+: action raw: result\.rows\[\] is unknown$/.test(refusal.diagnostics[0]) && raw.run === undefined, describe(raw))
-  // contract.existing: the gates refuse each gap of the author lines, and the next step names the field and the action.
   const ABOUT = "    about: 'A widget for a check of berberine.',\n"
   const GET = " description: 'Give the state.',"
   const ADD = "        description: 'Add to the count.',\n"
@@ -329,7 +273,6 @@ export function apply(ctx: WidgetContext): void {
     check(`contract.text: a widget with ${name} is refused, and the next step names exactly its gaps`,
       failed !== undefined && nextStep?.startsWith(`In src/index.ts, add ${parts.join(', and ')}. `) === true, `${describe(run)} nextStep=${String(nextStep)}`)
   }
-  // list_gap_unnamed: the type error of a spread list ends before the name of the missing field.
   const slotGap = await testRun(bundle('gap-slot-list', slotGateSource('gap-slot-list').replace(/( *name: 'probe',[\s\S]*?) *description: '[^']*',\n?/, '$1')), undefined)
   const slotLint = slotGap.gates.find((gate) => !gate.ok)
   check('contract.text: an action with no description behind a spread list is refused, and the next step names the field and the action',

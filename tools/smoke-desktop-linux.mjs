@@ -1,12 +1,5 @@
-/** Linux helpers for tools/smoke-desktop.mjs: process-group watching and listening-port lookup through /proc. */
-
 import { readdirSync, readFileSync, readlinkSync } from 'node:fs'
 
-/**
- * Python 3 program with the contract of the macOS group watcher: argv[1] is an output file,
- * it prints "ready", reads one root pid from stdin, then records every new process group
- * among the root and its descendants, one id per line.
- */
 export const linuxGroupWatcherSource = `
 import os, sys, time, traceback
 
@@ -54,11 +47,6 @@ except Exception:
     sys.stdout.flush()
 `
 
-/**
- * Parse /proc/net/tcp or /proc/net/tcp6 text.
- * @param {string} text - File contents.
- * @returns {Map<string, number>} Socket inode to local port for rows in LISTEN state.
- */
 export function parseProcNetTcpListeners(text) {
   const listeners = new Map()
   for (const line of text.split('\n').slice(1)) {
@@ -71,11 +59,6 @@ export function parseProcNetTcpListeners(text) {
   return listeners
 }
 
-/**
- * List the TCP ports one process listens on.
- * @param {number} pid - Process id.
- * @returns {number[]} Sorted unique listening ports; empty when /proc is unreadable.
- */
 export function linuxListenPorts(pid) {
   try {
     const inodes = new Set()

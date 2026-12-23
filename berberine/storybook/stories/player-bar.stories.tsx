@@ -13,13 +13,10 @@ type Story = StoryObj<typeof PlayerBar>
 const part = (name: string) => document.querySelector<HTMLElement>(`[data-brne=player-bar-${name}]`)!
 const thumb = () => part('thumb').getBoundingClientRect()
 const track = () => part('thumb').parentElement!.getBoundingClientRect()
-/** Where the thumb is on the track, from 0 to 1. */
 const place = () => (thumb().left + thumb().width / 2 - track().left) / track().width
-/** Gives the player of a test another length. */
 let next: (length: number) => void
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms) })
 
-/** Presses the thumb and moves the pointer. `userEvent` gives no pointer that moves with a pressed button. */
 async function grab() {
   const target = part('thumb')
   const at = { x: thumb().left + 2, y: thumb().top + 4 }
@@ -32,7 +29,6 @@ async function grab() {
   }
 }
 
-/** A page that plays. `late` is the time until it takes a jump, in ms. */
 function Player({ late = 0, ...args }: PlayerBarProps & { late?: number }) {
   const [position, setPosition] = useState(args.position)
   const [playing, setPlaying] = useState(args.playing)
@@ -65,12 +61,10 @@ export const Default: Story = { render: (args) => <StrictMode><Player {...args} 
   await expect(part('left')).toHaveTextContent('−2:14')
 } }
 
-/** The thumb stays with the pointer, also while the sound plays on. The callback comes one time, at the end. */
 export const Drag: Story = { args: { playing: true }, render: (args) => <Player {...args} />, play: async () => {
   const held = await grab()
   const before = place()
   await pause(600)
-  // A pressed thumb does not move with the sound.
   await expect(place()).toBe(before)
   await held.to(0.5)
   await held.to(0.8)
@@ -87,7 +81,6 @@ export const Drag: Story = { args: { playing: true }, render: (args) => <Player 
   await expect(place()).toBeGreaterThanOrEqual(at)
 } }
 
-/** A key that goes up during a drag, such as Shift after a screenshot, does not let the thumb go. */
 export const KeyDuringADrag: Story = { play: async () => {
   const held = await grab()
   await held.to(0.8)
@@ -98,7 +91,6 @@ export const KeyDuringADrag: Story = { play: async () => {
   await expect(seek).toHaveBeenCalledTimes(1)
 } }
 
-/** The next sound loads during a drag, so its length is not known. The drag of the old sound moves nothing in the new one. */
 export const SoundGoesDuringADrag: Story = { render: function Render(args) {
   const [length, setLength] = useState(200)
   next = setLength
@@ -115,7 +107,6 @@ export const SoundGoesDuringADrag: Story = { render: function Render(args) {
   await expect(seek).not.toHaveBeenCalled()
 } }
 
-/** A press with no move is no jump, and the thumb goes on with the sound. */
 export const PressOnTheThumb: Story = { args: { playing: true }, render: (args) => <Player {...args} />, play: async () => {
   const held = await grab()
   await pause(300)
@@ -125,13 +116,11 @@ export const PressOnTheThumb: Story = { args: { playing: true }, render: (args) 
   await expect(seek).not.toHaveBeenCalled()
 } }
 
-/** The page takes a jump after 0.6 seconds. Until then its old position goes on, and the thumb does not go back. */
 export const AnswersLate: Story = { args: { playing: true }, render: (args) => <Player {...args} late={600} />, play: async ({ canvas }) => {
   const held = await grab()
   await held.to(0.8)
   await held.drop()
   for (let look = 0; look < 12; look += 1) { await expect(place()).toBeGreaterThan(0.75); await pause(80) }
-  // Two presses jump two times, also before the first answer.
   const from = seek.mock.lastCall![0] as number
   const back = canvas.getByRole('button', { name: 'Back 10 seconds' })
   await userEvent.click(back)
@@ -140,7 +129,6 @@ export const AnswersLate: Story = { args: { playing: true }, render: (args) => <
   await expect(from - (seek.mock.lastCall![0] as number)).toBeLessThan(21)
 } }
 
-/** The page refuses each jump, so the thumb goes back. */
 export const RefusesAJump: Story = { play: async () => {
   const held = await grab()
   await held.to(0.8)
@@ -150,7 +138,6 @@ export const RefusesAJump: Story = { play: async () => {
   await expect(part('time')).toHaveTextContent('1:05')
 } }
 
-/** A jump to the end starts the next sound. The thumb does not wait there. */
 export const NextSound: Story = { render: function Render(args) {
   const [sound, setSound] = useState({ position: 65, duration: 200 })
   return <PlayerBar {...args} {...sound} onSeek={(to) => { seek(to); setSound({ position: 0, duration: 90 }) }} />
@@ -162,7 +149,6 @@ export const NextSound: Story = { render: function Render(args) {
   await expect(place()).toBeCloseTo(0, 2)
 } }
 
-/** An arrow key moves one second, and Shift with it moves as a skip button. One held key is one jump. */
 export const Keys: Story = { render: (args) => <Player {...args} />, play: async () => {
   part('thumb').querySelector('input')!.focus()
   await userEvent.keyboard('{ArrowRight>3/}')
@@ -173,7 +159,6 @@ export const Keys: Story = { render: (args) => <Player {...args} />, play: async
 
 export const Skip: Story = { args: { skip: 30, position: 180 }, render: (args) => <Player {...args} />, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Forward 30 seconds' }))
-  // At the end there is nowhere to go.
   await userEvent.click(canvas.getByRole('button', { name: 'Forward 30 seconds' }))
   await userEvent.click(canvas.getByRole('button', { name: 'Back 30 seconds' }))
   await expect(seek.mock.calls).toEqual([[200], [170]])
@@ -184,7 +169,6 @@ export const Speed: Story = { render: (args) => <Player {...args} speeds={[1, 1.
   await expect(speed.mock.calls).toEqual([[1.5], [1]])
 } }
 
-/** An audio element gives NaN before it loads, and Infinity for a stream. Nobody can drag then. The skip buttons still work. */
 export const UnknownLength: Story = { args: { duration: Number.NaN }, play: async ({ canvas }) => {
   await expect(canvas.queryByRole('slider')).toBeNull()
   await expect(part('time')).toHaveTextContent('1:05')
@@ -193,7 +177,6 @@ export const UnknownLength: Story = { args: { duration: Number.NaN }, play: asyn
   await expect(seek.mock.calls).toEqual([[75]])
 } }
 
-/** No length, a position after the end, a position that is no number, hours, and a short sound. */
 export const Edges: Story = { render: (args) => (
   <div className="flex flex-col gap-4">
     {([[0, 0], [250, 200], [Number.NaN, 200], [3725, 36_125], [1.25, 2.5]] as const).map(([position, duration]) => <PlayerBar key={duration + position} {...args} label={String(duration)} position={position} duration={duration} />)}
@@ -205,7 +188,6 @@ export const Edges: Story = { render: (args) => (
   for (const bar of canvasElement.querySelectorAll('[data-brne=player-bar]')) await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth)
 } }
 
-/** The sound waits for data. The button still plays and pauses. */
 export const Waiting: Story = { args: { waiting: true, playing: true }, play: async ({ canvas }) => {
   await expect(canvas.getByRole('button', { name: 'Pause' })).toHaveAttribute('aria-busy', 'true')
   await userEvent.click(canvas.getByRole('button', { name: 'Pause' }))
@@ -217,7 +199,6 @@ export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas
   await expect(canvas.queryByRole('slider')).toBeNull()
 } }
 
-/** A wide window has room for one row. */
 export const Wide: Story = { parameters: { wide: true }, render: (args) => <div className="overflow-x-auto p-1.5"><div style={{ width: 600 }}><Player {...args} /></div></div>, play: async ({ canvas }) => {
   const [line, button] = [track(), canvas.getByRole('button', { name: 'Play' }).getBoundingClientRect()]
   await expect(Math.abs(line.top + line.height / 2 - button.top - button.height / 2)).toBeLessThanOrEqual(1)

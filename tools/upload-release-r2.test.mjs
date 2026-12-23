@@ -16,7 +16,6 @@ const BUCKET = 'fixture-bucket'
 
 const sha256 = body => createHash('sha256').update(body).digest('hex')
 
-/** Sign the request again with the fixture credentials, over the headers that the client signed. */
 function signatureMatches(req) {
   const signedNames = /SignedHeaders=([^,]+)/u.exec(req.headers.authorization ?? '')?.[1].split(';') ?? []
   const headers = Object.fromEntries(signedNames.map(name => [name, req.headers[name]]))
@@ -24,10 +23,6 @@ function signatureMatches(req) {
   return again.headers.Authorization === req.headers.authorization
 }
 
-/**
- * A fake S3 endpoint. `objects` maps a bucket path to { body, sha256 }. `tamper` changes what HEAD reports. The first
- * `drops` puts lose their connection: before the object is stored, or after it with `dropAfterStore`.
- */
 async function fakeR2({ objects = new Map(), tamper = {}, drops = 0, dropAfterStore = false } = {}) {
   const requests = []
   let left = drops

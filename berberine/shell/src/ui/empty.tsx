@@ -4,9 +4,6 @@ import { clsx } from "clsx";
 
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.frame`: what a page shows when there is nothing. It is plain markup: UI SDK has no control for
-// it. The catalog `shadcn-widgets@1` draws its Empty with it, so it loads no UI SDK (`ui_sdk.lazy`).
-
 export interface EmptyProps {
   /** What is not there, in one line, such as "No messages yet". */
   title: string;

@@ -1,12 +1,4 @@
 // @vitest-environment node
-/**
- * The check of the skin source (spec `skins`, parts `skins.source` and `skins.checks`; plan `skins.plan.tool`).
- * `scripts/skins.ts` writes `src/berberine-tokens.css` and `src/skins.json` from `src/skins.tokens.json`. This spec runs
- * the script into a temporary folder and compares each output with the file in git, so a hand edit of an output, or a
- * source change with no new run, fails. It also fails when one skin gives no value for a skin token of the other skin:
- * in `src/skins.json`, and in a run of the script on a source with one token left out.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,7 +14,6 @@ const OUTPUTS = ['berberine-tokens.css', 'skins.json']
 const folder = mkdtempSync(join(tmpdir(), 'berberine-skins-'))
 afterAll(() => { rmSync(folder, { recursive: true, force: true }) })
 
-/** Run the script. Gives its exit status and its output. */
 function run(...args) {
   try {
     const out = execFileSync(process.execPath, [TSX, SCRIPT, ...args], { cwd: SHELL, encoding: 'utf8', stdio: 'pipe' })

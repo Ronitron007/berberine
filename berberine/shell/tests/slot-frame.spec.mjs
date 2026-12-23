@@ -1,17 +1,3 @@
-/**
- * The frame of a slot (composable slot, unit slot.page, S1, S3, S7a, and the repair mode). The page component of each
- * check sits under `CallProvider` and `ChangeProvider` of the widget kit only, with no outer `Renderer.Root`: the slot
- * mounts its own root with `useToolProvider()`. The stub tools have the MCP shape of the page channel and record each
- * call.
- * - S1: `useSlotPorts` gives one `Ports` to the slot and to a probe beside it. A drag of the real Knob of the drawing
- *   reaches the probe at each move, and sends one `set` at the release. `open`, `drop`, and `seen` carry `slot: 'main'`.
- * - S3: an engine that the page makes in `useMemo([ports])`, as Studio does, lives through 10 draws and 10 data
- *   refreshes: one construction, no disposal, and its frames go on.
- * - S7a: a control that throws shows its failure in its place, and `seen` carries the error. The next rev clears both.
- * - Repair mode: an open drawing with `validated: false` mounts no renderer and makes no call.
- * jsdom has no PointerEvent and no pointer capture: a MouseEvent carries the pointer fields, and the capture is a stub.
- * Run: corepack pnpm exec vitest run --root berberine/shell tests/slot-frame.spec.mjs
- */
 import { CallProvider, ChangeProvider, changeCounter } from '@berberine/widget-kit'
 import { act, createElement as h, useEffect, useMemo } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -37,7 +23,6 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-/** Stub tools in the MCP shape of the page channel. `set` answers the whole values with a new valuesRev. */
 function stubTools() {
   calls = []
   let valuesRev = 1
@@ -52,12 +37,10 @@ function stubTools() {
 const named = (name) => calls.filter((one) => one.name === name)
 
 const drawing = (name, text, validated = true, validationErrors = []) => ({ name, text, before: { cutoff: 20, drive: 0 }, validated, validationErrors })
-/** The answer of `get` with the drawings, the open one, and the slot rev. `seenRev` is the rev that the host saw. */
 function slotData({ drawings, open = drawings.at(-1)?.name ?? '', rev = 1, seenRev = 0, values = { cutoff: 20, drive: 0 }, valuesRev = 1, ports = PORTS }) {
   return { values, valuesRev, ports, slots: { main: { drawings, open, rev, seen: { rev: seenRev, errors: [] } } } }
 }
 
-/** What the probe beside the slot saw, one value at each render. */
 let probed
 function Probe() {
   const value = usePort('cutoff')
@@ -68,13 +51,11 @@ function Page({ data, extra = null }) {
   const ports = useSlotPorts(data)
   return h(PortsContext.Provider, { value: ports }, h(SlotFrame, { data, id: 'main', hint: 'Ask for controls.' }), h(Probe), extra?.(ports))
 }
-/** Render the page with the providers of the kit only. Each call renders it again with new data. */
 function mount(tools, counter = changeCounter()) {
   root ??= createRoot(document.body.appendChild(document.createElement('div')))
   return (data, extra) => { act(() => { root.render(h(CallProvider, { tools }, h(ChangeProvider, { value: counter }, h(Page, { data, extra })))) }) }
 }
 
-/** A pointer event at (0, y). */
 function pointer(type, y) {
   const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: 0, clientY: y, button: 0, buttons: 1 })
   Object.defineProperties(event, { pointerId: { value: 1 }, pointerType: { value: 'mouse' }, isPrimary: { value: true } })
@@ -163,7 +144,6 @@ describe('S3: the engine of the page lives through draws and refreshes', () => {
 })
 
 describe('S7a: a control that throws', () => {
-  // A choice port with no options: the Choice control of the drawing throws when it renders.
   const broken = [...PORTS, { id: 'mode', label: 'Mode', kind: 'choice', start: 'soft' }]
   const fixed = [...PORTS, { id: 'mode', label: 'Mode', kind: 'choice', options: ['soft', 'hard'], start: 'soft' }]
   const text = 'root = Card([Choice("mode"), Knob("cutoff")])'

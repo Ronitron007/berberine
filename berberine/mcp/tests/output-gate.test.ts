@@ -8,7 +8,6 @@ import { outputGate } from '../src/output-gate.ts'
 const work = mkdtempSync(join(tmpdir(), 'output-gate-'))
 afterAll(() => { rmSync(work, { recursive: true, force: true }) })
 
-/** The gate with a process that runs `code` in place of the reader. */
 function gate(name: string, code: string, gaps?: 'warn'): ReturnType<typeof outputGate> {
   const child = join(work, `${name}.mjs`)
   writeFileSync(child, code)

@@ -1,9 +1,3 @@
-/**
- * agent_fixes.answers over MCP, for tools/widgets-mcp.mjs: the errors, the dropped fields, a wait that can not end, the
- * hint about listening, the text at connect, the next step of a drawing that the user does not see, the meaning of `by`,
- * and the shorter contract. The stale page is in tools/widgets-main-stale.mjs, and `widget-failed` in
- * tools/widgets-main-reach.mjs, because they need a page build and a quarantine. This module is not a check by itself.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { slotGateSource } from './fixtures/slot-gate-widget.mjs'
@@ -12,7 +6,6 @@ const SLUG = 'answers-check'
 const SLOT = 'answers-slot'
 const HANDLER_STEP = 'The action stored nothing. If the message says what to change, change it and call again. If not, tell the user the message.'
 
-/** A widget with an action for each kind of args: with a default, loose, larger than the limit, and one that only the page calls. */
 const SOURCE = `import type { WidgetContext } from 'berberine:widget'
 import { z } from 'zod'
 
@@ -48,7 +41,6 @@ export function apply(ctx: WidgetContext): void {
 
 const errorOf = (answer) => answer.isError ? answer.body?.error : undefined
 
-/** agent_fixes.errors, with the count of the widget as the proof that no handler ran. */
 async function errorCases({ call, check, count }) {
   const missing = errorOf(await call('widget_describe', { slug: 'no-such-slug' }))
   check('agent_fixes.errors: unknown-widget names the widgets that exist, without main',
@@ -76,7 +68,6 @@ async function errorCases({ call, check, count }) {
     thrown?.code === 'handler-error' && thrown.message.includes('use red') && thrown.nextStep === HANDLER_STEP, JSON.stringify(thrown))
 }
 
-/** agent_fixes.ignored and agent_fixes.await. */
 async function fieldCases({ call, check, count }) {
   const before = await count()
   const dropped = await call('widget_call', { slug: SLUG, action: 'add', args: { id: 'a', bye: 5, items: [{ name: 'a', naem: 'b' }, { name: 'c', naem: 'd' }] }, note: 1, requestId: 'answers-3' })
@@ -99,7 +90,6 @@ async function fieldCases({ call, check, count }) {
     never?.code === 'unknown-action' && /add, loose, refuse, large, report/.test(never.message) && ms < 1_000 && waited.every((answer) => answer.body?.status === 'timeout'), JSON.stringify({ never, ms, waited: waited.map((answer) => answer.body) }))
 }
 
-/** agent_fixes.await: a reload renames the action add. The log still gives its call, and a wait for a later one is refused. */
 async function renamedCase({ call, check, install }) {
   const { cursor } = (await call('widget_changes')).body
   await call('widget_call', { slug: SLUG, action: 'add', args: { id: 'a' }, requestId: 'answers-7' })
@@ -112,7 +102,6 @@ async function renamedCase({ call, check, install }) {
     JSON.stringify({ renamed: renamed?.error ?? renamed?.application, logged: logged.body, later: later.body }))
 }
 
-/** agent_fixes.listen, first_text, by, describe, and shown. */
 async function textCases({ client, call, check, listed }) {
   const contract = (await call('widget_describe', { slug: SLUG })).body
   const actions = new Map(contract.actions.map((action) => [action.name, action]))
@@ -132,7 +121,6 @@ async function textCases({ client, call, check, listed }) {
     drawn?.result?.shown === false && drawn.result.why === 'no window' && /in the chat/.test(drawn.result.nextStep), JSON.stringify(drawn))
 }
 
-/** `client` is the MCP client, `body` reads an answer, `listed` is its tools/list, and `work` is a folder of the check. */
 export async function answersPart({ client, body, check, listed, work }) {
   const call = async (name, args = {}) => {
     const answer = await client.callTool({ name, arguments: args })

@@ -11,12 +11,10 @@ type Story = StoryObj<typeof ClampedText>
 
 const body = () => document.querySelector<HTMLElement>('[data-brne=clamped-text] p')!
 const button = () => document.querySelector<HTMLElement>('[data-brne=clamped-text] button')
-/** Time for the measure after a change of the size. */
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 100) })
 
 export const Default: Story = { play: async ({ canvas }) => {
   await expect(body().offsetHeight).toBe(60)
-  // The whole text is in the page for a screen reader.
   await expect(body()).toHaveTextContent(LONG)
   const more = canvas.getByRole('button', { name: 'Show more' })
   await userEvent.click(more)
@@ -27,7 +25,6 @@ export const Default: Story = { play: async ({ canvas }) => {
   await expect(body().offsetHeight).toBe(60)
   await expect(canvas.getByRole('button', { name: 'Show more' })).toHaveFocus()
 } }
-/** A text that fits has no button, also when it takes each line that it may have. */
 export const ShortTexts: Story = { render: () => (
   <div className="flex flex-col gap-3">
     <ClampedText text="One line." />
@@ -42,7 +39,6 @@ export const ShortTexts: Story = { render: () => (
   await expect(button()).toBeNull()
 } }
 export const OneLineTooMany: Story = { args: { text: 'One\nTwo\nThree\nFour' }, play: async ({ canvas }) => { await expect(canvas.getByRole('button', { name: 'Show more' })).toBeVisible() } }
-/** A page with a width and a text that change. */
 function Changes() {
   const [width, setWidth] = useState(280)
   const [text, setText] = useState('This text has two lines in a narrow box.')
@@ -62,7 +58,6 @@ export const MeasuresAgain: Story = { render: () => <Changes />, play: async ({ 
   await expect(button()).toBeNull()
   await press('Width')
   await waitFor(() => expect(button()).toHaveTextContent('Show more'))
-  // An open text that fits in a wider box needs no "Show less".
   await press('Show more')
   await expect(button()).toHaveTextContent('Show less')
   await press('Width')
@@ -72,7 +67,6 @@ export const MeasuresAgain: Story = { render: () => <Changes />, play: async ({ 
   await press('Text')
   await waitFor(() => expect(button()).toBeNull())
 } }
-/** A font that loads late gives the text more lines. Its box keeps its height. */
 export const LateFont: Story = { args: { text: 'One\nTwo\nThree words here' }, play: async () => {
   await settle()
   await expect(button()).toBeNull()

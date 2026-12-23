@@ -1,24 +1,5 @@
-/**
- * The lock mark of the header for DSH_SMOKE_WM=1 (window_manager.header, the plan row wm.lock_mark). The check of
- * tools/smoke-desktop.mjs gives the helpers, so this module starts nothing itself. The check runs before any lock of the
- * operator: the lock of an agent leaves locked out of chosen, so only the click on the lock mark can put it there. The
- * lock of the panel shows the lock mark in checkWmMarks of tools/smoke-desktop.mjs.
- */
-
-/** The tooltip of the lock mark (window_manager.header). */
 const LOCK_MARK_TOOLTIP = 'Position locked. Click to unlock.'
 
-/**
- * A window_set of an agent locks sample, with the layer normal, so a mark that follows the layer fails. Before the lock,
- * chosen must not name locked. At rest the header then shows the lock mark with its tooltip, and no all-desktops mark,
- * and the check saves locked.png. A click on the lock mark makes isMovable() true, the record has locked false, and
- * chosen names locked: a click that writes as an agent fails here. The lock mark is then gone. A window_set of locked
- * true then locks the window again, the mark shows, and locked leaves chosen (window_manager.agent_choices). A
- * window_set of locked false unlocks it for the next checks. A script in the page of sample finds no lock mark. At the
- * end, the panel sets the layer top again.
- * @param h - the helpers: wmMain, panelLayer, recordOf, windowSet, pageFinds, saveWmShot, and note.
- * @returns a finding, or undefined when each step passed.
- */
 export async function checkWmLockMark(h) {
   if (!(await h.panelLayer('normal'))) return 'wm lock mark: the action setLayer of main did not set the layer normal'
   try {
@@ -28,7 +9,6 @@ export async function checkWmLockMark(h) {
   }
 }
 
-/** The steps of {@link checkWmLockMark} with the layer normal. */
 async function lockMarkSteps(h) {
   const before = await h.recordOf()
   if (before === null || before.chosen?.includes('locked') !== false) return `wm lock mark: chosen of sample names locked before the lock of the agent, or the record is missing: ${JSON.stringify(before)}`

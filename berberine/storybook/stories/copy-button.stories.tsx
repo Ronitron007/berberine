@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, spyOn, userEvent, waitFor } from 'storybook/test'
 import { CopyButton } from '@berberine/shell/ui/copy-button.tsx'
 
-/** The clipboard of a test. A page with no focus can not write the real one. */
 const clipboard = { write: (_text: string): Promise<void> => Promise.resolve() }
 
 export default {
@@ -35,7 +34,6 @@ export const IconOnly: Story = { args: { hideLabel: true }, play: async ({ canva
   await userEvent.click(canvas.getByRole('button', { name: 'Copy link' }))
   await waitFor(async () => { await expect(canvasElement.querySelector('.lucide-check')).toBeVisible() })
 } }
-/** The text is made at the press. */
 export const MakesTheText: Story = { args: { label: 'Copy', text: () => ['# Log', '- one', '- two'].join('\n') }, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Copy' }))
   await expect(navigator.clipboard.writeText).toHaveBeenCalledExactlyOnceWith('# Log\n- one\n- two')

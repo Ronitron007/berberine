@@ -1,8 +1,3 @@
-/**
- * The host side of the stdio adapter (`connect.adapter`): the port file of a host, the answer of its token step, and its
- * proof. `adapter.ts` does the requests.
- * @module @berberine/mcp/adapter-host
- */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -13,12 +8,10 @@ export type Json = Record<string, unknown>
 
 export const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** The port file of the home (`widget_phase2.mcp_port`). */
 export function portFilePath(home: string): string {
   return join(home, 'berberine', 'mcp.json')
 }
 
-/** The proof check: `timingSafeEqual` of the lower case hex proof and HMAC-SHA256(key = nonce, challenge) in hex. */
 export function proofMatches(nonce: string, challenge: string, proof: string): boolean {
   if (!PROOF.test(proof)) return false
   const expected = Buffer.from(createHmac('sha256', nonce).update(challenge).digest('hex'), 'utf8')
@@ -28,7 +21,6 @@ export function proofMatches(nonce: string, challenge: string, proof: string): b
 
 export interface PortInfo { port: number; nonce: string; text: string }
 
-/** The port and the nonce in `file`, and its text, or undefined when a host wrote no valid file. */
 export async function readPortFile(file: string): Promise<PortInfo | undefined> {
   let text: string
   try {
@@ -49,7 +41,6 @@ export async function readPortFile(file: string): Promise<PortInfo | undefined> 
   return { port, nonce, text }
 }
 
-/** The token and the proof in the body of a token answer, or the problem of a body with no usable token. */
 export function parseTokenAnswer(body: string): { token: string; proof: string | undefined } | { problem: string } {
   let parsed: unknown
   try {

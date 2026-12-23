@@ -1,9 +1,3 @@
-/**
- * The entries that show text and facts (`kit_in_programs.entries.facts`). The other ones of this kind are in
- * `../components/`, which a page can also import. A part with UI SDK, such as the Message, loads from a lazy chunk of its
- * own (`kit_in_programs.load`). A part of plain markup loads at the start.
- * @module @berberine/shell/program/facts
- */
 import { action, defineComponent, useTriggerAction } from '@openuidev/react-lang'
 import { Suspense, lazy } from 'react'
 import { z } from 'zod'
@@ -19,12 +13,10 @@ import { node, nodes } from './entries.ts'
 import { IconByName } from './icon.tsx'
 import type { TriggerPlan } from './value.ts'
 
-/** The arguments that the program gave, with no `null` and no `undefined`: a part takes neither in an optional prop. */
 function given<T extends Record<string, unknown>>(values: T): { [K in keyof T]?: NonNullable<T[K]> } {
   return Object.fromEntries(Object.entries(values).filter(([, value]) => value != null)) as { [K in keyof T]?: NonNullable<T[K]> }
 }
 
-/** A moment: an ISO text, or the milliseconds since 1970. */
 const moment = () => z.union([z.string(), z.number()])
 
 export const Text = defineComponent({

@@ -1,15 +1,3 @@
-/**
- * The host part of `tools/widgets-main.mjs` for the custom agents of the Connect tab (spec `first_run`, part
- * `first_run.agents.custom`, unit first_run.custom).
- * - addCustomAgent of two names gives two IDs, and the record `$DSH_HOME/berberine/custom-agents.json` holds both.
- *   The name of a named agent gives agent-id-taken, and a name with no letter or digit gives bad-agent-name.
- * - tools/list through the real adapter with the ID of one agent gives that agent a call time in connectApps. The other
- *   agent has no time.
- * - forgetCustomAgent removes the record of each agent. A record that does not parse shows its problem in connectApps,
- *   and addCustomAgent refuses with custom-agents-unreadable and does not change the file.
- * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host.
- * @module tools/widgets-main-custom
- */
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,12 +7,6 @@ import { fileURLToPath } from 'node:url'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
 
-/**
- * Start the adapter with `--app <app>`, send initialize and tools/list, and give the names of the listed tools.
- * @param {string} home - the DSH_HOME of the host.
- * @param {string} app
- * @returns {Promise<string[] | string>} the tool names, or the reason of a failure.
- */
 function listTools(home, app) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [ADAPTER, '--app', app], { env: { ...process.env, BERBERINE_HOME: home, DSH_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] })
@@ -62,10 +44,6 @@ function listTools(home, app) {
   })
 }
 
-/**
- * @param {{ route: (slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>,
- *   check: (name: string, ok: boolean, detail?: string) => void, home: string }} host
- */
 export async function customAgentsPart({ route, check, home }) {
   const record = join(home, 'berberine', 'custom-agents.json')
   const fixedPath = join(home, 'bin', 'berberine-mcp')

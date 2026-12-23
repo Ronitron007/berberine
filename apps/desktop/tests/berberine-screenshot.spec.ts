@@ -1,4 +1,3 @@
-/** The screenshot of a widget page for `widget_screenshot` (window_manager.tools), with a stub of the page webContents. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NativeImage } from 'electron'
 import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHOT_MAX_SIDE, SCREENSHOT_MESSAGE, type CaptureTarget } from '../src/berberine-screenshot.ts'
@@ -6,7 +5,6 @@ import { captureScale, captureWidget, parseScreenshotRequest, pngSize, SCREENSHO
 const electron = vi.hoisted(() => ({ createFromBuffer: vi.fn() }))
 vi.mock('electron', () => ({ nativeImage: electron }))
 
-/** The start of a PNG of `width` by `height` pixels: the signature and the IHDR chunk. */
 function pngHead(width: number, height: number): Buffer {
   const png = Buffer.alloc(33)
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png, 0)
@@ -17,10 +15,6 @@ function pngHead(width: number, height: number): Buffer {
   return png
 }
 
-/**
- * A stub of a capture of `width` by `height` points, with one representation at `scale`, as a `NativeImage` gives it.
- * `toPNG` of a scale factor gives the pixels of that factor. The mocks of `toPNG` and `resize` come with the image.
- */
 function stub(width: number, height: number, scale = 1, png?: Buffer) {
   const pixels = (factor: number | undefined) => pngHead(Math.round(width * (factor ?? 1)), Math.round(height * (factor ?? 1)))
   const toPNG = vi.fn((options?: { scaleFactor?: number }) => png ?? pixels(options?.scaleFactor))
@@ -31,15 +25,12 @@ function stub(width: number, height: number, scale = 1, png?: Buffer) {
   return { capture, toPNG, resize }
 }
 
-/** The image of {@link stub}. */
 function image(width: number, height: number, scale = 1, png?: Buffer): NativeImage {
   return stub(width, height, scale, png).capture
 }
 
-/** The state of a stub page: a load of the page, and a renderer that ended. A test changes it during a capture. */
 interface PageState { destroyed?: boolean; loading?: boolean; crashed?: boolean }
 
-/** A window target whose page gives `capture`. */
 function target(capture: () => Promise<NativeImage>, state: Partial<Omit<CaptureTarget, 'page'>> & PageState = {}) {
   const capturePage = vi.fn(capture)
   let attached = false
@@ -102,7 +93,6 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     const wideAnswer = await captureWidget('sample', target(() => Promise.resolve(wide.capture)).target)
     expect(wideAnswer).toMatchObject({ ok: true, width: 1600, height: 1000, scaledFrom: { width: 2400, height: 1500 } })
     expect(wide.resize).toHaveBeenCalledWith({ width: 1600, height: 1000, quality: 'good' })
-    // At scale 2, a page of 2048 by 1000 points is 4096 by 2000 pixels. The image keeps the scale: 800 by 391 points.
     const retina = image(2048, 1000, 2)
     const retinaAnswer = await captureWidget('sample', target(() => Promise.resolve(retina)).target)
     expect(retinaAnswer).toMatchObject({ ok: true, width: 1600, height: 782, scaledFrom: { width: 4096, height: 2000 } })
@@ -148,7 +138,6 @@ describe('the capture of a widget page (window_manager.tools)', () => {
       return Promise.resolve(image(0, 0))
     })
     expect(await captureWidget('sample', crash.target)).toMatchObject({ ok: false, code: 'window-loading' })
-    // A page that loads has no image, so the capture does not try again with the DevTools command.
     expect(reload.tools.sendCommand).not.toHaveBeenCalled()
     const stays = target(() => Promise.reject(new Error('UnknownVizError')))
     stays.tools.sendCommand.mockRejectedValue(new Error('target closed'))

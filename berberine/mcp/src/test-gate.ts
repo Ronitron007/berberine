@@ -1,7 +1,3 @@
-/**
- * The test run gate of an install (`widget_phase2.creation.gates`): it runs the compiled bundle in a throwaway process.
- * @module @berberine/mcp/test-gate
- */
 import { spawn } from 'node:child_process'
 import { join } from 'node:path'
 import type { GapRule } from './contract-gaps.ts'
@@ -9,27 +5,16 @@ import type { GateReport } from './creation.ts'
 import type { RenderAnswer } from './page-gate.ts'
 import type { TestRunReport, TestRunWidget } from './testrun-child.ts'
 
-/** The heap limit of the test run process in MB. */
 const TEST_HEAP_MB = 256
-/** How long timers run after `apply` and the action calls. */
 const TEST_WINDOW_MS = 1_500
-/** The test run fails when the child prints nothing for this long after its first line: a loop holds it. */
 const TEST_STALL_MS = 750
-/**
- * A tick of the stall timer that comes this long after the tick before it starts the stall gap again and gives no
- * verdict (`widget_phase2.creation.stall`). After a pause this long of the host event loop, lines of the child can wait
- * unread in the pipe, and the timer can run before the host reads them.
- */
 const TEST_LATE_TICK_MS = 250
-/** The child must print its first line within this time. A cold start of the executable is slow. */
 const TEST_START_MS = 10_000
-/** The hard limit of one test run, also when the child keeps printing. */
 const TEST_LIMIT_MS = 15_000
 const MAX_DIAGNOSTICS = 20
 
 const elapsed = (started: number): number => Math.round(performance.now() - started)
 
-/** The answer of each query action of `slug` in the test run, for the render check of the page. */
 function queryAnswers(report: TestRunReport, slug: string): Record<string, RenderAnswer> {
   const answers: Record<string, RenderAnswer> = {}
   for (const action of report.actions) {
@@ -40,7 +25,6 @@ function queryAnswers(report: TestRunReport, slug: string): Record<string, Rende
   return answers
 }
 
-/** Run the compiled bundle in a throwaway process. Gives the report, the one registered widget, and its query answers. */
 export async function testGate(staging: string, child: string, gaps: GapRule = 'refuse'): Promise<{ report: GateReport, run: TestRunReport | undefined, widget: TestRunWidget | undefined, answers: Record<string, RenderAnswer> }> {
   const started = performance.now()
   const run = spawn(process.execPath, [`--max-old-space-size=${String(TEST_HEAP_MB)}`, child, join(staging, 'out', 'index.js'), String(TEST_WINDOW_MS), gaps], {
@@ -48,7 +32,6 @@ export async function testGate(staging: string, child: string, gaps: GapRule = '
     env: { PATH: process.env.PATH ?? '', ELECTRON_RUN_AS_NODE: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
-  // The stall clock starts at the first line, so the start of the child is not a stall.
   let last: number | undefined
   let step = 'load'
   let result: TestRunReport | undefined

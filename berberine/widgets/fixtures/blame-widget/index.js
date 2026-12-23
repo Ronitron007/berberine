@@ -1,8 +1,3 @@
-/**
- * Check fixture of `widget.isolation_blame` (tools/widgets-blame.mjs): a widget that arms one fault on request.
- * Each fault leaves widget code the way agent code would: raw timers, floating promises, listeners, host service calls.
- * Ported from the spike `crash_only` (berberine/widgets/blame.js at 19039136).
- */
 export const name = 'berberine-widget-blame'
 export const inject = ['widgets', 'blameHost']
 

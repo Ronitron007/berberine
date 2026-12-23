@@ -5,9 +5,6 @@ import { clsx } from "clsx";
 
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.facts_records`: one closed Avatar on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). The props
-// are ours (`ui_sdk.surface`).
-
 export interface AvatarProps {
   /** The name of the person or the model, such as "Ada Lovelace". It gives the initials and the colour. It shows on hover. */
   name: string;
@@ -64,7 +61,6 @@ function Avatar({ name, src, mark, color = colorOf(name), size = "md", silent = 
     <AvatarRoot
       {...(silent ? { "aria-hidden": true } : { role: "img", title: name })}
       className={clsx("relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-sm border align-middle font-semibold text-foreground select-none", SIZES[size], className)}
-      // A light tint of any colour keeps the text at 4.5 in both skins.
       style={{ backgroundColor: `color-mix(in srgb, ${color} 30%, var(--card))`, borderColor: `color-mix(in srgb, ${color} 70%, var(--foreground))` }}
       data-brne="avatar"
     >

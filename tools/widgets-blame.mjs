@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of blame at exit (unit widget.isolation_blame, spec widget_phase2.isolation.blame).
- * It boots the CLI host (web profile) on free loopback ports and installs two fixture bundles from
- * berberine/widgets/fixtures: the widget `berberine-widget-blame` and the host plugin `berberine-blamehost`.
- * For each error source of the spike blame table, it starts the host, arms the fault, waits for the exit, and reads
- * $DSH_HOME/berberine/crash.json. A widget fault must name the widget; a host fault must name no widget.
- * Then it checks the quarantine: the next host shows the blamed widget as failed, and a changed file brings it back.
- * Prints `widgets-blame: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { cpSync, createWriteStream, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -29,7 +19,6 @@ const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
 const WIDGET = 'berberine-widget-blame'
-/** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
 
 function check(name, ok, detail = '') {
@@ -37,7 +26,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
 }
 
-/** A free loopback port, from the allocator of the kernel. */
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer()
@@ -48,8 +36,6 @@ function freePort() {
     })
   })
 }
-
-// ---- host process ----
 
 async function startHost(port, inspectPort) {
   mkdirSync(home, { recursive: true })
@@ -94,7 +80,6 @@ async function startHost(port, inspectPort) {
   return { child, exited, getJson, post, stop, inspectPort }
 }
 
-/** Install one local bundle over the host inspector with pluginManager.installBundle on the Loader. */
 async function installBundle(inspectPort, folder) {
   const targets = await (await fetch(`http://127.0.0.1:${String(inspectPort)}/json/list`)).json()
   const url = targets[0]?.webSocketDebuggerUrl
@@ -158,7 +143,6 @@ const widgetIn = async (host, test) => {
   return list.body?.widgets?.some((widget) => widget.slug === 'blame' && test(widget)) === true
 }
 
-// [case, how to arm, expected blamed Loader row]
 const CASES = [
   ['timer-throw', 'widget', WIDGET],
   ['interval-throw', 'widget', WIDGET],
@@ -175,11 +159,9 @@ async function main() {
   const port = await freePort()
   const inspectPort = await freePort()
   console.log(`widgets-blame: work folder ${work}, port ${String(port)}, inspector ${String(inspectPort)}`)
-  // A stub that accepts a connection and destroys it, so a fetch to it rejects.
   const stub = createServer((socket) => { socket.destroy() })
   await new Promise((resolve) => { stub.listen(0, '127.0.0.1', resolve) })
   const stubUrl = `http://127.0.0.1:${String(stub.address().port)}/`
-  // Copies, so the lift check can change a file without touching the repository.
   const fixtures = join(work, 'fixtures')
   cpSync(FIXTURES, fixtures, { recursive: true })
   try {
@@ -216,7 +198,6 @@ async function main() {
       }
     }
 
-    // Quarantine and lift: the next host does not run the blamed widget; a changed file brings it back.
     const blamed = readRecord()
     if (blamed?.row !== null) throw new Error('the last case must leave an unblamed record')
     rmSync(join(state, 'crash.json'), { force: true })
@@ -257,7 +238,6 @@ async function main() {
       await host.stop()
     }
 
-    // Change one file of the installed widget with a rename, so a hard link to a package store stays unchanged.
     if (typeof root !== 'string') throw new Error('the quarantine has no package folder')
     const file = join(root, 'index.js')
     writeFileSync(`${file}.tmp`, `${readFileSync(file, 'utf8')}\n// changed by widgets-blame\n`)
@@ -273,8 +253,6 @@ async function main() {
       await host.stop()
     }
 
-    // Spoof: a bundle in its own row that exports the plugin name of sample. Its crash must quarantine its own row
-    // and leave sample live. A blame key by plugin name would quarantine sample too.
     const spoof = join(fixtures, 'spoof')
     cpSync(join(fixtures, 'blame-widget'), spoof, { recursive: true })
     const edit = (file, from, to) => { writeFileSync(join(spoof, file), readFileSync(join(spoof, file), 'utf8').replaceAll(from, to)) }

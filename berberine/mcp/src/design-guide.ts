@@ -1,12 +1,3 @@
-/**
- * The design rules of a widget (`agent_library.guide.design`): the field `design` of `widget_guide` with the mode
- * `create`. It comes from the skill `berberine-widget-ui` and the design language note of the operator, for an agent
- * that has no skill, no repository, and maybe no second model. It names no argument of the kit matching, so both versions of
- * `kit_matching` give the same text.
- * @module @berberine/mcp/design-guide
- */
-
-/** The rules for every widget. At most 5,000 characters. */
 const WIDGET_RULES = `# Designing a widget
 
 A good widget shows what matters now in two seconds, and the user likes to open it. Check these rules on screenshots before you say that the widget is ready.
@@ -66,7 +57,6 @@ Use test data: widget_call sets a state, and widget_screenshot gives the image. 
 A model of another family sees only the images. It gives 1 point for each answer it can read: What matters now? What do I do? What happened after? Fix the lowest score, install again, and score again until each point is there (15 of 15). Leave out a state that the widget does not have, and lower the total by 3. When you cannot reach another model, answer yourself, and tell the user that no other model checked the widget.
 `
 
-/** The rules for a widget with a composable slot (`composable_slot`, section 3.4). At most 4,000 characters. */
 const SLOT_RULES = `
 ## A Slot: a program you draw at run time
 
@@ -111,5 +101,4 @@ Use open to recall one of 6 drawings. Query requires a query action and Mutation
 Check empty, broken and busy drawings at 320 px. Redraw without restarting the page.
 `
 
-/** The field `design` of `widget_guide`. */
 export const DESIGN_GUIDE = WIDGET_RULES + SLOT_RULES

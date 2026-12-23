@@ -1,15 +1,3 @@
-/**
- * Write the slot catalog to `dist/slot-catalog.json` (composable slot, unit `slot.catalog`, plan delta D2). The widgets
- * runtime loads this file to check each drawing of a slot. `createParser(schema, root)` of lang-core takes the schema that
- * the page renders with, so the host and the page parse a drawing alike. The file has these keys:
- * - `langCore`: the version of the lang-core that react-lang loads. The host must parse with the same version.
- * - `root`: `Card`, the root of each drawing.
- * - `schema`: `slotLibrary.toJSONSchema()`, the entries of `shadcn-widgets@1` and the slot parts.
- * - `ports`: the props of each slot part that name ports. `toJSONSchema` drops the metadata of zod, so they stand here.
- * - `partsGuide`: the slot parts for the guide of a slot widget, made from their signatures and descriptions.
- * The build fails when the library has another root, or when a slot part is not in the schema.
- * Run: tsx scripts/slot-catalog.ts [--out <file>]
- */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
@@ -21,7 +9,6 @@ const ROOT = 'Card'
 
 const { values } = parseArgs({ options: { out: { type: 'string', default: join(import.meta.dirname, '..', 'dist', 'slot-catalog.json') } } })
 
-/** The version of the lang-core that react-lang loads: the package.json above the entry file of lang-core. */
 function langCoreVersion(): string {
   const reactLang = createRequire(import.meta.url).resolve('@openuidev/react-lang')
   let folder = dirname(createRequire(reactLang).resolve('@openuidev/lang-core'))
@@ -36,7 +23,6 @@ function langCoreVersion(): string {
   throw new Error('slot-catalog: no package.json of @openuidev/lang-core above the lang-core of react-lang')
 }
 
-/** The guide of the slot parts: one line for each part, with the signature and the description of its definition. */
 function partsGuide(): string {
   const spec = slotLibrary.toSpec().components
   const lines = Object.keys(slotParts).map((name) => {

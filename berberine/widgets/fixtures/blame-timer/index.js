@@ -1,7 +1,3 @@
-/**
- * Check fixture of `widget.isolation_blame`: a widget whose timer throws 1 s after it loads.
- * The smoke check sets THROW to false in the installed copy. That changes a file of the widget, so the quarantine lifts.
- */
 export const name = 'berberine-widget-blame-timer'
 export const inject = ['widgets', 'timer']
 

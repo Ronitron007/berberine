@@ -1,15 +1,8 @@
-/**
- * The size paths of a widget window (window_manager.data, window_manager.header, window_manager.move), with fakes of
- * Electron and of the Host stream: the size of the window data is the size of the page, and the window is the header
- * higher. The checks cover the open, a `window_set` of the size, a resize by the operator, a Turn off and Turn on, and
- * the limits of 80 and 4096 points.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
   const windows: FakeWindow[] = []
-  /** The view of the page under the header. Its page loads at once. */
   class FakeView {
     bounds = { x: 0, y: 0, width: 0, height: 0 }
     readonly webContents = Object.assign(new EventEmitter(), {
@@ -25,7 +18,6 @@ const fake = await vi.hoisted(async () => {
 
     constructor(readonly options: Record<string, unknown>) {}
     setBounds(bounds: { x: number; y: number; width: number; height: number }) { this.bounds = bounds }
-    /** The last fill that Electron main set (skins.surfaces). */
     fill: string | undefined
     setBackgroundColor(color: string) { this.fill = color }
   }
@@ -35,7 +27,6 @@ const fake = await vi.hoisted(async () => {
     resizable: boolean
     size: [number, number]
     position: [number, number]
-    /** Each size that Electron main set with setSize. */
     readonly sizes: [number, number][] = []
     readonly views: FakeView[] = []
     readonly contentView = { addChildView: (view: FakeView) => { this.views.push(view) } }
@@ -49,7 +40,6 @@ const fake = await vi.hoisted(async () => {
       windows.push(this)
     }
 
-    /** The view of the page. */
     get page(): FakeView {
       const view = this.views[0]
       if (view === undefined) throw new Error('the window has no page view')
@@ -85,7 +75,6 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
-  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
   nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   WebContentsView: fake.FakeView,
@@ -95,7 +84,6 @@ vi.mock('electron', () => ({
     on: () => {},
   },
 }))
-// The bar has its own spec (berberine-window-bar.spec.ts). The sizes of the header are real (berberine-window-header.ts).
 vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   ...await importOriginal<typeof import('../src/berberine-window-bar.ts')>(),
   WidgetWindowBars: class {
@@ -105,31 +93,26 @@ vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
     dragging() { return false }
   },
 }))
-// The dock has its own spec (berberine-dock.spec.ts).
 vi.mock('../src/berberine-dock.ts', () => ({ WidgetDock: class { setItems() {} stop() {} } }))
 
 const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
 
 const SLUG = 'sized'
 
-/** The Host: its stream, which the test feeds frame by frame, and each body of `POST /api/widget-windows/<slug>`. */
 const host: { stream: ReadableStreamDefaultController<Uint8Array> | undefined; posts: unknown[] } = {
   stream: undefined,
   posts: [],
 }
 let open: InstanceType<typeof DesktopWidgetWindows> | undefined
 
-/** Send one frame on the stream of the Host. */
 function push(frame: object): void {
   host.stream?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`))
 }
 
-/** The window data of the slug in a frame of the Host: a page of `width` by `height` that resizes. */
 function sized(width: number, height: number): Record<string, unknown> {
   return { layer: 'top', locked: false, width, height, resizable: true, minimised: false, chosen: [] }
 }
 
-/** Start the windows with a Host whose `hello` lists the slug with `window`. Gives the window of the slug. */
 async function start(window: Record<string, unknown>): Promise<InstanceType<typeof fake.FakeWindow>> {
   vi.stubGlobal('fetch', async (_url: URL, init: { method?: string; body?: string; signal: AbortSignal }) => {
     if (init.method === 'POST') {
@@ -174,7 +157,6 @@ describe('the size of a widget window', () => {
     expect(window.options).toMatchObject({ width: 400, height: 228, resizable: true })
     expect(window.options).toMatchObject({ minWidth: 80, minHeight: 108, maxWidth: 4096, maxHeight: 4124 })
     expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 400, height: 200 })
-    // skins.surfaces: the page view has the card colour of the active skin, the light skin here.
     expect(window.page.fill).toBe('#F4F5F6')
   })
 
@@ -183,7 +165,6 @@ describe('the size of a widget window', () => {
     push({ type: 'window', slug: SLUG, window: sized(500, 300) })
     await vi.waitFor(() => { expect(window.sizes.at(-1)).toEqual([500, 328]) })
     expect(window.page.bounds).toEqual({ x: 0, y: 28, width: 500, height: 300 })
-    // The size of an agent is not an operator choice: nothing goes to the route.
     expect(host.posts).toEqual([])
   })
 

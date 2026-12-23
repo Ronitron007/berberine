@@ -1,24 +1,9 @@
-/**
- * The stale page part of tools/widgets-main.mjs (spec skins, part skins.old_pages, unit skins.stale_pages). A page
- * widget that widget_install builds has no stalePage in the query widgets of main. When its record page-builds.json
- * names another shell hash for its live build, and when the record is gone, the row has stalePage, and the row keeps
- * its status and its window. With the mode create off,
- * widget_reload of an agent gives mode-off, and reload of main builds the page again and clears the mark. The record then gives the live build the shell hash of the app. This
- * module is not a check by itself: tools/widgets-main.mjs calls it with its helpers.
- * @module tools/widgets-main-stale
- */
 import { existsSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { writePageWidget } from './fixtures/page-widget.mjs'
 
-/** The agent page widget of the stale page part (skins.old_pages). */
 const STALE_SLUG = 'main-stale'
 
-/**
- * skins.old_pages: the stale mark of the query widgets, and reload of main as the app. A page widget installs with a
- * record of its build. A record with another shell hash, or no record, marks the row. With the mode create off,
- * widget_reload of an agent gives mode-off, and reload of main builds the page again and clears the mark.
- */
 export async function stalePagePart({ call, route, listRows, waitRows, check, work }) {
   const dir = join(work, 'agent', STALE_SLUG)
   writePageWidget(dir, STALE_SLUG)
@@ -38,7 +23,6 @@ export async function stalePagePart({ call, route, listRows, waitRows, check, wo
   const current = (await call('widget_describe', { slug: STALE_SLUG })).body
   check('agent_fixes.stale_page: widget_describe of a current page has no stalePage', typeof current?.hint === 'string' && !Object.hasOwn(current, 'stalePage') && !current.hint.includes('older build'), JSON.stringify(current?.hint))
 
-  // An older shell of the app: the record names another shell hash for the live build.
   writeFileSync(recordFile, `${JSON.stringify({ builds: { ...record(), [live()]: '0'.repeat(64) } }, null, 2)}\n`)
   const older = (await listRows()).get(STALE_SLUG)
   check('skins.old_pages: a live build with another shell hash marks the row stalePage, and the row keeps its status and its window',

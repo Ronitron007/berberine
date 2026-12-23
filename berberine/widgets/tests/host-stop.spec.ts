@@ -1,8 +1,3 @@
-/**
- * The end of the runtime (`src/host-stop.ts`): a stop of the Host and a reload of the runtime row are no removal of a
- * widget, so a page stream ends with no `removed` frame. Turn off and Remove still send it.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it, vi } from 'vitest'
 import type { WidgetDef } from '../src/index.ts'
@@ -16,7 +11,6 @@ async function widget(slug: string): Promise<Fiber> {
   return fiber
 }
 
-/** Open the page stream of `slug`. `text` gives all its text when the stream ends. */
 async function page(slug: string): Promise<{ text: Promise<string> }> {
   const path = `/api/widgets/${slug}/stream`
   const answer = await routes.get(path)!.fetch(new Request(`http://host${path}`))

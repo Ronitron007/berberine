@@ -1,11 +1,3 @@
-/**
- * The Widgets tab (`main_widget.widgets`, `main_widget.widgets.list`): one calm list of rows in groups, and the detail
- * view in place of the list. The groups are Needs attention, On screen, Minimised, and Off (`groups.ts`). Each
- * group sits on one plate, and the line above it gives the name, the count, and Open all or Minimise all. The group Off
- * starts closed, and its line gives the count and the titles. With more than ten widgets, a filter field shows above
- * the list. The rows read only the query `widgets`; the detail reads the query `widget` (`widget-row.tsx`).
- * @module @berberine/shell/main-widget/widget-board
- */
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { ChevronRight, Search } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
@@ -18,21 +10,10 @@ import { LookButton } from './look-popover.tsx'
 import type { Widget } from './schema.ts'
 import { BUSY_TEXT, DetailView, useDetail, useRowControl } from './widget-row.tsx'
 
-/** The detail that is open, and what it does when it opens. */
 interface Open { slug: string, intent: OpenIntent }
 
-/**
- * The DOM event of Electron main that opens the detail of one widget, for Settings… of a dock item (`dock.window.menu`).
- * Its `detail` is the slug. Same name as `PANEL_DETAIL_EVENT` of `apps/desktop/src/berberine-panel-detail.ts`. Electron main sends it
- * again until the detail shows, because the board mounts only after the first show of the panel and the first query. The Panel
- * also shows the Widgets tab at this event (`library.tsx`).
- */
 export const DETAIL_EVENT = 'berberine-panel-detail'
 
-/**
- * The slug that the last {@link DETAIL_EVENT} asks for, until its row is in the list. The event clears the filter, so
- * the filter can not hide the detail. A Back or an open by the operator ends the wait.
- */
 function useDetailRequest(setQuery: (query: string) => void): [string | undefined, (slug: string | undefined) => void] {
   const [wanted, setWanted] = useState<string | undefined>(undefined)
   useEffect(() => {
@@ -48,10 +29,6 @@ function useDetailRequest(setQuery: (query: string) => void): [string | undefine
   return [wanted, setWanted]
 }
 
-/**
- * One widget: its row or its detail. The widget keeps its control state, its detail cache, and the focus across the two
- * faces, and while it moves between the groups.
- */
 function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onChanged }: {
   widget: Widget
   group: GroupId
@@ -64,8 +41,6 @@ function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onCha
 }) {
   const detail = useDetail(widget.slug)
   const control = useRowControl(widget.slug, () => { detail.invalidate(); onChanged() })
-  // Focus follows the face: an open puts it on Back of the detail, and a close puts it on the body of the row. The
-  // first render moves no focus, so a detail that stays open across a tab switch keeps the focus where it is.
   const node = useRef<HTMLElement>(null)
   const shown = open !== undefined
   const wasOpen = useRef(shown)
@@ -74,8 +49,6 @@ function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onCha
     wasOpen.current = shown
     node.current?.querySelector<HTMLElement>(shown ? '[data-brne=detail-back]' : '[data-brne=row-toggle]')?.focus()
   }, [shown])
-  // The first click of a double click on a row opens the detail, so the second click lands on a control of the detail.
-  // It must not press that control.
   const runBeganOnRow = useRef(false)
   function dropSecondClick(event: MouseEvent): void {
     if (event.detail < 2) runBeganOnRow.current = !shown
@@ -95,7 +68,6 @@ function WidgetFace({ widget, group, place, open, visible, onOpen, onBack, onCha
   )
 }
 
-/** The line above a group. The line of Off is a button that opens and closes the group. */
 function GroupHead({ group, closed, batch, onBatch, onToggle }: {
   group: Group<Widget>
   closed: boolean
@@ -127,10 +99,6 @@ function GroupHead({ group, closed, batch, onBatch, onToggle }: {
   )
 }
 
-/**
- * Open all or Minimise all of one group: one call of `open` or `minimise` for each widget of the group, one after the
- * other. Each refusal shows above the list.
- */
 function useBatch(onChanged: () => void): { running: GroupId | undefined, errors: string[], run: (group: Group<Widget>) => void } {
   const call = useCall()
   const [running, setRunning] = useState<GroupId | undefined>(undefined)
@@ -155,10 +123,6 @@ function useBatch(onChanged: () => void): { running: GroupId | undefined, errors
   return { running, errors, run: (group) => { void runAll(group) } }
 }
 
-/**
- * The Widgets tab. `widgets` are the rows that the page could read, and `notices` tell of the rows that it could not
- * read. The detail takes the place of the list until the operator goes back. A switch of the tab keeps it.
- */
 export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[], notices?: ReactNode, onChanged: () => void }) {
   const [open, setOpen] = useState<Open | undefined>(undefined)
   const [query, setQuery] = useState('')
@@ -166,11 +130,9 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
   const batch = useBatch(onChanged)
   const [wanted, setWanted] = useDetailRequest(setQuery)
   const slugs = widgets.map((widget) => widget.slug).join('\n')
-  // A widget that goes away closes its detail.
   useEffect(() => {
     if (open !== undefined && !slugs.split('\n').includes(open.slug)) setOpen(undefined)
   }, [open, slugs])
-  // Settings… of a dock item: the detail opens once its row is in the list.
   useEffect(() => {
     if (wanted === undefined || !slugs.split('\n').includes(wanted)) return
     setOpen({ slug: wanted, intent: 'details' })
@@ -178,8 +140,6 @@ export function WidgetBoard({ widgets, notices, onChanged }: { widgets: Widget[]
   }, [wanted, slugs, setWanted])
   const filtering = showsFilter(widgets.length)
   const shownQuery = filtering ? query : ''
-  // One parent for the lines and the rows: a widget that moves between the groups keeps its key in one array, so React
-  // keeps its control state and its detail cache.
   const items = listItems(widgets, shownQuery, offOpen)
   return (
     <div className="brnem-board" data-brne="widget-table" data-open={open === undefined ? 'false' : 'true'}>

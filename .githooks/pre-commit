@@ -10,7 +10,7 @@ staged=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)
 [ -n "$staged" ] || exit 0
 
 # Only run when staged files touch Tier-1 scope (berberine/, desktop berberine files, tools/, or CLAUDE.md).
-tier1=$(printf '%s\n' "$staged" | grep -E '^(berberine/|apps/desktop/src/berberine-|apps/desktop/src/preload-widget-bar\.ts$|apps/desktop/tests/berberine-|tools/|CLAUDE\.md$)')
+tier1=$(printf '%s\n' "$staged" | grep -E '^(berberine/|apps/desktop/([^/]+/)*berberine-|apps/desktop/src/preload-widget-bar\.ts$|tools/|CLAUDE\.md$)')
 [ -n "$tier1" ] || exit 0
 
 # The whitespace check reads only the Tier-1 files, so docs that come with a commit or a merge are not checked.

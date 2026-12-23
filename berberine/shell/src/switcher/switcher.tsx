@@ -1,14 +1,3 @@
-/**
- * The page of the widget switcher (spec `switcher`, part `switcher.window`): the fifth entry of the shell build,
- * `switcher.html`. Electron main loads it in the switcher window from dsh-app://app/widget/switcher.html, with the bar
- * preload. The preload gives this page its only bridge, `window.berberineSwitcher`: the state of Electron main and the
- * commands of the page. The page reads no host route. Electron main owns the list and the selection. The page draws them
- * and sends each key of `switcher.flow` as a command: the arrow keys → and ← move the selection, the release of the
- * modifiers and Return pick it, a click picks an item, and Escape closes the switcher. Each item shows the icon of the
- * widget on its colour, as an item of the dock does, with the same Lucide loader (`LucideIcon` of `look-icon.tsx`). The
- * title and the chip value of the selection show under the tiles (`switcher.provisional`).
- * @module @berberine/shell/switcher
- */
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { z } from 'zod'
@@ -17,7 +6,6 @@ import { defaultGlyph, iconKey, LucideIcon } from '../main-widget/look-icon.tsx'
 import '../scroll-thumb.ts'
 import './switcher.css'
 
-/** One state message of Electron main, parsed again at this boundary. */
 const MessageSchema = z.object({
   session: z.number(),
   items: z.array(z.object({ slug: z.string(), title: z.string(), value: z.string(), look: LookSchema.optional(), docked: z.boolean() })),
@@ -26,7 +14,6 @@ const MessageSchema = z.object({
 type SwitcherMessage = z.infer<typeof MessageSchema>
 type SwitcherItem = SwitcherMessage['items'][number]
 
-/** The bridge of the bar preload in the switcher page. */
 interface SwitcherBridge {
   onState(listener: (message: unknown) => void): () => void
   step(session: number, step: 1 | -1): void
@@ -40,13 +27,10 @@ declare global {
   }
 }
 
-/** The look of an item from an older Host with no look: the default glyph in the text colour on the muted fill of the skin, as in the dock. */
 const fallbackLook = (item: SwitcherItem): Look => ({ icon: { glyph: defaultGlyph(item.title, item.slug) }, color: 'var(--dsw-alias-interactive-bg-hover-solid)', foreground: 'var(--dsw-alias-label-primary)' })
 
-/** The modifiers that the next key can have (`switcher.settings`). The release of the last one picks the selection. */
 const MODIFIERS: readonly string[] = ['Control', 'Alt', 'Shift', 'Meta']
 
-/** One tile: the icon on the colour of the widget, and a dot for a widget in the dock. */
 function Tile({ item, selected, session }: { item: SwitcherItem, selected: boolean, session: number }) {
   const look = item.look ?? fallbackLook(item)
   const fallback = defaultGlyph(item.title, item.slug)
@@ -62,7 +46,6 @@ function Tile({ item, selected, session }: { item: SwitcherItem, selected: boole
   )
 }
 
-/** The tiles and the caption of the selection. Each key goes to Electron main as a command of the open that it shows. */
 function Switcher() {
   const [state, setState] = useState<SwitcherMessage>({ session: 0, items: [], selected: 0 })
   const current = useRef(state)
@@ -85,7 +68,6 @@ function Switcher() {
       else return
       event.preventDefault()
     }
-    // The release: the key-up of the last held modifier.
     const onKeyUp = (event: KeyboardEvent): void => {
       const { session, items } = current.current
       if (items.length === 0 || !MODIFIERS.includes(event.key)) return

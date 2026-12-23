@@ -1,29 +1,10 @@
 #!/usr/bin/env node
-/**
- * Ratcheted Tier-1 slop gate for berberine product code (`berberine/`, `apps/desktop/src/berberine-*.ts`),
- * desktop berberine specs (`apps/desktop/tests/berberine-*.ts`), and check scripts (`tools/`).
- *
- * Enforces R1-R8 against `tools/slop-baseline.json`:
- *   R1  Scoped oxlint across product code, widget templates/seeds, desktop specs, and tools/*.mjs
- *   R2  File size (<=400 lines) and function size (<=80 lines) ceilings; existing monoliths locked at net-zero growth
- *   R3  jscpd cross-file duplication ceilings for product code and tools/*.mjs
- *   R4  Type escapes (`as any`, `as unknown`, `@ts-ignore`/`@ts-expect-error`) and unannotated silent catches
- *   R5  Module-level mutable singletons in `berberine/<pkg>/src/` and test reflection/global backdoors
- *   R6  Cross-package dynamic-import test hacks in `apps/desktop/tests/`
- *   R7  `CLAUDE.md` byte size and max single-line length budget (target <=20 KB, <=300 chars/line)
- *   R8  Inline `data:text/html` UI freeze in product code
- *
- * Usage:
- *   node tools/slop-check.mjs                    # verify against tools/slop-baseline.json (exit 0 or 1)
- *   node tools/slop-check.mjs --ratchet          # shrink baseline values downward only; fails on regressions
- *   node tools/slop-check.mjs --write-baseline   # write fresh baseline (initial setup only)
- *   node tools/slop-check.mjs --root <dir>       # run against another repository root (for unit tests)
- */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { commentFailures, missingForComments } from './comment-lint/slop-rule.mjs'
 
 const DEFAULT_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SKIP_DIRS = new Set(['node_modules', 'lib', 'dist', '.desktop-build'])
@@ -62,7 +43,6 @@ function parseArgs(argv) {
   return opts
 }
 
-/** Resolve a binary from `<root>/node_modules/.bin`, falling back to the script's repo or main git worktree. */
 function resolveBin(root, name) {
   const candidates = [root, DEFAULT_ROOT, process.cwd()]
   for (const base of candidates) {
@@ -106,7 +86,6 @@ function readdirList(dir, predicate) {
   return readdirSync(dir).filter(predicate).map((name) => join(dir, name))
 }
 
-/** Find functions exceeding `MAX_FN_LINES` using brace-depth tracking. */
 function measureLongFunctions(rel, lines) {
   const found = {}
   if (isTestFile(rel)) return found
@@ -354,8 +333,13 @@ function buildRatchetedBaseline(current, previous) {
   }
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  const { missing, stop } = missingForComments(opts.root)
+  if (stop !== undefined) {
+    console.error(`slop-check: FAIL (1 violation):\n  - ${stop}`)
+    process.exit(1)
+  }
   const scope = collectScope(opts.root)
   const baselinePath = join(opts.root, 'tools', 'slop-baseline.json')
 
@@ -377,7 +361,7 @@ function main() {
   }
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
   const { failures, improvements } = evaluateAgainstBaseline(metrics, baseline, hitLines)
-  const allFailures = [...lintFailures, ...failures]
+  const allFailures = [...lintFailures, ...failures, ...(missing.length === 0 ? await commentFailures(opts.root) : [])]
 
   if (allFailures.length > 0) {
     console.error(`slop-check: FAIL (${allFailures.length} violation${allFailures.length === 1 ? '' : 's'}):`)
@@ -396,4 +380,4 @@ function main() {
   }
 }
 
-main()
+await main()

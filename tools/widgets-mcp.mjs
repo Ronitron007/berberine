@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the MCP server for widgets (unit widget.mcp).
- * It boots the CLI host (web profile) on a free loopback port and, with the MCP SDK client, checks:
- * widget_list names sample, widget_call add adds 1, widget_changes shows the change with `by` set
- * to the agent, a request with an Origin header gets 403, a request with no token gets 401, and a
- * bad token gets 401. It also checks the token file mode.
- * Modes (spec modes): the instructions line, berberine_modes with interact, create, window, and memory, the settings file
- * read at each call (an unparseable file turns no mode off), a guide for each mode, and no source for sample.
- * One way to make a widget (agent_library.guide.one_way): the guide of the mode create has the host half and the page
- * (tools/widgets-mcp-page-guide.mjs), widget_template gives six files, and the old key modes.library does nothing.
- * The mode window (window_manager.tools): window_get of sample gives the window data of the hello frame, with chosen.
- * window_set of the layer changes the window frame, and the agent value is not in chosen. An agent change of a field
- * that the route set takes only that field out of chosen. x and y of a locked window give window-locked, also with locked
- * false in the call, and after window_set unlocks it, they move it. window_set minimises and restores sample. A
- * resizable test widget changes its size while it is locked. A turned-off or removed slug gives no-window. A size for
- * sample gives not-resizable. Both tools treat main as a slug that does not exist. With "window": false in the settings file, window_get and window_set give mode-off.
- * window_set refuses the old field shown, and a minimised sample gives its image (tools/widgets-mcp-window-state.mjs).
- * widget_screenshot of main gives unknown-widget, and of sample screenshot-unavailable or no-window: a CLI host has no Electron main.
- * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
- * registers in the host, and a widget_call replay that gives one call record. The mode memory: tools/widgets-mcp-notes.mjs.
- * contract.returns: tools/widgets-mcp-returns.mjs. agent_fixes.answers: tools/widgets-mcp-answers.mjs. widget_turn_on of a widget that does not start: tools/widgets-mcp-reach.mjs.
- * Prints `widgets-mcp: pass` and exits 0 only when every check passes. Run `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createWriteStream, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -46,7 +23,6 @@ import { describeChecks } from './widgets-definition-checks.mjs'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
-// The SDK client is a devDependency of @berberine/mcp; resolve it from there.
 const requireFromMcp = createRequire(join(ROOT, 'berberine/mcp/package.json'))
 const { Client, StreamableHTTPClientTransport } = await import(pathToFileURL(requireFromMcp.resolve('@modelcontextprotocol/client')).href)
 
@@ -55,7 +31,6 @@ const home = join(work, 'home')
 const logPath = join(work, 'host.log')
 const results = []
 let child
-/** The host cookie of the token URL, for the window route and the events route. */
 let cookie = ''
 
 function check(name, ok, detail = '') {
@@ -63,7 +38,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${detail}`}`)
 }
 
-/** A token request challenge (widget_phase2.mcp_port): 16 random bytes as base64url. */
 const challenge = () => randomBytes(16).toString('base64url')
 
 function freePort() {
@@ -76,8 +50,6 @@ function freePort() {
     })
   })
 }
-
-// ---- inspector: the Loader lookup of tools/widgets-runtime.mjs ----
 
 function cdpSession(url) {
   return new Promise((resolve, reject) => {
@@ -129,7 +101,6 @@ async function connectInspector(inspectPort) {
     functionDeclaration: 'function () { if (this.length !== 1) throw new Error("Loader instances " + this.length); globalThis.__mcpCheck = { loader: this[0] } }',
   })
   return {
-    /** Evaluate an async function body in the host; `mc` is the check scratch object. */
     async run(body) {
       const reply = await session.send('Runtime.evaluate', { expression: pinnedExpression(`(async (mc) => { ${body} })(globalThis.__mcpCheck)`), awaitPromise: true, returnByValue: true })
       return reply.result.value
@@ -138,10 +109,6 @@ async function connectInspector(inspectPort) {
   }
 }
 
-/**
- * Call the real /mcp prefix route handler in the host with a fake socket address
- * (fence.non_loopback_bind): a LAN peer is not practical in a check.
- */
 const CALL_ROUTE = `
   const fiber = mc.loader.ctx.plugin({ name: 'widgets-mcp-check', inject: ['webServer'], apply(ctx) { mc.ctx = ctx } })
   await fiber
@@ -199,7 +166,6 @@ async function startHost(port) {
   cookie = login.headers.getSetCookie().map((line) => line.split(';')[0]).join('; ')
 }
 
-/** One request over node:http, which can set any Host header. Gives the status. */
 function rawHttp(url, headers, payload = '') {
   return new Promise((resolve, reject) => {
     const req = httpRequest(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...headers } }, (res) => { res.resume(); resolve(res.statusCode) })
@@ -208,7 +174,6 @@ function rawHttp(url, headers, payload = '') {
   })
 }
 
-/** Unit check of the fence predicates (fence.non_loopback_bind, fence.host_userinfo): a real LAN socket is not practical here. */
 async function predicateChecks() {
   const mod = await import(pathToFileURL(join(ROOT, 'berberine/mcp/lib/index.js')).href)
   const addr = mod.isLoopbackAddress
@@ -225,19 +190,16 @@ async function predicateChecks() {
     typeof host === 'function' ? JSON.stringify([...goodHosts, ...badHosts].map((h) => [h, host(h)])) : 'not exported')
 }
 
-/** One change of the window data through POST /api/widget-windows/<slug>, as Electron main sends it for the operator. */
 async function windowRoute(base, slug, change) {
   const answer = await fetch(`${base}/api/widget-windows/${slug}`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(change) })
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/** One action of the main widget through its call route, as the panel calls it, with the host cookie. */
 async function mainRoute(base, action, args) {
   const answer = await fetch(`${base}/api/widgets/main/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ action, args }) })
   return { status: answer.status, body: await answer.json().catch(() => null) }
 }
 
-/** Open GET /api/widgets/events and keep its frames. `next` waits for a frame that `test` takes. */
 async function openEvents(base) {
   const controller = new AbortController()
   const answer = await fetch(`${base}/api/widgets/events`, { headers: { cookie, accept: 'text/event-stream' }, signal: controller.signal })
@@ -272,7 +234,6 @@ async function openEvents(base) {
   }
 }
 
-/** Parse the JSON body of one tool answer. */
 function body(result) {
   if (result.structuredContent !== undefined) return result.structuredContent
   try { return JSON.parse(result.content?.[0]?.text ?? 'null') } catch { return null }
@@ -286,7 +247,6 @@ async function main() {
   await predicateChecks()
   await startHost(port)
 
-  // The bundles load after the URL prints; wait for the /mcp route.
   let tokenAnswer
   for (let i = 0; i < 60; i += 1) {
     tokenAnswer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Check Agent', challenge: challenge() }) })
@@ -314,7 +274,6 @@ async function main() {
     const window = ['widget_turn_on', 'window_get', 'window_set']
     check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get, window_set, and widget_turn_on, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
 
-    // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'To use Berberine, call berberine_modes, widget_guide with mode interact, and widget_list together. If your client loads tools on demand, load those you need in one request. Before another mode, call berberine_modes first, then its guide. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value it shares. Listen only when the user must answer you through a widget: call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again at once with since set to the returned cursor. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
     const modesTool = listed.find((tool) => tool.name === 'berberine_modes')
     check('berberine_modes has readOnlyHint and takes no arguments', modesTool?.annotations?.readOnlyHint === true && Object.keys(modesTool?.inputSchema?.properties ?? {}).length === 0, JSON.stringify(modesTool))
@@ -333,7 +292,6 @@ async function main() {
         && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set', 'widget_turn_on']) && windowMode?.guide?.args?.mode === 'window',
       JSON.stringify(modes?.modes))
 
-    // The settings file is read at each call: an unparseable file turns no mode off, and the error is reported.
     mkdirSync(join(home, 'berberine'), { recursive: true })
     writeFileSync(settingsFile, '{ "modes": { "create": fal')
     const broken = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
@@ -360,17 +318,14 @@ async function main() {
       JSON.stringify(off?.modes))
     const offTools = (await client.listTools()).tools.map((tool) => tool.name).sort()
     check('the create tools stay listed when create is off', JSON.stringify(offTools) === JSON.stringify(tools), JSON.stringify(offTools))
-    // agent_library.guide.one_way: an old key modes.library stays valid, and it does nothing.
     writeFileSync(settingsFile, JSON.stringify({ modes: { library: false } }))
     const oldKey = body(await client.callTool({ name: 'berberine_modes', arguments: {} }))
     check('an old key modes.library false is valid: each mode stays on, and berberine_modes has no mode library',
       oldKey?.settingsError === undefined && oldKey?.modes?.every((mode) => mode.on === true) === true && !(oldKey?.modes ?? []).some((mode) => mode.name === 'library'), JSON.stringify(oldKey))
     rmSync(settingsFile)
     const onTemplate = body(await client.callTool({ name: 'widget_template', arguments: { slug: 'mcp-check', title: 'MCP check', brief: { summary: 'A counter', needs: ['a count'] } } }))
-    // The client of the SDK throws for a tool that the server does not list, and an older client gives isError.
     const retiredTool = await client.callTool({ name: 'library_template', arguments: { slug: 'mcp-check' } }).catch((error) => ({ isError: true, thrown: String(error?.message ?? error) }))
     check('the tool library_template is gone', retiredTool.isError === true, retiredTool.thrown ?? JSON.stringify(body(retiredTool)))
-    // skins.agents: the comment of page/styles.css names each colour token of the base sheet, and the error text class.
     const sheet = onTemplate?.files?.find((file) => file.path === 'page/styles.css')?.text ?? ''
     const comment = /\/\* The skin tokens[\s\S]*?\*\//u.exec(sheet)?.[0] ?? ''
     const tokens = [...readFileSync(new URL('../berberine/shell/page.css', import.meta.url), 'utf8').matchAll(/^ {2}--color-([a-z0-9-]+):/gmu)].map(([, name]) => name)
@@ -387,7 +342,6 @@ async function main() {
     check('widget_guide gives a different guide for each mode: interact has the requestId and cursor rules, create has the widget API',
       iText !== '' && cText !== '' && iText !== cText && /requestId/.test(iText) && /widget_changes/.test(iText) && /cursor/.test(iText) && !iText.includes('interface WidgetContext') && cText.includes('interface WidgetContext'),
       `interact ${String(iText.length)} characters, create ${String(cText.length)} characters`)
-    // commit_at_end.author.text: the create guide says that a mutation stores its state one time, and the types say it too.
     check('widget_guide with mode create says that a mutation stores its state one time, at the end, and that a throw or a timeout stores nothing',
       cText.includes('A mutation stores its state one time, when its handler ends.') && cText.includes('If the handler throws or runs past its limit, the call stores nothing.')
         && cText.includes('The state of this call: the stored state with the changes of this call.') && cText.includes('Write the state outside a call, for example from a timer.'),
@@ -439,8 +393,6 @@ async function main() {
     const error = body(unknown)?.error
     check('a tool error gives code, message, and nextStep', unknown.isError === true && error?.code === 'unknown-widget' && typeof error.message === 'string' && typeof error.nextStep === 'string', JSON.stringify(error))
 
-    // window_manager.tools: widget_screenshot on a CLI host. main is a slug that does not exist. A CLI host has no
-    // Electron main, so sample has no window to capture.
     const screenshotTool = listed.find((tool) => tool.name === 'widget_screenshot')
     check('widget_screenshot has readOnlyHint and takes a slug', screenshotTool?.annotations?.readOnlyHint === true && screenshotTool?.inputSchema?.properties?.slug?.type === 'string', JSON.stringify(screenshotTool))
     const mainShot = await client.callTool({ name: 'widget_screenshot', arguments: { slug: 'main' } })
@@ -469,7 +421,6 @@ async function main() {
   check('a request with no token gets 401', noToken.status === 401, String(noToken.status))
   const badToken = await raw({ authorization: 'Bearer not-a-token' })
   check('a bad token gets 401', badToken.status === 401, String(badToken.status))
-  // fetch cannot set Host; node:http can.
   const auth = { authorization: `Bearer ${String(token)}` }
   const badHost = await rawHttp(`${base}/mcp`, { ...auth, host: 'evil.example' }, initialize)
   check('a request whose Host is not loopback gets 403', badHost === 403, String(badHost))
@@ -481,7 +432,6 @@ async function main() {
   const tokenWithOrigin = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://evil.example' }, body: JSON.stringify({ agent: 'x' }) })
   check('POST /mcp/token with an Origin header gets 403', tokenWithOrigin.status === 403, String(tokenWithOrigin.status))
 
-  // fence.non_loopback_bind: the real route handler, in the host, with a fake peer address.
   const inspector = await connectInspector(inspectPort)
   let peers
   try {
@@ -492,7 +442,6 @@ async function main() {
   check('the route handler refuses a peer 192.168.1.5 with 403 on /mcp and /mcp/token', peers?.lanMcp === 403 && peers?.lanToken === 403, JSON.stringify(peers))
   check('the route handler lets a peer ::ffff:127.0.0.1 through (/mcp 401 with no token, /mcp/token 200)', peers?.mappedMcp === 401 && peers?.mappedToken === 200, JSON.stringify(peers))
 
-  // token.unbounded: the file keeps the newest 64 agents; the oldest token is dropped.
   const more = []
   for (let i = 0; i < 64; i += 1) {
     const answer = await fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: `cap-${String(i)}`, challenge: challenge() }) })
@@ -511,12 +460,6 @@ async function main() {
   await reachCrashPart({ connect: () => newClient({ base, challenge, Client, StreamableHTTPClientTransport }), openInspector: () => connectInspector(inspectPort), body, check, main: (action, args) => mainRoute(base, action, args), host: () => child, start: () => startHost(port), work: join(work, 'reach-crash') }).then(() => startHost(port)).then(() => tracePart({ home, base, challenge, Client, StreamableHTTPClientTransport, check, openInspector: () => connectInspector(inspectPort), host: () => child, start: () => startHost(port) }))
 }
 
-/**
- * window_manager.tools: the mode window on sample. window_get gives the window data of the hello frame. An agent layer
- * changes the window frame and stays out of chosen. An agent change of a field of the operator takes it out of chosen. A
- * lock refuses a move until a separate window_set unlocks the window. A size gives not-resizable. main is a slug that
- * does not exist. "window": false in the settings file gives mode-off.
- */
 async function windowPart(client, base, settingsFile) {
   const tool = async (name, args) => {
     const answer = await client.callTool({ name, arguments: args })
@@ -540,7 +483,6 @@ async function windowPart(client, base, settingsFile) {
         && !layer.body.window.chosen.includes('layer') && !frame.window.chosen.includes('layer') && JSON.stringify(afterLayer.chosen) === '[]',
       JSON.stringify({ answer: layer.body, frame, afterLayer }))
 
-    // window_manager.agent_choices: an agent changes a field that the operator chose, and only that field leaves chosen.
     await windowRoute(base, 'sample', { layer: 'top', x: 200, y: 150 })
     const routeLock = await windowRoute(base, 'sample', { locked: true })
     const taken = await tool('window_set', { slug: 'sample', layer: 'normal' })
@@ -548,7 +490,6 @@ async function windowPart(client, base, settingsFile) {
       JSON.stringify(routeLock.body?.window?.chosen) === '["layer","locked","x","y"]' && !taken.isError && taken.body?.window?.layer === 'normal' && JSON.stringify(taken.body.window.chosen) === '["locked","x","y"]',
       JSON.stringify({ route: routeLock, taken: taken.body }))
 
-    // locked_window_moves_by_agent: a lock of the operator or of an agent stops a move, also with locked false in the same call.
     const unlockAndMove = { slug: 'sample', locked: false, x: 400, y: 300 }
     const moves = [await tool('window_set', { slug: 'sample', x: 400, y: 300 }), await tool('window_set', unlockAndMove)]
     const afterMoves = (await tool('window_get', { slug: 'sample' })).body?.window
@@ -564,7 +505,6 @@ async function windowPart(client, base, settingsFile) {
     await minimisePart(tool, base, events)
     await resizablePart(tool, base)
 
-    // not_resizable_next_step_misleads: a size with the layer changes no field, and the next step says so.
     const size = await tool('window_set', { slug: 'sample', width: 400, height: 250, layer: 'top' })
     const afterSize = (await tool('window_get', { slug: 'sample' })).body?.window
     check('a size and the layer for sample give not-resizable, change no field, and the next step says that the call changed no field',
@@ -605,11 +545,9 @@ async function windowPart(client, base, settingsFile) {
   }
 }
 
-/** The slugs of the test widgets of {@link awaitPart}. */
 const AWAIT_A = 'await-a'
 const AWAIT_B = 'await-b'
 
-/** In-host setup of {@link awaitPart}: two test widgets, each in its own fiber, and a timer of the second one. */
 const AWAIT_SETUP = `
   const A = ${JSON.stringify(AWAIT_A)}
   const B = ${JSON.stringify(AWAIT_B)}
@@ -639,10 +577,6 @@ const AWAIT_SETUP = `
   return mc.w.list().map((w) => w.slug)
 `
 
-/**
- * turn_delivery.acceptance: widget_await on a CLI host, for each row that needs no desktop app. The page is the call
- * route with the host cookie, so its changes have by "page".
- */
 async function awaitPart(client, base, token, agentId) {
   const tool = async (name, args) => {
     const answer = await client.callTool({ name, arguments: args })
@@ -664,7 +598,6 @@ async function awaitPart(client, base, token, agentId) {
   try {
     const slugs = await inspector.run(AWAIT_SETUP)
     const listening = () => inspector.run('return mc.w.listening()')
-    /** Start a wait and give it once its listener is in place, so the event of the case lands during a held wait. */
     const holdWait = async (args) => {
       const idle = await listening()
       const wait = timed('widget_await', args)
@@ -675,21 +608,18 @@ async function awaitPart(client, base, token, agentId) {
     check('the await test widgets register', Array.isArray(slugs) && slugs.includes(AWAIT_A) && slugs.includes(AWAIT_B), JSON.stringify(slugs))
     const idle = await listening()
 
-    // The description of widget_await in tools/list.
     const awaitTool = (await client.listTools()).tools.find((item) => item.name === 'widget_await')
     check('widget_await has readOnlyHint, takes since, slugs, kinds, actions, excludeSelf, and timeoutMs, and its description names kinds ["call"] with actions and looping on timeout with the returned cursor',
       awaitTool?.annotations?.readOnlyHint === true && ['since', 'slugs', 'kinds', 'actions', 'excludeSelf', 'timeoutMs'].every((key) => key in (awaitTool.inputSchema?.properties ?? {}))
         && awaitTool.description.includes('set kinds to ["call"] and actions to its name') && /call widget_await in a loop/.test(awaitTool.description) && /since/.test(awaitTool.description),
       JSON.stringify({ description: awaitTool?.description, schema: awaitTool?.inputSchema }))
 
-    // A write lands before the wait starts, after the cursor.
     const before = await cursor()
     await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-poke-1' })
     const early = await timed('widget_await', { since: before, slugs: [AWAIT_A], timeoutMs: 2000 })
     check('a write before the wait starts gives changed at once', early.body?.status === 'changed' && early.ms < 1000 && early.body.changes.some((change) => change.kind === 'state' && change.action === 'poke'),
       JSON.stringify({ ms: early.ms, body: early.body }))
 
-    // The submit writes two times and ends ok, during a held wait with no kinds filter.
     const submitWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 5000 })
     const submitted = await tool('widget_call', { slug: AWAIT_A, action: 'submit', requestId: 'await-submit-1' })
     const submitHeld = await submitWait.wait
@@ -699,7 +629,6 @@ async function awaitPart(client, base, token, agentId) {
         && submitHeld.body.changes[1].rev === submitted.body?.rev,
       JSON.stringify({ held: submitWait.held, submitted: submitted.body, ms: submitHeld.ms, body: submitHeld.body }))
 
-    // A submit calls w.update and then throws.
     const failCursor = await cursor()
     const failWait = await holdWait({ since: failCursor, slugs: [AWAIT_A], kinds: ['state'], actions: ['fail'], timeoutMs: 1500 })
     const failed = await tool('widget_call', { slug: AWAIT_A, action: 'fail', requestId: 'await-fail-1' })
@@ -713,7 +642,6 @@ async function awaitPart(client, base, token, agentId) {
       failWait.held && failHeld.body?.status === 'timeout' && failHeld.ms >= 1400,
       JSON.stringify({ held: failWait.held, ms: failHeld.ms, body: failHeld.body }))
 
-    // A mutation that calls no w.update ends.
     const noWriteCursor = await cursor()
     const noWrite = await tool('widget_call', { slug: AWAIT_A, action: 'noWrite', requestId: 'await-nowrite-1' })
     const noWriteAll = await tool('widget_await', { since: noWriteCursor, slugs: [AWAIT_A], timeoutMs: 1000 })
@@ -722,7 +650,6 @@ async function awaitPart(client, base, token, agentId) {
         { slug: AWAIT_A, kind: 'call', action: 'noWrite', by: 'agent', outcome: 'ok' }]),
       JSON.stringify(noWriteAll.body))
 
-    // A timer of the same widget writes during a held wait.
     const timerWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: 5000 })
     await inspector.run(`await mc.w.update(${JSON.stringify(AWAIT_A)}, (s) => ({ ...s, n: s.n + 1 }), { by: 'await-timer' })`)
     const timerHeld = await timerWait.wait
@@ -730,7 +657,6 @@ async function awaitPart(client, base, token, agentId) {
       timerWait.held && timerHeld.body?.status === 'changed' && timerHeld.ms < 1500 && JSON.stringify(shape(timerHeld.body.changes)) === JSON.stringify([{ slug: AWAIT_A, kind: 'state', by: 'await-timer' }]),
       JSON.stringify({ held: timerWait.held, ms: timerHeld.ms, body: timerHeld.body }))
 
-    // The timer of a second widget writes.
     await inspector.run('mc.stopB(); mc.startB()')
     const otherWait = await tool('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 800 })
     const timerAny = await tool('widget_await', { since: otherWait.body?.cursor, timeoutMs: 800 })
@@ -739,8 +665,6 @@ async function awaitPart(client, base, token, agentId) {
       otherWait.body?.status === 'timeout' && timerAny.body?.status === 'changed' && timerAny.body.changes.every((change) => change.slug === AWAIT_B && change.kind === 'state' && change.by === 'await-timer'),
       JSON.stringify({ otherWait: otherWait.body, timerAny: shape(timerAny.body?.changes) }))
 
-    // turn_delivery.tool.place: during a held wait on the first widget, a second widget writes 1100 times, more than the
-    // 1000 records of the log. Then a submit of the first widget ends.
     const writeB = (count) => inspector.run(`const started = Date.now(); for (let i = 0; i < ${String(count)}; i += 1) await mc.w.update(${JSON.stringify(AWAIT_B)}, (s) => ({ n: s.n + 1 }), { by: 'await-burst' }); return Date.now() - started`)
     const burstWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], kinds: ['call'], actions: ['submit'], timeoutMs: 40_000 })
     const burstMs = await writeB(1100)
@@ -749,7 +673,6 @@ async function awaitPart(client, base, token, agentId) {
     check('during a held wait on the first widget, 1100 writes of a second widget and then a submit of the first widget give changed with the call record of the submit, not reset',
       burstWait.held && !burstSubmit.isError && burstHeld.body?.status === 'changed' && JSON.stringify(shape(burstHeld.body.changes)) === JSON.stringify([{ slug: AWAIT_A, kind: 'call', action: 'submit', by: 'agent', outcome: 'ok' }]),
       JSON.stringify({ held: burstWait.held, burstMs, ms: burstHeld.ms, body: burstHeld.body }))
-    // The same burst with no change of the first widget: the time limit is longer than the burst.
     const quietLimit = Math.max(3000, burstMs * 2 + 2000)
     const quietWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], timeoutMs: quietLimit })
     const quietBurstMs = await writeB(1100)
@@ -759,7 +682,6 @@ async function awaitPart(client, base, token, agentId) {
       quietWait.held && quietBurstMs < quietLimit && quietHeld.body?.status === 'timeout' && quietHeld.ms >= quietLimit - 100 && quietNext.body?.status === 'timeout',
       JSON.stringify({ held: quietWait.held, quietLimit, quietBurstMs, ms: quietHeld.ms, body: quietHeld.body, next: quietNext.body }))
 
-    // An agent writes and waits with excludeSelf.
     const selfWait = await holdWait({ since: await cursor(), slugs: [AWAIT_A], excludeSelf: true, timeoutMs: 5000 })
     await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-self-1' })
     await pause(400)
@@ -769,7 +691,6 @@ async function awaitPart(client, base, token, agentId) {
       selfWait.held && pageStatus === 200 && selfHeld.body?.status === 'changed' && selfHeld.ms >= 400 && selfHeld.body.changes.length > 0 && selfHeld.body.changes.every((change) => change.by === 'page'),
       JSON.stringify({ ms: selfHeld.ms, changes: shape(selfHeld.body?.changes) }))
 
-    // A call ends busy.
     const busyCursor = await cursor()
     const busyWait = await holdWait({ since: busyCursor, slugs: [AWAIT_A], kinds: ['call'], actions: ['quick'], timeoutMs: 2000 })
     const slow = tool('widget_call', { slug: AWAIT_A, action: 'slow', requestId: 'await-slow-1' })
@@ -783,7 +704,6 @@ async function awaitPart(client, base, token, agentId) {
         && JSON.stringify(shape(busyAll.body?.changes).filter((change) => change.slug === AWAIT_A).map((change) => `${change.kind}:${change.action}`)) === JSON.stringify(['state:slow', 'call:slow']),
       JSON.stringify({ quick: quick.body?.error?.code, wait: busyHeld.body, all: shape(busyAll.body?.changes) }))
 
-    // The review of turn.call_record: a replay of a requestId gives no second call record.
     const replayCursor = await cursor()
     const firstRun = await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-replay-1' })
     const replay = await tool('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-replay-1' })
@@ -792,8 +712,6 @@ async function awaitPart(client, base, token, agentId) {
       !firstRun.isError && replay.body?.replayed === true && replayAll.body?.status === 'changed' && replayAll.body.changes.length === 1 && replayAll.body.changes[0].outcome === 'ok',
       JSON.stringify({ first: firstRun.body, replay: replay.body, all: replayAll.body }))
 
-    // changed_cursor_untested: a consumer chain against a writer. Each next wait starts from the cursor of the result
-    // before, also of a changed result. Each record of the first widget must arrive one time, in order, with no reset.
     const chainStart = await cursor()
     await inspector.run(`
       const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -828,7 +746,6 @@ async function awaitPart(client, base, token, agentId) {
     await installedAwait(tool, base, holdWait, shape)
     await returnsPart({ tool, check, dir: join(work, 'returns-check') })
 
-    // No change in the time limit.
     const quiet = await timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], timeoutMs: 500 })
     const next = await tool('widget_await', { since: quiet.body?.cursor, slugs: [AWAIT_A], timeoutMs: 200 })
     const tooLong = await tool('widget_await', { since: quiet.body?.cursor, timeoutMs: 45_001 })
@@ -836,13 +753,11 @@ async function awaitPart(client, base, token, agentId) {
       quiet.body?.status === 'timeout' && quiet.ms >= 450 && typeof quiet.body.cursor === 'string' && /widget_await.*since/.test(quiet.body.nextStep ?? '') && next.body?.status === 'timeout' && tooLong.isError && tooLong.body?.error?.code === 'invalid-args',
       JSON.stringify({ quiet, next: next.body, tooLong: tooLong.body }))
 
-    // A cursor from before a host start: a cursor of another epoch.
     const epoch = String(quiet.body?.cursor ?? '').split(':')[0]
     const old = await timed('widget_await', { since: `${epoch === 'deadbeef' ? 'feedface' : 'deadbeef'}:1`, timeoutMs: 2000 })
     check('a cursor from before a host start gives reset at once with a cursor for now and a nextStep to call widget_list', old.body?.status === 'reset' && old.ms < 1000 && String(old.body.cursor).startsWith(`${epoch}:`) && /widget_list/.test(old.body.nextStep ?? ''),
       JSON.stringify({ ms: old.ms, body: old.body }))
 
-    // The client closes during a wait.
     const closer = new Client({ name: 'widgets-mcp-await-close', version: '0.0.0' })
     await closer.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } }))
     const abandoned = closer.callTool({ name: 'widget_await', arguments: { since: await cursor(), slugs: [AWAIT_A], kinds: ['program'], timeoutMs: 45_000 } }).catch((error) => String(error))
@@ -854,7 +769,6 @@ async function awaitPart(client, base, token, agentId) {
     await Promise.race([abandoned, pause(1000)])
     check('a close of the client during a wait removes the listener: the count returns to its value before the wait', held === idle + 1 && after === idle, JSON.stringify({ idle, held, after }))
 
-    // A widget_call during a held wait of the same agent.
     const heldCall = timed('widget_await', { since: await cursor(), slugs: [AWAIT_A], kinds: ['program'], timeoutMs: 2000 })
     await pause(200)
     const during = await timed('widget_call', { slug: AWAIT_A, action: 'poke', requestId: 'await-during-1' })
@@ -871,10 +785,8 @@ async function awaitPart(client, base, token, agentId) {
   }
 }
 
-/** The slug of the installed test widget of {@link installedAwait}. */
 const AWAIT_INSTALLED = 'await-c'
 
-/** turn_delivery.acceptance: a reload and a Turn off of an installed widget during a held wait. */
 async function installedAwait(tool, base, holdWait, shape) {
   const template = legacyTemplate(AWAIT_INSTALLED, 'Await C')
   const dir = join(work, AWAIT_INSTALLED)
@@ -903,10 +815,6 @@ async function installedAwait(tool, base, holdWait, shape) {
   await installedSlugCases({ tool, holdWait, cursor, kinds, check, slug: AWAIT_INSTALLED, dir, offCursor: offHeld.body?.cursor, turnOn: () => mainRoute(base, 'turnOn', { slug: AWAIT_INSTALLED }) })
 }
 
-/**
- * turn_delivery.ends: a Turn off of the row @berberine/mcp during a held wait ends the wait in at most 2 s with the tool
- * error server-stopped, and its listener goes. Then the row turns on again.
- */
 async function mcpOffPart(base) {
   const inspector = await connectInspector(inspectPort)
   try {
@@ -950,10 +858,6 @@ async function mcpOffPart(base) {
   }
 }
 
-/**
- * window_manager.agent_minimise on sample: window_set of minimised changes the window frame, also while the window is
- * locked, and takes the choice of the operator out of chosen.
- */
 async function minimisePart(tool, base, events) {
   const set = (minimised) => tool('window_set', { slug: 'sample', minimised })
   const frameOf = (test) => events.next((item) => item.type === 'window' && item.slug === 'sample' && test(item.window))
@@ -978,13 +882,8 @@ async function minimisePart(tool, base, events) {
   await windowRoute(base, 'sample', { locked: false })
 }
 
-/** The slug of the resizable test widget of {@link resizablePart}. */
 const RESIZABLE_SLUG = 'mcp-window'
 
-/**
- * window_manager.tools on a resizable test widget, which widget_install installs from the legacy template with
- * window { resizable: true }. A lock of the route does not stop a size of an agent (window_manager.provisional).
- */
 async function resizablePart(tool, base) {
   const template = legacyTemplate(RESIZABLE_SLUG, 'MCP window')
   const dir = join(work, RESIZABLE_SLUG)
@@ -1018,7 +917,6 @@ async function resizablePart(tool, base) {
     JSON.stringify(routeSize.body?.window?.chosen) === '["locked","width","height"]' && !resized.isError && afterResize?.width === 600 && afterResize.height === 400 && JSON.stringify(afterResize.chosen) === '["locked"]',
     JSON.stringify({ routeSize, resized: resized.body, afterResize }))
 
-  // widget_reach.errors: a slug that is turned off gives widget-off, and a removed slug gives no-window, as the route gives it.
   const listed = async (want) => {
     for (let i = 0; i < 100; i += 1) {
       const row = (await tool('widget_list', {})).body?.widgets?.find((widget) => widget.slug === RESIZABLE_SLUG)

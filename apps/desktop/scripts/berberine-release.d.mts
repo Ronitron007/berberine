@@ -1,4 +1,3 @@
-/** Product version and macOS bundle build declared by berberine. */
 export interface BerberineRelease {
   version: string
   build: number

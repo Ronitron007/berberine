@@ -4,9 +4,6 @@ import { MinusIcon, PlusIcon } from "lucide-react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.press_type`: one closed NumberInput on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), a
-// number with step buttons, limits, and a unit. The props are ours (`ui_sdk.surface`).
-
 export interface NumberInputProps {
   /** The label. It is also the accessible name. */
   label: string;

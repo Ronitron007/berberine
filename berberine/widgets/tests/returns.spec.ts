@@ -1,4 +1,3 @@
-/** contract.returns: the output types in `describe()`, and the warning for a result that does not match them. */
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,7 +15,6 @@ const TYPES: WidgetReturns = { returns: { get: { $ref: '#/$defs/State' }, put: {
 const folders: string[] = []
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
 
-/** A bundle folder, as an install writes it. Without `types`, it is a bundle from before contract.returns. */
 function bundle(types: unknown): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'berberine-returns-')))
   folders.push(folder)
@@ -26,7 +24,6 @@ function bundle(types: unknown): string {
   return folder
 }
 
-/** Register the widget `one` from its bundle, in the plugin row of an agent widget. */
 async function install(types: unknown, put: WidgetAction<unknown>['handler']): Promise<void> {
   const code = await import(/* @vite-ignore */ pathToFileURL(join(bundle(types), 'index.js')).href) as { register: (owner: Context, def: WidgetDef<unknown>) => unknown }
   const actions: WidgetAction<unknown>[] = [
@@ -48,7 +45,6 @@ async function install(types: unknown, put: WidgetAction<unknown>['handler']): P
 }
 
 const call = (action: string, requestId?: string): Promise<unknown> => ctx.widgets.call('one', action, {}, { caller: 'agent', ...(requestId === undefined ? {} : { requestId }) })
-/** Writes `{ n: 2 }`, and gives `result`. */
 const writes = (result: unknown): WidgetAction<unknown>['handler'] => async (_args, w) => { await w.update(() => ({ n: 2 })); return result }
 
 describe('contract.returns in the runtime', () => {
@@ -75,7 +71,6 @@ describe('contract.returns in the runtime', () => {
     expect(await call('put', 'r1')).toEqual(answer)
     expect(ctx.widgets.get('one')).toMatchObject({ rev: rev + 1, data: { n: 2 } })
     expect(ctx.widgets.changes(cursor).changes.map(({ kind, outcome }) => [kind, outcome])).toEqual([['state', undefined], ['call', 'ok']])
-    // A retry gives the stored answer, with the same warning, and does not run the handler again.
     expect(await call('put', 'r1')).toEqual({ ...answer, replayed: true })
     expect(put).toHaveBeenCalledTimes(1)
   })

@@ -36,7 +36,6 @@ export const WithShortcut: Story = { args: { text: 'Send', shortcut: 'mod+enter'
   await userEvent.hover(canvas.getByRole('button', { name: 'Send' }))
   await waitFor(async () => { await expect(screen.getByRole('tooltip')).toBeVisible() }, { timeout: 3000 })
 } }
-/** The wrong use: the tooltip steps aside, and the field keeps its name and its typing. */
 export const OnAField: Story = {
   args: { text: 'The name of the note', children: <Input aria-label="Name" /> },
   beforeEach: () => {

@@ -1,14 +1,3 @@
-/**
- * The icon of the detail as a button (spec `dock`, part `dock.look.panel`): the icon square of the widget at 40 points
- * opens one popover with the icon picker, the colour picker, and Reset. The popover part and the pickers load in lazy
- * chunks, so the start load of the panel holds neither UI SDK, nor the names of the icon set, nor `react-colorful`.
- * Each pick calls the action `setLook` of main with the slug and the changed field, and Reset calls `resetLook`, which
- * deletes both choices, so the look of the definition comes back. The answer shows at once, and the next answer of the
- * query `widgets` replaces it. A refusal of the runtime, such as `bad-look` for a glyph of three letters, shows in the
- * popover. The calls run one after the other. Reset first shows the icon picker, so a colour that waits in the colour
- * picker goes first, and Reset wins.
- * @module @berberine/shell/main-widget/look-popover
- */
 import { lazy, Suspense, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { RotateCcw } from 'lucide-react'
@@ -24,13 +13,10 @@ const Popover = lazy(() => import('../ui/popover.tsx').then((module) => ({ defau
 const IconPicker = lazy(() => import('./look-pickers.tsx').then((module) => ({ default: module.IconPicker })))
 const ColorPicker = lazy(() => import('./look-pickers.tsx').then((module) => ({ default: module.ColorPicker })))
 
-/** The answer of `setLook` and `resetLook` of main: the look after the write. */
 const LookAnswerSchema = z.object({ slug: z.string(), look: LookSchema })
 
-/** The size of the icon square of the detail (`dock.look.panel`). */
 const DETAIL_ICON = 40
 
-/** The pickers, the switch between them, Reset, and the refusal of the last call. */
 function LookPanel({ name, look, busy, error, onPick, onReset }: {
   name: string
   look: Look
@@ -62,10 +48,6 @@ function LookPanel({ name, look, busy, error, onPick, onReset }: {
   )
 }
 
-/**
- * The icon button of the detail and its popover. `open` opens the popover when the detail opens, for Change look of
- * the menu of a row. `onChanged` runs the refresh of the tab after each call that worked.
- */
 export function LookButton({ widget, open, onChanged }: { widget: Widget, open: boolean, onChanged: () => void }) {
   const call = useCall()
   const [busy, setBusy] = useState(false)

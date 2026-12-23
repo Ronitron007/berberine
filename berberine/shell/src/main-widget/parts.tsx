@@ -1,8 +1,3 @@
-/**
- * The small parts of the Widgets tab: the status badge, the state viewer, and the actions list. The component set
- * `berberine-main@1` gives each one to a program, and the widget row uses them.
- * @module @berberine/shell/main-widget/parts
- */
 import { JsonView, collapseAllNested, defaultStyles } from 'react-json-view-lite'
 import 'react-json-view-lite/dist/index.css'
 import type { Action, Status } from './schema.ts'
@@ -14,7 +9,6 @@ const STATUS_TEXT: Record<Status['kind'], string> = {
   'turned-off': 'Off',
 }
 
-/** The detail of a status, for the tooltip of its badge. */
 export function statusDetail(status: Status): string {
   switch (status.kind) {
     case 'live': return 'The widget runs.'
@@ -24,7 +18,6 @@ export function statusDetail(status: Status): string {
   }
 }
 
-/** The status badge: a dot and one word. The tone follows the kind. */
 export function StatusPill({ status }: { status: Status }) {
   return (
     <span className="brnem-status" data-kind={status.kind} data-brne="status" title={statusDetail(status)}>
@@ -34,7 +27,6 @@ export function StatusPill({ status }: { status: Status }) {
   )
 }
 
-// The light structure classes of react-json-view-lite stay. The colors come from the DSH tokens in main.css.
 const jsonStyles = {
   ...defaultStyles,
   container: 'brnem-json',
@@ -52,10 +44,6 @@ const jsonStyles = {
   collapsedContent: `${defaultStyles.collapsedContent} brnem-json-icon`,
 }
 
-/**
- * The state viewer: the state JSON, with each level that folds and unfolds. The fields of the top level show with no
- * braces around them, and each value below them starts folded. A click on a field name also folds and unfolds it.
- */
 export function StateView({ data }: { data: unknown }) {
   if (data === null || typeof data !== 'object' || Object.keys(data).length === 0) {
     return <code className="brnem-json brnem-json-scalar" data-brne="state-viewer">{data === undefined ? 'undefined' : JSON.stringify(data)}</code>
@@ -89,7 +77,6 @@ function typeName(schema: JsonSchema | undefined): string {
   return schema.type ?? 'any'
 }
 
-/** One line for the JSON Schema of the args of an action, for example `by: number, note?: string`. */
 export function argsSummary(args: unknown): string {
   if (args === null || typeof args !== 'object') return 'no args'
   const schema = args as JsonSchema
@@ -99,14 +86,12 @@ export function argsSummary(args: unknown): string {
   return fields.length === 0 ? 'no args' : fields.join(', ')
 }
 
-/** A timeout for people: `30 s`, `1.5 s`, `2 min`. */
 export function formatMs(ms: number): string {
   if (ms >= 60_000 && ms % 60_000 === 0) return `${String(ms / 60_000)} min`
   if (ms >= 1000) return `${String(Math.round(ms / 100) / 10)} s`
   return `${String(ms)} ms`
 }
 
-/** The actions list: the name, the kind, the args, and the timeout of each action. */
 export function ActionListView({ actions }: { actions: Action[] }) {
   if (actions.length === 0) return <span className="text-muted-foreground">No actions</span>
   return (

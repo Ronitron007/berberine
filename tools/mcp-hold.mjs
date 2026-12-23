@@ -1,22 +1,9 @@
 #!/usr/bin/env node
-/**
- * Host-free check of the held-call helper of the unit `turn.hold` (`turn_delivery.hold`). It loads the built
- * `berberine/mcp/lib/index.js`, which exports `hold`, `ServerStoppedError`, and `serverStopped`, and runs each row of
- * `turn_delivery.acceptance` whose check is this script:
- * - each of the four events (the end function, the time limit, an abort of the request, the stop) ends the round, and
- *   the helper gives that event. After each event, the request signal, the stop signal, and the combined signal that
- *   the helper gives to `watch` have no abort listener of the helper, and the timer of the round is gone;
- * - the stop with a `nextStep` gives `server-stopped` with that next step, and with no `nextStep`, the entry of
- *   `NEXT_STEP`.
- * The abort listeners are counted with `getEventListeners` of `node:events`. Run `build:artifacts` before it.
- * Prints `mcp-hold: pass` and exits 0 only when every check passes.
- */
 import { getEventListeners } from 'node:events'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
-/** A time limit that no case except the timeout case reaches. A timer that stays keeps the process alive this long. */
 const LONG_MS = 60_000
 const SHORT_MS = 30
 
@@ -41,13 +28,8 @@ if (failures.length > 0) {
 }
 
 const aborts = (signal) => getEventListeners(signal, 'abort').length
-/** The count of the timers of this process. Each case compares it with its own count from before. */
 const timers = () => process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length
 
-/**
- * Run one round. `trigger` gets the end function and the two controllers, and makes one event. The result has the
- * event or the error, the listener counts during and after the round, the timer counts, and the disposer runs.
- */
 async function round(trigger, { timeoutMs = LONG_MS, nextStep } = {}) {
   const request = new AbortController()
   const stop = new AbortController()
@@ -80,7 +62,6 @@ async function round(trigger, { timeoutMs = LONG_MS, nextStep } = {}) {
   return { event, error, before, during, after, disposed }
 }
 
-/** Check the listener and timer counts of one round. */
 function checkClean(name, result) {
   const { before, during, after, disposed } = result
   check(`${name}: the helper had one abort listener and one timer during the round`,
@@ -109,7 +90,6 @@ check('stop: the helper throws ServerStoppedError with the event stop',
   stopped.error instanceof ServerStoppedError && stopped.error.event === 'stop' && stopped.event === undefined, String(stopped.event ?? stopped.error))
 checkClean('stop', stopped)
 
-// The end function called again after the end, and a second event after the end, change nothing.
 const twice = await round(({ end, stop }) => {
   end()
   end()
@@ -118,7 +98,6 @@ const twice = await round(({ end, stop }) => {
 check('end then stop: the helper gives end', twice.event === 'end' && twice.error === undefined, String(twice.event ?? twice.error))
 checkClean('end then stop', twice)
 
-// A signal that aborted before the round ends it at once, with no listener and no timer.
 for (const [name, which, expect] of [['stop before the round', 'stop', 'stop'], ['abort before the round', 'request', 'abort']]) {
   const request = new AbortController()
   const stop = new AbortController()
@@ -135,7 +114,6 @@ for (const [name, which, expect] of [['stop before the round', 'stop', 'stop'], 
     result === expect && !watched && timers() === before && aborts(request.signal) === 0 && aborts(stop.signal) === 0, String(result))
 }
 
-// The end function called inside watch: the round ends, and the disposer that watch gives still runs.
 {
   let disposed = 0
   const before = timers()
@@ -153,7 +131,6 @@ for (const [name, which, expect] of [['stop before the round', 'stop', 'stop'], 
     event === 'end' && disposed === 1 && timers() === before, JSON.stringify({ event, disposed }))
 }
 
-// The stop gives the tool error server-stopped with the next step of the tool, else the entry of NEXT_STEP.
 const OWN_STEP = 'Call kit_request again with { id }.'
 const withStep = await round(({ stop }) => stop.abort(), { nextStep: OWN_STEP })
 const withStepAnswer = withStep.error instanceof ServerStoppedError ? serverStopped(withStep.error) : undefined

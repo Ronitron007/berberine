@@ -5,9 +5,6 @@ import { clsx } from "clsx";
 
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.base`: one closed Toggle on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), a button that
-// stays pressed. The props are ours (`ui_sdk.surface`).
-
 export type ToggleProps = {
   /** What is on while the button is pressed. It stays the same in both states. */
   label: string;

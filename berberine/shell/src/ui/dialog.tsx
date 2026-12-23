@@ -4,12 +4,6 @@ import { Dialog as DialogRoot, DialogBackdrop, DialogClose, DialogContent, Dialo
 
 import { clsx } from "clsx";
 
-// berberine `ui_sdk.controls`: one closed Dialog on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). A button opens a
-// modal box with a title and the children. The open state is in the part, so a host write does not open the box. The
-// props are ours, and no UI SDK part or prop goes out (`ui_sdk.surface`). The classes use the token map of page.css
-// (`ui_sdk.theme`). The keys and the focus are those of UI SDK: Escape, the close button, and a press on the backdrop
-// close the box, and the focus goes back to the button.
-
 export interface DialogProps {
   /** The text of the button that opens the box. */
   label: string;

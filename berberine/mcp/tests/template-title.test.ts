@@ -1,5 +1,3 @@
-// templateFiles puts the whole title in src/index.ts as one string literal (spec `agent_library.guide.one_way`).
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/template-title.test.ts
 import { transform } from 'esbuild'
 import { describe, expect, it } from 'vitest'
 import { templateFiles } from '../src/creation.ts'

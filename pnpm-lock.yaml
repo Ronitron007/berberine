@@ -243,6 +243,9 @@ importers:
       aws4:
         specifier: 1.13.2
         version: 1.13.2
+      css-tree:
+        specifier: 3.2.1
+        version: 3.2.1
       diff:
         specifier: ^9.0.0
         version: 9.0.0

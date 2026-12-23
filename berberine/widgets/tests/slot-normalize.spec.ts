@@ -1,15 +1,7 @@
-/**
- * The normalizer of slot state (composable slot, unit `slot.host`, `src/composable/normalize.ts` and `rename.ts`): the
- * flat state of the prototype becomes the nested state of the contract, the rename of `Toggle` to `OnOff` reads the text
- * as OpenUI Lang does (a whole identifier before `(`, never in a string), and a second pass changes nothing. The checks
- * here are pure: the check of each drawing is a stub, so a case shows what `normalize` does with its verdict.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import { describe, expect, it } from 'vitest'
 import { normalize, renameToggle } from '../src/composable/index.ts'
 import type { Check, FlatState, SlotState } from '../src/composable/index.ts'
 
-/** The stored state of Lab before the upgrade (U0 export, `state-lab.json`): flat, with `Toggle(` in its open drawing. */
 const LAB: FlatState = {
   values: { speed: 0.3830357142857143, angle: 0, distance: 1.5433409436834093, gravity: 1, law: 'real', twin: 0.41762628424657533, dust: 0, time: 1, arrows: false, areas: false, path: true },
   drawings: [
@@ -30,7 +22,6 @@ const LAB: FlatState = {
   readings: { outcome: 'crash', shape: 'none', year: '-' },
 }
 
-/** A stub check: a text passes when it has no `Toggle(` and no `nope`. */
 const stub = (text: string): Check => {
   const errors = [...(text.includes('Toggle(') ? ['unknown-component: Toggle'] : []), ...(text.includes('nope') ? ['there is no port "nope"'] : [])]
   return { ok: errors.length === 0, errors }

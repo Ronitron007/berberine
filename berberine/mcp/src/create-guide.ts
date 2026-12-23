@@ -1,9 +1,3 @@
-/**
- * The guide of the mode `create` (spec `agent_library.guide.one_way`): one guide for the host half and the page of a
- * widget. It has no OpenUI guide: the cut section about the program is in `berberine/mcp/widget/openui-intro.md`, and no
- * tool gives it. Version B of `kit_matching` leaves out each text about parts, a brief, and needs.
- * @module @berberine/mcp/create-guide
- */
 import { ALLOWED_TEXT } from './page-gate.ts'
 
 const STEP1 = '1. Call widget_template with a slug, a title, and a brief: { summary, needs }. summary says what the widget is. needs has one non-empty line for each component. The answer has src/index.ts, the five files of page/, the parts that fit, and the props of the best part for each need that has a match. Without a brief, you get no files.'
@@ -11,7 +5,6 @@ const STEP1_B = '1. Call widget_template with a slug and a title. The answer has
 const STEP4 = '4. Build your component in page/library.tsx from the parts of the widget kit. Then change PROGRAM in src/index.ts to match its name, props, and query.'
 const STEP4_B = '4. Build your component in page/library.tsx. Then change PROGRAM in src/index.ts to match its name, props, and query.'
 
-/** The text about the parts of the widget kit. Version B has none of it. */
 const KIT = `## Build from the widget kit
 
 Reuse these controls for consistent behaviour. Write your own only when none fits.
@@ -186,12 +179,6 @@ Its warnings: the body has no height, the content is wider than the window, and 
 When an installed page fails two times in 60 s, its window shows the shared page with a notice.
 `
 
-/**
- * The guide text.
- * @param types The text of `widget.d.ts`.
- * @param names The file names of the parts of the widget kit, without `.tsx`.
- * @param askFirst The switch Ask first of `kit_matching`. `false` is version B.
- */
 export function createGuideText(types: string, names: readonly string[], askFirst: boolean | undefined): string {
   const versionB = askFirst === false
   const kit = versionB ? '' : KIT.replace('@@NAMES@@', () => [...names].sort().join(', '))

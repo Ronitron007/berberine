@@ -1,8 +1,3 @@
-/**
- * Legacy `widgets.json` parsing, `widgetsDomain` row validation, and atomic staging/no-overwrite
- * backup publication (`perf_storage.migrate`).
- * @module @berberine/widgets/storage-legacy
- */
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { link, open, readdir, readFile, rename, unlink } from 'node:fs/promises'
@@ -10,35 +5,18 @@ import { dirname, join } from 'node:path'
 import { widgetsDomain } from './index.ts'
 import { WidgetsStorageError } from './storage-writer.ts'
 
-/** Prefix for divergent legacy snapshots preserved when a legacy writer overlaps cutover. */
 const CONFLICT_PREFIX = 'widgets.json.conflict-'
 
-/**
- * Prefix of the file that holds the legacy bytes during a cutover. It stays on disk until the cutover
- * is settled, so a stage file that a start finds means that an earlier cutover did not end.
- */
 const STAGE_PREFIX = 'widgets.json.migrating-'
 
-/** Compute lowercase hex SHA-256 of raw file bytes. */
 export function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
-/**
- * List any unresolved `widgets.json.conflict-*` files in `storageDir`.
- * @param storageDir - Directory holding `widgets.db` and legacy snapshots.
- * @returns sorted absolute paths of unresolved conflict files.
- */
 export async function findLegacyConflicts(storageDir: string): Promise<string[]> {
   return filesWithPrefix(storageDir, CONFLICT_PREFIX)
 }
 
-/**
- * List the `widgets.json.migrating-*` files of cutovers that did not end. The caller holds the writer
- * lock, so no other migration owns them.
- * @param storageDir - Directory holding `widgets.db` and legacy snapshots.
- * @returns sorted absolute paths of the stage files.
- */
 export async function findAbandonedStages(storageDir: string): Promise<string[]> {
   return filesWithPrefix(storageDir, STAGE_PREFIX)
 }
@@ -53,26 +31,14 @@ async function filesWithPrefix(storageDir: string, prefix: string): Promise<stri
   }
 }
 
-/** Record tables of the `widgets` unit, in import order. */
 export const WIDGET_TABLES = ['state', 'program', 'requests', 'windows'] as const
 
-/** One record table name of the `widgets` unit. */
 export type WidgetTable = (typeof WIDGET_TABLES)[number]
 
-/** Validated `widgets.json` tables. Absent legacy tables default to empty objects. */
 export interface LegacyDocument {
   tables: Record<WidgetTable, Record<string, unknown>>
 }
 
-/**
- * Parse and validate `widgets.json` before SQLite is opened or created.
- * Older version-1 profiles may omit newer tables such as `windows`; absent tables read as empty,
- * matching `@deepseek-ai/dsh-storage-json`. Every present row is validated against its owning
- * `widgetsDomain` schema.
- * @param jsonPath - Path of `widgets.json`, for diagnostics.
- * @param bytes - Raw file bytes.
- * @returns validated table records ready for import.
- */
 export function parseLegacyWidgets(jsonPath: string, bytes: Buffer): LegacyDocument {
   const untouched = 'widgets.db was not created and widgets.json was not renamed.'
   let parsed: unknown
@@ -116,16 +82,6 @@ export function parseLegacyWidgets(jsonPath: string, bytes: Buffer): LegacyDocum
   return { tables: out }
 }
 
-/**
- * Move `jsonPath` to `backupPath` without ever overwriting an existing backup or unlinking a
- * replacement file written by an overlapping legacy writer.
- *
- * Atomically renames `jsonPath` to a unique staging name, then settles that stage with
- * {@link settleStagedBackup}.
- * @param jsonPath - Committed legacy `widgets.json`.
- * @param backupPath - Destination backup path (`widgets.json.migrated`).
- * @param committedSha256 - SHA-256 hex digest of the exact source bytes committed to SQLite.
- */
 export async function publishLegacyBackup(jsonPath: string, backupPath: string, committedSha256: string): Promise<void> {
   if (existsSync(backupPath)) throw backupExistsError(jsonPath, backupPath)
   const stagePath = join(dirname(jsonPath), `${STAGE_PREFIX}${process.pid}-${randomUUID()}`)
@@ -138,19 +94,6 @@ export async function publishLegacyBackup(jsonPath: string, backupPath: string, 
   await settleStagedBackup(jsonPath, stagePath, backupPath, committedSha256)
 }
 
-/**
- * End the cutover of one stage file. The steps can run again after a stop at any point.
- *
- * Verifies that the staged bytes match `committedSha256`, publishes `backupPath` with an atomic
- * no-overwrite operation (`link`, falling back to `open('wx')` + `writeFile` + `sync`), and removes the
- * stage last. Divergent staged bytes become a conflict file. When a legacy writer published a different
- * `widgets.json` after the staging rename, the stage stays, so each start throws `legacy-conflict` until
- * that file is moved aside.
- * @param jsonPath - Path of the legacy `widgets.json`.
- * @param stagePath - Stage file from this call or from a cutover that did not end.
- * @param backupPath - Destination backup path (`widgets.json.migrated`).
- * @param committedSha256 - SHA-256 hex digest of the exact source bytes committed to SQLite.
- */
 export async function settleStagedBackup(
   jsonPath: string,
   stagePath: string,
@@ -203,12 +146,6 @@ async function linkOrCopy(jsonPath: string, stagePath: string, backupPath: strin
   }
 }
 
-/**
- * Put a stage back at `jsonPath`. When `jsonPath` exists with other bytes, keep that file and move the
- * stage to a conflict file.
- * @param jsonPath - Path of the legacy `widgets.json`.
- * @param stagePath - Stage file to put back.
- */
 export async function restoreStage(jsonPath: string, stagePath: string): Promise<void> {
   try {
     await link(stagePath, jsonPath)
@@ -223,12 +160,6 @@ export async function restoreStage(jsonPath: string, stagePath: string): Promise
   await unlink(stagePath)
 }
 
-/**
- * Move a stage to a `widgets.json.conflict-*` file, which refuses each start until it is moved aside.
- * @param jsonPath - Path of the legacy `widgets.json`, for the folder.
- * @param stagePath - Stage file to keep.
- * @returns path of the conflict file.
- */
 export async function preserveAsConflict(jsonPath: string, stagePath: string): Promise<string> {
   const conflictPath = join(dirname(jsonPath), `${CONFLICT_PREFIX}${Date.now()}-${randomUUID().slice(0, 8)}`)
   await rename(stagePath, conflictPath)

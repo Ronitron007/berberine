@@ -1,8 +1,3 @@
-/**
- * The right-click menu of a row of the Widgets tab (spec main_widget, part main_widget.widgets.list). Each row has its
- * own layer, so a menu inside a row would be under the rows below it.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'

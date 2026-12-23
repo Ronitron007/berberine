@@ -1,33 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the HMR guards (unit host.hmr_guards, spec safe_host.hmr in docs/specs/safe-host.md).
- * It ports the cases of the HMR safety spike (`plugins_spike.hmr`) that this unit closes. It boots the CLI host (web
- * profile) on free loopback ports, writes small agent bundles (`berberine-agent-*`) into its work folder, and
- * installs and removes them over the host inspector with the plugin manager, as `widget_install` does after its gates.
- * - dispose-hang: a disposer that never ends. The row fiber has the limit. The remove ends after about 5 s, the row
- *   is quarantined, a no-op `hmr.runExclusive` and the install of another bundle run at once, and the same files show
- *   as failed.
- * - inflight-join: the plugin starts the dispose of its own effect before the unload. The unload waits for a dispose
- *   that ends after 2 s, and a started dispose that never ends has the limit of 5 s.
- * - late-write: a disposer writes the state after 6 s. After the limit, the host refuses the write, and the state of
- *   the next install of the slug does not change.
- * - listener-blame: a `ctx.on` listener of a plain agent row starts a timer that throws a string. A host plugin that is
- *   not an agent row emits the event from its own timer. The string has no stack, so only the blame store of the row
- *   can blame it. At boot, the crash record blames the row with `store`, with its root and hash, and the next host
- *   quarantines the row.
- * - safe-mode: in safe mode, the top-level code and the plugin body of an agent row do not run, its slug shows as off,
- *   and `sample` is live. With no safe mode, both run again.
- * - await-stall: an agent row awaits 6 s in its top-level code at boot, while a host plugin stalls the loop for 3 s.
- *   The native stack module is refused. The slot does not hold the row across the await, so the host lives, and no
- *   record blames the row.
- * - boot-loop-native and boot-loop-blocked: the top-level code of an agent row loops at boot. With the native stack
- *   module, the record blames the row with `native-stack`, and the next host shows its slug as failed. With the module
- *   refused, the loop is a stall of 10 s with no blame.
- * A failed case does not stop the run: each case runs and reports.
- * Environment: WIDGETS_HMR_GUARDS_CASES (comma list) runs only those cases.
- * Prints `widgets-hmr-guards: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -41,7 +12,6 @@ import { pinnedExpression } from './in-host.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const work = await mkdtemp(join(process.env.WIDGETS_HMR_GUARDS_TMP ?? tmpdir(), 'widgets-hmr-guards-'))
-/** Each case has its own DSH_HOME, so the bundles of one case do not load in the next. */
 let home = join(work, 'home')
 let state = join(home, 'berberine')
 function newHome(name) {
@@ -51,7 +21,6 @@ function newHome(name) {
 const logPath = join(work, 'host.log')
 const results = []
 const children = new Set()
-/** safe_host.provisional: the disposer limit. */
 const DISPOSER_LIMIT_MS = 5_000
 const CASE_NAMES = ['dispose-hang', 'inflight-join', 'late-write', 'listener-blame', 'safe-mode', 'await-stall', 'boot-loop-native', 'boot-loop-blocked']
 const CASES = process.env.WIDGETS_HMR_GUARDS_CASES?.split(',').map((name) => name.trim()).filter((name) => name !== '')
@@ -61,7 +30,6 @@ if (unknownCases.length > 0) {
   console.log(`widgets-hmr-guards: fail: unknown case in WIDGETS_HMR_GUARDS_CASES: ${unknownCases.join(', ')} (known: ${CASE_NAMES.join(', ')})`)
   process.exit(1)
 }
-/** True when the Loader row id `row` (with the ids of its parent rows) ends in the row id `id`. */
 const isRow = (row, id) => typeof row === 'string' && (row === id || row.endsWith(`:${id}`))
 
 function check(name, ok, detail = '') {
@@ -69,7 +37,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 800)}`}`)
 }
 
-/** A free loopback port, from the allocator of the kernel. */
 function freePort() {
   return new Promise((resolve, reject) => {
     const server = createServer()
@@ -81,9 +48,6 @@ function freePort() {
   })
 }
 
-// ---- bundles ----
-
-/** Write the agent bundle `berberine-agent-<slug>` with the module text `code`. */
 function bundle(slug, code) {
   const name = `berberine-agent-${slug}`
   const dir = join(work, 'bundles', slug)
@@ -94,7 +58,6 @@ function bundle(slug, code) {
   return { name, dir, slug }
 }
 
-/** The module text of an agent widget `slug` that registers one widget, with `extra` at the end of apply. */
 const widgetCode = (slug, extra = '') => `export const name = 'agent-${slug}'
 export const inject = ['widgets']
 export function apply(ctx) {
@@ -102,8 +65,6 @@ export function apply(ctx) {
   ${extra}
 }
 `
-
-// ---- host process ----
 
 async function startHost(port, inspectPort, { nodeArgs = [], env = {}, waitUrl = true } = {}) {
   mkdirSync(home, { recursive: true })
@@ -150,7 +111,6 @@ async function startHost(port, inspectPort, { nodeArgs = [], env = {}, waitUrl =
   return host
 }
 
-/** Connect to the host inspector. `run(body)` evaluates an async function body with `wc` = { loader, ctx }. */
 async function inspector(host) {
   const targets = await (await fetch(`http://127.0.0.1:${String(host.inspectPort)}/json/list`)).json()
   const socket = new WebSocket(targets[0].webSocketDebuggerUrl)
@@ -166,7 +126,6 @@ async function inspector(host) {
     else if (message.result?.exceptionDetails) item.reject(new Error(message.result.exceptionDetails.exception?.description ?? 'evaluate failed'))
     else item.resolve(message.result)
   })
-  // A host that dies during a call ends the call with an error, so the case reports and the next case runs.
   socket.addEventListener('close', () => {
     for (const item of waiting.values()) item.reject(new Error('the inspector connection closed: the host ended'))
     waiting.clear()
@@ -184,10 +143,6 @@ async function inspector(host) {
   return { run, close: () => socket.close() }
 }
 
-/**
- * Run `body` in the host with a time limit, outside the hmr transaction of host work in flight.
- * @returns `{ ms, value }`, `{ ms, timeout: true }`, or `{ ms, threw }`.
- */
 const timed = (ins, body, ms) => ins.run(`
   const t0 = Date.now()
   const hmr = wc.ctx.get('hmr')
@@ -211,7 +166,6 @@ const readState = (file) => { try { return JSON.parse(readFileSync(join(state, f
 const clearState = () => { for (const file of ['crash.json', 'quarantine.json', 'provisional.json']) rmSync(join(state, file), { force: true }) }
 const alive = (host) => host.child.exitCode === null && host.child.signalCode === null
 
-/** The module hook that refuses the native stack module, as on Electron with no build for Electron. */
 function blockNativeArgs() {
   const block = join(work, 'block-native.mjs')
   writeFileSync(block, [
@@ -225,7 +179,6 @@ function blockNativeArgs() {
   return ['--import', pathToFileURL(block).href]
 }
 
-/** Write a host bundle with the row id `id`: a plugin that is not an agent row. */
 function hostBundle(id, code) {
   const dir = join(work, 'bundles', id)
   mkdirSync(dir, { recursive: true })
@@ -260,7 +213,6 @@ async function main() {
       check('dispose-hang: hmr.runExclusive runs at once after the limit', noop.value === 'ran' && noop.ms < 3_000, JSON.stringify(noop))
       const next = await install(ins, other, 30_000)
       check('dispose-hang: the next install works', next.value === 'applied' && await waitFor(async () => await ins.run('return globalThis.__hmrGuardsOther') === 'ran', 10_000), JSON.stringify(next))
-      // The same files again: the quarantine holds them, so the slug shows as failed and the module does not load.
       await install(ins, hang, 30_000)
       const failed = await waitFor(async () => (await host.widgets()).some((w) => w.slug === 'hang' && typeof w.failed === 'string' && w.failed.includes('did not end')), 20_000)
       check('dispose-hang: the same files show as failed', failed, JSON.stringify(await host.widgets()))
@@ -273,7 +225,6 @@ async function main() {
   cases.push(['listener-blame', async () => {
     newHome('listener-blame')
     const listen = bundle('listen', "export const name = 'agent-listen'\nexport function apply(ctx) {\n  ctx.on('hmr-guards/ping', () => { setTimeout(() => { throw 'listen threw a string' }, 10) })\n}\n")
-    // A host plugin, not an agent row, emits the event from its own timer, so the listener runs outside the agent code.
     const pinger = bundle('pinger', "export const name = 'hmr-guards-pinger'\nexport const inject = ['timer']\nexport function apply(ctx) { ctx.interval(() => { ctx.emit('hmr-guards/ping') }, 500) }\n")
     const pingerId = 'hmr-guards-pinger'
     writeFileSync(join(pinger.dir, 'package.json'), JSON.stringify({ name: pingerId, version: '1.0.0', private: true, type: 'module', exports: './index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }, null, 2))
@@ -287,7 +238,6 @@ async function main() {
     } finally {
       await host.stop()
     }
-    // The pinger goes in last, in a host that has no inspector session at the crash.
     host = await startHost(port, inspectPort)
     try {
       const ins = await inspector(host)
@@ -363,7 +313,6 @@ export function apply() { appendFileSync(${JSON.stringify(marks)}, 'apply\\n') }
     newHome('inflight-join')
     const marks = join(work, 'inflight-marks')
     const readMarks = () => existsSync(marks) ? readFileSync(marks, 'utf8').split('\n').filter((line) => line !== '') : []
-    // The plugin starts the dispose of its own effects before the unload: one ends after 2 s, one never ends.
     const slow = bundle('slow', `import { appendFileSync } from 'node:fs'
 export const name = 'agent-slow'
 export function apply(ctx) {
@@ -396,14 +345,11 @@ export function apply(ctx) {
     newHome('late-write')
     const marks = join(work, 'late-marks')
     const readMarks = () => existsSync(marks) ? readFileSync(marks, 'utf8').split('\n').filter((line) => line !== '') : []
-    // A disposer that writes the state after 6 s: after the limit of 5 s, the host refuses the write.
-    // The disposer keeps the service that it got in apply: Cordis already refuses `ctx.widgets` of an inactive context.
     const late = bundle('late', widgetCode('late', `const widgets = ctx.widgets
   ctx.effect(() => async () => {
     await new Promise((resolve) => setTimeout(resolve, 6000))
     try { await widgets.update('late', (s) => ({ ...s, late: true })); appendFileSync(${JSON.stringify(marks)}, 'late wrote\\n') } catch (error) { appendFileSync(${JSON.stringify(marks)}, 'late refused ' + String(error?.code) + ' ' + String(error?.message).split('\\n')[0] + '\\n') }
   }, 'late: writes after 6 s')`).replace("export const name", "import { appendFileSync } from 'node:fs'\nexport const name"))
-    // The next install: other files and another name, with the same slug.
     const next = bundle('late-next', widgetCode('late'))
     const host = await startHost(port, inspectPort)
     try {
@@ -423,9 +369,6 @@ export function apply(ctx) {
 
   cases.push(['await-stall', async () => {
     newHome('await-stall')
-    // The reviewer replay of `slot_spans_awaits`: an agent row awaits 6 s in its top-level code. During the wait, a host
-    // plugin that is not an agent row stalls the event loop for 3 s. The slot does not hold the agent row across the
-    // await, so the stall has no widget in the slot and its limit is 10 s. The native stack module is refused.
     const waiter = bundle('waiter', `globalThis.__hmrGuardsWaiting = true
 await new Promise((resolve) => setTimeout(resolve, 6000))
 globalThis.__hmrGuardsWaiting = false
@@ -465,9 +408,6 @@ export function apply() {
     }
   }])
 
-  // A loop in the top-level code of an agent row at boot. With the native stack module (the dev host), the record blames
-  // the row with `native-stack`, and the next host shows the slug as failed. With the module refused (as on Electron),
-  // the loop is a stall with no blame after 10 s.
   for (const variant of ['native', 'blocked']) {
     cases.push([`boot-loop-${variant}`, async () => {
       newHome(`boot-loop-${variant}`)

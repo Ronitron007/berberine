@@ -4,9 +4,6 @@ import { clsx } from "clsx";
 
 import { nothing } from "./slot.ts";
 
-// berberine `kit_components.facts_records`: one key number. It is plain markup: UI SDK has no control for it. The Stat of
-// the catalog `shadcn-widgets@1` draws with it, so it loads no UI SDK (`ui_sdk.lazy`).
-
 export interface StatProps {
   /** What the number counts, such as "Steps". It takes one line. */
   label: string;

@@ -1,12 +1,3 @@
-/**
- * The look popover of the detail of main (spec `dock`, part `dock.look.panel`, unit main.rows), with a host stub that
- * records each call. The popover opens at once, as Change look of the menu of a row opens it. The glyph field takes a
- * glyph of two graphemes, such as `किA`, because the runtime decides, and a refusal of the runtime (`bad-look`) shows in
- * the popover (`glyph_field.max_length` of the review of #344).
- * Reset within the 250 ms wait of the colour picker sends the waiting colour first and `resetLook` after it, so the
- * reset colour stays (`reset.flush_pick`).
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
@@ -31,7 +22,6 @@ afterEach(() => {
 const look = { icon: { glyph: 'S' }, color: '#595ac0', foreground: '#f3f0e6' }
 const widget = { slug: 'sample', title: 'Sample', status: { kind: 'live' }, agent: false, look }
 
-/** Mount the icon button with its popover open, with a host stub that records each call and answers with `answer(name, args)`. */
 function mount(answer = (name, args) => ({ ok: true, slug: args.slug, look })) {
   const calls = []
   const tools = { callTool: ({ name, arguments: args }) => { calls.push({ name, args }); return Promise.resolve({ content: [], structuredContent: answer(name, args) }) } }
@@ -43,7 +33,6 @@ function mount(answer = (name, args) => ({ ok: true, slug: args.slug, look })) {
   return { node, calls }
 }
 
-/** Show the picker `kind` of the popover, and wait for its lazy chunk. The tab of the Tabs part reacts to a press. */
 async function openPicker(kind) {
   await vi.waitFor(() => { if (document.querySelector('[data-brne="look-panel"]') === null) throw new Error('no popover yet') })
   act(() => { document.querySelector(`[data-picker="${kind}"]`).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })) })
@@ -52,7 +41,6 @@ async function openPicker(kind) {
   return document.querySelector(`[data-brne="${marker}"]`)
 }
 
-/** Type `text` into a field as one input event, as React sees a change of a controlled field. */
 function type(field, text) {
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
   act(() => {

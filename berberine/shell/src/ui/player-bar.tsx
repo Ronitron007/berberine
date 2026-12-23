@@ -9,9 +9,6 @@ import { clockText } from "./clock-text.ts";
 import { useGesture } from "./slider-gesture.ts";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.content`: one closed PlayerBar on the Slider of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`). The props are ours (`ui_sdk.surface`).
-
 export interface PlayerBarProps {
   /** What plays, such as "Morning news". A screen reader reads it. It does not show. */
   label: string;
@@ -55,8 +52,6 @@ const WAIT = 1500;
 function useSeek(position: number, length: number | null, onSeek: (position: number) => void) {
   const { moving, move, hold, ends } = useGesture();
   const [jump, setJump] = useState<{ to: number; from: number; length: number | null } | null>(null);
-  // An old position can still come after the jump. It is nearer to the old place than to the new one. Another length is
-  // another sound.
   if (jump !== null && (jump.length !== length || Math.abs(position - jump.to) <= Math.abs(position - jump.from))) setJump(null);
   useEffect(() => {
     if (jump === null) return;
@@ -83,7 +78,6 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
   const total = length === null ? "–" : clockText(Math.floor(length));
   const fixed = disabled || length === null || length === 0;
   const time = (text: string, widest: string, name: string) => (
-    // The widest text holds the width, so the track does not jump. The thumb tells the time to a screen reader.
     <span aria-hidden={!fixed} data-widest={widest} className="shrink-0 text-[11px] tabular-nums text-muted-foreground before:invisible before:block before:h-0 before:content-[attr(data-widest)] last:text-end" data-brne={name}>{text}</span>
   );
   return (
@@ -99,7 +93,6 @@ function Scrubber({ shown, seek, move, hold, ends, length, skip, disabled }: Scr
         format={(at) => `${clockText(Math.floor(at))} of ${total}`}
         onValueChange={(next) => { move(next); }}
         onValueCommit={(next) => {
-          // The length went away during a drag, such as for the next sound.
           if (fixed) move(null);
           else seek(next);
         }}

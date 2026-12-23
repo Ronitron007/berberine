@@ -1,23 +1,8 @@
-/**
- * Write the OpenUI guide of the component set `shadcn-widgets@1` to `dist/guide.md`
- * (`widget_phase2.creation.tools`). The MCP tool `widget_guide` serves this file, so the guide
- * always matches the components that the shell renders.
- *
- * The prompt of lang-core is written for a chat reply. The guide replaces its preamble and removes
- * the steps `@ToAssistant` and `@OpenUrl`, because the shell only records them. The sections
- * "Interactive Filters" and "Forms" of lang-core teach `SelectItem`, `FormControl`, and `Form`,
- * which the component set does not have. The guide teaches the catalog Select and the value rule
- * of `ui_sdk.value` in their place (`ui_sdk.select`). The build fails when lang-core changes the
- * text that the edits find, when the guide still names a step or a component that it removed, such as TextContent
- * (`kit_in_programs.names`), or when the guide has more than
- * LIMIT characters (`kit_in_programs.guide`, `kit_in_programs.count`).
- */
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { CATALOG_ID, widgetLibrary } from '../src/library.tsx'
 
-/** The most characters of dist/guide.md. */
 const LIMIT = 23_000
 
 const PREAMBLE = 'This guide describes OpenUI Lang, the language of the `program` text of a widget. The shell renders the program in the widget window. Write the program as one string in the widget code.'
@@ -27,7 +12,6 @@ const RULES = [
   'In a widget, the steps @Run, @Set, and @Reset work. A button without an action does nothing.',
 ]
 
-/** The edits: each `find` must occur in the lang-core text. */
 const EDITS: { find: string | RegExp, replace: string }[] = [
   { find: ', @ToAssistant, @OpenUrl', replace: '' },
   {
@@ -45,7 +29,6 @@ const EDITS: { find: string | RegExp, replace: string }[] = [
       '4. When the user changes the Select, $dateRange updates and the Query automatically re-fetches',
     ].join('\n'),
   },
-  // TextContent still works, and the guide teaches Text (`kit_in_programs.names`). OpenUI lists an entry of no group under Other.
   { find: /\n\n### Other\nTextContent\(.*$/m, replace: '' },
   { find: 'TextContent("Saving...")', replace: 'Text("Saving...")' },
   {
@@ -87,7 +70,6 @@ let text = widgetLibrary.prompt({ toolCalls: true, bindings: true, preamble: PRE
 for (const { find, replace } of EDITS) {
   const found = typeof find === 'string' ? text.includes(find) : find.test(text)
   if (!found) throw new Error(`guide: the lang-core prompt has no ${String(find)}; update scripts/guide.ts`)
-  // A function gives the replacement as it is: a `$` in the text is not a replacement pattern.
   text = text.replace(find, () => replace)
 }
 const left = /@ToAssistant|@OpenUrl|ENTIRE response|SelectItem|FormControl|Form\(|TextContent|### Other/.exec(text)
@@ -102,16 +84,12 @@ mkdirSync(join(out, '..'), { recursive: true })
 writeFileSync(out, guide)
 console.log(`guide: wrote ${out} (${String(guide.length)} characters, the limit is ${String(LIMIT)})`)
 
-// Copy the DSH CSS token sheets into dist/tokens/ so packaged page builds resolve them from @berberine/shell
-// without requiring @deepseek-ai/dsh-client-ui-theme/src in the production runtime or page staging node_modules.
-// The sheets come from the devDependency `@deepseek-ai/dsh-client-ui-theme`, which exports `./src/*`.
 const themeStyles = dirname(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-client-ui-theme/src/styles/base.css'))
 const tokensOut = join(import.meta.dirname, '..', 'dist', 'tokens')
 mkdirSync(tokensOut, { recursive: true })
 for (const file of ['base.css', 'design-platform.css']) {
   copyFileSync(join(themeStyles, file), join(tokensOut, file))
 }
-// The berberine token sheet and the shared Tailwind definitions (design.tokens), which page.css imports.
 for (const file of ['berberine-tokens.css', 'glass.css']) {
   copyFileSync(join(import.meta.dirname, '..', 'src', file), join(tokensOut, file))
 }

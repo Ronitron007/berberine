@@ -1,42 +1,5 @@
-/**
- * The eye of the row of sample in the Widgets tab of the panel (spec `dock`, part `dock.eye.rules`, unit main.rows), for
- * the check DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The eye is a toggle button that shows while the pointer is on
- * the row. A real pointer click at its middle minimises a window that is open on screen, and opens a minimised window.
- * After each click, the group of the row, the window, aria-pressed, and the label of the eye match. The note of
- * the first click tells if a real pointer click reaches the eye (`dock.open`). Space on the focused eye toggles it, and
- * the eye keeps the focus. Minimise all and Open all do the same for a group. This module is not a check
- * by itself: the smoke check calls it with its helpers.
- * @module tools/smoke-main-eye
- */
-
-/**
- * The helpers of `tools/smoke-desktop.mjs` that this module uses.
- * @typedef {object} EyeHelpers
- * @property {{ webSocketDebuggerUrl: string }} target - the DevTools target of the page of main.
- * @property {number} deadline - the end of the smoke run, in ms since the epoch.
- * @property {(url: string, expression: string, deadline: number) => Promise<unknown>} evaluate - Runtime.evaluate.
- * @property {(url: string, deadline: number) => Promise<{ close: () => void }>} cdpSession - a DevTools session.
- * @property {(session: object, method: string, params: object) => Promise<unknown>} cdpCall - one DevTools call.
- * @property {(deadline: number, body: string) => Promise<any>} wmMain - runs `body` in Electron main for sample.
- * @property {(target: object, until: number, accept: (value: any) => boolean) => Promise<{ ok: boolean, value: any }>} pollRows
- *   - polls the read of the Widgets tab (`rowsReadExpression` of tools/smoke-main-rows.mjs).
- * @property {(slug: string, want: boolean, until: number) => Promise<boolean | null>} waitWindowShown - polls the window.
- * @property {(line: string) => void} note - writes one line to the log of the run.
- */
-
 const SAMPLE_EYE = '[data-brne=widget-row][data-slug="sample"] [data-brne=eye]'
 
-/**
- * dock.eye.rules: a real pointer click at the middle of the first element at `selector` in the page of main. It scrolls
- * the element into view and sends a mouse move to its middle with Input.dispatchMouseEvent of the DevTools protocol, so
- * the row under the pointer shows its tools (main_widget.widgets.list). Then it reads the element that the hit test of
- * the page finds there, and sends a press and a release, so the click goes through the hit test, as a click of the
- * operator does. Gives `{ x, y, hit, onTarget }`, where `hit` names the element at the point (the `data-brne` of its
- * closest marked element), or `{ failed }`. It sends no click when the hit test finds another element.
- * @param {EyeHelpers} helpers
- * @param {string} selector
- * @param {'left' | 'right'} [button] - the mouse button; right opens the menu of a row.
- */
 export async function pointerClick({ target, deadline, evaluate, cdpSession, cdpCall }, selector, button = 'left') {
   const middle = JSON.parse(String(await evaluate(target.webSocketDebuggerUrl, `JSON.stringify((() => {
     const node = document.querySelector(${JSON.stringify(selector)})
@@ -66,27 +29,17 @@ export async function pointerClick({ target, deadline, evaluate, cdpSession, cdp
   }
 }
 
-/** The row of sample in a read of the Widgets tab. */
 const sampleTile = (value) => value?.rows?.find((item) => item.slug === 'sample')
 
-/** A test of the row of sample: its group, and the action, aria-pressed, label, and title of its eye, with no call that waits. */
 const eyeIs = (group, action, pressed, label) => (value) => {
   const tile = sampleTile(value)
   return tile?.group === group && tile.eye === action && tile.pressed === pressed && tile.eyeLabel === label && tile.eyeTitle === label && !tile.busy
 }
 
-/** The two toggles from a window that is open on screen: the group, the eye action, aria-pressed, the label, and the window. */
 const EYE_STEPS = [['minimised', 'open', 'false', 'Open Sample', false], ['on-screen', 'minimise', 'true', 'Minimise Sample', true]]
 
-/** The end of a wait of 15 s, before the end of the run. */
 const soonOf = (deadline) => () => Math.min(deadline, Date.now() + 15_000)
 
-/**
- * The body of a wait in Electron main (wmMain) for a settled chip of sample: `test` holds, the chip shows, its page
- * loaded, and its bounds did not change for 300 ms. A chip that closes while it changes its size can end Electron main
- * (wm.header, as `chipSettled` of tools/smoke-desktop-keys.mjs says), so each step that closes the chip waits for this.
- * @param {string} test - a test of the read `wm`, as source text.
- */
 const settledChip = (test) => `
     let last
     let same = 0
@@ -97,12 +50,6 @@ const settledChip = (test) => `
       return ${test} && wm.chip?.shown === true && wm.chip.loaded === true && same >= 6
     }, 5000)`
 
-/**
- * The checks of the eye of sample: a pointer click minimises the window that is open on screen, and a second one opens it.
- * Then Space does the same, a Minimise of the route and a click open the window, and Minimise all and Open all run. Gives the failure text,
- * or undefined.
- * @param {EyeHelpers} helpers
- */
 export async function checkMainEye(helpers) {
   const { target, deadline, pollRows, waitWindowShown, note } = helpers
   const soon = soonOf(deadline)
@@ -126,11 +73,6 @@ export async function checkMainEye(helpers) {
   return (await checkKeyboardEye(helpers)) ?? (await minimise(helpers)) ?? (await openFromChip(helpers, 'a Minimise')) ?? (await checkGroupBatch(helpers))
 }
 
-/**
- * A keyboard toggle: Space on the focused eye minimises sample, and Space again opens it. While the call waits the eye is
- * aria-disabled, not disabled, so it keeps the focus and the second Space reaches it. Gives the failure text, or undefined.
- * @param {EyeHelpers} helpers
- */
 async function checkKeyboardEye(helpers) {
   const { target, deadline, evaluate, cdpSession, cdpCall, pollRows, waitWindowShown, note } = helpers
   const soon = soonOf(deadline)
@@ -158,17 +100,11 @@ async function checkKeyboardEye(helpers) {
   return undefined
 }
 
-/** Wait for the settled chip of minimised sample. Gives the failure text, or undefined. */
 async function chipSettled({ deadline, wmMain }) {
   const chip = await wmMain(deadline, settledChip('!wm.visible && wm.pending === null && wm.host?.minimised === true'))
   return chip?.ok === true ? undefined : `main rows: the dock does not show the item of minimised sample: ${JSON.stringify(chip?.value ?? chip)}`
 }
 
-/**
- * Minimise sample through the route, as the menu of the pill does. A minimised window is not open on screen: its row is
- * in the group Minimised, its eye is not pressed, and its label is Open Sample. Gives the failure text, or undefined.
- * @param {EyeHelpers} helpers
- */
 async function minimise({ target, deadline, wmMain, pollRows, note }) {
   const chipped = await wmMain(deadline, `
     const posted = await post({ minimised: true })
@@ -181,12 +117,6 @@ async function minimise({ target, deadline, wmMain, pollRows, note }) {
   return undefined
 }
 
-/**
- * A pointer click on the eye of minimised sample calls open, which sets minimised to false: the window opens, the chip
- * goes, and the eye is pressed again. Gives the failure text, or undefined.
- * @param {EyeHelpers} helpers
- * @param {string} after - the step that made the chip, for the failure text.
- */
 async function openFromChip(helpers, after) {
   const { target, deadline, wmMain, pollRows, note } = helpers
   const clicked = await pointerClick(helpers, SAMPLE_EYE)
@@ -200,11 +130,6 @@ async function openFromChip(helpers, after) {
   return undefined
 }
 
-/**
- * Minimise all of the group On screen puts sample in the dock, and Open all of the group Minimised opens it again. Gives
- * the failure text, or undefined.
- * @param {EyeHelpers} helpers
- */
 async function checkGroupBatch(helpers) {
   const { target, deadline, pollRows, waitWindowShown, note } = helpers
   const soon = soonOf(deadline)

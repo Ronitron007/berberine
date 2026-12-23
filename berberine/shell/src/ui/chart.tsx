@@ -8,8 +8,6 @@ import * as RechartsPrimitive from "recharts";
 
 import { clsx } from "clsx";
 
-// Format: { THEME_NAME: CSS media query, or "" for the default }. skins.build_source: the dark skin follows
-// prefers-color-scheme, which Electron main drives through nativeTheme.themeSource. No `.dark` selector.
 const THEMES = { light: "", dark: "@media (prefers-color-scheme: dark)" } as const;
 
 export type ChartConfig = {
@@ -121,7 +119,6 @@ function ChartTooltipContent({
   labelKey,
 }: React.ComponentProps<typeof RechartsPrimitive.Tooltip> &
   React.ComponentProps<"div"> &
-  // berberine: recharts 3 passes payload and label to the content, not to the Tooltip props.
   Partial<Pick<RechartsPrimitive.TooltipContentProps<RechartsPrimitive.TooltipValueType, string>, "payload" | "label">> & {
     hideLabel?: boolean;
     hideIndicator?: boolean;
@@ -252,7 +249,6 @@ function ChartLegendContent({
   verticalAlign = "bottom",
   nameKey,
 }: React.ComponentProps<"div"> &
-  // berberine: recharts 3 gives the legend payload to the content only.
   Pick<RechartsPrimitive.DefaultLegendContentProps, "payload" | "verticalAlign"> & {
     hideIcon?: boolean;
     nameKey?: string;
@@ -302,7 +298,6 @@ function ChartLegendContent({
   );
 }
 
-// Helper to extract item config from a payload.
 function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key: string) {
   if (typeof payload !== "object" || payload === null) {
     return undefined;

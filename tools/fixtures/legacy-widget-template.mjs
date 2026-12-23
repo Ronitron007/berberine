@@ -1,9 +1,3 @@
-/**
- * The widget with no page that `widget_template` gave before `agent_library.guide.one_way`: one file, `src/index.ts`, with
- * a program of the shared page. The tool now gives a widget with a page, but a widget with no page still installs.
- * The checks of the host, the installer, the windows, and the replays use this file as a quick widget, so they still
- * cover a widget with no page. `legacyTemplate` has the shape of the answer of a tool call: `body.files`.
- */
 const SOURCE = `/**
  * A widget bundle: one widget, written in TypeScript. Change the slug, the title, the state,
  * the actions, and the program. Keep \`name\`, \`inject\`, and \`apply\`.
@@ -65,12 +59,10 @@ export function apply(ctx: WidgetContext): void {
 }
 `
 
-/** The text of `src/index.ts` with the slug and the title filled in. */
 export function legacyTemplateText(slug, title) {
   return SOURCE.replaceAll('__SLUG__', slug).replaceAll('__TITLE__', title)
 }
 
-/** The old answer of `widget_template`: `{ isError: false, body: { files: [{ path: 'src/index.ts', text }] } }`. */
 export function legacyTemplate(slug, title) {
   return { isError: false, body: { files: [{ path: 'src/index.ts', text: legacyTemplateText(slug, title) }] } }
 }

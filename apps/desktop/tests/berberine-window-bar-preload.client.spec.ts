@@ -1,9 +1,4 @@
 // @vitest-environment jsdom
-/**
- * The preload of the header of a widget window on the header page (window_manager.header): the commands of the drag
- * area, the window button, the marks, the more button, a right click, and the menu items, and the state that Electron
- * main sends. The page is the real header page of berberine-window-bar.ts, and ipcRenderer is a fake.
- */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const ipc = vi.hoisted(() => ({
@@ -33,7 +28,6 @@ const at = (name: string): HTMLElement => {
 }
 const commands = (): unknown[] =>
   ipc.send.mock.calls.filter(([channel]) => channel === WIDGET_BAR_IPC.command).map(([, command]) => command)
-/** The data attributes of the bar, as a plain object. */
 const dataOf = (element: HTMLElement): Record<string, string | undefined> => Object.fromEntries(Object.entries(element.dataset))
 const mouse = (target: Element, type: string, init: MouseEventInit = {}): boolean =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init }))
@@ -46,13 +40,11 @@ beforeAll(async () => {
   window.dispatchEvent(new Event('DOMContentLoaded'))
 })
 
-/** The state message of Electron main, with the base of an unlocked window on top, with the mouse over it. */
 const setState = (change: Record<string, unknown> = {}): void => {
   ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Sample', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: true, focused: true, ...change })
 }
 
 beforeEach(() => {
-  // The mouse leaves the header: the mark that kept its place after a click takes no space again.
   at('header').dispatchEvent(new MouseEvent('pointerleave'))
   setState()
   ipc.send.mockClear()
@@ -70,9 +62,7 @@ describe('the header preload', () => {
     expect(at('layer').getAttribute('aria-checked')).toBe('false')
     expect(at('more').getAttribute('aria-expanded')).toBe('true')
     expect(bar.dataset.locked).toBe('false')
-    // The header has no control that locks a window, and no Lock Position (window_manager.header).
     expect(document.querySelector('[data-bar=lock]')).toBeNull()
-    // A bad message changes nothing.
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top' })
     expect(bar.dataset.layer).toBe('normal')
     ipc.handlers.get(WIDGET_BAR_IPC.state)?.({}, { layer: 'top', title: 'Counter', watching: false, watcherLabel: '', watcherTip: '', locked: false, menu: false, hover: false, focused: false })
@@ -91,16 +81,12 @@ describe('the header preload', () => {
   })
 
   it('keeps the clicked mark in its place until the mouse leaves, and a second click on it does nothing', () => {
-    // A double click on the mark: the first click turns the layer off, and Electron main sends the layer normal.
     mouse(at('layer-mark'), 'click')
     setState({ layer: 'normal' })
     mouse(at('layer-mark'), 'click')
     mouse(at('layer-mark'), 'dblclick')
-    // The second click does not reach the drag area, so the window does not minimise.
     expect(commands()).toEqual(['layer'])
-    // The mark that keeps its place has data-ghost, so the header draws no label for it (berberine-window-tips.ts).
     expect(at('layer-mark').dataset.ghost).toBeDefined()
-    // The mouse leaves the window: the mark takes no space again. The preload never adds a native tooltip.
     setState({ layer: 'normal', hover: false })
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
     expect(at('layer-mark').hasAttribute('title')).toBe(false)
@@ -115,16 +101,13 @@ describe('the header preload', () => {
 
   it('takes a click on the mark at once when an agent turns the layer top again while the mouse is on the header', () => {
     mouse(at('layer-mark'), 'click')
-    // The second click of a double click comes before the state of the first click: it does nothing.
     mouse(at('layer-mark'), 'click')
     setState({ layer: 'normal' })
     expect(commands()).toEqual(['layer'])
-    // An agent sets the layer top again: the mark shows with its label, and its click turns the layer off again at once.
     setState({ layer: 'top' })
     expect(at('layer-mark').dataset.ghost).toBeUndefined()
     expect(at('layer-mark').dataset.tip).toMatch(/click to show it only on this desktop/i)
     mouse(at('layer-mark'), 'click')
-    // The guard against a double click still holds.
     mouse(at('layer-mark'), 'click')
     mouse(at('layer-mark'), 'dblclick')
     expect(commands()).toEqual(['layer', 'layer'])
@@ -159,7 +142,6 @@ describe('the header preload', () => {
     const shown = mouse(at('header'), 'contextmenu', { button: 2 })
     mouse(at('window-button'), 'contextmenu', { ctrlKey: true })
     expect(commands()).toEqual(['more', 'more', 'more'])
-    // The header takes the right click: no context menu of Chromium.
     expect(shown).toBe(false)
   })
 
@@ -189,10 +171,8 @@ describe('the lock mark of the header preload (window_manager.header)', () => {
     setState({ locked: false })
     mouse(at('lock-mark'), 'click')
     mouse(at('lock-mark'), 'dblclick')
-    // The second click does not reach the drag area, so the window does not minimise, and it does not lock the window.
     expect(commands()).toEqual(['unlock'])
     expect(at('lock-mark').dataset.ghost).toBeDefined()
-    // The mouse leaves: the mark takes no space again, keeps its label text, and the all-desktops mark did not change.
     setState({ locked: false, hover: false })
     expect(at('lock-mark').dataset.ghost).toBeUndefined()
     expect(at('lock-mark').dataset.tip).toBe('Position locked. Click to unlock.')

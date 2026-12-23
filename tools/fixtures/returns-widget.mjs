@@ -1,10 +1,3 @@
-/**
- * Fixtures of `contract.returns` for tools/widgets-test-gate.mjs and tools/widgets-create.mjs: a widget whose actions
- * give an object, a Promise of an object, a union, and the named state type. `lie` writes, and then gives a value that a
- * cast hides from the type checker, so only the check at run time sees that it does not match.
- */
-
-/** The source of `src/index.ts`. `extra` is the text of one more action. */
 export function returnsSource(slug, extra = '') {
   return `import type { WidgetContext } from 'berberine:widget'
 
@@ -42,14 +35,12 @@ export function apply(ctx: WidgetContext): void {
 `
 }
 
-/** An action whose result holds unknown. The gate `output` refuses it. */
 export const UNKNOWN_ACTION = "{ name: 'raw', kind: 'query', description: 'Check raw.', handler: async () => { const row: unknown = JSON.parse('1'); return { rows: [row] } } },"
 
 const object = (properties, required) => ({ type: 'object', properties, required })
 const number = { type: 'number' }
 const string = { type: 'string' }
 
-/** What `widget_describe` gives as `returns` of each action, and as `$defs`. */
 export const RETURNS = {
   object: object({ twice: number, tags: { type: 'array', items: string } }, ['twice', 'tags']),
   promise: object({ at: number }, ['at']),

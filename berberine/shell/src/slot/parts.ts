@@ -1,29 +1,14 @@
-/**
- * The parts that an agent draws in a slot (composable slot, unit `slot.catalog`). This file holds the one definition of
- * each part: its name, its description, and its props, with no renderer. The props come from the prototype
- * `parts/slot/page/parts.tsx`. `OnOff` is the `Toggle` of the prototype, because the kit keeps `Switch` and `Toggle` for
- * its own entries (`docs/specs/kit-in-programs.md`, plan delta D1). The page binds a renderer to each part, and the host
- * checks a drawing with the schema of `dist/slot-catalog.json`.
- * @module @berberine/shell/slot/parts
- */
 import { defineComponent } from '@openuidev/lang-core'
 import { z } from 'zod'
 
 interface Base { id: string, label: string, hint?: string }
 
-/** A port of a slot widget: a named thing that the user and the agent both set. A slot part names it by its `id`. */
 export type Port =
   | (Base & { kind: 'number', min: number, max: number, step?: number, unit?: string, curve?: 'log', start: number })
   | (Base & { kind: 'switch', start: boolean })
   | (Base & { kind: 'choice', options: string[], start: string })
   | (Base & { kind: 'steps', length: number, min: number, max: number, start: number[] })
 
-/**
- * A prop of a slot part that names ports. `toJSONSchema` drops the metadata of zod, so the catalog lists these by hand:
- * - `prop`: the string prop `key` is a port id.
- * - `arrayField`: the field `field` of each object of the array prop `key` is a port id.
- * - `recordKeys`: each key of the record prop `key` is a port id.
- */
 export type PortRef =
   | { kind: 'prop', key: string }
   | { kind: 'arrayField', key: string, field: string }
@@ -89,16 +74,10 @@ const Goal = defineComponent({
   component: null,
 })
 
-/** The slot parts by name, in the order of the guide. Each one has `component: null`: the page gives the renderer. */
 export const slotParts = { Knob, Fader, Pad, OnOff, Choice, Macro, Look, Roll, Compare, Goal }
 
-/** The name of a slot part. */
 export type SlotPartName = keyof typeof slotParts
 
-/**
- * The props of each slot part that name ports. `Goal` names a reading, not a port, and `Compare` names nothing.
- * The host checks each port id of a drawing against the ports of its widget with this table.
- */
 export const slotPorts: Record<SlotPartName, PortRef[]> = {
   Knob: [{ kind: 'prop', key: 'port' }],
   Fader: [{ kind: 'prop', key: 'port' }],

@@ -1,15 +1,3 @@
-/**
- * The check of the unit `fixes.app` (spec `agent_fixes.app`) in the real app. tools/smoke-desktop.mjs runs it with
- * DSH_SMOKE_AGENT_FIXES=1 and gives it its helpers in `h`.
- * - Covered window: sample and a second widget take the layer normal, and the window of a second app
- *   (tools/fixtures/shortcut-holder.mjs) covers all of sample. The macOS window list must have the cover over both
- *   widgets. Then window_set over MCP sends minimised false for sample. sample must be over the cover, the front app must
- *   be the same app, sample must get no focus event, and the cover and the second widget must keep their order. When the
- *   Space or the front app changes during the step, the step runs one more time.
- * - App update: one stdio adapter, started with the fixed path of the run, lists the tools. The app quits and starts again
- *   on the same home. The next tools/list must give exactly one tools/list_changed before its answer, and the tools again.
- * tools/smoke-agent-fixes.test.mjs checks the pure rules with no app.
- */
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,7 +9,6 @@ import { installWidget } from './smoke-dock-window.mjs'
 const SECOND = 'fixes-second'
 const NOTICE = 'notifications/tools/list_changed'
 
-/** The process id of Electron main, and each widget window with its CGWindowID. */
 const WINDOWS_READ = `function () {
   const widgets = {}
   for (const [slug, entry] of this.windows) {
@@ -32,18 +19,11 @@ const WINDOWS_READ = `function () {
   return { pid: process.pid, widgets }
 }`
 
-/** True when the rectangle `outer` holds all of `inner`. */
 export function holds(outer, inner) {
   return outer.x <= inner.x && outer.y <= inner.y
     && outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height
 }
 
-/**
- * The rule of the covered window for one read before the call and one read after it. Each read has the fields of
- * `frontRule`, and `second`, the place of the second widget in the window list, front first.
- * @returns undefined for a pass, else `{ again, reason }`. `again` is true when the user changed the Space or the front
- * app during the step, so the step can run again.
- */
 export function raiseRule(before, after, berberine) {
   const covered = frontRule(before, before.space, berberine, 'cover')
   if (covered !== undefined) return { again: false, reason: `before the call, ${covered.reason}` }
@@ -55,11 +35,6 @@ export function raiseRule(before, after, berberine) {
   return undefined
 }
 
-/**
- * The rule of the app update, for each message that the adapter wrote, in order. `id` is the first request after the
- * restart. Exactly one notice is in the messages. It comes after the answer of the request `id - 1` and before the
- * answer of `id`. Gives the failure text, or undefined.
- */
 export function noticeRule(messages, id) {
   const notices = messages.flatMap((message, at) => (message.method === NOTICE ? [at] : []))
   const answerAt = (want) => messages.findIndex((message) => message.id === want)
@@ -67,7 +42,6 @@ export function noticeRule(messages, id) {
   return `want one ${NOTICE} between the answers ${String(id - 1)} and ${String(id)}, got ${JSON.stringify(messages.map((message) => message.method ?? message.id))}`
 }
 
-/** Start `script` as a chat app does, and read its JSON lines. `stop` ends the process, with SIGKILL after 5 s. */
 export function startAdapter(script) {
   const child = spawn(script, ['--app', 'smoke-agent-fixes'], { stdio: ['pipe', 'pipe', 'pipe'], env: { PATH: '/usr/bin:/bin' } })
   const messages = []
@@ -106,13 +80,11 @@ export function startAdapter(script) {
 
 const soon = (h, ms) => Math.min(h.deadline, Date.now() + ms)
 
-/** Wait until each widget of `slugs` shows on the layer normal. */
 function waitWidgets(h, slugs) {
   return h.pollUntil(() => h.withWidgetWindows(h.deadline, WINDOWS_READ),
     ({ widgets }) => slugs.every((slug) => widgets[slug]?.visible === true && widgets[slug].loaded && !widgets[slug].onTop), soon(h, 60_000), 200)
 }
 
-/** One try of the covered window, with a new cover in `state`. Gives undefined, or `{ again, reason }`. */
 async function raiseTry(h, tool, state) {
   await stopHolder(state.cover)
   const ready = await waitWidgets(h, ['sample', SECOND])
@@ -138,7 +110,6 @@ async function raiseTry(h, tool, state) {
   return raiseRule(before, after, await berberinePids(pid))
 }
 
-/** Covered window: window_set with minimised false puts only sample over the window of another app. */
 async function checkCovered(h) {
   const second = await installWidget(h, SECOND, 'Fixes Second')
   if (second.failed !== undefined) return second.failed
@@ -165,7 +136,6 @@ function alive(pid) {
   try { return process.kill(pid, 0) } catch { return false }
 }
 
-/** App update: the adapter of before the restart tells its chat app one time that the tools can be new. */
 async function checkUpdate(h) {
   const nonce = () => JSON.parse(readFileSync(join(h.home, 'berberine', 'mcp.json'), 'utf8')).nonce
   const adapter = startAdapter(join(h.home, 'bin', 'berberine-mcp'))
@@ -179,7 +149,6 @@ async function checkUpdate(h) {
     if (!quit.ok) return 'the app did not quit in 30 s'
     const failed = await h.restartApp(h.deadline)
     if (failed !== undefined) return failed
-    // A token for a new client: the MCP server of the new host answers now.
     await h.mcpClient(h.deadline)
     if (nonce() === oldNonce) return 'the nonce of mcp.json is the same after the restart'
     const next = await adapter.ask(3, 'tools/list', {}, soon(h, 20_000))
@@ -192,10 +161,6 @@ async function checkUpdate(h) {
   }
 }
 
-/**
- * The check of DSH_SMOKE_AGENT_FIXES=1. Gives a failure text, or undefined when each step passes.
- * @param h - the helpers of tools/smoke-desktop.mjs.
- */
 export async function checkAgentFixes(h) {
   if (process.platform !== 'darwin') return 'agent fixes: the check needs macOS'
   for (const [name, step] of [['covered window', checkCovered], ['app update', checkUpdate]]) {

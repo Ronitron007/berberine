@@ -1,18 +1,12 @@
-/**
- * The row rules of the Widgets tab (main_widget.widgets.list): the filter, the status that needs attention, and the eye
- * of a row (dock.eye.rules). The groups have their own spec, berberine/shell/tests/groups.spec.mjs.
- */
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
-/** The fields of a row that the eye reads. */
 interface EyeRow {
   status: { kind: string }
   turnedOff?: boolean
   windowData?: { minimised?: boolean }
 }
 
-/** The rules of `berberine/shell/src/main-widget/grid.ts` that this spec calls. */
 interface Grid {
   eyeAction: (widget: EyeRow) => 'open' | 'minimise' | undefined
   eyeLabel: (widget: EyeRow, name: string) => string
@@ -22,7 +16,6 @@ interface Grid {
   showsFilter: (count: number) => boolean
 }
 
-// The shell is a client project, so the host type check does not see its files. The spec loads the rules at run time.
 const gridFile = fileURLToPath(new URL('../../../berberine/shell/src/main-widget/grid.ts', import.meta.url))
 const grid = await import(gridFile) as Grid
 const { eyeAction, eyeLabel, eyePressed, isCardStatus, matchesQuery, showsFilter } = grid
@@ -51,7 +44,6 @@ describe('the rows of the Widgets tab (main_widget.widgets.list)', () => {
     expect(isCardStatus('turned-off')).toBe(false)
   })
 
-  // dock.eye.rules: the eye minimises a window that is open on screen, and opens a minimised window.
   it('gives the eye of a window on screen, a minimised window, and a widget with no window its action', () => {
     expect(eyeAction(row('a', 'live', false))).toBe('minimise')
     expect(eyeAction(row('b', 'live', true))).toBe('open')

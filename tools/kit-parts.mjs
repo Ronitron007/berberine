@@ -1,16 +1,4 @@
 #!/usr/bin/env node
-/**
- * The page check of the widget kit components (docs/specs/kit-components.md). It runs the page gates of @berberine/mcp
- * with no host on one page that imports each component of `kit_components.base`, `kit_components.press_type`,
- * `kit_components.frame`, `kit_components.facts_records`, and `kit_components.content`, as the page of an agent does.
- * 1. The page passes each gate with no warning: the files, the types, the lint, and the build.
- * 2. The build holds the icon that the page imports, and not an icon that it does not import (`reuse.icons`).
- * 3. The example of the guide for agents (the mode create, berberine/mcp/src/create-guide.ts) and the example library of
- *    the template (berberine/mcp/widget/template/page/) pass each gate with no warning.
- * Its render check only says yes: `berberine/storybook/check.mjs` draws the components in a browser.
- * Needs `corepack pnpm run build:artifacts` and `build:web` first. It starts no host and no app, and writes only in a
- * new folder in $TMPDIR, which it removes when each check passes.
- */
 import { readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'

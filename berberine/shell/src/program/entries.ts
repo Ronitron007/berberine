@@ -1,9 +1,3 @@
-/**
- * The entries of the catalog `shadcn-widgets@1`, in the groups of the guide (`kit_in_programs.guide`), and the list of
- * Nodes that each `children` argument takes (`kit_in_programs.rules.children`).
- * A new entry needs only its place in a group here. The group then puts it in the catalog, in the guide, and in the list.
- * @module @berberine/shell/program/entries
- */
 import { tagSchemaId, type ComponentGroup, type LibraryDefinition } from '@openuidev/react-lang'
 import { z } from 'zod'
 import { Alert } from '../components/alert.tsx'
@@ -22,13 +16,8 @@ import { Card, Dialog, List, ListRow, Popover, Row } from './layout.tsx'
 
 type Entry = LibraryDefinition['components'][number]
 
-/** The entries that stand only in their own parent. */
 const INNER = ['Col', 'Series']
 
-/**
- * The groups, in the order of the guide. The notes say what the entries of a group share, so their descriptions do not.
- * This is a function, because layout.tsx imports `nodes` from this file: the list must not read `Card` while the files load.
- */
 function groups(): { name: string, entries: Entry[], notes: string[] }[] {
   return [
     {
@@ -63,28 +52,19 @@ function groups(): { name: string, entries: Entry[], notes: string[] }[] {
   ]
 }
 
-/** The entries that a program can still use, and that the guide does not list (`kit_in_programs.names`). */
 const HIDDEN: Entry[] = [TextContent]
 
-/** Each entry of the catalog. */
 export const entries = (): Entry[] => [...groups().flatMap((group) => group.entries), ...HIDDEN]
 
-/** The groups as OpenUI takes them. */
 export const entryGroups = (): ComponentGroup[] =>
   groups().map(({ name, entries: members, notes }) => ({ name, components: members.map((entry) => entry.name), notes }))
 
-/**
- * The schema of one Node, such as the leading of a ListRow. The guide prints it as `Node`.
- * Each argument gets a union of its own. zod moves a union that is in a circle out of the JSON schema of its argument, and
- * then the parser of OpenUI takes a string in the place of a Node with no error.
- */
 export function node(): z.ZodUnion<Entry['ref'][]> {
   const union = z.union(entries().filter((entry) => !INNER.includes(entry.name)).map((entry) => entry.ref))
   tagSchemaId(union, 'Node')
   return union
 }
 
-/** The schema of a `children` argument: each Node, in a list of its own (see `node`). */
 export function nodes(): z.ZodArray<z.ZodUnion<Entry['ref'][]>> {
   return z.array(node())
 }

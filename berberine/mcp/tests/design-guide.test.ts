@@ -1,4 +1,3 @@
-// The Slot part of the design guide names only what is built (`composable_slot.plan`, unit `slot.guide`).
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
@@ -14,7 +13,6 @@ function parse(file: string, text: string): ts.SourceFile {
   return ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 }
 
-/** Each import line of the guide, parsed as code: the module and the names it imports. */
 function guideImports(guide: string): { from: string, names: string[] }[] {
   const code = guide.split('\n').map((line) => line.trim()).filter((line) => line.startsWith('import ')).join('\n')
   return parse('guide.ts', code).statements.filter(ts.isImportDeclaration).map((statement) => {
@@ -26,13 +24,11 @@ function guideImports(guide: string): { from: string, names: string[] }[] {
   })
 }
 
-/** The names that `@berberine/shell/slot` exports. */
 function slotExports(): string[] {
   const statements = parse(SLOT_INDEX, readFileSync(SLOT_INDEX, 'utf8')).statements.filter(ts.isExportDeclaration)
   return statements.flatMap((statement) => (statement.exportClause !== undefined && ts.isNamedExports(statement.exportClause) ? statement.exportClause.elements.map((element) => element.name.text) : []))
 }
 
-/** The members of the interface `Slot` of `berberine:widget`: what `ctx.slot` has. */
 function slotMembers(): string[] {
   const found: string[] = []
   const visit = (node: ts.Node): void => {
@@ -45,7 +41,6 @@ function slotMembers(): string[] {
   return found
 }
 
-/** Each name after `ctx.slot.` in the guide. */
 function ctxSlotNames(guide: string): string[] {
   return guide.split('ctx.slot.').slice(1).map((rest) => {
     let end = 0
@@ -54,7 +49,6 @@ function ctxSlotNames(guide: string): string[] {
   })
 }
 
-/** True when a page may import `from`: an entry of the page gate, or a module under one of its prefixes. */
 function allowed(from: string): boolean {
   return ALLOWED_TEXT.split(', ').some((entry) => (entry.endsWith('*') ? from.startsWith(entry.slice(0, -1)) : entry === from))
 }

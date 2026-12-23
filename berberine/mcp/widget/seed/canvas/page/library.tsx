@@ -1,10 +1,3 @@
-/**
- * The board of the canvas: the Quickdraw editor in the whole window (`canvas.page`).
- * The host half holds the records. On each new answer of `get`, the page loads the records that it does not have into
- * its Store with the source "remote", so they stay out of the undo history of the operator and do not go back. Only
- * the changes with the source "user" (the input of the editor, undo, and redo) go back to the host with `sync`, 300 ms
- * after the last one.
- */
 import './image-patch.ts'
 import '@quickdrawjs/core/styles.css'
 import { defineComponent } from '@openuidev/react-lang'
@@ -17,18 +10,14 @@ import { ToolsContext, type CallTool } from './tools.ts'
 interface Answer { records: BoardRecord[] }
 
 const SYNC_DELAY_MS = 300
-/** The waits before each retry of a failed `sync`, about 30 s in all: long enough for a restart of the host. */
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 16_000]
 
 const stable = (v: unknown): string => JSON.stringify(v, (_k, x: unknown) => (x !== null && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : x))
 
 function BoardView({ records, call }: { records: BoardRecord[], call: CallTool | null }) {
   const store = useMemo(() => new Store(), [])
-  /** The ids that the operator changed and the host did not take yet, with the generation of the last change. */
   const dirty = useRef(new Map<string, number>())
-  /** The last version of each record that the host gave. */
   const seen = useRef(new Map<string, BoardRecord>())
-  /** For each dirty id, the host version that the edit of the operator started from, or null for a new record. */
   const bases = useRef(new Map<string, BoardRecord | null>())
   const gen = useRef(0)
   const failures = useRef(0)
@@ -67,7 +56,6 @@ function BoardView({ records, call }: { records: BoardRecord[], call: CallTool |
         timer.current = setTimeout(flush, wait)
         return
       }
-      // The host refused the same edits again and again: drop them, so the board shows the records of the host again.
       console.warn('canvas: the host kept refusing the edits of the operator; the board shows the records of the host', reason)
       failures.current = 0
       for (const id of sent.keys()) { dirty.current.delete(id); bases.current.delete(id) }
@@ -98,7 +86,6 @@ function BoardView({ records, call }: { records: BoardRecord[], call: CallTool |
   }, { source: 'user' }), [store, flush])
   useEffect(() => () => { clearTimeout(timer.current) }, [])
 
-  // A read-only probe for the checks (`DSH_SMOKE_CANVAS`): the number of shapes that the board holds.
   useEffect(() => {
     const probe = { shapes: () => store.ids().filter((id) => store.get(id)?.typeName === 'shape').length }
     ;(window as unknown as { __dwCanvas?: typeof probe }).__dwCanvas = probe

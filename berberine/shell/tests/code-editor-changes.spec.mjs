@@ -2,7 +2,6 @@ import { ChangeSet } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { changesTo } from '../src/ui/code-editor-changes.ts'
 
-/** The changes of `now` to `next`, and the line and the column of a cursor after them. `|` marks the cursor. */
 function write(marked, next) {
   const cursor = marked.indexOf('|')
   const now = marked.replace('|', '')

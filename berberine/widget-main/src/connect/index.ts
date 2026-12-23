@@ -1,8 +1,3 @@
-/**
- * The writers of the Connect step (`connect.writers` of `docs/specs/connect.md`). Each writer adds or removes the entry
- * `berberine` in the config of one chat app. The entry names the fixed path of the adapter (`connect.path`).
- * @module
- */
 import { existsSync } from 'node:fs'
 import { readFile, rm } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -23,7 +18,6 @@ import { zedWriter } from './zed.ts'
 export { CHAT_APP_IDS, ENTRY_NAME, OLD_ENTRY_NAME, type ChatAppId, type ChatAppWriter, type ConnectEnv, type ConnectErrorCode, type ConnectOutcome, type RunResult } from './model.ts'
 export { backupPath } from './safe-edit.ts'
 
-/** The environment of the host: the home folder, `/Applications` and `~/Applications`, and the `PATH` of the host. */
 export function hostConnectEnv(): ConnectEnv {
   const home = homedir()
   return {
@@ -37,10 +31,8 @@ export function hostConnectEnv(): ConnectEnv {
   }
 }
 
-/** The fixed path of the adapter (`connect.path`): `$DSH_HOME/bin/berberine-mcp`. */
 export const adapterPath = (dshHome: string): string => join(dshHome, 'bin', 'berberine-mcp')
 
-/** One writer for each named agent, in the order of the spec tables (`connect.writers`, `first_run.agents.named`). */
 export function connectWriters(env: ConnectEnv): Record<ChatAppId, ChatAppWriter> {
   return {
     'claude-desktop': claudeDesktopWriter(env),
@@ -56,19 +48,8 @@ export function connectWriters(env: ConnectEnv): Record<ChatAppId, ChatAppWriter
   }
 }
 
-/**
- * The record of `rename.migration` in `<home>/berberine/`: Electron main writes it when it moved the old data folder.
- * `adapters` holds each old path of the adapter in that home.
- */
 export const RENAME_AGENTS_RECORD = 'rename-agents.json'
 
-/**
- * rename.migration: for each chat app whose config has the old entry, which starts it and names an adapter of the record
- * `record`, add the entry {@link ENTRY_NAME} with the fixed path of `dshHome`, then remove the old entry. An old entry of
- * another home stays. It runs only while the record exists, and removes the record when each chat app is done. A failure
- * keeps the record, so the next host start tries again.
- * @returns one line for each change and each failure.
- */
 export async function migrateConnectEntries(env: ConnectEnv, dshHome: string, record: string): Promise<string[]> {
   if (!existsSync(record)) return []
   let adapters: unknown

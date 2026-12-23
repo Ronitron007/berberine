@@ -1,16 +1,3 @@
-/**
- * The five steps of the setup wizard (`first_run.wizard.steps`): Welcome, Choose your chat app, Connect, Try it, and
- * Done. The steps reuse the parts of the Connect tab: the search and the order of `connect.tsx`, the row of a named agent,
- * the rows of the custom agents, and the help of a row that waits (`wait-check.tsx`). `wizard.tsx` holds the step
- * that shows, the list of widgets before the hand-off to chat, and the record writes.
- *
- * first_run.wizard.plain: the first screen names the two usual chat apps, Claude and ChatGPT, in plain words. Each other
- * app and the manual MCP setup are under Other apps. The entry and the command of a row are under Technical details.
- * first_run.wizard.first_request: when the entry of the picked app is saved, the step Connect shows the first request at
- * once, with Copy, and keeps it in view until a new widget comes. It never waits for the first call before it shows
- * the request that makes that call.
- * @module @berberine/shell/setup/steps
- */
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, Check, ChevronRight, RefreshCw, Sparkles } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
@@ -24,30 +11,16 @@ import { AdapterCheckView, waitedLong } from '../main-widget/wait-check.tsx'
 import { CHECK_REQUEST, EXAMPLES, STARTER } from './examples.ts'
 import { ScrollRegion } from './scroll-region.tsx'
 
-/** The agent that the operator picked: a named agent, or a custom agent, whose ID is unknown until the copy of its entry. */
 export type PickedAgent = { kind: 'named', id: string } | { kind: 'custom', id: string | undefined }
 
-/** One new widget of the steps Connect and Try it. */
 export interface MadeWidget { slug: string, title: string }
 
-/**
- * first_run.wizard.plain: the chat apps that the first screen shows by their familiar names. The host keeps its own
- * names, such as "Codex and ChatGPT desktop", for the Connect tab.
- */
 export const FEATURED: Readonly<Record<string, string>> = { 'claude-desktop': 'Claude', 'codex': 'ChatGPT' }
 
-/** The familiar name of a chat app: Claude and ChatGPT for the featured apps, else the name of the host. */
 export const friendlyName = (app: ConnectApp): string => FEATURED[app.id] ?? app.name
 
-/** The mark of a choice (first_run.wizard.plain): its state in words, so it does not need colour. */
 type ChoiceMark = 'connected' | 'needs-repair' | 'needs-setup' | 'installed' | undefined
 
-/**
- * The mark of a named app. Connected after a call since the add. Needs repair when the entry names another adapter
- * (first_run.connect.drift), the same words as the row of the step Connect. Needs setup when the entry waits for its
- * first call, or when the app is found but its CLI is missing (first_run.connect.prereq). Installed when the app is
- * found. Else no mark.
- */
 export function choiceMark(app: ConnectApp): ChoiceMark {
   const state = connectState(app)
   if (state === 'connected') return 'connected'
@@ -59,11 +32,6 @@ export function choiceMark(app: ConnectApp): ChoiceMark {
 
 const MARK_TEXT: Record<Exclude<ChoiceMark, undefined>, string> = { 'connected': 'Connected', 'needs-repair': 'Needs repair', 'needs-setup': 'Needs setup', 'installed': 'Installed' }
 
-/**
- * The layout of a step with a list: the title, the text under it, an optional `head` such as the search field, the
- * content in a {@link ScrollRegion}, and the `actions` in a fixed footer. Only the content scrolls, so the actions show
- * at each size of the window.
- */
 function StepBody({ title, lead, head, children, actions, dw }: { title: string, lead: ReactNode, head?: ReactNode, children: ReactNode, actions?: ReactNode, dw: string }) {
   return (
     <section className="brnes-step" data-brne={`setup-step-${dw}`}>
@@ -76,7 +44,6 @@ function StepBody({ title, lead, head, children, actions, dw }: { title: string,
   )
 }
 
-/** Welcome: what berberine does, in three short lines, and the button Get started. */
 export function WelcomeStep({ onNext }: { onNext: () => void }) {
   const lines = ['Ask your chat app for a widget in plain words.', 'The widget stays on your desktop when the chat ends.', 'Find your widgets from the menu bar icon.']
   return (
@@ -91,7 +58,6 @@ export function WelcomeStep({ onNext }: { onNext: () => void }) {
   )
 }
 
-/** One app to pick: its name and its mark. */
 function AgentChoice({ name, mark, onPick, id }: { name: string, mark: ChoiceMark, onPick: () => void, id: string }) {
   return (
     <li>
@@ -106,11 +72,6 @@ function AgentChoice({ name, mark, onPick, id }: { name: string, mark: ChoiceMar
   )
 }
 
-/**
- * Choose your chat app (first_run.wizard.plain): Claude and ChatGPT first, the found ones before the others. With no
- * found chat app, a note says what berberine needs, with Check again and Set up later. Under Other apps: the search
- * field and the list of `first_run.agents.search`, then the custom agents, and Other MCP agent last.
- */
 export function PickStep({ apps, custom, onPick, refresh, onLater }: {
   apps: readonly ConnectApp[] | undefined, custom: CustomAgentsPart | undefined, onPick: (agent: PickedAgent) => void, refresh: () => void, onLater: () => void
 }) {
@@ -153,7 +114,6 @@ export function PickStep({ apps, custom, onPick, refresh, onLater }: {
   )
 }
 
-/** The name of the picked agent, for the texts of the steps: the familiar name of a featured app. */
 export function pickedName(picked: PickedAgent | undefined, apps: readonly ConnectApp[] | undefined, custom: CustomAgentsPart | undefined): string {
   if (picked?.kind === 'named') {
     const app = apps?.find((item) => item.id === picked.id)
@@ -163,7 +123,6 @@ export function pickedName(picked: PickedAgent | undefined, apps: readonly Conne
   return 'your agent'
 }
 
-/** True when the picked agent called after its add: its row is Connected. */
 export function pickedConnected(picked: PickedAgent | undefined, apps: readonly ConnectApp[] | undefined, custom: CustomAgentsPart | undefined): boolean {
   if (picked?.kind === 'named') {
     const app = apps?.find((item) => item.id === picked.id)
@@ -173,10 +132,8 @@ export function pickedConnected(picked: PickedAgent | undefined, apps: readonly 
   return agent !== undefined && customConnected(agent)
 }
 
-/** The data of the step Connect: the answer of `connectApps` and its parsed parts. */
 export interface ConnectData { apps: readonly ConnectApp[] | undefined, custom: CustomAgentsPart | undefined, base: { apps: unknown, custom: unknown } }
 
-/** One request to copy, with a short status line that says what to do next, or how to copy by hand. */
 function RequestToCopy({ text, label, dw }: { text: string, label: string, dw: string }) {
   const [note, setNote] = useState<string | undefined>(undefined)
   return (
@@ -190,13 +147,6 @@ function RequestToCopy({ text, label, dw }: { text: string, label: string, dw: s
   )
 }
 
-/**
- * first_run.wizard.first_request: the first request and the state of the picked app, as soon as its entry is saved.
- * - Saved, short wait: "One more step." and what the app needs, such as a restart. Then the request to paste.
- * - Saved, long wait: "We have not heard from <app> yet.", the check of the connection, and a test request.
- * - Connected: "Connected to <app>." The request stays in view until a new widget comes.
- * A copied request alone is not a connection. Only a call of the app after the add makes the state Connected.
- */
 function FirstRequest({ name, connected, hint, since, now, help }: { name: string, connected: boolean, hint: string, since: number | undefined, now: number, help: ReactNode }) {
   const long = !connected && waitedLong(since, now)
   let status: ReactNode
@@ -219,13 +169,6 @@ function FirstRequest({ name, connected, hint, since, now, help }: { name: strin
   )
 }
 
-/**
- * Connect: before the add, what Connect changes and how to undo it, and the row of the picked app with its entry under
- * Technical details. A missing prerequisite (first_run.connect.prereq) turns Connect off and says what to do. After the
- * add, the step shows the first request at once ({@link FirstRequest}), first in the step, and folds the row under
- * Connection details, so the request shows with no scroll. The step does not go on by itself at the first
- * call: it goes on when a new widget comes (`wizard.tsx`), or at I made a widget.
- */
 export function ConnectStep({ picked, data, now, refresh, onKept, onTry, onMade, onRepick }: {
   picked: PickedAgent, data: ConnectData, now: number, refresh: () => void, onKept: (id: string) => void, onTry: () => void, onMade: () => void, onRepick: () => void
 }) {
@@ -234,9 +177,7 @@ export function ConnectStep({ picked, data, now, refresh, onKept, onTry, onMade,
   const app = picked.kind === 'named' ? data.apps?.find((item) => item.id === picked.id) : undefined
   const agent = picked.kind === 'custom' && picked.id !== undefined ? data.custom?.agents.find((item) => item.id === picked.id) : undefined
   const state = app === undefined ? undefined : connectState(app)
-  // The entry is saved: the app has a valid entry, or a custom agent has its record.
   const saved = state === 'waiting' || state === 'connected' || agent !== undefined
-  // A missing CLI blocks only an add. An entry that is there already still works without the CLI.
   const blocked = app?.missing !== undefined && !saved
   const namedIds = (data.apps ?? []).map((item) => item.id)
   const lastCall = (at: number): string => lastCallText(at, now)
@@ -305,7 +246,6 @@ export function ConnectStep({ picked, data, now, refresh, onKept, onTry, onMade,
   )
 }
 
-/** Try it: more example requests, each with a Copy button. A new widget moves the wizard to Done (`wizard.tsx`). */
 export function TryStep({ agentName, onNext }: { agentName: string, onNext: () => void }) {
   return (
     <StepBody title="More ideas" lead={`Give one of these requests to ${agentName}. When the new widget shows, the setup goes on by itself.`} dw="try" actions={(
@@ -327,10 +267,6 @@ export function TryStep({ agentName, onNext }: { agentName: string, onNext: () =
   )
 }
 
-/**
- * Done: the new widget, if one came, with Open widget, and where to find the widgets again. Finish closes the window.
- * Open widget calls the action `open` of main with the slug, so the window comes to the front.
- */
 export function DoneStep({ made, onFinish }: { made: MadeWidget | undefined, onFinish: () => void }) {
   const call = useCall()
   const [refused, setRefused] = useState<string | undefined>(undefined)

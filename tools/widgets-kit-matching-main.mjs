@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the kit matching switches of the main widget (spec kit_matching, S10, unit 5; plan finding 22). It starts
- * the CLI host of this checkout with a new home, and calls the query `settings` and the mutation `setKitMatching` of
- * `main` through POST /api/widgets/main/call, as the page of main does.
- * - No key in the settings file: `settings.kitMatching` is ok with `set` false and no switch, and no mode of `modes` is a kit matching switch.
- * - The first change, scanAtInstall true, writes both keys: askFirst false and scanAtInstall true. The file keeps its other keys.
- * - The next change, askFirst true, gives both true, and the file keeps its other keys.
- * - The switches turn off as well as on: scanAtInstall false, then askFirst false. Each false is written, not dropped, and with
- *   both keys false `set` stays true, so the section does not show "Not set".
- * - A call with no switch refuses with status 422, and the file stays as it was.
- * - A settings file that does not parse: `settings.kitMatching` has `error`, setKitMatching refuses with settings-unreadable,
- *   the file stays as it was, and the other sections of `settings` still answer.
- * Prints `widgets-kit-matching-main: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. A run starts a host: follow `head.app_runs` of CLAUDE.md.
- * It does not use port 47615.
- */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -25,7 +9,6 @@ const host = new Host(work)
 const { check, done } = checks('widgets-kit-matching-main')
 const file = join(host.home, 'berberine', 'settings.json')
 
-/** One action of main through its call route, as a page calls it. */
 async function route(action, args = {}) {
   const answer = await fetch(`${host.base}/api/widgets/main/call`, { method: 'POST', headers: { 'content-type': 'application/json', cookie: host.cookie }, body: JSON.stringify({ action, args }) })
   const text = await answer.text()
@@ -42,7 +25,6 @@ const onDisk = () => JSON.parse(readFileSync(file, 'utf8'))
 try {
   await host.start()
 
-  // No key.
   const before = await route('settings')
   const absent = before.body?.result?.kitMatching
   check('no key: settings.kitMatching is ok, set is false, and no switch is set',
@@ -50,7 +32,6 @@ try {
   const modeNames = before.body?.result?.modes?.modes?.map((mode) => mode.name) ?? []
   check('no key: neither switch is a mode of the modes section', modeNames.length > 0 && !modeNames.some((name) => /askFirst|scanAtInstall|kit/iu.test(name)), short(modeNames))
 
-  // The first change writes both keys, and keeps the other keys of the file.
   writeFileSync(file, `${JSON.stringify({ modes: { create: true }, kit: { refuseBuilds: ['esbuild'] } }, null, 2)}\n`)
   const first = await route('setKitMatching', { scanAtInstall: true })
   check('the first change, scanAtInstall true, answers with both switches', first.body?.ok === true && first.body.result?.askFirst === false && first.body.result.scanAtInstall === true && first.body.result.set === true, short(first.body))
@@ -59,12 +40,10 @@ try {
   const afterFirst = await kitMatching()
   check('the query settings reads the change', afterFirst?.ok === true && afterFirst.set === true && afterFirst.askFirst === false && afterFirst.scanAtInstall === true, short(afterFirst))
 
-  // The next change gives the other switch, and keeps the first.
   const second = await route('setKitMatching', { askFirst: true })
   check('the next change, askFirst true, answers with both switches true', second.body?.ok === true && second.body.result?.askFirst === true && second.body.result.scanAtInstall === true, short(second.body))
   check('the next change keeps each other key', JSON.stringify(onDisk()) === JSON.stringify({ modes: { create: true }, kit: { refuseBuilds: ['esbuild'] }, kitMatching: { askFirst: true, scanAtInstall: true } }), short(onDisk()))
 
-  // A false is written too: a handler that drops false values would pass each check above.
   const offScan = await route('setKitMatching', { scanAtInstall: false })
   check('scanAtInstall false answers askFirst true and scanAtInstall false, and writes the false',
     offScan.body?.ok === true && offScan.body.result?.askFirst === true && offScan.body.result.scanAtInstall === false
@@ -77,12 +56,10 @@ try {
   const backOn = await route('setKitMatching', { askFirst: true })
   check('a switch turns on again after both were off', backOn.body?.ok === true && backOn.body.result?.askFirst === true && backOn.body.result.scanAtInstall === false, short(backOn.body))
 
-  // A call with no switch is refused, and writes nothing.
   const kept = readFileSync(file, 'utf8')
   const empty = await route('setKitMatching', {})
   check('a call with no switch is refused with 422, and the file stays as it was', empty.status === 422 && readFileSync(file, 'utf8') === kept, short(empty))
 
-  // A settings file that does not parse.
   const broken = '{ "kitMatching": { "askFirst": '
   writeFileSync(file, broken)
   const unreadable = await route('settings')

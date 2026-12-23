@@ -1,13 +1,3 @@
-/**
- * The Connect tab of the main widget (`connect.wizard`): one row for each named agent, with its name, its
- * state, the exact entry or command that Connect writes, and one button. The data comes from the query `connectApps` of
- * main. A click on Connect is the approval of the operator for the exact entry or command that its row shows. Connect
- * and Disconnect call `connectApp` and `disconnectApp`, which start the change and answer at once
- * (`connect.wizard.async`). The row reads the end of the change in the next answer of the query. A search field above
- * the rows filters them, and the agents that this computer has come first (`first_run.agents.search`). The custom
- * agents and the row Other MCP agent come last (`first_run.agents.custom`, `custom-agents.tsx`).
- * @module @berberine/shell/main-widget/connect
- */
 import { useEffect, useRef, useState } from 'react'
 import { Plug, Search, Unplug, Wrench } from 'lucide-react'
 import { useCall, usePageVisible } from '@berberine/widget-kit'
@@ -19,27 +9,15 @@ import { ConnectAppSchema, ConnectChangeSchema, CustomAgentsPartSchema, type Con
 import { CallError, CopyButton, Loading, Section, SectionProblem, useAnswerUntilRefresh } from './settings.tsx'
 import { WaitingHelp } from './wait-check.tsx'
 
-/** The state of a row (`connect.wizard.states`, `first_run.connect.drift`). */
 export type ConnectState = 'needs-repair' | 'connected' | 'waiting' | 'not-found' | 'not-connected'
 
-/**
- * True when the chat app called after the start of its last add. After an add, a request from before it is old: the
- * operator can Connect, Disconnect, and Connect again in one host run (stale_request_shows_connected).
- */
 function calledSinceAdd(app: ConnectApp): boolean {
   if (app.lastRequestAt === undefined) return false
   return app.change?.kind !== 'add' || app.lastRequestAt >= app.change.startedAt
 }
 
-/** The start of the last add of the row in this host run, the start of its wait for the first call (`first_run.connect.check`). */
 export const addStart = (app: ConnectApp): number | undefined => app.change?.kind === 'add' ? app.change.startedAt : undefined
 
-/**
- * connect.wizard.states and first_run.connect.drift: the rules in the order of the spec. The first rule that holds gives
- * the state, and a row that no rule takes is Not connected. A row with an entry and no app bundle thus shows its entry,
- * so that the operator can remove it. An entry whose command is not the fixed path needs repair, also after a call:
- * an entry of another home or an old path can start an adapter that still answers.
- */
 const STATE_RULES: readonly (readonly [ConnectState, (app: ConnectApp) => boolean])[] = [
   ['needs-repair', (app) => app.entry && app.command !== app.adapterPath],
   ['connected', (app) => app.entry && calledSinceAdd(app)],
@@ -51,10 +29,6 @@ export function connectState(app: ConnectApp): ConnectState {
   return STATE_RULES.find(([, holds]) => holds(app))?.[0] ?? 'not-connected'
 }
 
-/**
- * first_run.connect.seen: the text of the last call of a chat app at `at`, as seen at `now`, such as "Last call 2 h ago".
- * A time after `now` counts as now, because the clock of the page and the clock of the host can differ a little.
- */
 export function lastCallText(at: number, now: number): string {
   const minutes = Math.floor(Math.max(0, now - at) / 60_000)
   if (minutes < 1) return 'Last call just now'
@@ -64,10 +38,6 @@ export function lastCallText(at: number, now: number): string {
   return `Last call ${String(Math.floor(hours / 24))} d ago`
 }
 
-/**
- * The time for the texts of the last calls and for the wait of a row. It moves each `everyMs`, and only while the panel
- * shows (`main_widget.refresh.open`).
- */
 export function useClock(everyMs: number): number {
   const visible = usePageVisible()
   const [now, setNow] = useState(() => Date.now())
@@ -83,7 +53,6 @@ export function useClock(everyMs: number): number {
 type ConnectAction = 'connectApp' | 'disconnectApp'
 type ConnectButton = 'connect' | 'disconnect' | 'repair'
 
-/** What each state shows: its text, the tone of its badge (the tones of main.css), and its button. */
 const STATE_VIEW: Record<ConnectState, { text: string, tone: string, button: ConnectButton | undefined }> = {
   'needs-repair': { text: 'Needs repair', tone: 'failed', button: 'repair' },
   'connected': { text: 'Connected', tone: 'live', button: 'disconnect' },
@@ -92,7 +61,6 @@ const STATE_VIEW: Record<ConnectState, { text: string, tone: string, button: Con
   'not-found': { text: 'Not found', tone: 'turned-off', button: undefined },
 }
 
-/** Repair is the add of `connect.writers`: it writes the entry that the row shows (`first_run.connect.drift`). */
 const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: string, Icon: typeof Plug }> = {
   connect: { action: 'connectApp', text: 'Connect', dw: 'connect', Icon: Plug },
   disconnect: { action: 'disconnectApp', text: 'Disconnect', dw: 'disconnect', Icon: Unplug },
@@ -101,7 +69,6 @@ const BUTTON: Record<ConnectButton, { action: ConnectAction, text: string, dw: s
 
 const ANSWER_SCHEMA = z.object({ change: ConnectChangeSchema })
 
-/** The exact entry or command of a row, and for a row that needs repair the command of the entry now. */
 function TechText({ app, state }: { app: ConnectApp, state: ConnectState }) {
   return (
     <>
@@ -116,10 +83,6 @@ function TechText({ app, state }: { app: ConnectApp, state: ConnectState }) {
   )
 }
 
-/**
- * The failed end of the last change: the error code, its text, and for `cli-not-found` the command to copy. A failure
- * that the config does not show any more is old, for example after the operator ran the command, so it does not show.
- */
 function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange | undefined }) {
   if (change?.state !== 'done' || change.outcome.ok) return null
   if (change.kind === 'add' ? app.entry && app.command === app.adapterPath : !app.entry) return null
@@ -137,13 +100,6 @@ function ChangeFailure({ app, change }: { app: ConnectApp, change: ConnectChange
   )
 }
 
-/**
- * One chat app. `base` is the answer of the query that the row comes from: the started change shows until the next answer.
- * With `help` false, the row does not show the help of a wait: the step Connect of the wizard shows it under the row.
- * With `blocked` true, the Connect button is off, because a prerequisite is missing (first_run.connect.prereq). With
- * `details` true, the entry and the command show only under Technical details, which the operator can open before
- * Connect (first_run.wizard.plain).
- */
 export function ConnectRow({ app, base, refresh, now, help = true, blocked = false, details = false }: {
   app: ConnectApp, base: unknown, refresh: () => void, now: number, help?: boolean, blocked?: boolean, details?: boolean
 }) {
@@ -203,11 +159,6 @@ export function ConnectRow({ app, base, refresh, now, help = true, blocked = fal
   )
 }
 
-/**
- * connect.wizard.async: read the query again each second while a change runs, or while a row waits for the first call,
- * so that the row shows Connected soon after the first call of its chat app. The timer runs only while the panel shows
- * (`main_widget.refresh.open`). The core reads the query one time when the panel shows again.
- */
 export function usePoll(on: boolean, refresh: () => void): void {
   const latest = useRef(refresh)
   const visible = usePageVisible()
@@ -219,17 +170,12 @@ export function usePoll(on: boolean, refresh: () => void): void {
   }, [on, visible])
 }
 
-/**
- * first_run.agents.search: the rows whose name or ID has `query`, with case ignored. The agents that this computer has
- * come first, then the others, each part in the order of the host, which is the order of the spec tables.
- */
 export function agentRows(rows: readonly ConnectApp[], query: string): ConnectApp[] {
   const needle = query.trim().toLowerCase()
   const shown = needle === '' ? rows : rows.filter((app) => app.name.toLowerCase().includes(needle) || app.id.toLowerCase().includes(needle))
   return [...shown.filter((app) => app.found), ...shown.filter((app) => !app.found)]
 }
 
-/** first_run.agents.search: the search field above the list of agents, in the Connect tab and in the wizard. */
 export function AgentSearch({ query, onQuery }: { query: string, onQuery: (query: string) => void }) {
   return (
     <label className="brnem-filter">
@@ -240,10 +186,6 @@ export function AgentSearch({ query, onQuery }: { query: string, onQuery: (query
   )
 }
 
-/**
- * The Connect tab: one row for each named agent, then the custom agents. `apps` and `custom` are null while the query
- * loads. The rows of the custom agents show when `custom` parses.
- */
 export function ConnectAppsView({ apps, custom, refresh }: { apps: unknown, custom?: unknown, refresh: () => void }) {
   const parsed = apps === null || apps === undefined ? undefined : z.array(ConnectAppSchema).safeParse(apps)
   const rows = parsed?.success === true ? parsed.data : []

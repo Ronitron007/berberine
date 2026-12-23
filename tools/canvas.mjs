@@ -1,21 +1,4 @@
 #!/usr/bin/env node
-/**
- * Check of the widget `canvas` on a host (unit canvas.board, spec canvas).
- *
- * It boots the CLI host (web profile) with a new DSH_HOME on a free loopback port. An MCP client does the token
- * handshake with the proof check of mcp.json, then:
- * - widget_install of the seed folder berberine/mcp/widget/seed/canvas installs the slug canvas with its page. The CLI
- *   host has no Electron, so the only warning is the skipped render check;
- * - widget_describe gives each call of canvas.board;
- * - add makes the records of simple input at once: two shapes, a text, and an arrow with a label between the shapes;
- * - get and tree give those records, and guide gives the simple input;
- * - an update that moves a shape routes its arrow again and moves the label of the arrow;
- * - remove of a bound shape unbinds the arrow, an arrow to an unknown id is refused, and mode 3d is refused;
- * - set replaces the board, and clear empties it;
- * - widget_changes names the agent, not the page, for each call.
- * Each call must answer in at most 500 ms.
- * Prints `canvas: pass` and exits 0 only when every check passes. Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { createHmac, randomBytes } from 'node:crypto'
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
@@ -85,7 +68,6 @@ async function stopHost() {
   clearTimeout(timer)
 }
 
-/** The handshake of mcp_readme.handshake: a token only from a server that proves the nonce of mcp.json. */
 async function connect(base) {
   let answer
   for (let i = 0; i < 120; i += 1) {
@@ -118,7 +100,6 @@ async function main() {
     return { isError: result.isError === true, body: body(result) }
   }
   const timings = []
-  /** Run one call of the canvas, and record how long it took. */
   const act = async (action, args = {}) => {
     const at = performance.now()
     const answer = await tool('widget_call', { slug: SLUG, action, args })
@@ -130,11 +111,9 @@ async function main() {
 
   const start = await tool('widget_changes', {})
   const installed = await tool('widget_install', { dir: SEED })
-  // The test gate calls each action once with {}, and notes each action whose args schema refuses {}.
   const warnings = (installed.body?.warnings ?? []).filter((line) => !/its args schema refuses \{\}/.test(line))
   check('widget_install installs the seed folder as canvas', !installed.isError && installed.body?.slug === SLUG, JSON.stringify(installed.body?.error ?? installed.body?.application))
   check('the page gates ran, and the page is built in the profile', typeof installed.body?.page === 'string' && existsSync(join(installed.body.page, 'index.html')), JSON.stringify(installed.body?.page))
-  // The seed install reads this file: a canvas without it is from before the contract, and installs again (contract.existing).
   check('the bundle keeps the output types beside its code', existsSync(join(String(installed.body?.page), '..', 'returns.json')), JSON.stringify(installed.body?.page))
   check('the only warning is the skipped render check of a CLI host', warnings.length === 1 && warnings[0].includes('skipped'), JSON.stringify(warnings))
 
@@ -182,7 +161,6 @@ async function main() {
   const cleared = await act('clear', {})
   check('clear empties the board', !cleared.isError && (await records()).length === 0, JSON.stringify(cleared.body))
 
-  // Full records: set takes a valid record, and refuses one that would blank the board, with the index and the id.
   const geo = { id: 'g', typeName: 'shape', type: 'geo', x: 10, y: 10, rot: 0, z: 1, props: { geo: 'rectangle', w: 100, h: 60, color: 'blue', size: 'm', dash: 'draw', fill: 'none', font: 'draw' } }
   const fullSet = await act('set', { elements: [geo, { type: 'ellipse', id: 'e', x: 300, y: 10 }] })
   check('set takes a full record beside simple input', !fullSet.isError && fullSet.body?.result?.count === 2, JSON.stringify(fullSet.body))
@@ -192,7 +170,6 @@ async function main() {
     noProps.isError && /record 0 \(id x\)/.test(noProps.body?.error?.message ?? '') && badColor.isError && (await records()).length === 2,
     JSON.stringify([noProps.body?.error?.message, badColor.body?.error?.message]))
 
-  // Style fields go to the right prop.
   await act('add', { elements: [{ type: 'text', id: 'tx', x: 10, y: 200, text: 'Size' }] })
   const textStroke = await act('update', { changes: [{ id: 'tx', strokeWidth: 10 }] })
   const geoFont = await act('update', { changes: [{ id: 'g', fontSize: 48 }] })
@@ -201,20 +178,17 @@ async function main() {
     textStroke.isError && !geoFont.isError && afterStyle.g?.props?.labelSize === 'xl' && afterStyle.g?.props?.size === 'm' && afterStyle.tx?.props?.size === 'm',
     JSON.stringify({ textStroke: textStroke.body?.error?.message, g: afterStyle.g?.props }))
 
-  // An arrow with a label can not take the id of an existing label record.
   await act('add', { elements: [{ type: 'arrow', id: 'k', from: 'g', to: 'e', label: 'one' }] })
   await act('remove', { ids: ['k'] })
   await act('add', { elements: [{ type: 'note', id: 'k.label', x: 500, y: 300, text: 'not a label' }] })
   const collide = await act('add', { elements: [{ type: 'arrow', id: 'k', from: 'g', to: 'e', label: 'two' }] })
   check('an arrow with a label is refused when the id of its label exists', collide.isError && byId(await records())['k.label']?.type === 'note', JSON.stringify(collide.body))
 
-  // A move of a bound arrow by an agent frees the arrow.
   await act('add', { elements: [{ type: 'arrow', id: 'ge', from: 'g', to: 'e' }] })
   const arrowMove = await act('update', { changes: [{ id: 'ge', x: 50, y: 400 }] })
   const freed = byId(await records()).ge
   check('an update that moves a bound arrow frees it, and does not route it back', !arrowMove.isError && freed?.x === 50 && freed?.props?.from === undefined && freed?.props?.to === undefined, JSON.stringify(freed))
 
-  // sync: the edits of the operator. The page sends each record with the host version that the edit started from.
   await act('add', { elements: [{ type: 'arrow', id: 'ab2', from: 'g', to: 'e', label: 'flow' }] })
   const before = byId(await records())
   await act('update', { changes: [{ id: 'g', color: 'red' }] })

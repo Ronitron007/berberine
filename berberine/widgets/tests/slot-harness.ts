@@ -1,9 +1,3 @@
-/**
- * The harness and the fixtures of `slot-runtime.spec.ts` (composable slot, unit `slot.host`): the real widget runtime on
- * the harness of `tests/host-stop.spec.ts`, with an in-memory storage pool that can hold the state of a slug before its
- * widget registers, and the real slot catalog of the shell, made with `berberine/shell/scripts/slot-catalog.ts`. The flat
- * state of Lab is its real stored state (the read-only export of the spike U0), with `Toggle(` in its open drawing.
- */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -18,7 +12,6 @@ import { SLOT_CATALOG_ENV } from '../src/composable/index.ts'
 import type { FlatState, Port, SlotData } from '../src/composable/index.ts'
 import type { CallOutcome, WidgetAction } from '../src/index.ts'
 
-/** The life of a write mark in the runtime of the harness. */
 export const TTL_MS = 60_000
 
 export const PORTS: Port[] = [
@@ -30,7 +23,6 @@ export const PORTS: Port[] = [
 ]
 export const START = { cutoff: 0.5, drive: 2, arrows: false, mode: 'soft', steps: [1, 0, 0, 0] }
 
-/** The ports of Lab (`~/berberine-widgets/lab/src/ports.ts`). */
 export const LAB_PORTS: Port[] = [
   { id: 'speed', kind: 'number', label: 'Sideways speed', min: 0, max: 2, start: 1 },
   { id: 'angle', kind: 'number', label: 'Direction', min: -90, max: 90, step: 1, unit: '°', start: 0 },
@@ -45,7 +37,6 @@ export const LAB_PORTS: Port[] = [
   { id: 'path', kind: 'switch', label: 'Show the path', start: true },
 ]
 
-/** The stored state of Lab before the upgrade (U0 export `state-lab.json`, record rev {@link LAB_REV}): flat, with `Toggle(`. */
 export const LAB: FlatState = {
   values: { speed: 0.3830357142857143, angle: 0, distance: 1.5433409436834093, gravity: 1, law: 'real', twin: 0.41762628424657533, dust: 0, time: 1, arrows: false, areas: false, path: true },
   drawings: [
@@ -66,45 +57,32 @@ export const LAB: FlatState = {
   readings: { outcome: 'crash', shape: 'none', year: '-' },
 }
 export const LAB_REV = 79
-/** The text of the open drawing of Lab after the rename. */
 export const OPEN_TEXT = LAB.drawings[1]?.text.replace('Toggle("arrows"', 'OnOff("arrows"') ?? ''
 
-/** A custom mutation and a custom query, next to the slot actions. */
 export const CUSTOM: WidgetAction<unknown>[] = [
   { name: 'customMutation', kind: 'mutation', handler: () => 'done' },
   { name: 'customQuery', kind: 'query', handler: () => 'answer' },
 ]
 
-/** A stored state record, with its write marks. */
 export interface StateRecord { rev: number, data: unknown, requests?: Record<string, { hash: string, at: number, rev: number }> }
 
-/** The runtime of one case, and the files of the slot catalog. */
 export interface SlotRuntime {
   readonly files: { readonly catalog: string, readonly stale: string, readonly missing: string }
-  /** Start the runtime. `state` and `requests` are records that the storage holds before the runtime opens it. */
   boot(stored?: { state?: Record<string, StateRecord>, requests?: Record<string, unknown> }): Promise<void>
-  /** Start the runtime with the flat state of Lab, and register Lab. */
   lab(): Promise<void>
-  /** Restart the runtime row, as a reload of the runtime does. */
   restart(): Promise<void>
-  /** Wait until `slug` is live, and its seed write landed. */
   live(slug: string): Promise<void>
-  /** Register a slot widget with `ctx.slot.start(ports)` and `ctx.slot.actions(ports, about)`, and wait for its seed. */
   widget(slug: string, options?: { ports?: Port[], extra?: WidgetAction<unknown>[], first?: { name: string, text: string } }): Promise<void>
   call(slug: string, action: string, args?: unknown, requestId?: string): Promise<CallOutcome>
   answer<T>(slug: string, action: string, args?: unknown): Promise<T>
   data(slug: string): Promise<SlotData>
-  /** The stored record of `slug` in the pool, with its write marks: what a restart reads. */
   record(slug: string): StateRecord | undefined
   storageRev(slug: string): number
-  /** The call must be refused with `error`, and the storage rev and the stored record must stay as they were. */
   refused(slug: string, action: string, args: unknown, error: RegExp): Promise<void>
 }
 
-/** The runtime of the running case. */
 interface Case { home: string, pool: MemoryMediaPool, ctx?: Context, runtime?: Fiber }
 
-/** Make the slot catalog once for the file, and a clean home, env, and pool for each case. */
 function hooks(dir: string, files: SlotRuntime['files'], one: Case): void {
   beforeAll(() => {
     const tsx = createRequire(import.meta.url).resolve('tsx/cli')
@@ -127,7 +105,6 @@ function hooks(dir: string, files: SlotRuntime['files'], one: Case): void {
   })
 }
 
-/** Start the runtime of `one` on its pool, with `stored` in the pool before the runtime opens it. */
 async function boot(one: Case, stored: Parameters<SlotRuntime['boot']>[0] = {}): Promise<void> {
   one.pool.media.set('widgets', {
     tables: new Map<string, Map<string, unknown>>([['state', new Map(Object.entries(stored.state ?? {}))], ['requests', new Map(Object.entries(stored.requests ?? {}))]]),
@@ -145,7 +122,6 @@ async function boot(one: Case, stored: Parameters<SlotRuntime['boot']>[0] = {}):
   await one.runtime.await()
 }
 
-/** Make the slot catalog once for the file, and a new runtime for each case. */
 export function slotRuntime(): SlotRuntime {
   const dir = mkdtempSync(join(tmpdir(), 'berberine-slot-runtime-'))
   const files = { catalog: join(dir, 'slot-catalog.json'), stale: join(dir, 'stale-catalog.json'), missing: join(dir, 'none.json') }
@@ -157,7 +133,6 @@ export function slotRuntime(): SlotRuntime {
   }
   const seeded = async (slug: string): Promise<void> => {
     await vi.waitFor(() => { expect(live().widgets.list().map((entry) => entry.slug)).toContain(slug) })
-    // The seed write of the registration: the stored record of a new slug, and the pruned write marks of an old one.
     await live().widgetRecords.stateRecord(slug)
   }
   const harness: SlotRuntime = {

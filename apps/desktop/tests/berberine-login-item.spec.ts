@@ -1,10 +1,8 @@
-/** Launch at login of the Settings tab (main_widget.settings), with a stub of the login item calls of Electron. */
 import { describe, expect, it, vi } from 'vitest'
 import { DesktopLoginItem, LOGIN_ITEM_MESSAGE, parseLoginItemRequest, type LoginItemApp } from '../src/berberine-login-item.ts'
 
 type Status = 'enabled' | 'requires-approval' | 'not-registered' | 'not-found'
 
-/** A stub of the Electron app: the set call stores the value, and macOS gives `statusAfter` for it. */
 function stub(isPackaged: boolean, statusAfter: (open: boolean) => Status) {
   let open = false
   const setLoginItemSettings = vi.fn((settings: { openAtLogin?: boolean }) => { open = settings.openAtLogin === true })
@@ -23,7 +21,6 @@ describe('the login item (main_widget.settings)', () => {
     expect(item.answer(null)).toEqual({ ok: true, item: { settable: true, openAtLogin: false, status: 'not-registered' } })
     expect(item.answer(true)).toEqual({ ok: true, item: { settable: true, openAtLogin: true, status: 'enabled' } })
     expect(electron.setLoginItemSettings).toHaveBeenLastCalledWith({ openAtLogin: true, type: 'mainAppService' })
-    // The read comes after the set: the status is the only answer of macOS.
     const lastSet = electron.setLoginItemSettings.mock.invocationCallOrder.at(-1)!
     expect(electron.getLoginItemSettings.mock.invocationCallOrder.at(-1)).toBeGreaterThan(lastSet)
     expect(item.answer(false)).toEqual({ ok: true, item: { settable: true, openAtLogin: false, status: 'not-registered' } })
@@ -37,7 +34,6 @@ describe('the login item (main_widget.settings)', () => {
   })
 
   it('shows a login item that waits for approval as on, so that a click removes it (requires_approval_switch_off)', () => {
-    // The stub gives openAtLogin false for requires-approval: the switch follows the status, not openAtLogin.
     const electron = stub(true, open => (open ? 'requires-approval' : 'not-registered'))
     const item = new DesktopLoginItem(electron.app, 'darwin')
     expect(item.answer(true)).toEqual({ ok: true, item: { settable: true, openAtLogin: true, status: 'requires-approval' } })

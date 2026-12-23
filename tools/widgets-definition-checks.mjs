@@ -1,15 +1,7 @@
-/**
- * Not a check: the checks of a widget definition that tools/widgets-runtime.mjs and tools/widgets-mcp.mjs share out.
- * Each function gets the `check(name, ok, detail)` of its script.
- */
-
-/** The registration of a definition in the runtime (unit contract.text): a second live register, and the contract gaps. */
 export async function definitionChecks(host, check) {
   const conflict = await host.inspector.run(`try { wc.ctx.widgets.register(wc.def); return null } catch (error) { return { code: error.code, status: error.status } }`)
   check('conflict 409 on a second live register', conflict?.code === 'conflict' && conflict.status === 409, JSON.stringify(conflict))
 
-  // contract.existing: the definition check has no about and no description, as an old bundle. It runs, and describe()
-  // names each gap. One with only a blank about has only that gap, and sample has none.
   const gaps = await host.inspector.run(`
     const old = wc.ctx.widgets.describe('check')
     const fiber = wc.loader.ctx.plugin({ name: 'widgets-check-gap', inject: ['widgets'], apply(ctx) { ctx.widgets.register({ slug: 'gap', title: 'Gap', about: ' ', program: 'root = Card([])', initialState: { n: 0 }, actions: [{ name: 'get', kind: 'query', description: 'Give the state.', handler: (_args, w) => w.state }] }) } })
@@ -24,7 +16,6 @@ export async function definitionChecks(host, check) {
     gaps.blank.about === null && JSON.stringify(gaps.blank.gaps) === '["about"]' && gaps.blank.get === 'Give the state.' && gaps.got?.n === 0 && gaps.sample === false, JSON.stringify(gaps))
 }
 
-/** The answer of widget_describe for `sample` (spec contract): the whole contract in one answer, and no state. */
 export function describeChecks(described, check) {
   const isLine = (text) => typeof text === 'string' && text.trim() !== '' && text.length <= 300
   check('widget_describe sample gives about and the description of each action, and no gaps (contract.text)',

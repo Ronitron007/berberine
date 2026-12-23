@@ -1,30 +1,10 @@
-/**
- * The dock (spec `dock`, part `dock.window`) for the check DSH_SMOKE_WM=1 of `tools/smoke-desktop.mjs`, and the dock
- * helpers that the window checks of DSH_SMOKE_WM=1 and DSH_SMOKE_MAIN=1 use in Electron main. The dock replaces the
- * chip: Minimise puts the window in the dock, and a click on its item opens the window with the focus. This module is not
- * a check by itself: the smoke check calls it with its helpers.
- * @module tools/smoke-dock-window
- */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
-/** The folder of the screenshots of the dock of DSH_SMOKE_WM (dock.window). */
 export const WM_DOCK_SHOTS = join(tmpdir(), 'berberine-wm-dock')
 
-/**
- * The dock helpers of `wmMain` of the smoke check. They run in Electron main in the body of wmMain, with `this` the
- * widget windows, and use its names pageContents, hover, until, sleep, and raw.
- * - `readChip()` gives the minimised form of sample: the dock window while sample is one of its items, else null. The
- *   window checks read it as `read().chip`.
- * - `dockDom()` gives what the dock page shows: each item with its slug, its colour, its title, its value, and its
- *   rectangle in the page, the hover state, and the work area of the display (`screen.avail*` of the page).
- * - `clickItem(slug, button)` puts the hook point on the item, waits for the wide dock, and sends a press and a release of
- *   the button (the left one by default) at the middle of the item to the dock page. It gives a text when it can not.
- * - `captureDock()` gives the raw bitmap of the dock window.
- * - `chipWindows()` gives the titles of the windows of Electron main whose title ends with "chip".
- */
 export const WM_DOCK_HELPERS = `
     const dockOf = () => {
       const window = this.dock.window
@@ -72,38 +52,14 @@ export const WM_DOCK_HELPERS = `
     }
     const chipWindows = () => dockOf()?.constructor.getAllWindows().map((item) => item.getTitle()).filter((title) => title.endsWith('chip')) ?? []`
 
-/**
- * The helpers of `tools/smoke-desktop.mjs` that {@link checkWmDock} uses.
- * @typedef {object} DockHelpers
- * @property {number} deadline - the end of the smoke run, in ms since the epoch.
- * @property {(deadline: number, body: string) => Promise<any>} wmMain - runs `body` in Electron main for sample.
- * @property {(deadline: number, declaration: string) => Promise<any>} withWidgetWindows - runs a function in Electron
- *   main with `this` the widget windows.
- * @property {(deadline: number, body: string, args: unknown[]) => Promise<any>} hostWidgets - runs a function in the host
- *   with the service `widgets`.
- * @property {(deadline: number) => Promise<(method: string, params: object) => Promise<any>>} mcpClient - an MCP client.
- * @property {(slug: string, until: number) => Promise<{ webSocketDebuggerUrl: string } | undefined>} findWidgetPage
- * @property {(url: string, expression: string, deadline: number) => Promise<unknown>} evaluate - Runtime.evaluate.
- * @property {(name: string, shot: object, folder: string) => Promise<void>} saveWmShot - saves one PNG.
- * @property {string} temp - the temporary folder of the run.
- * @property {(line: string) => void} note - writes one line to the log of the run.
- */
-
-/** The second minimised widget of the check. */
 const SECOND = 'dock-second'
 
-/** The expected bounds of the dock for `count` items: 8 points from the right edge of the work area, in the middle. */
 function dockWant(area, count, hover) {
   const width = hover ? 220 : 40
   const height = Math.min(12 + count * 28 + Math.max(0, count - 1) * 6, Math.floor(area.height * 0.8))
   return { x: area.x + area.width - 8 - width, y: area.y + Math.round((area.height - height) / 2), width, height }
 }
 
-/**
- * Install a widget from the files of the template, and wait for its window. `tools/smoke-dock-attention.mjs` uses it too.
- * @param {DockHelpers} helpers
- * @param {string} [source] - the text of src/index.ts in place of the text of the template.
- */
 export async function installWidget({ deadline, mcpClient, withWidgetWindows, temp }, slug, title, source) {
   const call = await mcpClient(deadline)
   const tool = async (name, args) => {
@@ -129,7 +85,6 @@ export async function installWidget({ deadline, mcpClient, withWidgetWindows, te
   return { remove: () => tool('widget_remove', { slug }), loaded }
 }
 
-/** Minimise of sample: the dock shows at its place with one item in the colour of sample, and no text at rest. */
 async function dockFirst({ deadline, wmMain, note }) {
   const minimised = await wmMain(deadline, `
     const before = read()
@@ -156,11 +111,6 @@ async function dockFirst({ deadline, wmMain, note }) {
   return problems.length > 0 ? { failed: problems.join('; ') } : { before: minimised.before, area }
 }
 
-/**
- * A second minimised widget: two items, the older one at the top. On hover, the dock is 220 points wide with its right
- * edge in place, and each item shows its title and its chip value. The check saves dock.png. A state write of sample
- * changes its value.
- */
 async function dockTwo({ deadline, wmMain, hostWidgets, saveWmShot, note }, area, problems) {
   const count = (await hostWidgets(deadline, "async (widgets) => widgets.get('sample')", []))?.data?.count
   const two = await wmMain(deadline, `
@@ -200,11 +150,6 @@ async function dockTwo({ deadline, wmMain, hostWidgets, saveWmShot, note }, area
   if (live?.ok !== true) problems.push(`after an add of sample, its item does not show ${String(count + 1)}: ${JSON.stringify(live?.dom?.items)}`)
 }
 
-/**
- * A click on the item of sample opens its window at its last size and place with the focus, and the record has minimised
- * false with its choice. A click on the last item empties the dock, and the dock does not show. Electron main has no chip
- * window.
- */
 async function dockOpen({ deadline, wmMain, hostWidgets, note }, before, problems) {
   const opened = await wmMain(deadline, `
     const clicked = await clickItem('sample')
@@ -233,11 +178,6 @@ async function dockOpen({ deadline, wmMain, hostWidgets, note }, before, problem
   if (empty?.chips?.length !== 0) problems.push(`Electron main has a chip window: ${JSON.stringify(empty?.chips)}`)
 }
 
-/**
- * dock.window.menu: a right click on the item of the second widget opens the native menu with Close last. Close turns the
- * widget off: its item and its window go, and the panel has it as turned off. Turn on brings it back minimised, in the
- * dock. At the end, a click on the item opens its window.
- */
 async function dockClose({ deadline, wmMain, hostWidgets, note }, problems) {
   const closed = await wmMain(deadline, `
     this.minimiseChosen(${JSON.stringify(SECOND)}, true)
@@ -276,11 +216,6 @@ async function dockClose({ deadline, wmMain, hostWidgets, note }, problems) {
   if (back?.on?.result?.ok !== true || back.docked !== true || back.shown !== false || back.empty !== true) problems.push(`Turn on after Close did not bring the second widget back in the dock: ${JSON.stringify(back)}`)
 }
 
-/**
- * dock.window: the steps of {@link dockFirst}, {@link dockTwo}, {@link dockOpen}, and {@link dockClose}. At the end, a
- * script in the page of sample finds no dock element and no dock bridge.
- * @param {DockHelpers} helpers
- */
 export async function checkWmDock(helpers) {
   const { deadline, findWidgetPage, evaluate } = helpers
   const first = await dockFirst(helpers)

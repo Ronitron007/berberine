@@ -1,10 +1,3 @@
-/**
- * The help of a row that waits for the first call of its agent (`first_run.connect.check`): the step that the agent needs
- * after the add, and after {@link CHECK_HINT_MS} the hint, the button Check the connection, and the result of the last
- * check. The rows of the named agents, the rows of the custom agents, and the step Connect of the setup wizard
- * (`first_run.wizard.steps`) each show this part.
- * @module @berberine/shell/main-widget/wait-check
- */
 import { useState } from 'react'
 import { Activity } from 'lucide-react'
 import { z } from 'zod'
@@ -13,23 +6,14 @@ import { useCall } from '@berberine/widget-kit'
 import { AdapterCheckSchema, type AdapterCheck } from './schema.ts'
 import { CallError, useAnswerUntilRefresh } from './settings.tsx'
 
-/** first_run.connect.check: a row that waits this long shows the hint, the button Check the connection, and the last check. */
 export const CHECK_HINT_MS = 60_000
 
-/**
- * True when the row waited for the first call for {@link CHECK_HINT_MS} or more since `since`. A row with no start of
- * its wait in this host run (`since` undefined) has waited since before the host started, so it counts as a long wait.
- */
 export function waitedLong(since: number | undefined, now: number): boolean {
   return since === undefined || now - since >= CHECK_HINT_MS
 }
 
 const CHECK_ANSWER_SCHEMA = z.object({ check: AdapterCheckSchema })
 
-/**
- * The button Check the connection and the result of the last check. The check answers at once, and the row reads its end
- * in the next answer of the query. `base` is that answer: the started check shows until the next answer.
- */
 export function AdapterCheckView({ appId, check: last, base, refresh }: { appId: string, check: AdapterCheck | undefined, base: unknown, refresh: () => void }) {
   const call = useCall()
   const [started, keep] = useAnswerUntilRefresh<AdapterCheck>(base)
@@ -70,10 +54,6 @@ export function AdapterCheckView({ appId, check: last, base, refresh }: { appId:
   )
 }
 
-/**
- * The help of a row that waits: `hint`, the step that the agent needs after the add, and after a long wait the check.
- * `since` is the start of the wait, `now` the clock of the page, and `check` the last check of the host.
- */
 export function WaitingHelp({ appId, hint, since, now, check, base, refresh }: {
   appId: string, hint: string, since: number | undefined, now: number, check: AdapterCheck | undefined, base: unknown, refresh: () => void
 }) {

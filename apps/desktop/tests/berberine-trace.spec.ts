@@ -1,4 +1,3 @@
-/** The trace window opens only in debug mode, `BERBERINE_DEBUG=1` (`floating_widget.window`). */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const windows = vi.hoisted(() => [] as { loadURL: ReturnType<typeof vi.fn>; showInactive: ReturnType<typeof vi.fn> }[])
@@ -24,7 +23,6 @@ vi.mock('electron', () => ({
   screen: { getPrimaryDisplay: () => ({ workArea: { x: 0, y: 0, width: 1440, height: 900 } }) },
 }))
 
-/** Load the trace module with `BERBERINE_DEBUG` set to `value`, as Electron main reads it once at load. */
 async function load(value: string | undefined) {
   vi.resetModules()
   vi.stubEnv('BERBERINE_DEBUG', value)

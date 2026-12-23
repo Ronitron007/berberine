@@ -1,37 +1,20 @@
-/**
- * The check of the adapter (`first_run.connect.check` of `docs/specs/first-run.md`). It starts the fixed path with
- * `--app berberine-check`, sends `initialize` and `tools/list`, and stops the adapter. It answers in at most 15 s.
- * @module
- */
 import { spawn } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { createInterface } from 'node:readline'
 
-/** The agent name of the check. It is `CHECK_AGENT` of `@berberine/mcp`: its requests get no time of the last call. */
 export const CHECK_AGENT = 'berberine-check'
 
-/** The time limit of the check (`first_run.connect.check`). */
 export const CHECK_LIMIT_MS = 15_000
 
-/** The most characters of standard error that a result keeps. */
 const STDERR_LIMIT = 500
 
-/**
- * Why the check failed (`first_run.connect.check`):
- * - `adapter-missing`: the fixed path does not exist.
- * - `adapter-not-executable`: the fixed path is not a file that the operator can run.
- * - `adapter-failed`: the adapter exited before it answered, did not start, or answered with a JSON-RPC error.
- * - `no-answer`: the adapter gave no answer to `tools/list` in the time limit.
- * - `bad-answer`: the answer to `tools/list` has no tool `widget_list`.
- */
 export type AdapterCheckCode = 'adapter-missing' | 'adapter-not-executable' | 'adapter-failed' | 'no-answer' | 'bad-answer'
 
 export type AdapterCheckResult = { ok: true } | { ok: false, code: AdapterCheckCode, message: string }
 
 const failed = (code: AdapterCheckCode, message: string): AdapterCheckResult => ({ ok: false, code, message })
 
-/** The fixed path is a file that the operator can run, or the failure that tells why not. */
 async function runnable(path: string): Promise<AdapterCheckResult> {
   try {
     if (!(await stat(path)).isFile()) return failed('adapter-not-executable', `${path} is not a file. Start berberine again to write it.`)
@@ -44,18 +27,11 @@ async function runnable(path: string): Promise<AdapterCheckResult> {
   }
 }
 
-/**
- * Check the adapter at the fixed path `path`. The result never throws.
- *
- * Text on standard error alone does not fail the check, because the runtime of the adapter can write a warning. The
- * text goes into the message of a failure: an exit, an error answer, or the time limit.
- */
 export async function checkAdapter(path: string, limitMs: number = CHECK_LIMIT_MS): Promise<AdapterCheckResult> {
   const file = await runnable(path)
   return file.ok ? talk(path, limitMs) : file
 }
 
-/** Start the adapter, send `initialize`, then `tools/list`, and read the answers. */
 function talk(path: string, limitMs: number): Promise<AdapterCheckResult> {
   return new Promise((resolve) => {
     const child = spawn(path, ['--app', CHECK_AGENT], { stdio: ['pipe', 'pipe', 'pipe'] })
@@ -71,7 +47,6 @@ function talk(path: string, limitMs: number): Promise<AdapterCheckResult> {
       done = true
       clearTimeout(timer)
       lines.close()
-      // The adapter stops when its standard input closes. The signal stops a program that does not read it.
       child.stdin.end()
       child.kill()
       resolve(result)
@@ -80,7 +55,6 @@ function talk(path: string, limitMs: number): Promise<AdapterCheckResult> {
       finish(failed('no-answer', withStderr(`The adapter gave no answer to tools/list in ${String(limitMs / 1000)} s.`)))
     }, limitMs)
     const send = (message: object): void => { child.stdin.write(`${JSON.stringify(message)}\n`) }
-    // A write after the adapter exited fails with EPIPE. The event `close` gives the result of that exit.
     child.stdin.on('error', () => undefined)
     child.stderr.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-4 * STDERR_LIMIT) })
     child.on('error', (error) => { finish(failed('adapter-failed', `The adapter did not start: ${error.message}`)) })

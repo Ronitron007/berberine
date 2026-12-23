@@ -1,4 +1,3 @@
-/* Native scroll containers keep their input handling and full content width. */
 @media (forced-colors: none) and (prefers-contrast: no-preference) {
   html, body, body * { scrollbar-width: none; scrollbar-gutter: auto; }
 }

@@ -1,9 +1,3 @@
-/**
- * The check that the own component of a page wins over an entry with the same name (`kit_in_programs.own`). `extend` of
- * OpenUI throws at such a name. Then each new entry of the set would break the next install of a page that already has a
- * component of that name. The programs render with the real renderer of OpenUI.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { defineComponent, Renderer } from '@openuidev/react-lang'
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -19,13 +13,11 @@ afterEach(async () => {
   document.body.replaceChildren()
 })
 
-/** A component of a page. Its one argument has another meaning than the first argument of the entry. */
 const own = (name) => defineComponent({
   name, description: 'Of the page.', props: z.object({ port: z.number() }), component: ({ props }) => h('i', null, `own ${name} ${String(props.port)}`),
 })
 const SLOTS = ['Card.children', 'List.children']
 
-/** Renders a program. Gives its container, and the program errors must be none. */
 async function draw(library, response) {
   const container = document.body.appendChild(document.createElement('div'))
   const errors = []
@@ -34,7 +26,6 @@ async function draw(library, response) {
   expect(errors).toEqual([])
   return container
 }
-/** The names that the children of an entry take. */
 const children = (library, name) => library.toJSONSchema().$defs[name].properties.children.items.anyOf.map((one) => one.$ref.split('/').pop())
 
 describe('a page adds a component with the name of an entry', () => {
