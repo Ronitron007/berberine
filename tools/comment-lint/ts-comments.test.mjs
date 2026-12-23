@@ -13,7 +13,7 @@ describe('tsComments', () => {
   it('finds a multi-line block comment once, with its first line number', () => {
     const source = 'const a = 1\n/**\n * one\n * two\n */\nconst b = 2\n'
     assert.deepEqual(tsComments(source, 'file.ts'), [
-      { line: 2, text: '/**\n * one\n * two\n */', start: 12, end: 33, removeStart: 12, removeEnd: 33, ownLine: true, inEmptyCatch: false },
+      { line: 2, text: '/**\n * one\n * two\n */', start: 12, end: 33, removeStart: 12, removeEnd: 33, language: 'js', ownLine: true, inEmptyCatch: false },
     ])
   })
 

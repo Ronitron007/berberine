@@ -1,5 +1,6 @@
 const isBlank = (text) => text.trim() === ''
-const isWordChar = (char) => char !== undefined && /[\w$]/.test(char)
+const opensGroup = (char) => /[({[]/u.test(char)
+const startsTight = (char) => /[()\]},;]/u.test(char)
 const opensBlock = (line) => /[{([]$/.test(line.trimEnd())
 const closesBlock = (line) => /^[})\]]/.test(line.trimStart())
 
@@ -31,7 +32,18 @@ const tidyAround = (source, lineStart) => {
   return source
 }
 
-const removeRange = (source, start, end) => {
+const gapBetween = (language, before, comment, after) => {
+  const spaces = before.slice(before.trimEnd().length) + after.slice(0, after.length - after.trimStart().length)
+  if (language === 'jsx') return spaces
+  if (language === 'css') return spaces === '' ? '' : ' '
+  if (opensGroup(before.trimEnd().at(-1))) return ''
+  if (comment.includes('\n')) return '\n'
+  return startsTight(after.trimStart()[0]) ? '' : ' '
+}
+
+const removeRange = (source, { removeStart: start, removeEnd: end, language }) => {
+  if (language === 'jsx-text') return source.slice(0, start) + source.slice(end)
+
   const lineStart = lineStartAt(source, start)
   const lineEnd = lineEndAt(source, end)
   const before = source.slice(lineStart, start)
@@ -47,10 +59,8 @@ const removeRange = (source, start, end) => {
     return source.slice(0, lineStart + before.trimEnd().length) + source.slice(end + spaceAfter)
   }
 
-  const cutStart = spaceAfter > 0 ? start : lineStart + before.trimEnd().length
-  const cutEnd = end + spaceAfter
-  const joint = isWordChar(source[cutStart - 1]) && isWordChar(source[cutEnd]) ? ' ' : ''
-  return source.slice(0, cutStart) + joint + source.slice(cutEnd)
+  const gap = gapBetween(language, before, source.slice(start, end), after)
+  return source.slice(0, lineStart + before.trimEnd().length) + gap + source.slice(end + spaceAfter)
 }
 
 export function stripComments(source, comments) {
@@ -58,5 +68,5 @@ export function stripComments(source, comments) {
   for (const comment of comments) ranges.set(`${comment.removeStart}:${comment.removeEnd}`, comment)
   return [...ranges.values()]
     .sort((a, b) => b.removeStart - a.removeStart)
-    .reduce((result, comment) => removeRange(result, comment.removeStart, comment.removeEnd), source)
+    .reduce((result, comment) => removeRange(result, comment), source)
 }

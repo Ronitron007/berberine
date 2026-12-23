@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { commentFailures, missingForComments } from './comment-lint/slop-rule.mjs'
 
 const DEFAULT_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SKIP_DIRS = new Set(['node_modules', 'lib', 'dist', '.desktop-build'])
@@ -332,8 +333,13 @@ function buildRatchetedBaseline(current, previous) {
   }
 }
 
-function main() {
+async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  const { missing, stop } = missingForComments(opts.root)
+  if (stop !== undefined) {
+    console.error(`slop-check: FAIL (1 violation):\n  - ${stop}`)
+    process.exit(1)
+  }
   const scope = collectScope(opts.root)
   const baselinePath = join(opts.root, 'tools', 'slop-baseline.json')
 
@@ -355,7 +361,7 @@ function main() {
   }
   const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'))
   const { failures, improvements } = evaluateAgainstBaseline(metrics, baseline, hitLines)
-  const allFailures = [...lintFailures, ...failures]
+  const allFailures = [...lintFailures, ...failures, ...(missing.length === 0 ? await commentFailures(opts.root) : [])]
 
   if (allFailures.length > 0) {
     console.error(`slop-check: FAIL (${allFailures.length} violation${allFailures.length === 1 ? '' : 's'}):`)
@@ -374,4 +380,4 @@ function main() {
   }
 }
 
-main()
+await main()

@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { repoRoot, trackedPaths } from './git.mjs'
-import { findComments, isChecked } from './rules.mjs'
+import { findComments } from './rules.mjs'
+import { isChecked } from './scope.mjs'
 
 const usage = 'Usage: node tools/comment-lint/archive.mjs <folder> <YYYY-MM-DD>'
 

@@ -74,6 +74,18 @@ describe('cli', () => {
     assert.equal(run(dir, '--all').status, 0)
   })
 
+  it('does not write a file whose tokens change, names it, and still fixes the other files', () => {
+    const css = '@media screen and/* c */(width) {}\n'
+    const dir = makeRepo({ 'berberine/x/page.css': css, 'tools/a.mjs': 'const a = 1 // note\n' })
+    git(dir, 'add', '.')
+    const fixed = run(dir, '--all', '--fix')
+    assert.equal(fixed.status, 1)
+    assert.match(fixed.stderr, /1 file not changed.*by hand/u)
+    assert.match(fixed.stderr, /berberine\/x\/page\.css: token \d+ was/u)
+    assert.equal(readFileSync(join(dir, 'berberine/x/page.css'), 'utf8'), css)
+    assert.equal(readFileSync(join(dir, 'tools/a.mjs'), 'utf8'), 'const a = 1\n')
+  })
+
   it('refuses an unknown flag', () => {
     const dir = makeRepo({ 'tools/a.mjs': 'const a = 1\n' })
     assert.equal(run(dir, '--nope').status, 2)

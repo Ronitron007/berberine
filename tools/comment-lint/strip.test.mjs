@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { cssComments } from './css-comments.mjs'
+import { shapeChange } from './shape.mjs'
 import { stripComments } from './strip.mjs'
 import { tsComments } from './ts-comments.mjs'
 
 const strip = (source, fileName = 'file.tsx') => stripComments(source, tsComments(source, fileName))
+
+const stripCss = (source) => stripComments(source, cssComments(source))
+const component = (children) => `const a = <p>${children}</p>\n`
 
 describe('stripComments', () => {
   it('removes a whole-line comment and its line', () => {
@@ -66,5 +71,38 @@ describe('stripComments', () => {
   it('changes nothing when the file has no comments', () => {
     const source = 'const a = "// not a comment"\n\n\nconst b = `\n\n`\n'
     assert.equal(strip(source), source)
+  })
+
+  it('keeps the space between two CSS tokens, and adds none', () => {
+    assert.equal(stripCss('.a/* c */ .b {}\n'), '.a .b {}\n')
+    assert.equal(stripCss('.a /* c */.b {}\n'), '.a .b {}\n')
+    assert.equal(stripCss('.a /* c */ .b {}\n'), '.a .b {}\n')
+    assert.equal(stripCss('.a/* c */.b {}\n'), '.a.b {}\n')
+  })
+
+  it('keeps the line break of a comment that ends a statement', () => {
+    const source = 'const f = () => { return /*\n*/ 1 }\n'
+    assert.equal(strip(source, 'a.ts'), 'const f = () => { return\n1 }\n')
+    assert.equal(shapeChange('a.ts', source, strip(source, 'a.ts')), undefined)
+  })
+
+  it('joins no operators', () => {
+    assert.equal(strip('const c = a +/* x */+b\n', 'a.ts'), 'const c = a + +b\n')
+    assert.equal(strip('const c = 1/* x */.toFixed()\n', 'a.ts'), 'const c = 1 .toFixed()\n')
+  })
+
+  it('keeps the JSX text on both sides of an empty expression', () => {
+    for (const [before, after] of [
+      ['foo{/* c */}\nbar', 'foobar'],
+      ['foo\n  {/* c */}\n  bar', 'foobar'],
+      ['foo\n  {/* c */}bar', 'foobar'],
+      ['foo {/* c */} bar', 'foo  bar'],
+      ['foo{/* c */}\n{/* d */}\nbar', 'foobar'],
+      ['foo{/* c */}\n<b/>', 'foo\n<b/>'],
+      ['<b/> {/* c */} <i/>', '<b/>  <i/>'],
+    ]) {
+      assert.equal(strip(component(before)), component(after))
+      assert.equal(shapeChange('a.tsx', component(before), component(after)), undefined, before)
+    }
   })
 })

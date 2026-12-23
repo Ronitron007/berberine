@@ -1,23 +1,7 @@
 import { cssComments } from './css-comments.mjs'
 import { tsComments } from './ts-comments.mjs'
 
-const SCRIPT_FILE = /\.(?:[cm]?[jt]s|[jt]sx)$/u
 const STYLE_FILE = /\.css$/u
-
-const IN_SCOPE = [
-  /^berberine\//u,
-  /^tools\//u,
-  /^apps\/desktop\/(?:[^/]+\/)*berberine-[^/]+$/u,
-  /^apps\/desktop\/src\/preload-widget-bar\.ts$/u,
-]
-
-const EXCLUDED = [
-  /^berberine\/shell\/src\/berberine-tokens\.css$/u,
-  /^berberine\/mcp\/widget\/widget\.d\.ts$/u,
-  /^berberine\/mcp\/widget\/template\//u,
-  /^berberine\/mcp\/widget\/seed\/[^/]+\/page\/(?:index\.html|main\.tsx|styles\.css)$/u,
-]
-
 const KEEPS_DOC_COMMENTS = /^berberine\/shell\/src\/ui\//u
 
 const ALLOWED = [
@@ -36,11 +20,6 @@ const ALLOWED = [
 ]
 
 const TRIM_MARKER = /^\/\/\s*berberine-trim:/u
-
-export const isChecked = (path) =>
-  (SCRIPT_FILE.test(path) || STYLE_FILE.test(path)) &&
-  IN_SCOPE.some((pattern) => pattern.test(path)) &&
-  !EXCLUDED.some((pattern) => pattern.test(path))
 
 const isAllowed = (path, comment) =>
   comment.inEmptyCatch === true ||

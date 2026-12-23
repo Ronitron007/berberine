@@ -1,7 +1,9 @@
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot, stagedContent, stagedPaths, trackedPaths } from './git.mjs'
-import { findComments, isChecked } from './rules.mjs'
+import { findComments } from './rules.mjs'
+import { isChecked } from './scope.mjs'
+import { shapeChange } from './shape.mjs'
 import { stripComments } from './strip.mjs'
 
 const usage = 'Usage: node tools/comment-lint/cli.mjs [--all] [--json] [--fix]'
@@ -25,17 +27,27 @@ const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 const fixFiles = (root, files, all) => {
   let removed = 0
   let changed = 0
+  const refused = []
   for (const file of files) {
     const source = readFileSync(join(root, file), 'utf8')
     const comments = findComments(file, source)
     if (comments.length === 0) continue
-    writeFileSync(join(root, file), stripComments(source, comments))
+    const stripped = stripComments(source, comments)
+    const change = shapeChange(file, source, stripped)
+    if (change !== undefined) {
+      refused.push(`  ${file}: ${change}`)
+      continue
+    }
+    writeFileSync(join(root, file), stripped)
     removed += comments.length
     changed += 1
   }
   const restage = all || changed === 0 ? '' : ' Stage the files again before you commit.'
   process.stdout.write(`comment-lint: removed ${plural(removed, 'comment')} from ${plural(changed, 'file')}.${restage}\n`)
-  return 0
+  if (refused.length === 0) return 0
+  const reason = `comment-lint: ${plural(refused.length, 'file')} not changed, because the removal changes the code. Remove these comments by hand.`
+  process.stderr.write(`${[reason, ...refused].join('\n')}\n`)
+  return 1
 }
 
 const report = (findings, all) => {

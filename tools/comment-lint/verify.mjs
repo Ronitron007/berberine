@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { repoRoot } from './git.mjs'
-import { isChecked } from './rules.mjs'
-import { cssShape, tsShape } from './shape.mjs'
+import { isChecked } from './scope.mjs'
+import { shapeChange } from './shape.mjs'
 
 const usage = 'Usage: node tools/comment-lint/verify.mjs <commit before the removal> [<commit after it>]'
 
@@ -25,14 +25,9 @@ const main = ([before, after, ...rest]) => {
       problems.push(`${file}: the change (${status}) is not a comment removal in a file that the linter checks`)
       continue
     }
-    const shape = file.endsWith('.css') ? cssShape : tsShape
-    const old = shape(git('show', `${before}:${file}`), file)
-    const now = shape(after === undefined ? readFileSync(join(root, file), 'utf8') : git('show', `${after}:${file}`), file)
-    const at = old.findIndex((token, position) => token !== now[position])
-    if (at !== -1 || old.length !== now.length) {
-      const place = at === -1 ? old.length : at
-      problems.push(`${file}: token ${place} was ${JSON.stringify(old[place])} and is ${JSON.stringify(now[place])}`)
-    }
+    const now = after === undefined ? readFileSync(join(root, file), 'utf8') : git('show', `${after}:${file}`)
+    const change = shapeChange(file, git('show', `${before}:${file}`), now)
+    if (change !== undefined) problems.push(`${file}: ${change}`)
     compared += 1
   }
   if (compared === 0) problems.push('no file changed')

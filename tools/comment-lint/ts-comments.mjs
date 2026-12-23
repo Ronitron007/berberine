@@ -10,6 +10,29 @@ const isCatchCallback = (node) =>
 const isEmptyCatchBlock = (node) =>
   ts.isBlock(node) && node.statements.length === 0 && (ts.isCatchClause(node.parent) || isCatchCallback(node.parent))
 const isEmptyJsxExpression = (node) => ts.isJsxExpression(node) && node.expression === undefined
+const isJsxLineBreak = (text) => text.trim() === '' && text.includes('\n')
+
+const jsxTextBeside = (node, step) => {
+  const siblings = node.parent.children ?? []
+  let index = siblings.indexOf(node) + step
+  while (siblings[index] !== undefined && (isEmptyJsxExpression(siblings[index]) || (ts.isJsxText(siblings[index]) && isJsxLineBreak(siblings[index].text)))) index += step
+  return siblings[index] !== undefined && ts.isJsxText(siblings[index])
+}
+
+const jsxRange = (node, sourceFile) => {
+  const start = node.getStart(sourceFile)
+  if (!jsxTextBeside(node, -1) || !jsxTextBeside(node, 1)) return { removeStart: start, removeEnd: node.end, language: 'jsx' }
+  const siblings = node.parent.children
+  const index = siblings.indexOf(node)
+  const [trailing] = /\s*$/u.exec(siblings[index - 1].getFullText(sourceFile))
+  const [leading] = /^\s*/u.exec(siblings[index + 1].getFullText(sourceFile))
+  const joinsBefore = trailing.includes('\n') && !isJsxLineBreak(siblings[index - 1].getFullText(sourceFile))
+  return {
+    removeStart: joinsBefore ? start - trailing.length : start,
+    removeEnd: leading.includes('\n') ? node.end + leading.length : node.end,
+    language: 'jsx-text',
+  }
+}
 
 export function tsComments(source, fileName) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true)
@@ -29,8 +52,7 @@ export function tsComments(source, fileName) {
         text: source.slice(range.pos, range.end),
         start: range.pos,
         end: range.end,
-        removeStart: jsx === undefined ? range.pos : jsx.getStart(sourceFile),
-        removeEnd: jsx === undefined ? range.end : jsx.end,
+        ...(jsx === undefined ? { removeStart: range.pos, removeEnd: range.end, language: 'js' } : jsxRange(jsx, sourceFile)),
         ownLine: source.slice(source.lastIndexOf('\n', range.pos - 1) + 1, range.pos).trim() === '',
         inEmptyCatch: false,
       })

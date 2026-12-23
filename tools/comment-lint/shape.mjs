@@ -1,9 +1,5 @@
-import { createRequire } from 'node:module'
 import ts from 'typescript'
-
-const requireOfVite = createRequire(createRequire(import.meta.url).resolve('vite'))
-const postcss = requireOfVite('postcss')
-const tokenize = requireOfVite('postcss/lib/tokenize')
+import { cssTokens } from './css-tokens.mjs'
 
 const isJsDoc = (node) => node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode
 
@@ -26,7 +22,9 @@ export function tsShape(source, fileName) {
     if (isJsDoc(node) || (ts.isJsxExpression(node) && node.expression === undefined && !ts.isJsxAttribute(node.parent))) return
     if (ts.isJsxText(node)) {
       const text = jsxText(node.text)
-      if (text !== '') shape.push(`${depth} JsxText ${text}`)
+      const label = `${depth} JsxText `
+      if (text !== '' && shape.at(-1).startsWith(label)) shape.push(shape.pop() + text)
+      else if (text !== '') shape.push(label + text)
       return
     }
     const children = node.getChildren(sourceFile)
@@ -40,22 +38,29 @@ export function tsShape(source, fileName) {
 
 const CSS_PUNCTUATION = new Set(['{', '}', ';'])
 
-export function cssShape(source, fileName) {
-  postcss.parse(source, { from: fileName })
-  const tokenizer = tokenize(new postcss.Input(source, { from: fileName }))
+export function cssShape(source) {
   const shape = []
   let space = false
-  while (!tokenizer.endOfFile()) {
-    const [type, text] = tokenizer.nextToken()
-    if (type === 'comment') continue
-    if (type === 'space') {
+  for (const { type, text } of cssTokens(source)) {
+    if (type === 'comment-token') continue
+    if (type === 'whitespace-token') {
       space = true
       continue
     }
-    const tight = CSS_PUNCTUATION.has(type) || shape.length === 0 || CSS_PUNCTUATION.has(shape.at(-1))
+    const tight = CSS_PUNCTUATION.has(text) || shape.length === 0 || CSS_PUNCTUATION.has(shape.at(-1))
     if (space && !tight) shape.push(' ')
     space = false
-    shape.push(CSS_PUNCTUATION.has(type) ? type : `${type} ${text}`)
+    shape.push(CSS_PUNCTUATION.has(text) ? text : `${type} ${text}`)
   }
   return shape
+}
+
+export function shapeChange(file, before, after) {
+  const shape = file.endsWith('.css') ? cssShape : tsShape
+  const old = shape(before, file)
+  const now = shape(after, file)
+  const at = old.findIndex((token, position) => token !== now[position])
+  if (at === -1 && old.length === now.length) return undefined
+  const place = at === -1 ? old.length : at
+  return `token ${place} was ${JSON.stringify(old[place])} and is ${JSON.stringify(now[place])}`
 }

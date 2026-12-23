@@ -8,11 +8,15 @@ Berberine code has no comments (owner decision, 2026-12-19). This applies to eac
 
 - It does not read YAML, shell, Python, HTML, or JSON files.
 
-- The pre-commit hook checks the staged files. When it stops a commit, run the linter with `--fix` and stage the files again. Never use `git commit --no-verify`.
+- The check is the rule R9 of `tools/slop-check.mjs`, which the pre-commit hook runs. It reads the files of the worktree. When it stops a commit, run the linter with `--all --fix` and stage the files again. Never use `git commit --no-verify`.
+
+- `--fix` does not write a file when the removal changes its code, such as `and/* */(` in CSS. It names the file. Remove that comment by hand.
+
+- The check needs `typescript` and `jsdom` from `corepack pnpm install --frozen-lockfile`. Without them, a commit of code stops with this command, and a commit of docs passes.
 
 ## What stays
 
-A comment stays when a tool, a check, or an agent reads it. `rules.mjs` has the list.
+A comment stays when a tool, a check, or an agent reads it. `rules.mjs` has the list, and `scope.mjs` has the files.
 
 | Comment | Reader |
 |---|---|

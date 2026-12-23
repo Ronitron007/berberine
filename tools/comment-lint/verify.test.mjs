@@ -74,6 +74,8 @@ describe('tsShape', () => {
     differs('run(`a /* b */`)\n', 'run(`a `)\n')
     differs('run(/\\/\\/ a/)\n', 'run(/\\/\\//)\n')
     differs('const a = <p>one // two</p>\n', 'const a = <p>one</p>\n')
+    differs('const a = <p>foo{/* c */}\nbar</p>\n', 'const a = <p>foo\nbar</p>\n')
+    differs('const a = <p><b/> {/* c */}\n</p>\n', 'const a = <p><b/>\n</p>\n')
     differs('const f = () => { return /*\n*/ 1 }\n', 'const f = () => { return 1 }\n')
   })
 
@@ -89,5 +91,11 @@ describe('cssShape', () => {
     assert.deepEqual(shape('/* a */\na b { /* c */ color: red; }\n'), shape('a b { color: red; }\n'))
     assert.notDeepEqual(shape('a b { color: red }'), shape('ab { color: red }'))
     assert.notDeepEqual(shape('a { content: "/* x */" }'), shape('a { content: "" }'))
+    assert.notDeepEqual(shape('.a/* c */ .b {}'), shape('.a.b {}'))
+  })
+
+  it('sees two tokens become one', () => {
+    assert.notDeepEqual(shape('@media screen and/* */(width) {}'), shape('@media screen and(width) {}'))
+    assert.notDeepEqual(shape('a { margin: 1/* */px }'), shape('a { margin: 1px }'))
   })
 })

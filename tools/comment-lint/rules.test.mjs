@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { findComments, isChecked } from './rules.mjs'
+import { findComments } from './rules.mjs'
+import { isChecked } from './scope.mjs'
 
 const texts = (path, source) => findComments(path, source).map((comment) => comment.text)
 

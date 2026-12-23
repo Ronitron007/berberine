@@ -11,3 +11,6 @@ export const stagedPaths = (root) => splitPaths(git(root, ['diff', '--cached', '
 export const trackedPaths = (root) => splitPaths(git(root, ['ls-files', '-z']))
 
 export const stagedContent = (root, path) => git(root, ['cat-file', 'blob', `:${path}`])
+
+export const ownPaths = (root) =>
+  splitPaths(git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'berberine', 'tools', 'apps/desktop']))
