@@ -271,8 +271,8 @@ async function hostPart() {
   const slugs = async () => (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   try {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
-    const want = ['berberine_modes', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
-    check('tools/list has berberine_modes, the six interact tools, the four create tools, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
+    const want = ['berberine_modes', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_memory', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'widget_turn_on', 'window_get', 'window_set']
+    check('tools/list has berberine_modes, the six interact tools, the four create tools, the window tools window_get, window_set, and widget_turn_on, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''

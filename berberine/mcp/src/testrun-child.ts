@@ -13,7 +13,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import { TimerService } from '@deepseek-ai/cordis-plugin-timer'
-import { checkContract, checkSubscriptions, contractGaps, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
+import { checkContract, checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type RunningActions, type Slot } from '@berberine/widgets/composable'
 import type { GapRule } from './contract-gaps.ts'
 import { jsonAnswer } from './json-answer.ts'
 import LUCIDE_NAMES from './icon-names.json' with { type: 'json' }
@@ -25,6 +25,7 @@ export interface TestRunWidget {
   program: string
   /** The component set of the program (`main_widget.catalog`): the `catalog` of the definition, or the default. */
   catalog: string
+  about: string | null // contract.about, or null when the definition has none
 }
 
 /** One action call of the test run. */
@@ -91,6 +92,7 @@ interface ActionDef {
 interface WidgetDefLike {
   slug: string
   title: string
+  about?: string
   program: string
   catalog?: string
   window?: unknown
@@ -378,7 +380,7 @@ async function main(): Promise<void> {
   }
   for (const def of widgets.defs) {
     report.gaps.push(...contractGaps(def))
-    report.widgets.push({ slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG })
+    report.widgets.push({ slug: def.slug, title: def.title, program: def.program, catalog: def.catalog ?? DEFAULT_CATALOG, about: contractLine(def.about) })
     for (const action of def.actions) {
       out(`STEP action ${def.slug}.${action.name}`)
       report.actions.push(await callAction(widgets, def, action))

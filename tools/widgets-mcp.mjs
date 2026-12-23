@@ -308,8 +308,8 @@ async function main() {
     check('tools/list advertises the input schema of widget_call', callSchema?.properties?.slug?.type === 'string' && callSchema?.properties?.args?.type === 'object' && callSchema?.required?.includes('action'), JSON.stringify(callSchema))
     const interact = ['widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_list', 'widget_screenshot']
     const create = ['widget_guide', 'widget_install', 'widget_reload', 'widget_remove', 'widget_template']
-    const window = ['window_get', 'window_set']
-    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get and window_set, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
+    const window = ['widget_turn_on', 'window_get', 'window_set']
+    check('tools are berberine_modes, the interact tools widget_await, widget_call, widget_changes, widget_describe, widget_list, widget_screenshot, the create tools of widget.creation, the window tools window_get, window_set, and widget_turn_on, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(['berberine_modes', ...interact, ...create, ...window, 'widget_memory'].sort()), JSON.stringify(tools))
 
     // modes.instructions, modes.tool, modes.guide, modes.source, modes.settings.
     check('the server instructions point to berberine_modes, widget_guide, and the widget_await cursor loop without mutable mode state', client.getInstructions() === 'When using Berberine, call berberine_modes first, then widget_guide for the mode you use. For changing inputs or repeated decisions, offer a desktop tool and explain what the user can change or decide. Answer one-off questions directly. Inspect existing widgets before creating: widget_list shows each widget with a Slot and each value that a widget shares. Use only modes returned by berberine_modes. Listen only when the user must answer you through a widget. For linked values, see the interact guide. When listening, call widget_await in a loop until the task is done or the user tells you to stop. On timeout, call it again immediately with the returned cursor as since. Do not poll or set external timers. Use a lower-cost model as a background sub-agent only if it can wake the main agent with the change and cursor. Otherwise, keep your turn open and call widget_await yourself. Logging events alone leaves messages unanswered. As the main agent, read each new message, reply in the widget, then resume from the returned cursor.', JSON.stringify(client.getInstructions()))
@@ -327,7 +327,7 @@ async function main() {
     check('each mode gives its goal, setting, tools, and guide',
       typeof interactMode?.goal === 'string' && interactMode?.setting === null && JSON.stringify(interactMode?.tools) === JSON.stringify(['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot']) && interactMode?.guide?.tool === 'widget_guide' && interactMode?.guide?.args?.mode === 'interact'
         && typeof createMode?.goal === 'string' && createMode?.setting === 'modes.create' && JSON.stringify(createMode?.tools) === JSON.stringify(['widget_template', 'widget_install', 'widget_reload', 'widget_remove']) && createMode?.guide?.args?.mode === 'create'
-        && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set']) && windowMode?.guide?.args?.mode === 'window',
+        && typeof windowMode?.goal === 'string' && windowMode?.setting === 'modes.window' && JSON.stringify(windowMode?.tools) === JSON.stringify(['window_get', 'window_set', 'widget_turn_on']) && windowMode?.guide?.args?.mode === 'window',
       JSON.stringify(modes?.modes))
 
     // The settings file is read at each call: an unparseable file turns no mode off, and the error is reported.
@@ -1015,11 +1015,11 @@ async function resizablePart(tool, base) {
     JSON.stringify(routeSize.body?.window?.chosen) === '["locked","width","height"]' && !resized.isError && afterResize?.width === 600 && afterResize.height === 400 && JSON.stringify(afterResize.chosen) === '["locked"]',
     JSON.stringify({ routeSize, resized: resized.body, afterResize }))
 
-  // turned_off_gives_unknown_widget: a slug that is turned off or removed gives no-window, as the route gives it.
+  // widget_reach.errors: a slug that is turned off gives widget-off, and a removed slug gives no-window, as the route gives it.
   const listed = async (want) => {
     for (let i = 0; i < 100; i += 1) {
-      const slugs = (await tool('widget_list', {})).body?.widgets?.map((widget) => widget.slug) ?? []
-      if (slugs.includes(RESIZABLE_SLUG) === want) return true
+      const row = (await tool('widget_list', {})).body?.widgets?.find((widget) => widget.slug === RESIZABLE_SLUG)
+      if ((row?.status === 'on') === want) return true
       await new Promise((resolve) => setTimeout(resolve, 200))
     }
     return false
@@ -1032,10 +1032,10 @@ async function resizablePart(tool, base) {
   const onAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
   const removed = await tool('widget_remove', { slug: RESIZABLE_SLUG })
   const removedAnswer = await tool('window_get', { slug: RESIZABLE_SLUG })
-  check('window_get and window_set give no-window for a turned-off slug and for a removed slug, with a next step to tell the user',
-    off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'no-window' && /Tell the user/.test(answer.body.error.nextStep ?? ''))
+  check('window_get and window_set give widget-off for a turned-off slug and no-window for a removed slug, with a next step to tell the user',
+    off.body?.result?.ok === true && gone && offAnswers.every((answer) => answer.isError && answer.body?.error?.code === 'widget-off' && /tell the user/.test(answer.body.error.nextStep ?? ''))
       && on.body?.result?.ok === true && back && !onAnswer.isError && onAnswer.body?.window?.width === 600
-      && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window',
+      && !removed.isError && removedAnswer.isError && removedAnswer.body?.error?.code === 'no-window' && /Tell the user/.test(removedAnswer.body.error.nextStep ?? ''),
     JSON.stringify({ off: off.body, gone, offAnswers: offAnswers.map((answer) => answer.body), on: on.body, back, onAnswer: onAnswer.body, removed: removed.body?.error ?? 'removed', removedAnswer: removedAnswer.body }))
   await notesKeptPart({ tool, check, slug: RESIZABLE_SLUG, dir, listed, main: (action, args) => mainRoute(base, action, args) })
 }

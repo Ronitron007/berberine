@@ -142,7 +142,7 @@ export function runningRow(): string | undefined {
 }
 
 /** widget_fv.crash: the slug that the row id of `row` names, as `bundleName` of `@berberine/mcp` gives it, or undefined. */
-function slugOfRow(row: string): string | undefined {
+export function slugOfRow(row: string): string | undefined {
   return /^berberine-(?:agent|widget)-([a-z0-9][a-z0-9-]*?)(?:\.b)?$/.exec(rowId(row))?.[1]
 }
 
@@ -273,8 +273,8 @@ export interface IsolationHost {
 export interface Isolation {
   /** A widget row registered a slug from code in the package folder `root`. */
   track(row: string, root: string | undefined, slug: string): void
-  /** The quarantined rows of this start. */
-  quarantined(): Quarantine[]
+  /** widget_reach.turn_on: the reason when the quarantine holds the row `row` with the files that it has now. */
+  held(row: string): string | undefined
   /** widget_fv.install: an install of `slug` starts. A row of the slug that loads other files keeps its quarantine. */
   holdLift(slug: string): void
   /** widget_fv.install: the install of `slug` ends. With `ok`, the rows of the slug that loaded other files leave the quarantine. */
@@ -632,7 +632,7 @@ export function createIsolation(ctx: Context, host: IsolationHost): Isolation {
       known.set(row, item)
       watchdog.track(row, item.root, [...item.slugs])
     },
-    quarantined: () => [...quarantine.values()],
+    held: (row) => held(row)?.reason,
     holdLift(slug) {
       installing.add(slug)
     },
