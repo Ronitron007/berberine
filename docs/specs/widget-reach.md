@@ -46,7 +46,9 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 
 - It uses the same path as Turn on of the panel: `installer.turn` and `setPluginEnabled`. It clears the stored Turn off, so the widget stays on after a restart.
 
-- It answers when the widget is live, with the row of `widget_list`. When the widget does not get live, the answer is the error with the reason.
+- It answers when the widget is live, with the row of `widget_list`. When the widget throws at its start, the answer is `widget-failed` with its reason. The Turn on stays stored, so a fixed reinstall comes up on.
+
+- It answers in at most 20 s. After that it gives `timeout`, and the Turn on goes on in the host.
 
 - A widget that is on already gives its row, and nothing changes.
 
@@ -63,6 +65,10 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 - The new code `widget-off` is for a slug that is installed and turned off. The message is "<slug> is turned off".
 
 - `widget_describe`, `widget_call`, `widget_changes`, `widget_await`, `widget_screenshot`, `window_get`, and `window_set` give it, in place of `unknown-widget` and `no-window`.
+
+- `widget_memory` also gives `widget-off` for a slug that is turned off.
+
+- `widget_changes` with `since` and a slug that is turned off still gives the change feed.
 
 - The next step names `widget_turn_on`. When the mode `window` is off, the next step says to tell the user that the panel can turn the widget on.
 
