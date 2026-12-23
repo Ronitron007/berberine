@@ -26,11 +26,11 @@ A fix adds no step to a call that works today, and no call that works today star
 
 - An answer with no dropped field has no `ignored`.
 
-- Only the top level counts. A schema that takes any key drops nothing.
+- For the `args` of an action, `ignored` also gives the path of a nested field, such as `point.z` or `items[0].naem`. For the input of a tool, only the top level counts. A schema that takes any key drops nothing. For a union, a field counts only when no member has it.
 
 ### A wait that can not end `agent_fixes.await`
 
-- `widget_await` with `slugs` and `actions` gives `unknown-action` at once when no widget in `slugs` has a mutation with a name in `actions`. The error names the mutations.
+- `widget_await` with `slugs` and `actions` gives `unknown-action` at once only when all of these are true. `kinds` has only `call` and `state`. No widget in `slugs` has a mutation with a name in `actions`. No change after `since` matches. The error names the mutations.
 
 - With no `slugs`, the call waits as today, because a widget can register later.
 
