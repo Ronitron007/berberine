@@ -260,7 +260,15 @@ Some skills that you use point to a skill in a "Do not use" row, or to Agent Not
 
 ## Code comments `head.comments`
 
-Write no comments in berberine code. A hook stops them. Read `tools/comment-lint/README.md`.
+Berberine code has no comments. The code must say it by itself. DSH code keeps its comments.
+
+- Do not explain code in a comment. Use a clear name, a type, or a smaller function.
+
+- Put a reason where a check or a reader finds it: a rule in a test, a decision in the spec, the history in the commit message.
+
+- Keep a comment only when a tool, a check, or an agent reads it, such as `@ts-expect-error`. `tools/comment-lint/README.md` has the list. Never delete such a comment.
+
+- A hook stops a new comment. Never skip it with `--no-verify`.
 
 ## App runs `head.app_runs`
 
@@ -285,21 +293,10 @@ corepack pnpm run build:check
 corepack pnpm --filter @deepseek-ai/dsh-desktop run build
 corepack pnpm run start:desktop
 node tools/smoke-desktop.mjs
-DSH_SMOKE_PROBE=1 node tools/smoke-desktop.mjs
+DSH_SMOKE_<FLAG>=1 node tools/smoke-desktop.mjs
 DSH_SMOKE_PROBE=1 DSH_SMOKE_ROWS=berberine/trim node tools/smoke-desktop.mjs
-DSH_SMOKE_TRACE=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_HELLO=1 node tools/smoke-desktop.mjs
 DSH_SMOKE_INSTALL="$PWD/berberine/trim/fixtures/widget-rows-install" node tools/smoke-desktop.mjs
 DSH_SMOKE_WIDGET=sample node tools/smoke-desktop.mjs
-DSH_SMOKE_MAIN=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_WINDOWS=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_WM=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_SWITCHER=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_CONNECT=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_LOG=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_STARTUP=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_UISDK=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_CANVAS=1 node tools/smoke-desktop.mjs
 corepack pnpm exec vitest run apps/desktop/tests
 corepack pnpm exec vitest run --root berberine/shell
 node tools/page-rebuild.mjs
@@ -307,12 +304,7 @@ node tools/widgets-runtime.mjs
 node tools/widgets-mcp.mjs
 node tools/widgets-mcp-port.mjs
 node tools/connect-adapter.mjs
-DSH_SMOKE_HOST_RESTART=1 node tools/smoke-desktop.mjs
-DSH_SMOKE_HOST_RESTART=boot node tools/smoke-desktop.mjs
-DSH_SMOKE_HOST_RESTART=give-up node tools/smoke-desktop.mjs
-DSH_SMOKE_HOST_RESTART=blame node tools/smoke-desktop.mjs
-DSH_SMOKE_HOST_RESTART=watchdog node tools/smoke-desktop.mjs
-DSH_SMOKE_HOST_RESTART=mcp-port node tools/smoke-desktop.mjs
+DSH_SMOKE_HOST_RESTART=<mode> node tools/smoke-desktop.mjs
 DSH_SMOKE_ROWS=berberine/trim DSH_SMOKE_ROWS_SAVE="${TMPDIR:-/tmp}/rows.json" node tools/smoke-desktop.mjs
 DSH_SMOKE_ROWS=berberine/trim DSH_SMOKE_ROWS_SNAPSHOT="${TMPDIR:-/tmp}/rows.json" node tools/smoke-desktop.mjs
 node tools/widgets-blame.mjs

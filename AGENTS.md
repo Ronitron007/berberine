@@ -5,6 +5,8 @@ This repository is berberine, an unofficial fork of DeepSeek Harness (DSH). Read
 
 Before an app run or a smoke run, ask the operator. Follow `head.app_runs` in `CLAUDE.md`.
 
+Write no comments in berberine code. Follow `head.comments` in `CLAUDE.md`.
+
 The rest of this file is the upstream DSH `AGENTS.md`. Use its code conventions when you edit DSH code. Do not follow its process rules.
 <!-- berberine-head: end -->
 
