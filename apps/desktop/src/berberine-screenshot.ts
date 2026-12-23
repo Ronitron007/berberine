@@ -108,6 +108,8 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
   const rejected = (error: unknown): string => `the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`
   /** The error of a `capturePage()` that rejected. When the second capture fails too, in any way, this one goes out. */
   let first: string | undefined
+  /** True after the time limit. The answer is out then, so no second capture starts. */
+  let ended = false
   // A capture that fails because a load or a crash started during it is a page that loads, not a failure.
   const failed = (message: string): ScreenshotAnswer => (target.page.isDestroyed() ? undefined : loading(slug, target)) ?? { ok: false, code: 'capture-failed', message: first ?? message }
   const capture = async (): Promise<NativeImage> => {
@@ -117,12 +119,12 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
     } catch (error) {
       first = rejected(error)
       // A page that is gone or that loads has no image to capture.
-      if (target.page.isDestroyed() || loading(slug, target) !== undefined) throw error
+      if (ended || target.page.isDestroyed() || loading(slug, target) !== undefined) throw error
       return captureWithTools(target.page)
     }
   }
   let timer: ReturnType<typeof setTimeout> | undefined
-  const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
+  const late = new Promise<'late'>((done) => { timer = setTimeout(() => { ended = true; done('late') }, CAPTURE_LIMIT_MS) })
   try {
     // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
     const image = await Promise.race([capture(), late])

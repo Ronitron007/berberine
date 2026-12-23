@@ -218,6 +218,18 @@ describe('the capture of a widget page (window_manager.tools)', () => {
     expect(answer).toEqual({ ok: false, code: 'capture-failed', message: 'the capture of the page of sample failed: the first error' })
   })
 
+  it('starts no DevTools capture when capturePage rejects after the limit, so no debugger stays attached (agent_fixes.app)', async () => {
+    vi.useFakeTimers()
+    const { target: window, tools } = target(() => new Promise<NativeImage>((_done, fail) => { setTimeout(() => { fail(new Error('too late')) }, 6_000) }))
+    tools.sendCommand.mockReturnValue(new Promise(() => {}))
+    const answer = captureWidget('sample', window)
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(await answer).toEqual({ ok: false, code: 'capture-failed', message: 'the capture of the page of sample did not end in 5000 ms' })
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(tools.attach).not.toHaveBeenCalled()
+    expect(tools.sendCommand).not.toHaveBeenCalled()
+  })
+
   it('gives capture-failed when the capture does not end in 5 s, as for a page that never yields', async () => {
     vi.useFakeTimers()
     const answer = captureWidget('sample', target(() => new Promise<NativeImage>(() => {})).target)
