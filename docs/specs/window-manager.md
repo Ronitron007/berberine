@@ -57,7 +57,7 @@ The work has three stages, in this order:
 | The header shows a lock mark while the window is locked. | The operator, 2026-12-12, after a locked window did not move: "can we not have an icon on the header to show that it is locked" (`window_manager.header`) |
 | An agent can change each field that `window_set` takes, also a field with an operator choice. A Settings switch, off by default, brings back the refusal `operator-choice`. The switch is not built (`window_manager.agent_choices.protection`). | The operator, 2026-12-10, on the message board (`window_manager.agent_choices`) |
 | `window_set` minimises and restores a widget window. | The operator, 2026-12-10, on the message board (`window_manager.agent_minimise`) |
-| An agent can show a hidden widget window. A widget that is turned off stays off. On 2026-12-17, `minimised` replaced `shown` for this. | The operator, 2026-12-16 (`window_manager.one_state`) |
+| An agent can show a hidden widget window. On 2026-12-17, `minimised` replaced `shown` for this. On 2026-12-23, the operator let an agent turn on a widget too (`widget_reach.turn_on`). | The operator, 2026-12-16 (`window_manager.one_state`) |
 | A window off the screen has one state, Minimised. Close, Hide, and Hidden go. Turn off stays, because it stops the widget. | The operator, 2026-12-17 (`window_manager.one_state`) |
 | Each widget window has the option auto-minimise. A click on the minimised form opens the window, and a click outside the window minimises it again. | The operator, 2026-12-10, on the message board (`window_manager.auto_minimise`) |
 
@@ -554,7 +554,7 @@ The operator asked for this on 2026-12-10, on the message board. [Ronitron007/be
 
 - The guide tells the agent to open a minimised widget only when the operator asks for it.
 
-- A widget that is turned off stays off. `window_set` gives `no-window`, and only the operator can turn the widget on.
+- `window_set` does not turn a widget on. For a widget that is turned off, it gives `widget-off`, and `widget_turn_on` turns the widget on (`widget_reach`).
 
 - A lock does not stop a change of `minimised`. A lock stops only a move.
 

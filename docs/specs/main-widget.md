@@ -228,7 +228,7 @@ The tiles of the Widgets tab use the query `widgets`, and the detail uses the qu
 
 - On 2026-12-17, the operator ended the second state, Hidden. Before that day, Hide took a window off the screen with no item in the dock.
 
-- An agent can also open and minimise a window (`window_manager.agent_minimise`). A widget that is turned off stays off.
+- An agent can also open and minimise a window (`window_manager.agent_minimise`). An agent can turn a widget on with `widget_turn_on` (`widget_reach.turn_on`).
 
 ## The Settings tab `main_widget.settings`
 
@@ -303,7 +303,7 @@ The fresh reviews of the units found these points. The operator, or the lead ses
 
 | Decision | Unit |
 |---|---|
-| A Turn off of the operator stays through a reinstall, a reload, and an agent `widget_remove`. Only Turn on and the Remove of `main` clear it. A reinstall of a turned-off slug installs the widget off, with the warning `turned-off`. | `main.runtime` |
+| A Turn off of the operator stays through a reinstall, a reload, and an agent `widget_remove`. Only a Turn on, from the panel or from `widget_turn_on` (`widget_reach`), and the Remove of `main` clear it. A reinstall of a turned-off slug installs the widget off, with the warning `turned-off`. | `main.runtime` |
 | The same rule holds for a Minimise. Only an Open and the Remove of `main` clear it. | `main.window_state` |
 | `main` puts only its host calls in `widgetRecords.asHost`: the plugin manager, the installer, and the MCP settings. These calls get the 10 s limit of the host. The rest of each action of `main` keeps the 2 s limit of a widget (`widget.watchdog_rule`). Only a built-in row can call `asHost`. | `main.window_state` |
 | The core of the widget page waits on `NoAnswerError` until the first `hello`, because the panel loads its page before the host is ready. The core shows each other error. | `app.menu_bar` |
