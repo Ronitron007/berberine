@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { ownPaths, stagedPaths } from './git.mjs'
 import { isChecked } from './scope.mjs'
 
-const NEEDED_PACKAGES = ['typescript', 'jsdom']
+const NEEDED_PACKAGES = ['typescript', 'css-tree']
 const INSTALL = 'Run "corepack pnpm install --frozen-lockfile" in this worktree, and then commit again.'
 
 const isInstalled = (name) => {

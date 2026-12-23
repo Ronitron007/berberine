@@ -1,7 +1,4 @@
-import { createRequire } from 'node:module'
-
-const requireOfJsdom = createRequire(createRequire(import.meta.url).resolve('jsdom'))
-const { tokenize, tokenNames } = requireOfJsdom('css-tree/tokenizer')
+import { tokenize, tokenNames } from 'css-tree/tokenizer'
 
 export function cssTokens(source) {
   const tokens = []

@@ -12,7 +12,7 @@ Berberine code has no comments (owner decision, 2026-12-19). This applies to eac
 
 - `--fix` does not write a file when the removal changes its code, such as `and/* */(` in CSS. It names the file. Remove that comment by hand.
 
-- The check needs `typescript` and `jsdom` from `corepack pnpm install --frozen-lockfile`. Without them, a commit of code stops with this command, and a commit of docs passes.
+- The check needs `typescript` and `css-tree` from `corepack pnpm install --frozen-lockfile`. Without them, a commit of code stops with this command, and a commit of docs passes.
 
 ## What stays
 

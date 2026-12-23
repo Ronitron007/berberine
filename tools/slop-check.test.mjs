@@ -166,7 +166,7 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     git('add', 'tools/sample.mjs')
     const code = check()
     assert.equal(code.status, 1)
-    assert.match(code.stderr, /these packages are missing: typescript, jsdom\. Run "corepack pnpm install --frozen-lockfile"/)
+    assert.match(code.stderr, /these packages are missing: typescript, css-tree\. Run "corepack pnpm install --frozen-lockfile"/)
   })
 
   it('--ratchet lowers baseline ceilings when debt decreases', () => {
