@@ -44,15 +44,15 @@ describe('listen_loop.shown', () => {
 
   it('answers at once for a minimised window and for a host with no windows', async () => {
     const started = Date.now()
-    expect(await shownAnswer(host({ minimised: true }).deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'minimised' })
-    expect(await shownAnswer(host({ hasWindows: false }).deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'no window' })
+    expect(await shownAnswer(host({ minimised: true }).deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'minimised', nextStep: expect.stringMatching(/window_set with minimised false.*in the dock/) })
+    expect(await shownAnswer(host({ hasWindows: false }).deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'no window', nextStep: expect.stringContaining('in the chat') })
     expect(Date.now() - started).toBeLessThan(200)
   })
 
   it('gives "not shown yet" when the page does not report in time', async () => {
     const h = host({ waitMs: 50 })
     const started = Date.now()
-    expect(await shownAnswer(h.deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet' })
+    expect(await shownAnswer(h.deps, 'w', {}, { rev: 2, validated: true }, signal)).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet', nextStep: expect.stringContaining('widget_screenshot') })
     expect(Date.now() - started).toBeGreaterThanOrEqual(45)
     expect(h.listeners.size).toBe(0)
   })
@@ -69,7 +69,7 @@ describe('listen_loop.shown', () => {
     const started = Date.now()
     const answer = shownAnswer(h.deps, 'w', {}, { rev: 2, validated: true }, signal)
     setTimeout(() => { h.see(3, []) }, 15)
-    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet' })
+    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet', nextStep: expect.stringContaining('widget_screenshot') })
     expect(Date.now() - started).toBeLessThan(300)
     expect(h.listeners.size).toBe(0)
   })
@@ -90,7 +90,7 @@ describe('listen_loop.shown', () => {
       gone = true
       for (const fn of [...h.listeners]) fn({ slug: 'w', kind: 'removed' })
     }, 15)
-    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet' })
+    expect(await answer).toEqual({ rev: 2, validated: true, shown: false, why: 'not shown yet', nextStep: expect.stringContaining('widget_screenshot') })
     expect(Date.now() - started).toBeLessThan(300)
     expect(h.listeners.size).toBe(0)
   })

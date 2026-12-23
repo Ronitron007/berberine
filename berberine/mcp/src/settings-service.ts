@@ -28,12 +28,12 @@ interface ModeSpec {
 /**
  * The modes, in the order of `modes.list`. `kit` and `plugin` join this list when their stage ships.
  * `widget_list` and `widget_guide` are shared and belong to no mode. The mode `window` holds the tools of the
- * window data (`window_manager.tools`), and the mode `memory` the tool of the notes (`contract.notes`).
+ * window data (`window_manager.tools`) and `widget_turn_on` (`widget_reach.turn_on`), and the mode `memory` the tool of the notes (`contract.notes`).
  */
 export const MODES = [
   { name: 'interact', goal: 'Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input', setting: null, tools: ['widget_describe', 'widget_call', 'widget_changes', 'widget_await', 'widget_screenshot'] },
   { name: 'create', goal: 'Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription', setting: 'modes.create', tools: ['widget_template', 'widget_install', 'widget_reload', 'widget_remove'] },
-  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state', setting: 'modes.window', tools: ['window_get', 'window_set'] },
+  { name: 'window', goal: 'Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn on a widget that is off', setting: 'modes.window', tools: ['window_get', 'window_set', 'widget_turn_on'] },
   { name: 'memory', goal: 'Keep notes about how to use a widget, for the next agent: add, edit, and remove them', setting: 'modes.memory', tools: ['widget_memory'] },
 ] as const satisfies readonly ModeSpec[]
 type Mode = (typeof MODES)[number]

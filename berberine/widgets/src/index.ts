@@ -18,16 +18,19 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
+import { argsJsonSchema, ignoredFields } from './action-args.ts'
 import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
 import { definitionLook, LOOK_RECORD_FIELDS, lookRecord, parseLookChange, resetLookRecord, type LookFields, type WidgetIcon, type WidgetLook } from './look.ts'
-import { chipOfState, windowDataOf } from './window-data.ts'
-import { ATTENTION_RECORD_FIELDS, createAttention, dockChange, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
+import { changedRecord, chipOfState, windowDataOf } from './window-data.ts'
+import { ATTENTION_RECORD_FIELDS, createAttention, type AttentionFields, type AttentionRun, type AttentionRuntime, type AttentionScope } from './attention.ts'
 import { WindowError } from './window-error.ts'
 import { createNotes, notesSchema, type NoteChange, type NotesRuntime, type WidgetNote } from './notes.ts'
 import { currentRecord, LEGACY_WINDOW_FIELDS, legacyWrites, storedRecord } from './window-legacy.ts'
 import { checkCycles, subscribe } from './subscriptions.ts'
+import { serviceObject } from './service-object.ts'
+import { WidgetRowsService } from './widget-rows.ts'
 import { checkSubscriptions, contractGaps, contractLine, type Subscription, createSlot, loadCatalog, slotCatalogFile, type Slot as SlotHelpers } from './composable/index.ts'
 const startupMark = (name: string, fields: Readonly<Record<string, string | number | boolean>> = {}): void => { if (process.connected) process.send?.({ type: 'berberine-startup', mark: { ...fields, name, at: Date.now() } }, () => {}) } // startup_telemetry.timeline.host
 declare module '@deepseek-ai/cordis' {
@@ -555,6 +558,7 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   describe(slug: string): WidgetDescription
   get(slug: string): { rev: number, data: unknown }
   call(slug: string, action: string, args: unknown, options: CallOptions): Promise<CallOutcome>
+  ignoredArgs(slug: string, action: string, args: unknown): string[]
   update(slug: string, fn: (state: unknown) => unknown, by: string): Promise<unknown>
   setProgram(slug: string, text: string, by: string): Promise<{ rev: number }>
   programRecord(slug: string): Promise<ProgramRecord | undefined>
@@ -683,10 +687,8 @@ const errorText = (error: unknown): string => error instanceof Error ? error.mes
  * with `this` set to a proxy of Cordis for the caller context, so {@link runtimeOf} reads the service object behind it.
  */
 const runtimes = new WeakMap<object, Runtime>()
-/** The symbol under which a Cordis proxy of a service gives the service object (`symbols.original` of Cordis). */
-const ORIGINAL = Symbol.for('cordis.original')
 function runtimeOf(service: object): Runtime {
-  const runtime = runtimes.get((service as Record<symbol, object | undefined>)[ORIGINAL] ?? service)
+  const runtime = runtimes.get(serviceObject(service))
   if (runtime === undefined) throw new Error('widgets: the service has no runtime')
   return runtime
 }
@@ -972,6 +974,11 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).forgetWindow(slug))
   }
 
+  /** agent_fixes.ignored: the paths of the fields of `args` that the args schema of the action drops, such as `items[].naem`. Empty when that can not be known. */
+  ignoredArgs(slug: string, action: string, args: unknown): string[] {
+    return guard(() => runtimeOf(this).ignoredArgs(slug, action, args))
+  }
+
   /** contract.notes: the notes of `slug`, the oldest first. An empty list for a slug with none. */
   notes(slug: string): Promise<WidgetNote[]> {
     return guard(() => runtimeOf(this).notes(slug))
@@ -1206,9 +1213,8 @@ export function apply(ctx: Context, config: Config): void {
   }
 
   /**
-   * Wrap a route handler in the admission gate. A request that arrives after the runtime began
-   * to stop gets 503 `busy`, never a storage error. An admitted request runs to its answer before
-   * the domain closes.
+   * Wrap a route handler in the admission gate. A request that arrives after the runtime began to stop gets 503 `busy`,
+   * never a storage error. An admitted request runs to its answer before the domain closes.
    */
   function guarded(handler: (request: Request) => Promise<Response>): (request: Request) => Promise<Response> {
     return (request) => admit(() => handler(request)).catch(failure)
@@ -1688,7 +1694,7 @@ export function apply(ctx: Context, config: Config): void {
   async function callAction(slug: string, name: string, args: unknown, { caller, requestId }: CallOptions): Promise<CallOutcome> {
     const entry = liveEntry(slug)
     const action = entry.registration.actions.get(name)
-    if (action === undefined) throw new WidgetError('unknown-action', `the widget ${slug} has no action ${JSON.stringify(name)}`)
+    if (action === undefined) throw new WidgetError('unknown-action', `the widget ${slug} has no action ${JSON.stringify(name)}; its actions are ${[...entry.registration.actions.keys()].join(', ') || 'none'}`)
     let parsed: unknown = args ?? {}
     if (action.args !== undefined) {
       const checked = action.args.safeParse(parsed)
@@ -2180,7 +2186,7 @@ export function apply(ctx: Context, config: Config): void {
         name: action.name,
         description: contractLine(action.description),
         kind: action.kind,
-        args: action.args === undefined ? null : z.toJSONSchema(action.args),
+        args: action.args === undefined ? null : argsJsonSchema(action.args),
         returns: output?.types.returns[action.name] ?? null,
         timeoutMs: timeoutOf(entry, action),
       })),
@@ -2261,6 +2267,9 @@ export function apply(ctx: Context, config: Config): void {
    * window_manager.agent_choices: a value of an agent (`by` is `agent`) takes the place of an operator choice, so its
    * field leaves `chosen`. The change reads the lock at its turn on the write chain, so a lock that lands just before it
    * refuses a move. A lock does not stop a resize, a minimise, or an open (`window_manager.provisional`).
+   *
+   * agent_fixes.app: `minimised` false of an agent asks for the window, also when it is on screen and no value changes.
+   * Thus a `front` frame after the `window` frame tells Electron main to bring it above the other windows.
    * @returns the whole window data after the write.
    * @throws {WindowError} `unknown-widget` for the main widget, `no-window` for a slug with no live or failed entry,
    *   `not-resizable` for a size of a slug whose window does not resize, `window-locked` for an agent position of a
@@ -2273,34 +2282,9 @@ export function apply(ctx: Context, config: Config): void {
     await changeWindow(slug, (current) => {
       if (change.width !== undefined && !windowData(slug, current).resizable) throw new WindowError('not-resizable', `the window of ${slug} does not resize, so it keeps its size`)
       if (by === 'agent' && change.x !== undefined && windowData(slug, current).locked) throw new WindowError('window-locked', `the window of ${slug} is locked, so it does not move; nothing changed`)
-      const next: WindowRecord = { ...current, updatedAt: Date.now() }
-      if (change.layer !== undefined) next.layer = change.layer
-      if (change.locked !== undefined) next.locked = change.locked
-      if (change.minimised !== undefined) next.minimised = change.minimised
-      dockChange(next, change)
-      if (change.x !== undefined && change.y !== undefined) {
-        next.x = change.x
-        next.y = change.y
-      }
-      if (change.width !== undefined && change.height !== undefined) {
-        next.width = change.width
-        next.height = change.height
-      }
-      const chosen = new Set<WindowChoice>(current?.chosen ?? [])
-      // The parse sets only the fields that the change names, and it refuses `icon` and `color` (dock.look.record).
-      for (const field of WINDOW_CHOICES.filter((name) => name in change)) {
-        if (by === 'operator') chosen.add(field)
-        else chosen.delete(field)
-      }
-      if (change.reset === true) {
-        delete next.x
-        delete next.y
-        chosen.delete('x')
-        chosen.delete('y')
-      }
-      next.chosen = WINDOW_CHOICES.filter((field) => chosen.has(field))
-      return next
+      return changedRecord(current, change, by, WINDOW_CHOICES)
     })
+    if (by === 'agent' && change.minimised === false) sendEvent({ type: 'front', slug })
     return windowOf(slug)
   }
   /** dock.look.record: one change of the look by the operator, or `reset: true` for Reset. Each value is an operator choice. */
@@ -2348,6 +2332,7 @@ export function apply(ctx: Context, config: Config): void {
       return state === undefined ? { rev: 0, data: widgets.get(slug)?.registration.initialState ?? null } : { rev: state.rev, data: state.data }
     },
     call: (slug, action, args, options) => admit(() => call(slug, action, args, options)),
+    ignoredArgs: (slug, action, args) => ignoredFields(widgets.get(slug)?.registration.actions.get(action)?.args, args),
     update: (slug, fn, by) => admit(() => update(slug, fn, by)),
     attention: (slug, fiber) => admit(() => attention.request(slug, fiber)),
     setProgram: (slug, text, by) => admit(() => setProgram(slug, text, by)),
@@ -2379,15 +2364,15 @@ export function apply(ctx: Context, config: Config): void {
     notes: (slug) => admit(() => notes.notes(slug)),
     changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
     forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
-    changes,
-    cursor,
-    listen,
+    changes, cursor, listen,
     listening: () => listeners.size,
   }
   new WidgetsService(ctx, runtime, slotHelpers)
   new WidgetRecordsService(ctx, runtime)
+  new WidgetRowsService(ctx, { list, rowsOf, safeMode, held: (row) => isolation.held(row) })
 }
 export * from './storage-migrate.ts'
 export * from './look.ts'
 export * from './notes.ts'
 export * from './window-error.ts'
+export * from './widget-rows.ts'

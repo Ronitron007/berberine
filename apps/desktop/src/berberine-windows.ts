@@ -22,7 +22,7 @@ import { widgetRoute, widgetUrl, type WidgetPages } from './berberine-origin.ts'
 import { parseWidgetEvent, type WidgetFrameItem } from './berberine-window-frames.ts'
 import { servePageFile } from './berberine-page-path.ts'
 import type { CaptureTarget } from './berberine-screenshot.ts'
-import type { ShortcutWindows } from './berberine-shortcuts.ts'
+import { bringAllToFront, type ShortcutWindows } from './berberine-shortcuts.ts'
 import {
   ChoiceSend, sendWindowChoice, shownData, type WidgetHostTarget, type WindowChoice,
 } from './berberine-window-choice.ts'
@@ -260,6 +260,7 @@ export class DesktopWidgetWindows {
         this.sync(frame.slugs)
       }
       else if (frame.type === 'added' || frame.type === 'window') this.obey(frame.slug, frame.data)
+      else if (frame.type === 'front') this.bringToFront(frame.slug)
       else {
         this.listed.delete(frame.slug)
         this.close(frame.slug)
@@ -722,6 +723,15 @@ export class DesktopWidgetWindows {
     const minimised = (slug: string): boolean => this.data.get(slug)?.minimised === true
     const windows = [...this.windows].map(([slug, { window }]) => ({ slug, window, minimised: minimised(slug) }))
     return { windows, minimise: (slug) => { this.minimiseChosen(slug, true) } }
+  }
+
+  /**
+   * An agent asked for the window of `slug` while it is on screen (`agent_fixes.app`): it comes in front of the other
+   * windows as at the shortcut Bring all to front, with no focus. A window in the dock stays there.
+   */
+  private bringToFront(slug: string): void {
+    const { windows, minimise } = this.shortcutWindows()
+    bringAllToFront({ windows: windows.filter(item => item.slug === slug), minimise })
   }
 
   /**

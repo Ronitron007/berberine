@@ -26,11 +26,11 @@ A fix adds no step to a call that works today, and no call that works today star
 
 - An answer with no dropped field has no `ignored`.
 
-- Only the top level counts. A schema that takes any key drops nothing.
+- For the `args` of an action, `ignored` also gives the path of a nested field, such as `point.z` or `items[0].naem`. For the input of a tool, only the top level counts. A schema that takes any key drops nothing. For a union, a field counts only when no member has it.
 
 ### A wait that can not end `agent_fixes.await`
 
-- `widget_await` with `slugs` and `actions` gives `unknown-action` at once when no widget in `slugs` has a mutation with a name in `actions`. The error names the mutations.
+- `widget_await` with `slugs` and `actions` gives `unknown-action` at once only when all of these are true. `kinds` has only `call` and `state`. No widget in `slugs` has a mutation with a name in `actions`. No change after `since` matches. The error names the mutations.
 
 - With no `slugs`, the call waits as today, because a widget can register later.
 
@@ -76,4 +76,8 @@ A fix adds no step to a call that works today, and no call that works today star
 
 - **A covered window:** `window_set` of an agent with `minimised` false on a window that is on screen brings it above the other windows, without the focus. The same call of a page or of a script of the app does not change.
 
-These three need a run of the desktop app before a release: a chat that stays open over an app update, a screenshot with the display asleep, and a covered window.
+The state of the runs in the desktop app on 2026-12-23:
+
+- **A chat that stays open over a restart of the app, and a covered window:** each passed two times with `DSH_SMOKE_AGENT_FIXES=1`. An update to another version and a widget on another desktop are not tested.
+
+- **The screenshot retry:** no run proves it. With the display asleep, `capturePage()` gave the image, so the retry did not run. `widget_screenshot` failed 6 times in past sessions on 2026-12-16 and 2026-12-17, with "Current display surface not available for capture" or "UnknownVizError". The cause is not known.

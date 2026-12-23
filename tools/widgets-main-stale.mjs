@@ -35,11 +35,17 @@ export async function stalePagePart({ call, route, listRows, waitRows, check, wo
   check('skins.old_pages: a page that widget_install just built has no stalePage, and the record names its live build',
     fresh?.status?.kind === 'live' && fresh.stalePage === undefined && /^[0-9a-f]{64}$/.test(builtShell ?? ''), JSON.stringify({ fresh, record: record(), live: live() }))
 
+  const current = (await call('widget_describe', { slug: STALE_SLUG })).body
+  check('agent_fixes.stale_page: widget_describe of a current page has no stalePage', typeof current?.hint === 'string' && !Object.hasOwn(current, 'stalePage') && !current.hint.includes('older build'), JSON.stringify(current?.hint))
+
   // An older shell of the app: the record names another shell hash for the live build.
   writeFileSync(recordFile, `${JSON.stringify({ builds: { ...record(), [live()]: '0'.repeat(64) } }, null, 2)}\n`)
   const older = (await listRows()).get(STALE_SLUG)
   check('skins.old_pages: a live build with another shell hash marks the row stalePage, and the row keeps its status and its window',
     older?.stalePage === true && older.status?.kind === 'live' && older.windowData?.minimised === false, JSON.stringify(older))
+  const contract = (await call('widget_describe', { slug: STALE_SLUG })).body
+  check('agent_fixes.stale_page: widget_describe gives stalePage for a page from an older build, and its hint names widget_reload',
+    contract?.stalePage === true && /older build.*widget_reload first/.test(contract.hint), JSON.stringify({ stalePage: contract?.stalePage, hint: contract?.hint }))
   rmSync(recordFile, { force: true })
   const unrecorded = (await listRows()).get(STALE_SLUG)
   check('skins.old_pages: a live build with no record entry marks the row stalePage', unrecorded?.stalePage === true, JSON.stringify(unrecorded))

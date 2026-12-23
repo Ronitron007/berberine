@@ -85,21 +85,42 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | Tool | Mode | Use |
 |---|---|---|
 | `berberine_modes` | all | Gives each mode, with its goal, `on`, its setting, its tools, and its guide. It also gives the path of the settings file, and the parse error of that file. |
-| `widget_list` | shared | Gives the live widgets and a cursor for `widget_changes`. A row has `slot: true` for a widget with a Slot, `shared` with the names of its shared queries, and `links` with its subscriptions (`agent_answers.discover`). Each field is present only when it has a value. |
+| `widget_list` | shared | Gives each widget with its `status`, and a cursor for `widget_changes` (`widget_reach.list`). `on`: the widget runs. `off`: it is installed and turned off. `failed`: it does not run, and `failed` gives the reason. `safe-mode`: safe mode keeps it off, and `off` gives the message. The rows that are on come first. `about` says what the widget is for. A row that is on has `minimised: true` when its window is in the dock. A row has `slot: true` for a widget with a Slot, `shared` with the names of its shared queries, and `links` with its subscriptions (`agent_answers.discover`). Each field is present only when it has a value. |
 | `widget_guide` | shared | Gives the guide of one mode. Send `mode` with the value `interact`, `create`, `window`, or `memory`. The mode `create` gives one guide for the host half and the page of a widget. It has no OpenUI guide. The field `design` gives the design rules of a widget (spec `agent_library.guide.design`). With `parts`, it gives only the props of those parts of the widget kit. |
-| `widget_describe` | `interact` | Gives the contract of one widget: `about`, what the widget is for, and for each action its `description` and argument schema. A widget from before these lines gives `null` for each missing line, and `gaps` names it (`contract.existing`). It also gives the `notes` of the widget: `id`, `text`, `by`, and `at` for each note (`contract.notes`). It gives no state (`contract.describe`). For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. |
-| `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. |
+| `widget_describe` | `interact` | Gives the contract of one widget: `about`, what the widget is for, and for each action its `description` and argument schema. A widget from before these lines gives `null` for each missing line, and `gaps` names it (`contract.existing`). It also gives the `notes` of the widget: `id`, `text`, `by`, and `at` for each note (`contract.notes`). It gives no state (`contract.describe`). The schema is the input side: a field with a default is not in `required`. An action whose description starts with `Only for the page` has no argument schema and no `returns` (`agent_fixes.describe`). For a widget that `widget_install` installed, it also gives `source`, the absolute path of the install folder. `stalePage: true` means that the page is from an older build (`agent_fixes.stale_page`). |
+| `widget_call` | `interact` | Runs one action. For a change, send a new `requestId`. When the user does not see a drawing in a Slot, the result has `shown: false`, `why`, and `nextStep` (`agent_fixes.shown`). |
 | `widget_changes` | `interact` | With `slug` and no `since`, gives the state of that widget, its rev, and a cursor. With `since`, gives the changes after that cursor, only of `slug` when it is sent. With neither, gives a cursor (`contract.changes_tool`). |
-| `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. Each slug of `slugs` must name a live widget at the start of the call, else the call gives `unknown-widget`. To wait for a widget that registers later, give no `slugs` and set `kinds` to `["added"]`. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
+| `widget_await` | `interact` | Holds the call until a change after a cursor matches the filters `slugs`, `kinds`, and `actions`, or until `timeoutMs` (default 25000, at most 45000). With `excludeSelf` set to `true`, the changes of the caller do not match. It gives `status` `changed` with each match and a cursor, `timeout` with a cursor and `nextStep` (chain `since` to keep watching), or `reset` with a cursor and `nextStep`. To wait for one action, set `kinds` to `["call"]` and `actions` to its name. Each slug of `slugs` must name a live widget at the start of the call, else the call gives `unknown-widget`, `widget-off` for a widget that is turned off, or `widget-failed` for a widget that does not run. With `slugs`, and with only `call` and `state` in `kinds`, one of the widgets must have a mutation with a name in `actions`. Else the call gives `unknown-action` at once, when no change after `since` matches (`agent_fixes.await`). To wait for a widget that registers later, give no `slugs` and set `kinds` to `["added"]`. When the MCP plugin stops or reloads, each held wait ends with the error `server-stopped`. The spec is `docs/specs/widget-turn-delivery.md`. |
 | `widget_template` | `create` | Gives the six files of a widget: `src/index.ts` first, then the five files of `page/`. The widget sets `catalog` to the id `<slug>@1` of the example child. With Ask first on, it needs a `brief`, and the answer has the matching parts. |
 | `widget_install` | `create` | Runs the gates on a widget folder and installs the widget. A second install of one slug replaces the bundle. The state stays. |
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
-| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
+| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
+| `widget_turn_on` | `window` | Turns on a widget that is off, and gives its row of `widget_list` when it is live (`widget_reach.turn_on`). It is for a request of the user that needs the widget. No tool turns a widget off. |
 | `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
-Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`.
+Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`. The errors tell the agent how to go on (`agent_fixes.errors`):
+
+- `unknown-widget` names the widgets that exist, without `main`.
+
+- `unknown-action` names the actions of the widget.
+
+- `invalid-args` of an action gives the JSON Schema of its arguments in `args`. A schema over 4,000 characters is left out, and the next step names `widget_describe`.
+
+- `widget-failed` gives `source`, the folder of the widget, when it exists. The next step names `widget_reload` only when the mode `create` is on.
+
+- `timeout` from a tool that takes a slug means that the widget is installed and that its start did not end yet. The next step names `widget_list`. A widget whose start ended and that did not register gives `widget-failed`.
+
+An answer has `ignored` when the tool or the action does not know a field that the agent sent (`agent_fixes.ignored`). It names each field of the action arguments by its path, for example `point.z` or `items[].naem`, and each top-level field of the tool input. The items of an array share one path. The list has at most 20 names, and then a last entry with the number of the others. The call runs without them. An answer has no `ignored` when nothing was dropped, or when it can not be known.
+
+A tool that takes the slug of a live widget gives `widget-off` when the widget is installed and turned off (`widget_reach.errors`). The next step names `widget_turn_on`. When the mode `window` is off, it says that the panel can turn the widget on.
+
+`widget_turn_on` uses the path of Turn on in the panel, so the widget stays on after a restart. The window comes back as it was. The tool refuses a quarantined widget with `widget-failed`, and it gives `safe-mode` in safe mode. A refusal changes nothing.
+
+When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status. A second call during such a start gives `timeout` too.
+
+While the host starts, stops, or ends after a crash, it can not read the plugin rows. Then `widget_list`, `widget_turn_on`, and each tool that does not find its slug give `server-stopped`, never `unknown-widget`.
 
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 
@@ -115,7 +136,7 @@ A mode is one type of job that an agent does through this server. The spec is `d
 |---|---|---|
 | `interact` | Use widgets that exist: read them, call their actions, draw in their Slot, and listen for input. | None. This mode is always on. |
 | `create` | Make a widget, or change its code, for example to add a Slot, a shared query, or a subscription. | `modes.create` |
-| `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. | `modes.window` |
+| `window` | Read and change the window of a widget: its layer, lock, position, size, and minimised state. Turn on a widget that is off. | `modes.window` |
 | `memory` | Keep notes about how to use a widget, for the next agent: add, edit, and remove them. | `modes.memory` |
 
 The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
@@ -138,9 +159,9 @@ The settings file is `$DSH_HOME/berberine/settings.json`. This is the content:
 
 When a mode is off, its tools stay in the tool list. A call of `widget_install`, `widget_reload`, or `widget_remove` then does nothing. It gives the error code `mode-off`, with the fields `mode`, `setting`, and `settingsFile`. `widget_template` and `widget_guide` still answer, because they only read.
 
-When the mode `window` is off, `window_get` and `window_set` give `mode-off` (spec `window_manager.tools`).
+When the mode `window` is off, `window_get`, `window_set`, and `widget_turn_on` give `mode-off` (spec `window_manager.tools`).
 
-`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. `minimised` true puts the window in the dock, and the widget still runs. `minimised` false opens the window with no focus. A call with `shown` gives `invalid-args`, because a window has one state off the screen (spec `window_manager.one_state`). `window_get` and `window_set` give `no-window` for a widget that is turned off, removed, or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
+`chosen` names each field of the window data that the operator set, on the window or in the panel. `window_set` can change such a field, and the field then leaves `chosen`. A lock stops each move. `window_set` of `x` and `y` for a locked window gives `window-locked`, and it then changes no field. An agent unlocks the window with `locked` false, and then sends `x` and `y` in a second call. A lock does not stop a change of the size or of `minimised`. `minimised` true puts the window in the dock, and the widget still runs. `minimised` false opens the window with no focus. A call with `shown` gives `invalid-args`, because a window has one state off the screen (spec `window_manager.one_state`). `window_get` and `window_set` give `widget-off` for a widget that is turned off, and `no-window` for a widget that is removed or off in safe mode. A size for a window with `resizable` false gives `not-resizable`. A width or a height is a whole number of points from 80 to 4096.
 
 When the mode `memory` is off, `widget_memory` gives `mode-off`, and `widget_describe` still gives the notes.
 
@@ -191,6 +212,8 @@ The fences do not refuse the page (spec `agent_library.fence_warn`). Each findin
 - Before the first POST, the adapter does the handshake and checks the proof with the nonce of `mcp.json`. A wrong proof sends no MCP message to that port.
 
 - Replay: a send that did not run (no connection, or Electron main's 503) is sent again for up to 10 s. A 401 gets one new handshake and one resend. A send that may have run is never sent again.
+
+- When the adapter binds to a new host, as after an app update, it writes `notifications/tools/list_changed` before the answer (spec `agent_fixes.app`). Thus an open chat lists the tools again. The first host of a connection and a new handshake with the same host give no notice.
 
 - Errors, each with `error.data.reason`:
 

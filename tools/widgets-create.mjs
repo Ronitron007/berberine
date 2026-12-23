@@ -46,7 +46,7 @@
  *   logs a line too;
  * - a bundle with no page/ installs with the host gates only. The page link goes, and the builds stay.
  * One way to make a widget (agent_library.guide.one_way), in the CLI host:
- * - berberine_modes lists interact, create, and window. widget_template gives six files, src/index.ts first: the fixed
+ * - berberine_modes lists interact, create, window, and memory. widget_template gives six files, src/index.ts first: the fixed
  *   files of the template, an example child with the catalog <slug>@1, an example library that extends the shell
  *   library, and catalog set in src/index.ts;
  * - a bundle from widget_template, with no change, passes each gate;
@@ -271,8 +271,8 @@ async function hostPart() {
   const slugs = async () => (await call('widget_list')).body?.widgets?.map((widget) => widget.slug) ?? []
   try {
     const tools = (await client.listTools()).tools.map((tool) => tool.name).sort()
-    const want = ['berberine_modes', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'window_get', 'window_set']
-    check('tools/list has berberine_modes, the six interact tools, the four create tools, and the window tools window_get and window_set', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
+    const want = ['berberine_modes', 'widget_await', 'widget_call', 'widget_changes', 'widget_describe', 'widget_guide', 'widget_install', 'widget_list', 'widget_memory', 'widget_reload', 'widget_remove', 'widget_screenshot', 'widget_template', 'widget_turn_on', 'window_get', 'window_set']
+    check('tools/list has berberine_modes, the six interact tools, the four create tools, the window tools window_get, window_set, and widget_turn_on, and the memory tool widget_memory', JSON.stringify(tools) === JSON.stringify(want), JSON.stringify(tools))
 
     const guide = await call('widget_guide', { mode: 'create' })
     const text = guide.body?.guide ?? ''
@@ -770,8 +770,8 @@ async function templateBundle(call, slug, dir, { catalog = true } = {}) {
 }
 
 /**
- * One way to make a widget (agent_library.guide.one_way) in the CLI host. berberine_modes lists interact, create, and
- * window. widget_template gives six files with catalog set, and the bundle passes each page gate. An old key
+ * One way to make a widget (agent_library.guide.one_way) in the CLI host. berberine_modes lists interact, create,
+ * window, and memory. widget_template gives six files with catalog set, and the bundle passes each page gate. An old key
  * modes.library false does nothing: the page installs and reloads, and a bundle with no page/ installs with the host
  * gates only.
  */
@@ -780,7 +780,7 @@ async function libraryPart(call, slugs) {
   const profileDir = await inHost("return loader.ctx.get('pluginManager').profile.dir")
   const pageDir = join(profileDir, 'berberine-widgets', LIBRARY_SLUG, 'page')
   const modes = (await call('berberine_modes')).body?.modes ?? []
-  check('berberine_modes lists interact, create, and window, and no mode library',
+  check('berberine_modes lists interact, create, window, and memory, and no mode library',
     JSON.stringify(modes.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && modes.every((mode) => mode.on === true),
     JSON.stringify(modes))
 
@@ -811,9 +811,10 @@ async function libraryPart(call, slugs) {
 
   // agent_library.guide.one_way: an old key modes.library does nothing.
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { library: false } })}\n`)
-  const shown = (await call('berberine_modes')).body?.modes ?? []
+  const { modes: shown = [], settingsError } = (await call('berberine_modes')).body ?? {}
   check('with an old key modes.library false, berberine_modes shows each mode on and no error',
-    shown.length === 3 && shown.every((mode) => mode.on === true) && (await call('berberine_modes')).body?.settingsError === undefined, JSON.stringify(shown))
+    JSON.stringify(shown.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && shown.every((mode) => mode.on === true) && settingsError === undefined,
+    JSON.stringify({ modes: shown.map((mode) => [mode.name, mode.on]), settingsError }))
   const again = await call('widget_install', { dir })
   check('with an old key modes.library false, widget_install of the page applies', !again.isError && again.body?.application === 'applied', JSON.stringify(again.body?.error ?? again.body?.application))
   const reloadedOld = await call('widget_reload', { slug: LIBRARY_SLUG })

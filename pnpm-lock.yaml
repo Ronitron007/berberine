@@ -1838,6 +1838,9 @@ importers:
       '@deepseek-ai/dsh-client-connection':
         specifier: workspace:*
         version: link:../../packages/client/connection
+      '@deepseek-ai/dsh-plugin-manager':
+        specifier: workspace:*
+        version: link:../../packages/boot/plugin-manager
     optionalDependencies:
       '@sentry/node-native-stacktrace':
         specifier: 0.5.2

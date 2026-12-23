@@ -4,7 +4,9 @@
  * loopback port with a temp home and runs `node berberine/mcp/lib/adapter.js --app test-app`:
  * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
  * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
- * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines.
+ * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines and one notice.
+ * agent_fixes.app: initialize gives tools.listChanged true. The first host gives no notifications/tools/list_changed, and
+ * the host after the restart gives one, before the answer of id 2.
  * first_run.connect.seen: the time of 'test-app' just before the restart is the same time after the restart, on the same
  * DSH_HOME; a tools/list with --app berberine-check gets no time.
  * process B: a fake server with a wrong proof gets zero /mcp POSTs and id 3 gets -32001. No --app exits 2.
@@ -166,6 +168,17 @@ function adapter(env, args = ['--app', 'test-app']) {
 }
 const parsed = (a) => a.lines.map((line) => { try { return JSON.parse(line) } catch { return { unparsable: line } } })
 const answerOf = (a, id) => parsed(a).find((m) => m.id === id)
+/** The places of the `notifications/tools/list_changed` lines of an adapter (agent_fixes.app). */
+const noticesOf = (a) => parsed(a).flatMap((m, at) => m.method === 'notifications/tools/list_changed' ? [at] : [])
+
+/** agent_fixes.app: the lines of an adapter that served a host, a restart, and the request of id 2 to the next host. */
+function noticeCheck(a) {
+  const notices = noticesOf(a)
+  check('agent_fixes.app: the host after the restart gives one tools/list_changed, before the answer of id 2',
+    notices.length === 1 && notices[0] < parsed(a).findIndex((m) => m.id === 2), JSON.stringify(parsed(a).map((m) => m.method ?? m.id)))
+  check('stdout held only answer lines and the notice',
+    parsed(a).every((m, at) => m.jsonrpc === '2.0' && (m.id !== undefined || at === notices[0])), a.lines.join('\n').slice(0, 300))
+}
 
 const LAST = `
   const fiber = mc.loader.ctx.plugin({ name: 'connect-adapter-check', inject: ['mcpSettings'], apply(ctx) { mc.ctx = ctx } })
@@ -198,10 +211,12 @@ async function main() {
   a.send({ jsonrpc: '2.0', id: 10, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'check', version: '0' } } })
   const init = await until('initialize', () => answerOf(a, 10))
   check('legacy initialize answers', typeof init.result?.protocolVersion === 'string', JSON.stringify(init).slice(0, 200))
+  check('agent_fixes.app: initialize tells the chat app that the tools can change', init.result?.capabilities?.tools?.listChanged === true, JSON.stringify(init.result?.capabilities))
   a.send({ jsonrpc: '2.0', method: 'notifications/initialized' })
   a.send({ jsonrpc: '2.0', id: 11, method: 'server/discover', params: { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28', 'io.modelcontextprotocol/clientCapabilities': {}, 'io.modelcontextprotocol/clientInfo': { name: 'check', version: '0' } } } })
   const discover = await until('server/discover', () => answerOf(a, 11))
   check('modern server/discover answers', discover.result !== undefined, JSON.stringify(discover).slice(0, 200))
+  check('agent_fixes.app: the first host of a connection gives no tools/list_changed', noticesOf(a).length === 0, a.lines.join('\n').slice(0, 300))
   // The calls above came within 60 s of the first write, so only the write at the stop of the host keeps this time.
   const stopped = (await inspector.run(LAST))['test-app']
   inspector.close()
@@ -230,7 +245,7 @@ async function main() {
   check('after a host restart tools/list id 2 works on the same adapter', two.result?.tools?.some((t) => t.name === 'widget_list'), JSON.stringify(two).slice(0, 200))
   a.child.stdin.end()
   check('stdin end -> exit 0', (await a.exit) === 0)
-  check('stdout held only answer lines', parsed(a).every((m) => m.jsonrpc === '2.0'), a.lines.join('\n').slice(0, 300))
+  noticeCheck(a)
 
   // Process B: a wrong proof gets no /mcp POST.
   let mcpPosts = 0

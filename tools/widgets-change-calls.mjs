@@ -276,13 +276,13 @@ async function main() {
   check('the patch file changes with the row', offText !== onText && offText.includes(ROW), JSON.stringify([offText.length, onText.length]))
   const beforeOff = await reconciles()
   writeFileSync(patchPath, offText)
-  check(`an outside edit of the patch file that turns the row off takes ${SUBJECT} out of widget_list`,
-    await waitFor(async () => await listed(SUBJECT) === undefined, 15_000))
+  check(`an outside edit of the patch file that turns the row off gives ${SUBJECT} the status off in widget_list`,
+    await waitFor(async () => (await listed(SUBJECT))?.status === 'off', 15_000))
   const beforeOn = await reconciles()
   check('the outside edit that turns the row off starts a profile reconcile', beforeOn > beforeOff, JSON.stringify([beforeOff, beforeOn]))
   writeFileSync(patchPath, onText)
   check(`an outside edit of the patch file that turns the row on brings ${SUBJECT} back`,
-    await waitFor(async () => { const item = await listed(SUBJECT); return item !== undefined && item.off === undefined }, 15_000))
+    await waitFor(async () => { const item = await listed(SUBJECT); return item?.status === 'on' }, 15_000))
   const afterOn = await reconciles()
   check('the outside edit that turns the row on starts a profile reconcile', afterOn > beforeOn, JSON.stringify([beforeOn, afterOn]))
   // The watcher report of the second edit comes about 2 s after the write.

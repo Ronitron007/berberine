@@ -222,11 +222,11 @@ async function hostPart() {
     check(`round ${String(round)}: setPluginEnabled off applies, and the Loader keeps the entry with a disposed fiber`,
       off.application === 'applied' && off.error === null && off.sameEntry && /^[1-9]\d*$/.test(off.before) && off.after === 'null', JSON.stringify(off))
     const offItem = await listed()
-    check(`round ${String(round)}: the widget leaves widget_list`, offItem === undefined, JSON.stringify(offItem))
+    check(`round ${String(round)}: widget_list gives the widget with the status off`, offItem?.status === 'off', JSON.stringify(offItem))
     const offRoutes = await routes()
     check(`round ${String(round)}: the routes of the widget stop`, offRoutes.program === 404 && offRoutes.call === 404, JSON.stringify(offRoutes))
     const offCall = await call('widget_call', { slug: SLUG, action: 'get' })
-    check(`round ${String(round)}: widget_call gives unknown-widget`, offCall.isError && offCall.body?.error?.code === 'unknown-widget', JSON.stringify(offCall.body))
+    check(`round ${String(round)}: widget_call gives widget-off`, offCall.isError && offCall.body?.error?.code === 'widget-off', JSON.stringify(offCall.body))
 
     const on = await toggleRow(true)
     check(`round ${String(round)}: setPluginEnabled on applies, and the same entry gets a running fiber`,

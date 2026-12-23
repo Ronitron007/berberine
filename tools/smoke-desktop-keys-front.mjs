@@ -112,10 +112,12 @@ export async function startHolder(root, deadline, place) {
   return { process: child, ready }
 }
 
-/** End the second app, and wait at most 5 s for its exit. */
+/** End the second app, and wait for its exit. An app that ignores SIGTERM gets SIGKILL after 3 s. */
 export async function stopHolder(holder) {
   if (holder === undefined || holder.process.exitCode !== null || holder.process.signalCode !== null) return
   const gone = new Promise((resolve) => { holder.process.once('exit', resolve) })
+  const timer = setTimeout(() => { holder.process.kill('SIGKILL') }, 3000)
   holder.process.kill()
-  await Promise.race([gone, new Promise((resolve) => { setTimeout(resolve, 5000) })])
+  await Promise.race([gone, new Promise((resolve) => { setTimeout(resolve, 5000).unref() })])
+  clearTimeout(timer)
 }
