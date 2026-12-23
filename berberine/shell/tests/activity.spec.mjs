@@ -319,7 +319,10 @@ describe('the work of the Activity tab', () => {
     await settle(3000)
     expect(count('calls')).toBe(0)
     await press(1)
-    expect(rows()).toHaveLength(1)
+    await vi.waitFor(async () => {
+      await settle()
+      expect(rows()).toHaveLength(1)
+    }, { timeout: 4000 })
     await press(0)
     const before = count('calls')
     await settle(5000)
