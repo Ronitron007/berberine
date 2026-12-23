@@ -24,9 +24,14 @@ export function ignoredInput(schema: z.ZodType, input: unknown): string[] {
   return Object.keys(input).filter((name) => !Object.hasOwn(schema.shape, name))
 }
 
+/** The most names in `ignored`. A last entry then gives the number of the others. */
+const IGNORED_LIMIT = 20
+
 /** The answer with the names of the dropped fields. With none, the answer as it is. */
-export function withIgnored(answer: CallToolResult, ignored: readonly string[]): CallToolResult {
-  if (ignored.length === 0) return answer
+export function withIgnored(answer: CallToolResult, names: readonly string[]): CallToolResult {
+  if (names.length === 0) return answer
+  const more = names.length - IGNORED_LIMIT
+  const ignored = more > 0 ? [...names.slice(0, IGNORED_LIMIT), `and ${String(more)} more`] : names
   // An image answer has no structured content, so the names come in a text item of their own.
   if (answer.structuredContent === undefined) return { ...answer, content: [...answer.content, { type: 'text', text: JSON.stringify({ ignored }) }] }
   const body = { ...answer.structuredContent, ignored }

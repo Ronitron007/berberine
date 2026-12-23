@@ -74,7 +74,7 @@ Agents often miss these steps. Do them in this order.
 3. To read the state of a widget, call widget_changes with its slug and no since. It gives the state, its rev, and a cursor.
 4. Call widget_call to run one action. Pass a new requestId on each mutation. After a timeout, retry with the same requestId.
 5. Call widget_changes with the last cursor, from widget_list or from the last widget_changes, to see what changed. Add slug to get only the changes of one widget. Each change names who made it in \`by\`. ${BY_RULE} A change of kind \`call\` means that a mutation call ended: \`outcome\` is \`ok\` or the error code of the call, and \`rev\` is the state revision at its end.
-6. A tool error gives code, message, and nextStep. Do what nextStep says. \`ignored\` in an answer names the fields that the tool or the action does not know, such as items[0].naem: they had no effect.
+6. A tool error gives code, message, and nextStep. Do what nextStep says. \`ignored\` in an answer names the fields that the tool or the action does not know, such as items[].naem: they had no effect.
 7. widget_describe gives \`source\` for a widget that widget_install installed: the folder of its files. To change that widget, use the mode create.
 8. To read or change the window of a widget, use the mode window.
 9. Call widget_screenshot with a slug to see the page of its window as a PNG image, without the bar of the window. A minimised window gives its image too. ${FRONT_RULE}

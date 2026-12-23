@@ -110,9 +110,9 @@ Each tool error gives `code`, `message`, and `nextStep`. A creation error also g
 
 - `widget-failed` gives `source`, the folder of the widget, when it exists. The next step names `widget_reload` only when the mode `create` is on.
 
-- `timeout` from a tool that takes a slug means that the widget is installed and that its start did not end yet. The next step names `widget_list`.
+- `timeout` from a tool that takes a slug means that the widget is installed and that its start did not end yet. The next step names `widget_list`. A widget whose start ended and that did not register gives `widget-failed`.
 
-An answer has `ignored` when the tool or the action does not know a field that the agent sent (`agent_fixes.ignored`). It names each field of the action arguments by its path, for example `point.z` or `items[0].naem`, and each top-level field of the tool input. The call runs without them. An answer has no `ignored` when nothing was dropped, or when it can not be known.
+An answer has `ignored` when the tool or the action does not know a field that the agent sent (`agent_fixes.ignored`). It names each field of the action arguments by its path, for example `point.z` or `items[].naem`, and each top-level field of the tool input. The items of an array share one path. The list has at most 20 names, and then a last entry with the number of the others. The call runs without them. An answer has no `ignored` when nothing was dropped, or when it can not be known.
 
 A tool that takes the slug of a live widget gives `widget-off` when the widget is installed and turned off (`widget_reach.errors`). The next step names `widget_turn_on`. When the mode `window` is off, it says that the panel can turn the widget on.
 

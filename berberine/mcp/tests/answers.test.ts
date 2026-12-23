@@ -29,6 +29,13 @@ describe('agent_fixes.ignored: the answer names the fields that the tool dropped
     expect(named.content).toEqual([{ type: 'text', text: JSON.stringify(named.structuredContent) }])
   })
 
+  it('gives at most 20 names, and then the number of the others', () => {
+    const names = Array.from({ length: 2000 }, (_, index) => `field${String(index)}`)
+    const ignored = (count: number) => withIgnored({ content: [], structuredContent: {} }, names.slice(0, count)).structuredContent?.ignored
+    expect(ignored(20)).toEqual(names.slice(0, 20))
+    expect(ignored(2000)).toEqual([...names.slice(0, 20), 'and 1980 more'])
+  })
+
   it('keeps the image of an answer with no structured content', () => {
     const image = { type: 'image' as const, data: '', mimeType: 'image/png' }
     expect(withIgnored({ content: [image] }, ['slugs']).content).toEqual([image, { type: 'text', text: '{"ignored":["slugs"]}' }])

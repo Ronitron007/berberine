@@ -79,9 +79,9 @@ async function errorCases({ call, check, count }) {
 /** agent_fixes.ignored and agent_fixes.await. */
 async function fieldCases({ call, check, count }) {
   const before = await count()
-  const dropped = await call('widget_call', { slug: SLUG, action: 'add', args: { id: 'a', bye: 5, items: [{ name: 'a', naem: 'b' }] }, note: 1, requestId: 'answers-3' })
+  const dropped = await call('widget_call', { slug: SLUG, action: 'add', args: { id: 'a', bye: 5, items: [{ name: 'a', naem: 'b' }, { name: 'c', naem: 'd' }] }, note: 1, requestId: 'answers-3' })
   check('agent_fixes.ignored: a call with unknown fields runs as before, and ignored names the fields of the input and of the args, also in an item of an array',
-    !dropped.isError && JSON.stringify([...dropped.body.ignored ?? []].sort()) === '["bye","items[0].naem","note"]' && await count() === before + 1, JSON.stringify(dropped.body))
+    !dropped.isError && JSON.stringify([...dropped.body.ignored ?? []].sort()) === '["bye","items[].naem","note"]' && await count() === before + 1, JSON.stringify(dropped.body))
   const tool = await call('widget_describe', { slug: SLUG, action: 'add' })
   const known = await call('widget_call', { slug: SLUG, action: 'add', args: { id: 'a' }, requestId: 'answers-4' })
   const loose = await call('widget_call', { slug: SLUG, action: 'loose', args: { id: 'a', bye: 5 }, requestId: 'answers-5' })

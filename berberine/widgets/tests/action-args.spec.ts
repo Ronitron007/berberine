@@ -42,18 +42,43 @@ describe('ignoredFields: the fields that the schema drops', () => {
   const named = z.object({ name: z.string() })
   it.each<[string, z.ZodType, Record<string, unknown>, string[]]>([
     ['a field of an object', z.object({ point }), { point: { x: 1, z: 2 } }, ['point.z']],
-    ['an item of an array', z.object({ items: z.array(named.optional()) }), { items: [{ name: 'a', naem: 'b' }, { name: 'c' }] }, ['items[0].naem']],
-    ['an item and the rest of a tuple', z.object({ pair: z.tuple([point], named) }), { pair: [{ x: 1, y: 2 }, { name: 'a', naem: 'b' }] }, ['pair[0].y', 'pair[1].naem']],
+    ['an item of an array', z.object({ items: z.array(named.optional()) }), { items: [{ name: 'a', naem: 'b' }, { name: 'c' }] }, ['items[].naem']],
+    ['an item and the rest of a tuple', z.object({ pair: z.tuple([point], named) }), { pair: [{ x: 1, y: 2 }, { name: 'a', naem: 'b' }] }, ['pair[].y', 'pair[].naem']],
     ['a value of a record', z.object({ map: z.record(z.string(), named) }), { map: { k: { name: 'a', naem: 'b' } } }, ['map.k.naem']],
     ['a known field of a loose object', z.looseObject({ point }), { point: { x: 1, z: 2 }, other: { z: 2 } }, ['point.z']],
     ['a field in a strict object', z.strictObject({ point }), { point: { x: 1, z: 2 } }, ['point.z']],
-    ['a union in an array, where no member has the field', z.object({ items: z.array(z.union([point, named])) }), { items: [{ x: 1, z: 2 }] }, ['items[0].z']],
+    ['a union in an array, where no member has the field', z.object({ items: z.array(z.union([point, named])) }), { items: [{ x: 1, z: 2 }] }, ['items[].z']],
     ['a discriminated union with a strict member', z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), point }), z.strictObject({ kind: z.literal('b') })]), { kind: 'a', point: { x: 1, z: 2 }, knid: 'a' }, ['point.z', 'knid']],
   ])('gives the path of %s, which the parsed value does not have', (_name, schema, args, paths) => {
     expect(ignoredFields(schema, args)).toEqual(paths)
     const names = (value: unknown): string[] => typeof value !== 'object' || value === null ? [] : Object.entries(value).flatMap(([name, item]) => [name, ...names(item)])
     const count = (value: unknown): number => names(value).length
     expect(count(args) - count(schema.parse(args))).toBe(paths.length)
+  })
+
+  it('gives one path for a field that many items of an array have', () => {
+    const items = Array.from({ length: 1000 }, () => ({ name: 'a', naem: 'b', nmae: 'c' }))
+    expect(ignoredFields(z.object({ items: z.array(named) }), { items })).toEqual(['items[].naem', 'items[].nmae'])
+  })
+
+  it('reads the members of a recursive union one time at each level', () => {
+    const left: z.ZodObject = z.object({ get next(): z.ZodType { return z.union([left, right]).optional() } })
+    const right: z.ZodObject = z.object({ get next(): z.ZodType { return z.union([left, right]).optional() } })
+    let reads = 0
+    for (const { _zod: { def } } of [left, right]) {
+      const { shape } = def
+      Object.defineProperty(def, 'shape', { get: () => { reads += 1; return shape } })
+    }
+    const readsAt = (depth: number): number => {
+      let value: Record<string, unknown> = { nxet: 1 }
+      for (let level = 0; level < depth; level += 1) value = { next: value }
+      reads = 0
+      expect(ignoredFields(z.union([left, right]), value)).toEqual([`${'next.'.repeat(depth)}nxet`])
+      return reads
+    }
+    const four = readsAt(4)
+    expect(four).toBeGreaterThan(0)
+    expect(readsAt(12) - readsAt(8)).toBe(readsAt(8) - four)
   })
 
   it('says nothing for a nested value that the schema can keep or read', () => {
