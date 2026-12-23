@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { afterEach, describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { trackedPaths } from './comment-lint/git.mjs'
+import { isChecked } from './comment-lint/scope.mjs'
 
 const REPO_ROOT = fileURLToPath(new URL('../', import.meta.url))
 const SLOP_CHECK = join(REPO_ROOT, 'tools', 'slop-check.mjs')
@@ -154,6 +156,27 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     assert.equal(kept.status, 0, kept.output)
   })
 
+  it('R9: reads the staged content in a commit, and the worktree when nothing is staged', () => {
+    const dir = makeFixtureRepo()
+    const file = join(dir, 'tools', 'sample.mjs')
+    const clean = "export const ok = 'é'\n"
+    const check = () => runCheck(dir, ['--skip-lint', '--skip-dup'])
+    writeFileSync(file, `${clean}// note\n`)
+    assert.match(check().output, /R9 comments: tools\/sample\.mjs .*removes the comments\.$/m)
+
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    assert.match(check().output, /R9 comments: tools\/sample\.mjs .*Then stage the file again\.$/m)
+    writeFileSync(file, clean)
+    const onlyStaged = check()
+    assert.equal(onlyStaged.status, 1)
+    assert.match(onlyStaged.output, /tools\/sample\.mjs \(lines: 2\).*Only the staged file has them\. Stage it again: git add tools\/sample\.mjs/)
+
+    execFileSync('git', ['add', '.'], { cwd: dir })
+    writeFileSync(file, `${clean}// later\n`)
+    const onlyWorktree = check()
+    assert.equal(onlyWorktree.status, 0, onlyWorktree.output)
+  })
+
   it('R9: with no installed packages, passes staged docs, and stops staged code with the install command', () => {
     const dir = makeFixtureRepo()
     const git = (...args) => execFileSync('git', args, { cwd: dir })
@@ -194,6 +217,13 @@ describe('tools/slop-check.mjs Tier-1 gates', () => {
     const deniedPr = runHook(dir, 'gh pr create --base main --title test')
     assert.equal(deniedPr?.hookSpecificOutput?.permissionDecision, 'deny')
     assert.match(deniedPr?.hookSpecificOutput?.permissionDecisionReason ?? '', /R5 singletons/)
+  })
+
+  it('.githooks/pre-commit runs for each file that the comment linter checks', () => {
+    const [, tier1] = /grep -E '([^']+)'/u.exec(readFileSync(PRE_COMMIT_HOOK, 'utf8'))
+    const checked = trackedPaths(REPO_ROOT).filter(isChecked)
+    for (const folder of ['scripts', 'renderer']) assert.ok(checked.some((path) => path.startsWith(`apps/desktop/${folder}/berberine-`)))
+    assert.deepEqual(checked.filter((path) => !new RegExp(tier1, 'u').test(path)), [])
   })
 
   it('.githooks/pre-commit skips out-of-scope docs commits and blocks violating Tier-1 commits', () => {

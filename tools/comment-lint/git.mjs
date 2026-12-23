@@ -12,5 +12,28 @@ export const trackedPaths = (root) => splitPaths(git(root, ['ls-files', '-z']))
 
 export const stagedContent = (root, path) => git(root, ['cat-file', 'blob', `:${path}`])
 
+const OWN_FOLDERS = ['berberine', 'tools', 'apps/desktop']
+
 export const ownPaths = (root) =>
-  splitPaths(git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', 'berberine', 'tools', 'apps/desktop']))
+  splitPaths(git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...OWN_FOLDERS]))
+
+const readBlobs = (root, ids) => {
+  const output = execFileSync('git', ['cat-file', '--batch'], { cwd: root, input: ids.join('\n'), maxBuffer: 256 * 1024 * 1024 })
+  let offset = 0
+  return ids.map(() => {
+    const headerEnd = output.indexOf('\n', offset)
+    const size = Number(output.toString('utf8', offset, headerEnd).split(' ')[2])
+    offset = headerEnd + size + 2
+    return output.toString('utf8', headerEnd + 1, headerEnd + 1 + size)
+  })
+}
+
+export const ownIndexFiles = (root, isWanted) => {
+  const entries = splitPaths(git(root, ['ls-files', '-z', '--stage', '--', ...OWN_FOLDERS])).flatMap((entry) => {
+    const [mode, id] = entry.split(' ')
+    const path = entry.slice(entry.indexOf('\t') + 1)
+    return mode.startsWith('100') && isWanted(path) ? [{ path, id }] : []
+  })
+  const sources = readBlobs(root, entries.map(({ id }) => id))
+  return entries.map(({ path }, position) => ({ path, source: sources[position] }))
+}
