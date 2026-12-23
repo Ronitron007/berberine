@@ -10,6 +10,7 @@ import { createReach, TURN_ON_LIMIT_MS, type Reach } from '../src/reach.ts'
 let work: string
 let ctx: Context
 let standings: WidgetStanding[]
+let readable: boolean
 let setEnabled: () => Promise<unknown[]>
 let reach: Reach
 let installer: WidgetInstaller
@@ -27,12 +28,13 @@ beforeEach(() => {
   mkdirSync(join(work, 'berberine-widgets'))
   writeFileSync(turnedOffFile(), JSON.stringify(['clock']))
   standings = [off('clock')]
+  readable = true
   setEnabled = () => Promise.resolve([])
   ctx = new Context()
   ctx.provide('widgets', { cursor: () => 'c:1' } as never)
   ctx.provide('widgetRecords', {} as never)
   ctx.provide('widgetInstaller', {} as never)
-  ctx.provide('widgetRows', { standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: () => setEnabled() } as never)
+  ctx.provide('widgetRows', { readable: () => readable, standings: () => Promise.resolve(standings), startRefusal: () => undefined, setEnabled: () => setEnabled() } as never)
   installer = new WidgetInstaller({ profileDir: work } as never)
   reach = createReach(ctx, () => installer, join(work, 'settings.json'))
 })
@@ -72,6 +74,45 @@ describe('widget_reach.turn_on: a widget that does not start', () => {
     await vi.advanceTimersByTimeAsync(TURN_ON_LIMIT_MS)
     expect(await answer).toMatchObject({ code: 'timeout', nextStep: expect.stringContaining('widget_list') as string })
     expect(stored()).toEqual([])
+  })
+})
+
+describe('widget_reach.turn_on: a start that still runs', () => {
+  it('gives a next step with no tool that waits behind the start', async () => {
+    standings = [{ slug: 'clock', status: { kind: 'failed', reason: 'the row clock is loading' }, agent: true, turnedOff: false, rows: [{ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled: true, fiberPhase: 'loading' }] }]
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const answer = reach.turnOn('clock').catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(TURN_ON_LIMIT_MS / 2)
+    const error = await answer
+    expect(error).toMatchObject({ code: 'timeout', message: 'the start of clock still runs', nextStep: expect.stringContaining('tell the user') as string })
+    expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
+  })
+})
+
+describe('widget_reach.errors: the host ends', () => {
+  const restarting = { code: 'server-stopped', nextStep: expect.stringContaining('widget_list') as string }
+  const missing = Object.assign(new Error('no widget "clock"'), { name: 'WidgetError', code: 'unknown-widget' })
+
+  it('never says that a widget does not exist, or gives a list that misses it', async () => {
+    standings = []
+    readable = false
+    await expect(reach.turnOn('clock')).rejects.toMatchObject(restarting)
+    await expect(reach.list()).rejects.toMatchObject(restarting)
+    expect(await reach.explain('clock', missing)).toMatchObject(restarting)
+  })
+
+  it('gives server-stopped when the start of the widget ends the host', async () => {
+    setEnabled = () => {
+      standings = []
+      readable = false
+      return Promise.reject(new Error('the manager is disposed'))
+    }
+    await expect(reach.turnOn('clock')).rejects.toMatchObject(restarting)
+  })
+
+  it('keeps unknown-widget while the host runs', async () => {
+    expect(await reach.explain('ghost', missing)).toBe(missing)
+    await expect(reach.turnOn('ghost')).rejects.toMatchObject({ code: 'unknown-widget' })
   })
 })
 

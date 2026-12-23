@@ -10,7 +10,8 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { ChangeResult, PluginEntryId } from '@deepseek-ai/dsh-plugin-manager'
 import type { RegisteredRows, WidgetSummary } from './index.ts'
-import { isAgentRow, rowId, runningRow, slugOfRow } from './isolation.ts'
+import { runtimeEnding } from './host-stop.ts'
+import { hostCrashing, isAgentRow, rowId, runningRow, slugOfRow } from './isolation.ts'
 import { serviceObject } from './service-object.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -118,6 +119,10 @@ class Rows {
     host.on('internal/status', forget)
   }
 
+  readable(): boolean {
+    return !hostCrashing() && !runtimeEnding(this.host.fiber) && this.host.get('pluginManager') !== undefined && this.host.get('loader') !== undefined
+  }
+
   async standings(): Promise<WidgetStanding[]> {
     const listed = new Map(this.source.list().map((summary) => [summary.slug, summary]))
     const rows = await this.cachedRows([...listed.keys()].sort().join('\n'))
@@ -219,7 +224,15 @@ export class WidgetRowsService extends Service {
     bodies.set(this, new Rows(ctx, source))
   }
 
-  /** Each widget of the profile, in the order of its slug, with no `main`. */
+  /**
+   * False while the host starts, stops, or ends after a crash. Then {@link standings} can miss widgets: a slug that it does
+   * not give can be installed.
+   */
+  readable(): boolean {
+    return rowsFor(this).readable()
+  }
+
+  /** Each widget of the profile, in the order of its slug, with no `main`. See {@link readable}. */
   async standings(): Promise<WidgetStanding[]> {
     return rowsFor(this).standings()
   }

@@ -106,7 +106,9 @@ A tool that takes the slug of a live widget gives `widget-off` when the widget i
 
 `widget_turn_on` uses the path of Turn on in the panel, so the widget stays on after a restart. The window comes back as it was. The tool refuses a quarantined widget with `widget-failed`, and it gives `safe-mode` in safe mode. A refusal changes nothing.
 
-When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status.
+When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status. A second call during such a start gives `timeout` too.
+
+While the host starts, stops, or ends after a crash, it can not read the plugin rows. Then `widget_list`, `widget_turn_on`, and each tool that does not find its slug give `server-stopped`, never `unknown-widget`.
 
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 

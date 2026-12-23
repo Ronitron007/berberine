@@ -56,6 +56,10 @@ export async function reachStartPart({ client, body, check, main, inspector, wor
   check('widget_turn_on of a widget whose apply never ends answers in its time limit with timeout and a next step to call widget_list',
     waited.isError && waited.body?.error?.code === 'timeout' && ms <= ANSWER_MS && /widget_list/.test(waited.body.error.nextStep ?? ''), JSON.stringify({ ms, waited: waited.body }))
 
+  const again = await tool('widget_turn_on', { slug })
+  check('a second widget_turn_on while the start still runs gives timeout, and its next step names no tool that waits behind the start',
+    again.body?.error?.code === 'timeout' && /tell the user/.test(again.body.error.nextStep ?? '') && !/widget_reload|widget_install/.test(again.body.error.nextStep), JSON.stringify(again.body))
+
   await inspector.run('globalThis.reachEnd(); delete globalThis.reachFault; delete globalThis.reachEnd')
   let late
   for (let i = 0; i < 50 && late?.status !== 'on'; i += 1) {
@@ -64,4 +68,68 @@ export async function reachStartPart({ client, body, check, main, inspector, wor
   }
   check('after that answer, the Turn on goes on: when the start ends, the widget is on', late?.status === 'on', JSON.stringify(late))
   await tool('widget_remove', { slug })
+}
+
+/** A new MCP client with its own token. After a host start, it waits for the route: the bundles load after the URL prints. */
+export async function newClient({ base, challenge, Client, StreamableHTTPClientTransport }) {
+  const issue = () => fetch(`${base}/mcp/token`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ agent: 'Late Check', challenge: challenge() }) })
+  let answer = await issue()
+  for (let i = 0; i < 60 && answer.status === 404; i += 1) {
+    await new Promise((resolve) => { setTimeout(resolve, 500) })
+    answer = await issue()
+  }
+  const { token } = await answer.json()
+  const client = new Client({ name: 'widgets-mcp-late', version: '0.0.0' })
+  await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`), { requestInit: { headers: { authorization: `Bearer ${String(token)}` } } }))
+  return client
+}
+
+/** The exit code of a host process, or its signal. */
+const exitOf = async (host) => host.exitCode ?? host.signalCode ?? await new Promise((resolve) => { host.once('exit', (code, signal) => { resolve(code ?? signal) }) })
+
+/**
+ * A widget whose start crashes the host: no answer says that the widget does not exist. The part starts the host again,
+ * because the part before it leaves a stand-in of Electron main in the host. The host ends here, so this part runs last. `openInspector` and `connect` (a new MCP client) are functions of the check, and
+ * `host` gives its host process, and `start` starts a new one.
+ */
+export async function reachCrashPart({ connect, openInspector, body, check, main, host, start, work }) {
+  const slug = 'reach-crash'
+  host().kill('SIGKILL')
+  await exitOf(host())
+  await start()
+  const client = await connect()
+  const tool = async (name, args) => {
+    const answer = await client.callTool({ name, arguments: args })
+    return { isError: answer.isError === true, body: body(answer) }
+  }
+  mkdirSync(join(work, 'src'), { recursive: true })
+  writeFileSync(join(work, 'src', 'index.ts'), source(slug, 'Reach crashes', `const fault = (globalThis as { reachFault?: Promise<void> }).reachFault
+  if (fault !== undefined) { ctx.timeout(() => { throw new Error('${REASON}') }, 50); await fault }`))
+  const installed = await tool('widget_install', { dir: work })
+  await main('turnOff', { slug })
+  const inspector = await openInspector()
+  // The crash comes while the start runs. Then the start ends, so the host can dispose its plugins and answer.
+  await inspector.run('globalThis.reachFault = new Promise((resolve) => { setTimeout(resolve, 400) })')
+  inspector.close()
+
+  const turnedOn = tool('widget_turn_on', { slug }).catch((error) => ({ cut: String(error).slice(0, 200) }))
+  // Each tool in turn until the host is gone.
+  const lists = []
+  const ending = []
+  try {
+    for (;;) {
+      lists.push(await tool('widget_list', {}))
+      const described = await tool('widget_describe', { slug })
+      if (lists.at(-1).isError) ending.push(described.body?.error?.code)
+    }
+  } catch {
+    // The host ended.
+  }
+  const answer = await turnedOn
+  const code = await exitOf(host())
+  check('widget_turn_on of a widget whose start crashes the host gives server-stopped, with a next step to read the status in widget_list',
+    installed.body?.application === 'applied' && code === 1 && answer.body?.error?.code === 'server-stopped' && /widget_list/.test(answer.body.error.nextStep ?? ''), JSON.stringify({ installed: installed.body?.error ?? 'applied', code, answer }))
+  check('until the host ends, each widget_list has the widget or gives server-stopped, and then widget_describe gives server-stopped too',
+    lists.length > 0 && lists.every((item) => item.isError ? item.body?.error?.code === 'server-stopped' : item.body.widgets.some((widget) => widget.slug === slug)) && ending.every((item) => item === 'server-stopped'),
+    JSON.stringify({ lists: lists.map((item) => item.isError ? item.body?.error?.code : 'ok'), ending }))
 }

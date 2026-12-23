@@ -25,4 +25,16 @@ describe('the service widgetRows', () => {
     }
     expect(await service.standings()).toEqual([])
   })
+
+  it('is readable only while the plugin manager and the Loader run', async () => {
+    const reader = (): boolean => ctx.widgetRows.readable()
+    expect(reader()).toBe(false)
+    const manager = ctx.plugin({ name: 'manager', apply(inner: Context) { inner.provide('pluginManager', {} as never) } })
+    await manager.await()
+    expect(reader()).toBe(false)
+    ctx.provide('loader', { entries: () => [] } as never)
+    expect(reader()).toBe(true)
+    await manager.dispose()
+    expect(reader()).toBe(false)
+  })
 })

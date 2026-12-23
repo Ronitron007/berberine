@@ -7,7 +7,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
-import { listRow, onFirst, type ListRow, type StoredLines } from './list-answer.ts'
+import { listRow, onFirst, type ListDeps, type ListRow, type StoredLines } from './list-answer.ts'
 import { readSettings } from './settings-service.ts'
 
 /** The time that `widget_turn_on` waits for the widget to be live, as an install does. */
@@ -33,9 +33,12 @@ const NOT_STARTED_STEP = 'Read the reason in the message. Fix the source of the 
 /** The next step after {@link TURN_ON_LIMIT_MS}. */
 const STILL_STARTING_STEP = 'The Turn on goes on in the host. Do not call widget_turn_on again. Call widget_list in a few seconds: with the status on, the widget runs. Until its start ends, the status is off or failed. When it does not get on, tell the user that the widget does not finish its start.'
 
+/** The next step while the host can not read the plugin rows. */
+const RESTARTING_STEP = 'The host of berberine starts or restarts, so the status of the widgets is not known now. This does not mean that a widget does not exist: do not make a new one. Call widget_list in a few seconds and read the status. A widget that crashed the host then has the status failed with the reason.'
+
 /** A refusal of this module, with its own next step when the entry of the error code does not fit. */
 export class ReachError extends Error {
-  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout', message: string, readonly nextStep?: string) {
+  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped', message: string, readonly nextStep?: string) {
     super(message)
     this.name = 'ReachError'
   }
@@ -50,6 +53,11 @@ export const rowsError = (error: unknown): WidgetRowsError | undefined => error 
 /** True while a row that is on can still register its widget: no row failed, and the runtime has no entry yet. */
 const isStarting = ({ status, summary, rows }: WidgetStanding): boolean => status.kind === 'failed' && summary === undefined && !rows.some((row) => row.fiberPhase === 'failed')
 
+/** True while the code of the widget still runs its start. A reload or an install then waits behind it, with no limit. */
+const isLoading = ({ summary, rows }: WidgetStanding): boolean => summary === undefined && rows.some((row) => row.fiberPhase === 'loading')
+
+const restarting = (): ReachError => new ReachError('server-stopped', 'the host starts, stops, or restarts, so it can not read the widgets of the profile now', RESTARTING_STEP)
+
 /** The slug in the input of a tool, or undefined for a tool with no slug. */
 export function slugOf(input: unknown): string | undefined {
   return typeof input === 'object' && input !== null && 'slug' in input && typeof input.slug === 'string' ? input.slug : undefined
@@ -61,7 +69,10 @@ export interface Reach {
   list(): Promise<{ cursor: string, widgets: ListRow[] }>
   /** Turn on `slug` and wait until it is live. @throws {ReachError} a refusal, which changes nothing, the reason that it is not live, or `timeout`. */
   turnOn(slug: string): Promise<ListRow>
-  /** The error `widget-off` in place of `error`, when `error` says that `slug` is missing and the user turned it off. */
+  /**
+   * The error `widget-off` in place of `error`, when `error` says that `slug` is missing and the user turned it off, or
+   * `server-stopped` when the host can not tell now. It gives the error and does not throw.
+   */
   explain(slug: string | undefined, error: unknown): Promise<unknown>
 }
 
@@ -91,6 +102,38 @@ async function storedLines(ctx: Context, installer: () => WidgetInstaller, slugs
   }
 }
 
+type WidgetRows = Context['widgetRows']
+
+/** Each widget of the profile. @throws {ReachError} `server-stopped` when the host can not read each of them: a missing slug is then not an unknown widget. */
+async function readStandings(widgetRows: WidgetRows): Promise<WidgetStanding[]> {
+  const standings = widgetRows.readable() ? await widgetRows.standings() : undefined
+  if (standings === undefined || !widgetRows.readable()) throw restarting()
+  return standings
+}
+
+/** The result of `work`. An error that comes while the host ends says nothing about the widget, so it becomes `server-stopped`. */
+async function whileReadable<T>(widgetRows: WidgetRows, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    throw widgetRows.readable() ? error : restarting()
+  }
+}
+
+/** The row of a live widget, or the error for each other status. */
+function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListDeps): ListRow {
+  if (standing === undefined) throw new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
+  const { status, summary } = standing
+  switch (status.kind) {
+    case 'live': return listRow(standing, undefined, deps)
+    case 'safe-mode': throw new ReachError('safe-mode', status.message)
+    case 'turned-off': throw new ReachError('widget-off', `${slug} is turned off`, TURN_ON_STEP)
+    case 'failed':
+      if (isLoading(standing)) throw new ReachError('timeout', `the start of ${slug} still runs`, STILL_STARTING_STEP)
+      throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`, summary === undefined ? NOT_LIVE_STEP : undefined)
+  }
+}
+
 /**
  * @param installer - gives the installer, or throws when the host has none.
  * @param settingsFile - the settings of the modes, read at each use.
@@ -103,7 +146,7 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
     minimised: (slug: string) => records.windowData(slug).minimised,
   }
 
-  const standingOf = async (slug: string): Promise<WidgetStanding | undefined> => (await widgetRows.standings()).find((standing) => standing.slug === slug)
+  const standingOf = async (slug: string): Promise<WidgetStanding | undefined> => (await readStandings(widgetRows)).find((standing) => standing.slug === slug)
 
   /** The standing of `slug` when its row started, or after the wait. */
   async function settled(slug: string): Promise<WidgetStanding | undefined> {
@@ -115,22 +158,10 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
     }
   }
 
-  /** The row of a live widget, or the error for each other status. */
-  function liveRow(slug: string, standing: WidgetStanding | undefined): ListRow {
-    if (standing === undefined) throw new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
-    const { status, summary } = standing
-    switch (status.kind) {
-      case 'live': return listRow(standing, undefined, deps)
-      case 'safe-mode': throw new ReachError('safe-mode', status.message)
-      case 'turned-off': throw new ReachError('widget-off', `${slug} is turned off`, TURN_ON_STEP)
-      case 'failed': throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`, summary === undefined ? NOT_LIVE_STEP : undefined)
-    }
-  }
-
   /** The body of `turnOn`, with no time limit on the queue of the installer and on the start of the widget. */
   async function start(slug: string): Promise<ListRow> {
     const standing = await settled(slug)
-    if (standing?.status.kind !== 'turned-off') return liveRow(slug, standing)
+    if (standing?.status.kind !== 'turned-off') return liveRow(slug, standing, deps)
     const refusal = widgetRows.startRefusal(standing)
     if (refusal !== undefined) throw new ReachError(refusal.code, refusal.message)
     let failure: WidgetRowsError | undefined
@@ -149,23 +180,28 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       const reason = own ?? [failure.message, ...failure.diagnostics].join('; ')
       throw new ReachError('widget-failed', `${slug} did not start: ${reason}`, NOT_STARTED_STEP)
     }
-    return liveRow(slug, after)
+    return liveRow(slug, after, deps)
   }
 
   return {
-    async list() {
+    list: () => whileReadable(widgetRows, async () => {
       // The cursor comes first: a change during the reads below is after it.
       const cursor = widgets.cursor()
-      const standings = await widgetRows.standings()
+      const standings = await readStandings(widgetRows)
       const silent = standings.filter((standing) => standing.status.kind !== 'live').map((standing) => standing.slug)
       const stored = await storedLines(ctx, installer, silent)
       return { cursor, widgets: onFirst(standings.map((standing) => listRow(standing, stored.get(standing.slug), deps))) }
-    },
+    }),
 
-    turnOn: (slug) => limited(slug, start(slug)),
+    turnOn: (slug) => limited(slug, whileReadable(widgetRows, () => start(slug))),
 
     async explain(slug, error) {
-      if (slug === undefined || !isMissing(error) || (await standingOf(slug))?.status.kind !== 'turned-off') return error
+      if (slug === undefined || !isMissing(error)) return error
+      try {
+        if ((await whileReadable(widgetRows, () => standingOf(slug)))?.status.kind !== 'turned-off') return error
+      } catch (failure) {
+        return failure
+      }
       const { on } = await readSettings(settingsFile)
       return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
     },
