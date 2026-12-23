@@ -212,7 +212,7 @@ The file `tools/in-host.mjs` is not a check. It gives the pin wrappers for inspe
 
 | Path | Content |
 |---|---|
-| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `widget-contract.md` (`contract`), `ui-sdk.md` (`ui_sdk`), `smoke-queue.md` (`smoke_queue`), `skins.md` (`skins`), `switcher.md` (`switcher`), `kit-components.md` (`kit_components`), `component-reuse.md` (`component_reuse`), `widget-reach.md` (`widget_reach`), `agent-fixes.md` (`agent_fixes`) |
+| `docs/specs/` | `product-direction.md`, `fork-trim.md` (`fork_trim`), `floating-widget.md` (`floating_widget`), `ts-move.md` (`ts_move`), `widget-rows.md` (`widget_rows`), `widget-mvp.md` (`widget_mvp`), `widget-phase2.md` (`widget_phase2`), `handoff.md` (`handoff`, proposed), `handoff-evidence.md` (`handoff_evidence`), `widget-fv.md` (`widget_fv`), `mcp-consent.md` (`mcp_consent`), `modes.md` (`modes`), `safe-host.md` (`safe_host`), `agent-library.md` (`agent_library`), `main-widget.md` (`main_widget`), `kit.md` (`kit`), `window-manager.md` (`window_manager`), `packaged-app.md` (`packaged_app`), `react19.md`, `connect.md`, `canvas.md` (`canvas`), `widget-contract.md` (`contract`), `ui-sdk.md` (`ui_sdk`), `smoke-queue.md` (`smoke_queue`, retired), `skins.md` (`skins`), `switcher.md` (`switcher`), `kit-components.md` (`kit_components`), `component-reuse.md` (`component_reuse`), `widget-reach.md` (`widget_reach`), `agent-fixes.md` (`agent_fixes`) |
 | `docs/explore/widget-system/` | The widget decisions (`where-we-stand.md`, `standing.decided`), the checked facts, the open points, and the spikes `widget-kit-spike.md` (`kit_spike`), `plugins-spike.md` (`plugins_spike`), and `packaged-app-decisions.md` |
 | `docs/plans/` | The plans of the specs. Each plan unit is one PR. |
 | `docs/canvas/` | JSON Canvas boards that show how a system works, such as `floating-widget-processes.canvas` and `control-plane-worker-bus.canvas`. |
@@ -258,19 +258,17 @@ Some skills that you use point to a skill in a "Do not use" row, or to Agent Not
 
 - Never commit secrets.
 
-## Smoke queue `head.smoke_queue`
+## App runs `head.app_runs`
 
-Only one app run or smoke run can occur on this Mac at a time. The widget `smoke-queue` keeps the lock `/tmp/berberine-smoke.lock`, and one session, the smoke master, grants it. This covers each run that needs the machine lock, also `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`.
+An app run opens windows on the screen of the operator. This rule covers each start of the app, each smoke run, and `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`. On 2026-12-23 it replaced the smoke queue. A task file that names a ticket, the widget `smoke-queue`, or `head.smoke_queue` means this section.
 
-- Do not run `mkdir` or `rmdir` on the lock. Do not start a run with no granted ticket.
+- Ask the operator in the chat before a run. Say what they will see. One yes covers only the runs that you named. A subagent does not ask: it lists the run in its report.
 
-- This section replaces each lock step of a task file. Run each granted command with `BERBERINE_SMOKE_LOCK_HELD=1`.
+- Only one run can occur on this Mac at a time. Take the lock with `mkdir /tmp/berberine-smoke.lock`. When it exists, another run has it: wait, and never remove it.
 
-- File a ticket with `widget_call` on `smoke-queue`, action `request`. Wait for your result with `widget_await`, as `smoke_queue.requester` in [the spec](docs/specs/smoke-queue.md) tells.
+- Set `BERBERINE_SMOKE_LOCK_HELD=1` for the run. After the run, also when it fails, make sure that no process of it is left, and remove your lock with `rmdir`.
 
-- Ask the operator when a call fails, or when the widget last saw the master more than 75 minutes ago.
-
-- Only the master calls `prioritize`, `grant`, `reject`, `beat`, and `custody`. Only the operator calls `allow`, `block`, `addWindow`, and `removeWindow`.
+- Never quit or restart the installed app of the operator.
 
 ## Commands `head.commands`
 

@@ -12,7 +12,7 @@
  * - A settings file that does not parse: `settings.kitMatching` has `error`, setKitMatching refuses with settings-unreadable,
  *   the file stays as it was, and the other sections of `settings` still answer.
  * Prints `widgets-kit-matching-main: pass` and exits 0 only when every check passes.
- * Needs `corepack pnpm run build:artifacts` first. A run starts a host: it waits for a ticket of the smoke queue.
+ * Needs `corepack pnpm run build:artifacts` first. A run starts a host: follow `head.app_runs` of CLAUDE.md.
  * It does not use port 47615.
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'

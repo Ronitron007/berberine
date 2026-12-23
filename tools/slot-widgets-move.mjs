@@ -11,8 +11,8 @@
  *   `validated: true`, and the same `open`, `values` and `readings`. It also checks that the stored row is still flat.
  * - `restore <slug>`: puts back the saved state row and the `.bak` folder of one slug (the plan's recovery).
  *
- * `backup` and `restore` need the app stopped, so they run only with `BERBERINE_SMOKE_LOCK_HELD=1` (CLAUDE.md, smoke
- * queue). `compare` only reads.
+ * `backup` and `restore` need the app stopped, so they run only with `BERBERINE_SMOKE_LOCK_HELD=1`
+ * (`head.app_runs` of CLAUDE.md). `compare` only reads.
  *
  * Usage: node tools/slot-widgets-move.mjs backup | compare <slug> <get.json> | restore <slug> <YYYYMMDD>
  * Environment: BERBERINE_HOME (default ~/.berberine), BERBERINE_WIDGETS (default ~/berberine-widgets).
@@ -35,7 +35,7 @@ function fail(message) {
 }
 
 function needStoppedApp() {
-  if (process.env.BERBERINE_SMOKE_LOCK_HELD !== '1') fail('the app must be stopped: run this with a smoke-queue ticket and BERBERINE_SMOKE_LOCK_HELD=1')
+  if (process.env.BERBERINE_SMOKE_LOCK_HELD !== '1') fail('the app must be stopped: follow head.app_runs of CLAUDE.md and set BERBERINE_SMOKE_LOCK_HELD=1')
 }
 
 /** The stored value text of one key of a widgets table, from a read-only connection. */
