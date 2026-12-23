@@ -28,6 +28,7 @@
     "src/skin-setting.ts",
     "src/page-build-child.ts",
     "src/adapter.ts",
+    "src/adapter-host.ts",
     "src/gate-next-step.ts",
     "src/hold.ts",
     "src/watch-tracker.ts",

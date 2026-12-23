@@ -4,9 +4,9 @@
  * `index.ts` gives them the stored record and the live definition.
  * @module @berberine/widgets/window-data
  */
-import { attentionOf } from './attention.ts'
+import { attentionOf, dockChange } from './attention.ts'
 import { resolveLook, type LookFields } from './look.ts'
-import type { WindowAgentDefaults, WindowChip, WindowData, WindowRecord } from './index.ts'
+import type { WindowAgentDefaults, WindowCaller, WindowChange, WindowChip, WindowChoice, WindowData, WindowRecord } from './index.ts'
 
 /** The longest text of a chip value, in characters. */
 const CHIP_VALUE_MAX = 64
@@ -37,6 +37,42 @@ export function windowDataOf(slug: string, record: WindowRecord | undefined, def
     chosen: [...(record?.chosen ?? [])],
     look: resolveLook(lookChoices(record), defaults, title, slug),
   }
+}
+
+/**
+ * The next window record after a change that the runtime accepted (`window_manager.route`, `window_manager.agent_choices`).
+ * Each field of an operator change goes into `chosen`, and each field of an agent change leaves it. `reset` deletes the
+ * position and its choice.
+ * @param choices - the fields of an operator choice, in the order of `chosen` (`WINDOW_CHOICES`).
+ */
+export function changedRecord(current: WindowRecord | undefined, change: WindowChange, by: WindowCaller, choices: readonly WindowChoice[]): WindowRecord {
+  const next: WindowRecord = { ...current, updatedAt: Date.now() }
+  if (change.layer !== undefined) next.layer = change.layer
+  if (change.locked !== undefined) next.locked = change.locked
+  if (change.minimised !== undefined) next.minimised = change.minimised
+  dockChange(next, change)
+  if (change.x !== undefined && change.y !== undefined) {
+    next.x = change.x
+    next.y = change.y
+  }
+  if (change.width !== undefined && change.height !== undefined) {
+    next.width = change.width
+    next.height = change.height
+  }
+  const chosen = new Set<WindowChoice>(current?.chosen ?? [])
+  // The parse sets only the fields that the change names, and it refuses `icon` and `color` (dock.look.record).
+  for (const field of choices.filter((name) => name in change)) {
+    if (by === 'operator') chosen.add(field)
+    else chosen.delete(field)
+  }
+  if (change.reset === true) {
+    delete next.x
+    delete next.y
+    chosen.delete('x')
+    chosen.delete('y')
+  }
+  next.chosen = choices.filter((field) => chosen.has(field))
+  return next
 }
 
 /** The look choices of the operator in `record`: the record keeps no value of the definition (`dock.look.record`). */
