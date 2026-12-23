@@ -38,9 +38,33 @@ describe('ignoredFields: the fields that the schema drops', () => {
     expect(ignoredFields(schema, sent)).toEqual([])
   })
 
-  it('says nothing when each field is known, for a nested field, and for args that are no object', () => {
+  const point = z.object({ x: z.number() })
+  const named = z.object({ name: z.string() })
+  it.each<[string, z.ZodType, Record<string, unknown>, string[]]>([
+    ['a field of an object', z.object({ point }), { point: { x: 1, z: 2 } }, ['point.z']],
+    ['an item of an array', z.object({ items: z.array(named.optional()) }), { items: [{ name: 'a', naem: 'b' }, { name: 'c' }] }, ['items[0].naem']],
+    ['an item and the rest of a tuple', z.object({ pair: z.tuple([point], named) }), { pair: [{ x: 1, y: 2 }, { name: 'a', naem: 'b' }] }, ['pair[0].y', 'pair[1].naem']],
+    ['a value of a record', z.object({ map: z.record(z.string(), named) }), { map: { k: { name: 'a', naem: 'b' } } }, ['map.k.naem']],
+    ['a known field of a loose object', z.looseObject({ point }), { point: { x: 1, z: 2 }, other: { z: 2 } }, ['point.z']],
+    ['a field in a strict object', z.strictObject({ point }), { point: { x: 1, z: 2 } }, ['point.z']],
+    ['a union in an array, where no member has the field', z.object({ items: z.array(z.union([point, named])) }), { items: [{ x: 1, z: 2 }] }, ['items[0].z']],
+    ['a discriminated union with a strict member', z.discriminatedUnion('kind', [z.object({ kind: z.literal('a'), point }), z.strictObject({ kind: z.literal('b') })]), { kind: 'a', point: { x: 1, z: 2 }, knid: 'a' }, ['point.z', 'knid']],
+  ])('gives the path of %s, which the parsed value does not have', (_name, schema, args, paths) => {
+    expect(ignoredFields(schema, args)).toEqual(paths)
+    const names = (value: unknown): string[] => typeof value !== 'object' || value === null ? [] : Object.entries(value).flatMap(([name, item]) => [name, ...names(item)])
+    const count = (value: unknown): number => names(value).length
+    expect(count(args) - count(schema.parse(args))).toBe(paths.length)
+  })
+
+  it('says nothing for a nested value that the schema can keep or read', () => {
+    const value = { in: { text: 'a', tex: 'b' } }
+    for (const inner of [z.any(), z.looseObject({}), z.record(z.string(), z.string()), z.preprocess((sentValue) => sentValue, plain), z.union([plain, z.looseObject({})]), z.union([plain, z.object({ tex: z.string() })])]) {
+      expect(ignoredFields(z.object({ in: inner }), value)).toEqual([])
+    }
+  })
+
+  it('says nothing when each field is known, and for args that are no object', () => {
     expect(ignoredFields(plain, { text: 'a' })).toEqual([])
-    expect(ignoredFields(z.object({ in: plain }), { in: sent })).toEqual([])
     for (const args of [undefined, null, 'text', ['text']]) expect(ignoredFields(plain, args)).toEqual([])
   })
 })

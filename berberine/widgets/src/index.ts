@@ -975,7 +975,7 @@ export class WidgetRecordsService extends Service {
     return guard(() => runtimeOf(this).forgetWindow(slug))
   }
 
-  /** agent_fixes.ignored: the top-level fields of `args` that the args schema of the action drops. Empty when that can not be known. */
+  /** agent_fixes.ignored: the paths of the fields of `args` that the args schema of the action drops, such as `items[0].naem`. Empty when that can not be known. */
   ignoredArgs(slug: string, action: string, args: unknown): string[] {
     return guard(() => runtimeOf(this).ignoredArgs(slug, action, args))
   }
