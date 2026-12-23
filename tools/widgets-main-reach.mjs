@@ -90,6 +90,10 @@ async function turnOnPart({ call, route, waitRows, check, install, settingsFile,
   const changes = (await call('widget_changes', { since })).body?.changes
   check('a second widget_turn_on gives the same row and changes nothing', JSON.stringify(again.body) === JSON.stringify(on.body) && changes?.length === 0, JSON.stringify({ again: again.body, changes }))
 
+  const renewed = await install(ONE)
+  check('widget_turn_on ends the stored Turn off: a later reinstall comes up on', renewed.body?.application === 'applied' && renewed.body.turnedOff === undefined && (await rowOf(ONE))?.status === 'on',
+    JSON.stringify(renewed.body?.error ?? renewed.body?.turnedOff ?? renewed.body?.application))
+
   await route('main', 'turnOff', { slug: TWO })
   await waitRows((rows) => rows.get(TWO)?.status?.kind === 'turned-off')
   const reinstalled = await install(TWO)
