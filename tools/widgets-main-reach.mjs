@@ -172,6 +172,11 @@ export async function reachPart({ connect, restart, inHost, route, waitRows, bod
     failed?.status === 'failed' && failed.failed.includes('the check stopped it') && failed.title === 'Reach One' && held.every((answer) => codeOf(answer) === 'widget-failed' && answer.body.error.message.includes('the check stopped it'))
       && turnedOff().includes(TWO), JSON.stringify({ ids, rows: rows.get(ONE)?.status, failed, held: held.map((answer) => answer.body), turnedOff: turnedOff() }))
 
+  const { widget_screenshot: _shot, window_get: _get, window_set: _set, ...dead } = await eachTool(call, ONE)
+  check('agent_fixes.errors: describe, call, changes, and await give widget-failed for a quarantined widget, with its folder and a next step to widget_reload',
+    Object.values(dead).every((answer) => codeOf(answer) === 'widget-failed' && answer.body.error.message.includes('the check stopped it') && answer.body.error.source === join(work, 'agent', ONE) && stepOf(answer).includes('widget_reload')),
+    JSON.stringify(Object.fromEntries(Object.entries(dead).map(([name, answer]) => [name, answer.body?.error ?? answer.body]))))
+
   rmSync(quarantineFile, { force: true })
   await start({ BERBERINE_SAFE_MODE: '1' })
   await waitRows((items) => items.get(ONE)?.status?.kind === 'safe-mode')

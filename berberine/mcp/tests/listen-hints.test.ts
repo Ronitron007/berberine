@@ -14,9 +14,6 @@ describe('listen_loop.hints', () => {
     ['connect', SERVER_INSTRUCTIONS],
     ['tool description', AWAIT_DESCRIPTION],
     ['interact guide', INTERACT_GUIDE],
-    ['install and reload', LISTEN_HINT],
-    ['describe with a Slot', useHint(true)],
-    ['describe without a Slot', useHint(false)],
   ])('explains who wakes the main agent and who answers in %s', (_, text) => {
     expect(text).toContain('lower-cost model')
     expect(text).toContain('background sub-agent')
@@ -25,6 +22,13 @@ describe('listen_loop.hints', () => {
     expect(text).toContain('call widget_await yourself')
     expect(text).toContain('reply in the widget')
     expect(text).toContain('resume from the returned cursor')
+  })
+
+  it('starts with the condition, gives the short rule, and names the part of the guide with the rest (agent_fixes.listen)', () => {
+    expect(LISTEN_HINT).toMatch(/^Listen only when the user must answer you through this widget\./)
+    expect(LISTEN_HINT).toContain('call widget_await in a loop')
+    expect(LISTEN_HINT).toContain('"Keep listening" of widget_guide with mode "interact"')
+    expect(LISTEN_HINT.length).toBeLessThan(400)
   })
 
   it('points to the Slot, and to adding one when the widget has none', () => {

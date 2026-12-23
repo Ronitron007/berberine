@@ -19,19 +19,20 @@ export const TURN_ON_DESCRIPTION = 'Turn on a widget that widget_list gives with
 /** The next step of `widget-off`: the tool, or the panel when the mode `window` is off. */
 const TURN_ON_STEP = 'The widget is installed, and it is turned off. When the request of the user needs it, call widget_turn_on with this slug, tell the user that you turned it on, and call this tool again.'
 export const PANEL_STEP = 'The widget is installed, and it is turned off. Tell the user: the berberine panel can turn it on. Do not retry until the user did.'
-/** The next step for a widget whose row is on and that does not run. */
-const NOT_LIVE_STEP = 'The plugin row of the widget is on, but the widget does not run. Do not retry in a loop. Fix its files and call widget_reload, or tell the user the message.'
+/** agent_fixes.errors: the next step of `widget-failed` for a widget with a folder of files. */
+const FIX_STEP = 'The widget does not run. Do not retry before a change. Fix the files in the folder source as the message says, then call widget_reload with this slug.'
+const STARTING_STEP = 'The widget is installed, and it did not start yet. Call this tool again in a few seconds. If the answer stays, tell the user the message.'
 
-/** A refusal of this module, with its own next step when the entry of the error code does not fit. */
+/** A refusal with its own next step, when the entry of the error code does not fit, and with the fields that it adds to the error. */
 export class ReachError extends Error {
-  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode', message: string, readonly nextStep?: string) {
+  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'unknown-action' | 'invalid-args', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
     super(message)
     this.name = 'ReachError'
   }
 }
 
-/** True for the errors that a slug with no live widget gets: the runtime does not know if the profile has it. */
-const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && (error.code === 'unknown-widget' || error.code === 'no-window')
+/** The code of an error of the runtime or of this package. */
+const codeOf = (error: unknown): unknown => error instanceof Error && 'code' in error ? error.code : undefined
 
 const isNoRow = (error: unknown): boolean => error instanceof Error && error.name === 'WidgetRowsError' && (error as WidgetRowsError).code === 'no-row'
 
@@ -49,8 +50,39 @@ export interface Reach {
   list(): Promise<{ cursor: string, widgets: ListRow[] }>
   /** Turn on `slug` and wait until it is live. @throws {ReachError} a refusal, which changes nothing, or the reason that it is not live. */
   turnOn(slug: string): Promise<ListRow>
-  /** The error `widget-off` in place of `error`, when `error` says that `slug` is missing and the user turned it off. */
+  /**
+   * What `error` means for `slug`. When it says that the slug is missing, the status of the widget gives the error, such as
+   * `widget-off`, and `unknown-widget` names the widgets that exist. `widget-failed` gets the folder of the files.
+   */
   explain(slug: string | undefined, error: unknown): Promise<unknown>
+}
+
+/** {@link Reach.explain} for one host. */
+function createExplain(ctx: Context, installer: () => WidgetInstaller, settingsFile: string): Reach['explain'] {
+  /** agent_fixes.errors: `widget-failed` with the folder of the widget, when there is one. */
+  async function failed(slug: string, message: string): Promise<ReachError> {
+    const source = ctx.get('widgetInstaller') === undefined ? undefined : await installer().source(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
+    return source === undefined ? new ReachError('widget-failed', message) : new ReachError('widget-failed', message, FIX_STEP, { source })
+  }
+
+  return async (slug, error) => {
+    const code = codeOf(error)
+    if (slug === undefined) return error
+    if (code === 'widget-failed' && error instanceof Error) return failed(slug, error.message)
+    if (code !== 'unknown-widget' && code !== 'no-window') return error
+    const standings = await ctx.widgetRows.standings()
+    const standing = standings.find((item) => item.slug === slug)
+    if (standing?.status.kind === 'turned-off') {
+      const { on } = await readSettings(settingsFile)
+      return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
+    }
+    if (code === 'no-window') return error
+    if (standing === undefined) return new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}; the widgets are ${standings.map((item) => item.slug).join(', ') || 'none'}`)
+    const { status } = standing
+    if (status.kind === 'safe-mode') return new ReachError('safe-mode', status.message)
+    if (status.kind !== 'failed') return error
+    return isStarting(standing) ? new ReachError('unknown-widget', `${slug} does not run yet: ${status.reason}`, STARTING_STEP) : failed(slug, `${slug} failed: ${status.reason}`)
+  }
 }
 
 /**
@@ -80,12 +112,12 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
   /** The row of a live widget, or the error for each other status. */
   function liveRow(slug: string, standing: WidgetStanding | undefined): ListRow {
     if (standing === undefined) throw new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
-    const { status, summary } = standing
+    const { status } = standing
     switch (status.kind) {
       case 'live': return listRow(standing, undefined, deps)
       case 'safe-mode': throw new ReachError('safe-mode', status.message)
       case 'turned-off': throw new ReachError('widget-off', `${slug} is turned off`, TURN_ON_STEP)
-      case 'failed': throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`, summary === undefined ? NOT_LIVE_STEP : undefined)
+      case 'failed': throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`)
     }
   }
 
@@ -114,10 +146,6 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       return liveRow(slug, await settled(slug))
     },
 
-    async explain(slug, error) {
-      if (slug === undefined || !isMissing(error) || (await standingOf(slug))?.status.kind !== 'turned-off') return error
-      const { on } = await readSettings(settingsFile)
-      return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
-    },
+    explain: createExplain(ctx, installer, settingsFile),
   }
 }

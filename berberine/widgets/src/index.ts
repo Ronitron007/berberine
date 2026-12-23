@@ -18,6 +18,7 @@ import { z } from 'zod'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
 import { agentRow, callerRoot, createIsolation, expiredFiber, hostCrashing, isAgentRow, outsideRow, rowId, runAs, runningRow, widgetRow } from './isolation.ts'
 import { runtimeEnding } from './host-stop.ts'
+import { argsJsonSchema, ignoredFields } from './action-args.ts'
 import type { WidgetDescription } from './description.ts'
 import { readOutput, type ResultWarning, type WidgetOutput } from './returns.ts'
 import { readJson, writeJsonSync } from './records.ts'
@@ -556,6 +557,7 @@ interface Runtime extends AttentionRuntime, NotesRuntime {
   describe(slug: string): WidgetDescription
   get(slug: string): { rev: number, data: unknown }
   call(slug: string, action: string, args: unknown, options: CallOptions): Promise<CallOutcome>
+  ignoredArgs(slug: string, action: string, args: unknown): string[]
   update(slug: string, fn: (state: unknown) => unknown, by: string): Promise<unknown>
   setProgram(slug: string, text: string, by: string): Promise<{ rev: number }>
   programRecord(slug: string): Promise<ProgramRecord | undefined>
@@ -971,6 +973,11 @@ export class WidgetRecordsService extends Service {
    */
   forgetWindow(slug: string): Promise<void> {
     return guard(() => runtimeOf(this).forgetWindow(slug))
+  }
+
+  /** agent_fixes.ignored: the top-level fields of `args` that the args schema of the action drops. Empty when that can not be known. */
+  ignoredArgs(slug: string, action: string, args: unknown): string[] {
+    return guard(() => runtimeOf(this).ignoredArgs(slug, action, args))
   }
 
   /** contract.notes: the notes of `slug`, the oldest first. An empty list for a slug with none. */
@@ -1688,7 +1695,7 @@ export function apply(ctx: Context, config: Config): void {
   async function callAction(slug: string, name: string, args: unknown, { caller, requestId }: CallOptions): Promise<CallOutcome> {
     const entry = liveEntry(slug)
     const action = entry.registration.actions.get(name)
-    if (action === undefined) throw new WidgetError('unknown-action', `the widget ${slug} has no action ${JSON.stringify(name)}`)
+    if (action === undefined) throw new WidgetError('unknown-action', `the widget ${slug} has no action ${JSON.stringify(name)}; its actions are ${[...entry.registration.actions.keys()].join(', ') || 'none'}`)
     let parsed: unknown = args ?? {}
     if (action.args !== undefined) {
       const checked = action.args.safeParse(parsed)
@@ -2180,7 +2187,7 @@ export function apply(ctx: Context, config: Config): void {
         name: action.name,
         description: contractLine(action.description),
         kind: action.kind,
-        args: action.args === undefined ? null : z.toJSONSchema(action.args),
+        args: action.args === undefined ? null : argsJsonSchema(action.args),
         returns: output?.types.returns[action.name] ?? null,
         timeoutMs: timeoutOf(entry, action),
       })),
@@ -2348,6 +2355,7 @@ export function apply(ctx: Context, config: Config): void {
       return state === undefined ? { rev: 0, data: widgets.get(slug)?.registration.initialState ?? null } : { rev: state.rev, data: state.data }
     },
     call: (slug, action, args, options) => admit(() => call(slug, action, args, options)),
+    ignoredArgs: (slug, action, args) => ignoredFields(widgets.get(slug)?.registration.actions.get(action)?.args, args),
     update: (slug, fn, by) => admit(() => update(slug, fn, by)),
     attention: (slug, fiber) => admit(() => attention.request(slug, fiber)),
     setProgram: (slug, text, by) => admit(() => setProgram(slug, text, by)),
@@ -2379,9 +2387,7 @@ export function apply(ctx: Context, config: Config): void {
     notes: (slug) => admit(() => notes.notes(slug)),
     changeNotes: (slug, change, by) => admit(() => notes.changeNotes(slug, change, by)),
     forgetNotes: (slug) => admit(() => notes.forgetNotes(slug)),
-    changes,
-    cursor,
-    listen,
+    changes, cursor, listen,
     listening: () => listeners.size,
   }
   new WidgetsService(ctx, runtime, slotHelpers)

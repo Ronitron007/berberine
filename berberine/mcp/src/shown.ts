@@ -9,6 +9,16 @@ import { hold } from './hold.ts'
 /** The longest time that a slot `draw` or `edit` waits for the page to show its rev. */
 export const SHOWN_WAIT_MS = 5_000
 
+/** agent_fixes.shown: what the agent does when the user does not see the drawing, for each `why`. */
+const HIDDEN_STEP = {
+  'minimised': 'The user does not see it: the window of the widget is in the dock. If they asked to see it, call window_set with minimised false. If not, tell them that it is in the dock.',
+  'no window': 'The user does not see it: this host has no desktop app, so the widget has no window. Tell them the content in the chat.',
+  'not shown yet': 'The page did not report this drawing yet. Call widget_screenshot with this slug to see what the user sees.',
+}
+
+/** The answer of a drawing that the user does not see. */
+const hidden = (result: Record<string, unknown>, why: keyof typeof HIDDEN_STEP): Record<string, unknown> => ({ ...result, shown: false, why, nextStep: HIDDEN_STEP[why] })
+
 /** What the answer needs of the host. */
 export interface ShownDeps {
   /** The state of a live widget. */
@@ -40,7 +50,8 @@ export function slotSeen(data: unknown, id: string): { rev: number, errors: stri
 
 /**
  * The answer of a `draw` or `edit` of a slot widget: `shown` true with the errors that the page found, else `shown` false
- * and `why`: "minimised", "no window", or "not shown yet" after {@link SHOWN_WAIT_MS}. Any other answer comes back as it is.
+ * with `why`, "minimised", "no window", or "not shown yet" after {@link SHOWN_WAIT_MS}, and `nextStep`. Any other answer
+ * comes back as it is.
  */
 export async function shownAnswer(deps: ShownDeps, slug: string, args: unknown, result: unknown, signal: AbortSignal): Promise<unknown> {
   const id = isObject(args) && typeof args.slot === 'string' ? args.slot : 'main'
@@ -54,8 +65,8 @@ export async function shownAnswer(deps: ShownDeps, slug: string, args: unknown, 
     }
   }
   if (!isObject(result) || typeof rev !== 'number' || readSeen() === undefined) return result
-  if (!deps.hasWindows) return { ...result, shown: false, why: 'no window' }
-  if (deps.minimised(slug)) return { ...result, shown: false, why: 'minimised' }
+  if (!deps.hasWindows) return hidden(result, 'no window')
+  if (deps.minimised(slug)) return hidden(result, 'minimised')
   const check = (): { done: true, errors?: string[] } | { done: false } => {
     const seen = readSeen()
     if (seen === undefined || seen.rev > rev) return { done: true }
@@ -78,6 +89,6 @@ export async function shownAnswer(deps: ShownDeps, slug: string, args: unknown, 
     status = check()
     if (event !== 'end') break
   }
-  if (!status.done || status.errors === undefined) return { ...result, shown: false, why: 'not shown yet' }
+  if (!status.done || status.errors === undefined) return hidden(result, 'not shown yet')
   return { ...result, shown: true, errors: status.errors }
 }
