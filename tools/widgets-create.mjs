@@ -811,9 +811,10 @@ async function libraryPart(call, slugs) {
 
   // agent_library.guide.one_way: an old key modes.library does nothing.
   writeFileSync(settingsFile, `${JSON.stringify({ modes: { library: false } })}\n`)
-  const shown = (await call('berberine_modes')).body?.modes ?? []
+  const { modes: shown = [], settingsError } = (await call('berberine_modes')).body ?? {}
   check('with an old key modes.library false, berberine_modes shows each mode on and no error',
-    shown.length === 3 && shown.every((mode) => mode.on === true) && (await call('berberine_modes')).body?.settingsError === undefined, JSON.stringify(shown))
+    JSON.stringify(shown.map((mode) => mode.name)) === JSON.stringify(['interact', 'create', 'window', 'memory']) && shown.every((mode) => mode.on === true) && settingsError === undefined,
+    JSON.stringify({ modes: shown.map((mode) => [mode.name, mode.on]), settingsError }))
   const again = await call('widget_install', { dir })
   check('with an old key modes.library false, widget_install of the page applies', !again.isError && again.body?.application === 'applied', JSON.stringify(again.body?.error ?? again.body?.application))
   const reloadedOld = await call('widget_reload', { slug: LIBRARY_SLUG })
