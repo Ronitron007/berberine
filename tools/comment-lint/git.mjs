@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
 
@@ -37,3 +39,10 @@ export const ownIndexFiles = (root, isWanted) => {
   const sources = readBlobs(root, entries.map(({ id }) => id))
   return entries.map(({ path }, position) => ({ path, source: sources[position] }))
 }
+
+export const worktreeSource = (root, path) => (existsSync(join(root, path)) ? readFileSync(join(root, path), 'utf8') : '')
+
+export const isCommitting = (root) => stagedPaths(root).length > 0
+
+export const ownFiles = (root, isWanted) =>
+  isCommitting(root) ? ownIndexFiles(root, isWanted) : ownPaths(root).filter(isWanted).map((path) => ({ path, source: worktreeSource(root, path) }))
