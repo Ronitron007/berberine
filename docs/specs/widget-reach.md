@@ -48,7 +48,11 @@ The panel of the app has all of this: the full list, the status, and Turn on.
 
 - It answers when the widget is live, with the row of `widget_list`. When the widget throws at its start, the answer is `widget-failed` with its reason. The Turn on stays stored, so a fixed reinstall comes up on.
 
-- It answers in at most 20 s. After that it gives `timeout`, and the Turn on goes on in the host.
+- It answers in at most 20 s. After that it gives `timeout`, and the Turn on goes on in the host. A second call while the start still runs gives `timeout` after about 5 s.
+
+- When the host stops during the call, the answer is `server-stopped`, never `unknown-widget`.
+
+- While the start of an installed widget still runs, each tool with a slug gives `timeout`, never `unknown-widget`.
 
 - A widget that is on already gives its row, and nothing changes.
 
