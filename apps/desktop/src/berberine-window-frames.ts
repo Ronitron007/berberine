@@ -17,7 +17,8 @@ export interface WidgetFrameItem {
 export type WidgetEvent =
   | { readonly type: 'hello'; readonly slugs: readonly WidgetFrameItem[] }
   | ({ readonly type: 'added' | 'window' } & WidgetFrameItem)
-  | { readonly type: 'removed'; readonly slug: string }
+  /** `front`: an agent asked for a window that is on screen (`agent_fixes.app`). */
+  | { readonly type: 'removed' | 'front'; readonly slug: string }
 
 /**
  * Check one slug against the Host pattern. An invalid slug writes one warning.
@@ -48,6 +49,6 @@ export function parseWidgetEvent(data: string): WidgetEvent | undefined {
   if ((frame.type === 'added' || frame.type === 'window') && validSlug(frame.slug)) {
     return { type: frame.type, slug: frame.slug, data: parseWindowData(frame.window, frame.chip) }
   }
-  if (frame.type === 'removed' && validSlug(frame.slug)) return { type: 'removed', slug: frame.slug }
+  if ((frame.type === 'removed' || frame.type === 'front') && validSlug(frame.slug)) return { type: frame.type, slug: frame.slug }
   return undefined
 }

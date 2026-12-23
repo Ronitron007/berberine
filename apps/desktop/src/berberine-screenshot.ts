@@ -3,6 +3,7 @@
  * `widget_screenshot` runs in the Host, and the Host asks Electron main over its IPC channel with the message
  * `berberine-screenshot`, as it asks for the render check. Electron main captures the page of the widget window with
  * `webContents.capturePage()` of the page webContents only, and the page of a minimised window with a DevTools command.
+ * When `capturePage()` rejects, the DevTools command gets one try (`agent_fixes.app`).
  * The bar is a separate view over the page (`berberine-window-bar.ts`), so the image holds the page only: not the bar,
  * and not the screen around the window.
  * The image has the device pixels of the display: a page of 320 by 300 points is 640 by 600 pixels on a display of
@@ -75,12 +76,13 @@ function loading(slug: string, target: CaptureTarget): ScreenshotAnswer | undefi
 const captures = new WeakMap<CaptureTarget['page']['debugger'], number>()
 
 /**
- * Capture the page of a minimised window. Such a page draws no frame. Thus `capturePage()` gives the picture from before
+ * Capture a page with a DevTools command: the page of a minimised window, or a page that `capturePage()` rejected
+ * (`agent_fixes.app`). The page of a minimised window draws no frame. Thus `capturePage()` gives the picture from before
  * the window went to the dock, and it fails for a window that was never on screen, as after a start of the app. The
  * DevTools command draws the page for the capture, with its newest state. The page gets no event, and the window does
  * not show. The PNG holds the device pixels, so the image has the scale factor 1.
  */
-async function captureMinimised(page: CaptureTarget['page']): Promise<NativeImage> {
+async function captureWithTools(page: CaptureTarget['page']): Promise<NativeImage> {
   const tools = page.debugger
   if (!tools.isAttached()) tools.attach('1.3')
   captures.set(tools, (captures.get(tools) ?? 0) + 1)
@@ -103,13 +105,27 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
   if (target === undefined || target.page.isDestroyed()) return { ok: false, code: 'no-window', message: `Electron main has no window for ${slug}` }
   const before = loading(slug, target)
   if (before !== undefined) return before
+  const rejected = (error: unknown): string => `the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`
+  /** The error of a `capturePage()` that rejected. When the second capture fails too, in any way, this one goes out. */
+  let first: string | undefined
   // A capture that fails because a load or a crash started during it is a page that loads, not a failure.
-  const failed = (message: string): ScreenshotAnswer => (target.page.isDestroyed() ? undefined : loading(slug, target)) ?? { ok: false, code: 'capture-failed', message }
+  const failed = (message: string): ScreenshotAnswer => (target.page.isDestroyed() ? undefined : loading(slug, target)) ?? { ok: false, code: 'capture-failed', message: first ?? message }
+  const capture = async (): Promise<NativeImage> => {
+    if (target.minimised) return captureWithTools(target.page)
+    try {
+      return await target.page.capturePage()
+    } catch (error) {
+      first = rejected(error)
+      // A page that is gone or that loads has no image to capture.
+      if (target.page.isDestroyed() || loading(slug, target) !== undefined) throw error
+      return captureWithTools(target.page)
+    }
+  }
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<'late'>((done) => { timer = setTimeout(() => { done('late') }, CAPTURE_LIMIT_MS) })
   try {
     // A page that never yields holds its renderer, so the capture never settles. The limit ends the wait.
-    const image = await Promise.race([target.minimised ? captureMinimised(target.page) : target.page.capturePage(), late])
+    const image = await Promise.race([capture(), late])
     if (image === 'late') return failed(`the capture of the page of ${slug} did not end in ${String(CAPTURE_LIMIT_MS)} ms`)
     if (image.isEmpty()) return failed(`the capture of the page of ${slug} is empty`)
     const scale = captureScale(image)
@@ -123,7 +139,7 @@ export async function captureWidget(slug: string, target: CaptureTarget | undefi
     if (size === undefined) return failed(`the capture of the page of ${slug} did not give a PNG`)
     return { ok: true, png: png.toString('base64'), width: size.width, height: size.height, ...(fit >= 1 ? {} : { scaledFrom: pixels }) }
   } catch (error) {
-    return failed(`the capture of the page of ${slug} failed: ${error instanceof Error ? error.message : String(error)}`)
+    return failed(rejected(error))
   } finally {
     clearTimeout(timer)
   }

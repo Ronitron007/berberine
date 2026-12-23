@@ -96,7 +96,7 @@ The server sends [listening instructions](src/interact-guide.ts) when the client
 | `widget_reload` | `create` | Runs the gates on the install folder of a widget again and replaces the bundle. |
 | `widget_remove` | `create` | Removes the bundle of a widget. The state stays. |
 | `window_get` | `window` | Gives the window data of one widget: `layer`, `locked`, `x` and `y`, `width` and `height`, `resizable`, `minimised`, and `chosen`. |
-| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. A value that an agent sets is not an operator choice. |
+| `window_set` | `window` | Changes `layer`, `locked`, `x` and `y`, `width` and `height`, or `minimised` of one widget window. `minimised` false on a window that is on screen brings it above the other windows, with no focus (spec `agent_fixes.app`). A value that an agent sets is not an operator choice. |
 | `widget_memory` | `memory` | Changes the notes of one widget. `op` is `add` with `text`, `edit` with `id` and `text`, or `remove` with `id`. |
 
 Each tool error gives `code`, `message`, and `nextStep`. A creation error also gives `gate` and `diagnostics`.
@@ -191,6 +191,8 @@ The fences do not refuse the page (spec `agent_library.fence_warn`). Each findin
 - Before the first POST, the adapter does the handshake and checks the proof with the nonce of `mcp.json`. A wrong proof sends no MCP message to that port.
 
 - Replay: a send that did not run (no connection, or Electron main's 503) is sent again for up to 10 s. A 401 gets one new handshake and one resend. A send that may have run is never sent again.
+
+- When the adapter binds to a new host, as after an app update, it writes `notifications/tools/list_changed` before the answer (spec `agent_fixes.app`). Thus an open chat lists the tools again. The first host of a connection and a new handshake with the same host give no notice.
 
 - Errors, each with `error.data.reason`:
 

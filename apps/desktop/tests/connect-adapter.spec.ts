@@ -11,7 +11,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { adapterHome, parseApp, proofMatches, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
+import { adapterHome, parseApp, runAdapter } from '../../../berberine/mcp/src/adapter.ts'
+import { proofMatches } from '../../../berberine/mcp/src/adapter-host.ts'
 
 type Handler = (req: IncomingMessage, body: string, res: ServerResponse) => void
 
@@ -64,8 +65,7 @@ async function home(port?: number, nonce = 'test-nonce'): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'connect-adapter-'))
   cleanup.push(() => rm(dir, { recursive: true, force: true }))
   if (port !== undefined) {
-    await mkdir(join(dir, 'berberine'), { recursive: true })
-    await writeFile(join(dir, 'berberine', 'mcp.json'), JSON.stringify({ port, nonce, pid: 1, started: 0 }))
+    await writePort(dir, port, nonce)
   }
   return dir
 }
@@ -86,6 +86,15 @@ function start(dir: string, argv = ['--app', 'test-app'], budgetMs = 500) {
   const exit = runAdapter({ argv, env: { DSH_HOME: dir }, stdin, stdout, stderr, budgetMs })
   return { stdin, lines, exit, stderr: () => errText, send: (message: unknown) => { stdin.write(`${JSON.stringify(message)}\n`) } }
 }
+
+/** Point the port file of `dir` at a host, as Electron main and a CLI host do at a start. */
+async function writePort(dir: string, port: number, nonce: string): Promise<void> {
+  await mkdir(join(dir, 'berberine'), { recursive: true })
+  await writeFile(join(dir, 'berberine', 'mcp.json'), JSON.stringify({ port, nonce, pid: 1, started: 0 }))
+}
+
+/** The line that tells the chat app to list the tools again (`agent_fixes.app`). */
+const LIST_CHANGED = { jsonrpc: '2.0', method: 'notifications/tools/list_changed' }
 
 async function until(check: () => boolean, ms = 3000): Promise<void> {
   const end = Date.now() + ms
@@ -334,6 +343,76 @@ describe('connect.adapter', () => {
     expect(server.posts[1]?.headers['x-berberine-adapter-exchange']).toBeUndefined()
     run.stdin.end()
     await run.exit
+  })
+
+  it('tells the chat app that the tools changed when it binds to a new host, one time, before the answer (agent_fixes.app)', async () => {
+    const first = await fake((_req, body, res) => { json(res, reply(body)) })
+    const dir = await home(first.port)
+    const run = start(dir)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines, 'no notice for the first host').toEqual([{ jsonrpc: '2.0', id: 1, result: { ok: true } }])
+    const next = await fake((_req, body, res) => { json(res, reply(body)) })
+    next.nonce = 'next-nonce'
+    await writePort(dir, next.port, next.nonce)
+    first.server.closeAllConnections()
+    await new Promise<void>((done) => { first.server.close(() => { done() }) })
+    run.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+    await until(() => run.lines.length === 3)
+    run.send({ jsonrpc: '2.0', id: 3, method: 'ping' })
+    await until(() => run.lines.length === 4)
+    expect(run.lines.slice(1)).toEqual([LIST_CHANGED, { jsonrpc: '2.0', id: 2, result: { ok: true } }, { jsonrpc: '2.0', id: 3, result: { ok: true } }])
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives no notice for a new handshake with the same host (agent_fixes.app)', async () => {
+    let refuse = 0
+    const server = await fake((_req, body, res) => {
+      if (refuse > 0) { refuse -= 1; json(res, { error: 'unknown token' }, 401); return }
+      json(res, reply(body))
+    })
+    const run = start(await home(server.port))
+    run.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    await until(() => run.lines.length === 1)
+    refuse = 1
+    run.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+    await until(() => run.lines.length === 2)
+    expect(server.tokens).toBe(2)
+    expect(run.lines[1]).toMatchObject({ id: 2, result: { ok: true } })
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
+  })
+
+  it('gives no notice when the first bind fails and a later one works, and one for the host after it (agent_fixes.app)', async () => {
+    const dir = await home()
+    const run = start(dir, ['--app', 'test-app'], 300)
+    run.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    await until(() => run.lines.length === 1)
+    expect(run.lines[0]).toMatchObject({ id: 1, error: { data: { reason: 'not-running' } } })
+    const server = await fake((_req, body, res) => { json(res, reply(body)) })
+    server.wrongProof = true
+    await writePort(dir, server.port, server.nonce)
+    run.send({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
+    await until(() => run.lines.length === 2)
+    expect(run.lines[1]).toMatchObject({ id: 2, error: { data: { reason: 'proof-failed' } } })
+    server.wrongProof = false
+    run.send({ jsonrpc: '2.0', id: 3, method: 'tools/list' })
+    await until(() => run.lines.length === 3)
+    expect(run.lines[2], 'the first host of the connection').toEqual({ jsonrpc: '2.0', id: 3, result: { ok: true } })
+    // The next host has the same port and a new nonce. It refuses the token of the host before it.
+    server.nonce = 'next-nonce'
+    await writePort(dir, server.port, server.nonce)
+    let refuse = 1
+    server.handler = (_req, body, res) => {
+      if (refuse > 0) { refuse -= 1; json(res, { error: 'unknown token' }, 401); return }
+      json(res, reply(body))
+    }
+    run.send({ jsonrpc: '2.0', id: 4, method: 'tools/list' })
+    await until(() => run.lines.length === 5)
+    expect(run.lines.slice(3)).toEqual([LIST_CHANGED, { jsonrpc: '2.0', id: 4, result: { ok: true } }])
+    run.stdin.end()
+    expect(await run.exit).toBe(0)
   })
 
   it('answers bad JSON and invalid requests on stdout, and exits 0 at stdin end', async () => {
