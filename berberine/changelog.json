@@ -1,5 +1,10 @@
 [
   {
+    "version": "0.3.13",
+    "date": "2026-12-23",
+    "notes": "Your agents now learn a widget before they use it. Each widget says what it is for, what each action does, and what it gives back. An agent can leave a note on a widget about how to use it, and the next agent reads it. You can turn these notes off in Settings, with the switch for memory. A new widget needs these descriptions before it installs. The widgets that you have keep working, and Reload in the panel still works for them. The setup guide is simpler: pick your chat app by name, see what is missing, and get your first request at once."
+  },
+  {
     "version": "0.3.12",
     "date": "2026-12-22",
     "notes": "Click a widget in the panel to open its details. The eye on each row still opens and minimises its window. Right-click a widget in the dock and choose Close to turn it off: its data stays, and you can turn it on again in the panel. The widget switcher now keeps the focus on the widget you pick, also when it is on another desktop. Agents get a new design guide that starts with an idea for your widget, not with a list of cards."
