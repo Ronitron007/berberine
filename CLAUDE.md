@@ -258,6 +258,10 @@ Some skills that you use point to a skill in a "Do not use" row, or to Agent Not
 
 - Never commit secrets.
 
+## Code comments `head.comments`
+
+Write no comments in berberine code. A hook stops them. Read `tools/comment-lint/README.md`.
+
 ## App runs `head.app_runs`
 
 An app run opens windows on the screen of the operator. This rule covers each start of the app, each smoke run, and `tools/widgets-create.mjs`, `tools/host-log.mjs`, and `tools/widgets-mcp-port.mjs`. On 2026-12-23 it replaced the smoke queue. A task file that names a ticket, the widget `smoke-queue`, or `head.smoke_queue` means this section.
