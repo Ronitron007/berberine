@@ -78,8 +78,29 @@ describe('widget_reach.turn_on: a widget that does not start', () => {
 })
 
 describe('widget_reach.turn_on: a start that still runs', () => {
+  const loading: WidgetStanding = { slug: 'clock', status: { kind: 'failed', reason: 'the row clock is loading' }, agent: true, turnedOff: false, rows: [{ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled: true, fiberPhase: 'loading' }] }
+
+  it.each(['unknown-widget', 'no-window'])('gives timeout in place of %s for a tool with the slug, and names no tool that waits behind the start', async (code) => {
+    standings = [loading]
+    const error = await reach.explain('clock', Object.assign(new Error('missing'), { code }))
+    expect(error).toMatchObject({ code: 'timeout', message: 'the start of clock did not end yet: the row clock is loading', nextStep: expect.stringContaining('widget_list') as string })
+    expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
+  })
+
+  it('gives widget-failed, and not a start that did not end, for a widget whose start ended with no registration', async () => {
+    const [row] = loading.rows
+    const reason = 'the row clock is active and did not register clock'
+    standings = [{ ...loading, status: { kind: 'failed', reason }, rows: [{ ...row!, fiberPhase: 'active' }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'widget-failed', message: `clock failed: ${reason}` })
+  })
+
+  it.each(['pending', null] as const)('gives timeout for a row that did not come up yet, with the phase %s', async (fiberPhase) => {
+    standings = [{ ...loading, rows: [{ ...loading.rows[0]!, fiberPhase }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'timeout' })
+  })
+
   it('gives a next step with no tool that waits behind the start', async () => {
-    standings = [{ slug: 'clock', status: { kind: 'failed', reason: 'the row clock is loading' }, agent: true, turnedOff: false, rows: [{ entryId: 'clock' as never, id: 'clock', moduleName: 'clock', enabled: true, fiberPhase: 'loading' }] }]
+    standings = [loading]
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const answer = reach.turnOn('clock').catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(TURN_ON_LIMIT_MS / 2)
@@ -111,7 +132,7 @@ describe('widget_reach.errors: the host ends', () => {
   })
 
   it('keeps unknown-widget while the host runs', async () => {
-    expect(await reach.explain('ghost', missing)).toBe(missing)
+    expect(await reach.explain('ghost', missing)).toMatchObject({ code: 'unknown-widget', message: 'no widget "ghost"; the widgets are clock' })
     await expect(reach.turnOn('ghost')).rejects.toMatchObject({ code: 'unknown-widget' })
   })
 })

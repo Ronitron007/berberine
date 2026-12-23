@@ -3,7 +3,7 @@
  * here keeps `buildServer` of `index.ts` focused on request handling.
  * @module @berberine/mcp/await-filter
  */
-import type { WidgetChange } from '@berberine/widgets'
+import type { WidgetChange, WidgetDescription } from '@berberine/widgets'
 
 /** The filters of one `widget_await` call. */
 export interface AwaitFilters {
@@ -28,6 +28,25 @@ export function firstDeadSlug(slugs: readonly string[] | undefined, mainSlug: st
     }
   }
   return undefined
+}
+
+/**
+ * agent_fixes.await: why no later change can match, when no widget of `slugs` has a mutation with a name in `actions`.
+ * Undefined for a wait that can end: only `state` and `call` records have an action name, so a wait with another kind, or
+ * with each kind, ends without one. A widget that safe mode keeps off has no actions to compare. The change log can still
+ * hold a match, for example of an action that a reload renamed.
+ */
+export function missingMutation({ slugs, kinds, actions }: AwaitFilters, describe: (slug: string) => Pick<WidgetDescription, 'off' | 'actions'>): string | undefined {
+  if (slugs === undefined || slugs.length === 0 || actions === undefined || actions.length === 0) return undefined
+  if (kinds === undefined || kinds.length === 0 || !kinds.every((kind) => kind === 'state' || kind === 'call')) return undefined
+  const lines: string[] = []
+  for (const slug of slugs) {
+    const { off, actions: own } = describe(slug)
+    const names = own.filter((action) => action.kind === 'mutation').map((action) => action.name)
+    if (off !== undefined || names.some((name) => actions.includes(name))) return undefined
+    lines.push(`the mutations of ${slug} are ${names.join(', ') || 'none'}`)
+  }
+  return `no widget in slugs has a mutation with the name ${actions.map((name) => JSON.stringify(name)).join(' or ')}; ${lines.join('; ')}`
 }
 
 /**

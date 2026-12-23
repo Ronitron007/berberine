@@ -12,7 +12,7 @@ export interface WidgetActionDescription {
   /** What the action does (`contract.description`), or null when the definition has no such line. */
   description: string | null
   kind: 'query' | 'mutation'
-  /** The JSON Schema of `args` (from `z.toJSONSchema`), or null when the action takes no args schema. */
+  /** The JSON Schema of the `args` to send (`argsJsonSchema`), or null when the action takes no args schema. */
   args: unknown
   /**
    * The JSON Schema of the result, from the return type of the handler (`contract.returns`). A `$ref` points into `$defs`

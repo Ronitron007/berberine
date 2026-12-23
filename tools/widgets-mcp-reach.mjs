@@ -18,6 +18,19 @@ function source(slug, title, fault) {
   return out
 }
 
+/** agent_fixes.errors: while the start of `slug` never ends, no tool with the slug says that the widget does not exist. */
+async function startingCase({ tool, check, slug }) {
+  const { cursor } = (await tool('widget_changes', {})).body
+  const inputs = {
+    widget_describe: { slug }, widget_call: { slug, action: 'get' }, widget_changes: { slug }, widget_await: { since: cursor, slugs: [slug], timeoutMs: 1_000 },
+    widget_screenshot: { slug }, window_get: { slug }, window_set: { slug, minimised: false }, widget_memory: { slug, op: 'add', text: 'A note.' },
+  }
+  const errors = {}
+  for (const [name, input] of Object.entries(inputs)) errors[name] = (await tool(name, input)).body?.error
+  check('each tool with the slug of a widget whose start never ends gives timeout with a next step to call widget_list, and not unknown-widget',
+    Object.values(errors).every((error) => error?.code === 'timeout' && error.message.includes('did not end yet') && /widget_list/.test(error.nextStep) && !/widget_reload|widget_install/.test(error.nextStep)), JSON.stringify(errors))
+}
+
 /** @param {object} t client and body (MCP), check, main (an action of main), inspector (code in the host), and work, a new folder */
 export async function reachStartPart({ client, body, check, main, inspector, work }) {
   const tool = async (name, args) => {
@@ -60,6 +73,7 @@ export async function reachStartPart({ client, body, check, main, inspector, wor
   check('a second widget_turn_on while the start still runs gives timeout, and its next step names no tool that waits behind the start',
     again.body?.error?.code === 'timeout' && /tell the user/.test(again.body.error.nextStep ?? '') && !/widget_reload|widget_install/.test(again.body.error.nextStep), JSON.stringify(again.body))
 
+  await startingCase({ tool, check, slug })
   await inspector.run('globalThis.reachEnd(); delete globalThis.reachFault; delete globalThis.reachEnd')
   let late
   for (let i = 0; i < 50 && late?.status !== 'on'; i += 1) {

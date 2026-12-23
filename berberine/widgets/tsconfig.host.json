@@ -6,6 +6,7 @@
     "tsBuildInfoFile": "lib/tsconfig.host.tsbuildinfo"
   },
   "files": [
+    "src/action-args.ts",
     "src/attention.ts",
     "src/composable/actions.ts",
     "src/composable/catalog.ts",

@@ -4,6 +4,7 @@
  * `widgetRows` of `@berberine/widgets`, which the panel uses too.
  * @module @berberine/mcp/reach
  */
+import { existsSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
@@ -25,8 +26,12 @@ export const TURN_ON_DESCRIPTION = 'Turn on a widget that widget_list gives with
 /** The next step of `widget-off`: the tool, or the panel when the mode `window` is off. */
 const TURN_ON_STEP = 'The widget is installed, and it is turned off. When the request of the user needs it, call widget_turn_on with this slug, tell the user that you turned it on, and call this tool again.'
 export const PANEL_STEP = 'The widget is installed, and it is turned off. Tell the user: the berberine panel can turn it on. Do not retry until the user did.'
-/** The next step for a widget whose row is on and that does not run. */
-const NOT_LIVE_STEP = 'The plugin row of the widget is on, but the widget does not run. Do not retry in a loop. Fix its files and call widget_reload, or tell the user the message.'
+/** agent_fixes.errors: the next step of `widget-failed` for a widget with a folder of files. */
+const FIX_STEP = 'The widget does not run. Do not retry before a change. Fix the files in the folder source as the message says, then call widget_reload with this slug.'
+/** The next step of `widget-failed` when the mode `create` is off, so no tool can load a fixed file. */
+const NO_CREATE_STEP = 'The widget does not run, and the mode create is off, so you can not change the widget. Do not retry. Tell the user the message.'
+/** The next step for a widget whose start did not end. It names no tool that waits behind the start, such as widget_reload. */
+const STARTING_STEP = 'The widget is installed: do not make a new one. Its start did not end yet. Call widget_list in a few seconds: with the status on, call this tool again. When it does not get on, tell the user that the widget does not finish its start, with the reason in failed of widget_list.'
 
 /** The next step for a widget that did not start. The Turn on stays, so the next version comes up on. */
 const NOT_STARTED_STEP = 'Read the reason in the message. Fix the source of the widget, then call widget_reload, or widget_install with its folder: the new version comes up on. Do not call widget_turn_on again for the same files. When you can not fix it, tell the user the message.'
@@ -36,22 +41,25 @@ const STILL_STARTING_STEP = 'The Turn on goes on in the host. Do not call widget
 /** The next step while the host can not read the plugin rows. */
 const RESTARTING_STEP = 'The host of berberine starts or restarts, so the status of the widgets is not known now. This does not mean that a widget does not exist: do not make a new one. Call widget_list in a few seconds and read the status. A widget that crashed the host then has the status failed with the reason.'
 
-/** A refusal of this module, with its own next step when the entry of the error code does not fit. */
+/** A refusal with its own next step, when the entry of the error code does not fit, and with the fields that it adds to the error. */
 export class ReachError extends Error {
-  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped', message: string, readonly nextStep?: string) {
+  constructor(readonly code: 'unknown-widget' | 'widget-off' | 'widget-failed' | 'safe-mode' | 'timeout' | 'server-stopped' | 'unknown-action' | 'invalid-args', message: string, readonly nextStep?: string, readonly detail: { args?: unknown, source?: string } = {}) {
     super(message)
     this.name = 'ReachError'
   }
 }
 
-/** True for the errors that a slug with no live widget gets: the runtime does not know if the profile has it. */
-const isMissing = (error: unknown): boolean => error instanceof Error && 'code' in error && (error.code === 'unknown-widget' || error.code === 'no-window')
+/** The code of an error of the runtime or of this package. */
+const codeOf = (error: unknown): unknown => error instanceof Error && 'code' in error ? error.code : undefined
 
 /** `error` when the service `widgetRows` threw it. This package imports only the type of the class. */
 export const rowsError = (error: unknown): WidgetRowsError | undefined => error instanceof Error && error.name === 'WidgetRowsError' ? error as WidgetRowsError : undefined
 
 /** True while a row that is on can still register its widget: no row failed, and the runtime has no entry yet. */
 const isStarting = ({ status, summary, rows }: WidgetStanding): boolean => status.kind === 'failed' && summary === undefined && !rows.some((row) => row.fiberPhase === 'failed')
+
+/** True while the start of the widget did not end: a row that is on is not active yet. An active row with no entry ended its start and did not register. */
+const isComing = (standing: WidgetStanding): boolean => isStarting(standing) && standing.rows.some((row) => row.enabled && row.fiberPhase !== 'active')
 
 /** True while the code of the widget still runs its start. A reload or an install then waits behind it, with no limit. */
 const isLoading = ({ summary, rows }: WidgetStanding): boolean => summary === undefined && rows.some((row) => row.fiberPhase === 'loading')
@@ -70,7 +78,8 @@ export interface Reach {
   /** Turn on `slug` and wait until it is live. @throws {ReachError} a refusal, which changes nothing, the reason that it is not live, or `timeout`. */
   turnOn(slug: string): Promise<ListRow>
   /**
-   * The error `widget-off` in place of `error`, when `error` says that `slug` is missing and the user turned it off, or
+   * What `error` means for `slug`. When it says that the slug is missing, the status of the widget gives the error, such as
+   * `widget-off`, and `unknown-widget` names the widgets that exist. `widget-failed` gets the folder of the files. It is
    * `server-stopped` when the host can not tell now. It gives the error and does not throw.
    */
   explain(slug: string | undefined, error: unknown): Promise<unknown>
@@ -123,14 +132,59 @@ async function whileReadable<T>(widgetRows: WidgetRows, work: () => Promise<T>):
 /** The row of a live widget, or the error for each other status. */
 function liveRow(slug: string, standing: WidgetStanding | undefined, deps: ListDeps): ListRow {
   if (standing === undefined) throw new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}`)
-  const { status, summary } = standing
+  const { status } = standing
   switch (status.kind) {
     case 'live': return listRow(standing, undefined, deps)
     case 'safe-mode': throw new ReachError('safe-mode', status.message)
     case 'turned-off': throw new ReachError('widget-off', `${slug} is turned off`, TURN_ON_STEP)
     case 'failed':
       if (isLoading(standing)) throw new ReachError('timeout', `the start of ${slug} still runs`, STILL_STARTING_STEP)
-      throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`, summary === undefined ? NOT_LIVE_STEP : undefined)
+      throw new ReachError('widget-failed', `${slug} failed: ${status.reason}`)
+  }
+}
+
+/** What {@link createExplain} reads of the host. */
+export interface ExplainDeps {
+  standings(): Promise<WidgetStanding[]>
+  /** The source folder of an agent widget, as its install recorded it. The folder can be gone. */
+  source(slug: string): Promise<string | undefined>
+  settingsFile: string
+}
+
+/** {@link Reach.explain} for one host. */
+export function createExplain(deps: ExplainDeps): Reach['explain'] {
+  /** agent_fixes.errors: `widget-failed` with the folder of the widget, when it exists, and a next step that can work. */
+  async function failed(slug: string, message: string): Promise<ReachError> {
+    const source = await deps.source(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
+    if (source === undefined || !existsSync(source)) return new ReachError('widget-failed', message)
+    const { on } = await readSettings(deps.settingsFile)
+    return new ReachError('widget-failed', message, on.create ? FIX_STEP : NO_CREATE_STEP, { source })
+  }
+
+  return async (slug, error) => {
+    const code = codeOf(error)
+    // An error with its own next step already says what to do.
+    if (slug === undefined || (error instanceof ReachError && error.nextStep !== undefined)) return error
+    if (code === 'widget-failed' && error instanceof Error) return failed(slug, error.message)
+    if (code !== 'unknown-widget' && code !== 'no-window') return error
+    let standings: WidgetStanding[]
+    try {
+      standings = await deps.standings()
+    } catch (failure) {
+      return failure
+    }
+    const standing = standings.find((item) => item.slug === slug)
+    const status = standing?.status
+    if (status?.kind === 'turned-off') {
+      const { on } = await readSettings(deps.settingsFile)
+      return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
+    }
+    if (standing !== undefined && status?.kind === 'failed' && isComing(standing)) return new ReachError('timeout', `the start of ${slug} did not end yet: ${status.reason}`, STARTING_STEP)
+    if (code === 'no-window') return error
+    if (status === undefined) return new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}; the widgets are ${standings.map((item) => item.slug).join(', ') || 'none'}`)
+    if (status.kind === 'safe-mode') return new ReachError('safe-mode', status.message)
+    if (status.kind !== 'failed') return error
+    return failed(slug, `${slug} failed: ${status.reason}`)
   }
 }
 
@@ -195,15 +249,10 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
 
     turnOn: (slug) => limited(slug, whileReadable(widgetRows, () => start(slug))),
 
-    async explain(slug, error) {
-      if (slug === undefined || !isMissing(error)) return error
-      try {
-        if ((await whileReadable(widgetRows, () => standingOf(slug)))?.status.kind !== 'turned-off') return error
-      } catch (failure) {
-        return failure
-      }
-      const { on } = await readSettings(settingsFile)
-      return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
-    },
+    explain: createExplain({
+      standings: () => whileReadable(widgetRows, () => readStandings(widgetRows)),
+      source: async (slug) => ctx.get('widgetInstaller') === undefined ? undefined : installer().source(slug),
+      settingsFile,
+    }),
   }
 }
