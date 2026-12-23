@@ -282,6 +282,42 @@ describe('a Minimise and an Open by an agent (window_manager.agent_minimise)', (
     expect(host.posts).toEqual([])
   })
 
+  it('brings a window on screen above the other windows with no focus at a `front` frame, and not at a `window` frame (agent_fixes.app)', async () => {
+    const window = await start()
+    const before = window.shows
+    push(windowFrame(false))
+    await settled()
+    expect(window.shows, 'a window frame does not raise the window').toBe(before)
+    push({ type: 'front', slug: SLUG })
+    await settled()
+    expect(window.shows).toBe(before + 1)
+    expect(window.focuses).toBe(0)
+    expect(host.posts).toEqual([])
+  })
+
+  it('raises only the window that the `front` frame names (agent_fixes.app)', async () => {
+    const named = await start()
+    push({ type: 'added', slug: 'other', window: DATA })
+    await vi.waitFor(() => { expect(fake.windows).toHaveLength(2) })
+    const other = fake.windows[1]!
+    await vi.waitFor(() => { expect(other.visible).toBe(true) })
+    const before = { named: named.shows, other: other.shows }
+    push({ type: 'front', slug: SLUG })
+    await settled()
+    expect({ named: named.shows, other: other.shows }).toEqual({ named: before.named + 1, other: before.other })
+  })
+
+  it('leaves a window in the dock at a `front` frame, also while the Minimise of the operator waits (agent_fixes.app)', async () => {
+    const window = await start()
+    const before = window.shows
+    minimiseChosen()
+    push({ type: 'front', slug: SLUG })
+    push({ type: 'front', slug: 'other' })
+    await settled()
+    expect(window.visible).toBe(false)
+    expect(window.shows).toBe(before)
+  })
+
   it('shows the window one time with no focus after an operator Minimise that waited, when the record ends at open', async () => {
     const window = await start()
     const before = window.shows

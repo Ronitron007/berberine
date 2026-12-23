@@ -62,7 +62,7 @@ const chipRead = (slug) => `function () {
  * listener goes, and the call gives its count, or null with no listener. Bring all to front must not focus a window, so
  * a count above 0 means that berberine was the front app, also when another app took the front again before the read.
  */
-const focusWatch = (on) => `function () {
+export const focusWatch = (on) => `function () {
   const window = this.windows.get('sample')?.window
   if (window === undefined || window.isDestroyed()) return null
   const old = window.listeners('focus').find((listener) => listener.keysFocus !== undefined)
