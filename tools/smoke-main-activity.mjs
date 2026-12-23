@@ -4,8 +4,6 @@ import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const ACTIVITY_SHOTS = join(tmpdir(), 'berberine-main-activity')
-const WIDGETS_TAB = 0
-const ACTIVITY_TAB = 1
 
 const READ = `JSON.stringify((() => {
   const text = (selector, from = document) => from.querySelector(selector)?.textContent ?? null
@@ -41,7 +39,7 @@ export async function checkMainActivity({ target, deadline, note, evaluate, pres
   const isMarked = (row) => row.name === `widget_call · ${mark} · read`
 
   await failing()
-  await pressMainTab(target, ACTIVITY_TAB, deadline)
+  await pressMainTab(target, 'Activity', deadline)
   const opened = await until((value) => value.active === 'Activity' && value.rows.some(isMarked))
   const row = opened.value?.rows.find(isMarked)
   note(`main activity=${JSON.stringify({ active: opened.value?.active, barFits: opened.value?.barFits, row, problem: opened.value?.problem })}`)
@@ -73,6 +71,6 @@ export async function checkMainActivity({ target, deadline, note, evaluate, pres
   await click('[data-brne=calls-clear-confirm-button]')
   const cleared = await until((value) => value.empty !== null && value.rows.length === 0)
   if (!cleared.ok) return `main: the calls still show after Clear: ${JSON.stringify(cleared.value)}`
-  await pressMainTab(target, WIDGETS_TAB, deadline)
+  await pressMainTab(target, 'Widgets', deadline)
   return undefined
 }
