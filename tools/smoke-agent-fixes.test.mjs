@@ -3,11 +3,12 @@
  * `node --test tools/smoke-agent-fixes.test.mjs`.
  */
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { captureWay, holds, noticeRule, raiseRule, READ_CAPTURE, startAdapter, WATCH_CAPTURE } from './smoke-agent-fixes.mjs'
+import { agentFixSteps, holds, noticeRule, raiseRule, startAdapter } from './smoke-agent-fixes.mjs'
 
 const BERBERINE = [500, 501]
 const HOLDER = 900
@@ -56,28 +57,6 @@ test('noticeRule: exactly one notice, between the answers', () => {
   ]) assert.match(noticeRule(messages, 3), /want one/)
 })
 
-/** Run the two functions of Electron main on a stand-in of the widget windows. */
-async function watched(capturePage, sendCommand) {
-  const page = { capturePage, debugger: { sendCommand } }
-  const windows = { captureTarget: () => ({ page }) }
-  const run = (source) => new Function(`return (${source})`)().call(windows)
-  assert.equal(run(WATCH_CAPTURE), true)
-  const answer = await page.capturePage().catch(() => page.debugger.sendCommand('Page.captureScreenshot'))
-  const seen = run(READ_CAPTURE)
-  assert.equal(page.capturePage, capturePage)
-  assert.equal(page.debugger.sendCommand, sendCommand)
-  assert.equal(run(READ_CAPTURE), null)
-  return { answer, seen, way: captureWay(seen) }
-}
-
-test('the capture watch names the way that gave the image, and puts the real functions back', async () => {
-  const first = await watched(async () => 'one', async () => 'two')
-  assert.deepEqual(first, { answer: 'one', seen: { first: 'gave an image', second: 'not used' }, way: 'first way (capturePage)' })
-  const second = await watched(async () => { throw new Error('UnknownVizError') }, async (command) => command)
-  assert.deepEqual(second, { answer: 'Page.captureScreenshot', seen: { first: 'failed: UnknownVizError', second: 'gave an image' }, way: 'second way (DevTools)' })
-  assert.equal(captureWay(null), 'unknown')
-})
-
 test('startAdapter reads the messages in order, and stop ends the process', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'berberine-agent-fixes-'))
   const script = join(folder, 'adapter')
@@ -102,4 +81,20 @@ process.stdin.setEncoding('utf8').on('data', (text) => {
     await adapter.stop()
     rmSync(folder, { recursive: true })
   }
+})
+
+test('agentFixSteps: display-only runs only the display step, and a wrong value has no steps', () => {
+  assert.deepEqual(agentFixSteps('1'), ['covered window', 'app update'])
+  assert.deepEqual(agentFixSteps('display'), ['covered window', 'app update', 'display asleep'])
+  assert.deepEqual(agentFixSteps('display-only'), ['display asleep'])
+  assert.deepEqual(agentFixSteps(''), [])
+  assert.equal(agentFixSteps('displya'), undefined)
+})
+
+test('a wrong value of DSH_SMOKE_AGENT_FIXES fails the run at its start', () => {
+  // DSH_SMOKE_ROWS_SNAPSHOT ends the run before the start of the app, also when the check of the value is gone.
+  const env = { ...process.env, DSH_SMOKE_AGENT_FIXES: 'displya', DSH_SMOKE_ROWS_SNAPSHOT: '/no/such/file' }
+  const run = spawnSync(process.execPath, [join(import.meta.dirname, 'smoke-desktop.mjs')], { env, encoding: 'utf8', timeout: 20_000 })
+  assert.equal(run.status, 1)
+  assert.match(run.stdout, /DSH_SMOKE_AGENT_FIXES must be 1, display, or display-only/)
 })

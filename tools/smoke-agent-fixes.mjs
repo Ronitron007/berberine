@@ -1,6 +1,7 @@
 /**
  * The check of the unit `fixes.app` (spec `agent_fixes.app`) in the real app. tools/smoke-desktop.mjs runs it with
- * DSH_SMOKE_AGENT_FIXES=1 and gives it its helpers in `h`. DSH_SMOKE_AGENT_FIXES=display also runs the last step.
+ * DSH_SMOKE_AGENT_FIXES=1 and gives it its helpers in `h`. The value `display` also runs the last step, and
+ * `display-only` runs only the last step.
  * - Covered window: sample and a second widget take the layer normal, and the window of a second app
  *   (tools/fixtures/shortcut-holder.mjs) covers all of sample. The macOS window list must have the cover over both
  *   widgets. Then window_set over MCP sends minimised false for sample. sample must be over the cover, the front app must
@@ -8,15 +9,14 @@
  *   Space or the front app changes during the step, the step runs one more time.
  * - App update: one stdio adapter, started with the fixed path of the run, lists the tools. The app quits and starts again
  *   on the same home. The next tools/list must give exactly one tools/list_changed before its answer, and the tools again.
- * - Display asleep: the check puts the display to sleep and calls widget_screenshot. The answer must be a PNG with more
- *   than one colour. The note names the way that gave the image. The check wakes the display also after a failure.
+ * - Display asleep: the retry of widget_screenshot must give the image (tools/smoke-agent-fixes-display.mjs).
  * tools/smoke-agent-fixes.test.mjs checks the pure rules with no app.
  */
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import { decodePng, oneColor } from './smoke-capture.mjs'
+import { checkDisplay } from './smoke-agent-fixes-display.mjs'
 import { focusWatch } from './smoke-desktop-keys.mjs'
 import { berberinePids, frontRule, macWindows, startHolder, stopHolder } from './smoke-desktop-keys-front.mjs'
 import { installWidget } from './smoke-dock-window.mjs'
@@ -34,48 +34,6 @@ const WINDOWS_READ = `function () {
   }
   return { pid: process.pid, widgets }
 }`
-
-/** Watch the two ways of `captureWidget` for sample in Electron main: `capturePage()` and the DevTools command. */
-export const WATCH_CAPTURE = `function () {
-  const page = this.captureTarget('sample')?.page
-  if (page === undefined) return false
-  const seen = { first: 'not used', second: 'not used' }
-  const undo = []
-  const watch = (object, name, way) => {
-    const real = object[name]
-    object[name] = async (...args) => {
-      seen[way] = 'started'
-      try {
-        const value = await real.apply(object, args)
-        seen[way] = 'gave an image'
-        return value
-      } catch (error) {
-        seen[way] = 'failed: ' + String(error?.message ?? error)
-        throw error
-      }
-    }
-    undo.push(() => { object[name] = real })
-  }
-  watch(page, 'capturePage', 'first')
-  watch(page.debugger, 'sendCommand', 'second')
-  this.__smokeCapture = { seen, undo }
-  return true
-}`
-
-/** Give what {@link WATCH_CAPTURE} saw, and put the real functions back. */
-export const READ_CAPTURE = `function () {
-  const watch = this.__smokeCapture
-  delete this.__smokeCapture
-  for (const undo of watch?.undo ?? []) undo()
-  return watch?.seen ?? null
-}`
-
-/** The way that gave the image, from the result of {@link READ_CAPTURE}. */
-export function captureWay(seen) {
-  if (seen?.second === 'gave an image') return 'second way (DevTools)'
-  if (seen?.first === 'gave an image') return 'first way (capturePage)'
-  return 'unknown'
-}
 
 /** True when the rectangle `outer` holds all of `inner`. */
 export function holds(outer, inner) {
@@ -237,61 +195,25 @@ async function checkUpdate(h) {
   }
 }
 
-/** True while macOS has the main display asleep. */
-export async function displayAsleep(h) {
-  const { status, stdout, stderr } = await h.capture('osascript', ['-l', 'JavaScript', '-e', "ObjC.import('CoreGraphics'); Number($.CGDisplayIsAsleep($.CGMainDisplayID()))"])
-  if (status !== 0) throw new Error(`the check could not read the state of the display: ${stderr}`)
-  return stdout.trim() !== '0'
-}
+/** The steps for each value of DSH_SMOKE_AGENT_FIXES. */
+const COVERED = ['covered window', checkCovered]
+const UPDATE = ['app update', checkUpdate]
+const DISPLAY = ['display asleep', (h) => checkDisplay(h, () => waitWidgets(h, ['sample'], true))]
+const MODES = new Map([['1', [COVERED, UPDATE]], ['display', [COVERED, UPDATE, DISPLAY]], ['display-only', [DISPLAY]]])
 
-/** Wake the display. It uses no deadline of the run: the display must come back also after a failure. */
-async function wakeDisplay(h) {
-  let awake = false
-  for (let attempt = 0; attempt < 5 && !awake; attempt += 1) {
-    await h.capture('caffeinate', ['-u', '-t', '2'])
-    awake = !await displayAsleep(h)
-  }
-  h.note(`agent fixes display awake again: ${String(awake)}`)
-}
-
-/** Display asleep: widget_screenshot of sample gives its page. */
-async function checkDisplay(h) {
-  const ready = await waitWidgets(h, ['sample'], true)
-  if (!ready.ok) return `the window of sample does not show after the restart: ${JSON.stringify(ready.value)}`
-  const call = await h.mcpClient(h.deadline)
-  // The watch only names the way in the note, so the step goes on without it.
-  await h.withWidgetWindows(h.deadline, WATCH_CAPTURE).catch((error) => { h.note(`agent fixes display: no capture watch: ${error.message}`) })
-  let answer
-  let state
-  try {
-    const slept = await h.capture('pmset', ['displaysleepnow'])
-    const asleep = await h.pollUntil(() => displayAsleep(h), (value) => value === true, soon(h, 20_000), 500)
-    if (!asleep.ok) return `the display did not go to sleep: ${JSON.stringify({ slept, asleep: asleep.value })}`
-    await delay(3000)
-    state = { before: await displayAsleep(h) }
-    answer = await call('tools/call', { name: 'widget_screenshot', arguments: { slug: 'sample' } })
-    state.after = await displayAsleep(h)
-  } finally {
-    await wakeDisplay(h)
-  }
-  const seen = await h.withWidgetWindows(h.deadline, READ_CAPTURE)
-  const data = answer.content?.find((item) => item?.type === 'image')?.data
-  h.note(`agent fixes display: ${JSON.stringify({ asleep: state, way: captureWay(seen), seen, image: data !== undefined })}`)
-  if (!state.before || !state.after) return `the display woke up during the call, so the step proves nothing. Do not touch the Mac, and run the check again: ${JSON.stringify(state)}`
-  if (answer.isError === true || data === undefined) return `widget_screenshot gave no image with the display asleep: ${JSON.stringify({ error: answer.structuredContent ?? answer.content, seen })}`
-  const image = await decodePng(data)
-  if (image.format !== 'png' || oneColor(image)) return `the image with the display asleep is not a PNG with more than one colour: ${JSON.stringify({ format: image.format, width: image.width, height: image.height, seen })}`
-  return undefined
+/** The names of the steps for a value of DSH_SMOKE_AGENT_FIXES: none for no value, and undefined for a wrong value. */
+export function agentFixSteps(value) {
+  return value === '' ? [] : MODES.get(value)?.map(([name]) => name)
 }
 
 /**
  * The check of DSH_SMOKE_AGENT_FIXES. Gives a failure text, or undefined when each step passes.
- * @param h - the helpers of tools/smoke-desktop.mjs, and `display`: true runs the step with the display asleep.
+ * @param h - the helpers of tools/smoke-desktop.mjs.
+ * @param value - the value of DSH_SMOKE_AGENT_FIXES, which {@link agentFixSteps} knows.
  */
-export async function checkAgentFixes(h) {
+export async function checkAgentFixes(h, value) {
   if (process.platform !== 'darwin') return 'agent fixes: the check needs macOS'
-  const steps = [['covered window', checkCovered], ['app update', checkUpdate], ...(h.display ? [['display asleep', checkDisplay]] : [])]
-  for (const [name, step] of steps) {
+  for (const [name, step] of MODES.get(value)) {
     const failed = await step(h)
     if (failed !== undefined) return `agent fixes: ${name}: ${failed}`
     h.note(`agent fixes: ${name}: pass`)
