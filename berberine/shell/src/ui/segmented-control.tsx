@@ -3,9 +3,6 @@ import { type ReactNode, useId } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: one closed SegmentedControl on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). One of
-// 2 to 5 short options is always on. The props are ours (`ui_sdk.surface`).
-
 export interface SegmentedControlOption<Value extends string = string> {
   value: Value;
   label: string;

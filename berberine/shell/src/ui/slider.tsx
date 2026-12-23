@@ -5,12 +5,6 @@ import { clsx } from "clsx";
 
 import { useGesture } from "./slider-gesture.ts";
 
-// berberine `ui_sdk.controls`: one closed Slider on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`), with one thumb.
-// The props are ours, and no UI SDK part, prop, or change detail goes out (`ui_sdk.surface`). The classes use the token
-// map of page.css (`ui_sdk.theme`). The keys and the pointer are those of UI SDK. While the thumb moves, the part shows
-// the moving value until the gesture ends. `onValueCommit` runs one time for each commit of UI SDK: the end of a drag, the release of a key,
-// or an adjust of a screen reader (`ui_sdk.value`). It never runs at each move.
-
 export interface SliderProps {
   /** The visible label. It is also the accessible name of the thumb. */
   label: string;

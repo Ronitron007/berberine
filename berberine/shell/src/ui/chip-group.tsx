@@ -3,10 +3,6 @@ import { useId } from "react";
 
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: one closed ChipGroup on the ToggleGroup of @ui-sdk/react 0.1.0-beta.20
-// (`ui_sdk.version`). The chips wrap to more lines, and none, one, or many are on. When exactly one is always on, use
-// the SegmentedControl. The props are ours (`ui_sdk.surface`).
-
 export interface ChipOption<Value extends string = string> {
   value: Value;
   label: string;

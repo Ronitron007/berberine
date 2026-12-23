@@ -12,7 +12,6 @@ export const Variants: Story = { render: () => (
     {(['default', 'secondary', 'destructive', 'outline', 'ghost', 'link'] as const).map((variant) => <Badge key={variant} variant={variant}>{variant}</Badge>)}
   </div>
 ) }
-/** The tones of a state. Each one has a fill of its own. */
 export const Tones: Story = { render: () => (
   <div className="flex flex-wrap gap-2">
     <Badge variant="success">Merged</Badge>

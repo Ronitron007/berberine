@@ -1,11 +1,8 @@
-// listen_loop.shown: a slot draw or edit through widget_call waits for the page, and answers at once when no page can.
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/shown.test.ts
 import { describe, expect, it } from 'vitest'
 import { hasSlot, shownAnswer, slotSeen, type ShownDeps } from '../src/shown.ts'
 
 type Change = { slug: string, kind: string, action?: string }
 
-/** A host with one slot widget, `w`, at rev 2 with nothing seen. `seeLater` makes the page report `rev` after `ms`. */
 function host(options: { minimised?: boolean, hasWindows?: boolean, waitMs?: number } = {}) {
   let state: unknown = { values: {}, valuesRev: 0, slots: { main: { drawings: [], open: 'A', rev: 2, seen: { rev: 0, errors: [] } } } }
   const listeners = new Set<(change: Change) => void>()

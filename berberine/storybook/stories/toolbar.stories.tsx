@@ -11,7 +11,6 @@ import { Tooltip } from '@berberine/shell/ui/tooltip.tsx'
 
 const press = fn()
 
-/** A Toggle that keeps its own state, for the stories. */
 function Mark({ label, icon, off = false }: { label: string, icon: ReactNode, off?: boolean }) {
   const [pressed, setPressed] = useState(false)
   return <Toggle label={label} hideLabel icon={icon} pressed={pressed} onPressedChange={setPressed} disabled={off} />
@@ -66,11 +65,9 @@ export const CopyAndConfirm: Story = { args: { label: 'Note', children: [
   await expect(canvas.getByRole('button', { name: 'Open' })).toHaveFocus()
   await expect(canvas.getByRole('button', { name: 'Delete' })).toBeVisible()
   await expect(press).not.toHaveBeenCalled()
-  // A held arrow key goes past the ConfirmButton.
   await userEvent.keyboard('{Home}{ArrowRight>3/}')
   await expect(canvas.getByRole('button', { name: 'Delete' })).not.toHaveFocus()
 } }
-/** The callback of an item focuses the editor again, and the selection is still there. */
 export const ForAnEditor: Story = {
   render: function Render(args) {
     const note = useRef<HTMLTextAreaElement>(null)
@@ -116,5 +113,4 @@ export const Disabled: Story = { args: { disabled: true }, play: async ({ canvas
   await expect(canvas.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false')
   await expect(press).not.toHaveBeenCalled()
 } }
-/** A long row wraps in a small window. */
 export const Wraps: Story = { args: { children: ['Headings', 'Quotes', 'Numbered list', 'Bulleted list', 'Code', 'Links', 'Undo', 'Redo'].map((name) => <Button key={name} size="sm" variant="outline">{name}</Button>) } }

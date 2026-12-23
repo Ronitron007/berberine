@@ -1,4 +1,3 @@
-/** Check the real launcher layout and the native scroll event in the Connect fixture. */
 export async function checkPanelScroll() {
   const list = document.querySelector('[data-brne="connect-apps"] > .brnem-settings-list')
   const search = document.querySelector('[data-brne="connect-search"]')

@@ -1,11 +1,3 @@
-/**
- * The check of a slot drawing (composable slot, unit `slot.host`): `src/composable/validate.ts`, `patch.ts`, `catalog.ts`,
- * and `start` of `ctx.slot`. Each case runs the real parser of lang-core on the real slot catalog of the shell, which
- * `beforeAll` makes with `berberine/shell/scripts/slot-catalog.ts`, the script of the shell build. The 7 drawings are the
- * stored drawings of Studio, Darkroom, and Lab (the read-only export of the spike U0), checked against the port ids of each
- * widget (`~/berberine-widgets/<slug>/src/ports.ts`).
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -18,7 +10,6 @@ import type { ActionKinds, Port, ReadyCatalog, SlotCatalog } from '../src/compos
 const SHELL = join(import.meta.dirname, '..', '..', 'shell')
 const require = createRequire(import.meta.url)
 
-/** Write the slot catalog of the shell sources to `dir`, as the shell build does. */
 function makeCatalog(dir: string): string {
   const out = join(dir, 'slot-catalog.json')
   execFileSync(process.execPath, [require.resolve('tsx/cli'), 'scripts/slot-catalog.ts', '--out', out], { cwd: SHELL, stdio: 'pipe', env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' } })
@@ -30,7 +21,6 @@ function ready(catalog: SlotCatalog): ReadyCatalog {
   return catalog
 }
 
-/** The actions of a widget with the slot actions, one custom mutation, and one custom query. */
 const ACTIONS: ActionKinds = new Map(([
   ['get', 'query'], ['guide', 'query'],
   ['set', 'mutation'], ['reset', 'mutation'], ['measured', 'mutation'], ['draw', 'mutation'], ['edit', 'mutation'],
@@ -47,7 +37,6 @@ const PORTS: Port[] = [
 ]
 const IDS = PORTS.map((port) => port.id)
 
-/** The port ids of the three slot widgets, from their `src/ports.ts`. */
 const WIDGET_PORTS: Record<string, string[]> = {
   studio: ['playing', 'tempo', 'swing', 'volume', 'key', 'mood', 'kickSteps', 'snareSteps', 'hatSteps', 'bassNotes', 'chordSteps', 'chords', 'leadNotes',
     'kickOn', 'snareOn', 'hatOn', 'bassOn', 'chordOn', 'leadOn', 'kickLevel', 'snareLevel', 'hatLevel', 'bassLevel', 'chordLevel', 'leadLevel',
@@ -58,7 +47,6 @@ const WIDGET_PORTS: Record<string, string[]> = {
   lab: ['speed', 'angle', 'distance', 'gravity', 'law', 'twin', 'dust', 'time', 'arrows', 'areas', 'path'],
 }
 
-/** The 7 stored drawings of the slot widgets, as the export of U0 has them. Lab's second drawing still says `Toggle(`. */
 const STORED = [
   { widget: "studio", name: "Build and drop", text: "root = Card([Row([Macro(\"Tension\", [{port: \"filter\", from: 0, to: 0.72}, {port: \"space\", from: 0.35, to: 0.95}, {port: \"echo\", from: 0.3, to: 0.85}, {port: \"kickLevel\", from: 0.9, to: 0.25}], \"Turn it up slowly over four bars\"), Look(\"DROP\", {filter: 0, space: 0.2, echo: 0.2, kickLevel: 1, kickPunch: 0.95, pump: 0.7, bassDrive: 0.45, bassCutoff: 1100}, \"Everything comes back, harder\"), Look(\"Back to normal\", {filter: 0, space: 0.35, echo: 0.3, kickLevel: 0.9, kickPunch: 0.5, pump: 0.35, bassDrive: 0.1, bassCutoff: 520})])])" },
   { widget: "studio", name: "Dirty bass", text: "root = Card([Row([Macro(\"Dirt\", [{port: \"bassDrive\", from: 0, to: 0.85}, {port: \"bassCutoff\", from: 380, to: 2600}, {port: \"bassBite\", from: 2, to: 11}], \"Clean to filthy\"), Knob(\"bassLength\", \"Tail\"), Compare(\"Hold for clean\")]), Choice(\"bassSound\")])" },

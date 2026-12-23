@@ -1,10 +1,8 @@
-/** as_host_guard_bypass: widget code gets nothing of the runtime from the service `widgetRows`. */
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { WidgetRowsService } from '../src/widget-rows.ts'
 import { ctx } from './runtime-fixture.ts'
 
-/** Each own and inherited key of `value`, with no key of `Object.prototype`. */
 function keysOf(value: object): PropertyKey[] {
   const keys: PropertyKey[] = []
   for (let item: object | null = value; item !== null && item !== Object.prototype; item = Object.getPrototypeOf(item) as object | null) keys.push(...Reflect.ownKeys(item))

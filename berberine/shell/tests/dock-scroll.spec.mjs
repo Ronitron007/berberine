@@ -1,8 +1,3 @@
-/**
- * The scroll of the dock (spec window-manager, part window_manager.one_state.rules). A long column scrolls, so it goes
- * to a new item, at the place that the item has. The first items of a start, and an item that goes, do not move it.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act } from 'react'
 import { beforeAll, beforeEach, expect, it } from 'vitest'
 

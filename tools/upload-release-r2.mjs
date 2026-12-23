@@ -1,19 +1,3 @@
-/**
- * Put release files in Cloudflare R2 under one key prefix, create-only (spec `packaged_app.release_build.r2`).
- *
- * Usage: node tools/upload-release-r2.mjs --prefix <prefix/> <file>...
- * Environment: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET. R2_ENDPOINT replaces the account endpoint.
- * R2_IDLE_TIMEOUT_MS sets the idle time limit of each request (default 120000).
- *
- * The files go in the given order. Each put sends `If-None-Match: *`, so R2 never replaces an object.
- * On 412 the stored `x-amz-meta-sha256` decides: the same hash continues, another hash stops.
- * After each put, a HeadObject must give the same size and hash.
- * A network error, no data in either direction for the idle time limit, or a 5xx status starts the file again, up to
- * MAX_TRIES times. This is safe, because a put creates or gives 412: when the first put did land, the hash shows it.
- * Any other status stops the script at once. The last error names the key.
- * R2_RETRY_DELAY_MS sets the first wait between tries (default 5000). Each next wait is two times longer.
- * Error messages name the key and the status, never the endpoint or a credential.
- */
 import { createHash } from 'node:crypto'
 import { createReadStream, statSync } from 'node:fs'
 import http from 'node:http'
@@ -37,7 +21,6 @@ const CONTENT_TYPES = {
 const DOWNLOAD_EXTENSIONS = new Set(['.dmg', '.zip', '.blockmap'])
 
 class UploadError extends Error {}
-/** An error that another try can pass: the connection or the server, not the file. */
 class PassingError extends UploadError {}
 
 async function fingerprint(path) {
@@ -65,7 +48,6 @@ function readConfig(env) {
   }
 }
 
-/** Send one signed request. `body` is a file path to stream, or undefined. */
 function send(config, method, key, headers, body) {
   const path = `/${[config.bucket, ...key.split('/')].map(encodeURIComponent).join('/')}`
   const signed = aws4.sign({ service: 's3', region: 'auto', method, host: config.endpoint.host, path, headers }, config.credentials)
@@ -126,7 +108,6 @@ async function putOne(config, file) {
   return response.status === 200 ? 'created' : 'present'
 }
 
-/** Put one file, and start it again after a passing error. */
 async function putWithRetry(config, file, log) {
   for (let tries = 1; ; tries += 1) {
     try {
@@ -140,7 +121,6 @@ async function putWithRetry(config, file, log) {
   }
 }
 
-/** Put each file under `prefix` in order. Print one JSON line for each file. Stop at the first failure. */
 export async function uploadRelease({ prefix, paths, env = process.env, log = line => console.log(line) }) {
   if (!/^(?:[\w.-]+\/)+$/u.test(prefix)) throw new UploadError('r2 upload: --prefix must be key folders that end with /')
   if (paths.length === 0) throw new UploadError('r2 upload: give at least one file')

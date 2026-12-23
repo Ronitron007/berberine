@@ -1,7 +1,3 @@
-/**
- * rename.migration: Electron main finds a running app of the old name by the `SingletonLock` of the shared user data
- * folder, and quits it only when the operator says yes.
- */
 import { spawn } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -18,7 +14,6 @@ afterEach(() => {
   for (const pid of children.splice(0)) if (running(pid)) process.kill(pid, 'SIGKILL')
 })
 
-/** A shared user data folder whose lock names the process `pid`, as Chromium writes it. */
 function sharedFolder(pid: number): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'brne-old-app-')))
   folders.push(folder)
@@ -26,7 +21,6 @@ function sharedFolder(pid: number): string {
   return folder
 }
 
-/** A live process in place of the old app. */
 function fakeOldApp(): number {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' })
   children.push(child.pid!)

@@ -31,7 +31,6 @@ export const ADoubleClickDoesNotConfirm: Story = { play: async ({ canvas, args }
   const button = canvas.getByRole('button', { name: 'Delete' })
   await userEvent.dblClick(button)
   await expect(args.onConfirm).not.toHaveBeenCalled()
-  // A slow double-click of the system setting still gives the count 2.
   await wait(600)
   await fireEvent.click(button, { detail: 2 })
   await expect(args.onConfirm).not.toHaveBeenCalled()
@@ -40,7 +39,6 @@ export const ADoubleClickDoesNotConfirm: Story = { play: async ({ canvas, args }
 export const Keyboard: Story = { play: async ({ canvas, args }) => {
   const button = canvas.getByRole('button', { name: 'Delete' })
   await userEvent.tab()
-  // A held Enter key asks one time.
   await userEvent.keyboard('{Enter>30/}')
   await wait(600)
   await userEvent.keyboard('{Enter>5}')
@@ -78,13 +76,11 @@ export const IconOnly: Story = { args: { hideLabel: true, icon: <Trash2 />, vari
   await userEvent.click(button)
   await expect(args.onConfirm).toHaveBeenCalledTimes(1)
 } }
-/** Escape stops the question first. The popup around the button stays open. */
 export const InAPopover: Story = { parameters: { tall: true }, render: (args) => <Popover label="More" trigger="More" triggerClassName={buttonVariants({ variant: 'outline', size: 'sm' })}><ConfirmButton {...args} /></Popover>, play: async ({ canvas }) => {
   await userEvent.click(canvas.getByRole('button', { name: 'More' }))
   const button = await canvas.findByRole('button', { name: 'Delete' })
   await userEvent.click(button)
   await userEvent.keyboard('{Escape}')
-  // Time for a popup to fade away.
   await wait(400)
   await expect(button).toBeVisible()
   await expect(button).toHaveAccessibleName('Delete')

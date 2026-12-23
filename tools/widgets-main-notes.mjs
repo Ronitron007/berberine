@@ -1,11 +1,5 @@
-/**
- * The notes part of `tools/widgets-main.mjs` (`contract.notes`): only the Remove of main deletes the notes of a widget,
- * and the switch of the mode `memory` writes `modes.memory` and keeps each other key. This module is not a check by itself.
- * @module tools/widgets-main-notes
- */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
-/** The widget `slug` is live when this part starts and when it ends. */
 export async function notesPart({ call, route, waitRows, check, slug, dir, settingsFile }) {
   const notes = async () => (await call('widget_describe', { slug })).body?.notes
   const added = await call('widget_memory', { slug, op: 'add', text: 'A note of the check.' })

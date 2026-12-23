@@ -1,8 +1,3 @@
-/**
- * The window records of older app versions (spec `window_manager`, part `window_manager.one_state.shown`, and spec `dock`,
- * part `dock.window.chip`). A record with `shown` false becomes minimised, and a second start writes nothing.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import { describe, expect, it } from 'vitest'
 import { currentRecord, legacyWrites, storedRecord } from '../src/window-legacy.ts'
 

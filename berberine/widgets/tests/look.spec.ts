@@ -1,10 +1,3 @@
-/**
- * The look of a widget (spec `dock`, part `dock.look`, `src/look.ts`): the default colour of a slug, the default glyph,
- * the colour of the icon on a light and on a dark colour, the check of `window.icon` and `window.color`, and the window
- * record of a change and of Reset. The expected colours come from Python `colorsys` (HLS) on FNV-1a 32 of the slug, not
- * from this code.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import { describe, expect, it } from 'vitest'
 import { contrastRatio, defaultColor, defaultGlyph, definitionLook, FLASHBANG, foregroundOn, INK, lookRecord, parseIcon, parseLookChange, resetLookRecord, resolveLook } from '../src/look.ts'
 
@@ -13,7 +6,6 @@ const refuse = (message: string): never => { throw new Error(message) }
 
 describe('dock.look.default: the default look', () => {
   it('gives each slug the colour of its FNV-1a hue at 45% saturation and 55% lightness', () => {
-    // FNV-1a 32 of "sample" is 0x96e382a7: hue 239. Of "pomodoro", 0x253888c2: hue 258. Of "a", 0xe40c292c: hue 340.
     expect(defaultColor('sample')).toBe('#595ac0')
     expect(defaultColor('pomodoro')).toBe('#7859c0')
     expect(defaultColor('a')).toBe('#c0597b')
@@ -58,11 +50,9 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(definitionLook('w', { lucide: 'not-an-icon' }, undefined)).toEqual({ icon: { lucide: 'not-an-icon' } })
     expect(definitionLook('w', { lucide: 'bell' }, '#3A7BD5')).toEqual({ icon: { lucide: 'bell' }, color: '#3a7bd5' })
     expect(definitionLook('w', { glyph: '3D' }, undefined)).toEqual({ icon: { glyph: '3D' } })
-    // One grapheme of two code points (a letter and its vowel sign), and two graphemes, each with its mark.
     expect(parseIcon({ glyph: 'कि' })).toEqual({ glyph: 'कि' })
     expect(parseIcon({ glyph: 'किA' })).toEqual({ glyph: 'किA' })
     expect(parseIcon({ glyph: 'e\u0301' })).toEqual({ glyph: '\u00e9' })
-    // Two syllables with a conjunct and a vowel sign: two graphemes of 8 code points, the cap.
     expect(parseIcon({ glyph: 'क्षिक्षि' })).toEqual({ glyph: 'क्षिक्षि' })
     expect(parseIcon({ glyph: 'Q' })).toEqual({ glyph: 'Q' })
   })
@@ -73,10 +63,7 @@ describe('dock.look.definition: the check of window.icon and window.color', () =
     expect(() => definitionLook('w', { glyph: 'ABC' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '😀' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '🇫🇷' }, undefined)).toThrow(/window\.icon/u)
-    // A skin-tone modifier alone and after a letter, a keycap, and a text symbol with the emoji selector.
     for (const glyph of ['\u{1F3FD}', 'A\u{1F3FD}', '1\uFE0F\u20E3', '\u263A\uFE0F', 'कि कि']) expect(() => definitionLook('w', { glyph }, undefined)).toThrow(/window\.icon/u)
-    // One grapheme of more than 8 code points: a letter with 8 marks, and with 200 marks. Q has no precomposed form with
-    // U+0301, so NFC keeps each mark.
     for (const glyph of [`Q${'\u0301'.repeat(8)}`, `A${'\u0301'.repeat(200)}`]) expect(() => definitionLook('w', { glyph }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { glyph: '' }, undefined)).toThrow(/window\.icon/u)
     expect(() => definitionLook('w', { lucide: 'bell', glyph: 'B' }, undefined)).toThrow(/window\.icon/u)

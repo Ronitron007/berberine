@@ -1,12 +1,6 @@
-/**
- * The skin of Electron main (skins.main_pages, `skins.surfaces`): the header page has a light block and a dark block
- * with the values of the skin source, and each window fill is the card colour of the active skin and follows
- * `nativeTheme`.
- */
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 
-/** The nativeTheme of the stub: the spec sets `shouldUseDarkColors` and emits `updated`. */
 const theme = Object.assign(new EventEmitter(), { shouldUseDarkColors: false })
 
 vi.mock('electron', () => ({
@@ -21,17 +15,13 @@ vi.mock('electron', () => ({
 const { barSkinSheet, followSkinFill, SKIN_SOURCE, skinValues, windowFill } = await import('../src/berberine-skin.ts')
 const { WIDGET_BAR_URL } = await import('../src/berberine-window-bar.ts')
 
-/** The skin source of the shell, as the bundle holds it: the values that each block and each fill must have. */
 const source = SKIN_SOURCE
-/** The header page, as its HTML. */
 const PAGE = decodeURIComponent(WIDGET_BAR_URL.slice(WIDGET_BAR_URL.indexOf(',') + 1))
 
-/** The custom properties of one block of the header page. */
 function block(text: string): Record<string, string> {
   return Object.fromEntries(text.split(';').map((item) => item.split(':') as [string, string]))
 }
 
-/** The values that the header page must give for one skin: each one from its skin token. */
 function expected(skin: 'light' | 'dark'): Record<string, string> {
   const values = source[skin]
   return {
@@ -55,7 +45,6 @@ describe('the header page', () => {
     expect(block(light!)).toEqual(expected('light'))
     expect(block(dark!)).toEqual(expected('dark'))
     expect(PAGE).toContain(barSkinSheet())
-    // The light card is the white of the operator, and the dark card is the charcoal card (skins.light, skins.dark).
     expect(block(light!)['--surface']).toBe('#F4F5F6')
     expect(block(dark!)['--surface']).toBe('#1A1A1D')
   })
@@ -67,8 +56,6 @@ describe('the header page', () => {
   })
 
   it('gives the controls of a header with no focus another colour than the controls of a header with the focus', () => {
-    // window_manager.header: the controls and the mark are grey while another window has the focus. The secondary text
-    // and the muted text can have the same value in a skin, so the colour of each rule must differ as an expression.
     const focused = /\[data-bar=window-button\],\[data-bar=more\],\[data-bar=layer-mark\],\[data-bar=lock-mark\]\{[^}]*color:([^;}]+)/.exec(PAGE)?.[1]
     const unfocused = /\[data-focused=false\] \[data-bar=header\] button\{color:([^}]+)\}/.exec(PAGE)?.[1]
     expect(focused).toBe('var(--secondary)')

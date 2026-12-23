@@ -1,15 +1,3 @@
-/**
- * The list of the Widgets tab of the panel (spec `main_widget`, part `main_widget.widgets.list`, unit main.rows), for
- * the check DSH_SMOKE_MAIN=1 of `tools/smoke-desktop.mjs`. The row of sample moves from On screen to Minimised after a
- * Minimise, and to Off after Turn off. A click on the row of sample opens its detail in each of these groups, and calls
- * no open. Open in the detail opens a minimised window, and Open in the menu of a row on screen brings its window to the
- * front with focus. A row at rest shows no button; on hover it shows Turn off and the eye. The icon of the detail opens the look popover, and a colour pick shows on the row. With
- * 12 widgets, Minimise all and Open all of a group change each window, and the check saves `list-12.png`. A failed widget
- * is in Needs attention with its reason, and Reload brings it back. A widget with a stale page keeps its group and shows
- * Reload on hover (`tools/smoke-main-stale.mjs`, `skins.old_pages`), and the check saves `stale.png`. This module is not a check by itself: the smoke
- * check calls it with its helpers.
- * @module tools/smoke-main-rows
- */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -19,12 +7,10 @@ import { checkMainEye, pointerClick } from './smoke-main-eye.mjs'
 import { checkStaleRow } from './smoke-main-stale.mjs'
 import { legacyTemplate } from './fixtures/legacy-widget-template.mjs'
 
-/** The folder of the screenshots of the list: list-12.png, look.png, detail.png, failed.png, and stale.png. */
 export const ROWS_SHOTS = join(tmpdir(), 'berberine-main-rows')
 const SAMPLE = '[data-brne=widget-row][data-slug="sample"]'
 const PICKED = { icon: 'lucide:bell', color: '#f5e663', foreground: 'rgb(10, 10, 11)' }
 
-/** Read the Widgets tab: each row with its group, value, eye, and look, each group line, and the problems. */
 export function rowsReadExpression() {
   return `JSON.stringify((() => {
   const row = (node) => {
@@ -53,23 +39,11 @@ export function rowsReadExpression() {
 })())`
 }
 
-/**
- * The helpers of `tools/smoke-desktop.mjs` that this module uses, with those of `tools/smoke-main-eye.mjs`.
- * @typedef {object} RowHelpers
- * @property {{ webSocketDebuggerUrl: string }} target - the DevTools target of the page of main.
- * @property {number} deadline - the end of the smoke run, in ms since the epoch.
- * @property {(note: string) => void} note - writes one line to the log of the run.
- */
-
-/** The row of `slug` in a read. */
 const rowOf = (value, slug = 'sample') => value?.rows?.find((item) => item.slug === slug)
-/** The rows that show in a read. */
 const shown = (value) => value?.rows?.filter((item) => !item.hidden) ?? []
 
-/** Poll the Widgets tab until `accept` takes the read, for at most 15 s. */
 const pollRows = (h, accept, ms = 15_000) => h.pollPage(h.target, rowsReadExpression(), Math.min(h.deadline, Date.now() + ms), accept)
 
-/** Move the pointer to `x`, `y` of the page of main with a real mouse move. */
 async function moveTo(h, x, y) {
   const session = await h.cdpSession(h.target.webSocketDebuggerUrl, h.deadline)
   try {
@@ -79,13 +53,11 @@ async function moveTo(h, x, y) {
   }
 }
 
-/** Put the pointer on the tab bar and drop the focus, so that no row is under the pointer or has the focus. */
 async function rest(h) {
   await moveTo(h, 8, 8)
   await h.evaluate(h.target.webSocketDebuggerUrl, '(() => { document.activeElement?.blur(); window.scrollTo(0, 0); return true })()', h.deadline)
 }
 
-/** Open the menu of the row of `slug` with a real right click, and choose `item`. */
 async function rowMenu(h, slug, item) {
   const clicked = await pointerClick(h, `[data-brne=widget-row][data-slug="${slug}"] [data-brne=row-toggle]`, 'right')
   if (clicked.failed !== undefined) return `a right click on the row of ${slug}: ${clicked.failed}`
@@ -94,11 +66,6 @@ async function rowMenu(h, slug, item) {
   return await h.clickMain(h.target, `[data-brne=row-menu-item][data-item=${item}]`, h.deadline) === true ? undefined : `no ${item} in the menu of ${slug}`
 }
 
-/**
- * The row of sample alone: On screen, with its count as the value. At rest it shows no button; on hover it shows Turn
- * off and the eye. Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 async function checkRest(h) {
   await rest(h)
   const one = await pollRows(h, (value) => value.open === 'false' && shown(value).length === 1 && rowOf(value)?.group === 'on-screen' && rowOf(value).tools === '0')
@@ -117,11 +84,6 @@ async function checkRest(h) {
   return undefined
 }
 
-/**
- * A real click on the row of sample opens its detail, in the group that it is in, and calls no open. Gives the failure
- * text, or undefined. The detail stays open.
- * @param {RowHelpers} h
- */
 async function clickOpensDetail(h, group) {
   await h.evaluate(h.target.webSocketDebuggerUrl, h.countCallsSource(), h.deadline)
   const clicked = await pointerClick(h, `${SAMPLE} [data-brne=row-toggle]`)
@@ -133,19 +95,12 @@ async function clickOpensDetail(h, group) {
   return undefined
 }
 
-/** Back of the detail of sample. Gives the failure text, or undefined. */
 async function backToList(h) {
   await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)
   const closed = await pollRows(h, (value) => rowOf(value)?.open === 'false')
   return closed.ok ? undefined : 'main rows: Back did not close the detail of sample'
 }
 
-/**
- * The groups of sample: Minimised after a Minimise of the header, and On screen after Open in its detail. Then Off
- * after a click on Turn off of the row, and On screen after Turn on. In each group, a click on the row opens the detail.
- * Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 async function checkGroups(h) {
   const chipped = await h.wmMain(h.deadline, `
     const posted = await post({ minimised: true })
@@ -183,11 +138,6 @@ async function checkGroups(h) {
   return undefined
 }
 
-/**
- * A click on the row of sample on screen opens its detail. Then Open in the menu of the row brings its window to the
- * front with focus, and the panel gets the focus back for the later steps. Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 async function checkFront(h) {
   await rest(h)
   const clicked = await clickOpensDetail(h, 'on-screen') ?? await backToList(h)
@@ -201,7 +151,6 @@ async function checkFront(h) {
   return undefined
 }
 
-/** Type `text` into the input at `selector` as a user does: the value setter of the element, then an input event. */
 const typeInto = (selector, text) => `(() => {
   const input = document.querySelector(${JSON.stringify(selector)})
   if (input === null) return false
@@ -211,7 +160,6 @@ const typeInto = (selector, text) => `(() => {
   return true
 })()`
 
-/** Open the detail of sample and its look popover with real clicks. Gives the failure text, or undefined. */
 async function openLook(h) {
   if (await h.clickMain(h.target, `${SAMPLE} [data-brne=row-toggle]`, h.deadline) !== true) return 'no row of sample to click'
   const trigger = `${SAMPLE} [data-brne=popover-trigger]`
@@ -224,11 +172,6 @@ async function openLook(h) {
   return icons.ok && icons.value[0] === 'bell' ? undefined : `the look popover does not open with the starter icons: ${JSON.stringify(icons.value)}`
 }
 
-/**
- * dock.look.panel: the icon of the detail opens the popover; the icon bell and the colour #F5E663 show on the row of
- * sample, and Reset brings back its default look. The check saves look.png. Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 async function checkLook(h) {
   const page = (expression) => h.evaluate(h.target.webSocketDebuggerUrl, expression, h.deadline)
   const opened = await openLook(h)
@@ -257,13 +200,6 @@ async function checkLook(h) {
   return reset.ok ? undefined : `main rows: Reset does not give the row of sample its default look: ${JSON.stringify(rowOf(reset.value) ?? reset.value)}`
 }
 
-/**
- * Twelve widgets: sample and 11 test widgets. Minimise all of On screen minimises each window, and Open all of
- * Minimised opens each one. Then five windows go to the dock, and one turns off, and the check saves list-12.png. Gives the
- * failure text, or undefined. `bundles` gets each installed bundle, for the removes.
- * @param {RowHelpers} h
- * @param {{ name: string, folder: string }[]} bundles
- */
 async function checkTwelve(h, bundles) {
   for (let n = 1; n <= 11; n += 1) {
     const bundle = await h.writeTileBundle(n)
@@ -302,13 +238,6 @@ async function checkTwelve(h, bundles) {
   return restored?.ok === true ? undefined : `main rows: sample did not open from the dock after list-12.png: ${JSON.stringify(restored?.value ?? restored)}`
 }
 
-/**
- * A failed widget (main_widget.widgets.list): the agent widget smoke-failing has a timer that throws 8 s after it loads.
- * The throw ends the host, and the next host keeps the row in quarantine: the row is in Needs attention with the reason
- * and Reload. The check removes the throw from the source folder, and Reload runs the gates again and replaces the
- * bundle. The row goes On screen, and the host does not crash. Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 async function checkFailed(h) {
   const until = Math.min(h.deadline, Date.now() + 150_000)
   const slug = 'smoke-failing'
@@ -353,11 +282,6 @@ async function checkFailed(h) {
   return removed.isError ? `main rows: widget_remove of ${slug} failed: ${JSON.stringify(removed.body?.error)}` : undefined
 }
 
-/**
- * main_widget.widgets.list (unit main.rows): the list of the Widgets tab. At the end, the list shows only sample, and
- * the detail of sample is open for the later steps, which read its state rev. Gives the failure text, or undefined.
- * @param {RowHelpers} h
- */
 export async function checkMainRows(h) {
   await h.pressMainTab(h.target, 0, h.deadline)
   await h.clickMain(h.target, '[data-brne=detail-back]', h.deadline)

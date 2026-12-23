@@ -1,5 +1,3 @@
-// agent_fixes.answers: the fields that the answers for an agent add or leave out, and the wait that can not end.
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/answers.test.ts
 import type { WidgetActionDescription } from '@berberine/widgets'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'

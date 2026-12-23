@@ -1,9 +1,5 @@
 import { clsx } from "clsx";
 
-// berberine `kit_components.base`: a grid of numbers as shades of one colour, such as activity by day and hour. It is
-// plain markup: UI SDK has no control for it, and it loads no chart library. It is a real table, so a screen reader reads
-// each number with its row and its column, and a pointer on a cell shows the same words.
-
 export interface HeatmapProps {
   /** What the grid shows, such as "Commits by day and hour". It is the caption of the table. */
   label: string;

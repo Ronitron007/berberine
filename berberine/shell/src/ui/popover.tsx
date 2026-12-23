@@ -3,11 +3,6 @@ import { Popover as PopoverRoot, PopoverContent, PopoverTrigger } from "@ui-sdk/
 
 import { clsx } from "clsx";
 
-// berberine `ui_sdk.controls`: one closed Popover on @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`). A button opens a
-// small box next to it with the children. The open state is in the part. The props are ours, and no UI SDK part or
-// prop goes out (`ui_sdk.surface`). The classes use the token map of page.css (`ui_sdk.theme`). The keys and the focus
-// are those of UI SDK: Escape and a press outside close the box, and Escape sends the focus back to the button.
-
 export interface PopoverProps {
   /** The text of the button that opens the box. It is also the accessible name of the box. */
   label: string;

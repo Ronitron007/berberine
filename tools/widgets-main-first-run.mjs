@@ -1,23 +1,6 @@
-/**
- * The host part of `tools/widgets-main.mjs` for the record of the setup wizard (spec `first_run`, part
- * `first_run.wizard.first_start`, unit first_run.wizard).
- * - With no record, the query `firstRun` gives no record and no problem.
- * - `finishFirstRun` of `skipped` writes `$DSH_HOME/berberine/first-run.json` with the status, the step, and the time.
- *   A second `skipped` keeps that record (a wizard that the operator opens again changes the record only at Done).
- * - `finishFirstRun` of `done` writes `done` over the record, and `firstRun` gives it.
- * - A step or a status outside the lists gives invalid-args. A record that does not parse gives its problem in
- *   `firstRun`, and `done` writes a good record over it.
- * - The page cannot write files: the setup page gets the record only through these actions of main.
- * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host.
- * @module tools/widgets-main-first-run
- */
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/**
- * @param {{ route: (slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>,
- *   check: (name: string, ok: boolean, detail?: string) => void, home: string }} host
- */
 export async function firstRunPart({ route, check, home }) {
   const file = join(home, 'berberine', 'first-run.json')
   const read = async () => (await route('main', 'firstRun')).body

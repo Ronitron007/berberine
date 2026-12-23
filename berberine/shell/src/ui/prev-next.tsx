@@ -8,9 +8,6 @@ import { clsx } from "clsx";
 import { Button } from "./button.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
-// berberine `kit_components.frame`: one closed PrevNext on the Button of @ui-sdk/react 0.1.0-beta.20 (`ui_sdk.version`),
-// for the days, the moves, or the marks of a page. The props are ours (`ui_sdk.surface`).
-
 export interface PrevNextProps {
   /** What the buttons go through, such as "Day" or "Move". A screen reader reads it. It does not show. */
   label: string;
@@ -43,7 +40,6 @@ export interface PrevNextProps {
  * @program later: programs.controls
  */
 function PrevNext({ label, position, onPrevious, onNext, previousLabel = "Previous", nextLabel = "Next", onNow, nowLabel = "Now", atNow = false, disabled = false, className }: PrevNextProps) {
-  // A screen reader hears the new position after a press, also when the page gets it later from the host.
   const pressed = useRef(false);
   useEffect(() => {
     if (pressed.current) announce(position);

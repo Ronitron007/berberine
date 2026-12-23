@@ -1,13 +1,3 @@
-/**
- * The pickers of the look popover of the detail (spec `dock`, part `dock.look.panel`, `look-popover.tsx`). The popover
- * loads this module in a lazy chunk when it opens, so the start load of the panel holds neither the names of the icon
- * set nor `react-colorful`.
- * - The icon picker: a search field that matches the name of a Lucide icon, a grid of the matches, and a glyph field.
- *   With an empty search, the grid shows the icons that match the title, then a starter set of common icons.
- * - The colour picker: the hex picker of `react-colorful`, with a colour area, a hue slider, and a hex field. It is not
- *   the native colour field: on macOS that field opens a separate window, and the panel closes on a loss of focus.
- * @module @berberine/shell/main-widget/look-pickers
- */
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { iconNames } from 'lucide-react/dynamic'
 import { HexColorInput, HexColorPicker } from 'react-colorful'
@@ -16,33 +6,22 @@ import { Input } from '../ui/input.tsx'
 import { LucideIcon } from './look-icon.tsx'
 import type { Look } from './schema.ts'
 
-/** The most icons that the grid shows at one time. Each icon loads in a chunk of its own, so the grid stays small. */
 const GRID_LIMIT = 48
-/** The most icons of the grid with an empty search that match the words of the title. */
 const TITLE_LIMIT = 16
-/** The icons that the grid shows after the matches of the title when the search is empty: common icons, not A to Z. */
 export const STARTER_ICONS = [
   'bell', 'calendar', 'clock', 'timer', 'music', 'message-square', 'notebook', 'pen-tool', 'chart-line', 'list-checks',
   'inbox', 'star', 'heart', 'home', 'sun', 'moon', 'cloud', 'zap', 'flame', 'coffee', 'book', 'camera', 'map', 'globe',
   'folder', 'file-text', 'terminal', 'code', 'cpu', 'shield', 'lock', 'key', 'user', 'users', 'mail', 'phone',
   'gamepad-2', 'trophy', 'target', 'rocket',
 ] as const
-/** The wait after the last move of the colour picker before the page stores the colour. */
 const COLOR_SETTLE_MS = 250
-/** A complete hex colour. The hex field of `react-colorful` also gives the short form `#RGB` while the operator types. */
 const FULL_HEX = /^#[0-9a-f]{6}$/iu
 
-/** The Lucide names that match `query`: each word of the query is in the name. An empty query gives the first names. */
 export function matchIcons(query: string, names: readonly string[] = iconNames): string[] {
   const words = query.trim().toLowerCase().split(/[\s-]+/u).filter((word) => word !== '')
   return names.filter((name) => words.every((word) => name.includes(word)))
 }
 
-/**
- * The icons of the grid with an empty search: first the names with a part that is a word of `title`, or that starts
- * with a word of three or more letters (at most {@link TITLE_LIMIT}), then {@link STARTER_ICONS}. "Music" gives `music`,
- * `music-2`, and `list-music` first.
- */
 export function suggestIcons(title: string, names: readonly string[] = iconNames): string[] {
   const words = title.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word !== '')
   const fits = (part: string): boolean => words.some((word) => part === word || (word.length >= 3 && part.startsWith(word)))
@@ -51,7 +30,6 @@ export function suggestIcons(title: string, names: readonly string[] = iconNames
   return [...new Set([...fromTitle, ...STARTER_ICONS.filter((name) => known.has(name))])]
 }
 
-/** The icon picker. `onPick` gets the chosen icon: a Lucide name from the grid, or the text of the glyph field. */
 export function IconPicker({ name, current, onPick }: { name: string, current: Look['icon'] | undefined, onPick: (icon: Look['icon']) => void }) {
   const [query, setQuery] = useState('')
   const [glyph, setGlyph] = useState(current !== undefined && 'glyph' in current ? current.glyph : '')
@@ -83,11 +61,6 @@ export function IconPicker({ name, current, onPick }: { name: string, current: L
   )
 }
 
-/**
- * The colour picker. A move of the area or the hue slider changes the colour on screen at once, and `onPick` gets the
- * colour after {@link COLOR_SETTLE_MS} with no move. The picker sends only a complete `#RRGGBB` colour, so a pause in
- * the typing of a hex colour sends nothing. When the picker closes before the wait ends, it sends the waiting colour.
- */
 export function ColorPicker({ name, color, onPick }: { name: string, color: string, onPick: (color: string) => void }) {
   const [shown, setShown] = useState(color)
   const waiting = useRef<{ color: string, timer: ReturnType<typeof setTimeout> } | undefined>(undefined)

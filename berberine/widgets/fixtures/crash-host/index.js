@@ -1,11 +1,3 @@
-/**
- * Check fixture of `widget.crash_records` (tools/widgets-crash-replay.mjs, spec `safe_host.cleanup`): a host plugin,
- * not a widget. `arm` adds one disposer to this plugin, then throws an uncaught error in host code.
- * - `marker`: the disposer writes the file `marker`, so the check sees that the dispose at the crash ran.
- * - `async-hang`: the disposer gives a promise that never settles.
- * - `sync-loop`: the disposer holds the main thread in a loop that never ends.
- * - `none`: no disposer. Another plugin can hold the dispose.
- */
 import { writeFileSync } from 'node:fs'
 
 export const name = 'berberine-crashhost'
@@ -15,7 +7,7 @@ export function apply(ctx) {
   const disposers = {
     marker: (marker) => () => { writeFileSync(marker, 'disposed') },
     'async-hang': () => () => new Promise(() => {}),
-    'sync-loop': () => () => { for (;;) { /* never ends */ } },
+    'sync-loop': () => () => { for (;;) {} },
     none: () => () => {},
   }
   ctx.connection.fetch.register({

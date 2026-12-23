@@ -1,15 +1,9 @@
-/**
- * The guide of widget_guide with mode create for tools/widgets-mcp.mjs (agent_library.guide.one_way): one guide for the
- * host half and the page, with no OpenUI text. The list has each part of berberine/shell/src/ui/, and with the argument
- * parts the tool gives the props of those parts (kit_components.guide).
- */
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const UI = fileURLToPath(new URL('../berberine/shell/src/ui', import.meta.url))
 const OPENUI = ['@Run', 'Mutation(', '## Syntax Rules', 'OpenUI', 'ENTIRE response']
 
-/** Runs the part with the MCP client of the check, its reader of an answer, and its `check`. */
 export async function pageGuidePart(client, body, check) {
   const guide = body(await client.callTool({ name: 'widget_guide', arguments: { mode: 'create' } }))
   const text = guide?.guide ?? ''
@@ -24,14 +18,12 @@ export async function pageGuidePart(client, body, check) {
     see: text.includes('widget_describe') && text.includes('widget_screenshot'),
     template: text.includes('widget_template with a slug, a title, and a brief'),
     skin: text.includes('only the skin tokens') && text.includes('page/styles.css lists them'),
-    // agent_library.guide.design: the design rules come in a field of their own.
     design: (guide?.design ?? '').startsWith('# Designing a widget'),
     noOpenUi: OPENUI.every((word) => !text.includes(word)),
   }
   check('widget_guide with mode create gives one guide for the host half and the page, with no OpenUI text, in at most 20,500 characters',
     !guide?.error && text.length > 0 && text.length <= 20_500 && Object.values(parts).every(Boolean), `${String(text.length)} characters, parts ${JSON.stringify(parts)}`)
   const kitLine = text.split('\n').find((line) => line.startsWith('alert, ')) ?? ''
-  // closable-tabs-item.tsx is a piece of closable-tabs.tsx, marked @internal.
   const kitFiles = readdirSync(UI).filter((file) => file.endsWith('.tsx') && file !== 'closable-tabs-item.tsx').map((file) => file.slice(0, -4)).sort()
   check('widget_guide with mode create lists each part of the widget kit', kitFiles.length > 40 && kitLine === kitFiles.join(', '),
     `missing ${kitFiles.filter((file) => !kitLine.split(', ').includes(file)).join(', ') || 'none'}`)

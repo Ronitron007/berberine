@@ -1,22 +1,4 @@
 #!/usr/bin/env node
-/**
- * The data steps of unit `slot.widgets` (U6 of `docs/plans/composable-slot.md`): move Studio, Darkroom and Lab onto
- * `ctx.slot`. The code edits of those widgets are done by hand in their folders. This tool does the three steps around
- * them that must be exact:
- *
- * - `backup`: copies each folder to `<slug>.bak-YYYYMMDD`, and saves the `u_widgets_state` and `u_widgets_program`
- *   rows of each slug, read-only, to `$TMPDIR/berberine-slot-widgets/`. Those rows are also the oracle of `compare`.
- * - `compare <slug> <get.json>`: holds the answer of the action `get` (saved to a file) against the oracle: the same
- *   drawings in the same order, each with its name, its text (only `Toggle(` becomes `OnOff(`), its `before`, and
- *   `validated: true`, and the same `open`, `values` and `readings`. It also checks that the stored row is still flat.
- * - `restore <slug>`: puts back the saved state row and the `.bak` folder of one slug (the plan's recovery).
- *
- * `backup` and `restore` need the app stopped, so they run only with `BERBERINE_SMOKE_LOCK_HELD=1`
- * (`head.app_runs` of CLAUDE.md). `compare` only reads.
- *
- * Usage: node tools/slot-widgets-move.mjs backup | compare <slug> <get.json> | restore <slug> <YYYYMMDD>
- * Environment: BERBERINE_HOME (default ~/.berberine), BERBERINE_WIDGETS (default ~/berberine-widgets).
- */
 import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,7 +20,6 @@ function needStoppedApp() {
   if (process.env.BERBERINE_SMOKE_LOCK_HELD !== '1') fail('the app must be stopped: follow head.app_runs of CLAUDE.md and set BERBERINE_SMOKE_LOCK_HELD=1')
 }
 
-/** The stored value text of one key of a widgets table, from a read-only connection. */
 function readRow(table, slug) {
   const db = new DatabaseSync(DB, { readOnly: true })
   try {
@@ -74,7 +55,6 @@ function backup() {
   }
 }
 
-/** Each difference between the `get` answer of one slug and its oracle. An empty list is a pass. */
 function differences(flat, got) {
   const view = got.slots?.main
   if (view === undefined) return ['get has no slots.main']
@@ -83,8 +63,6 @@ function differences(flat, got) {
   flat.drawings.forEach((old, index) => {
     const now = view.drawings[index]
     if (now === undefined) return
-    // The runtime's scanner skips `Toggle(` inside a string literal. A plain split would rename it there too, so such a
-    // drawing shows here as a difference for a person to read, never as a silent pass.
     const text = old.text.split('Toggle(').join('OnOff(')
     if (now.name !== old.name) found.push(`drawing ${String(index)}: name ${now.name}, oracle ${old.name}`)
     if (now.text !== text) found.push(`drawing ${old.name}: the text differs by more than Toggle( to OnOff(`)
@@ -121,7 +99,6 @@ function restore(slug, stamp) {
   } finally {
     db.close()
   }
-  // The new folder is kept beside the backup, so nothing is lost by a restore either.
   renameSync(folder, `${folder}.moved-${today()}`)
   cpSync(copy, folder, { recursive: true })
   console.log(`${slug}: state row and folder restored. Reinstall it from ${folder} to put its old bundle back live.`)

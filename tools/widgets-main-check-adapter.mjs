@@ -1,18 +1,3 @@
-/**
- * The host part of `tools/widgets-main.mjs` for the sturdy rows of the Connect tab (spec `first_run`, parts
- * `first_run.connect.drift` and `first_run.connect.check`, unit first_run.check). A CLI host does not write the fixed
- * path, so this part writes its own files there.
- * - first_run.connect.drift: connectApps gives the command of the entry of Cursor and the fixed path. An entry of
- *   another home gives that command, and connectApp (Repair) writes the fixed path in its place.
- * - first_run.connect.check: checkAdapter answers at once with the check that runs, and connectApps gives its end. A
- *   missing fixed path gives adapter-missing, a file with mode 0644 gives adapter-not-executable, the real adapter gives
- *   ok, and a stub that never answers gives no-answer in at most 16 s. While that check runs, a mutation of main
- *   answers in at most 1 s. The check of the real adapter gives no row of connectApps a call time, because the check
- *   starts the adapter with --app berberine-check (check_agent_not_asserted).
- * This module is not a check by itself: `tools/widgets-main.mjs` calls it with the helpers of its host, after the host
- * of `connectPart` started with the temporary HOME `osHome`.
- * @module tools/widgets-main-check-adapter
- */
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -20,24 +5,12 @@ import { fileURLToPath } from 'node:url'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
 
-/**
- * The helpers of the host of `tools/widgets-main.mjs` that this part uses.
- * @typedef {object} HostHelpers
- * @property {(slug: string, action: string, args?: object) => Promise<{ status: number, body: any }>} route - calls an
- *   action of a widget, as the page of main does.
- * @property {(name: string, ok: boolean, detail?: string) => void} check - records one check.
- * @property {string} home - the DSH_HOME of the host.
- * @property {string} osHome - the HOME of the host.
- */
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** @param {HostHelpers} host */
 export async function checkAdapterPart({ route, check, home, osHome }) {
   const fixedPath = join(home, 'bin', 'berberine-mcp')
   const cursorRow = async () => (await route('main', 'connectApps')).body?.result?.apps?.find((app) => app.id === 'cursor')
 
-  // first_run.connect.drift
   const config = join(osHome, '.cursor', 'mcp.json')
   const other = join(osHome, '.other-home', 'bin', 'berberine-mcp')
   mkdirSync(dirname(config), { recursive: true })
@@ -56,8 +29,6 @@ export async function checkAdapterPart({ route, check, home, osHome }) {
     repaired?.change?.outcome?.ok === true && repaired.command === fixedPath && written.mcpServers?.berberine?.command === fixedPath, JSON.stringify({ repaired, written }))
   rmSync(config, { force: true })
 
-  // first_run.connect.check
-  /** Start a check, and read its end in connectApps. */
   async function runCheck() {
     const started = Date.now()
     const answer = await route('main', 'checkAdapter')

@@ -1,6 +1,3 @@
-// The A/B metrics log of kit matching (spec `kit_matching`, S11): one JSONL line for each passing install and reload.
-// The first guide starts the run. A later guide keeps that start. A switch change starts a new run.
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/kit-metrics.test.ts
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -20,7 +17,6 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true })
 })
 
-/** A tracker whose clock is `now`, so a test can place each call. */
 async function tracker(): Promise<KitMetricsTracker> {
   folder = await mkdtemp(join(tmpdir(), 'kit-metrics-'))
   logFile = join(folder, 'kit-matching-metrics.jsonl')

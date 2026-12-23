@@ -10,7 +10,6 @@ describe('berberine app icon (rename.places.display)', () => {
   })
 
   it.each(['icon', 'icon-macos', 'icon-windows'])('%s.png is the render of %s.svg', async (name) => {
-    // electron-builder makes the .icns and the Windows .ico from these PNGs, so a stale PNG ships the old icon.
     expect(await iconDifference(resource(`${name}.png`), resource(`${name}.svg`))).toBeLessThan(2)
   })
 })

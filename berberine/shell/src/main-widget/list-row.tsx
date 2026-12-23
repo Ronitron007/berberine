@@ -1,12 +1,3 @@
-/**
- * One row of the Widgets tab (`main_widget.widgets.list`): the icon on its colour at 26 points, the title, and the chip
- * value in muted text, then a faint chevron at its end. A click anywhere on the row opens the detail, in each group. On
- * hover or keyboard focus the row shows Turn off and the eye (`dock.eye.rules`) before the chevron; in the group Off,
- * Turn on takes their place. A row of the group Needs attention shows the reason and Reload. A row of a widget with a
- * stale page (`skins.old_pages`) keeps its group, and on hover it shows Reload before Turn off and the eye. A right
- * click, Shift+F10, or the context menu key opens the menu of the row (`row-menu.tsx`).
- * @module @berberine/shell/main-widget/list-row
- */
 import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { ChevronRight, Eye, EyeOff, Power, PowerOff, RotateCcw } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
@@ -17,10 +8,8 @@ import { RowMenu, type MenuItem, type MenuPlace } from './row-menu.tsx'
 import type { Widget } from './schema.ts'
 import { BUSY_TEXT, ControlError, type DetailCache, type RowControl } from './widget-row.tsx'
 
-/** What the detail does when it opens from a row: nothing more, or open the look popover, or ask to confirm Remove. */
 export type OpenIntent = 'details' | 'look' | 'remove'
 
-/** The muted text after the title: a call that waits, the reason of a failure, or the chip value. */
 function rowValue(widget: Widget, control: RowControl): string | undefined {
   if (control.busy !== undefined) return BUSY_TEXT[control.busy]
   if (widget.status.kind === 'failed') return widget.status.reason
@@ -28,7 +17,6 @@ function rowValue(widget: Widget, control: RowControl): string | undefined {
   return widget.chip
 }
 
-/** The items of the menu of a row. Remove is only for an agent widget. */
 function menuItems(widget: Widget, control: RowControl, onOpen: (intent: OpenIntent) => void): MenuItem[] {
   const eye = eyeAction(widget)
   const off = widgetOff(widget)
@@ -45,10 +33,6 @@ function menuItems(widget: Widget, control: RowControl, onOpen: (intent: OpenInt
   return items
 }
 
-/**
- * Turn off of a row that is not off. While a call of the row waits, it is aria-disabled and calls nothing. The row moves
- * to the group Off after the call, so the second click of a double click lands on the next row: it calls nothing.
- */
 function RowTurnOff({ control, name }: { control: RowControl, name: string }) {
   const busy = control.busy !== undefined
   return (
@@ -59,7 +43,6 @@ function RowTurnOff({ control, name }: { control: RowControl, name: string }) {
   )
 }
 
-/** The eye of a row, or Turn on in the group Off. While a call of the row waits, it is aria-disabled and calls nothing. */
 function RowToggle({ widget, group, control, name }: { widget: Widget, group: GroupId, control: RowControl, name: string }) {
   const busy = control.busy !== undefined
   if (group === 'off') {
@@ -83,7 +66,6 @@ function RowToggle({ widget, group, control, name }: { widget: Widget, group: Gr
   )
 }
 
-/** skins.old_pages: Reload of a widget with a stale page, which builds its page again. While a call of the row waits, it calls nothing. */
 function StaleReload({ control, name }: { control: RowControl, name: string }) {
   const busy = control.busy !== undefined
   const label = `Reload ${name}: its page comes from an older build of the app`
@@ -95,10 +77,6 @@ function StaleReload({ control, name }: { control: RowControl, name: string }) {
   )
 }
 
-/**
- * One row. `onOpen` opens the detail. The pointer on the row, or the focus, reads the query `widget` before a click opens
- * the detail (`main_widget.refresh.prefetch`).
- */
 export function ListRow({ widget, group, control, detail, onOpen }: {
   widget: Widget
   group: GroupId

@@ -1,41 +1,10 @@
-/**
- * The host part of `tools/widgets-windows.mjs` for the dock (spec `dock`, part `dock.window`). Each Minimise writes
- * `minimisedAt`, and the frames give it. The route refuses the chip place of the chip before the dock, `chipX` and
- * `chipY`, with `bad-request` (`dock.window.chip`). A stored record from before the dock, with `chipX`, `chipY`, and
- * their `chosen` entries, loses them at the next host start, and a second start changes nothing. A stored record of
- * version 0.3.6 with `shown` false becomes minimised at the next host start (`window_manager.one_state.shown`).
- * This module is not a check by itself: `tools/widgets-windows.mjs` calls it with the helpers of its host.
- * @module tools/widgets-dock-window
- */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-/**
- * The helpers of the host of `tools/widgets-windows.mjs` that this part uses.
- * @typedef {object} HostHelpers
- * @property {(slug: string, change: object) => Promise<{ status: number, body: any }>} windowRoute - POST
- *   /api/widget-windows/<slug> with the host cookie, as Electron main does.
- * @property {(slug: string) => Promise<any>} helloWindow - the window data of `slug` in a new hello frame.
- * @property {() => Promise<{ frames: any[], next: (test: (frame: any, index: number) => boolean, ms?: number) => Promise<any>, close: () => Promise<void> }>} openEvents
- *   - opens GET /api/widgets/events.
- * @property {(between?: () => Promise<void> | void) => Promise<void>} restart - stops the host, runs `between` while
- *   it is down, and starts it again.
- * @property {string} home - the data home of the host.
- * @property {(name: string, ok: boolean, detail?: string) => void} check - records one check.
- */
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/**
- * Read or change the stored window record of `slug` while the host is down.
- * @param {string} home - the data home.
- * @param {string} slug - the key of the record.
- * @param {(record: any) => any} [edit] - gives the next record. Without it, the record is only read.
- */
 function storedWindow(home, slug, edit) {
-  // The CLI host keeps the domain in `storages/widgets.json`. After the migration of `perf_storage.migrate`, it is the
-  // table `u_widgets_windows` of `storages/widgets.db`.
   const json = join(home, 'storages', 'widgets.json')
   if (existsSync(json) && !existsSync(join(home, 'storages', 'widgets.db'))) {
     const unit = JSON.parse(readFileSync(json, 'utf8'))
@@ -54,11 +23,6 @@ function storedWindow(home, slug, edit) {
   }
 }
 
-/**
- * Sample is minimised, with the choices layer, locked, and minimised, when this part starts. At the end it is minimised
- * again, with the same choices.
- * @param {HostHelpers} host
- */
 export async function dockPart({ windowRoute, helloWindow, openEvents, restart, home, check }) {
   const stream = await openEvents()
   await stream.next((frame) => frame.type === 'hello')
@@ -91,7 +55,6 @@ export async function dockPart({ windowRoute, helloWindow, openEvents, restart, 
   await restart(() => { afterStart = storedWindow(home, 'sample') })
   let afterSecond
   await restart(() => { afterSecond = storedWindow(home, 'sample') })
-  // The record before the edit has no chip place: the start pass must give it back field for field.
   const canon = (record) => JSON.stringify(Object.entries(record ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)))
   check('a host start deletes chipX, chipY, and their chosen entries from a stored record from before the dock, and keeps the rest',
     before !== undefined && !('chipX' in before) && canon(afterStart) === canon(before) && afterStart.minimised === true && Number.isSafeInteger(afterStart.minimisedAt)
@@ -99,7 +62,6 @@ export async function dockPart({ windowRoute, helloWindow, openEvents, restart, 
     JSON.stringify({ before, afterStart, cleaned }))
   check('a second host start finds no chip place and changes nothing', canon(afterSecond) === canon(afterStart), JSON.stringify({ afterStart, afterSecond }))
 
-  // window_manager.one_state.shown: the record that a Close of version 0.3.6 left, of a window that was open before.
   await restart(() => {
     storedWindow(home, 'sample', ({ minimisedAt: _at, ...record }) => ({ ...record, shown: false, minimised: false, updatedAt: 1_700_000_000_000, chosen: record.chosen.filter((field) => field !== 'minimised') }))
   })

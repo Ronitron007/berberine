@@ -1,11 +1,3 @@
-/**
- * The Dose mark of the brand (docs/brand/logos/logo-dose-scored.svg): a tablet in the text colour of the accent fill on
- * the accent fill, Ink on Hive in each skin. It reads skin tokens, so it shows on each skin. The head of the panel and
- * the setup page show it.
- * @module @berberine/shell/main-widget/dose-mark
- */
-
-/** The mark. `className` sets its size; the default is 18 px, the size in the head of the panel. */
 export function DoseMark({ className = 'size-[18px]' }: { className?: string }) {
   return (
     <svg viewBox="0 0 256 256" className={`${className} shrink-0`} aria-hidden="true" data-brne="dose-mark">

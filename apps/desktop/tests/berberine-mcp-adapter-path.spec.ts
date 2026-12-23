@@ -1,4 +1,3 @@
-/** The fixed path `$DSH_HOME/bin/berberine-mcp` (`connect.path`): script text, quoting through `sh`, mode, replace, asar, failure. */
 import { execFileSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
@@ -64,7 +63,6 @@ describe.skipIf(process.platform === 'win32')('connect.path', () => {
     const unpacked = join(dir, 'app.asar.unpacked', 'dsh', 'node_modules', '@berberine', 'mcp', 'lib')
     await mkdir(unpacked, { recursive: true })
     await writeFile(join(unpacked, 'adapter.js'), '')
-    // The resolver gives the real path; on macOS the temporary folder is a link from /var to /private/var.
     expect(mcpAdapterPath(dsh)).toBe(realpathSync(join(unpacked, 'adapter.js')))
   })
 })

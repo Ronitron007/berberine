@@ -1,14 +1,3 @@
-/**
- * The stdio adapter `berberine-mcp` (`connect.adapter`). A chat app starts it as a stdio MCP server. It reads
- * newline-delimited JSON-RPC messages from stdin, sends each one as one POST to `/mcp` of the berberine MCP server,
- * and writes each JSON-RPC message of the answer to stdout, one line each. Logs go only to stderr.
- *
- * The HTTP side is the Streamable HTTP transport of `@modelcontextprotocol/client` 2.2.0: it sends the version headers
- * (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`) and parses JSON and SSE answers. The adapter gives it one `fetch`
- * that does the berberine part: the token handshake with the proof check before any `/mcp` POST
- * (`mcp_readme.handshake`), the current port of the port file, and the replay rule after a host restart.
- * @module @berberine/mcp/adapter
- */
 import { randomBytes } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { request, type IncomingHttpHeaders, type IncomingMessage } from 'node:http'
@@ -20,27 +9,20 @@ import { fileURLToPath } from 'node:url'
 import { StreamableHTTPClientTransport, type JSONRPCMessage } from '@modelcontextprotocol/client'
 import { isObject, parseTokenAnswer, portFilePath, proofMatches, readPortFile, type Json } from './adapter-host.ts'
 
-/** The largest stdin line: 16 MiB. */
 export const LINE_LIMIT = 16 * 1024 * 1024
 const TOKEN_BODY_LIMIT = 4096
 const TOKEN_TIMEOUT_MS = 5_000
-/** The hard time budget of one message while berberine does not run or still starts. */
 export const SEND_BUDGET_MS = 10_000
-/** The pause between two tries when the server gave no `Retry-After`, so a refused port is not a hot loop. */
 const RETRY_FLOOR_MS = 100
 const FLUSH_MS = 2_000
-/** The first revision that is routed by the body claim; an older `initialize` result sets the connection header. */
 const MODERN_REVISION = '2026-07-28'
-/** Electron main marks its own answers with this header (`apps/desktop/src/berberine-mcp-port.ts`). */
 const ANSWER_HEADER = 'x-berberine-answer'
-/** Names the exchange of one send for the adapter `fetch`; it is removed before the request leaves. */
 const EXCHANGE_HEADER = 'x-berberine-adapter-exchange'
 const APP_ID = /^[\x20-\x7e]{1,64}$/
 const USAGE = 'usage: berberine-mcp --app <id>\n  <id>: the chat app, 1 to 64 printable ASCII characters (for example claude-desktop)\n'
 
 export type JsonRpcId = string | number
 
-/** The stable keys of `error.data.reason`, since the SDK uses the same code range. */
 export type ErrorReason = 'not-running' | 'proof-failed' | 'outcome-unknown' | 'bad-answer'
 
 export const ERROR_CODES: Readonly<Record<ErrorReason, number>> = {
@@ -50,7 +32,6 @@ export const ERROR_CODES: Readonly<Record<ErrorReason, number>> = {
   'bad-answer': -32003,
 }
 
-/** The text of each adapter error. */
 export function errorText(reason: ErrorReason, port?: number): string {
   switch (reason) {
     case 'not-running': return 'berberine is not running or is still starting. Start berberine, then try again.'
@@ -60,14 +41,12 @@ export function errorText(reason: ErrorReason, port?: number): string {
   }
 }
 
-/** One JSON-RPC error of the adapter for request `id`. */
 export function adapterError(id: JsonRpcId, reason: ErrorReason, options: { port?: number; detail?: string } = {}): Json {
   const data: Json = { reason }
   if (options.detail !== undefined) data.detail = options.detail
   return { jsonrpc: '2.0', id, error: { code: ERROR_CODES[reason], message: errorText(reason, options.port), data } }
 }
 
-/** The value of `--app <id>` or `--app=<id>`, or undefined when it is missing or not 1 to 64 printable ASCII characters. */
 export function parseApp(argv: readonly string[]): string | undefined {
   let app: string | undefined
   for (let i = 0; i < argv.length; i += 1) {
@@ -86,10 +65,6 @@ export function parseApp(argv: readonly string[]): string | undefined {
   return app !== undefined && APP_ID.test(app) ? app : undefined
 }
 
-/**
- * The berberine home (`rename.boundary`): `BERBERINE_HOME`, else `DSH_HOME` (blank = unset; `~` and `~/` expanded;
- * relative resolved), else `<home>/.berberine`. The script of the fixed path sets both to the home of the app.
- */
 export function adapterHome(env: Readonly<Record<string, string | undefined>>, home: string = osHomedir()): string {
   const set = (value: string | undefined): value is string => value !== undefined && value.trim() !== ''
   const configured = set(env.BERBERINE_HOME) ? env.BERBERINE_HOME : env.DSH_HOME
@@ -100,10 +75,8 @@ export function adapterHome(env: Readonly<Record<string, string | undefined>>, h
 }
 
 const isId = (value: unknown): value is JsonRpcId => typeof value === 'string' || typeof value === 'number'
-/** A map key that keeps the string id "1" and the number id 1 apart. */
 const idKey = (id: JsonRpcId): string => JSON.stringify(id)
 
-/** The requests (messages with `method` and `id`) of one stdin message or batch. */
 export function requestsOf(message: unknown): { id: JsonRpcId; method: string }[] {
   const out: { id: JsonRpcId; method: string }[] = []
   for (const item of Array.isArray(message) ? message : [message]) if (isObject(item) && typeof item.method === 'string' && isId(item.id)) out.push({ id: item.id, method: item.method })
@@ -113,22 +86,16 @@ export function requestsOf(message: unknown): { id: JsonRpcId; method: string }[
 const isAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true
 const mediaType = (value: string | null | undefined): string => (value ?? '').split(';')[0]?.trim().toLowerCase() ?? ''
 
-/** A failure of the adapter `fetch` that decides the error line of each pending id. */
 export class AdapterFailure extends Error {
   constructor(readonly reason: ErrorReason, message: string, readonly port?: number) {
     super(message)
   }
 }
 
-/**
- * The binding of all lines: one token on one port, with a generation so a stale failure does not drop a new one. `nonce`
- * is the nonce that the host proved. Each host start makes a new one, so it names the host.
- */
 interface Binding { port: number; token: string; generation: number; nonce: string }
 
 type HandshakeResult = Binding | { kind: 'retry'; waitMs: number; detail: string } | AdapterFailure
 
-/** The arguments of {@link runAdapter}. `budgetMs` and `homedir` are for tests. */
 export interface AdapterIo {
   argv: readonly string[]
   env: Readonly<Record<string, string | undefined>>
@@ -139,7 +106,6 @@ export interface AdapterIo {
   homedir?: string
 }
 
-/** Seconds of `Retry-After` as ms; a missing or invalid value is 0. */
 function retryAfterMs(headers: IncomingHttpHeaders): number {
   const value = headers['retry-after']
   return typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) * 1000 : 0
@@ -168,7 +134,6 @@ function readBody(res: IncomingMessage, limit: number): Promise<Buffer> {
   })
 }
 
-/** One raw HTTP exchange on a new connection (`agent: false`); `connected` tells whether the socket emitted `connect`. */
 function rawRequest(port: number, path: string, method: string, headers: Record<string, string>, body: string | undefined, signal: AbortSignal | undefined):
 Promise<{ res: IncomingMessage } | { error: Error; connected: boolean; refused?: true }> {
   return new Promise((done) => {
@@ -179,7 +144,6 @@ Promise<{ res: IncomingMessage } | { error: Error; connected: boolean; refused?:
     try {
       req = request({ host: '127.0.0.1', port, path, method, agent: false, headers, ...(signal === undefined ? {} : { signal }) })
     } catch (error) {
-      // Node refused a header value: this message fails, the others go on.
       settle({ error: error instanceof Error ? error : new Error(String(error)), connected: false, refused: true })
       return
     }
@@ -190,10 +154,6 @@ Promise<{ res: IncomingMessage } | { error: Error; connected: boolean; refused?:
   })
 }
 
-/**
- * Run the adapter until stdin ends.
- * @returns the exit code: 0 after stdin ends or stdout closes, 2 for a bad or missing `--app`.
- */
 export async function runAdapter(io: AdapterIo): Promise<number> {
   const { stdin, stdout, stderr } = io
   const app = parseApp(io.argv)
@@ -209,10 +169,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   let finish!: (code: number) => void
   const finished = new Promise<number>((done) => { finish = done })
 
-  // ---- stdout: one line writer with back pressure ----
   let paused = false
   const bodies = new Set<IncomingMessage>()
-  /** The stdin reader; it starts after the transport, so early callers see none. */
   const lines: { reader?: ReturnType<typeof createInterface> } = {}
   function write(message: unknown): void {
     if (stdout.writableEnded || stdout.destroyed) return
@@ -232,10 +190,8 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     shutdown()
   })
 
-  // ---- the binding and the handshake ----
   let binding: Binding | undefined
   let generation = 0
-  /** The nonce of the last host that a handshake proved, or undefined before the first one. */
   let host: string | undefined
   let recovery: Promise<HandshakeResult> | undefined
   const dropBinding = (failed: Binding): void => { if (binding?.generation === failed.generation) binding = undefined }
@@ -247,7 +203,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const challenge = randomBytes(16).toString('base64url')
       const timeout = AbortSignal.timeout(Math.max(1, Math.min(TOKEN_TIMEOUT_MS, deadline - Date.now())))
       const answer = await rawRequest(info.port, '/mcp/token', 'POST', { 'content-type': 'application/json' }, JSON.stringify({ agent: app, challenge }), AbortSignal.any([timeout, stopAll.signal]))
-      // No retry after connect: the host may have saved a token, and a retry loop would fill its table of 64.
       if ('error' in answer && answer.connected) return new AdapterFailure('bad-answer', `the token request to port ${String(info.port)} dropped after the send`)
       if ('error' in answer) return { kind: 'retry', waitMs: 0, detail: `the token request to port ${String(info.port)} failed: ${answer.error.message}` }
       const { res } = answer
@@ -268,7 +223,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         generation += 1
         return { port: info.port, token: step.token, generation, nonce: info.nonce }
       }
-      // The host may have restarted between the read of the file and the token POST: one more try on the new file.
       const again = await readPortFile(portFile)
       if (attempt === 0 && again !== undefined && again.text !== info.text && Date.now() < deadline) continue
       log(`the server on port ${String(info.port)} failed the proof check; no MCP message was sent to it`)
@@ -276,16 +230,10 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /**
-   * The current binding, or the result of the one recovery that runs; every waiter uses that result. The handshake
-   * has its own time limit, so a caller with little time left does not cut it short for the other waiters. A caller
-   * whose own budget ends first gets a retry result and stops in its own loop.
-   */
   function bind(deadline: number): Promise<HandshakeResult> {
     if (binding !== undefined) return Promise.resolve(binding)
     recovery ??= handshake(Date.now() + TOKEN_TIMEOUT_MS).then((result) => {
       if ('token' in result) {
-        // agent_fixes.app: a new host can have other tools, as after an app update. A new token of the same host is no change.
         if (host !== undefined && host !== result.nonce && !stopped) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' })
         host = result.nonce
         binding = result
@@ -299,24 +247,19 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     return Promise.race([recovery, ownBudget]).finally(() => { clearTimeout(timer) })
   }
 
-  // ---- exchanges: one stdin line each ----
   interface Exchange {
     pending: Map<string, { id: JsonRpcId; method: string }>
     cancelled: Set<string>
     abort: AbortController
-    /** The body of the answer was cut (a socket error after the status line). */
     cut: boolean
     sse: boolean
-    /** The stdin line as it came, POSTed without a new serialization. */
     text: string
     streamEnd: Promise<void>
     endStream: () => void
-    /** The SSE body ended or was cut; a backstop when the SDK does not call `onRequestStreamEnd` (a resumable stream). */
     bodyDone: Promise<void>
     endBody: () => void
   }
   const exchanges = new Map<string, Exchange>()
-  /** Each pending request id and its exchange, for replies and cancellation. */
   const pendingIds = new Map<string, Exchange>()
   let nextExchange = 0
   const stopAll = new AbortController()
@@ -332,17 +275,11 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /**
-   * The `fetch` of the transport. It sends on the port of the binding with its token, and applies the replay rule:
-   * a send that did not run (no `connect`, or Electron main's 503) is sent again until the budget ends; a 401 gets one
-   * new handshake and one resend; a send that may have run (error after `connect`, 502) is never sent again.
-   */
   async function adapterFetch(_url: string | URL, init?: RequestInit): Promise<Response> {
     const headers = new Headers(init?.headers)
     const exchange = exchanges.get(headers.get(EXCHANGE_HEADER) ?? '')
     headers.delete(EXCHANGE_HEADER)
     const method = init?.method ?? 'GET'
-    // The handler is stateless: no standalone GET stream (405 makes the SDK stop), and no session id either way.
     if (method !== 'POST') return new Response(null, { status: 405 })
     headers.delete('mcp-session-id')
     const body = exchange?.text ?? (typeof init?.body === 'string' ? init.body : undefined)
@@ -381,7 +318,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       const status = res.statusCode ?? 0
       if (status === 503 && res.headers[ANSWER_HEADER] === 'electron-main') {
         res.resume()
-        // The host behind Electron main restarts: the next try does a new handshake and proof check.
         dropBinding(bound)
         const left = deadline - Date.now()
         if (left <= 0) throw new AdapterFailure('not-running', 'berberine is starting (503)')
@@ -405,7 +341,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /** A web `Response` over the Node answer that pauses with stdout and marks a cut body on its exchange. */
   function toResponse(res: IncomingMessage, exchange: Exchange | undefined, bound: Binding): Response {
     const responseHeaders = new Headers()
     for (const [name, value] of Object.entries(res.headers)) {
@@ -425,12 +360,10 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         if (paused) res.pause()
         res.on('data', (chunk: Buffer) => { controller.enqueue(new Uint8Array(chunk)) })
         res.on('end', () => { ended = true; bodies.delete(res); controller.close(); exchange?.endBody() })
-        res.on('error', () => { /* 'close' decides */ })
+        res.on('error', () => {})
         res.on('close', () => {
           bodies.delete(res)
           if (ended) return
-          // A cancel or the stop at stdin end aborts the request on purpose. That is not a cut answer, and the
-          // token stays good: a new handshake would mint one more token in the host's table of 64 (MAX_AGENTS).
           const ownAbort = exchange?.abort.signal.aborted === true || stopAll.signal.aborted
           if (!ownAbort) {
             if (exchange !== undefined) exchange.cut = true
@@ -447,11 +380,9 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
 
   const transport = new StreamableHTTPClientTransport(new URL('http://127.0.0.1/mcp'), {
     fetch: adapterFetch,
-    // A cut answer may have run; the adapter never sends it again, also not as an SSE resumption.
     reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1000, maxReconnectionDelay: 1000, reconnectionDelayGrowFactor: 1 },
   })
 
-  /** Each answer message: a reply for a pending id settles it once; other messages are relayed as they are. */
   transport.onmessage = (message: JSONRPCMessage): void => {
     const raw = message as unknown as Json
     if (isId(raw.id) && raw.method === undefined && ('result' in raw || 'error' in raw)) {
@@ -467,11 +398,9 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
     write(message)
   }
-  // SDK error text can hold request headers (the bearer token): log only its kind.
   transport.onerror = (error: Error): void => { if (!stopped && !(error instanceof AdapterFailure)) log(`the transport reported a ${error.name}`) }
   await transport.start()
 
-  /** Map a failed send to the error line of each pending id. */
   function sendFailed(exchange: Exchange, error: unknown): void {
     if (exchange.abort.signal.aborted || stopped) return
     if (error instanceof AdapterFailure) {
@@ -481,7 +410,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
     const data = isObject(error) && isObject((error as { data?: unknown }).data) ? (error as { data: Json }).data : undefined
     const status = typeof data?.status === 'number' ? data.status : undefined
-    // A full body of another status: relay its JSON-RPC messages; an error with id null answers each pending id.
     if (typeof data?.text === 'string') {
       let parsed: unknown
       try { parsed = JSON.parse(data.text) } catch { parsed = undefined }
@@ -520,7 +448,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
         onRequestStreamEnd: () => { exchange.endStream() },
         headers: { [EXCHANGE_HEADER]: name },
       })
-      // The SDK may schedule a resumption instead of ending the stream; the adapter never resumes, so give it 1 s.
       if (exchange.sse) await Promise.race([exchange.streamEnd, exchange.bodyDone.then(() => sleep(1000, undefined))])
       if (exchange.abort.signal.aborted || stopped) return
       if (exchange.cut) failAll(exchange, (id) => adapterError(id, 'outcome-unknown'))
@@ -533,7 +460,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     }
   }
 
-  /** A `notifications/cancelled` for a pending id settles it with no line, and aborts its POST when nothing else waits. */
   function cancel(message: unknown): void {
     if (!isObject(message) || message.method !== 'notifications/cancelled' || !isObject(message.params)) return
     const requestId = message.params.requestId
@@ -566,9 +492,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
       return
     }
     cancel(message)
-    // Replies come back on one shared stream of messages, so an id may be pending on one POST only (JSON-RPC: unique ids).
-    // The error for a duplicate has id null: with its own id, the client would settle its first request with it. In a
-    // batch, nothing is sent, and each other request of the batch gets its own error, so no id waits forever.
     const requests = requestsOf(message)
     const duplicates = requests.filter(item => pendingIds.has(idKey(item.id)))
     if (duplicates.length > 0) {
@@ -588,7 +511,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
     stopAll.abort()
     void transport.close().catch(() => undefined)
     lines.reader?.close()
-    // An empty write calls back after each earlier write went to the OS; a pipe on macOS writes later, not at once.
     const flushed = stdout.destroyed || stdout.writableEnded
       ? Promise.resolve()
       : new Promise<void>((done) => {
@@ -607,7 +529,6 @@ export async function runAdapter(io: AdapterIo): Promise<number> {
   return finished
 }
 
-/** True when this file is the process entry (`node lib/adapter.js` or the fixed path script). */
 function isEntry(): boolean {
   const entry = process.argv[1]
   if (entry === undefined) return false

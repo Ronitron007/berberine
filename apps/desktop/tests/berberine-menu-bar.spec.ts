@@ -1,4 +1,3 @@
-/** The macOS menu bar and its panel (main_widget.menu_bar, main_widget.panel), with fakes of Electron and electron-menubar. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
@@ -7,14 +6,12 @@ const fake = await vi.hoisted(async () => {
   const menus: Array<{ items: Array<{ label?: string; type?: string; click?: () => void }> }> = []
   class FakeTray extends EventEmitter {
     destroyed = false
-    /** The menu of `setContextMenu`. On macOS, a Tray with this menu shows it at a left click and emits no click. */
     menu: unknown = null
     popUps = 0
     readonly destroy = vi.fn(() => { this.destroyed = true })
     readonly setContextMenu = vi.fn((menu: unknown) => { this.menu = menu })
     constructor(readonly image: unknown) { super(); trays.push(this) }
     isDestroyed() { return this.destroyed }
-    /** A left click of the operator on macOS. */
     leftClick() {
       if (this.menu === null) this.emit('click')
       else this.popUps += 1
@@ -37,7 +34,6 @@ const fake = await vi.hoisted(async () => {
   const menubars: FakeMenubar[] = []
   class FakeMenubar extends EventEmitter {
     window: FakeWindow | undefined
-    /** The clicks of the Tray that toggled the panel, as menubar binds them. */
     toggles = 0
     readonly showWindow = vi.fn(async () => {})
     readonly destroy = vi.fn()
@@ -55,7 +51,6 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
-  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
   nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   Tray: fake.FakeTray,
   nativeImage: {
@@ -84,7 +79,6 @@ function make(extra: { panelLoaded?: () => void; checkForUpdates?: () => void } 
   return { bar, menubar, options }
 }
 
-/** Give the fake menubar its panel, as menubar does before it loads the page. */
 function withPanel(menubar: InstanceType<typeof fake.FakeMenubar>) {
   const panel = new fake.FakeWindow()
   menubar.window = panel
@@ -137,8 +131,6 @@ describe('the macOS menu bar (main_widget.menu_bar)', () => {
     const late = make()
     vi.advanceTimersByTime(START_DEADLINE_MS)
     expect(late.options.failed).toHaveBeenCalledOnce()
-    // main_widget.menu_bar.start: `before-load` comes after the click and the menu of the icon. menubar emits `ready`
-    // only after a first load that ends, so a first load that fails or stops gives no `ready`.
     const started = make()
     withPanel(started.menubar)
     vi.advanceTimersByTime(START_DEADLINE_MS)
@@ -172,7 +164,6 @@ describe('the panel (main_widget.panel)', () => {
     const event = { preventDefault: vi.fn() }
     panel.webContents.emit('will-navigate', event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
-    // skins.surfaces: the fill of the panel is the card colour of the active skin, the light skin here.
     expect(panel.setBackgroundColor).toHaveBeenLastCalledWith('#F4F5F6')
   })
 
@@ -192,7 +183,6 @@ describe('the panel (main_widget.panel)', () => {
     expect(widget.isVisible()).toBe(true)
     expect(hidden.showInactive).not.toHaveBeenCalled()
     expect(panel.showInactive).not.toHaveBeenCalled()
-    // A hide at a loss of focus leaves the focus where it went.
     menubar.emit('after-hide')
     expect(fake.app.hide).toHaveBeenCalledOnce()
   })
@@ -212,7 +202,6 @@ describe('the panel (main_widget.panel)', () => {
     menubar.emit('after-hide')
     expect(widget.focus).toHaveBeenCalledOnce()
     expect(fake.app.hide).not.toHaveBeenCalled()
-    // The next close by a click with no window of the app in focus before it gives the keys to the app before it.
     fake.focused = undefined
     menubar.emit('show')
     panel.visible = true
@@ -232,7 +221,6 @@ describe('the panel (main_widget.panel)', () => {
     fake.focused = widget
     menubar.emit('show')
     panel.visible = true
-    // The operator hides the widget window in the panel (main_widget.window_state).
     widget.visible = false
     bar.tray.emit('click')
     panel.visible = false

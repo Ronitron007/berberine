@@ -1,14 +1,9 @@
-/**
- * Check fixture of `widget.isolation_watchdog` (tools/widgets-watchdog.mjs and the watchdog smoke):
- * a widget whose actions block the host event loop the way a bad agent widget would.
- */
 export const name = 'berberine-widget-watchdog'
 export const inject = ['widgets']
 
-/** Block the event loop for `ms` milliseconds. */
 function busy(ms) {
   const end = Date.now() + ms
-  while (Date.now() < end) { /* the loop is the fault */ }
+  while (Date.now() < end) {}
 }
 
 export function apply(ctx) {
@@ -20,7 +15,6 @@ export function apply(ctx) {
     timeoutMs: 30_000,
     actions: [
       {
-        // A loop with no end in an action: the watchdog must kill the host.
         name: 'spin',
         kind: 'query',
         handler: function watchdogSpin() {
@@ -28,8 +22,6 @@ export function apply(ctx) {
         },
       },
       {
-        // safe_host.watchdog: a loop after an await. The running slot holds 0, and the store names this widget.
-        // With the native module, the innermost frame is in this file: a widget stall.
         name: 'spinAfterAwait',
         kind: 'query',
         handler: async function watchdogSpinAfterAwait() {
@@ -38,8 +30,6 @@ export function apply(ctx) {
         },
       },
       {
-        // safe_host.watchdog: host work that this widget awaits holds the event loop. Its timer has the store of
-        // this widget, but its frames are host code. The watchdog must not blame this widget.
         name: 'awaitHost',
         kind: 'query',
         handler: async function watchdogAwaitHost(args) {
@@ -48,9 +38,6 @@ export function apply(ctx) {
         },
       },
       {
-        // as_host_guard_bypass: this widget is not built in, so each path to widgetRecords.asHost must refuse it. With
-        // `loop`, a refused call runs the loop here, in the call of this widget: the watchdog blames it by its slot.
-        // A path that let it in would run the loop as host code, with no widget in the slot.
         name: 'asHost',
         kind: 'query',
         handler: function watchdogAsHost(args) {
@@ -77,7 +64,6 @@ export function apply(ctx) {
         },
       },
       {
-        // A stall shorter than the threshold: the provisional record comes and goes, and the host lives.
         name: 'stall',
         kind: 'query',
         handler: function watchdogStall(args) {
@@ -86,7 +72,6 @@ export function apply(ctx) {
         },
       },
       {
-        // CPU work of a fixed size, with no clock in the loop. A suspend in the middle does not shorten it.
         name: 'work',
         kind: 'query',
         handler: function watchdogWork(args) {
@@ -98,8 +83,6 @@ export function apply(ctx) {
         },
       },
       {
-        // A stall past a quarter of the threshold, then fast allocation until V8 aborts out of memory.
-        // Only the provisional record can blame this end. Run the host with a small --max-old-space-size.
         name: 'alloc',
         kind: 'query',
         handler: function watchdogAlloc() {

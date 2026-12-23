@@ -1,9 +1,3 @@
-/**
- * The action calls of a page (`reuse.call`): `useCall()` of @berberine/widget-kit with a stub tool provider, and in a page
- * that the core mounts. Each answer has one shape, and no call throws. `useToolProvider()` gives the tools of the same
- * CallProvider (composable_slot S1, unit slot.kit).
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { CallProvider, mountWidget, useCall, useToolProvider } from '@berberine/widget-kit'
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -18,10 +12,6 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-/**
- * What `hook` gives a component inside `<CallProvider tools={tools}>`, or with `tools` undefined, in no CallProvider.
- * `thrown` is the error of a component that threw: `act` throws it again.
- */
 function hookIn(hook, tools) {
   const seen = {}
   const Control = () => {
@@ -36,9 +26,7 @@ function hookIn(hook, tools) {
   }
   return seen
 }
-/** The call function that a component inside a CallProvider gets. */
 const callOf = (tools) => hookIn(useCall, tools).got
-/** A tool provider of one answer. `asked` holds the calls. */
 const provider = (answer, asked = []) => ({ callTool: (input) => {
   asked.push(input)
   return typeof answer === 'function' ? answer() : Promise.resolve(answer)

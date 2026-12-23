@@ -1,18 +1,9 @@
-/**
- * The races of an operator choice that waits for the Host (window_manager.route, window_manager.one_state), with fakes of
- * Electron and of the Host. The TLA+ model `window_state` found them: the rules MirrorConverges and RemoveForgets
- * (`docs/tasks/wm-choice-races.md`). The Host holds each answer of `POST /api/widget-windows/<slug>` until the check
- * gives it, so a check sets the order of the frames and the answers. The last part checks Close of a dock item
- * (dock.window.menu), which calls the action turnOff of main on the same Host.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const fake = await vi.hoisted(async () => {
   const { EventEmitter } = await import('node:events')
   const windows: FakeWindow[] = []
-  /** The controls that the windows give the bars: the window button of the header calls `minimise`. */
   const bar: { controls: { minimise: (slug: string) => void } | undefined } = { controls: undefined }
-  /** What the windows give the dock: the owner of its menu, and the slugs of its items. */
   const dock: { owner: { turnOff: (slug: string) => void } | undefined; slugs: string[] } = { owner: undefined, slugs: [] }
   class FakeView {
     readonly webContents = Object.assign(new EventEmitter(), {
@@ -32,9 +23,7 @@ const fake = await vi.hoisted(async () => {
   class FakeWindow extends EventEmitter {
     visible = false
     destroyed = false
-    /** The count of showInactive calls: a hidden window that shows for a moment counts one. */
     shows = 0
-    /** The count of focus calls: an open that takes the keys of the operator counts one. */
     focuses = 0
     readonly contentView = { addChildView: () => {} }
     readonly webContents = new EventEmitter()
@@ -72,7 +61,6 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
-  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
   nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   WebContentsView: fake.FakeView,
@@ -93,7 +81,6 @@ vi.mock('../src/berberine-window-bar.ts', async importOriginal => ({
   },
 }))
 
-// The dock has its own spec (berberine-dock.spec.ts).
 vi.mock('../src/berberine-dock.ts', () => ({
   WidgetDock: class {
     constructor(owner: { turnOff: (slug: string) => void }) { fake.dock.owner = owner }
@@ -108,14 +95,12 @@ const SLUG = 'raced'
 const DATA = { layer: 'top', locked: false, width: 320, height: 300, resizable: false, minimised: false, chosen: [] }
 
 type Answer = 'stored' | 'no-window' | 'turned-off' | 'change-failed'
-/** The body of each answer. An action that refuses gives HTTP 200 with `ok` false in its result, as the route of main. */
 const BODIES: Record<Answer, object> = {
   'stored': { ok: true },
   'no-window': { ok: false, error: { code: 'no-window', message: 'not live' } },
   'turned-off': { ok: true, result: { ok: true, slug: 'raced', rows: [] } },
   'change-failed': { ok: true, result: { ok: false, code: 'change-failed', message: 'the row did not change' } },
 }
-/** The Host: its stream, each body of a POST, and the answer of each POST that waits for the check. */
 const host: { stream: ReadableStreamDefaultController<Uint8Array> | undefined; paths: string[]; posts: unknown[]; answers: ((answer: Answer) => void)[] } = {
   stream: undefined,
   paths: [],
@@ -128,19 +113,16 @@ function push(frame: object): void {
   host.stream?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(frame)}\n\n`))
 }
 
-/** A `window` frame of the slug with the state `minimised`. */
 function windowFrame(minimised: boolean): object {
   return { type: 'window', slug: SLUG, window: { ...DATA, minimised } }
 }
 
-/** Give the answer of the oldest POST that waits. */
 function answer(value: Answer): void {
   const give = host.answers.shift()
   if (give === undefined) throw new Error('no POST waits for an answer')
   give(value)
 }
 
-/** The windows, a few turns of the event loop later: each frame and answer before this call has its effect. */
 async function settled(): Promise<void> {
   await new Promise((resolve) => { setTimeout(resolve, 30) })
 }
@@ -170,7 +152,6 @@ async function start(): Promise<InstanceType<typeof fake.FakeWindow>> {
   return fake.windows.at(-1)!
 }
 
-/** The window button in the header of the window of the slug. */
 function minimiseChosen(): void {
   fake.bar.controls?.minimise(SLUG)
 }
@@ -198,7 +179,6 @@ describe('an operator choice that waits for the Host', () => {
     minimiseChosen()
     await vi.waitFor(() => { expect(host.posts).toEqual([{ minimised: true }]) })
     expect(window.visible).toBe(false)
-    // The Host stored the Minimise, then an Open of main landed. Both frames come before the answer of the POST.
     push(windowFrame(true))
     push(windowFrame(false))
     await settled()
@@ -242,7 +222,6 @@ describe('an operator choice that waits for the Host', () => {
     await vi.waitFor(() => { expect(host.posts).toEqual([{ minimised: true }]) })
     push({ type: 'removed', slug: SLUG })
     await vi.waitFor(() => { expect(fake.windows[0]?.destroyed).toBe(true) })
-    // The entry ended, so the route refuses the POST, and the choice would wait.
     answer('no-window')
     await settled()
     push({ type: 'added', slug: SLUG, window: DATA })
@@ -259,7 +238,6 @@ describe('an operator choice that waits for the Host', () => {
     push({ type: 'removed', slug: SLUG })
     push({ type: 'added', slug: SLUG, window: DATA })
     await vi.waitFor(() => { expect(fake.windows[1]?.visible, 'the new widget shows').toBe(true) })
-    // The operator minimises the new window while the send of the old widget waits for its answer.
     minimiseChosen()
     expect(fake.windows[1]?.visible).toBe(false)
     answer('stored')
@@ -337,7 +315,6 @@ describe('a Minimise and an Open by an agent (window_manager.agent_minimise)', (
 })
 
 describe('Close of a dock item (dock.window.menu)', () => {
-  /** The window of the slug, minimised, with its item in the dock. */
   async function docked(): Promise<InstanceType<typeof fake.FakeWindow>> {
     const window = await start()
     push(windowFrame(true))
@@ -358,7 +335,6 @@ describe('Close of a dock item (dock.window.menu)', () => {
     expect(window.destroyed).toBe(true)
     expect(host.posts).toHaveLength(1)
     expect(console.warn).not.toHaveBeenCalled()
-    // Turn on of the panel: the record kept the Minimise, so the widget comes back in the dock.
     push({ type: 'added', slug: SLUG, window: { ...DATA, minimised: true } })
     await vi.waitFor(() => { expect(fake.dock.slugs).toEqual([SLUG]) })
     expect(fake.windows[1]?.visible).toBe(false)

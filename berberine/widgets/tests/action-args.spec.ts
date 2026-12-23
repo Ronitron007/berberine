@@ -1,4 +1,3 @@
-/** The args of an action for an agent (`agent_fixes.describe`, `agent_fixes.ignored`), against real zod schemas. */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { argsJsonSchema, ignoredFields } from '../src/action-args.ts'

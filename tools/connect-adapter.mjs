@@ -1,20 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of the stdio adapter berberine-mcp (connect.adapter). It boots the CLI host (web profile) on a free
- * loopback port with a temp home and runs `node berberine/mcp/lib/adapter.js --app test-app`:
- * process A: tools/list gives widget_list; mcpSettings.lastRequests()['test-app'] is absent before and a time after;
- * a legacy initialize + notifications/initialized and a modern server/discover answer; after a host restart with a new
- * nonce, tools/list works on the same adapter; stdin end exits 0; stdout held only the answer lines and one notice.
- * agent_fixes.app: initialize gives tools.listChanged true. The first host gives no notifications/tools/list_changed, and
- * the host after the restart gives one, before the answer of id 2.
- * first_run.connect.seen: the time of 'test-app' just before the restart is the same time after the restart, on the same
- * DSH_HOME; a tools/list with --app berberine-check gets no time.
- * process B: a fake server with a wrong proof gets zero /mcp POSTs and id 3 gets -32001. No --app exits 2.
- * process C (turn_delivery.acceptance): a widget_await of 45 s with no change gives timeout; a notifications/cancelled
- * during a second wait brings the listener count of the host back; a SIGKILL of the host during a wait gives
- * outcome-unknown, and after the host starts again the same cursor gives reset.
- * Prints `connect-adapter: pass` and exits 0 only when every check passes. Needs `corepack pnpm run build:artifacts` first.
- */
 import { spawn } from 'node:child_process'
 import { createWriteStream, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
@@ -28,7 +12,6 @@ import { pinnedExpression } from './in-host.mjs'
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const BIN = join(ROOT, 'apps/cli/lib/bin.js')
 const ADAPTER = join(ROOT, 'berberine/mcp/lib/adapter.js')
-/** The send budget of one adapter message: the kill case kills the host after it. */
 const { SEND_BUDGET_MS } = await import(pathToFileURL(ADAPTER).href)
 const work = await mkdtemp(join(process.env.CONNECT_ADAPTER_TMP ?? tmpdir(), 'connect-adapter-'))
 const home = join(work, 'home')
@@ -62,8 +45,6 @@ async function until(what, test, ms = 30_000) {
     await sleep(50)
   }
 }
-
-// ---- inspector: the Loader lookup of tools/widgets-runtime.mjs ----
 
 function cdpSession(url) {
   return new Promise((resolve, reject) => {
@@ -115,7 +96,6 @@ async function connectInspector(inspectPort) {
     functionDeclaration: 'function () { if (this.length !== 1) throw new Error("Loader instances " + this.length); globalThis.__mcpCheck = { loader: this[0] } }',
   })
   return {
-    /** Evaluate an async function body in the host; `mc` is the check scratch object. */
     async run(body) {
       const reply = await session.send('Runtime.evaluate', { expression: pinnedExpression(`(async (mc) => { ${body} })(globalThis.__mcpCheck)`), awaitPromise: true, returnByValue: true })
       return reply.result.value
@@ -168,10 +148,8 @@ function adapter(env, args = ['--app', 'test-app']) {
 }
 const parsed = (a) => a.lines.map((line) => { try { return JSON.parse(line) } catch { return { unparsable: line } } })
 const answerOf = (a, id) => parsed(a).find((m) => m.id === id)
-/** The places of the `notifications/tools/list_changed` lines of an adapter (agent_fixes.app). */
 const noticesOf = (a) => parsed(a).flatMap((m, at) => m.method === 'notifications/tools/list_changed' ? [at] : [])
 
-/** agent_fixes.app: the lines of an adapter that served a host, a restart, and the request of id 2 to the next host. */
 function noticeCheck(a) {
   const notices = noticesOf(a)
   check('agent_fixes.app: the host after the restart gives one tools/list_changed, before the answer of id 2',
@@ -189,7 +167,6 @@ const LAST = `
 `
 
 async function main() {
-  // No --app: usage, exit 2.
   const bare = adapter({ BERBERINE_HOME: home, DSH_HOME: home }, [])
   check('no --app exits 2', (await bare.exit) === 2 && bare.lines.length === 0)
 
@@ -217,11 +194,9 @@ async function main() {
   const discover = await until('server/discover', () => answerOf(a, 11))
   check('modern server/discover answers', discover.result !== undefined, JSON.stringify(discover).slice(0, 200))
   check('agent_fixes.app: the first host of a connection gives no tools/list_changed', noticesOf(a).length === 0, a.lines.join('\n').slice(0, 300))
-  // The calls above came within 60 s of the first write, so only the write at the stop of the host keeps this time.
   const stopped = (await inspector.run(LAST))['test-app']
   inspector.close()
 
-  // Restart the host on the same home: new nonce, the same adapter works.
   host.kill('SIGTERM')
   await new Promise((done) => host.once('exit', done))
   inspectPort = await freePort()
@@ -247,7 +222,6 @@ async function main() {
   check('stdin end -> exit 0', (await a.exit) === 0)
   noticeCheck(a)
 
-  // Process B: a wrong proof gets no /mcp POST.
   let mcpPosts = 0
   const fake = createHttpServer((req, res) => {
     if (req.url === '/mcp/token') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ token: 'tok', proof: '0'.repeat(64) })); return }
@@ -269,16 +243,10 @@ async function main() {
   host = await heldChecks(host, port, inspectPort)
 }
 
-/** turn_delivery.tool: the largest `timeoutMs` of `widget_await`. */
 const HELD_MS = 45_000
-/**
- * A live slug and a filter that no record of the check matches: nothing changes the program of `sample`. A slug with no
- * live widget gives unknown-widget (`turn_delivery.tool.slugs`).
- */
 const QUIET_SLUG = 'sample'
 const QUIET_KINDS = ['program']
 
-/** The listener count of the service `widgets` in the host (`listening()`), as `awaitPart` of tools/widgets-mcp.mjs reads it. */
 const LISTENING = `
   if (mc.w === undefined) {
     mc.wFiber = mc.loader.ctx.plugin({ name: 'connect-adapter-listening', inject: ['widgets'], apply(ctx) { mc.w = ctx.widgets } })
@@ -287,19 +255,12 @@ const LISTENING = `
   return mc.w.listening()
 `
 
-/** The JSON body of a tools/call result line. */
 function toolBody(line) {
   const result = line?.result
   if (result?.structuredContent !== undefined) return result.structuredContent
   try { return JSON.parse(result?.content?.[0]?.text ?? 'null') } catch { return null }
 }
 
-/**
- * turn_delivery.acceptance, the rows of the stdio adapter with a CLI host: a wait of 45 s with no change gives timeout,
- * a cancel on stdin ends the wait in the host, and a kill of the host during a wait gives outcome-unknown, then reset
- * for the same cursor after the host starts again. The first two run at the same time.
- * @returns the host that runs at the end.
- */
 async function heldChecks(host, port, inspectPort) {
   const env = { BERBERINE_HOME: home, DSH_HOME: home }
   const c = adapter(env)
@@ -318,7 +279,6 @@ async function heldChecks(host, port, inspectPort) {
     const idle = await listening()
     const since = await cursor()
 
-    // A wait of 45 s with no change, and a cancel on stdin during a second wait, at the same time.
     const started = Date.now()
     const waitId = call('widget_await', { since, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: HELD_MS })
     const waitAnswer = answer(waitId, HELD_MS + 30_000).then((line) => ({ line, ms: Date.now() - started }))
@@ -338,17 +298,14 @@ async function heldChecks(host, port, inspectPort) {
       afterCancel === idle + 1 && settled === idle && answerOf(c, cancelId) === undefined,
       JSON.stringify({ idle, afterCancel, settled, cancelled: answerOf(c, cancelId) }))
 
-    // A kill of the host during a wait.
     const killSince = await cursor()
     const killId = call('widget_await', { since: killSince, slugs: [QUIET_SLUG], kinds: QUIET_KINDS, timeoutMs: HELD_MS })
     await heldUntil(idle + 1)
-    // The kill lands after the send budget, so an adapter that gives outcome-unknown only inside the budget fails.
     await sleep(SEND_BUDGET_MS + 1000)
     inspector.close()
     host.kill('SIGKILL')
     await new Promise((done) => { if (host.exitCode !== null || host.signalCode !== null) done(); else host.once('exit', done) })
     const killed = await answer(killId, 15_000)
-    // The case starts the host again before the next case.
     inspectPort = await freePort()
     host = await startHost(port, inspectPort)
     inspector = await connectInspector(inspectPort)

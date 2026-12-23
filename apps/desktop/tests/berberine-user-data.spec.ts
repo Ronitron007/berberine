@@ -1,7 +1,3 @@
-/**
- * rename.migration: berberine has its own Electron user data folder, so the app before the rename never holds its
- * single-instance lock. The first start copies the desktop settings of the shared folder.
- */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +7,6 @@ import { useBerberineUserData, type UserDataApp } from '../src/berberine-user-da
 const folders: string[] = []
 afterEach(() => { for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true }) })
 
-/** An app with the shared user data folder of the package name in a temporary app data folder. */
 function fakeApp(switches: string[] = []): UserDataApp & { appData: string; paths: Map<string, string> } {
   const appData = realpathSync(mkdtempSync(join(tmpdir(), 'brne-user-data-')))
   folders.push(appData)
@@ -45,7 +40,6 @@ describe('rename.migration: the user data folder', () => {
     expect(readFileSync(join(own, 'keybindings.json'), 'utf8')).toBe('{"keys":[]}')
     expect(existsSync(join(own, 'SingletonLock'))).toBe(false)
 
-    // A later start keeps the settings of berberine.
     writeFileSync(join(own, 'desktop', 'settings.json'), '{"version":2}')
     const next = fakeApp()
     next.paths.set('appData', app.appData)

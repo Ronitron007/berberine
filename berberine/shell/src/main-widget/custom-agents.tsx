@@ -1,11 +1,3 @@
-/**
- * The custom agents of the Connect tab (`first_run.agents.custom`): one row for each custom agent, and the row Other MCP
- * agent, which is always last. A custom agent has no writer. The row shows its entry in two forms, the JSON of
- * `mcpServers` and the command line, each with a Copy button. A copy in the row Other MCP agent is the approval of the
- * operator: after the copy, the page calls `addCustomAgent` of main, which keeps the agent in its record. Forget calls
- * `forgetCustomAgent`, which removes the row and the record, and not the config of the agent.
- * @module @berberine/shell/main-widget/custom-agents
- */
 import { useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '../ui/button.tsx'
@@ -15,21 +7,14 @@ import type { AdapterCheck, CustomAgent, CustomAgentsPart } from './schema.ts'
 import { CallError, CopyButton, SectionProblem } from './settings.tsx'
 import { WaitingHelp } from './wait-check.tsx'
 
-/** The most characters of the ID of a custom agent. It is `CUSTOM_ID_MAX` of main. */
 export const CUSTOM_ID_MAX = 48
 
-/** The agent name of the check of the adapter (`first_run.connect.check`). A custom agent can not take it. */
 const CHECK_AGENT = 'berberine-check'
 
-/**
- * The ID of a custom agent: the name in lower case, with each run of characters other than `a-z` and `0-9` as one `-`.
- * A `-` at the start or at the end goes away. It is `customAgentId` of main, which keeps the record.
- */
 export function customAgentId(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/gu, '-').replace(/^-|-$/gu, '')
 }
 
-/** Why the ID can not be used, or undefined when it can. `namedIds` are the IDs of the named agents. */
 export function customIdProblem(id: string, namedIds: readonly string[]): string | undefined {
   if (id.length === 0) return 'The name needs at least one letter or digit.'
   if (id.length > CUSTOM_ID_MAX) return `The ID has more than ${String(CUSTOM_ID_MAX)} characters. Give a shorter name.`
@@ -37,28 +22,22 @@ export function customIdProblem(id: string, namedIds: readonly string[]): string
   return undefined
 }
 
-/** `text` as one word of a shell command line. */
 const shellWord = (text: string): string => /^[\w./~+-]+$/u.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`
 
-/** The two forms of the entry of a custom agent (`first_run.agents.custom`): the JSON of `mcpServers`, and the command line. */
 export function customForms(adapterPath: string, id: string): { json: string, command: string } {
   const json = JSON.stringify({ mcpServers: { berberine: { command: adapterPath, args: ['--app', id] } } }, null, 2)
   return { json, command: `${shellWord(adapterPath)} --app ${id}` }
 }
 
-/** The step that a custom agent needs after the copy of its entry. berberine has no writer for it, so the step is general. */
 export const CUSTOM_AFTER_ADD = 'Restart the agent, or reload its MCP servers, so that it reads the new entry.'
 
-/** A custom agent is Connected after a call at or after its add, else it waits for the first call. */
 export const customConnected = (agent: CustomAgent): boolean => agent.lastRequestAt !== undefined && agent.lastRequestAt >= agent.addedAt
 
-/** first_run.agents.search: the custom agents whose name or ID has `query`, with case ignored, in the order of the record. */
 export function customRows(agents: readonly CustomAgent[], query: string): CustomAgent[] {
   const needle = query.trim().toLowerCase()
   return needle === '' ? [...agents] : agents.filter((agent) => agent.name.toLowerCase().includes(needle) || agent.id.includes(needle))
 }
 
-/** The two forms, each with its Copy button. `onCopy` runs after a copy that worked. */
 function Forms({ adapterPath, id, onCopy }: { adapterPath: string, id: string, onCopy?: () => void }) {
   const { json, command } = customForms(adapterPath, id)
   const copied = onCopy === undefined ? {} : { onCopy }
@@ -76,14 +55,8 @@ function Forms({ adapterPath, id, onCopy }: { adapterPath: string, id: string, o
   )
 }
 
-/** What a custom row needs to show the help of a wait (`first_run.connect.check`): the clock, the answer of the query, and the last check. */
 export interface WaitContext { now: number, base: unknown, check: AdapterCheck | undefined }
 
-/**
- * One custom agent: its state, its two forms, its last call, and Forget. While it waits for the first call, it shows the
- * help of `wait-check.tsx`, with the time of its add as the start of the wait. With no `wait`, the row does not show the
- * help: the step Connect of the wizard shows it under the row.
- */
 export function CustomAgentRow({ agent, adapterPath, refresh, lastCall, wait }: {
   agent: CustomAgent, adapterPath: string, refresh: () => void, lastCall: (at: number) => string, wait?: WaitContext
 }) {
@@ -123,10 +96,6 @@ export function CustomAgentRow({ agent, adapterPath, refresh, lastCall, wait }: 
   )
 }
 
-/**
- * The row Other MCP agent: a name field, and the two forms of its ID. A copy keeps the agent, and `onKept` gets its ID:
- * the setup wizard then follows the row of that agent.
- */
 export function OtherAgentRow({ adapterPath, namedIds, refresh, onKept }: { adapterPath: string, namedIds: readonly string[], refresh: () => void, onKept?: (id: string) => void }) {
   const call = useCall()
   const [name, setName] = useState('')
@@ -155,10 +124,6 @@ export function OtherAgentRow({ adapterPath, namedIds, refresh, onKept }: { adap
   )
 }
 
-/**
- * The rows of the custom agents that match `query`, then the row Other MCP agent, which the search never hides. They go
- * in the list of the named agents.
- */
 export function CustomAgentsView({ part, namedIds, query, refresh, now, base, lastCall }: {
   part: CustomAgentsPart, namedIds: readonly string[], query: string, refresh: () => void, now: number, base: unknown, lastCall: (at: number) => string
 }) {

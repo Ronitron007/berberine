@@ -1,4 +1,3 @@
-/** A shared palette drives a second widget through the same mutations a page calls. */
 export async function subscriptions(host, check) {
   const result = await host.inspector.run(`
     let w

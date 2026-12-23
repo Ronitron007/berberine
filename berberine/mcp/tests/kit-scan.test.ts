@@ -1,11 +1,8 @@
-// The scan at install (spec `kit_matching`, S1-S5, section 3) on a fixture catalog with the rules of section 3. Unit 2
-// runs the same rows on the real dist/parts.json. Run: corepack pnpm exec vitest run --root berberine/mcp
 import { describe, expect, it } from 'vitest'
 import { MAX_TSX_BYTES } from '../src/kit-scan.ts'
 import type { CompiledRule, ElementRef, PartsCatalog } from '../src/kit-types.ts'
 import { corpusScore, RULE_ROWS, scanWith, view } from './kit-cases.ts'
 
-/** The `@match-rule` tags of section 3, one string for each rule. */
 const RULES: Record<string, string[]> = {
   'button': ['tag=button + attr=!aria-pressed + attr=!data-active + attr=!role + notInside=role:tablist,role:group'],
   'toggle': ['tag=button + attr=aria-pressed + notInside=role:group,role:tablist', 'tag=button + attr=data-active + notInside=role:group,role:tablist'],
@@ -19,7 +16,6 @@ const RULES: Record<string, string[]> = {
   'checkbox': ['tag=input + type=checkbox'],
   'number-input': ['tag=input + type=number'],
   'date-picker': ['tag=input + type=date'],
-  // `attr=!role` is not in section 3: without it, <input role="slider"> gives input.tsx too. Unit 2 must add it.
   'input': ['tag=input + type=!hidden,checkbox,radio,range,number,date,file + attr=!role'],
   'switch': ['role=switch'],
   'alert': ['role=alert'],
@@ -35,7 +31,6 @@ const RULES: Record<string, string[]> = {
 
 const ref = (text: string): ElementRef => text.startsWith('role:') ? { kind: 'role', value: text.slice(5) } : { kind: 'tag', value: text }
 
-/** The compiled form that Unit 2 writes into dist/parts.json. */
 function compile(text: string): CompiledRule {
   const rule: CompiledRule = {}
   for (const condition of text.split(' + ')) {

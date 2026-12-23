@@ -1,4 +1,3 @@
-/** The sends of the operator choices of the widget windows (window_manager.route), with a fake of Electron. */
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
@@ -12,7 +11,6 @@ const { DesktopWidgetWindows } = await import('../src/berberine-windows.ts')
 
 type Outcome = 'stored' | 'refused' | 'later'
 interface Target { url: string; cookie: string }
-/** The parts of the windows module that the sends use. */
 interface Sends {
   target: Target | undefined
   listed: Set<string>
@@ -34,7 +32,6 @@ describe('a choice that waits for the Host', () => {
       return sent.length === 1 ? new Promise<Outcome>((resolve) => { release = resolve }) : Promise.resolve<Outcome>('stored')
     })
     windows.flush('sample')
-    // The next Host is ready while the send to the old Host is in progress. Its hello finds that send.
     windows.target = { url: 'http://127.0.0.1:2/', cookie: 'new' }
     windows.flush('sample')
     expect(sent).toEqual(['http://127.0.0.1:1/'])

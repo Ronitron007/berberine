@@ -1,14 +1,3 @@
-/**
- * Promote an already-uploaded release in Cloudflare R2 to live pointers (`updates/`) and record an immutable audit event,
- * or roll back `updates/` to an earlier archived build under `releases/<version>/b<build>/`.
- *
- * Usage (promote):
- *   node tools/promote-release-r2.mjs --receipt <file> --changelog <file> [--origin https://dl.berberine.app]
- *     [--stage] [--run-id <id>] [--run-attempt <n>] [--run-url <url>] [--actor <name>] [--write-release-notes <file>]
- *
- * Usage (rollback):
- *   node tools/promote-release-r2.mjs --rollback --version <semver> --build <int> [--reason <text>] [--actor <name>]
- */
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -55,7 +44,6 @@ function validateReceipt(receipt) {
   return receipt
 }
 
-/** Format `stable-mac.yml` / `latest-mac.yml` for electron-updater's GenericProvider with absolute R2 URLs. */
 export function buildMacUpdateFeedYaml({ version, zipUrl, zipSha512, zipSize, releasedAt }) {
   return yaml.dump({
     version,
@@ -66,7 +54,6 @@ export function buildMacUpdateFeedYaml({ version, zipUrl, zipSha512, zipSize, re
   }, { lineWidth: -1, noRefs: true })
 }
 
-/** Merge the newly promoted release with existing `updates/releases.json` entries, newest first. */
 export function mergeReleasesList(existing, currentEntry) {
   const retained = Array.isArray(existing)
     ? existing.filter(item => item && typeof item === 'object' && item.version !== currentEntry.version)
@@ -74,7 +61,6 @@ export function mergeReleasesList(existing, currentEntry) {
   return [currentEntry, ...retained]
 }
 
-/** Render a concise Markdown body for the lightweight GitHub Release record. */
 export function formatGitHubReleaseNotes({ manifest, receipt, eventKey }) {
   return [
     `## What's changed`, '', manifest.notes, '',
@@ -170,7 +156,6 @@ async function writePromotionObjects(config, { releasePrefix, feedYaml, latestJs
   ]
 }
 
-/** Promote a verified release build in R2 and write immutable archive + audit records. */
 export async function promoteRelease({
   receiptPath, changelogPath, origin = DEFAULT_ORIGIN, stage = false,
   runId = undefined, runAttempt = undefined, runUrl = undefined, actor = undefined,
@@ -216,7 +201,6 @@ export async function promoteRelease({
   return summary
 }
 
-/** Roll back live `updates/` pointers to an already-archived immutable build and append an audit event. */
 export async function rollbackRelease({
   version, build, origin = DEFAULT_ORIGIN, reason = undefined, actor = undefined,
   now = () => new Date().toISOString(), eventSuffix = () => randomBytes(4).toString('hex'),

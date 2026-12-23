@@ -1,5 +1,3 @@
-// Handler-level tests for Kit Matching tools (spec `kit_matching`, S1, S6, S7, S8, S11).
-// Run: corepack pnpm exec vitest run --root berberine/mcp tests/kit-tools.test.ts
 import type { CallToolResult, StandardSchemaWithJSON } from '@modelcontextprotocol/server'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -25,7 +23,6 @@ const ABSENT: KitMatchingSetting = { file: '/tmp/s.json', set: false, askFirst: 
 const NEEDS = ['file tabs with rename', 'audio scrubber', 'code editor', 'date picker', 'confirmation button']
 const PARTS = ['closable-tabs', 'player-bar', 'code-editor', 'date-picker', 'confirm-button']
 const OPENUI_MUTANT = process.env.GUIDE_MUTANT === '1'
-// The guide holds the two lines of the program, `Card(` and `Query(`. It holds no other text of the OpenUI guide.
 const OPENUI_TEXT = ['@Run', 'Mutation(', '## Syntax Rules', 'OpenUI', 'ENTIRE response']
 const WIDGET_TYPES = readFileSync(new URL('../widget/widget.d.ts', import.meta.url), 'utf8')
 const LEAK = /\b(parts|brief|needs)\b/i
@@ -258,7 +255,6 @@ describe('kit-tools Codex review fixes', () => {
     for (const [args, design] of [[{ needs: ['a key number'] }, DESIGN_GUIDE], [{ parts: ['stat'] }, undefined]] as const) expect((await h.call(VERSION_A, 'widget_guide', { mode: 'create', ...args })).design).toBe(design)
   })
 
-  // spec `agent_library.guide.one_way`: one way to make a widget, and no OpenUI guide.
   describe('one way to make a widget', () => {
     it('the tools and the modes have no second way', async () => {
       const h = makeHarness()

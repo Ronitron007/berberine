@@ -5,9 +5,7 @@ import { Button } from '@berberine/shell/ui/button.tsx'
 import { TimeText } from '@berberine/shell/ui/time-text.tsx'
 
 const [SECOND, MINUTE, HOUR, DAY] = [1000, 60_000, 3_600_000, 86_400_000]
-/** Half past nine in the morning of a Wednesday, on the clock of the machine. */
 const NOW = new Date(2026, 11, 16, 9, 30, 0).getTime()
-/** The clock of a test. Each test moves it by hand. */
 const clock = { now: NOW, hidden: false }
 const onEnd = fn()
 
@@ -18,7 +16,6 @@ export default {
   beforeEach: () => {
     Object.assign(clock, { now: NOW, hidden: false })
     onEnd.mockClear()
-    // A spy of Storybook reads the clock for its own log, so these two are no spies.
     const { now } = Date
     Date.now = () => clock.now
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => clock.hidden })
@@ -33,14 +30,12 @@ type Story = StoryObj<typeof TimeText>
 const times = () => [...document.querySelectorAll('[data-brne=time-text]')].map((time) => time.textContent)
 const wait = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms) })
 const hide = (hidden: boolean) => { clock.hidden = hidden; document.dispatchEvent(new Event('visibilitychange')) }
-// The words come from the language of the machine, so a test names the count and the unit.
 const ago = (count: number, unit: Intl.RelativeTimeFormatUnit) => new Intl.RelativeTimeFormat(undefined, { style: 'short' }).format(count, unit)
 const just = () => new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(0, 'second')
 const written = (time: number, options: Intl.DateTimeFormatOptions) => new Date(time).toLocaleString(undefined, options)
 const day = { day: 'numeric', month: 'short' } as const
 const hour = { hour: 'numeric', minute: '2-digit' } as const
 
-/** A `<time>` with the whole time for a machine and for the pointer, and no tab stop. */
 export const Default: Story = { play: async ({ canvas }) => {
   const time = canvas.getByText(ago(-3, 'minute'))
   await expect(time).toHaveAttribute('datetime', new Date(NOW - 3 * MINUTE).toISOString())
@@ -58,7 +53,6 @@ export const Relative: Story = { render: list('relative', [-10 * SECOND, -MINUTE
 } }
 export const Clock: Story = { render: list('clock', [-3 * MINUTE, -10 * HOUR, -400 * DAY]), play: async () => {
   await expect(times()).toEqual([written(NOW - 3 * MINUTE, hour), written(NOW - 10 * HOUR, { ...day, ...hour }), written(NOW - 400 * DAY, { ...day, year: 'numeric', ...hour })])
-  // At midnight, the time of this morning gets its day.
   clock.now = new Date(2026, 11, 17).getTime()
   hide(true)
   hide(false)
@@ -69,7 +63,6 @@ export const Countdown: Story = { render: list('countdown', [9 * SECOND, 4 * MIN
   await expect(times()).toEqual(['0:09', '4:59', '1:02:03', '23:59:59', `${unit(2, 'day')} ${unit(3, 'hour')}`, '0:00'])
 } }
 
-/** It wakes when the minute is over, and not before. */
 export const UpdatesItself: Story = { args: { value: NOW - 4 * MINUTE + 80 }, play: async () => {
   await expect(times()).toEqual([ago(-3, 'minute')])
   await wait(200)
@@ -77,7 +70,6 @@ export const UpdatesItself: Story = { args: { value: NOW - 4 * MINUTE + 80 }, pl
   clock.now = NOW + 80
   await waitFor(() => expect(times()).toEqual([ago(-4, 'minute')]))
 } }
-/** Nothing runs in a hidden page. The text is right at once when the page shows again. */
 export const Hidden: Story = { args: { value: NOW - 4 * MINUTE + 80 }, play: async () => {
   hide(true)
   clock.now = NOW + 20 * MINUTE
@@ -86,13 +78,11 @@ export const Hidden: Story = { args: { value: NOW - 4 * MINUTE + 80 }, play: asy
   hide(false)
   await waitFor(() => expect(times()).toEqual([ago(-23, 'minute')]))
 } }
-/** Somebody sets the clock of the machine back while the countdown runs. */
 export const ClockSetBack: Story = { args: { kind: 'countdown', value: NOW + 5 * SECOND - 900 }, play: async () => {
   await expect(times()).toEqual(['0:05'])
   clock.now = NOW - MINUTE
   await waitFor(() => expect(times()).toEqual(['1:05']))
 } }
-/** The laptop goes to another time zone. Each text is made again, also one that has hours until its next change. */
 export const NewZone: Story = { args: { kind: 'clock', value: NOW - 3 * MINUTE }, play: async () => {
   const { getTimezoneOffset, toLocaleString } = Date.prototype
   Object.assign(Date.prototype, { getTimezoneOffset: () => 777, toLocaleString: () => 'The new zone' })
@@ -100,7 +90,6 @@ export const NewZone: Story = { args: { kind: 'clock', value: NOW - 3 * MINUTE }
   hide(false)
   await waitFor(() => expect(times()).toEqual(['The new zone'])).finally(() => { Object.assign(Date.prototype, { getTimezoneOffset, toLocaleString }) })
 } }
-/** Posts that come and go. A test starts to count the timers before the posts are there. */
 function Posts({ value }: { value: number }) {
   const [shown, setShown] = useState(false)
   return (
@@ -110,7 +99,6 @@ function Posts({ value }: { value: number }) {
     </div>
   )
 }
-/** Shows the posts and takes them away, and looks at the open timers of `ms`. */
 const oneTimer = (ms: number): NonNullable<Story['play']> => async ({ canvas }) => {
   const open = new Set<unknown>()
   const { setTimeout: set, clearTimeout: clear } = globalThis
@@ -130,14 +118,10 @@ const oneTimer = (ms: number): NonNullable<Story['play']> => async ({ canvas }) 
     Object.assign(globalThis, { setTimeout: set, clearTimeout: clear })
   }
 }
-/** 40 times share one timer. */
 export const OneTimer: Story = { render: () => <Posts value={NOW - 4 * MINUTE + 41_357} />, play: oneTimer(41_357) }
-/** The text changes in 50 minutes, and the timer still looks each minute: the machine can sleep. */
 export const LooksEachMinute: Story = { render: () => <Posts value={NOW - 3 * HOUR - 10 * MINUTE} />, play: oneTimer(MINUTE) }
-/** It stops at 0:00, and it tells the page one time. */
 export const Ends: Story = { render: function Render() {
   const [ends, setEnds] = useState(0)
-  // A page draws again at the end, and its function is a new one each time.
   return <TimeText kind="countdown" value={NOW + 50} className={`ends-${String(ends)}`} onEnd={() => { onEnd(); setEnds(ends + 1) }} />
 }, play: async () => {
   await expect(times()).toEqual(['0:01'])
@@ -150,13 +134,11 @@ export const Ends: Story = { render: function Render() {
   await expect(times()).toEqual(['0:00'])
   await expect(onEnd).toHaveBeenCalledTimes(1)
 } }
-/** The moment was over before the countdown came into the page. */
 export const EndedBefore: Story = { args: { kind: 'countdown', value: NOW - MINUTE, onEnd }, play: async () => {
   await wait(50)
   await expect(times()).toEqual(['0:00'])
   await expect(onEnd).not.toHaveBeenCalled()
 } }
-/** The host gives a new moment, long after the last change of the text. */
 export const NewValue: Story = {
   render: function Render() {
     const [value, setValue] = useState(NOW - 3 * HOUR)
@@ -169,7 +151,6 @@ export const NewValue: Story = {
     await expect(times()).toEqual([just()])
   },
 }
-/** A value that is no time breaks nothing, and the console tells the agent. */
 export const BadValue: Story = {
   args: { value: 'next Tuesday' },
   beforeEach: () => {

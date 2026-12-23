@@ -1,8 +1,3 @@
-/**
- * The `front` frame of the events route (`agent_fixes.app`): an agent that sets `minimised` false on a window that is on
- * screen brings it above the other windows. The same change by the operator, a page, or a script of the app does not.
- * Run: corepack pnpm exec vitest run --root berberine/widgets
- */
 import type { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { WidgetRecordsService, WindowChange } from '../src/index.ts'
@@ -10,7 +5,6 @@ import { ctx, routes } from './runtime-fixture.ts'
 
 const SLUG = 'sample'
 
-/** Make the changes with a live widget and an open events stream, and give the type of each frame after the `hello`. */
 async function framesOf(change: (records: WidgetRecordsService) => Promise<unknown>): Promise<string[]> {
   let records: WidgetRecordsService | undefined
   await ctx.plugin({
@@ -22,7 +16,6 @@ async function framesOf(change: (records: WidgetRecordsService) => Promise<unkno
     },
   }).await()
   if (records === undefined) throw new Error('the fixture has no widgetRecords')
-  // The defaults of the new widget make one write, so the first change here waits for it and its frame comes first.
   await records.setWindow(SLUG, { locked: false })
   const stream = await routes.get('/api/widgets/events')!.fetch(new Request('http://host/api/widgets/events'))
   await change(records)

@@ -1,10 +1,3 @@
-/**
- * The state rules of a row of the Connect tab of main (spec first_run, parts first_run.connect.drift and
- * first_run.connect.check, unit first_run.check). An entry whose command is not the fixed path shows Needs repair, also
- * after a call of its chat app, with the command that is there now and the button Repair. Repair calls connectApp. A
- * row that waits for 60 s or more shows the button Check the connection and the result of the last check.
- * Run: corepack pnpm exec vitest run --root berberine/shell
- */
 import { act, createElement as h } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'

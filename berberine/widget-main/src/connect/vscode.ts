@@ -1,7 +1,3 @@
-/**
- * VS Code with Copilot (`connect.writers`): the file `~/.copilot/mcp-config.json` of the Copilot harness, key
- * `mcpServers`. The spike `connect.spikes.vscode` has not checked this file on a live app yet.
- */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
 import type { ChatAppWriter, ConnectEnv } from './model.ts'

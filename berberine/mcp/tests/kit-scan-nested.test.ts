@@ -1,5 +1,3 @@
-// JSX nested in an attribute or an expression, and the place of each hint (spec `kit_matching`, S1, S2). Codex review
-// of PR 469 (board post 49). Run: corepack pnpm exec vitest run --root berberine/mcp
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,7 +19,6 @@ const CATALOG: PartsCatalog = {
   },
 }
 
-/** The hints of one file `page/view.tsx` with these lines in its JSX, each line at column 7 from line 4. */
 async function hintsOf(...lines: string[]) {
   const dir = await mkdtemp(join(tmpdir(), 'kit-scan-nested-'))
   await mkdir(join(dir, 'page'))

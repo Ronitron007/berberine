@@ -1,10 +1,5 @@
 import { diff } from "@codemirror/merge";
 
-// berberine `kit_components.content`: the changes that make one text into another, for the CodeEditor. A page uses
-// code-editor.tsx, not this file. `diff` of @codemirror/merge 6.13.0 compares letters. With many small edits, such as a
-// new name in each line, it gives up and replaces almost the whole text, and the cursor of a person goes with it. Thus
-// `diff` first compares whole lines, with one letter for each line.
-
 interface TextChange { from: number; to: number; insert: string }
 
 /** The letters before the surrogates, which `diff` keeps together. With more different lines, two lines share a letter. */

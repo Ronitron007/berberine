@@ -1,4 +1,3 @@
-/** The setup window and the first start (first_run.wizard.window, first_run.wizard.first_start), with a fake of Electron. */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -26,11 +25,9 @@ const fake = await vi.hoisted(async () => {
       this.position = [options.x, options.y]
       windows.push(this)
     }
-    /** The title bar of 28 points makes the outer size taller than the page. */
     getBounds() { return { x: this.position[0], y: this.position[1], width: this.options.width, height: this.options.height + 28 } }
     isDestroyed() { return this.destroyed }
     isMinimized() { return this.minimized }
-    /** The close button of the operator, or a close of Electron main. */
     close() { this.destroyed = true; this.visible = false; this.emit('closed') }
   }
   const dock = { visible: false, show: vi.fn(async () => { dock.visible = true }), hide: vi.fn(() => { dock.visible = false }) }
@@ -42,7 +39,6 @@ const fake = await vi.hoisted(async () => {
 })
 
 vi.mock('electron', () => ({
-  // skins.main_pages: the window fill reads the active skin, and follows the event updated.
   nativeTheme: { shouldUseDarkColors: false, on: () => {}, removeListener: () => {} },
   BrowserWindow: fake.FakeWindow,
   screen: {
@@ -80,7 +76,6 @@ describe('the setup window (first_run.wizard.window)', () => {
     expect(window.options).toMatchObject({ width: SETUP_WIDTH, height: SETUP_HEIGHT, useContentSize: true, resizable: false })
     expect([SETUP_WIDTH, SETUP_HEIGHT]).toEqual([640, 560])
     expect(window.options).not.toHaveProperty('alwaysOnTop')
-    // The second display: 1440 + (1920 - 640) / 2, and (1080 - 588) / 2.
     expect(window.position).toEqual([2080, 246])
     expect(window.webContents.loadURL).toHaveBeenCalledWith(SETUP_URL)
     expect(SETUP_URL).toBe('dsh-app://w-main.widget/widget/setup.html')
@@ -90,7 +85,6 @@ describe('the setup window (first_run.wizard.window)', () => {
     const event = { preventDefault: vi.fn() }
     window.webContents.emit('will-navigate', event)
     expect(event.preventDefault).toHaveBeenCalledOnce()
-    // skins.surfaces: the fill is the card colour of the active skin, the light skin here.
     expect(window.setBackgroundColor).toHaveBeenLastCalledWith('#F4F5F6')
   })
 

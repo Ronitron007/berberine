@@ -1,4 +1,3 @@
-/** Gemini CLI (`first_run.agents.named`): the file `~/.gemini/settings.json`, key `mcpServers`. */
 import { join } from 'node:path'
 import { adapterArgs, jsonWriter } from './common.ts'
 import type { ChatAppWriter, ConnectEnv } from './model.ts'

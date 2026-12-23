@@ -1,12 +1,3 @@
-/**
- * The section Kit matching of the Settings tab (spec `kit_matching`, S10): the switches Ask first and Scan at install.
- * A switch calls `setKitMatching` of main with its own key, shows the answer at once, and then runs `refresh`. A file
- * with no key shows "Not set". Both rows stay in place, and both switches are disabled while a call runs (`moving_target`).
- * The newest press owns the view (`late_result`): the answer of an older call changes nothing, not the wait, not the error,
- * not the value. A read of the settings that was asked before the newest answer can come after it, so the view keeps the
- * newest answer until a read agrees with it, or until each refresh of this view has had its read.
- * @module @berberine/shell/main-widget/kit-matching
- */
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useCall } from '@berberine/widget-kit'
 import { z } from 'zod'
@@ -23,14 +14,12 @@ const ROWS: { key: SwitchKey, title: string, goal: string }[] = [
 
 const agrees = (a: KitMatching, b: KitMatching) => a.set === b.set && a.askFirst === b.askFirst && a.scanAtInstall === b.scanAtInstall && a.error === b.error
 
-/** Kit matching: one switch for each of `askFirst` and `scanAtInstall` (`kit_matching.settings`). */
 export function KitMatchingView({ kitMatching, refresh }: { kitMatching: unknown, refresh: () => void }) {
   const call = useCall()
   const [write, setWrite] = useState<{ busy: boolean, error: string | undefined, done: number }>({ busy: false, error: undefined, done: 0 })
   const [kept, setKept] = useState<{ base: unknown, value: KitMatching } | undefined>(undefined)
   const [pending, setPending] = useState<Partial<Record<SwitchKey, boolean>>>({})
   const latest = useRef(0)
-  /** The refreshes of this view whose read of the settings has not come yet. */
   const owed = useRef(0)
   const read = useRef<unknown>(kitMatching)
   read.current = kitMatching
@@ -52,7 +41,6 @@ export function KitMatchingView({ kitMatching, refresh }: { kitMatching: unknown
     setPending((now) => ({ ...now, [key]: on }))
     setWrite((now) => ({ ...now, busy: true, error: undefined }))
     const answer = await call('setKitMatching', { [key]: on })
-    // A newer press owns the view now: this answer is old, and it changes nothing.
     if (mine !== latest.current) return
     setPending({})
     setWrite((now) => ({ busy: false, error: answer.ok ? undefined : answer.message, done: now.done + 1 }))

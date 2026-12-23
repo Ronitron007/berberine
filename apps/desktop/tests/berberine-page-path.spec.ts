@@ -4,10 +4,6 @@ import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { isCheckBuild, pageFile } from '../src/berberine-page-path.ts'
 
-/**
- * A widget folder with a build, a build that the gates still run on, the link `page`, a file outside the folder of
- * the slug, and links in the builds that point outside it.
- */
 function fixture() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'brne-page-path-')))
   const slugDir = join(base, 'berberine-widgets', 'demo')

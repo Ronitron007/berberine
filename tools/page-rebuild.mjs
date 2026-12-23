@@ -1,27 +1,4 @@
 #!/usr/bin/env node
-/**
- * The rebuild check of the unit react19.move (`kit.gates`): the name of a page build hashes the version of each core
- * package and of react-is. It runs the page gates of @berberine/mcp with no host (`runPageGates` of lib/index.js) on one
- * page bundle (tools/fixtures/page-widget.mjs). Its render check passes and records the folder that it loads.
- * 1. The first install builds the page, keeps the build, and the render check loads that build.
- * 2. An install of the same sources with the same core keeps the same build.
- * 3. One core package changes its version: the core folder of `react` is a copy of the app's `react` with another
- *    version, as after an app update. An install of the same sources builds the page again: a new build name, not a
- *    reused build, and the render check loads the build that the install keeps, the build that is served.
- * Before this rule, step 3 kept the old build, and the render check loaded a new build that the install then removed
- * (the review of PR #180).
- * The shell hash (`skins.foresight`, unit skins.stale_pages): the name of a page build also hashes the files of
- * @berberine/shell and @berberine/widget-kit that a page build reads.
- * 4. The record page-builds.json of the slug folder gives each build its shell hash, the hash of the shell of its core.
- * 5. A copy of the shell with the same files gives the same build: the hash reads the files, not their folder.
- * 6. A copy of the shell with one other token value in dist/tokens/berberine-tokens.css builds the page again.
- * 7. A copy of the shell with one changed part, src/ui/button.tsx, builds the page again.
- * 8. A change of the panel only, src/main-widget/list-row.tsx and its build in dist/widget, keeps the shell hash. A change
- *    of src/ui changes it. The hash does not follow the `exports` of the shell (`skins.foresight`).
- * Prints `page-rebuild: pass` and exits 0 only when each check passes.
- * Needs `corepack pnpm run build:artifacts` first. It starts no host and no app, and writes only in a new folder in
- * $TMPDIR, which it removes when each check passes.
- */
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -40,12 +17,6 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail === '' ? '' : `: ${String(detail).slice(0, 1200)}`}`)
 }
 
-/**
- * A copy of the shell of the repository in `work/<name>/shell`, with no node_modules and no tsconfig.json, as in the
- * packaged app: the tsconfig.json of the repository extends a file outside the shell. Its node_modules is a link to the
- * node_modules of the shell, and `work/<name>/widget-kit` is a link to widget-kit, so `@source "../widget-kit/src"` of
- * page.css resolves. `change` edits the copy. Gives the folder of the copy.
- */
 function shellCopy(name, change) {
   const shell = realpathSync(join(ROOT, 'berberine/shell'))
   const copy = join(work, name, 'shell')
@@ -89,7 +60,6 @@ try {
   check('an install of the same sources with the same core keeps the same build',
     same.failed === undefined && same.build?.name === first.build?.name && same.build?.reused === true, JSON.stringify(same))
 
-  // An app update: the core folder of react is a copy with another version. Vite reads CommonJS only in node_modules.
   const react = join(work, 'app-update', 'node_modules', 'react')
   cpSync(kit.core.react, react, { recursive: true, dereference: true })
   const manifest = JSON.parse(readFileSync(join(react, 'package.json'), 'utf8'))
@@ -100,7 +70,6 @@ try {
       && existsSync(join(slugDir(), updated.build.name)) && updated.loaded.length === 1 && updated.loaded[0] === join(slugDir(), `${updated.build.name}.tmp`),
     JSON.stringify({ first: first.build, updated }))
 
-  // ---- skins.foresight: the shell hash ----
   const record = () => JSON.parse(readFileSync(join(slugDir(), 'page-builds.json'), 'utf8')).builds
   const appShell = await shellHash(kit.core['@berberine/shell'], kit.core['@berberine/widget-kit'])
   const written = record()
@@ -135,7 +104,6 @@ try {
     partBuild.failed === undefined && partBuild.build !== undefined && ![first.build?.name, tokenBuild.build?.name].includes(partBuild.build.name) && !partBuild.build.reused,
     JSON.stringify({ first: first.build, token: tokenBuild.build, partBuild }))
 
-  // A change of the panel only: its source and its build, as after `build:web`. No page build reads either file.
   const panel = shellCopy('panel-shell', (copy) => {
     const row = join(copy, 'src/main-widget/list-row.tsx')
     writeFileSync(row, `${readFileSync(row, 'utf8')}\n// page-rebuild: a change of the panel only\n`)

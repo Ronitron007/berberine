@@ -1,10 +1,4 @@
 #!/usr/bin/env node
-/**
- * Host check of kit matching on the MCP server (spec `kit_matching`, Unit 4).
- * A CLI host, a temp `DSH_HOME`, and the MCP client. It does not start the desktop app.
- * Needs `corepack pnpm run build:artifacts` and `corepack pnpm --filter @berberine/shell run build`
- * so `dist/parts.json` exists. Prints `widgets-kit-matching: pass` only when every check passes.
- */
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
