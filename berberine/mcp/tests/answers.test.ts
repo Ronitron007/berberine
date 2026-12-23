@@ -79,19 +79,21 @@ describe('agent_fixes.await: a wait for an action that no widget has', () => {
   }
 
   it('names the mutations of each widget, also when the name is a query', () => {
-    expect(missingMutation({ slugs: ['a'], actions: ['ad'] }, find)).toMatch(/"ad"; the mutations of a are add$/)
+    expect(missingMutation({ slugs: ['a'], actions: ['ad'], kinds: ['state', 'call'] }, find)).toMatch(/"ad"; the mutations of a are add$/)
     expect(missingMutation({ slugs: ['a', 'b'], actions: ['get'], kinds: ['call'] }, find)).toMatch(/a are add; the mutations of b are none$/)
   })
 
-  it('says nothing when one widget has one of the names, with no slugs, with no actions, for a kind with no action, and in safe mode', () => {
+  it('says nothing when one widget has one of the names, with no slugs, with no actions, with a kind that has no action, with each kind, and in safe mode', () => {
     for (const filters of [
-      { slugs: ['b', 'a'], actions: ['nope', 'add'] },
-      { actions: ['nope'] },
-      { slugs: ['a'] },
-      { slugs: [], actions: ['nope'] },
-      { slugs: ['a'], actions: [] },
-      { slugs: ['a'], actions: ['nope'], kinds: ['removed' as const] },
-      { slugs: ['a', 'safe'], actions: ['nope'] },
+      { slugs: ['b', 'a'], actions: ['nope', 'add'], kinds: ['call'] },
+      { actions: ['nope'], kinds: ['call'] },
+      { slugs: ['a'], kinds: ['call'] },
+      { slugs: [], actions: ['nope'], kinds: ['call'] },
+      { slugs: ['a'], actions: [], kinds: ['call'] },
+      { slugs: ['a'], actions: ['nope'], kinds: ['removed'] },
+      { slugs: ['a'], actions: ['nope'], kinds: ['added', 'call'] },
+      { slugs: ['a'], actions: ['nope'] },
+      { slugs: ['a', 'safe'], actions: ['nope'], kinds: ['call'] },
     ]) expect(missingMutation(filters, find)).toBeUndefined()
   })
 })

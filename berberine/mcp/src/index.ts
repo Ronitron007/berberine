@@ -849,10 +849,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
       // turn_delivery.tool.slugs: the first slug with no live widget gives unknown-widget or widget-off before the log is read.
       const dead = firstDeadSlug(slugs, MAIN_SLUG, (slug) => widgets.describe(slug))
       if (dead !== undefined) throw await reach.explain(dead, unknownWidget(dead))
-      // agent_fixes.await: a wait for an action that no widget has can not end.
-      const missing = missingMutation({ slugs, kinds, actions }, (slug) => widgets.describe(slug))
-      if (missing !== undefined) throw new ReachError('unknown-action', missing, AWAIT_ACTION_NEXT_STEP)
       const matches = awaitMatcher({ slugs, kinds, actions, excludeSelf }, agentId, MAIN_SLUG)
+      // agent_fixes.await: a wait for an action that no widget has can not end, unless the log has a match or a reset.
+      const missing = missingMutation({ slugs, kinds, actions }, (slug) => widgets.describe(slug))
+      const logged = widgets.changes(since)
+      if (missing !== undefined && logged.reset !== true && !logged.changes.some(matches)) throw new ReachError('unknown-action', missing, AWAIT_ACTION_NEXT_STEP)
       const deadline = Date.now() + (timeoutMs ?? AWAIT_DEFAULT_MS)
       // turn_delivery.tool.place: the examined place. Each round examines the log from it, not from since.
       let place = since
