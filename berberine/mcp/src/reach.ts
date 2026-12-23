@@ -4,6 +4,7 @@
  * `widgetRows` of `@berberine/widgets`, which the panel uses too.
  * @module @berberine/mcp/reach
  */
+import { existsSync } from 'node:fs'
 import type { Context } from '@deepseek-ai/cordis'
 import type { WidgetRowsError, WidgetStanding } from '@berberine/widgets'
 import type { WidgetInstaller } from './creation.ts'
@@ -21,6 +22,8 @@ const TURN_ON_STEP = 'The widget is installed, and it is turned off. When the re
 export const PANEL_STEP = 'The widget is installed, and it is turned off. Tell the user: the berberine panel can turn it on. Do not retry until the user did.'
 /** agent_fixes.errors: the next step of `widget-failed` for a widget with a folder of files. */
 const FIX_STEP = 'The widget does not run. Do not retry before a change. Fix the files in the folder source as the message says, then call widget_reload with this slug.'
+/** The next step of `widget-failed` when the mode `create` is off, so no tool can load a fixed file. */
+const NO_CREATE_STEP = 'The widget does not run, and the mode create is off, so you can not change the widget. Do not retry. Tell the user the message.'
 const STARTING_STEP = 'The widget is installed, and it did not start yet. Call this tool again in a few seconds. If the answer stays, tell the user the message.'
 
 /** A refusal with its own next step, when the entry of the error code does not fit, and with the fields that it adds to the error. */
@@ -57,23 +60,34 @@ export interface Reach {
   explain(slug: string | undefined, error: unknown): Promise<unknown>
 }
 
+/** What {@link createExplain} reads of the host. */
+export interface ExplainDeps {
+  standings(): Promise<WidgetStanding[]>
+  /** The source folder of an agent widget, as its install recorded it. The folder can be gone. */
+  source(slug: string): Promise<string | undefined>
+  settingsFile: string
+}
+
 /** {@link Reach.explain} for one host. */
-function createExplain(ctx: Context, installer: () => WidgetInstaller, settingsFile: string): Reach['explain'] {
-  /** agent_fixes.errors: `widget-failed` with the folder of the widget, when there is one. */
+export function createExplain(deps: ExplainDeps): Reach['explain'] {
+  /** agent_fixes.errors: `widget-failed` with the folder of the widget, when it exists, and a next step that can work. */
   async function failed(slug: string, message: string): Promise<ReachError> {
-    const source = ctx.get('widgetInstaller') === undefined ? undefined : await installer().source(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
-    return source === undefined ? new ReachError('widget-failed', message) : new ReachError('widget-failed', message, FIX_STEP, { source })
+    const source = await deps.source(slug).catch(() => undefined) // ignore-error: a profile that does not read gives no folder, and the message stays
+    if (source === undefined || !existsSync(source)) return new ReachError('widget-failed', message)
+    const { on } = await readSettings(deps.settingsFile)
+    return new ReachError('widget-failed', message, on.create ? FIX_STEP : NO_CREATE_STEP, { source })
   }
 
   return async (slug, error) => {
     const code = codeOf(error)
-    if (slug === undefined) return error
+    // An error with its own next step already says what to do.
+    if (slug === undefined || (error instanceof ReachError && error.nextStep !== undefined)) return error
     if (code === 'widget-failed' && error instanceof Error) return failed(slug, error.message)
     if (code !== 'unknown-widget' && code !== 'no-window') return error
-    const standings = await ctx.widgetRows.standings()
+    const standings = await deps.standings()
     const standing = standings.find((item) => item.slug === slug)
     if (standing?.status.kind === 'turned-off') {
-      const { on } = await readSettings(settingsFile)
+      const { on } = await readSettings(deps.settingsFile)
       return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
     }
     if (code === 'no-window') return error
@@ -146,6 +160,10 @@ export function createReach(ctx: Context, installer: () => WidgetInstaller, sett
       return liveRow(slug, await settled(slug))
     },
 
-    explain: createExplain(ctx, installer, settingsFile),
+    explain: createExplain({
+      standings: () => widgetRows.standings(),
+      source: async (slug) => ctx.get('widgetInstaller') === undefined ? undefined : installer().source(slug),
+      settingsFile,
+    }),
   }
 }
