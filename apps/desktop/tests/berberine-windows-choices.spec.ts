@@ -295,6 +295,18 @@ describe('a Minimise and an Open by an agent (window_manager.agent_minimise)', (
     expect(host.posts).toEqual([])
   })
 
+  it('raises only the window that the `front` frame names (agent_fixes.app)', async () => {
+    const named = await start()
+    push({ type: 'added', slug: 'other', window: DATA })
+    await vi.waitFor(() => { expect(fake.windows).toHaveLength(2) })
+    const other = fake.windows[1]!
+    await vi.waitFor(() => { expect(other.visible).toBe(true) })
+    const before = { named: named.shows, other: other.shows }
+    push({ type: 'front', slug: SLUG })
+    await settled()
+    expect({ named: named.shows, other: other.shows }).toEqual({ named: before.named + 1, other: before.other })
+  })
+
   it('leaves a window in the dock at a `front` frame, also while the Minimise of the operator waits (agent_fixes.app)', async () => {
     const window = await start()
     const before = window.shows
