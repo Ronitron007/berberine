@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { McpSettingsService } from '../src/settings-service.ts'
+import { loadSettingsFile, McpSettingsService } from '../src/settings-service.ts'
+import { traceSwitch } from '../src/trace-setting.ts'
 
 let work: string
 let file: string
@@ -43,5 +44,18 @@ describe('trace.calls', () => {
     expect(await settings.setTraceCalls(false)).toMatchObject({ ok: false, code: 'settings-unreadable' })
     expect(await settings.traceCalls()).toMatchObject({ ok: false, code: 'settings-unreadable' })
     expect(readFileSync(file, 'utf8')).toBe('{ "trace": ')
+  })
+
+  it('gives one warning while the file does not parse, and one more after a new fault', async () => {
+    const warnings: string[] = []
+    const isOn = traceSwitch(() => loadSettingsFile(file), file, { warn: (message) => { warnings.push(message) } })
+    writeFileSync(file, '{ "trace": ')
+    expect([await isOn(), await isOn()]).toEqual([false, false])
+    expect(warnings).toEqual([expect.stringContaining(file)])
+    writeFileSync(file, '{}')
+    expect(await isOn()).toBe(true)
+    writeFileSync(file, 'broken')
+    expect(await isOn()).toBe(false)
+    expect(warnings).toHaveLength(2)
   })
 })

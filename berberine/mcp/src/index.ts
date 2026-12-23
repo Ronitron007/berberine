@@ -74,7 +74,7 @@ import type { RenderCheck, RenderCheckRequest, RenderCheckResult } from './page-
 import { isNoteError, MEMORY_DESCRIPTION, MEMORY_GUIDE, MEMORY_INVALID_NEXT_STEP, memoryInput, noteChange } from './memory-tool.ts'
 import { loadSettingsFile, McpSettingsService, MODES, readSettings, SETTING_OF, writeFileAtomic } from './settings-service.ts'
 import type { GatedMode, PortFile } from './settings-service.ts'
-import { readTraceCalls } from './trace-setting.ts'
+import { traceSwitch } from './trace-setting.ts'
 
 export { McpSettingsService } from './settings-service.ts'
 export type { SetTraceCallsResult, TraceCallsResult } from './trace-setting.ts'
@@ -688,10 +688,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const trace = new CallTrace({
     folder: dshHomePath('berberine', 'calls'),
     host: { version: await berberineVersion(ctx.logger), pid: process.pid, started: Math.round(performance.timeOrigin) },
-    isOn: async () => {
-      const setting = await readTraceCalls(() => loadSettingsFile(settingsFile), settingsFile)
-      return setting.ok && setting.on
-    },
+    isOn: traceSwitch(() => loadSettingsFile(settingsFile), settingsFile, ctx.logger),
     logger: ctx.logger,
   })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')

@@ -46,6 +46,7 @@
     "src/reach.ts",
     "src/answers.ts",
     "src/berberine-version.ts",
+    "src/call-files.ts",
     "src/call-record.ts",
     "src/call-trace.ts",
     "src/trace-setting.ts"

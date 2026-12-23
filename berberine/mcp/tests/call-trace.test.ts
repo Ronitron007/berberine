@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs'
 import * as promises from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,12 +9,13 @@ import { CallTrace, type CallTraceOptions } from '../src/call-trace.ts'
 
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof promises>()
-  return { ...actual, appendFile: vi.fn(actual.appendFile) }
+  return { ...actual, appendFile: vi.fn(actual.appendFile), rm: vi.fn(actual.rm) }
 })
 
 const CALLER = { agent: 'Check Agent', agentId: 'check-agent-1' }
 const HOST = { version: '1.2.3', pid: 42, started: 1_000 }
 const DAY_MS = 24 * 60 * 60 * 1000
+const MIB = 1024 * 1024
 const NOON = Date.parse('2026-12-23T12:00:00Z')
 
 let folder: string
@@ -43,7 +44,7 @@ function open(options: Partial<CallTraceOptions> = {}): CallTrace {
 const context = (signal = new AbortController().signal): ServerContext => ({ mcpReq: { signal } }) as ServerContext
 const request = (name: string, input?: Record<string, unknown>): CallToolRequest => ({ method: 'tools/call', params: { name, ...(input !== undefined && { arguments: input }) } })
 const answer = (body: Record<string, unknown>, isError = false): CallToolResult => ({ content: [{ type: 'text', text: JSON.stringify(body) }], structuredContent: body, ...(isError && { isError }) })
-const linesOf = (file = '2026-12-23.jsonl'): (StartRecord | EndRecord)[] =>
+const linesOf = (file = '2026-12-23.0001.jsonl'): (StartRecord | EndRecord)[] =>
   readFileSync(join(folder, file), 'utf8').trimEnd().split('\n').map((line) => JSON.parse(line) as StartRecord | EndRecord)
 const startOf = (file?: string): StartRecord => linesOf(file).find((line) => line.event === 'start')!
 const endOf = (file?: string): EndRecord => linesOf(file).find((line) => line.event === 'end')!
@@ -96,13 +97,14 @@ describe('the lines of one call', () => {
     expect(endOf().result).toBe('cancelled')
   })
 
-  it('keeps both lines in the file of the day of the start', async () => {
+  it('puts each line in the file of the day of its write', async () => {
     let time = Date.parse('2026-12-23T23:59:59.999Z')
     const trace = open({ now: () => time })
     await trace.traced(CALLER, () => { time += 10; return Promise.resolve(answer({})) })(request('widget_await'), context())
-    await call(trace, {}, answer({}))
-    expect(linesOf('2026-12-23.jsonl').map((line) => line.event)).toEqual(['start', 'end'])
-    expect(linesOf('2026-12-24.jsonl').map((line) => line.event)).toEqual(['start', 'end'])
+    await trace.stop()
+    const [start] = linesOf('2026-12-23.0001.jsonl')
+    expect(linesOf('2026-12-23.0001.jsonl')).toHaveLength(1)
+    expect(linesOf('2026-12-24.0001.jsonl')).toEqual([expect.objectContaining({ event: 'end', id: start?.id })])
   })
 })
 
@@ -186,20 +188,77 @@ describe('a write', () => {
   it('makes a folder and a file that only the user can read', async () => {
     await call(open(), {}, answer({}))
     expect(statSync(folder).mode & 0o777).toBe(0o700)
-    expect(statSync(join(folder, '2026-12-23.jsonl')).mode & 0o777).toBe(0o600)
+    expect(statSync(join(folder, '2026-12-23.0001.jsonl')).mode & 0o777).toBe(0o600)
   })
 
-  it('of two hosts goes to one file with no broken line', async () => {
-    const hosts = [open(), open()]
+  it('starts on a new line after a line that a full disk cut', async () => {
+    mkdirSync(folder)
+    writeFileSync(join(folder, '2026-12-23.0001.jsonl'), '{"id":"cut","ev')
+    await call(open(), {}, answer({}))
+    const [cut, ...whole] = readFileSync(join(folder, '2026-12-23.0001.jsonl'), 'utf8').trimEnd().split('\n')
+    expect(cut).toBe('{"id":"cut","ev')
+    expect(whole.map((text) => (JSON.parse(text) as StartRecord).event)).toEqual(['start', 'end'])
+  })
+
+  it('of an end starts on a new line after a cut line too', async () => {
+    const trace = open()
+    await trace.traced(CALLER, () => { appendFileSync(join(folder, '2026-12-23.0001.jsonl'), '{"cut'); return Promise.resolve(answer({})) })(request('widget_call'), context())
+    await trace.stop()
+    const texts = readFileSync(join(folder, '2026-12-23.0001.jsonl'), 'utf8').trimEnd().split('\n')
+    expect(texts[1]).toBe('{"cut')
+    expect(JSON.parse(texts[2] ?? '')).toMatchObject({ event: 'end', result: 'ok' })
+  })
+
+  it('takes the rights of other users from a folder and files that exist', async () => {
+    mkdirSync(folder)
+    chmodSync(folder, 0o755)
+    for (const name of ['2026-12-22.0001.jsonl', '2026-12-23.0001.jsonl']) {
+      writeFileSync(join(folder, name), '')
+      chmodSync(join(folder, name), 0o644)
+    }
+    await call(open(), {}, answer({}))
+    expect([folder, join(folder, '2026-12-22.0001.jsonl'), join(folder, '2026-12-23.0001.jsonl')].map((path) => statSync(path).mode & 0o777)).toEqual([0o700, 0o600, 0o600])
+  })
+
+  it.each(['folder', 'file'])('does not follow a link in the place of the %s', async (place) => {
+    const target = join(folder, '..', 'target')
+    if (place === 'folder') {
+      mkdirSync(target)
+      symlinkSync(target, folder)
+    } else {
+      mkdirSync(folder)
+      writeFileSync(target, '')
+      symlinkSync(target, join(folder, '2026-12-23.0001.jsonl'))
+    }
+    chmodSync(target, 0o755)
+    await call(open(), {}, answer({}))
+    expect(statSync(target).mode & 0o777).toBe(0o755)
+    expect(place === 'folder' ? readdirSync(target) : readFileSync(target, 'utf8')).toHaveLength(0)
+    expect(warnings).toHaveLength(1)
+  })
+
+  it('does not follow a link that comes after the start', async () => {
+    const trace = open()
+    const target = join(folder, '..', 'target')
+    writeFileSync(target, '')
+    symlinkSync(target, join(folder, '2026-12-23.0001.jsonl'))
+    await call(trace, {}, answer({}))
+    expect(readFileSync(target, 'utf8')).toBe('')
+    expect(warnings).toHaveLength(1)
+  })
+
+  it('of two hosts goes to shared parts with no broken line and no lost line', async () => {
+    const limits = { partBytes: 100_000, folderBytes: 10 * MIB }
+    const hosts = [open({ limits }), open({ limits })]
     await Promise.all(Array.from({ length: 200 }, (_, index) => hosts[index % 2]!.traced(CALLER, () => Promise.resolve(answer({ index, text: 'y'.repeat(5_000) })))(request('widget_call', { index }), context())))
     for (const host of hosts) await host.stop()
-    const unended = new Set<string>()
-    for (const line of linesOf()) {
-      if (line.event === 'start') unended.add(line.id)
-      else expect(unended.delete(line.id)).toBe(true)
-    }
-    expect(linesOf()).toHaveLength(400)
-    expect(unended.size).toBe(0)
+    const parts = readdirSync(folder).sort()
+    const lines = parts.flatMap((name) => linesOf(name))
+    const starts = lines.filter((line) => line.event === 'start').map((line) => line.id)
+    const ends = lines.filter((line) => line.event === 'end').map((line) => line.id)
+    expect(parts.length).toBeGreaterThan(5)
+    expect(new Set(starts).size).toBe(200)
+    expect(ends.sort()).toEqual(starts.sort())
   })
 })
 
@@ -219,39 +278,79 @@ describe('the setting', () => {
   })
 })
 
-describe('the old files', () => {
-  const day = (ago: number): string => `${new Date(NOON - ago * DAY_MS).toISOString().slice(0, 10)}.jsonl`
-  const put = (ago: number, bytes: number): void => { writeFileSync(join(folder, day(ago)), 'z'.repeat(bytes)) }
+describe('the parts', () => {
+  const day = (ago: number, part = 1): string => `${new Date(NOON - ago * DAY_MS).toISOString().slice(0, 10)}.${String(part).padStart(4, '0')}.jsonl`
+  const put = (name: string, bytes: number): void => {
+    writeFileSync(join(folder, name), '')
+    truncateSync(join(folder, name), bytes)
+  }
+  const names = (): string[] => readdirSync(folder).sort()
   beforeEach(() => { mkdirSync(folder, { mode: 0o700 }) })
 
   it('go after 7 days, and a file of another name stays', async () => {
-    for (const ago of [0, 7, 8, 30]) put(ago, 1)
+    for (const ago of [0, 7, 8, 30]) put(day(ago), 1)
     writeFileSync(join(folder, 'notes.txt'), 'mine')
     await open().stop()
-    expect(readdirSync(folder).sort()).toEqual([day(7), day(0), 'notes.txt'])
+    expect(names()).toEqual([day(7), day(0), 'notes.txt'])
   })
 
-  it('go from the oldest when the folder is over its limit', async () => {
-    for (const ago of [3, 2, 1]) put(ago, 400)
-    await open({ folderLimitBytes: 900 }).stop()
-    expect(readdirSync(folder).sort()).toEqual([day(2), day(1)])
+  it('go after 7 days on a host that gets no call', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      let time = NOON
+      put(day(7), 1)
+      const trace = open({ now: () => time })
+      await trace.traced(CALLER, () => Promise.resolve(answer({})))(request('widget_call'), context())
+      await vi.waitFor(() => { expect(linesOf()).toHaveLength(2) })
+      expect(names()).toEqual([day(7), day(0)])
+      time += DAY_MS
+      vi.advanceTimersByTime(60 * 60 * 1000)
+      await vi.waitFor(() => { expect(names()).toEqual([day(0)]) })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('go after a call too', async () => {
-    put(1, 100)
-    const trace = open({ folderLimitBytes: 700 })
-    await call(trace, {}, answer({ text: 'w'.repeat(500) }))
-    expect(existsSync(join(folder, day(1)))).toBe(false)
+  it('have at most 10 MiB, and the next line starts the next part', async () => {
+    put(day(0, 1), 10 * MIB)
+    put(day(0, 2), 10 * MIB - 10)
+    await call(open(), {}, answer({}))
+    expect(names()).toEqual([day(0, 1), day(0, 2), day(0, 3)])
+    expect(linesOf(day(0, 3)).map((line) => line.event)).toEqual(['start', 'end'])
+    expect(statSync(join(folder, day(0, 2))).size).toBe(10 * MIB - 10)
+  })
+
+  it('go from the oldest when the folder has more than 100 MiB', async () => {
+    put(day(2), 60 * MIB)
+    put(day(1), 60 * MIB)
+    put(day(0), 40 * MIB)
+    await open().stop()
+    expect(names()).toEqual([day(1), day(0)])
+  })
+
+  it('of a busy day go from the oldest, and the newest calls stay', async () => {
+    const trace = open({ limits: { partBytes: 2_000, folderBytes: 6_000 } })
+    for (let index = 0; index < 60; index += 1) await call(trace, { index }, answer({ index }))
+    const parts = names()
+    const lines = parts.flatMap((name) => linesOf(name))
+    expect(parts[0]).not.toBe(day(0, 1))
+    expect(lines.slice(-2)).toMatchObject([{ event: 'start', contents: { input: { text: '{"index":59}' } } }, { event: 'end' }])
+    expect(parts.reduce((sum, name) => sum + statSync(join(folder, name)).size, 0)).toBeLessThanOrEqual(6_000)
+    expect(lines.length).toBeGreaterThan(8)
+  })
+
+  it('do not go while they are open, also when one is over the limit', async () => {
+    put(day(1), 100)
+    const trace = open({ limits: { partBytes: 10 * MIB, folderBytes: 50 } })
+    await call(trace, {}, answer({}))
+    expect(names()).toEqual([day(0)])
+    expect(linesOf().map((line) => line.event)).toEqual(['start', 'end'])
   })
 
   it('that can not go turn the trace off with one warning', async () => {
-    put(8, 1)
-    chmodSync(folder, 0o500)
-    try {
-      await open().stop()
-      expect(warnings).toHaveLength(1)
-    } finally {
-      chmodSync(folder, 0o700)
-    }
+    put(day(8), 1)
+    vi.mocked(promises.rm).mockRejectedValueOnce(new Error('not allowed'))
+    await open().stop()
+    expect(warnings).toHaveLength(1)
   })
 })

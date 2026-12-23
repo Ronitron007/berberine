@@ -21,3 +21,13 @@ export async function writeTraceCalls(load: Load, file: string, on: boolean, wri
   if ('error' in loaded) return { ok: false, code: 'settings-unreadable', message: `${loaded.error}. The switch did not change the file. Fix or remove ${file}.` }
   return await write({ ...loaded.raw, trace: { ...traceKey(loaded.raw), calls: on } }) ?? { ok: true, on }
 }
+
+export function traceSwitch(load: Load, file: string, logger: { warn: (message: string) => void }): () => Promise<boolean> {
+  let warned = false
+  return async () => {
+    const setting = await readTraceCalls(load, file)
+    if (!setting.ok && !warned) logger.warn(`mcp: ${setting.message}`)
+    warned = !setting.ok
+    return setting.ok && setting.on
+  }
+}

@@ -81,9 +81,9 @@ async function contentsCase({ agent, trace, check, host }) {
   check('trace.record: a long input keeps its first 64 KiB with whole characters, and its real size',
     kept?.cut === true && kept.bytes > 80_000 && Buffer.byteLength(kept.text) <= TEXT_LIMIT_BYTES && Buffer.byteLength(kept.text) > TEXT_LIMIT_BYTES - 4 && !kept.text.includes('\uFFFD'),
     JSON.stringify({ bytes: kept?.bytes, kept: Buffer.byteLength(kept?.text ?? '') }))
-  const today = `${start?.time.slice(0, 10)}.jsonl`
+  const today = `${start?.time.slice(0, 10)}.0001.jsonl`
   const modes = [statSync(trace.folder).mode & 0o777, statSync(join(trace.folder, today)).mode & 0o777]
-  check('trace.record: the file has the name of the UTC day, and only the user can read the folder and the file', modes[0] === 0o700 && modes[1] === 0o600, JSON.stringify({ today, modes }))
+  check('trace.record: the file has the name of the UTC day and its part, and only the user can read the folder and the file', modes[0] === 0o700 && modes[1] === 0o600, JSON.stringify({ today, modes }))
 }
 
 async function refusedCase({ agent, trace, check, settingsFile }) {
