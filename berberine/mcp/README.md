@@ -106,6 +106,8 @@ A tool that takes the slug of a live widget gives `widget-off` when the widget i
 
 `widget_turn_on` uses the path of Turn on in the panel, so the widget stays on after a restart. The window comes back as it was. The tool refuses a quarantined widget with `widget-failed`, and it gives `safe-mode` in safe mode. A refusal changes nothing.
 
+When the code of the widget throws at its start, `widget_turn_on` gives `widget-failed` with the reason. The Turn on stays, so a fixed version comes up on. When the Turn on does not end in 20 s, the tool gives `timeout`, and the Turn on goes on in the host. `widget_list` then gives the status.
+
 A change has the kind `added`, `removed`, `state`, `program`, or `call`. The runtime records a `call` change when a mutation call ends. A call that stored state logs it right after its `state` change. Its `outcome` is `ok` or the error code of the call, and its `rev` is the state revision at the end of the call. A query, a timer write, and a call that never runs give no `call` change.
 
 The main widget, with the slug `main`, is for the operator only (`main_widget.widget`). `widget_list` does not list it, and `widget_changes` and `widget_await` do not give its changes. `widget_await` gives `unknown-widget` for the slug `main`, as for each slug with no live widget. `widget_describe`, `widget_call`, `window_get`, `window_set`, and `widget_memory` give `unknown-widget` for it, as for a slug that does not exist. `widget_install` gives `slug-taken` for it, because it is a built-in widget.

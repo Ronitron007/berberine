@@ -19,7 +19,7 @@
  * widget_screenshot of main gives unknown-widget, and of sample screenshot-unavailable or no-window: a CLI host has no Electron main.
  * The tool widget_await (turn_delivery.acceptance): each row that needs no desktop app, on test widgets that the check
  * registers in the host, and a widget_call replay that gives one call record. The mode memory: tools/widgets-mcp-notes.mjs.
- * contract.returns: tools/widgets-mcp-returns.mjs.
+ * contract.returns: tools/widgets-mcp-returns.mjs. widget_turn_on of a widget that does not start: tools/widgets-mcp-reach.mjs.
  * Prints `widgets-mcp: pass` and exits 0 only when every check passes. Run `corepack pnpm run build:artifacts` first.
  */
 import { spawn } from 'node:child_process'
@@ -37,6 +37,7 @@ import { pinnedExpression } from './in-host.mjs'
 import { awaitSlugCases, installedSlugCases } from './widgets-mcp-await-slugs.mjs'
 import { notesKeptPart, notesPart } from './widgets-mcp-notes.mjs'
 import { pageGuidePart } from './widgets-mcp-page-guide.mjs'
+import { reachStartPart } from './widgets-mcp-reach.mjs'
 import { returnsPart } from './widgets-mcp-returns.mjs'
 import { minimisedShotPart, oldShownPart } from './widgets-mcp-window-state.mjs'
 import { describeChecks } from './widgets-definition-checks.mjs'
@@ -450,6 +451,8 @@ async function main() {
 
     await windowPart(client, base, settingsFile).then(() => notesPart({ client, body, check, agentId, settingsFile }))
     await awaitPart(client, base, token, agentId)
+    const inHost = await connectInspector(inspectPort)
+    await reachStartPart({ client, body, check, main: (action, args) => mainRoute(base, action, args), inspector: inHost, work: join(work, 'reach-start') }).finally(() => { inHost.close() })
   } finally {
     await client.close()
   }
