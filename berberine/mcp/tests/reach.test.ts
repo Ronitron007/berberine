@@ -87,6 +87,18 @@ describe('widget_reach.turn_on: a start that still runs', () => {
     expect(error).not.toMatchObject({ nextStep: expect.stringMatching(/widget_reload|widget_install/) as string })
   })
 
+  it('gives widget-failed, and not a start that did not end, for a widget whose start ended with no registration', async () => {
+    const [row] = loading.rows
+    const reason = 'the row clock is active and did not register clock'
+    standings = [{ ...loading, status: { kind: 'failed', reason }, rows: [{ ...row!, fiberPhase: 'active' }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'widget-failed', message: `clock failed: ${reason}` })
+  })
+
+  it.each(['pending', null] as const)('gives timeout for a row that did not come up yet, with the phase %s', async (fiberPhase) => {
+    standings = [{ ...loading, rows: [{ ...loading.rows[0]!, fiberPhase }] }]
+    expect(await reach.explain('clock', Object.assign(new Error('missing'), { code: 'unknown-widget' }))).toMatchObject({ code: 'timeout' })
+  })
+
   it('gives a next step with no tool that waits behind the start', async () => {
     standings = [loading]
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })

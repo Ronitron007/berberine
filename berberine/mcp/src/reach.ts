@@ -58,6 +58,9 @@ export const rowsError = (error: unknown): WidgetRowsError | undefined => error 
 /** True while a row that is on can still register its widget: no row failed, and the runtime has no entry yet. */
 const isStarting = ({ status, summary, rows }: WidgetStanding): boolean => status.kind === 'failed' && summary === undefined && !rows.some((row) => row.fiberPhase === 'failed')
 
+/** True while the start of the widget did not end: a row that is on is not active yet. An active row with no entry ended its start and did not register. */
+const isComing = (standing: WidgetStanding): boolean => isStarting(standing) && standing.rows.some((row) => row.enabled && row.fiberPhase !== 'active')
+
 /** True while the code of the widget still runs its start. A reload or an install then waits behind it, with no limit. */
 const isLoading = ({ summary, rows }: WidgetStanding): boolean => summary === undefined && rows.some((row) => row.fiberPhase === 'loading')
 
@@ -176,7 +179,7 @@ export function createExplain(deps: ExplainDeps): Reach['explain'] {
       const { on } = await readSettings(deps.settingsFile)
       return new ReachError('widget-off', `${slug} is turned off`, on.window ? TURN_ON_STEP : PANEL_STEP)
     }
-    if (standing !== undefined && status?.kind === 'failed' && isStarting(standing)) return new ReachError('timeout', `the start of ${slug} did not end yet: ${status.reason}`, STARTING_STEP)
+    if (standing !== undefined && status?.kind === 'failed' && isComing(standing)) return new ReachError('timeout', `the start of ${slug} did not end yet: ${status.reason}`, STARTING_STEP)
     if (code === 'no-window') return error
     if (status === undefined) return new ReachError('unknown-widget', `no widget ${JSON.stringify(slug)}; the widgets are ${standings.map((item) => item.slug).join(', ') || 'none'}`)
     if (status.kind === 'safe-mode') return new ReachError('safe-mode', status.message)
