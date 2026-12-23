@@ -69,10 +69,10 @@ describe('the rows of the Activity tab', () => {
     expect(row.dataset.failed).toBe('false')
   })
 
-  it('mark an error and a cut off call, and show a running call with its time so far', async () => {
-    const { rows } = await mount({ calls: listOf([callRow('run', { state: { kind: 'running' } }), callRow('bad', { state: ended('invalid-args'), failed: true }), callRow('cut', { state: { kind: 'cut-off' }, failed: true })]) })
+  it('mark an error and a cut off call, name a lost result, and show a running call with its time so far', async () => {
+    const { rows } = await mount({ calls: listOf([callRow('run', { state: { kind: 'running' } }), callRow('bad', { state: ended('invalid-args'), failed: true }), callRow('cut', { state: { kind: 'cut-off' }, failed: true }), callRow('lost', { state: { kind: 'end-lost' } })]) })
     expect(rows().map((row) => [row.querySelector('[data-brne=call-result]').textContent, row.dataset.failed, row.querySelector('[data-brne=call-taken]')?.textContent])).toEqual([
-      ['running', 'false', '5 s'], ['invalid-args', 'true', '12 ms'], ['cut off', 'true', undefined],
+      ['running', 'false', '5 s'], ['invalid-args', 'true', '12 ms'], ['cut off', 'true', undefined], ['result not recorded', 'false', undefined],
     ])
   })
 
@@ -225,6 +225,7 @@ describe('an open call', () => {
 
   it.each([
     [{ kind: 'cut-off' }, 'berberine stopped before the call ended'],
+    [{ kind: 'end-lost' }, 'The call ended, but berberine could not write its answer'],
     [ended('ok'), 'recording was off when the call ended'],
   ])('tells why an answer is missing: %o', async (state, reason) => {
     const { find } = await open(contents({ call: callRow('a', { state }), received: undefined }))

@@ -512,7 +512,7 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     logger: ctx.logger,
   })
   ctx.effect(() => () => trace.stop(), 'mcp: the last lines of the call trace')
-  new CallTraceService(ctx, callsFolder, thisHost, () => trace.failed)
+  new CallTraceService(ctx, callsFolder, thisHost, trace)
 
   const stopping = new AbortController()
   ctx.effect(() => () => {

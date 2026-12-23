@@ -13,9 +13,12 @@ export const callsInput = z.object({ agent: z.string().optional(), widget: z.str
 export const callInput = z.object({ id: z.string() })
 export const traceCallsInput = z.object({ on: z.boolean() })
 
+export type RecordedCallsAccess = Pick<CallTraceService, 'failed' | 'list' | 'contents' | 'clear'>
+export type TraceSettingAccess = Pick<McpSettingsService, 'traceCalls' | 'setTraceCalls'>
+
 interface ActivityHost {
-  trace: () => CallTraceService | undefined
-  settings: () => McpSettingsService | undefined
+  trace: () => RecordedCallsAccess | undefined
+  settings: () => TraceSettingAccess | undefined
   asHost: <Result>(run: () => Result) => Result
   refuse: (code: ActivityRefusal, message: string) => never
 }
@@ -34,7 +37,7 @@ export function activityActions({ trace, settings, asHost, refuse }: ActivityHos
     return part ?? refuse('unavailable', 'this host has no MCP server, so it records no calls')
   }
 
-  async function reading<Result>(read: (calls: CallTraceService) => Promise<Result>): Promise<Result> {
+  async function reading<Result>(read: (calls: RecordedCallsAccess) => Promise<Result>): Promise<Result> {
     const calls = present(trace())
     try {
       return await asHost(() => read(calls))

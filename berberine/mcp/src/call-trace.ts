@@ -30,6 +30,7 @@ export class CallTrace {
   private readonly now: () => number
   private readonly pruneTimer: ReturnType<typeof setInterval>
   private hasFailed = false
+  private readonly lostEnds = new Set<string>()
   private writes: Promise<void> = Promise.resolve()
 
   constructor({ folder, host, isOn, logger, limits = CALL_FILES_LIMITS, now = Date.now }: CallTraceOptions) {
@@ -44,6 +45,8 @@ export class CallTrace {
   }
 
   get failed(): boolean { return this.hasFailed }
+
+  isEndLost(id: string): boolean { return this.lostEnds.has(id) }
 
   traced(caller: Caller, call: ToolCall): ToolCall {
     return async (request, context) => {
@@ -69,16 +72,19 @@ export class CallTrace {
     if (this.failed || !(await this.isOn())) return undefined
     return this.guard(() => {
       const started = startRecord(params, caller, this.host, new Date(this.now()))
-      this.files.appendNow(line(started))
+      const start = this.files.appendNow(line(started))
       const startedAt = performance.now()
       return (outcome, cancelled) => {
         const durationMs = performance.now() - startedAt
+        let isWritten = false
         this.queue(async () => {
           const { contents, ...numbersOnly } = endRecord(started, outcome, cancelled, durationMs)
           const ended = await this.isOn() ? { ...numbersOnly, contents } : numbersOnly
-          await this.files.append(line(ended))
+          await this.files.appendWhileKept(start, line(ended))
+          isWritten = true
           await this.files.prune()
         })
+        this.writes = this.writes.then(() => { if (!isWritten) this.lostEnds.add(started.id) })
       }
     })
   }

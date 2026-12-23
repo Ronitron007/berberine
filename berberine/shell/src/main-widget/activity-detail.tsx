@@ -53,6 +53,7 @@ function Part({ title, dw, items, children }: { title: string, dw: string, items
 function missingAnswer({ state }: CallRow): string {
   if (state.kind === 'running') return 'The call still runs. Its answer shows here when it ends.'
   if (state.kind === 'cut-off') return 'No answer. berberine stopped before the call ended.'
+  if (state.kind === 'end-lost') return 'Not recorded. The call ended, but berberine could not write its answer.'
   return 'Not recorded, because recording was off when the call ended.'
 }
 

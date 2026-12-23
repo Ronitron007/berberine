@@ -115,6 +115,20 @@ async function clearCase({ call, page, trace, check }) {
     cleared?.ok === true && files.length === 0 && empty.recorded === 0 && empty.calls.length === 0 && next.recorded === 1, JSON.stringify({ cleared, files, empty: empty.recorded, next: next.recorded }))
 }
 
+async function clearHeldCase({ call, page, trace, check }) {
+  const { cursor } = (await call('widget_changes')).body
+  const held = call('widget_await', { since: cursor, slugs: ['sample'], timeoutMs: 20_000 })
+  await page.until({}, (answer) => answer?.calls?.some((one) => one.tool === 'widget_await' && one.state.kind === 'running'))
+  const cleared = await page.read('clearCalls')
+  const added = await call('widget_call', { slug: 'sample', action: 'add', args: { by: 1 } })
+  const answer = await held
+  const listed = await page.until({}, (now) => now?.recorded === 1 && now.calls[0].state.kind === 'ended')
+  await pause(300)
+  check('trace.tab: after Clear, nothing of a call that waited during it comes to the disk or to the page',
+    cleared?.ok === true && !answer.isError && !added.isError && listed.recorded === 1 && listed.calls[0].tool === 'widget_call' && trace.text().trimEnd().split('\n').length === 2,
+    JSON.stringify({ cleared, listed: listed.calls, lines: trace.text().trimEnd().split('\n').length }))
+}
+
 async function privateCase({ call, route, check }) {
   const listed = await call('widget_list')
   const refused = await Promise.all([['calls', {}], ['call', { id: CUT_CALL }], ['clearCalls', {}], ['setTraceCalls', { on: false }]].map(([action, args]) => call('widget_call', { slug: 'main', action, args })))
@@ -135,5 +149,6 @@ export async function activityPart({ home, call, route, check }) {
   await privateCase(run)
   await switchCase(run)
   await clearCase(run)
+  await clearHeldCase(run)
   if (settings !== undefined) writeFileSync(run.settingsFile, settings)
 }

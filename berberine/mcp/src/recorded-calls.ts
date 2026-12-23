@@ -17,6 +17,7 @@ export interface CallFilter {
 export type CallState =
   | { kind: 'running' }
   | { kind: 'cut-off' }
+  | { kind: 'end-lost' }
   | { kind: 'ended', result: string, durationMs: number }
 
 export interface CallRow {
@@ -57,7 +58,7 @@ export class RecordedCalls {
   private turns: Promise<unknown> = Promise.resolve()
   private forgetTimer: ReturnType<typeof setTimeout> | undefined
 
-  constructor(folder: string, host: HostIdentity) {
+  constructor(folder: string, host: HostIdentity, private readonly isEndLost: (id: string) => boolean = () => false) {
     this.files = new CallFiles(folder, CALL_FILES_LIMITS, Date.now)
     this.index = new CallIndex(this.files)
     this.thisHost = hostKey(host)
@@ -142,21 +143,25 @@ export class RecordedCalls {
       && (failed !== true || this.isFailed(call))
   }
 
-  private runs({ start: { host } }: IndexedCall): boolean {
+  private runs(host: Pick<HostIdentity, 'pid' | 'started'>): boolean {
     const key = hostKey(host)
     return key === this.thisHost || this.otherHosts.get(key) === 'lives'
   }
 
+  private stateOf({ start, end }: IndexedCall): CallState {
+    if (end !== undefined) return { kind: 'ended', result: end.head.result, durationMs: end.head.numbers.durationMs }
+    if (this.isEndLost(start.id)) return { kind: 'end-lost' }
+    return { kind: this.runs(start.host) ? 'running' : 'cut-off' }
+  }
+
   private isFailed(call: IndexedCall): boolean {
-    return call.end === undefined ? !this.runs(call) : !QUIET_RESULTS.has(call.end.head.result)
+    const state = this.stateOf(call)
+    return state.kind === 'cut-off' || (state.kind === 'ended' && !QUIET_RESULTS.has(state.result))
   }
 
   private rowOf(call: IndexedCall): CallRow {
-    const { start: { id, time, agent, tool, action }, end } = call
+    const { id, time, agent, tool, action } = call.start
     const widget = widgetOf(call)
-    const state: CallState = end !== undefined
-      ? { kind: 'ended', result: end.head.result, durationMs: end.head.numbers.durationMs }
-      : { kind: this.runs(call) ? 'running' : 'cut-off' }
-    return { id, time, agent, tool, ...(widget !== undefined && { widget }), ...(action !== undefined && { action }), state, failed: this.isFailed(call) }
+    return { id, time, agent, tool, ...(widget !== undefined && { widget }), ...(action !== undefined && { action }), state: this.stateOf(call), failed: this.isFailed(call) }
   }
 }

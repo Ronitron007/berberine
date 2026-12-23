@@ -3,6 +3,7 @@ import { z } from 'zod'
 const CallStateSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('running') }),
   z.object({ kind: z.literal('cut-off') }),
+  z.object({ kind: z.literal('end-lost') }),
   z.object({ kind: z.literal('ended'), result: z.string(), durationMs: z.number() }),
 ])
 

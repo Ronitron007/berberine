@@ -32,14 +32,15 @@ export function callName({ tool, widget, action }: Pick<CallRow, 'tool' | 'widge
   return [tool, widget, action].filter((part) => part !== undefined).join(' · ')
 }
 
+const UNENDED_TEXT = { running: 'running', 'cut-off': 'cut off', 'end-lost': 'result not recorded' }
+
 export function resultText({ state }: Pick<CallRow, 'state'>): string {
-  if (state.kind === 'ended') return state.result
-  return state.kind === 'running' ? 'running' : 'cut off'
+  return state.kind === 'ended' ? state.result : UNENDED_TEXT[state.kind]
 }
 
 export function timeTaken({ state, time }: Pick<CallRow, 'state' | 'time'>, now: number): string | undefined {
   if (state.kind === 'ended') return durationText(state.durationMs)
-  if (state.kind === 'cut-off') return undefined
+  if (state.kind !== 'running') return undefined
   return formatMs(Math.max(1, Math.floor((now - Date.parse(time)) / 1000)) * 1000)
 }
 
